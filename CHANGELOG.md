@@ -2,6 +2,18 @@
 
 All notable changes to **XLIDE: VBA for VS Code** are documented here.
 
+## [11.2.12] - 2026-11-28
+
+A host running inside 32-bit Office can tell the analyzer so.
+
+- The analysis worker takes the host's compiler constants, on `seed` and on
+  an `analyze` with no project. With `{ Win64: 0 }` a Declare without
+  `PtrSafe` is no longer reported, in either arm of `#If Win64`. A project
+  constant named `Win64` still turns `#If Win64` off and nothing else, as it
+  does in the VBE (#1713, issue #1712).
+- Each release is also uploaded to Open VSX, for VSCodium and the other
+  builds of VS Code that install from there (#1704).
+
 ## [11.2.11] - 2026-11-17
 
 More compile errors reported as the VBE reports them, ActiveX controls known
