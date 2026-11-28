@@ -1,6 +1,7 @@
 // Message protocol between the extension host and the analysis worker thread.
 // Everything crossing the boundary must be structured-cloneable plain data.
 
+import type { ConditionalValue } from './analyzer/conditional/conditionalCompilation';
 import type { ReferencedProjectSurface } from './analyzer/symbols/referencedProjects';
 import type { VbaModuleAnalysisDiagnostic, VbaModuleAnalysisFailure } from './vbaModuleAnalysis';
 import type { WorkbookSheetInfo } from './analyzer/symbols/sheetChanges';
@@ -63,6 +64,15 @@ export type AnalysisWorkerRequest =
 		 * (github.com/WilliamSmithEdward/xlide_vscode/issues/63).
 		 */
 		conditionalConstants?: string;
+		/**
+		 * The host's own compiler constants, over the built-in defaults, which
+		 * are 64-bit Office's. A host inside 32-bit Office sends `{ Win64: 0 }`.
+		 * Unlike a project constant of the same name, these also decide what
+		 * the rules take the host to be, so a Declare without PtrSafe is not
+		 * reported there (issue #1712). The symbol index and the rules are
+		 * built under them together.
+		 */
+		compilerConstants?: Readonly<Record<string, ConditionalValue>>;
 	}
 	| {
 		kind: 'analyze';
@@ -120,6 +130,12 @@ export type AnalysisWorkerRequest =
 		 * so `ThisWorkbook.Sheets("x")` can be checked against them.
 		 */
 		workbookSheets?: readonly WorkbookSheetInfo[];
+		/**
+		 * The host's compiler constants, as on `seed`, for an analyze with no
+		 * `projectKey`. A project-backed analyze takes them from its seed and
+		 * ignores this field, since its symbol index was built under the seed's.
+		 */
+		compilerConstants?: Readonly<Record<string, ConditionalValue>>;
 	}
 	| { kind: 'forget'; docKey: string };
 
