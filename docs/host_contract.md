@@ -115,6 +115,16 @@ real bitness and the project's `#Const` values should send them.
 is silently ignored - the built-in defaults still decide, so it looks like it
 worked. It must be `{ compilerConstants: { VBA7: false } }`.
 
+The defaults are 64-bit Office's. A host inside 32-bit Office sends
+`{ compilerConstants: { Win64: 0 } }`. A project constant named `Win64` is not
+the same thing: it turns `#If Win64` off and nothing else, as it does in the
+VBE, and the rules still read the host as 64-bit (#1528, #1712).
+
+Through the worker, the `seed` message takes the two halves separately:
+`compilerConstants` as above, and `conditionalConstants`, the project's raw
+property string. An `analyze` with no `projectKey` takes `compilerConstants`
+too; a project-backed one uses its seed's.
+
 ### `host` - optional, per analyze request
 
 `excel` | `word` | `powerpoint` | `access` | ... . Selects the object model.

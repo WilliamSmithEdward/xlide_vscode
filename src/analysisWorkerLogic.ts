@@ -46,6 +46,11 @@ interface ProjectState {
 	 * it summarises (measured 8.6 ms/module on a 40-module project).
 	 */
 	proceduresDigest: string;
+	/**
+	 * The constants the index was built under, as the fingerprint keys them:
+	 * a re-seed that changes only these changes no surface the digest folds.
+	 */
+	constantsKey: string;
 }
 
 export class AnalysisWorkerState {
@@ -68,6 +73,10 @@ export class AnalysisWorkerState {
 				for (const [key, completed] of this._completedByDoc) {
 					if (completed.projectKey === request.projectKey) { this._completedByDoc.delete(key); }
 				}
+				const conditionalCompilation = {
+					compilerConstants: request.compilerConstants,
+					projectConstants: parseProjectConditionalConstants(request.conditionalConstants),
+				};
 				const project = buildVbaProjectIndex(request.modules.map((m) => ({
 					moduleName: m.moduleName,
 					source: m.source,
@@ -82,10 +91,10 @@ export class AnalysisWorkerState {
 				})), undefined, {
 					// Both halves must be built under the same constants: giving
 					// them to the rules alone would leave a branch dropped from
-					// the symbols still being analyzed (issues/63).
-					conditionalCompilation: {
-						projectConstants: parseProjectConditionalConstants(request.conditionalConstants),
-					},
+					// the symbols still being analyzed (issues/63). The host's
+					// compiler constants go with them, so a 32-bit host's
+					// `Win64 = 0` reaches the rules too (#1712).
+					conditionalCompilation,
 				});
 				this._workbooks.set(request.projectKey, {
 					generation: request.generation,
@@ -95,6 +104,7 @@ export class AnalysisWorkerState {
 					optionsByModule: new Map(),
 					surfaceDigestByModule: new Map(),
 					proceduresDigest: '',
+					constantsKey: JSON.stringify(conditionalCompilation),
 					implicitMembersByModule: new Map(
 						request.modules
 							.filter((m) => m.implicitMembers !== undefined)
@@ -132,7 +142,15 @@ export class AnalysisWorkerState {
 		let projectOptions: VbaProjectAnalysisOptions = {};
 		let seededImplicitMembers: WorkerImplicitMember[] | undefined;
 		let surfaceDigest = '';
-		if (request.projectKey !== undefined) {
+		let constantsKey = '';
+		if (request.projectKey === undefined) {
+			// A project-backed analyze takes its constants from the seed, which
+			// built the index under them; only a standalone one reads its own.
+			if (request.compilerConstants !== undefined) {
+				projectOptions = { conditionalCompilation: { compilerConstants: request.compilerConstants } };
+				constantsKey = JSON.stringify(projectOptions.conditionalCompilation);
+			}
+		} else {
 			const state = this._workbooks.get(request.projectKey);
 			if (!state || (request.generation !== undefined && state.generation !== request.generation)) {
 				return {
@@ -163,6 +181,7 @@ export class AnalysisWorkerState {
 			}
 			projectOptions = options;
 			surfaceDigest = state.surfaceDigestByModule.get(moduleKey) ?? '';
+			constantsKey = state.constantsKey;
 			seededImplicitMembers = state.implicitMembersByModule.get(moduleKey);
 		}
 
@@ -186,6 +205,9 @@ export class AnalysisWorkerState {
 			// every module's incremental state, while a changed signature,
 			// type or member surface still invalidates it (issue #42).
 			surfaceDigest,
+			// The `#If` constants decide which code is analyzed at all, and the
+			// host's decide what Win64 means to the rules (#1712).
+			constantsKey,
 			JSON.stringify(request.severityOverrides ?? null),
 			request.moduleType ?? '',
 			request.moduleKind ?? '',
