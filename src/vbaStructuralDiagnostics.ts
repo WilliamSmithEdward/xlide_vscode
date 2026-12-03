@@ -347,6 +347,19 @@ function isProcedureBlockKind(kind: BlockKind): boolean {
     return kind === 'Sub' || kind === 'Function' || kind === 'Property';
 }
 
+/** A comment-stripped line that starts a procedure: `Public Sub Main()`, `Property Get X()`. */
+const PROCEDURE_HEADER_LINE = /^\s*(?:(?:Public|Private|Friend|Static)\s+)*(?:Sub|Function|Property)\s+[A-Za-z_\[]/i;
+
+/** A comment-stripped line that closes a procedure. */
+const PROCEDURE_END_LINE = /^\s*End\s+(?:Sub|Function|Property)\b/i;
+
+/**
+ * A comment-stripped line that can be no member of a Type or an Enum: a
+ * declaration, a procedure header, an Option or a directive. A member is a
+ * name, with `As` or `=` after it.
+ */
+const NO_MEMBER_LINE = /^\s*(?:(?:Public|Private|Friend|Global|Static)\s+[A-Za-z_\[]|(?:Sub|Function|Property|Dim|Const|Declare|Type|Enum|Event|Option|Implements)\s+(?!As\b)[A-Za-z_\[]|#)/i;
+
 /**
  * Whether this opener restates the block already open, from a different arm of
  * the same `#If` chain.
@@ -410,7 +423,7 @@ export function analyzeVbaStructure(
     // endHeight: the block-stack height when the first arm that was read ended;
     // a closer in a later arm that would go below it restates that arm's closer
     // (issue #130).
-    const preprocessorStack: Array<{ line: number; chain: number; arm: number; endHeight?: number }> = [];
+    const preprocessorStack: Array<{ line: number; chain: number; arm: number; endHeight?: number; inProcedure?: boolean }> = [];
     let conditionalChains = 0;
     const currentBranch = (): ConditionalArm[] =>
         preprocessorStack.map((frame) => ({ chain: frame.chain, arm: frame.arm }));
@@ -532,7 +545,7 @@ export function analyzeVbaStructure(
         }
 
         if (/^#\s*If\b/i.test(t)) {
-            preprocessorStack.push({ line: ll.line, chain: conditionalChains++, arm: 0 });
+            preprocessorStack.push({ line: ll.line, chain: conditionalChains++, arm: 0, inProcedure: activeProcedureBlock(stack) !== undefined });
             continue;
         }
 
@@ -645,6 +658,29 @@ export function analyzeVbaStructure(
         }
     }
 
+    // Where the closer of a block still open at the end of the module goes
+    // (issue #1724): before the line that ends it, else at the module's end.
+    // The closer of an unclosed Sub put after the next procedure's End Sub,
+    // or an End Type after it, leaves the module refused as it was.
+    const firstLineAfter = (from: number, ends: RegExp): number | undefined => {
+        for (let i = from + 1; i < stripped.length; i++) {
+            if (!continues(i - 1) && ends.test(stripped[i] ?? '')) {
+                // Above the comment lines that sit on the line, and the blank
+                // lines above those, so the closer follows the block's last line.
+                let line = i;
+                while (line - 1 > from && (physical[line - 1] ?? '').trim() !== '' && (stripped[line - 1] ?? '').trim() === '') { line--; }
+                while (line - 1 > from && (physical[line - 1] ?? '').trim() === '') { line--; }
+                return line;
+            }
+        }
+        return undefined;
+    };
+    const closerLine = (open: OpenBlock): number => {
+        if (isProcedureBlockKind(open.kind)) {
+            return firstLineAfter(open.line, PROCEDURE_HEADER_LINE) ?? physical.length;
+        }
+        return open.kind === 'Type' || open.kind === 'Enum' ? firstLineAfter(open.line, NO_MEMBER_LINE) ?? physical.length : physical.length;
+    };
     for (const open of stack) {
         problems.push(fullLineProblem(
             physical, open.line,
@@ -653,12 +689,12 @@ export function analyzeVbaStructure(
             {
                 code: 'missing-block-closer',
                 expectedClose: CLOSE_PHRASE[open.kind],
-                insertLine: physical.length,
+                insertLine: closerLine(open),
             },
             blockOpenerColumnSpan(physical[open.line] ?? '', open.kind),
         ));
     }
-    for (const { line } of preprocessorStack) {
+    for (const { line, inProcedure } of preprocessorStack) {
         problems.push(fullLineProblem(
             physical, line,
             `Missing '${CLOSE_PHRASE.PreprocessorIf}' for '#If'.`,
@@ -666,7 +702,8 @@ export function analyzeVbaStructure(
             {
                 code: 'missing-block-closer',
                 expectedClose: CLOSE_PHRASE.PreprocessorIf,
-                insertLine: physical.length,
+                // Inside a procedure, before the line that closes it.
+                insertLine: (inProcedure ? firstLineAfter(line, PROCEDURE_END_LINE) : undefined) ?? physical.length,
             },
             blockOpenerColumnSpan(physical[line] ?? '', 'PreprocessorIf'),
         ));

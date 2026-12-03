@@ -283522,6 +283522,3698 @@
       ],
       "evidencePhase": "compile",
       "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1722_excel_set_one_line_if_before",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module before the fix. The VBE refuses it, \"Argument not optional\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    If True Then c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1722_excel_set_one_line_if_after",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module as the fix leaves it, which compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    If True Then Set c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1722_excel_set_one_line_if_else_before",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module before the fix. The VBE refuses it, \"Argument not optional\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    If False Then Debug.Print 1 Else c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1722_excel_set_one_line_if_else_after",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module as the fix leaves it, which compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    If False Then Debug.Print 1 Else Set c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1722_excel_set_line_number_before",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module before the fix. The VBE refuses it, \"Argument not optional\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n10 c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1722_excel_set_line_number_after",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module as the fix leaves it, which compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n10 Set c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1722_excel_set_after_colon_before",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module before the fix. The VBE refuses it, \"Argument not optional\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Debug.Print 1: c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1722_excel_set_after_colon_after",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module as the fix leaves it, which compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Debug.Print 1: Set c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1722_excel_set_after_label_before",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module before the fix. The VBE refuses it, \"Argument not optional\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Again: c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1722_excel_set_after_label_after",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module as the fix leaves it, which compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Again: Set c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1722_excel_set_in_case_before",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module before the fix. The VBE refuses it, \"Argument not optional\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Select Case n\r\n    Case 0: c = New Collection\r\n    End Select\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1722_excel_set_in_case_after",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module as the fix leaves it, which compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Select Case n\r\n    Case 0: Set c = New Collection\r\n    End Select\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1722_excel_set_let_in_if_before",
+      "description": "The quick fix \"Replace Let with Set\" (set-required): the module before the fix. The VBE refuses it, \"Argument not optional\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    If True Then Let c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1722_excel_set_let_in_if_after",
+      "description": "The quick fix \"Replace Let with Set\" (set-required): the module as the fix leaves it, which compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    If True Then Set c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1722_excel_set_plain_before",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module before the fix. The VBE refuses it, \"Argument not optional\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1722_excel_set_plain_after",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module as the fix leaves it, which compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Set c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1722_excel_set_continued_before",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module before the fix. The VBE refuses it, \"Argument not optional\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    c = _\r\n        New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1722_excel_set_continued_after",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module as the fix leaves it, which compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Set c = _\r\n        New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1723_excel_call_parens_continued_before",
+      "description": "The quick fix \"Add parentheses to Call argument list\" (call-requires-parens): the module before the fix. The VBE refuses it, \"Syntax error\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Call Helper 1, _\r\n        2\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1723_excel_call_parens_continued_after",
+      "description": "The quick fix \"Add parentheses to Call argument list\" (call-requires-parens): the module as the fix leaves it, which compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Call Helper(1, _\r\n        2)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1723_excel_call_parens_continued_comment_before",
+      "description": "The quick fix \"Add parentheses to Call argument list\" (call-requires-parens): the module before the fix. The VBE refuses it, \"Syntax error\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Call Helper 1, _\r\n        2 ' two\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1723_excel_call_parens_continued_comment_after",
+      "description": "The quick fix \"Add parentheses to Call argument list\" (call-requires-parens): the module as the fix leaves it, which compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Call Helper(1, _\r\n        2) ' two\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1723_excel_call_parens_three_lines_before",
+      "description": "The quick fix \"Add parentheses to Call argument list\" (call-requires-parens): the module before the fix. The VBE refuses it, \"Syntax error\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Call Helper _\r\n        1, _\r\n        2\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1723_excel_call_parens_three_lines_after",
+      "description": "The quick fix \"Add parentheses to Call argument list\" (call-requires-parens): the module as the fix leaves it, which compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Call Helper(1, _\r\n        2)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1723_excel_expr_parens_continued_before",
+      "description": "The quick fix \"Add parentheses to function call arguments\" (expression-call-requires-parens): the module before the fix. The VBE refuses it, \"Syntax error\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    n = Twice 3, _\r\n        4\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1723_excel_expr_parens_continued_after",
+      "description": "The quick fix \"Add parentheses to function call arguments\" (expression-call-requires-parens): the module as the fix leaves it, which compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    n = Twice(3, _\r\n        4)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1723_excel_expr_parens_target_continued_before",
+      "description": "The quick fix \"Add parentheses to function call arguments\" (expression-call-requires-parens): the module before the fix. The VBE refuses it, \"Syntax error\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    n = _\r\n        Twice 3, _\r\n        4\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1723_excel_expr_parens_target_continued_after",
+      "description": "The quick fix \"Add parentheses to function call arguments\" (expression-call-requires-parens): the module as the fix leaves it, which compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    n = _\r\n        Twice(3, _\r\n        4)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1724_excel_closer_sub_before",
+      "description": "The quick fix \"Insert 'End Sub'\" (missing-block-closer): the module before the fix. The VBE refuses it, \"Expected End Sub\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print 1\r\n\r\nPublic Sub Other()\r\n    Debug.Print 2\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1724_excel_closer_sub_after",
+      "description": "The quick fix \"Insert 'End Sub'\" (missing-block-closer): the module as the fix leaves it, which compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print 1\r\nEnd Sub\r\n\r\nPublic Sub Other()\r\n    Debug.Print 2\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1724_excel_closer_sub_comment_before",
+      "description": "The quick fix \"Insert 'End Sub'\" (missing-block-closer): the module before the fix. The VBE refuses it, \"Expected End Sub\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print 1\r\n\r\n' Other prints two.\r\nPublic Sub Other()\r\n    Debug.Print 2\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1724_excel_closer_sub_comment_after",
+      "description": "The quick fix \"Insert 'End Sub'\" (missing-block-closer): the module as the fix leaves it, which compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print 1\r\nEnd Sub\r\n\r\n' Other prints two.\r\nPublic Sub Other()\r\n    Debug.Print 2\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1724_excel_closer_function_before",
+      "description": "The quick fix \"Insert 'End Function'\" (missing-block-closer): the module before the fix. The VBE refuses it, \"Expected End Function\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Function F() As Long\r\n    F = 1\r\n\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print F\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1724_excel_closer_function_after",
+      "description": "The quick fix \"Insert 'End Function'\" (missing-block-closer): the module as the fix leaves it, which compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Function F() As Long\r\n    F = 1\r\nEnd Function\r\n\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print F\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1724_excel_closer_type_before",
+      "description": "The quick fix \"Insert 'End Type'\" (missing-block-closer): the module before the fix. The VBE refuses it, \"Statement invalid inside Type block\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Type Pair\r\n    A As Long\r\n\r\nPublic Sub XlideOracleEntry()\r\n    Dim p As Pair\r\n    p.A = 1\r\n    Debug.Print p.A\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1724_excel_closer_type_after",
+      "description": "The quick fix \"Insert 'End Type'\" (missing-block-closer): the module as the fix leaves it, which compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Type Pair\r\n    A As Long\r\nEnd Type\r\n\r\nPublic Sub XlideOracleEntry()\r\n    Dim p As Pair\r\n    p.A = 1\r\n    Debug.Print p.A\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1724_excel_closer_enum_before",
+      "description": "The quick fix \"Insert 'End Enum'\" (missing-block-closer): the module before the fix. The VBE refuses it, \"Invalid inside Enum\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Enum Colour\r\n    Red\r\n    Blue = 2\r\n\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print Red\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1724_excel_closer_enum_after",
+      "description": "The quick fix \"Insert 'End Enum'\" (missing-block-closer): the module as the fix leaves it, which compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Enum Colour\r\n    Red\r\n    Blue = 2\r\nEnd Enum\r\n\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print Red\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1724_excel_closer_pp_if_before",
+      "description": "The quick fix \"Insert '#End If'\" (missing-block-closer): the module before the fix. The VBE refuses it, \"You must terminate the # If block with an # EndIf\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n#If VBA7 Then\r\n    Debug.Print 1\r\nEnd Sub\r\n\r\nPublic Sub Other()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1724_excel_closer_pp_if_after",
+      "description": "The quick fix \"Insert '#End If'\" (missing-block-closer): the module as the fix leaves it, which compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n#If VBA7 Then\r\n    Debug.Print 1\r\n#End If\r\nEnd Sub\r\n\r\nPublic Sub Other()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1725_excel_split_new_before",
+      "description": "The quick fix \"Split declaration initializer\" (dim-initializer): the module before the fix. The VBE refuses it, \"Syntax error\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection = New Collection\r\n    Debug.Print c.Count\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1725_excel_split_new_after",
+      "description": "The quick fix \"Split declaration initializer\" (dim-initializer): the module as the fix leaves it, which compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Set c = New Collection\r\n    Debug.Print c.Count\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1725_excel_split_nothing_before",
+      "description": "The quick fix \"Split declaration initializer\" (dim-initializer): the module before the fix. The VBE refuses it, \"Syntax error\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim o As Object = Nothing\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1725_excel_split_nothing_after",
+      "description": "The quick fix \"Split declaration initializer\" (dim-initializer): the module as the fix leaves it, which compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim o As Object\r\n    Set o = Nothing\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1725_excel_split_untyped_new_before",
+      "description": "The quick fix \"Split declaration initializer\" (dim-initializer): the module before the fix. The VBE refuses it, \"Syntax error\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim o = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1725_excel_split_untyped_new_after",
+      "description": "The quick fix \"Split declaration initializer\" (dim-initializer): the module as the fix leaves it, which compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim o\r\n    Set o = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1725_excel_split_object_type_before",
+      "description": "The quick fix \"Split declaration initializer\" (dim-initializer): the module before the fix. The VBE refuses it, \"Syntax error\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim a As Collection\r\n    Dim b As Collection = a\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1725_excel_split_object_type_after",
+      "description": "The quick fix \"Split declaration initializer\" (dim-initializer): the module as the fix leaves it, which compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim a As Collection\r\n    Dim b As Collection\r\n    Set b = a\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1725_excel_split_long_before",
+      "description": "The quick fix \"Split declaration initializer\" (dim-initializer): the module before the fix. The VBE refuses it, \"Syntax error\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long = 5\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1725_excel_split_long_after",
+      "description": "The quick fix \"Split declaration initializer\" (dim-initializer): the module as the fix leaves it, which compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    n = 5\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1725_excel_split_enum_before",
+      "description": "The quick fix \"Split declaration initializer\" (dim-initializer): the module before the fix. The VBE refuses it, \"Syntax error\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim k As VbMsgBoxResult = vbYes\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1725_excel_split_enum_after",
+      "description": "The quick fix \"Split declaration initializer\" (dim-initializer): the module as the fix leaves it, which compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim k As VbMsgBoxResult\r\n    k = vbYes\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1722_word_set_one_line_if_before",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module before the fix. The VBE refuses it, \"Argument not optional\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    If True Then c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1722_word_set_one_line_if_after",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module as the fix leaves it, which compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    If True Then Set c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1722_word_set_one_line_if_else_before",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module before the fix. The VBE refuses it, \"Argument not optional\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    If False Then Debug.Print 1 Else c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1722_word_set_one_line_if_else_after",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module as the fix leaves it, which compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    If False Then Debug.Print 1 Else Set c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1722_word_set_line_number_before",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module before the fix. The VBE refuses it, \"Argument not optional\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n10 c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1722_word_set_line_number_after",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module as the fix leaves it, which compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n10 Set c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1722_word_set_after_colon_before",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module before the fix. The VBE refuses it, \"Argument not optional\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Debug.Print 1: c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1722_word_set_after_colon_after",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module as the fix leaves it, which compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Debug.Print 1: Set c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1722_word_set_after_label_before",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module before the fix. The VBE refuses it, \"Argument not optional\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Again: c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1722_word_set_after_label_after",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module as the fix leaves it, which compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Again: Set c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1722_word_set_in_case_before",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module before the fix. The VBE refuses it, \"Argument not optional\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Select Case n\r\n    Case 0: c = New Collection\r\n    End Select\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1722_word_set_in_case_after",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module as the fix leaves it, which compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Select Case n\r\n    Case 0: Set c = New Collection\r\n    End Select\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1722_word_set_let_in_if_before",
+      "description": "The quick fix \"Replace Let with Set\" (set-required): the module before the fix. The VBE refuses it, \"Argument not optional\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    If True Then Let c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1722_word_set_let_in_if_after",
+      "description": "The quick fix \"Replace Let with Set\" (set-required): the module as the fix leaves it, which compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    If True Then Set c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1722_word_set_plain_before",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module before the fix. The VBE refuses it, \"Argument not optional\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1722_word_set_plain_after",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module as the fix leaves it, which compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Set c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1722_word_set_continued_before",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module before the fix. The VBE refuses it, \"Argument not optional\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    c = _\r\n        New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1722_word_set_continued_after",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module as the fix leaves it, which compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Set c = _\r\n        New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1723_word_call_parens_continued_before",
+      "description": "The quick fix \"Add parentheses to Call argument list\" (call-requires-parens): the module before the fix. The VBE refuses it, \"Syntax error\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Call Helper 1, _\r\n        2\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1723_word_call_parens_continued_after",
+      "description": "The quick fix \"Add parentheses to Call argument list\" (call-requires-parens): the module as the fix leaves it, which compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Call Helper(1, _\r\n        2)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1723_word_call_parens_continued_comment_before",
+      "description": "The quick fix \"Add parentheses to Call argument list\" (call-requires-parens): the module before the fix. The VBE refuses it, \"Syntax error\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Call Helper 1, _\r\n        2 ' two\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1723_word_call_parens_continued_comment_after",
+      "description": "The quick fix \"Add parentheses to Call argument list\" (call-requires-parens): the module as the fix leaves it, which compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Call Helper(1, _\r\n        2) ' two\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1723_word_call_parens_three_lines_before",
+      "description": "The quick fix \"Add parentheses to Call argument list\" (call-requires-parens): the module before the fix. The VBE refuses it, \"Syntax error\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Call Helper _\r\n        1, _\r\n        2\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1723_word_call_parens_three_lines_after",
+      "description": "The quick fix \"Add parentheses to Call argument list\" (call-requires-parens): the module as the fix leaves it, which compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Call Helper(1, _\r\n        2)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1723_word_expr_parens_continued_before",
+      "description": "The quick fix \"Add parentheses to function call arguments\" (expression-call-requires-parens): the module before the fix. The VBE refuses it, \"Syntax error\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    n = Twice 3, _\r\n        4\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1723_word_expr_parens_continued_after",
+      "description": "The quick fix \"Add parentheses to function call arguments\" (expression-call-requires-parens): the module as the fix leaves it, which compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    n = Twice(3, _\r\n        4)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1723_word_expr_parens_target_continued_before",
+      "description": "The quick fix \"Add parentheses to function call arguments\" (expression-call-requires-parens): the module before the fix. The VBE refuses it, \"Syntax error\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    n = _\r\n        Twice 3, _\r\n        4\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1723_word_expr_parens_target_continued_after",
+      "description": "The quick fix \"Add parentheses to function call arguments\" (expression-call-requires-parens): the module as the fix leaves it, which compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    n = _\r\n        Twice(3, _\r\n        4)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1724_word_closer_sub_before",
+      "description": "The quick fix \"Insert 'End Sub'\" (missing-block-closer): the module before the fix. The VBE refuses it, \"Expected End Sub\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print 1\r\n\r\nPublic Sub Other()\r\n    Debug.Print 2\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1724_word_closer_sub_after",
+      "description": "The quick fix \"Insert 'End Sub'\" (missing-block-closer): the module as the fix leaves it, which compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print 1\r\nEnd Sub\r\n\r\nPublic Sub Other()\r\n    Debug.Print 2\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1724_word_closer_sub_comment_before",
+      "description": "The quick fix \"Insert 'End Sub'\" (missing-block-closer): the module before the fix. The VBE refuses it, \"Expected End Sub\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print 1\r\n\r\n' Other prints two.\r\nPublic Sub Other()\r\n    Debug.Print 2\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1724_word_closer_sub_comment_after",
+      "description": "The quick fix \"Insert 'End Sub'\" (missing-block-closer): the module as the fix leaves it, which compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print 1\r\nEnd Sub\r\n\r\n' Other prints two.\r\nPublic Sub Other()\r\n    Debug.Print 2\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1724_word_closer_function_before",
+      "description": "The quick fix \"Insert 'End Function'\" (missing-block-closer): the module before the fix. The VBE refuses it, \"Expected End Function\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Function F() As Long\r\n    F = 1\r\n\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print F\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1724_word_closer_function_after",
+      "description": "The quick fix \"Insert 'End Function'\" (missing-block-closer): the module as the fix leaves it, which compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Function F() As Long\r\n    F = 1\r\nEnd Function\r\n\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print F\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1724_word_closer_type_before",
+      "description": "The quick fix \"Insert 'End Type'\" (missing-block-closer): the module before the fix. The VBE refuses it, \"Statement invalid inside Type block\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Type Pair\r\n    A As Long\r\n\r\nPublic Sub XlideOracleEntry()\r\n    Dim p As Pair\r\n    p.A = 1\r\n    Debug.Print p.A\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1724_word_closer_type_after",
+      "description": "The quick fix \"Insert 'End Type'\" (missing-block-closer): the module as the fix leaves it, which compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Type Pair\r\n    A As Long\r\nEnd Type\r\n\r\nPublic Sub XlideOracleEntry()\r\n    Dim p As Pair\r\n    p.A = 1\r\n    Debug.Print p.A\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1724_word_closer_enum_before",
+      "description": "The quick fix \"Insert 'End Enum'\" (missing-block-closer): the module before the fix. The VBE refuses it, \"Invalid inside Enum\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Enum Colour\r\n    Red\r\n    Blue = 2\r\n\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print Red\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1724_word_closer_enum_after",
+      "description": "The quick fix \"Insert 'End Enum'\" (missing-block-closer): the module as the fix leaves it, which compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Enum Colour\r\n    Red\r\n    Blue = 2\r\nEnd Enum\r\n\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print Red\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1724_word_closer_pp_if_before",
+      "description": "The quick fix \"Insert '#End If'\" (missing-block-closer): the module before the fix. The VBE refuses it, \"You must terminate the # If block with an # EndIf\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n#If VBA7 Then\r\n    Debug.Print 1\r\nEnd Sub\r\n\r\nPublic Sub Other()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1724_word_closer_pp_if_after",
+      "description": "The quick fix \"Insert '#End If'\" (missing-block-closer): the module as the fix leaves it, which compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n#If VBA7 Then\r\n    Debug.Print 1\r\n#End If\r\nEnd Sub\r\n\r\nPublic Sub Other()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1725_word_split_new_before",
+      "description": "The quick fix \"Split declaration initializer\" (dim-initializer): the module before the fix. The VBE refuses it, \"Syntax error\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection = New Collection\r\n    Debug.Print c.Count\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1725_word_split_new_after",
+      "description": "The quick fix \"Split declaration initializer\" (dim-initializer): the module as the fix leaves it, which compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Set c = New Collection\r\n    Debug.Print c.Count\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1725_word_split_nothing_before",
+      "description": "The quick fix \"Split declaration initializer\" (dim-initializer): the module before the fix. The VBE refuses it, \"Syntax error\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim o As Object = Nothing\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1725_word_split_nothing_after",
+      "description": "The quick fix \"Split declaration initializer\" (dim-initializer): the module as the fix leaves it, which compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim o As Object\r\n    Set o = Nothing\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1725_word_split_untyped_new_before",
+      "description": "The quick fix \"Split declaration initializer\" (dim-initializer): the module before the fix. The VBE refuses it, \"Syntax error\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim o = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1725_word_split_untyped_new_after",
+      "description": "The quick fix \"Split declaration initializer\" (dim-initializer): the module as the fix leaves it, which compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim o\r\n    Set o = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1725_word_split_object_type_before",
+      "description": "The quick fix \"Split declaration initializer\" (dim-initializer): the module before the fix. The VBE refuses it, \"Syntax error\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim a As Collection\r\n    Dim b As Collection = a\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1725_word_split_object_type_after",
+      "description": "The quick fix \"Split declaration initializer\" (dim-initializer): the module as the fix leaves it, which compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim a As Collection\r\n    Dim b As Collection\r\n    Set b = a\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1725_word_split_long_before",
+      "description": "The quick fix \"Split declaration initializer\" (dim-initializer): the module before the fix. The VBE refuses it, \"Syntax error\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long = 5\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1725_word_split_long_after",
+      "description": "The quick fix \"Split declaration initializer\" (dim-initializer): the module as the fix leaves it, which compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    n = 5\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1725_word_split_enum_before",
+      "description": "The quick fix \"Split declaration initializer\" (dim-initializer): the module before the fix. The VBE refuses it, \"Syntax error\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim k As VbMsgBoxResult = vbYes\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1725_word_split_enum_after",
+      "description": "The quick fix \"Split declaration initializer\" (dim-initializer): the module as the fix leaves it, which compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim k As VbMsgBoxResult\r\n    k = vbYes\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1722_powerpoint_set_one_line_if_before",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module before the fix. The VBE refuses it, \"Argument not optional\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    If True Then c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1722_powerpoint_set_one_line_if_after",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module as the fix leaves it, which compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    If True Then Set c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1722_powerpoint_set_one_line_if_else_before",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module before the fix. The VBE refuses it, \"Argument not optional\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    If False Then Debug.Print 1 Else c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1722_powerpoint_set_one_line_if_else_after",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module as the fix leaves it, which compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    If False Then Debug.Print 1 Else Set c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1722_powerpoint_set_line_number_before",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module before the fix. The VBE refuses it, \"Argument not optional\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n10 c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1722_powerpoint_set_line_number_after",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module as the fix leaves it, which compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n10 Set c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1722_powerpoint_set_after_colon_before",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module before the fix. The VBE refuses it, \"Argument not optional\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Debug.Print 1: c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1722_powerpoint_set_after_colon_after",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module as the fix leaves it, which compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Debug.Print 1: Set c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1722_powerpoint_set_after_label_before",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module before the fix. The VBE refuses it, \"Argument not optional\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Again: c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1722_powerpoint_set_after_label_after",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module as the fix leaves it, which compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Again: Set c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1722_powerpoint_set_in_case_before",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module before the fix. The VBE refuses it, \"Argument not optional\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Select Case n\r\n    Case 0: c = New Collection\r\n    End Select\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1722_powerpoint_set_in_case_after",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module as the fix leaves it, which compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Select Case n\r\n    Case 0: Set c = New Collection\r\n    End Select\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1722_powerpoint_set_let_in_if_before",
+      "description": "The quick fix \"Replace Let with Set\" (set-required): the module before the fix. The VBE refuses it, \"Argument not optional\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    If True Then Let c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1722_powerpoint_set_let_in_if_after",
+      "description": "The quick fix \"Replace Let with Set\" (set-required): the module as the fix leaves it, which compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    If True Then Set c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1722_powerpoint_set_plain_before",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module before the fix. The VBE refuses it, \"Argument not optional\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1722_powerpoint_set_plain_after",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module as the fix leaves it, which compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Set c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1722_powerpoint_set_continued_before",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module before the fix. The VBE refuses it, \"Argument not optional\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    c = _\r\n        New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1722_powerpoint_set_continued_after",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module as the fix leaves it, which compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Set c = _\r\n        New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1723_powerpoint_call_parens_continued_before",
+      "description": "The quick fix \"Add parentheses to Call argument list\" (call-requires-parens): the module before the fix. The VBE refuses it, \"Syntax error\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Call Helper 1, _\r\n        2\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1723_powerpoint_call_parens_continued_after",
+      "description": "The quick fix \"Add parentheses to Call argument list\" (call-requires-parens): the module as the fix leaves it, which compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Call Helper(1, _\r\n        2)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1723_powerpoint_call_parens_continued_comment_before",
+      "description": "The quick fix \"Add parentheses to Call argument list\" (call-requires-parens): the module before the fix. The VBE refuses it, \"Syntax error\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Call Helper 1, _\r\n        2 ' two\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1723_powerpoint_call_parens_continued_comment_after",
+      "description": "The quick fix \"Add parentheses to Call argument list\" (call-requires-parens): the module as the fix leaves it, which compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Call Helper(1, _\r\n        2) ' two\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1723_powerpoint_call_parens_three_lines_before",
+      "description": "The quick fix \"Add parentheses to Call argument list\" (call-requires-parens): the module before the fix. The VBE refuses it, \"Syntax error\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Call Helper _\r\n        1, _\r\n        2\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1723_powerpoint_call_parens_three_lines_after",
+      "description": "The quick fix \"Add parentheses to Call argument list\" (call-requires-parens): the module as the fix leaves it, which compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Call Helper(1, _\r\n        2)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1723_powerpoint_expr_parens_continued_before",
+      "description": "The quick fix \"Add parentheses to function call arguments\" (expression-call-requires-parens): the module before the fix. The VBE refuses it, \"Syntax error\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    n = Twice 3, _\r\n        4\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1723_powerpoint_expr_parens_continued_after",
+      "description": "The quick fix \"Add parentheses to function call arguments\" (expression-call-requires-parens): the module as the fix leaves it, which compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    n = Twice(3, _\r\n        4)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1723_powerpoint_expr_parens_target_continued_before",
+      "description": "The quick fix \"Add parentheses to function call arguments\" (expression-call-requires-parens): the module before the fix. The VBE refuses it, \"Syntax error\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    n = _\r\n        Twice 3, _\r\n        4\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1723_powerpoint_expr_parens_target_continued_after",
+      "description": "The quick fix \"Add parentheses to function call arguments\" (expression-call-requires-parens): the module as the fix leaves it, which compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    n = _\r\n        Twice(3, _\r\n        4)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1724_powerpoint_closer_sub_before",
+      "description": "The quick fix \"Insert 'End Sub'\" (missing-block-closer): the module before the fix. The VBE refuses it, \"Expected End Sub\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print 1\r\n\r\nPublic Sub Other()\r\n    Debug.Print 2\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1724_powerpoint_closer_sub_after",
+      "description": "The quick fix \"Insert 'End Sub'\" (missing-block-closer): the module as the fix leaves it, which compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print 1\r\nEnd Sub\r\n\r\nPublic Sub Other()\r\n    Debug.Print 2\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1724_powerpoint_closer_sub_comment_before",
+      "description": "The quick fix \"Insert 'End Sub'\" (missing-block-closer): the module before the fix. The VBE refuses it, \"Expected End Sub\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print 1\r\n\r\n' Other prints two.\r\nPublic Sub Other()\r\n    Debug.Print 2\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1724_powerpoint_closer_sub_comment_after",
+      "description": "The quick fix \"Insert 'End Sub'\" (missing-block-closer): the module as the fix leaves it, which compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print 1\r\nEnd Sub\r\n\r\n' Other prints two.\r\nPublic Sub Other()\r\n    Debug.Print 2\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1724_powerpoint_closer_function_before",
+      "description": "The quick fix \"Insert 'End Function'\" (missing-block-closer): the module before the fix. The VBE refuses it, \"Expected End Function\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Function F() As Long\r\n    F = 1\r\n\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print F\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1724_powerpoint_closer_function_after",
+      "description": "The quick fix \"Insert 'End Function'\" (missing-block-closer): the module as the fix leaves it, which compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Function F() As Long\r\n    F = 1\r\nEnd Function\r\n\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print F\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1724_powerpoint_closer_type_before",
+      "description": "The quick fix \"Insert 'End Type'\" (missing-block-closer): the module before the fix. The VBE refuses it, \"Statement invalid inside Type block\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Type Pair\r\n    A As Long\r\n\r\nPublic Sub XlideOracleEntry()\r\n    Dim p As Pair\r\n    p.A = 1\r\n    Debug.Print p.A\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1724_powerpoint_closer_type_after",
+      "description": "The quick fix \"Insert 'End Type'\" (missing-block-closer): the module as the fix leaves it, which compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Type Pair\r\n    A As Long\r\nEnd Type\r\n\r\nPublic Sub XlideOracleEntry()\r\n    Dim p As Pair\r\n    p.A = 1\r\n    Debug.Print p.A\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1724_powerpoint_closer_enum_before",
+      "description": "The quick fix \"Insert 'End Enum'\" (missing-block-closer): the module before the fix. The VBE refuses it, \"Invalid inside Enum\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Enum Colour\r\n    Red\r\n    Blue = 2\r\n\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print Red\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1724_powerpoint_closer_enum_after",
+      "description": "The quick fix \"Insert 'End Enum'\" (missing-block-closer): the module as the fix leaves it, which compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Enum Colour\r\n    Red\r\n    Blue = 2\r\nEnd Enum\r\n\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print Red\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1724_powerpoint_closer_pp_if_before",
+      "description": "The quick fix \"Insert '#End If'\" (missing-block-closer): the module before the fix. The VBE refuses it, \"You must terminate the # If block with an # EndIf\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n#If VBA7 Then\r\n    Debug.Print 1\r\nEnd Sub\r\n\r\nPublic Sub Other()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1724_powerpoint_closer_pp_if_after",
+      "description": "The quick fix \"Insert '#End If'\" (missing-block-closer): the module as the fix leaves it, which compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n#If VBA7 Then\r\n    Debug.Print 1\r\n#End If\r\nEnd Sub\r\n\r\nPublic Sub Other()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1725_powerpoint_split_new_before",
+      "description": "The quick fix \"Split declaration initializer\" (dim-initializer): the module before the fix. The VBE refuses it, \"Syntax error\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection = New Collection\r\n    Debug.Print c.Count\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1725_powerpoint_split_new_after",
+      "description": "The quick fix \"Split declaration initializer\" (dim-initializer): the module as the fix leaves it, which compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Set c = New Collection\r\n    Debug.Print c.Count\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1725_powerpoint_split_nothing_before",
+      "description": "The quick fix \"Split declaration initializer\" (dim-initializer): the module before the fix. The VBE refuses it, \"Syntax error\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim o As Object = Nothing\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1725_powerpoint_split_nothing_after",
+      "description": "The quick fix \"Split declaration initializer\" (dim-initializer): the module as the fix leaves it, which compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim o As Object\r\n    Set o = Nothing\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1725_powerpoint_split_untyped_new_before",
+      "description": "The quick fix \"Split declaration initializer\" (dim-initializer): the module before the fix. The VBE refuses it, \"Syntax error\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim o = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1725_powerpoint_split_untyped_new_after",
+      "description": "The quick fix \"Split declaration initializer\" (dim-initializer): the module as the fix leaves it, which compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim o\r\n    Set o = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1725_powerpoint_split_object_type_before",
+      "description": "The quick fix \"Split declaration initializer\" (dim-initializer): the module before the fix. The VBE refuses it, \"Syntax error\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim a As Collection\r\n    Dim b As Collection = a\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1725_powerpoint_split_object_type_after",
+      "description": "The quick fix \"Split declaration initializer\" (dim-initializer): the module as the fix leaves it, which compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim a As Collection\r\n    Dim b As Collection\r\n    Set b = a\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1725_powerpoint_split_long_before",
+      "description": "The quick fix \"Split declaration initializer\" (dim-initializer): the module before the fix. The VBE refuses it, \"Syntax error\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long = 5\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1725_powerpoint_split_long_after",
+      "description": "The quick fix \"Split declaration initializer\" (dim-initializer): the module as the fix leaves it, which compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    n = 5\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1725_powerpoint_split_enum_before",
+      "description": "The quick fix \"Split declaration initializer\" (dim-initializer): the module before the fix. The VBE refuses it, \"Syntax error\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim k As VbMsgBoxResult = vbYes\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1725_powerpoint_split_enum_after",
+      "description": "The quick fix \"Split declaration initializer\" (dim-initializer): the module as the fix leaves it, which compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim k As VbMsgBoxResult\r\n    k = vbYes\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1722_access_set_one_line_if_before",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module before the fix. The VBE refuses it, \"Argument not optional\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    If True Then c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1722_access_set_one_line_if_after",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module as the fix leaves it, which compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    If True Then Set c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1722_access_set_one_line_if_else_before",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module before the fix. The VBE refuses it, \"Argument not optional\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    If False Then Debug.Print 1 Else c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1722_access_set_one_line_if_else_after",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module as the fix leaves it, which compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    If False Then Debug.Print 1 Else Set c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1722_access_set_line_number_before",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module before the fix. The VBE refuses it, \"Argument not optional\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n10 c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1722_access_set_line_number_after",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module as the fix leaves it, which compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n10 Set c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1722_access_set_after_colon_before",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module before the fix. The VBE refuses it, \"Argument not optional\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Debug.Print 1: c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1722_access_set_after_colon_after",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module as the fix leaves it, which compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Debug.Print 1: Set c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1722_access_set_after_label_before",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module before the fix. The VBE refuses it, \"Argument not optional\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Again: c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1722_access_set_after_label_after",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module as the fix leaves it, which compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Again: Set c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1722_access_set_in_case_before",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module before the fix. The VBE refuses it, \"Argument not optional\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Select Case n\r\n    Case 0: c = New Collection\r\n    End Select\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1722_access_set_in_case_after",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module as the fix leaves it, which compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Select Case n\r\n    Case 0: Set c = New Collection\r\n    End Select\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1722_access_set_let_in_if_before",
+      "description": "The quick fix \"Replace Let with Set\" (set-required): the module before the fix. The VBE refuses it, \"Argument not optional\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    If True Then Let c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1722_access_set_let_in_if_after",
+      "description": "The quick fix \"Replace Let with Set\" (set-required): the module as the fix leaves it, which compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    If True Then Set c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1722_access_set_plain_before",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module before the fix. The VBE refuses it, \"Argument not optional\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1722_access_set_plain_after",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module as the fix leaves it, which compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Set c = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1722_access_set_continued_before",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module before the fix. The VBE refuses it, \"Argument not optional\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    c = _\r\n        New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1722_access_set_continued_after",
+      "description": "The quick fix \"Add Set to object assignment\" (set-required): the module as the fix leaves it, which compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Set c = _\r\n        New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1723_access_call_parens_continued_before",
+      "description": "The quick fix \"Add parentheses to Call argument list\" (call-requires-parens): the module before the fix. The VBE refuses it, \"Syntax error\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Call Helper 1, _\r\n        2\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1723_access_call_parens_continued_after",
+      "description": "The quick fix \"Add parentheses to Call argument list\" (call-requires-parens): the module as the fix leaves it, which compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Call Helper(1, _\r\n        2)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1723_access_call_parens_continued_comment_before",
+      "description": "The quick fix \"Add parentheses to Call argument list\" (call-requires-parens): the module before the fix. The VBE refuses it, \"Syntax error\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Call Helper 1, _\r\n        2 ' two\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1723_access_call_parens_continued_comment_after",
+      "description": "The quick fix \"Add parentheses to Call argument list\" (call-requires-parens): the module as the fix leaves it, which compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Call Helper(1, _\r\n        2) ' two\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1723_access_call_parens_three_lines_before",
+      "description": "The quick fix \"Add parentheses to Call argument list\" (call-requires-parens): the module before the fix. The VBE refuses it, \"Syntax error\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Call Helper _\r\n        1, _\r\n        2\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1723_access_call_parens_three_lines_after",
+      "description": "The quick fix \"Add parentheses to Call argument list\" (call-requires-parens): the module as the fix leaves it, which compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Call Helper(1, _\r\n        2)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1723_access_expr_parens_continued_before",
+      "description": "The quick fix \"Add parentheses to function call arguments\" (expression-call-requires-parens): the module before the fix. The VBE refuses it, \"Syntax error\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    n = Twice 3, _\r\n        4\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1723_access_expr_parens_continued_after",
+      "description": "The quick fix \"Add parentheses to function call arguments\" (expression-call-requires-parens): the module as the fix leaves it, which compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    n = Twice(3, _\r\n        4)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1723_access_expr_parens_target_continued_before",
+      "description": "The quick fix \"Add parentheses to function call arguments\" (expression-call-requires-parens): the module before the fix. The VBE refuses it, \"Syntax error\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    n = _\r\n        Twice 3, _\r\n        4\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1723_access_expr_parens_target_continued_after",
+      "description": "The quick fix \"Add parentheses to function call arguments\" (expression-call-requires-parens): the module as the fix leaves it, which compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    n = _\r\n        Twice(3, _\r\n        4)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1724_access_closer_sub_before",
+      "description": "The quick fix \"Insert 'End Sub'\" (missing-block-closer): the module before the fix. The VBE refuses it, \"Expected End Sub\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print 1\r\n\r\nPublic Sub Other()\r\n    Debug.Print 2\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1724_access_closer_sub_after",
+      "description": "The quick fix \"Insert 'End Sub'\" (missing-block-closer): the module as the fix leaves it, which compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print 1\r\nEnd Sub\r\n\r\nPublic Sub Other()\r\n    Debug.Print 2\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1724_access_closer_sub_comment_before",
+      "description": "The quick fix \"Insert 'End Sub'\" (missing-block-closer): the module before the fix. The VBE refuses it, \"Expected End Sub\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print 1\r\n\r\n' Other prints two.\r\nPublic Sub Other()\r\n    Debug.Print 2\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1724_access_closer_sub_comment_after",
+      "description": "The quick fix \"Insert 'End Sub'\" (missing-block-closer): the module as the fix leaves it, which compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print 1\r\nEnd Sub\r\n\r\n' Other prints two.\r\nPublic Sub Other()\r\n    Debug.Print 2\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1724_access_closer_function_before",
+      "description": "The quick fix \"Insert 'End Function'\" (missing-block-closer): the module before the fix. The VBE refuses it, \"Expected End Function\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Function F() As Long\r\n    F = 1\r\n\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print F\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1724_access_closer_function_after",
+      "description": "The quick fix \"Insert 'End Function'\" (missing-block-closer): the module as the fix leaves it, which compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Function F() As Long\r\n    F = 1\r\nEnd Function\r\n\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print F\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1724_access_closer_type_before",
+      "description": "The quick fix \"Insert 'End Type'\" (missing-block-closer): the module before the fix. The VBE refuses it, \"Statement invalid inside Type block\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Type Pair\r\n    A As Long\r\n\r\nPublic Sub XlideOracleEntry()\r\n    Dim p As Pair\r\n    p.A = 1\r\n    Debug.Print p.A\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1724_access_closer_type_after",
+      "description": "The quick fix \"Insert 'End Type'\" (missing-block-closer): the module as the fix leaves it, which compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Type Pair\r\n    A As Long\r\nEnd Type\r\n\r\nPublic Sub XlideOracleEntry()\r\n    Dim p As Pair\r\n    p.A = 1\r\n    Debug.Print p.A\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1724_access_closer_enum_before",
+      "description": "The quick fix \"Insert 'End Enum'\" (missing-block-closer): the module before the fix. The VBE refuses it, \"Invalid inside Enum\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Enum Colour\r\n    Red\r\n    Blue = 2\r\n\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print Red\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1724_access_closer_enum_after",
+      "description": "The quick fix \"Insert 'End Enum'\" (missing-block-closer): the module as the fix leaves it, which compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Enum Colour\r\n    Red\r\n    Blue = 2\r\nEnd Enum\r\n\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print Red\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1724_access_closer_pp_if_before",
+      "description": "The quick fix \"Insert '#End If'\" (missing-block-closer): the module before the fix. The VBE refuses it, \"You must terminate the # If block with an # EndIf\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n#If VBA7 Then\r\n    Debug.Print 1\r\nEnd Sub\r\n\r\nPublic Sub Other()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1724_access_closer_pp_if_after",
+      "description": "The quick fix \"Insert '#End If'\" (missing-block-closer): the module as the fix leaves it, which compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n#If VBA7 Then\r\n    Debug.Print 1\r\n#End If\r\nEnd Sub\r\n\r\nPublic Sub Other()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1725_access_split_new_before",
+      "description": "The quick fix \"Split declaration initializer\" (dim-initializer): the module before the fix. The VBE refuses it, \"Syntax error\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection = New Collection\r\n    Debug.Print c.Count\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1725_access_split_new_after",
+      "description": "The quick fix \"Split declaration initializer\" (dim-initializer): the module as the fix leaves it, which compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Set c = New Collection\r\n    Debug.Print c.Count\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1725_access_split_nothing_before",
+      "description": "The quick fix \"Split declaration initializer\" (dim-initializer): the module before the fix. The VBE refuses it, \"Syntax error\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim o As Object = Nothing\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1725_access_split_nothing_after",
+      "description": "The quick fix \"Split declaration initializer\" (dim-initializer): the module as the fix leaves it, which compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim o As Object\r\n    Set o = Nothing\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1725_access_split_untyped_new_before",
+      "description": "The quick fix \"Split declaration initializer\" (dim-initializer): the module before the fix. The VBE refuses it, \"Syntax error\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim o = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1725_access_split_untyped_new_after",
+      "description": "The quick fix \"Split declaration initializer\" (dim-initializer): the module as the fix leaves it, which compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim o\r\n    Set o = New Collection\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1725_access_split_object_type_before",
+      "description": "The quick fix \"Split declaration initializer\" (dim-initializer): the module before the fix. The VBE refuses it, \"Syntax error\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim a As Collection\r\n    Dim b As Collection = a\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1725_access_split_object_type_after",
+      "description": "The quick fix \"Split declaration initializer\" (dim-initializer): the module as the fix leaves it, which compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim a As Collection\r\n    Dim b As Collection\r\n    Set b = a\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1725_access_split_long_before",
+      "description": "The quick fix \"Split declaration initializer\" (dim-initializer): the module before the fix. The VBE refuses it, \"Syntax error\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long = 5\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1725_access_split_long_after",
+      "description": "The quick fix \"Split declaration initializer\" (dim-initializer): the module as the fix leaves it, which compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    n = 5\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1725_access_split_enum_before",
+      "description": "The quick fix \"Split declaration initializer\" (dim-initializer): the module before the fix. The VBE refuses it, \"Syntax error\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim k As VbMsgBoxResult = vbYes\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1725_access_split_enum_after",
+      "description": "The quick fix \"Split declaration initializer\" (dim-initializer): the module as the fix leaves it, which compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim k As VbMsgBoxResult\r\n    k = vbYes\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
     }
   ]
 }

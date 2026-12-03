@@ -12,6 +12,7 @@ import './indentationRules.test';
 import './hoverSnapshotSurfaces.test';
 import './prefixWindowSurfaces.test';
 import './deadCode.test';
+import './quickFixResults.test';
 import './gitCompare.test';
 import './immediateCompletionSurfaces.test';
 import './largeClassLatency.test';
