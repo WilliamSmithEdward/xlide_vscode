@@ -1631,6 +1631,78 @@ const PRINT_LIST_KEYWORDS: ReadonlySet<string> = new Set(['tab', 'spc']);
 /** The Scripting Runtime's types, which missing-library-reference judges (issue #349). */
 const SCRIPTING_TYPE_NAMES: ReadonlySet<string> = new Set(['dictionary', 'filesystemobject', 'textstream']);
 
+type ClassNameOptions = Pick<AnalyzeModuleOptions, 'projectTypes' | 'hostModel' | 'referencedLibraries'>;
+
+/**
+ * Whether a bare name is a class of a library the project has: VBA's
+ * Collection, a class of the host's library or of a referenced one, or a
+ * Scripting Runtime class where that is referenced. A project type of the
+ * name wins, as it does in the VBE.
+ */
+export function isLibraryClassName(name: string, opts: ClassNameOptions): boolean {
+	const resolved = resolveTypeName(name, { projectTypes: opts.projectTypes, model: opts.hostModel });
+	if (resolved) {
+		return resolved.kind === 'host';
+	}
+	const lower = name.toLowerCase();
+	return lower === 'collection'
+		|| (SCRIPTING_TYPE_NAMES.has(lower) && opts.referencedLibraries?.some((library) => library.toLowerCase() === 'scripting') === true);
+}
+
+/** A member name straight after a type name: `.Count`, `.[Count]`. */
+const MEMBER_AFTER_TYPE_RE = /^\.(?:\[[^\]\r\n]*\]|[A-Za-z_][A-Za-z0-9_]*)/;
+
+/**
+ * A class with a member after it where a type is named: `New
+ * Collection.Count`, `Dim c As Collection.Count`, `New
+ * Excel.Application.Name` (issue #1720, measured in Excel, Word, PowerPoint
+ * and Access 16.0). The VBE reads the whole dotted name as the type. After a
+ * library's class it is "Type mismatch", in a declaration, in `As New`, and
+ * in a New expression wherever that stands. After a class of the project it
+ * is "User-defined type not defined". A name that qualifies types, a
+ * library, a project or a standard module, is not judged here.
+ */
+function memberAfterClassName(
+	source: string,
+	ref: { name: string; qualifier?: string; qualifierSpan?: Span; span: Span; fullSpan?: Span; kind: TypeNameReferenceKind },
+	resolved: ReturnType<typeof resolveTypeName>,
+	qualifierNames: ReadonlySet<string>,
+	opts: ClassNameOptions,
+): { message: string; span: Span } | undefined {
+	if (!ref.qualifier || ref.kind === 'typeOfIs' || ref.kind === 'implements') {
+		return undefined;
+	}
+	const start = (ref.qualifierSpan ?? ref.fullSpan ?? ref.span).start;
+	const end = Math.max(ref.span.end, ref.fullSpan?.end ?? 0);
+	const mismatch = (className: string, to: number) => ({
+		message: `'${className}' is a class, so no type is named '${source.slice(start, to)}': a member cannot follow a class where a type is named. `
+			+ 'Create the object first and read the member from the variable. This is a VBE compile error: Type mismatch.',
+		span: { start, end: to },
+	});
+	// `Library.Class.Member`: the reference is the class, and a member follows.
+	const member = MEMBER_AFTER_TYPE_RE.exec(source.slice(end, end + 260));
+	if (member) {
+		const libraryClass = resolved?.kind === 'host' || (ref.qualifier.toLowerCase() === 'vba' && ref.name.toLowerCase() === 'collection');
+		return libraryClass ? mismatch(`${ref.qualifier}.${ref.name}`, end + member[0].length) : undefined;
+	}
+	// `Class.Member`: the qualifier is the class.
+	if (resolved || qualifierNames.has(ref.qualifier.toLowerCase())) {
+		return undefined;
+	}
+	if (isLibraryClassName(ref.qualifier, opts)) {
+		return mismatch(ref.qualifier, end);
+	}
+	const own = resolveTypeName(ref.qualifier, { projectTypes: opts.projectTypes, model: opts.hostModel });
+	if (own?.kind === 'class') {
+		return {
+			message: `'${ref.qualifier}' is a class of this project, and a class holds no type, so no type is named '${source.slice(start, end)}'. `
+				+ 'This is a VBE compile error: User-defined type not defined.',
+			span: { start, end },
+		};
+	}
+	return undefined;
+}
+
 export function checkInvalidAsTypeNames(
 	source: string,
 	mod: ModuleNode,
@@ -1644,6 +1716,7 @@ export function checkInvalidAsTypeNames(
 	let ownTypes: Set<string> | undefined;
 	let standardModules: Set<string> | undefined;
 	let qualifiedEnumTypes: Set<string> | undefined;
+	let qualifierNames: Set<string> | undefined;
 	let libraries: readonly (ReadonlySet<string> | undefined)[] | undefined;
 	for (const ref of collectTypeNameReferences(source)) {
 		if (activity?.isInactive(ref.span)) {
@@ -1692,6 +1765,19 @@ export function checkInvalidAsTypeNames(
 				ref.span,
 			);
 			continue;
+		}
+		if (ref.qualifier) {
+			qualifierNames ??= new Set([
+				'vba', opts.hostModel?.hostName ?? opts.host ?? 'Excel', opts.projectName ?? '',
+				...(opts.referencedLibraries ?? []), ...(opts.referencedProjects ?? []),
+				...(opts.projectClassMembers ?? []).filter((type) => type.kind === 'standardModule').map((type) => type.name),
+				...(opts.moduleKind === 'standard' && opts.moduleName ? [opts.moduleName] : []),
+			].map((name) => name.toLowerCase()));
+			const classUse = memberAfterClassName(source, ref, resolved, qualifierNames, opts);
+			if (classUse) {
+				push('invalidAsTypeName', classUse.message, classUse.span);
+				continue;
+			}
 		}
 		// `Dim t As Tab` is a Syntax error even in Excel, whose library has a
 		// Tab type: unqualified, the Print keyword wins (issue #1413, measured
