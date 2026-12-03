@@ -254,8 +254,8 @@ export function checkMissingLibraryReference(
 	projectModules: ReadonlySet<string> = new Set(),
 	bindings?: SourceQualifierBindings,
 	project?: ProjectNames,
-	/** Whether a name is a library's class: `Collection.Count` names no library, and invalid-as-type-name reports it (issue #1720). */
-	isClassName: (name: string) => boolean = () => false,
+	/** Whether a name is a type, a library's or the project's: `Collection.Count` names no library, and invalid-as-type-name reports it (issue #1720). */
+	isTypeName: (name: string) => boolean = () => false,
 ): void {
 	const present = librariesInModel(model);
 	// Nothing is known about any library, so nothing can be said about one
@@ -291,7 +291,7 @@ export function checkMissingLibraryReference(
 			// A library XLIDE cannot add: judged only in a type position, and
 			// only where the project's references and modules are known.
 			qualifiers ??= knownQualifiers(model, projectModules, project) ?? NO_JUDGEMENT;
-			if (found.typeQualifier && qualifiers !== NO_JUDGEMENT && !qualifiers.has(lower) && !seen.has(lower) && !isClassName(found.library)) {
+			if (found.typeQualifier && qualifiers !== NO_JUDGEMENT && !qualifiers.has(lower) && !seen.has(lower) && !isTypeName(found.library)) {
 				seen.add(lower);
 				push(
 					'missingLibraryReference',

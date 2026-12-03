@@ -282048,6 +282048,1480 @@
       ],
       "evidencePhase": "compile",
       "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_excel_errobject_new",
+      "description": "Debug.Print New ErrObject.Number: a name after a type where a type is named. The VBE refuses it, \"Type mismatch\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print New ErrObject.Number\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_excel_errobject_as",
+      "description": "Dim e As ErrObject.Number: a name after a type where a type is named. The VBE refuses it, \"Type mismatch\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim e As ErrObject.Number\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_excel_stdpicture_as",
+      "description": "Dim p As StdPicture.Handle: a name after a type where a type is named. The VBE refuses it, \"Type mismatch\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim p As StdPicture.Handle\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_excel_stdfont_new",
+      "description": "Debug.Print New StdFont.Name: a name after a type where a type is named. The VBE refuses it, \"Type mismatch\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print New StdFont.Name\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_excel_stdole_3part",
+      "description": "Debug.Print New stdole.StdFont.Name: a name after a type where a type is named. The VBE refuses it, \"Type mismatch\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print New stdole.StdFont.Name\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_excel_commandbar_as",
+      "description": "Dim b As CommandBar.Name: a name after a type where a type is named. The VBE refuses it, \"Type mismatch\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim b As CommandBar.Name\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_excel_office_3part",
+      "description": "Dim b As Office.CommandBar.Name: a name after a type where a type is named. The VBE refuses it, \"Type mismatch\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim b As Office.CommandBar.Name\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_excel_scripting_3part",
+      "description": "Debug.Print New Scripting.Dictionary.Count: a name after a type where a type is named. The VBE refuses it, \"Type mismatch\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "references": [
+        {
+          "guid": "{420B2830-E718-11CF-893D-00A0C9054228}",
+          "major": 1,
+          "minor": 0
+        }
+      ],
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print New Scripting.Dictionary.Count\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_excel_hostclass_as",
+      "description": "Dim a As Application.Name: a name after a type where a type is named. The VBE refuses it, \"Type mismatch\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim a As Application.Name\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_excel_vbenum_as",
+      "description": "Dim k As VbMsgBoxResult.vbYes: a name after a type where a type is named. The VBE refuses it, \"Type mismatch\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim k As VbMsgBoxResult.vbYes\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_excel_hostenum_as",
+      "description": "Dim k As XlDirection.xlUp: a name after a type where a type is named. The VBE refuses it, \"Type mismatch\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim k As XlDirection.xlUp\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_excel_vbamodule_as",
+      "description": "Dim s As Strings.Left: a name after a type where a type is named. The VBE refuses it, \"Automation type not supported in Visual Basic\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim s As Strings.Left\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_excel_projenum_as",
+      "description": "Dim k As Colour.Red: a name after a type where a type is named. The VBE refuses it, \"User-defined type not defined\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Enum Colour\r\n    Red = 1\r\nEnd Enum\r\nPublic Sub XlideOracleEntry()\r\n    Dim k As Colour.Red\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_excel_projudt_as",
+      "description": "Dim t As Point2.X: a name after a type where a type is named. The VBE refuses it, \"User-defined type not defined\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Type Point2\r\n    X As Long\r\nEnd Type\r\nPublic Sub XlideOracleEntry()\r\n    Dim t As Point2.X\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_excel_userform_as",
+      "description": "Dim f As UserForm1.Caption: a name after a type where a type is named. The VBE refuses it, \"User-defined type not defined\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "UserForm1",
+          "type": "userform",
+          "source": "Option Explicit\r\n"
+        },
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim f As UserForm1.Caption\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_excel_userform_new",
+      "description": "Debug.Print New UserForm1.Caption: a name after a type where a type is named. The VBE refuses it, \"User-defined type not defined\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "UserForm1",
+          "type": "userform",
+          "source": "Option Explicit\r\n"
+        },
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print New UserForm1.Caption\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_excel_projqual_new",
+      "description": "Debug.Print New VBAProject.Widget.Count: a name after a type where a type is named. The VBE refuses it, \"User-defined type not defined\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "Widget",
+          "type": "class",
+          "source": "Option Explicit\r\nPublic Function Count() As Long\r\nEnd Function\r\n"
+        },
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print New VBAProject.Widget.Count\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_excel_projqual_as",
+      "description": "Dim w As VBAProject.Widget.Count: a name after a type where a type is named. The VBE refuses it, \"User-defined type not defined\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "Widget",
+          "type": "class",
+          "source": "Option Explicit\r\nPublic Function Count() As Long\r\nEnd Function\r\n"
+        },
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim w As VBAProject.Widget.Count\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_excel_document_thisworkbook_as",
+      "description": "Dim d As ThisWorkbook.Name: a name after a type where a type is named. The VBE refuses it, \"User-defined type not defined\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "ThisWorkbook",
+          "type": "document",
+          "source": "Option Explicit\r\n"
+        },
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim d As ThisWorkbook.Name\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_excel_document_thisworkbook_new",
+      "description": "Debug.Print New ThisWorkbook.Name: a name after a type where a type is named. The VBE refuses it, \"User-defined type not defined\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "ThisWorkbook",
+          "type": "document",
+          "source": "Option Explicit\r\n"
+        },
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print New ThisWorkbook.Name\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_excel_document_sheet1_as",
+      "description": "Dim d As Sheet1.Name: a name after a type where a type is named. The VBE refuses it, \"User-defined type not defined\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "Sheet1",
+          "type": "document",
+          "source": "Option Explicit\r\n"
+        },
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim d As Sheet1.Name\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_excel_document_sheet1_new",
+      "description": "Debug.Print New Sheet1.Name: a name after a type where a type is named. The VBE refuses it, \"User-defined type not defined\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "Sheet1",
+          "type": "document",
+          "source": "Option Explicit\r\n"
+        },
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print New Sheet1.Name\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_word_errobject_new",
+      "description": "Debug.Print New ErrObject.Number: a name after a type where a type is named. The VBE refuses it, \"Type mismatch\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print New ErrObject.Number\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_word_errobject_as",
+      "description": "Dim e As ErrObject.Number: a name after a type where a type is named. The VBE refuses it, \"Type mismatch\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim e As ErrObject.Number\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_word_stdpicture_as",
+      "description": "Dim p As StdPicture.Handle: a name after a type where a type is named. The VBE refuses it, \"Type mismatch\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim p As StdPicture.Handle\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_word_stdfont_new",
+      "description": "Debug.Print New StdFont.Name: a name after a type where a type is named. The VBE refuses it, \"Type mismatch\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print New StdFont.Name\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_word_stdole_3part",
+      "description": "Debug.Print New stdole.StdFont.Name: a name after a type where a type is named. The VBE refuses it, \"Type mismatch\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print New stdole.StdFont.Name\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_word_commandbar_as",
+      "description": "Dim b As CommandBar.Name: a name after a type where a type is named. The VBE refuses it, \"Type mismatch\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim b As CommandBar.Name\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_word_office_3part",
+      "description": "Dim b As Office.CommandBar.Name: a name after a type where a type is named. The VBE refuses it, \"Type mismatch\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim b As Office.CommandBar.Name\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_word_scripting_3part",
+      "description": "Debug.Print New Scripting.Dictionary.Count: a name after a type where a type is named. The VBE refuses it, \"Type mismatch\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "references": [
+        {
+          "guid": "{420B2830-E718-11CF-893D-00A0C9054228}",
+          "major": 1,
+          "minor": 0
+        }
+      ],
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print New Scripting.Dictionary.Count\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_word_hostclass_as",
+      "description": "Dim a As Application.Name: a name after a type where a type is named. The VBE refuses it, \"Type mismatch\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim a As Application.Name\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_word_vbenum_as",
+      "description": "Dim k As VbMsgBoxResult.vbYes: a name after a type where a type is named. The VBE refuses it, \"Type mismatch\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim k As VbMsgBoxResult.vbYes\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_word_hostenum_as",
+      "description": "Dim k As WdColor.wdColorRed: a name after a type where a type is named. The VBE refuses it, \"Type mismatch\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim k As WdColor.wdColorRed\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_word_vbamodule_as",
+      "description": "Dim s As Strings.Left: a name after a type where a type is named. The VBE refuses it, \"Automation type not supported in Visual Basic\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim s As Strings.Left\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_word_projenum_as",
+      "description": "Dim k As Colour.Red: a name after a type where a type is named. The VBE refuses it, \"User-defined type not defined\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Enum Colour\r\n    Red = 1\r\nEnd Enum\r\nPublic Sub XlideOracleEntry()\r\n    Dim k As Colour.Red\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_word_projudt_as",
+      "description": "Dim t As Point2.X: a name after a type where a type is named. The VBE refuses it, \"User-defined type not defined\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Type Point2\r\n    X As Long\r\nEnd Type\r\nPublic Sub XlideOracleEntry()\r\n    Dim t As Point2.X\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_word_userform_as",
+      "description": "Dim f As UserForm1.Caption: a name after a type where a type is named. The VBE refuses it, \"User-defined type not defined\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "UserForm1",
+          "type": "userform",
+          "source": "Option Explicit\r\n"
+        },
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim f As UserForm1.Caption\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_word_userform_new",
+      "description": "Debug.Print New UserForm1.Caption: a name after a type where a type is named. The VBE refuses it, \"User-defined type not defined\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "UserForm1",
+          "type": "userform",
+          "source": "Option Explicit\r\n"
+        },
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print New UserForm1.Caption\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_word_projqual_new",
+      "description": "Debug.Print New Project.Widget.Count: a name after a type where a type is named. The VBE refuses it, \"User-defined type not defined\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "Widget",
+          "type": "class",
+          "source": "Option Explicit\r\nPublic Function Count() As Long\r\nEnd Function\r\n"
+        },
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print New Project.Widget.Count\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_word_projqual_as",
+      "description": "Dim w As Project.Widget.Count: a name after a type where a type is named. The VBE refuses it, \"User-defined type not defined\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "Widget",
+          "type": "class",
+          "source": "Option Explicit\r\nPublic Function Count() As Long\r\nEnd Function\r\n"
+        },
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim w As Project.Widget.Count\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_word_document_thisdocument_as",
+      "description": "Dim d As ThisDocument.Name: a name after a type where a type is named. The VBE refuses it, \"User-defined type not defined\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "ThisDocument",
+          "type": "document",
+          "source": "Option Explicit\r\n"
+        },
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim d As ThisDocument.Name\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_word_document_thisdocument_new",
+      "description": "Debug.Print New ThisDocument.Name: a name after a type where a type is named. The VBE refuses it, \"User-defined type not defined\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "ThisDocument",
+          "type": "document",
+          "source": "Option Explicit\r\n"
+        },
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print New ThisDocument.Name\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_powerpoint_errobject_new",
+      "description": "Debug.Print New ErrObject.Number: a name after a type where a type is named. The VBE refuses it, \"Type mismatch\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print New ErrObject.Number\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_powerpoint_errobject_as",
+      "description": "Dim e As ErrObject.Number: a name after a type where a type is named. The VBE refuses it, \"Type mismatch\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim e As ErrObject.Number\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_powerpoint_stdpicture_as",
+      "description": "Dim p As StdPicture.Handle: a name after a type where a type is named. The VBE refuses it, \"Type mismatch\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim p As StdPicture.Handle\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_powerpoint_stdfont_new",
+      "description": "Debug.Print New StdFont.Name: a name after a type where a type is named. The VBE refuses it, \"Type mismatch\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print New StdFont.Name\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_powerpoint_stdole_3part",
+      "description": "Debug.Print New stdole.StdFont.Name: a name after a type where a type is named. The VBE refuses it, \"Type mismatch\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print New stdole.StdFont.Name\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_powerpoint_commandbar_as",
+      "description": "Dim b As CommandBar.Name: a name after a type where a type is named. The VBE refuses it, \"Type mismatch\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim b As CommandBar.Name\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_powerpoint_office_3part",
+      "description": "Dim b As Office.CommandBar.Name: a name after a type where a type is named. The VBE refuses it, \"Type mismatch\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim b As Office.CommandBar.Name\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_powerpoint_scripting_3part",
+      "description": "Debug.Print New Scripting.Dictionary.Count: a name after a type where a type is named. The VBE refuses it, \"Type mismatch\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "references": [
+        {
+          "guid": "{420B2830-E718-11CF-893D-00A0C9054228}",
+          "major": 1,
+          "minor": 0
+        }
+      ],
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print New Scripting.Dictionary.Count\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_powerpoint_hostclass_as",
+      "description": "Dim a As Application.Name: a name after a type where a type is named. The VBE refuses it, \"Type mismatch\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim a As Application.Name\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_powerpoint_vbenum_as",
+      "description": "Dim k As VbMsgBoxResult.vbYes: a name after a type where a type is named. The VBE refuses it, \"Type mismatch\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim k As VbMsgBoxResult.vbYes\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_powerpoint_hostenum_as",
+      "description": "Dim k As PpSlideLayout.ppLayoutBlank: a name after a type where a type is named. The VBE refuses it, \"Type mismatch\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim k As PpSlideLayout.ppLayoutBlank\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_powerpoint_vbamodule_as",
+      "description": "Dim s As Strings.Left: a name after a type where a type is named. The VBE refuses it, \"Automation type not supported in Visual Basic\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim s As Strings.Left\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_powerpoint_projenum_as",
+      "description": "Dim k As Colour.Red: a name after a type where a type is named. The VBE refuses it, \"User-defined type not defined\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Enum Colour\r\n    Red = 1\r\nEnd Enum\r\nPublic Sub XlideOracleEntry()\r\n    Dim k As Colour.Red\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_powerpoint_projudt_as",
+      "description": "Dim t As Point2.X: a name after a type where a type is named. The VBE refuses it, \"User-defined type not defined\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Type Point2\r\n    X As Long\r\nEnd Type\r\nPublic Sub XlideOracleEntry()\r\n    Dim t As Point2.X\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_powerpoint_userform_as",
+      "description": "Dim f As UserForm1.Caption: a name after a type where a type is named. The VBE refuses it, \"User-defined type not defined\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "UserForm1",
+          "type": "userform",
+          "source": "Option Explicit\r\n"
+        },
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim f As UserForm1.Caption\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_powerpoint_userform_new",
+      "description": "Debug.Print New UserForm1.Caption: a name after a type where a type is named. The VBE refuses it, \"User-defined type not defined\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "UserForm1",
+          "type": "userform",
+          "source": "Option Explicit\r\n"
+        },
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print New UserForm1.Caption\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_powerpoint_projqual_new",
+      "description": "Debug.Print New VBAProject.Widget.Count: a name after a type where a type is named. The VBE refuses it, \"User-defined type not defined\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "Widget",
+          "type": "class",
+          "source": "Option Explicit\r\nPublic Function Count() As Long\r\nEnd Function\r\n"
+        },
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print New VBAProject.Widget.Count\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_powerpoint_projqual_as",
+      "description": "Dim w As VBAProject.Widget.Count: a name after a type where a type is named. The VBE refuses it, \"User-defined type not defined\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "Widget",
+          "type": "class",
+          "source": "Option Explicit\r\nPublic Function Count() As Long\r\nEnd Function\r\n"
+        },
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim w As VBAProject.Widget.Count\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_access_errobject_new",
+      "description": "Debug.Print New ErrObject.Number: a name after a type where a type is named. The VBE refuses it, \"Type mismatch\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print New ErrObject.Number\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_access_errobject_as",
+      "description": "Dim e As ErrObject.Number: a name after a type where a type is named. The VBE refuses it, \"Type mismatch\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim e As ErrObject.Number\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_access_stdpicture_as",
+      "description": "Dim p As StdPicture.Handle: a name after a type where a type is named. The VBE refuses it, \"Type mismatch\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim p As StdPicture.Handle\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_access_stdfont_new",
+      "description": "Debug.Print New StdFont.Name: a name after a type where a type is named. The VBE refuses it, \"Type mismatch\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print New StdFont.Name\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_access_stdole_3part",
+      "description": "Debug.Print New stdole.StdFont.Name: a name after a type where a type is named. The VBE refuses it, \"Type mismatch\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print New stdole.StdFont.Name\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_access_commandbar_as",
+      "description": "Dim b As CommandBar.Name: a name after a type where a type is named. The VBE refuses it, \"User-defined type not defined\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim b As CommandBar.Name\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_access_office_3part",
+      "description": "Dim b As Office.CommandBar.Name: a name after a type where a type is named. The VBE refuses it, \"User-defined type not defined\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim b As Office.CommandBar.Name\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_access_scripting_3part",
+      "description": "Debug.Print New Scripting.Dictionary.Count: a name after a type where a type is named. The VBE refuses it, \"Type mismatch\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "references": [
+        {
+          "guid": "{420B2830-E718-11CF-893D-00A0C9054228}",
+          "major": 1,
+          "minor": 0
+        }
+      ],
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print New Scripting.Dictionary.Count\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_access_hostclass_as",
+      "description": "Dim a As Application.Name: a name after a type where a type is named. The VBE refuses it, \"Type mismatch\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim a As Application.Name\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_access_vbenum_as",
+      "description": "Dim k As VbMsgBoxResult.vbYes: a name after a type where a type is named. The VBE refuses it, \"Type mismatch\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim k As VbMsgBoxResult.vbYes\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_access_hostenum_as",
+      "description": "Dim k As AcFormView.acNormal: a name after a type where a type is named. The VBE refuses it, \"Type mismatch\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim k As AcFormView.acNormal\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_access_vbamodule_as",
+      "description": "Dim s As Strings.Left: a name after a type where a type is named. The VBE refuses it, \"Automation type not supported in Visual Basic\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim s As Strings.Left\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_access_projenum_as",
+      "description": "Dim k As Colour.Red: a name after a type where a type is named. The VBE refuses it, \"User-defined type not defined\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Enum Colour\r\n    Red = 1\r\nEnd Enum\r\nPublic Sub XlideOracleEntry()\r\n    Dim k As Colour.Red\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_access_projudt_as",
+      "description": "Dim t As Point2.X: a name after a type where a type is named. The VBE refuses it, \"User-defined type not defined\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Type Point2\r\n    X As Long\r\nEnd Type\r\nPublic Sub XlideOracleEntry()\r\n    Dim t As Point2.X\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_access_userform_as",
+      "description": "Dim f As UserForm1.Caption: a name after a type where a type is named. The VBE refuses it, \"User-defined type not defined\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "UserForm1",
+          "type": "userform",
+          "source": "Option Explicit\r\n"
+        },
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim f As UserForm1.Caption\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1720_access_userform_new",
+      "description": "Debug.Print New UserForm1.Caption: a name after a type where a type is named. The VBE refuses it, \"User-defined type not defined\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "UserForm1",
+          "type": "userform",
+          "source": "Option Explicit\r\n"
+        },
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print New UserForm1.Caption\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
     }
   ]
 }

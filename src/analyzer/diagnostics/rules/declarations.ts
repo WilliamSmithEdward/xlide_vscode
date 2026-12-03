@@ -1631,76 +1631,122 @@ const PRINT_LIST_KEYWORDS: ReadonlySet<string> = new Set(['tab', 'spc']);
 /** The Scripting Runtime's types, which missing-library-reference judges (issue #349). */
 const SCRIPTING_TYPE_NAMES: ReadonlySet<string> = new Set(['dictionary', 'filesystemobject', 'textstream']);
 
-type ClassNameOptions = Pick<AnalyzeModuleOptions, 'projectTypes' | 'hostModel' | 'referencedLibraries'>;
+type TypeNameOptions = Pick<AnalyzeModuleOptions,
+	'projectTypes' | 'projectClassMembers' | 'hostModel' | 'host' | 'referencedLibraries' | 'projectName'>;
+
+/** VBA's standard modules, which its type library lists beside its classes and Enums. */
+const VBA_MODULE_NAMES: ReadonlySet<string> = new Set([
+	'constants', 'conversion', 'datetime', 'filesystem', 'financial', 'information', 'interaction', 'math', 'strings',
+]);
+
+/** The libraries a project certainly has, lowercased: VBA, its host's own, and those its references name. */
+function presentLibraries(opts: TypeNameOptions): string[] {
+	return [...new Set(['vba', opts.hostModel?.hostName ?? opts.host ?? 'Excel', ...(opts.referencedLibraries ?? [])].map((library) => library.toLowerCase()))];
+}
 
 /**
- * Whether a bare name is a class of a library the project has: VBA's
- * Collection, a class of the host's library or of a referenced one, or a
- * Scripting Runtime class where that is referenced. A project type of the
- * name wins, as it does in the VBE.
+ * The project's own types by name, lowercased: its classes, document
+ * modules and UserForms, and every Type and Enum this module can name, its
+ * own Private ones included.
  */
-export function isLibraryClassName(name: string, opts: ClassNameOptions): boolean {
-	const resolved = resolveTypeName(name, { projectTypes: opts.projectTypes, model: opts.hostModel });
-	if (resolved) {
-		return resolved.kind === 'host';
-	}
+export function projectTypeNames(mod: ModuleNode, activity: ConditionalActivityTracker | undefined, opts: TypeNameOptions): Set<string> {
+	return new Set([
+		...(opts.projectTypes ?? []).map((type) => type.name),
+		...(opts.projectClassMembers ?? []).filter((type) => type.kind !== 'standardModule').map((type) => type.name),
+		...activeModuleMembers(mod, activity).filter((member) => member.kind === 'Type' || member.kind === 'Enum').map((member) => member.name),
+	].map((name) => name.toLowerCase()));
+}
+
+/**
+ * What a bare name is in the libraries the project has: a class or Enum
+ * (`type`), one of VBA's modules, or undefined when none of them holds it.
+ * The libraries are read in reference order, VBA first. Where the
+ * references are not known, a type the host's model carries counts too.
+ */
+export function libraryTypeKind(name: string, opts: TypeNameOptions): 'type' | 'module' | undefined {
 	const lower = name.toLowerCase();
-	return lower === 'collection'
-		|| (SCRIPTING_TYPE_NAMES.has(lower) && opts.referencedLibraries?.some((library) => library.toLowerCase() === 'scripting') === true);
+	for (const library of presentLibraries(opts)) {
+		if (libraryTypeNames(library)?.has(lower)) {
+			return library === 'vba' && VBA_MODULE_NAMES.has(lower) ? 'module' : 'type';
+		}
+	}
+	return opts.referencedLibraries === undefined && resolveTypeName(name, { model: opts.hostModel })?.kind === 'host' ? 'type' : undefined;
 }
 
 /** A member name straight after a type name: `.Count`, `.[Count]`. */
 const MEMBER_AFTER_TYPE_RE = /^\.(?:\[[^\]\r\n]*\]|[A-Za-z_][A-Za-z0-9_]*)/;
 
 /**
- * A class with a member after it where a type is named: `New
- * Collection.Count`, `Dim c As Collection.Count`, `New
- * Excel.Application.Name` (issue #1720, measured in Excel, Word, PowerPoint
- * and Access 16.0). The VBE reads the whole dotted name as the type. After a
- * library's class it is "Type mismatch", in a declaration, in `As New`, and
- * in a New expression wherever that stands. After a class of the project it
- * is "User-defined type not defined". A name that qualifies types, a
- * library, a project or a standard module, is not judged here.
+ * A name after a type where a type is named: `New Collection.Count`, `Dim c
+ * As Collection.Count`, `New Excel.Application.Name` (issue #1720, measured
+ * in Excel, Word, PowerPoint and Access 16.0). The VBE reads the whole
+ * dotted name as the type, in a declaration, in `As New`, and in a New
+ * expression wherever that stands:
+ *
+ * - after a class or Enum of a library the project has, `Collection.Count`,
+ *   `VbMsgBoxResult.vbYes`, `stdole.StdFont.Name`: "Type mismatch";
+ * - after one of VBA's modules, `Strings.Left`: "Automation type not
+ *   supported in Visual Basic";
+ * - after a type of the project, a class, a document module, a UserForm, a
+ *   Type or an Enum, bare or behind the project's name: "User-defined type
+ *   not defined".
+ *
+ * A name that qualifies types, a library, a project or a standard module,
+ * is not judged here.
  */
-function memberAfterClassName(
+function memberAfterTypeName(
 	source: string,
 	ref: { name: string; qualifier?: string; qualifierSpan?: Span; span: Span; fullSpan?: Span; kind: TypeNameReferenceKind },
 	resolved: ReturnType<typeof resolveTypeName>,
 	qualifierNames: ReadonlySet<string>,
-	opts: ClassNameOptions,
+	projectTypes: ReadonlySet<string>,
+	opts: TypeNameOptions,
 ): { message: string; span: Span } | undefined {
 	if (!ref.qualifier || ref.kind === 'typeOfIs' || ref.kind === 'implements') {
 		return undefined;
 	}
 	const start = (ref.qualifierSpan ?? ref.fullSpan ?? ref.span).start;
 	const end = Math.max(ref.span.end, ref.fullSpan?.end ?? 0);
-	const mismatch = (className: string, to: number) => ({
-		message: `'${className}' is a class, so no type is named '${source.slice(start, to)}': a member cannot follow a class where a type is named. `
-			+ 'Create the object first and read the member from the variable. This is a VBE compile error: Type mismatch.',
+	const mismatch = (typeName: string, to: number) => ({
+		message: `'${typeName}' is a class or Enum of a library this project has, and no type is named inside one, so '${source.slice(start, to)}' is no type. `
+			+ 'To read a member of a new object, create the object first. This is a VBE compile error: Type mismatch.',
 		span: { start, end: to },
 	});
-	// `Library.Class.Member`: the reference is the class, and a member follows.
+	const undefinedType = (typeName: string, to: number) => ({
+		message: `'${typeName}' is a module or type of this project, and no type is named inside one, so '${source.slice(start, to)}' is no type. `
+			+ 'This is a VBE compile error: User-defined type not defined.',
+		span: { start, end: to },
+	});
+	const qualifier = ref.qualifier.toLowerCase();
+	// `Qualifier.Type.Member`: the reference is the type, and a name follows it.
 	const member = MEMBER_AFTER_TYPE_RE.exec(source.slice(end, end + 260));
 	if (member) {
-		const libraryClass = resolved?.kind === 'host' || (ref.qualifier.toLowerCase() === 'vba' && ref.name.toLowerCase() === 'collection');
-		return libraryClass ? mismatch(`${ref.qualifier}.${ref.name}`, end + member[0].length) : undefined;
+		const name = ref.name.toLowerCase();
+		const to = end + member[0].length;
+		if (opts.projectName && qualifier === opts.projectName.toLowerCase() && projectTypes.has(name)) {
+			return undefinedType(`${ref.qualifier}.${ref.name}`, to);
+		}
+		const inLibrary = presentLibraries(opts).includes(qualifier) && libraryTypeNames(qualifier)?.has(name) === true
+			&& !(qualifier === 'vba' && VBA_MODULE_NAMES.has(name));
+		return inLibrary || (opts.referencedLibraries === undefined && resolved?.kind === 'host')
+			? mismatch(`${ref.qualifier}.${ref.name}`, to) : undefined;
 	}
-	// `Class.Member`: the qualifier is the class.
-	if (resolved || qualifierNames.has(ref.qualifier.toLowerCase())) {
+	// `Type.Member`: the qualifier is the type.
+	if (resolved || qualifierNames.has(qualifier)) {
 		return undefined;
 	}
-	if (isLibraryClassName(ref.qualifier, opts)) {
-		return mismatch(ref.qualifier, end);
+	if (projectTypes.has(qualifier)) {
+		return undefinedType(ref.qualifier, end);
 	}
-	const own = resolveTypeName(ref.qualifier, { projectTypes: opts.projectTypes, model: opts.hostModel });
-	if (own?.kind === 'class') {
+	const kind = libraryTypeKind(ref.qualifier, opts);
+	if (kind === 'module') {
 		return {
-			message: `'${ref.qualifier}' is a class of this project, and a class holds no type, so no type is named '${source.slice(start, end)}'. `
-				+ 'This is a VBE compile error: User-defined type not defined.',
+			message: `'${ref.qualifier}' is a module of the VBA library, not a type, so '${source.slice(start, end)}' is no type. `
+				+ 'This is a VBE compile error: Automation type not supported in Visual Basic.',
 			span: { start, end },
 		};
 	}
-	return undefined;
+	return kind === 'type' ? mismatch(ref.qualifier, end) : undefined;
 }
 
 export function checkInvalidAsTypeNames(
@@ -1717,6 +1763,7 @@ export function checkInvalidAsTypeNames(
 	let standardModules: Set<string> | undefined;
 	let qualifiedEnumTypes: Set<string> | undefined;
 	let qualifierNames: Set<string> | undefined;
+	let projectNames: Set<string> | undefined;
 	let libraries: readonly (ReadonlySet<string> | undefined)[] | undefined;
 	for (const ref of collectTypeNameReferences(source)) {
 		if (activity?.isInactive(ref.span)) {
@@ -1773,7 +1820,7 @@ export function checkInvalidAsTypeNames(
 				...(opts.projectClassMembers ?? []).filter((type) => type.kind === 'standardModule').map((type) => type.name),
 				...(opts.moduleKind === 'standard' && opts.moduleName ? [opts.moduleName] : []),
 			].map((name) => name.toLowerCase()));
-			const classUse = memberAfterClassName(source, ref, resolved, qualifierNames, opts);
+			const classUse = memberAfterTypeName(source, ref, resolved, qualifierNames, projectNames ??= projectTypeNames(mod, activity, opts), opts);
 			if (classUse) {
 				push('invalidAsTypeName', classUse.message, classUse.span);
 				continue;
