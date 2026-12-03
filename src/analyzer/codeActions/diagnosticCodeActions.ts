@@ -5,6 +5,7 @@ import {
 	explicitCallStatementBareRuntimeRewrite,
 	standaloneEmptyParenthesizedCallStatement,
 } from '../call/callContext';
+import { resolveTypeName } from '../completion/typeCompletion';
 import { detectEol, leadingWhitespace } from '../../vbaSourceScan';
 import { ANALYSIS_SUPPRESSION_DIRECTIVE_CODE, statementLineStart } from '../diagnostics/analysisSuppressions';
 import { diagnosticSuppressionScopesForCode } from '../diagnostics/ruleMetadata';
@@ -283,7 +284,7 @@ function callRequiresParensActions(
 	source: string,
 	span: Span,
 ): VbaDiagnosticCodeAction[] {
-	const line = physicalLineSpan(source, span.start);
+	const line = logicalLineSpan(source, span.start);
 	const args = explicitCallStatementArgumentListWithoutParens(source, line);
 	if (!args || args.firstArgumentSpan.start !== span.start) {
 		return [];
@@ -309,8 +310,8 @@ function expressionCallRequiresParensActions(
 	source: string,
 	span: Span,
 ): VbaDiagnosticCodeAction[] {
-	const line = physicalLineSpan(source, span.start);
-	const toks = tokenize(source.slice(line.start, line.end));
+	const line = logicalLineSpan(source, span.start);
+	const toks = tokenize(source.slice(line.start, line.end)).filter((tok) => tok.kind !== 'newline');
 	const calleeIdx = tokenIndexAtAbsoluteStart(toks, line, span.start);
 	if (calleeIdx < 1 || toks[calleeIdx - 1].rawText !== '=') {
 		return [];
@@ -428,13 +429,34 @@ function missingBlockCloserActions(
 	}];
 }
 
+/**
+ * Where the statement holding `offset` starts on its physical line: after
+ * the last `:`, `Then` or `Else` before it, or after a line number, else at
+ * the line's first token (issue #1722). `If True Then c = New Collection`
+ * and `10 c = New Collection` are assignments that do not start their line,
+ * and a word put at the line's start there is a Syntax error in the VBE.
+ */
+function statementStartBefore(source: string, offset: number): number | undefined {
+	const line = physicalLineSpan(source, offset);
+	const toks = tokenize(source.slice(line.start, line.end)).filter((tok) => tok.kind !== 'newline');
+	let first = 0;
+	for (let i = 0; i < toks.length && line.start + toks[i].start < offset; i++) {
+		const word = toks[i].rawText.toLowerCase();
+		if (toks[i].kind === 'colon' || (toks[i].kind === 'keyword' && (word === 'then' || word === 'else'))
+			|| (i === 0 && toks[i].kind === 'integerLiteral')) {
+			first = i + 1;
+		}
+	}
+	const tok = toks[first];
+	return tok && tok.kind !== 'comment' && line.start + tok.start <= offset ? line.start + tok.start : undefined;
+}
+
 function setRequiredActions(
 	source: string,
 	span: Span,
 ): VbaDiagnosticCodeAction[] {
-	const line = physicalLineSpan(source, span.start);
-	const statementStart = firstNonWhitespaceOffset(source, line);
-	if (statementStart === undefined || source.slice(statementStart, span.start).includes(':')) {
+	const statementStart = statementStartBefore(source, span.start);
+	if (statementStart === undefined) {
 		return [];
 	}
 	const letPrefix = /^Let[ \t]+/i.exec(source.slice(statementStart, span.start));
@@ -459,9 +481,8 @@ function setRequiresObjectActions(
 	source: string,
 	span: Span,
 ): VbaDiagnosticCodeAction[] {
-	const line = physicalLineSpan(source, span.start);
-	const statementStart = firstNonWhitespaceOffset(source, line);
-	if (statementStart === undefined || source.slice(statementStart, span.start).includes(':')) {
+	const statementStart = statementStartBefore(source, span.start);
+	if (statementStart === undefined) {
 		return [];
 	}
 	const setPrefix = /^Set[ \t]+/i.exec(source.slice(statementStart, span.start));
@@ -585,9 +606,41 @@ function dimInitializerActions(
 		isPreferred: true,
 		edits: [{
 			span: { start: replaceStart, end: line.end },
-			newText: `${eol}${indent}${name} = ${rhs}`,
+			newText: `${eol}${indent}${objectInitializer(toks.slice(2, eqIdx), rhs) ? 'Set ' : ''}${name} = ${rhs}`,
 		}],
 	}];
+}
+
+/** The types a declaration names that hold a value, not an object. */
+const VALUE_TYPE_NAMES: ReadonlySet<string> = new Set([
+	'boolean', 'byte', 'integer', 'long', 'longlong', 'longptr', 'single', 'double', 'currency', 'date', 'string', 'variant', 'decimal',
+]);
+
+/**
+ * Whether a declaration's initializer assigns an object, so the assignment
+ * the fix writes needs Set (issue #1725): `Dim c As Collection = New
+ * Collection` split without it is "Argument not optional" in the VBE. True
+ * for `New ...` and `Nothing`, and for a declared type that is Object,
+ * VBA's Collection or a class of the host's model. A type this cannot tell
+ * from an Enum or a Type, one of another module, gets no Set unless the
+ * initializer says so, and set-required then judges the line as before.
+ */
+function objectInitializer(typeToks: ReturnType<typeof tokenize>, rhs: string): boolean {
+	if (/^(?:New[ \t]|Nothing[ \t]*$)/i.test(rhs)) {
+		return true;
+	}
+	if (typeToks[0]?.rawText.toLowerCase() !== 'as') {
+		return false;
+	}
+	const typeName = typeToks.slice(1).map((tok) => tok.rawText).join('');
+	const lower = typeName.toLowerCase();
+	if (!typeName || VALUE_TYPE_NAMES.has(lower)) {
+		return false;
+	}
+	if (lower === 'object' || lower === 'collection' || lower === 'vba.collection') {
+		return true;
+	}
+	return resolveTypeName(typeName)?.kind === 'host';
 }
 
 function callArgumentListEnd(
@@ -659,12 +712,34 @@ function physicalLineSpan(source: string, offset: number): Span {
 	return { start, end };
 }
 
-function firstNonWhitespaceOffset(source: string, line: Span): number | undefined {
-	let offset = line.start;
-	while (offset < line.end && (source[offset] === ' ' || source[offset] === '\t')) {
-		offset++;
+/**
+ * The logical line holding `offset`: its physical line and every line a
+ * ` _` joins to it, before and after (issue #1723). An argument list that
+ * continues on the next line ends there, not at the ` _`.
+ */
+function logicalLineSpan(source: string, offset: number): Span {
+	const continues = (line: Span) => /[ \t]_[ \t]*$/.test(source.slice(line.start, line.end));
+	// The offset just before the line break that ends at `at`, or just after the one that starts there.
+	const beforeBreak = (at: number) => (source[at - 1] === '\n' && source[at - 2] === '\r' ? at - 2 : at - 1);
+	const afterBreak = (at: number) => (source[at] === '\r' && source[at + 1] === '\n' ? at + 2 : at + 1);
+	let line = physicalLineSpan(source, offset);
+	let start = line.start;
+	while (start > 0) {
+		const before = physicalLineSpan(source, beforeBreak(start));
+		if (before.start >= start || !continues(before)) {
+			break;
+		}
+		start = before.start;
 	}
-	return offset < line.end ? offset : undefined;
+	let end = line.end;
+	while (continues(line) && afterBreak(end) <= source.length) {
+		line = physicalLineSpan(source, afterBreak(end));
+		if (line.end <= end) {
+			break;
+		}
+		end = line.end;
+	}
+	return { start, end };
 }
 
 function missingCloserInsert(

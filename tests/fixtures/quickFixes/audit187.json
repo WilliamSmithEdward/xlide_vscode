@@ -1,0 +1,210 @@
+[
+	{
+		"id": "set_one_line_if",
+		"issue": 1722,
+		"code": "set-required",
+		"title": "Add Set to object assignment",
+		"before": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    If True Then c = New Collection\r\nEnd Sub\r\n",
+		"after": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    If True Then Set c = New Collection\r\nEnd Sub\r\n"
+	},
+	{
+		"id": "set_one_line_if_else",
+		"issue": 1722,
+		"code": "set-required",
+		"title": "Add Set to object assignment",
+		"before": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    If False Then Debug.Print 1 Else c = New Collection\r\nEnd Sub\r\n",
+		"after": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    If False Then Debug.Print 1 Else Set c = New Collection\r\nEnd Sub\r\n"
+	},
+	{
+		"id": "set_line_number",
+		"issue": 1722,
+		"code": "set-required",
+		"title": "Add Set to object assignment",
+		"before": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n10 c = New Collection\r\nEnd Sub\r\n",
+		"after": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n10 Set c = New Collection\r\nEnd Sub\r\n"
+	},
+	{
+		"id": "set_after_colon",
+		"issue": 1722,
+		"code": "set-required",
+		"title": "Add Set to object assignment",
+		"before": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Debug.Print 1: c = New Collection\r\nEnd Sub\r\n",
+		"after": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Debug.Print 1: Set c = New Collection\r\nEnd Sub\r\n"
+	},
+	{
+		"id": "set_after_label",
+		"issue": 1722,
+		"code": "set-required",
+		"title": "Add Set to object assignment",
+		"before": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Again: c = New Collection\r\nEnd Sub\r\n",
+		"after": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Again: Set c = New Collection\r\nEnd Sub\r\n"
+	},
+	{
+		"id": "set_in_case",
+		"issue": 1722,
+		"code": "set-required",
+		"title": "Add Set to object assignment",
+		"before": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Select Case n\r\n    Case 0: c = New Collection\r\n    End Select\r\nEnd Sub\r\n",
+		"after": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Select Case n\r\n    Case 0: Set c = New Collection\r\n    End Select\r\nEnd Sub\r\n"
+	},
+	{
+		"id": "set_let_in_if",
+		"issue": 1722,
+		"code": "set-required",
+		"title": "Replace Let with Set",
+		"before": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    If True Then Let c = New Collection\r\nEnd Sub\r\n",
+		"after": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    If True Then Set c = New Collection\r\nEnd Sub\r\n"
+	},
+	{
+		"id": "set_plain",
+		"issue": 1722,
+		"code": "set-required",
+		"title": "Add Set to object assignment",
+		"before": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    c = New Collection\r\nEnd Sub\r\n",
+		"after": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Set c = New Collection\r\nEnd Sub\r\n"
+	},
+	{
+		"id": "set_continued",
+		"issue": 1722,
+		"code": "set-required",
+		"title": "Add Set to object assignment",
+		"before": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    c = _\r\n        New Collection\r\nEnd Sub\r\n",
+		"after": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Set c = _\r\n        New Collection\r\nEnd Sub\r\n"
+	},
+	{
+		"id": "call_parens_continued",
+		"issue": 1723,
+		"code": "call-requires-parens",
+		"title": "Add parentheses to Call argument list",
+		"before": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Call Helper 1, _\r\n        2\r\nEnd Sub\r\n",
+		"after": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Call Helper(1, _\r\n        2)\r\nEnd Sub\r\n"
+	},
+	{
+		"id": "call_parens_continued_comment",
+		"issue": 1723,
+		"code": "call-requires-parens",
+		"title": "Add parentheses to Call argument list",
+		"before": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Call Helper 1, _\r\n        2 ' two\r\nEnd Sub\r\n",
+		"after": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Call Helper(1, _\r\n        2) ' two\r\nEnd Sub\r\n"
+	},
+	{
+		"id": "call_parens_three_lines",
+		"issue": 1723,
+		"code": "call-requires-parens",
+		"title": "Add parentheses to Call argument list",
+		"before": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Call Helper _\r\n        1, _\r\n        2\r\nEnd Sub\r\n",
+		"after": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    Call Helper(1, _\r\n        2)\r\nEnd Sub\r\n"
+	},
+	{
+		"id": "expr_parens_continued",
+		"issue": 1723,
+		"code": "expression-call-requires-parens",
+		"title": "Add parentheses to function call arguments",
+		"before": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    n = Twice 3, _\r\n        4\r\nEnd Sub\r\n",
+		"after": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    n = Twice(3, _\r\n        4)\r\nEnd Sub\r\n"
+	},
+	{
+		"id": "expr_parens_target_continued",
+		"issue": 1723,
+		"code": "expression-call-requires-parens",
+		"title": "Add parentheses to function call arguments",
+		"before": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    n = _\r\n        Twice 3, _\r\n        4\r\nEnd Sub\r\n",
+		"after": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Dim n As Long\r\n    n = _\r\n        Twice(3, _\r\n        4)\r\nEnd Sub\r\n"
+	},
+	{
+		"id": "closer_sub",
+		"issue": 1724,
+		"code": "missing-block-closer",
+		"title": "Insert 'End Sub'",
+		"before": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print 1\r\n\r\nPublic Sub Other()\r\n    Debug.Print 2\r\nEnd Sub\r\n",
+		"after": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print 1\r\nEnd Sub\r\n\r\nPublic Sub Other()\r\n    Debug.Print 2\r\nEnd Sub\r\n"
+	},
+	{
+		"id": "closer_sub_comment",
+		"issue": 1724,
+		"code": "missing-block-closer",
+		"title": "Insert 'End Sub'",
+		"before": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print 1\r\n\r\n' Other prints two.\r\nPublic Sub Other()\r\n    Debug.Print 2\r\nEnd Sub\r\n",
+		"after": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print 1\r\nEnd Sub\r\n\r\n' Other prints two.\r\nPublic Sub Other()\r\n    Debug.Print 2\r\nEnd Sub\r\n"
+	},
+	{
+		"id": "closer_function",
+		"issue": 1724,
+		"code": "missing-block-closer",
+		"title": "Insert 'End Function'",
+		"before": "Option Explicit\r\nPrivate Function F() As Long\r\n    F = 1\r\n\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print F\r\nEnd Sub\r\n",
+		"after": "Option Explicit\r\nPrivate Function F() As Long\r\n    F = 1\r\nEnd Function\r\n\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print F\r\nEnd Sub\r\n"
+	},
+	{
+		"id": "closer_type",
+		"issue": 1724,
+		"code": "missing-block-closer",
+		"title": "Insert 'End Type'",
+		"before": "Option Explicit\r\nPrivate Type Pair\r\n    A As Long\r\n\r\nPublic Sub XlideOracleEntry()\r\n    Dim p As Pair\r\n    p.A = 1\r\n    Debug.Print p.A\r\nEnd Sub\r\n",
+		"after": "Option Explicit\r\nPrivate Type Pair\r\n    A As Long\r\nEnd Type\r\n\r\nPublic Sub XlideOracleEntry()\r\n    Dim p As Pair\r\n    p.A = 1\r\n    Debug.Print p.A\r\nEnd Sub\r\n"
+	},
+	{
+		"id": "closer_enum",
+		"issue": 1724,
+		"code": "missing-block-closer",
+		"title": "Insert 'End Enum'",
+		"before": "Option Explicit\r\nPrivate Enum Colour\r\n    Red\r\n    Blue = 2\r\n\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print Red\r\nEnd Sub\r\n",
+		"after": "Option Explicit\r\nPrivate Enum Colour\r\n    Red\r\n    Blue = 2\r\nEnd Enum\r\n\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print Red\r\nEnd Sub\r\n"
+	},
+	{
+		"id": "closer_pp_if",
+		"issue": 1724,
+		"code": "missing-block-closer",
+		"title": "Insert '#End If'",
+		"before": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n#If VBA7 Then\r\n    Debug.Print 1\r\nEnd Sub\r\n\r\nPublic Sub Other()\r\nEnd Sub\r\n",
+		"after": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n#If VBA7 Then\r\n    Debug.Print 1\r\n#End If\r\nEnd Sub\r\n\r\nPublic Sub Other()\r\nEnd Sub\r\n"
+	},
+	{
+		"id": "split_new",
+		"issue": 1725,
+		"code": "dim-initializer",
+		"title": "Split declaration initializer",
+		"before": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection = New Collection\r\n    Debug.Print c.Count\r\nEnd Sub\r\n",
+		"after": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Collection\r\n    Set c = New Collection\r\n    Debug.Print c.Count\r\nEnd Sub\r\n"
+	},
+	{
+		"id": "split_nothing",
+		"issue": 1725,
+		"code": "dim-initializer",
+		"title": "Split declaration initializer",
+		"before": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim o As Object = Nothing\r\nEnd Sub\r\n",
+		"after": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim o As Object\r\n    Set o = Nothing\r\nEnd Sub\r\n"
+	},
+	{
+		"id": "split_untyped_new",
+		"issue": 1725,
+		"code": "dim-initializer",
+		"title": "Split declaration initializer",
+		"before": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim o = New Collection\r\nEnd Sub\r\n",
+		"after": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim o\r\n    Set o = New Collection\r\nEnd Sub\r\n"
+	},
+	{
+		"id": "split_object_type",
+		"issue": 1725,
+		"code": "dim-initializer",
+		"title": "Split declaration initializer",
+		"before": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim a As Collection\r\n    Dim b As Collection = a\r\nEnd Sub\r\n",
+		"after": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim a As Collection\r\n    Dim b As Collection\r\n    Set b = a\r\nEnd Sub\r\n"
+	},
+	{
+		"id": "split_long",
+		"issue": 1725,
+		"code": "dim-initializer",
+		"title": "Split declaration initializer",
+		"before": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long = 5\r\nEnd Sub\r\n",
+		"after": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    n = 5\r\nEnd Sub\r\n"
+	},
+	{
+		"id": "split_enum",
+		"issue": 1725,
+		"code": "dim-initializer",
+		"title": "Split declaration initializer",
+		"before": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim k As VbMsgBoxResult = vbYes\r\nEnd Sub\r\n",
+		"after": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim k As VbMsgBoxResult\r\n    k = vbYes\r\nEnd Sub\r\n"
+	}
+]

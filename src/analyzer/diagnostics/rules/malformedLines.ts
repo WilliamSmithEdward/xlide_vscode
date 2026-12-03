@@ -694,6 +694,12 @@ function checkValueKeywords(source: string, span: Span, context: 'statement' | '
 			depth--;
 			continue;
 		}
+		// A one-line If's Else ends the Print list or the value before it, and
+		// a statement follows: `If x Then Debug.Print 1 Else Set c = Nothing`
+		// compiles (measured in Excel, Word, PowerPoint and Access 16.0).
+		if (depth === 0 && i >= valueFrom && valueFrom >= 0 && toks[i].kind === 'keyword' && tokenText(toks[i]) === 'else') {
+			return;
+		}
 		if (toks[i].kind !== 'keyword' || !STATEMENT_KEYWORDS.has(tokenText(toks[i]))) {
 			continue;
 		}
