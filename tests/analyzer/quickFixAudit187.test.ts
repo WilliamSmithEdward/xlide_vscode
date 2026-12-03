@@ -112,8 +112,9 @@ describe('quick fixes leave code the VBE compiles (issues #1722 to #1725)', () =
 			expect(fixed(withHelpers("n = Twice 3 ' three"), 'expression-call-requires-parens')).toBe(withHelpers("n = Twice(3) ' three"));
 		});
 
-		it('offers nothing when another statement follows on the line', () => {
-			expect(fixes(withHelpers('Call Helper 1, 2: Debug.Print 3'), 'call-requires-parens')).toEqual([]);
+		it('closes before the colon when another statement follows on the line', () => {
+			// Issue #1726: the fix reads the statement, not the line.
+			expect(fixed(withHelpers('Call Helper 1, 2: Debug.Print 3'), 'call-requires-parens')).toBe(withHelpers('Call Helper(1, 2): Debug.Print 3'));
 		});
 
 		it('does not run on into the next statement', () => {

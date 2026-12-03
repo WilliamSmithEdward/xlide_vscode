@@ -91,6 +91,7 @@ import { moduleTypes } from '../typeFields';
 import { checkEachCounterPass, loopCountersAt } from '../loopCounters';
 import { isKnownNumber, typeMemberStatesAt, type MemberState } from '../typeMemberState';
 import {
+	isInactiveNode,
 	absoluteSpan,
 	bareAssignmentTarget,
 	blockFooterLineSpan,
@@ -105,6 +106,7 @@ import {
 	topLevelOperatorIndex,
 	type ProcedureStatementVisitor,
 } from '../walker';
+import { blockHeaderStatements } from '../blockHeaders';
 import { functionIntegerResult, knownFunctionResults } from '../functionResults';
 import { EMPTY_COLLECTION, straightLineAssignments } from '../straightLineValues';
 import { conditionValue } from '../conditionValue';
@@ -203,8 +205,10 @@ export function checkCallParens(
 	const moduleSignatures = callableTypeSignaturesFor(symbols, projectProcedures);
 	return (member) => {
 		const sourceNames = sourceNameScopeFor(symbols, member, projectVisibleSymbols);
-		return (stmt) => {
-			const invalidCallTarget = invalidExplicitCallTarget(source, stmt.span, moduleSignatures, sourceNames);
+		// A one-line If is one statement that carries others: each is a call
+		// statement of its own (issue #1726).
+		const check = (span: Span) => {
+			const invalidCallTarget = invalidExplicitCallTarget(source, span, moduleSignatures, sourceNames);
 			if (invalidCallTarget) {
 				push(
 					'invalidExplicitCallTarget',
@@ -213,7 +217,7 @@ export function checkCallParens(
 				);
 				return;
 			}
-			const at = explicitCallStatementArgumentWithoutParens(source, stmt.span);
+			const at = explicitCallStatementArgumentWithoutParens(source, span);
 			if (at) {
 				push(
 					'callRequiresParens',
@@ -221,7 +225,7 @@ export function checkCallParens(
 					at,
 				);
 			}
-			const bare = implicitParenthesizedBareCallableCall(source, stmt.span, moduleSignatures, sourceNames);
+			const bare = implicitParenthesizedBareCallableCall(source, span, moduleSignatures, sourceNames);
 			if (bare) {
 				push(
 					'callStatementForbidsParens',
@@ -229,7 +233,7 @@ export function checkCallParens(
 					bare.span,
 				);
 			}
-			const multiArg = implicitParenthesizedMultiArgCall(source, stmt.span, moduleSignatures, sourceNames);
+			const multiArg = implicitParenthesizedMultiArgCall(source, span, moduleSignatures, sourceNames);
 			if (multiArg) {
 				push(
 					'callStatementMultiArgParens',
@@ -237,13 +241,19 @@ export function checkCallParens(
 					multiArg.span,
 				);
 			}
-			const implicit = implicitParenthesizedMemberCall(source, stmt.span, memberCtx);
+			const implicit = implicitParenthesizedMemberCall(source, span, memberCtx);
 			if (implicit) {
 				push(
 					'callStatementForbidsParens',
 					'Standalone zero-argument member calls cannot use empty parentheses unless they are prefixed with Call or used in an expression.',
 					implicit.span,
 				);
+			}
+		};
+		return (stmt) => {
+			check(stmt.span);
+			for (const branch of stmt.kind === 'Statement' ? stmt.singleLineIfBranches ?? [] : []) {
+				check(branch);
 			}
 		};
 	};
@@ -1870,18 +1880,47 @@ export function checkExpressionCallParens(
 	projectProcedures: ReadonlyMap<string, readonly VbaProcedureSignature[]> | undefined,
 	projectVisibleSymbols: readonly VbaSymbol[] | undefined,
 	push: PushFn,
+	activity?: ConditionalActivityTracker,
 ): ProcedureStatementVisitor {
 	const functions = expressionCallableFunctionNames(symbols, projectProcedures);
 	return (member) => {
 		const sourceNames = sourceNameScopeFor(symbols, member, projectVisibleSymbols);
-		return (stmt) => {
-			const hit = parenlessExpressionCall(source, stmt.span, functions, sourceNames);
+		const check = (span: Span) => {
+			const hit = parenlessExpressionCall(source, span, functions, sourceNames);
 			if (hit) {
 				push(
 					'expressionCallRequiresParens',
 					`Function call arguments in an expression must be enclosed in parentheses: use '${hit.name}(...)'.`,
 					hit.span,
 				);
+			}
+		};
+		// A block's own line tests a condition too, and the statement walk
+		// does not reach it: `If Twice 3 > 2 Then`, `Do While Twice 3 > 2`,
+		// `Loop Until Twice 3` (issue #1726). An ElseIf line is a statement
+		// of the walk already.
+		const blockLines = (body: readonly BodyNode[]) => {
+			for (const node of body) {
+				if (isLeafStatement(node) || !('body' in node) || isInactiveNode(activity, node)) {
+					continue;
+				}
+				if (node.kind === 'IfBlock' && node.branches[0]) {
+					check(node.branches[0].headerSpan);
+				}
+				const { before, after } = blockHeaderStatements(source, node);
+				for (const line of [before, after]) {
+					if (line) {
+						check(line.span);
+					}
+				}
+				blockLines(node.body);
+			}
+		};
+		blockLines(member.body);
+		return (stmt) => {
+			// A one-line If's condition, then each statement it carries (issue #1726).
+			for (const span of [stmt.span, ...(stmt.kind === 'Statement' ? stmt.singleLineIfBranches ?? [] : [])]) {
+				check(span);
 			}
 		};
 	};
@@ -1923,15 +1962,26 @@ function parenlessExpressionCall(
 	sourceNames?: SourceNameScope,
 ): { name: string; span: Span } | undefined {
 	const toks = statementTokens(source, span);
-	if (toks.length === 0 || isNonAssignmentStatementLeader(tokenText(toks[firstExecutableTokenIndex(toks)]))) {
+	if (toks.length === 0) {
 		return undefined;
 	}
-	const eq = topLevelOperatorIndex(toks, '=');
-	if (eq < 0) {
-		return undefined;
+	let eq: number;
+	let end = toks.length;
+	const condition = conditionTokenRange(toks);
+	if (condition) {
+		eq = condition.from - 1;
+		end = condition.to;
+	} else {
+		if (isNonAssignmentStatementLeader(tokenText(toks[firstExecutableTokenIndex(toks)]))) {
+			return undefined;
+		}
+		eq = topLevelOperatorIndex(toks, '=');
+		if (eq < 0) {
+			return undefined;
+		}
 	}
 
-	for (let i = eq + 1; i < toks.length - 1; i++) {
+	for (let i = eq + 1; i < end - 1; i++) {
 		const tok = toks[i];
 		const name = tokenName(tok);
 		if (!name || !isExpressionCallableAt(toks, i, name, functions, sourceNames)) {
@@ -1955,6 +2005,29 @@ function parenlessExpressionCall(
 			name,
 			span: { start: span.start + tok.start, end: span.start + tok.end },
 		};
+	}
+	return undefined;
+}
+
+/**
+ * The tokens of the condition a statement tests, which is an expression as
+ * an assignment's value is: after If or ElseIf up to Then, after While, and
+ * after Do or Loop with While or Until (issue #1726). `If Twice 3 > 2 Then`
+ * is a Syntax error in the VBE as `n = Twice 3` is.
+ */
+function conditionTokenRange(toks: readonly VbaToken[]): { from: number; to: number } | undefined {
+	const first = firstExecutableTokenIndex(toks);
+	const lead = tokenText(toks[first]);
+	if (lead === 'if' || lead === 'elseif') {
+		const then = toks.findIndex((tok, i) => i > first && tok.kind === 'keyword' && tokenText(tok) === 'then');
+		return { from: first + 1, to: then < 0 ? toks.length : then };
+	}
+	if (lead === 'while') {
+		return { from: first + 1, to: toks.length };
+	}
+	const next = tokenText(toks[first + 1]);
+	if ((lead === 'do' || lead === 'loop') && (next === 'while' || next === 'until')) {
+		return { from: first + 2, to: toks.length };
 	}
 	return undefined;
 }
@@ -1987,7 +2060,7 @@ function isExpressionCallableAt(
 	return resolveRuntimeFunction(name)?.kind === 'function';
 }
 
-function isParenlessArgumentStart(tok: VbaToken | undefined): boolean {
+export function isParenlessArgumentStart(tok: VbaToken | undefined): boolean {
 	if (!tok) {
 		return false;
 	}

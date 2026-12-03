@@ -284,8 +284,8 @@ function callRequiresParensActions(
 	source: string,
 	span: Span,
 ): VbaDiagnosticCodeAction[] {
-	const line = logicalLineSpan(source, span.start);
-	const args = explicitCallStatementArgumentListWithoutParens(source, line);
+	const line = statementSpanAt(source, span.start);
+	const args = line && explicitCallStatementArgumentListWithoutParens(source, line);
 	if (!args || args.firstArgumentSpan.start !== span.start) {
 		return [];
 	}
@@ -310,7 +310,10 @@ function expressionCallRequiresParensActions(
 	source: string,
 	span: Span,
 ): VbaDiagnosticCodeAction[] {
-	const line = logicalLineSpan(source, span.start);
+	const line = statementSpanAt(source, span.start);
+	if (!line) {
+		return [];
+	}
 	const toks = tokenize(source.slice(line.start, line.end)).filter((tok) => tok.kind !== 'newline');
 	const calleeIdx = tokenIndexAtAbsoluteStart(toks, line, span.start);
 	if (calleeIdx < 1 || toks[calleeIdx - 1].rawText !== '=') {
@@ -437,7 +440,7 @@ function missingBlockCloserActions(
  * and a word put at the line's start there is a Syntax error in the VBE.
  */
 function statementStartBefore(source: string, offset: number): number | undefined {
-	const line = physicalLineSpan(source, offset);
+	const line = logicalLineSpan(source, offset);
 	const toks = tokenize(source.slice(line.start, line.end)).filter((tok) => tok.kind !== 'newline');
 	let first = 0;
 	for (let i = 0; i < toks.length && line.start + toks[i].start < offset; i++) {
@@ -449,6 +452,36 @@ function statementStartBefore(source: string, offset: number): number | undefine
 	}
 	const tok = toks[first];
 	return tok && tok.kind !== 'comment' && line.start + tok.start <= offset ? line.start + tok.start : undefined;
+}
+
+/**
+ * The statement holding `offset`, from where it starts to the `:` or the
+ * one-line If's `Else` that ends it, else to the end of its logical line
+ * (issue #1726). A trailing comment stays inside, for the caller to step
+ * over. `If True Then Call Helper 1, 2` holds the Call as one statement.
+ */
+function statementSpanAt(source: string, offset: number): Span | undefined {
+	const start = statementStartBefore(source, offset);
+	if (start === undefined) {
+		return undefined;
+	}
+	const line = logicalLineSpan(source, offset);
+	let end = line.end;
+	let depth = 0;
+	for (const tok of tokenize(source.slice(start, line.end))) {
+		if (tok.kind === 'comment') {
+			break;
+		}
+		depth += tok.rawText === '(' ? 1 : tok.rawText === ')' ? -1 : 0;
+		if (depth === 0 && (tok.kind === 'colon' || (tok.kind === 'keyword' && tok.rawText.toLowerCase() === 'else'))) {
+			end = start + tok.start;
+			break;
+		}
+	}
+	while (end > start && (source[end - 1] === ' ' || source[end - 1] === '\t')) {
+		end--;
+	}
+	return { start, end };
 }
 
 function setRequiredActions(

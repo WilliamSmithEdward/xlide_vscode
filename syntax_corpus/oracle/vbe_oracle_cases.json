@@ -287214,6 +287214,3556 @@
       ],
       "evidencePhase": "compile",
       "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_excel_if_call_noparens",
+      "description": "Issue #1726, if call noparens. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then Call Helper 1, 2\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_excel_if_call_noparens_fixed",
+      "description": "Issue #1726, if call noparens. The module as the quick fix \"Add parentheses to Call argument list\" (call-requires-parens) leaves it, which compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then Call Helper(1, 2)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_excel_if_else_call_noparens",
+      "description": "Issue #1726, if else call noparens. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then n = 1 Else Call Helper 1, 2\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_excel_if_else_call_noparens_fixed",
+      "description": "Issue #1726, if else call noparens. The module as the quick fix \"Add parentheses to Call argument list\" (call-requires-parens) leaves it, which compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then n = 1 Else Call Helper(1, 2)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_excel_if_call_noparens_then_else",
+      "description": "Issue #1726, if call noparens then else. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then Call Helper 1, 2 Else n = 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_excel_if_call_noparens_then_else_fixed",
+      "description": "Issue #1726, if call noparens then else. The module as the quick fix \"Add parentheses to Call argument list\" (call-requires-parens) leaves it, which compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then Call Helper(1, 2) Else n = 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_excel_colon_call_noparens",
+      "description": "Issue #1726, colon call noparens. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Call Helper 1, 2: n = 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_excel_colon_call_noparens_fixed",
+      "description": "Issue #1726, colon call noparens. The module as the quick fix \"Add parentheses to Call argument list\" (call-requires-parens) leaves it, which compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Call Helper(1, 2): n = 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_excel_if_expr_noparens",
+      "description": "Issue #1726, if expr noparens. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then n = Twice 3\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_excel_if_expr_noparens_fixed",
+      "description": "Issue #1726, if expr noparens. The module as the quick fix \"Add parentheses to function call arguments\" (expression-call-requires-parens) leaves it, which compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then n = Twice(3)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_excel_if_else_expr_noparens",
+      "description": "Issue #1726, if else expr noparens. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then n = 1 Else n = Twice 3\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_excel_if_else_expr_noparens_fixed",
+      "description": "Issue #1726, if else expr noparens. The module as the quick fix \"Add parentheses to function call arguments\" (expression-call-requires-parens) leaves it, which compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then n = 1 Else n = Twice(3)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_excel_if_expr_noparens_then_else",
+      "description": "Issue #1726, if expr noparens then else. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then n = Twice 3, 4 Else n = 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_excel_if_expr_noparens_then_else_fixed",
+      "description": "Issue #1726, if expr noparens then else. The module as the quick fix \"Add parentheses to function call arguments\" (expression-call-requires-parens) leaves it, which compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then n = Twice(3, 4) Else n = 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_excel_if_condition_noparens",
+      "description": "Issue #1726, if condition noparens. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If Twice 3 > 2 Then\r\n    End If\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_excel_if_condition_noparens_one_line",
+      "description": "Issue #1726, if condition noparens one line. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If Twice 3 > 2 Then n = 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_excel_elseif_condition_noparens",
+      "description": "Issue #1726, elseif condition noparens. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If n = 1 Then\r\n    ElseIf Twice 3 > 2 Then\r\n    End If\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_excel_do_while_condition_noparens",
+      "description": "Issue #1726, do while condition noparens. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Do While Twice 3 > 2\r\n    Loop\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_excel_do_until_condition_noparens",
+      "description": "Issue #1726, do until condition noparens. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Do Until Twice 3 > 2\r\n    Loop\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_excel_loop_while_condition_noparens",
+      "description": "Issue #1726, loop while condition noparens. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Do\r\n    Loop While Twice 3 > 2\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_excel_loop_until_condition_noparens",
+      "description": "Issue #1726, loop until condition noparens. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Do\r\n    Loop Until Twice 3 > 2\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_excel_while_condition_noparens",
+      "description": "Issue #1726, while condition noparens. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    While Twice 3 > 2\r\n    Wend\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_excel_if_beep_parens",
+      "description": "Issue #1726, if beep parens. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then Beep()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_excel_if_beep_parens_fixed",
+      "description": "Issue #1726, if beep parens. The module as the quick fix \"Remove empty parentheses\" (call-statement-forbids-parens) leaves it, which compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then Beep\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_excel_if_else_beep_parens",
+      "description": "Issue #1726, if else beep parens. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then n = 1 Else Beep()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_excel_if_else_beep_parens_fixed",
+      "description": "Issue #1726, if else beep parens. The module as the quick fix \"Remove empty parentheses\" (call-statement-forbids-parens) leaves it, which compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then n = 1 Else Beep\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_excel_if_doevents_parens",
+      "description": "Issue #1726, if doevents parens. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then DoEvents()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_excel_if_doevents_parens_fixed",
+      "description": "Issue #1726, if doevents parens. The module as the quick fix \"Remove empty parentheses\" (call-statement-forbids-parens) leaves it, which compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then DoEvents\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_excel_sub_end_function",
+      "description": "Issue #1726, sub end function. The VBE refuses the module, \"Expected End Sub\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub A()\r\nEnd Function\r\n\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_excel_sub_end_function_fixed",
+      "description": "Issue #1726, sub end function. The module as the quick fix \"Replace 'End Function' with 'End Sub'\" (mismatched-end-keyword) leaves it, which compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub A()\r\nEnd Sub\r\n\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_excel_sub_end_property",
+      "description": "Issue #1726, sub end property. The VBE refuses the module, \"Expected End Sub\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub A()\r\nEnd Property\r\n\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_excel_sub_end_property_fixed",
+      "description": "Issue #1726, sub end property. The module as the quick fix \"Replace 'End Property' with 'End Sub'\" (mismatched-end-keyword) leaves it, which compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub A()\r\nEnd Sub\r\n\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_excel_function_end_sub",
+      "description": "Issue #1726, function end sub. The VBE refuses the module, \"Expected End Function\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function A() As Long\r\nEnd Sub\r\n\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_excel_function_end_sub_fixed",
+      "description": "Issue #1726, function end sub. The module as the quick fix \"Replace 'End Sub' with 'End Function'\" (mismatched-end-keyword) leaves it, which compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function A() As Long\r\nEnd Function\r\n\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_excel_function_end_property",
+      "description": "Issue #1726, function end property. The VBE refuses the module, \"Expected End Function\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function A() As Long\r\nEnd Property\r\n\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_excel_function_end_property_fixed",
+      "description": "Issue #1726, function end property. The module as the quick fix \"Replace 'End Property' with 'End Function'\" (mismatched-end-keyword) leaves it, which compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function A() As Long\r\nEnd Function\r\n\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_excel_property_end_sub",
+      "description": "Issue #1726, property end sub. The module compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Property Get A() As Long\r\nEnd Sub\r\n\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_excel_property_end_sub_fixed",
+      "description": "Issue #1726, property end sub. The module as the quick fix \"Replace 'End Sub' with 'End Property'\" (mismatched-end-keyword) leaves it, which compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Property Get A() As Long\r\nEnd Property\r\n\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_excel_property_end_function",
+      "description": "Issue #1726, property end function. The module compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Property Get A() As Long\r\nEnd Function\r\n\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_excel_property_end_function_fixed",
+      "description": "Issue #1726, property end function. The module as the quick fix \"Replace 'End Function' with 'End Property'\" (mismatched-end-keyword) leaves it, which compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Property Get A() As Long\r\nEnd Property\r\n\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_excel_ppif_both_arms_unused",
+      "description": "Issue #1726, ppif both arms unused. The module compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n#If VBA7 Then\r\n    Dim spare As LongPtr\r\n#Else\r\n    Dim spare As Long\r\n#End If\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_excel_ppif_both_arms_unused_fixed",
+      "description": "Issue #1726, ppif both arms unused. The module as the quick fix \"Remove unused declaration of 'spare'\" (unused-variable) leaves it, which compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n#If VBA7 Then\r\n#Else\r\n    Dim spare As Long\r\n#End If\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_excel_one_line_proc_undeclared",
+      "description": "Issue #1726, one line proc undeclared. The VBE refuses the module, \"Variable not defined\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry(): total = 5: Debug.Print total: End Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_excel_one_line_proc_undeclared_fixed",
+      "description": "Issue #1726, one line proc undeclared. The module as the quick fix \"Declare 'total' As Long in this procedure\" (undeclared-variable) leaves it, which compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry(): Dim total As Long: total = 5: Debug.Print total: End Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_excel_header_line_statement_undeclared",
+      "description": "Issue #1726, header line statement undeclared. The VBE refuses the module, \"Variable not defined\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry(): total = 5\r\n    Debug.Print total\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_excel_header_line_statement_undeclared_fixed",
+      "description": "Issue #1726, header line statement undeclared. The module as the quick fix \"Declare 'total' As Long in this procedure\" (undeclared-variable) leaves it, which compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry(): Dim total As Long: total = 5\r\n    Debug.Print total\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_excel_if_condition_parens_ok",
+      "description": "Issue #1726, if condition parens ok. The module compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If Twice(3) > 2 Then\r\n    End If\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_excel_if_call_parens_ok",
+      "description": "Issue #1726, if call parens ok. The module compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then Call Helper(1, 2)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_excel_if_beep_ok",
+      "description": "Issue #1726, if beep ok. The module compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then Beep\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_excel_if_function_then_operator_ok",
+      "description": "Issue #1726, if function then operator ok. The module compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If Twice(1) - 1 > 0 And Not Twice(2) = 3 Then n = 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_word_if_call_noparens",
+      "description": "Issue #1726, if call noparens. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then Call Helper 1, 2\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_word_if_call_noparens_fixed",
+      "description": "Issue #1726, if call noparens. The module as the quick fix \"Add parentheses to Call argument list\" (call-requires-parens) leaves it, which compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then Call Helper(1, 2)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_word_if_else_call_noparens",
+      "description": "Issue #1726, if else call noparens. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then n = 1 Else Call Helper 1, 2\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_word_if_else_call_noparens_fixed",
+      "description": "Issue #1726, if else call noparens. The module as the quick fix \"Add parentheses to Call argument list\" (call-requires-parens) leaves it, which compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then n = 1 Else Call Helper(1, 2)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_word_if_call_noparens_then_else",
+      "description": "Issue #1726, if call noparens then else. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then Call Helper 1, 2 Else n = 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_word_if_call_noparens_then_else_fixed",
+      "description": "Issue #1726, if call noparens then else. The module as the quick fix \"Add parentheses to Call argument list\" (call-requires-parens) leaves it, which compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then Call Helper(1, 2) Else n = 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_word_colon_call_noparens",
+      "description": "Issue #1726, colon call noparens. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Call Helper 1, 2: n = 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_word_colon_call_noparens_fixed",
+      "description": "Issue #1726, colon call noparens. The module as the quick fix \"Add parentheses to Call argument list\" (call-requires-parens) leaves it, which compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Call Helper(1, 2): n = 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_word_if_expr_noparens",
+      "description": "Issue #1726, if expr noparens. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then n = Twice 3\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_word_if_expr_noparens_fixed",
+      "description": "Issue #1726, if expr noparens. The module as the quick fix \"Add parentheses to function call arguments\" (expression-call-requires-parens) leaves it, which compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then n = Twice(3)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_word_if_else_expr_noparens",
+      "description": "Issue #1726, if else expr noparens. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then n = 1 Else n = Twice 3\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_word_if_else_expr_noparens_fixed",
+      "description": "Issue #1726, if else expr noparens. The module as the quick fix \"Add parentheses to function call arguments\" (expression-call-requires-parens) leaves it, which compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then n = 1 Else n = Twice(3)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_word_if_expr_noparens_then_else",
+      "description": "Issue #1726, if expr noparens then else. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then n = Twice 3, 4 Else n = 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_word_if_expr_noparens_then_else_fixed",
+      "description": "Issue #1726, if expr noparens then else. The module as the quick fix \"Add parentheses to function call arguments\" (expression-call-requires-parens) leaves it, which compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then n = Twice(3, 4) Else n = 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_word_if_condition_noparens",
+      "description": "Issue #1726, if condition noparens. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If Twice 3 > 2 Then\r\n    End If\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_word_if_condition_noparens_one_line",
+      "description": "Issue #1726, if condition noparens one line. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If Twice 3 > 2 Then n = 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_word_elseif_condition_noparens",
+      "description": "Issue #1726, elseif condition noparens. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If n = 1 Then\r\n    ElseIf Twice 3 > 2 Then\r\n    End If\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_word_do_while_condition_noparens",
+      "description": "Issue #1726, do while condition noparens. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Do While Twice 3 > 2\r\n    Loop\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_word_do_until_condition_noparens",
+      "description": "Issue #1726, do until condition noparens. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Do Until Twice 3 > 2\r\n    Loop\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_word_loop_while_condition_noparens",
+      "description": "Issue #1726, loop while condition noparens. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Do\r\n    Loop While Twice 3 > 2\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_word_loop_until_condition_noparens",
+      "description": "Issue #1726, loop until condition noparens. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Do\r\n    Loop Until Twice 3 > 2\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_word_while_condition_noparens",
+      "description": "Issue #1726, while condition noparens. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    While Twice 3 > 2\r\n    Wend\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_word_if_beep_parens",
+      "description": "Issue #1726, if beep parens. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then Beep()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_word_if_beep_parens_fixed",
+      "description": "Issue #1726, if beep parens. The module as the quick fix \"Remove empty parentheses\" (call-statement-forbids-parens) leaves it, which compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then Beep\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_word_if_else_beep_parens",
+      "description": "Issue #1726, if else beep parens. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then n = 1 Else Beep()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_word_if_else_beep_parens_fixed",
+      "description": "Issue #1726, if else beep parens. The module as the quick fix \"Remove empty parentheses\" (call-statement-forbids-parens) leaves it, which compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then n = 1 Else Beep\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_word_if_doevents_parens",
+      "description": "Issue #1726, if doevents parens. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then DoEvents()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_word_if_doevents_parens_fixed",
+      "description": "Issue #1726, if doevents parens. The module as the quick fix \"Remove empty parentheses\" (call-statement-forbids-parens) leaves it, which compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then DoEvents\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_word_sub_end_function",
+      "description": "Issue #1726, sub end function. The VBE refuses the module, \"Expected End Sub\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub A()\r\nEnd Function\r\n\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_word_sub_end_function_fixed",
+      "description": "Issue #1726, sub end function. The module as the quick fix \"Replace 'End Function' with 'End Sub'\" (mismatched-end-keyword) leaves it, which compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub A()\r\nEnd Sub\r\n\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_word_sub_end_property",
+      "description": "Issue #1726, sub end property. The VBE refuses the module, \"Expected End Sub\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub A()\r\nEnd Property\r\n\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_word_sub_end_property_fixed",
+      "description": "Issue #1726, sub end property. The module as the quick fix \"Replace 'End Property' with 'End Sub'\" (mismatched-end-keyword) leaves it, which compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub A()\r\nEnd Sub\r\n\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_word_function_end_sub",
+      "description": "Issue #1726, function end sub. The VBE refuses the module, \"Expected End Function\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function A() As Long\r\nEnd Sub\r\n\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_word_function_end_sub_fixed",
+      "description": "Issue #1726, function end sub. The module as the quick fix \"Replace 'End Sub' with 'End Function'\" (mismatched-end-keyword) leaves it, which compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function A() As Long\r\nEnd Function\r\n\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_word_function_end_property",
+      "description": "Issue #1726, function end property. The VBE refuses the module, \"Expected End Function\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function A() As Long\r\nEnd Property\r\n\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_word_function_end_property_fixed",
+      "description": "Issue #1726, function end property. The module as the quick fix \"Replace 'End Property' with 'End Function'\" (mismatched-end-keyword) leaves it, which compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function A() As Long\r\nEnd Function\r\n\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_word_property_end_sub",
+      "description": "Issue #1726, property end sub. The module compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Property Get A() As Long\r\nEnd Sub\r\n\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_word_property_end_sub_fixed",
+      "description": "Issue #1726, property end sub. The module as the quick fix \"Replace 'End Sub' with 'End Property'\" (mismatched-end-keyword) leaves it, which compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Property Get A() As Long\r\nEnd Property\r\n\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_word_property_end_function",
+      "description": "Issue #1726, property end function. The module compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Property Get A() As Long\r\nEnd Function\r\n\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_word_property_end_function_fixed",
+      "description": "Issue #1726, property end function. The module as the quick fix \"Replace 'End Function' with 'End Property'\" (mismatched-end-keyword) leaves it, which compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Property Get A() As Long\r\nEnd Property\r\n\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_word_ppif_both_arms_unused",
+      "description": "Issue #1726, ppif both arms unused. The module compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n#If VBA7 Then\r\n    Dim spare As LongPtr\r\n#Else\r\n    Dim spare As Long\r\n#End If\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_word_ppif_both_arms_unused_fixed",
+      "description": "Issue #1726, ppif both arms unused. The module as the quick fix \"Remove unused declaration of 'spare'\" (unused-variable) leaves it, which compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n#If VBA7 Then\r\n#Else\r\n    Dim spare As Long\r\n#End If\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_word_one_line_proc_undeclared",
+      "description": "Issue #1726, one line proc undeclared. The VBE refuses the module, \"Variable not defined\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry(): total = 5: Debug.Print total: End Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_word_one_line_proc_undeclared_fixed",
+      "description": "Issue #1726, one line proc undeclared. The module as the quick fix \"Declare 'total' As Long in this procedure\" (undeclared-variable) leaves it, which compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry(): Dim total As Long: total = 5: Debug.Print total: End Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_word_header_line_statement_undeclared",
+      "description": "Issue #1726, header line statement undeclared. The VBE refuses the module, \"Variable not defined\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry(): total = 5\r\n    Debug.Print total\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_word_header_line_statement_undeclared_fixed",
+      "description": "Issue #1726, header line statement undeclared. The module as the quick fix \"Declare 'total' As Long in this procedure\" (undeclared-variable) leaves it, which compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry(): Dim total As Long: total = 5\r\n    Debug.Print total\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_word_if_condition_parens_ok",
+      "description": "Issue #1726, if condition parens ok. The module compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If Twice(3) > 2 Then\r\n    End If\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_word_if_call_parens_ok",
+      "description": "Issue #1726, if call parens ok. The module compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then Call Helper(1, 2)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_word_if_beep_ok",
+      "description": "Issue #1726, if beep ok. The module compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then Beep\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_word_if_function_then_operator_ok",
+      "description": "Issue #1726, if function then operator ok. The module compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If Twice(1) - 1 > 0 And Not Twice(2) = 3 Then n = 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_powerpoint_if_call_noparens",
+      "description": "Issue #1726, if call noparens. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then Call Helper 1, 2\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_powerpoint_if_call_noparens_fixed",
+      "description": "Issue #1726, if call noparens. The module as the quick fix \"Add parentheses to Call argument list\" (call-requires-parens) leaves it, which compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then Call Helper(1, 2)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_powerpoint_if_else_call_noparens",
+      "description": "Issue #1726, if else call noparens. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then n = 1 Else Call Helper 1, 2\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_powerpoint_if_else_call_noparens_fixed",
+      "description": "Issue #1726, if else call noparens. The module as the quick fix \"Add parentheses to Call argument list\" (call-requires-parens) leaves it, which compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then n = 1 Else Call Helper(1, 2)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_powerpoint_if_call_noparens_then_else",
+      "description": "Issue #1726, if call noparens then else. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then Call Helper 1, 2 Else n = 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_powerpoint_if_call_noparens_then_else_fixed",
+      "description": "Issue #1726, if call noparens then else. The module as the quick fix \"Add parentheses to Call argument list\" (call-requires-parens) leaves it, which compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then Call Helper(1, 2) Else n = 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_powerpoint_colon_call_noparens",
+      "description": "Issue #1726, colon call noparens. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Call Helper 1, 2: n = 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_powerpoint_colon_call_noparens_fixed",
+      "description": "Issue #1726, colon call noparens. The module as the quick fix \"Add parentheses to Call argument list\" (call-requires-parens) leaves it, which compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Call Helper(1, 2): n = 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_powerpoint_if_expr_noparens",
+      "description": "Issue #1726, if expr noparens. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then n = Twice 3\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_powerpoint_if_expr_noparens_fixed",
+      "description": "Issue #1726, if expr noparens. The module as the quick fix \"Add parentheses to function call arguments\" (expression-call-requires-parens) leaves it, which compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then n = Twice(3)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_powerpoint_if_else_expr_noparens",
+      "description": "Issue #1726, if else expr noparens. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then n = 1 Else n = Twice 3\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_powerpoint_if_else_expr_noparens_fixed",
+      "description": "Issue #1726, if else expr noparens. The module as the quick fix \"Add parentheses to function call arguments\" (expression-call-requires-parens) leaves it, which compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then n = 1 Else n = Twice(3)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_powerpoint_if_expr_noparens_then_else",
+      "description": "Issue #1726, if expr noparens then else. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then n = Twice 3, 4 Else n = 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_powerpoint_if_expr_noparens_then_else_fixed",
+      "description": "Issue #1726, if expr noparens then else. The module as the quick fix \"Add parentheses to function call arguments\" (expression-call-requires-parens) leaves it, which compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then n = Twice(3, 4) Else n = 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_powerpoint_if_condition_noparens",
+      "description": "Issue #1726, if condition noparens. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If Twice 3 > 2 Then\r\n    End If\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_powerpoint_if_condition_noparens_one_line",
+      "description": "Issue #1726, if condition noparens one line. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If Twice 3 > 2 Then n = 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_powerpoint_elseif_condition_noparens",
+      "description": "Issue #1726, elseif condition noparens. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If n = 1 Then\r\n    ElseIf Twice 3 > 2 Then\r\n    End If\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_powerpoint_do_while_condition_noparens",
+      "description": "Issue #1726, do while condition noparens. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Do While Twice 3 > 2\r\n    Loop\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_powerpoint_do_until_condition_noparens",
+      "description": "Issue #1726, do until condition noparens. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Do Until Twice 3 > 2\r\n    Loop\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_powerpoint_loop_while_condition_noparens",
+      "description": "Issue #1726, loop while condition noparens. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Do\r\n    Loop While Twice 3 > 2\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_powerpoint_loop_until_condition_noparens",
+      "description": "Issue #1726, loop until condition noparens. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Do\r\n    Loop Until Twice 3 > 2\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_powerpoint_while_condition_noparens",
+      "description": "Issue #1726, while condition noparens. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    While Twice 3 > 2\r\n    Wend\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_powerpoint_if_beep_parens",
+      "description": "Issue #1726, if beep parens. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then Beep()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_powerpoint_if_beep_parens_fixed",
+      "description": "Issue #1726, if beep parens. The module as the quick fix \"Remove empty parentheses\" (call-statement-forbids-parens) leaves it, which compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then Beep\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_powerpoint_if_else_beep_parens",
+      "description": "Issue #1726, if else beep parens. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then n = 1 Else Beep()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_powerpoint_if_else_beep_parens_fixed",
+      "description": "Issue #1726, if else beep parens. The module as the quick fix \"Remove empty parentheses\" (call-statement-forbids-parens) leaves it, which compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then n = 1 Else Beep\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_powerpoint_if_doevents_parens",
+      "description": "Issue #1726, if doevents parens. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then DoEvents()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_powerpoint_if_doevents_parens_fixed",
+      "description": "Issue #1726, if doevents parens. The module as the quick fix \"Remove empty parentheses\" (call-statement-forbids-parens) leaves it, which compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then DoEvents\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_powerpoint_sub_end_function",
+      "description": "Issue #1726, sub end function. The VBE refuses the module, \"Expected End Sub\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub A()\r\nEnd Function\r\n\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_powerpoint_sub_end_function_fixed",
+      "description": "Issue #1726, sub end function. The module as the quick fix \"Replace 'End Function' with 'End Sub'\" (mismatched-end-keyword) leaves it, which compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub A()\r\nEnd Sub\r\n\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_powerpoint_sub_end_property",
+      "description": "Issue #1726, sub end property. The VBE refuses the module, \"Expected End Sub\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub A()\r\nEnd Property\r\n\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_powerpoint_sub_end_property_fixed",
+      "description": "Issue #1726, sub end property. The module as the quick fix \"Replace 'End Property' with 'End Sub'\" (mismatched-end-keyword) leaves it, which compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub A()\r\nEnd Sub\r\n\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_powerpoint_function_end_sub",
+      "description": "Issue #1726, function end sub. The VBE refuses the module, \"Expected End Function\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function A() As Long\r\nEnd Sub\r\n\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_powerpoint_function_end_sub_fixed",
+      "description": "Issue #1726, function end sub. The module as the quick fix \"Replace 'End Sub' with 'End Function'\" (mismatched-end-keyword) leaves it, which compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function A() As Long\r\nEnd Function\r\n\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_powerpoint_function_end_property",
+      "description": "Issue #1726, function end property. The VBE refuses the module, \"Expected End Function\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function A() As Long\r\nEnd Property\r\n\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_powerpoint_function_end_property_fixed",
+      "description": "Issue #1726, function end property. The module as the quick fix \"Replace 'End Property' with 'End Function'\" (mismatched-end-keyword) leaves it, which compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function A() As Long\r\nEnd Function\r\n\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_powerpoint_property_end_sub",
+      "description": "Issue #1726, property end sub. The module compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Property Get A() As Long\r\nEnd Sub\r\n\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_powerpoint_property_end_sub_fixed",
+      "description": "Issue #1726, property end sub. The module as the quick fix \"Replace 'End Sub' with 'End Property'\" (mismatched-end-keyword) leaves it, which compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Property Get A() As Long\r\nEnd Property\r\n\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_powerpoint_property_end_function",
+      "description": "Issue #1726, property end function. The module compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Property Get A() As Long\r\nEnd Function\r\n\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_powerpoint_property_end_function_fixed",
+      "description": "Issue #1726, property end function. The module as the quick fix \"Replace 'End Function' with 'End Property'\" (mismatched-end-keyword) leaves it, which compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Property Get A() As Long\r\nEnd Property\r\n\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_powerpoint_ppif_both_arms_unused",
+      "description": "Issue #1726, ppif both arms unused. The module compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n#If VBA7 Then\r\n    Dim spare As LongPtr\r\n#Else\r\n    Dim spare As Long\r\n#End If\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_powerpoint_ppif_both_arms_unused_fixed",
+      "description": "Issue #1726, ppif both arms unused. The module as the quick fix \"Remove unused declaration of 'spare'\" (unused-variable) leaves it, which compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n#If VBA7 Then\r\n#Else\r\n    Dim spare As Long\r\n#End If\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_powerpoint_one_line_proc_undeclared",
+      "description": "Issue #1726, one line proc undeclared. The VBE refuses the module, \"Variable not defined\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry(): total = 5: Debug.Print total: End Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_powerpoint_one_line_proc_undeclared_fixed",
+      "description": "Issue #1726, one line proc undeclared. The module as the quick fix \"Declare 'total' As Long in this procedure\" (undeclared-variable) leaves it, which compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry(): Dim total As Long: total = 5: Debug.Print total: End Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_powerpoint_header_line_statement_undeclared",
+      "description": "Issue #1726, header line statement undeclared. The VBE refuses the module, \"Variable not defined\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry(): total = 5\r\n    Debug.Print total\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_powerpoint_header_line_statement_undeclared_fixed",
+      "description": "Issue #1726, header line statement undeclared. The module as the quick fix \"Declare 'total' As Long in this procedure\" (undeclared-variable) leaves it, which compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry(): Dim total As Long: total = 5\r\n    Debug.Print total\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_powerpoint_if_condition_parens_ok",
+      "description": "Issue #1726, if condition parens ok. The module compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If Twice(3) > 2 Then\r\n    End If\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_powerpoint_if_call_parens_ok",
+      "description": "Issue #1726, if call parens ok. The module compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then Call Helper(1, 2)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_powerpoint_if_beep_ok",
+      "description": "Issue #1726, if beep ok. The module compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then Beep\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_powerpoint_if_function_then_operator_ok",
+      "description": "Issue #1726, if function then operator ok. The module compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If Twice(1) - 1 > 0 And Not Twice(2) = 3 Then n = 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_access_if_call_noparens",
+      "description": "Issue #1726, if call noparens. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then Call Helper 1, 2\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_access_if_call_noparens_fixed",
+      "description": "Issue #1726, if call noparens. The module as the quick fix \"Add parentheses to Call argument list\" (call-requires-parens) leaves it, which compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then Call Helper(1, 2)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_access_if_else_call_noparens",
+      "description": "Issue #1726, if else call noparens. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then n = 1 Else Call Helper 1, 2\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_access_if_else_call_noparens_fixed",
+      "description": "Issue #1726, if else call noparens. The module as the quick fix \"Add parentheses to Call argument list\" (call-requires-parens) leaves it, which compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then n = 1 Else Call Helper(1, 2)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_access_if_call_noparens_then_else",
+      "description": "Issue #1726, if call noparens then else. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then Call Helper 1, 2 Else n = 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_access_if_call_noparens_then_else_fixed",
+      "description": "Issue #1726, if call noparens then else. The module as the quick fix \"Add parentheses to Call argument list\" (call-requires-parens) leaves it, which compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then Call Helper(1, 2) Else n = 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_access_colon_call_noparens",
+      "description": "Issue #1726, colon call noparens. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Call Helper 1, 2: n = 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_access_colon_call_noparens_fixed",
+      "description": "Issue #1726, colon call noparens. The module as the quick fix \"Add parentheses to Call argument list\" (call-requires-parens) leaves it, which compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Call Helper(1, 2): n = 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_access_if_expr_noparens",
+      "description": "Issue #1726, if expr noparens. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then n = Twice 3\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_access_if_expr_noparens_fixed",
+      "description": "Issue #1726, if expr noparens. The module as the quick fix \"Add parentheses to function call arguments\" (expression-call-requires-parens) leaves it, which compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then n = Twice(3)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_access_if_else_expr_noparens",
+      "description": "Issue #1726, if else expr noparens. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then n = 1 Else n = Twice 3\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_access_if_else_expr_noparens_fixed",
+      "description": "Issue #1726, if else expr noparens. The module as the quick fix \"Add parentheses to function call arguments\" (expression-call-requires-parens) leaves it, which compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then n = 1 Else n = Twice(3)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_access_if_expr_noparens_then_else",
+      "description": "Issue #1726, if expr noparens then else. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then n = Twice 3, 4 Else n = 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_access_if_expr_noparens_then_else_fixed",
+      "description": "Issue #1726, if expr noparens then else. The module as the quick fix \"Add parentheses to function call arguments\" (expression-call-requires-parens) leaves it, which compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then n = Twice(3, 4) Else n = 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_access_if_condition_noparens",
+      "description": "Issue #1726, if condition noparens. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If Twice 3 > 2 Then\r\n    End If\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_access_if_condition_noparens_one_line",
+      "description": "Issue #1726, if condition noparens one line. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If Twice 3 > 2 Then n = 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_access_elseif_condition_noparens",
+      "description": "Issue #1726, elseif condition noparens. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If n = 1 Then\r\n    ElseIf Twice 3 > 2 Then\r\n    End If\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_access_do_while_condition_noparens",
+      "description": "Issue #1726, do while condition noparens. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Do While Twice 3 > 2\r\n    Loop\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_access_do_until_condition_noparens",
+      "description": "Issue #1726, do until condition noparens. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Do Until Twice 3 > 2\r\n    Loop\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_access_loop_while_condition_noparens",
+      "description": "Issue #1726, loop while condition noparens. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Do\r\n    Loop While Twice 3 > 2\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_access_loop_until_condition_noparens",
+      "description": "Issue #1726, loop until condition noparens. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Do\r\n    Loop Until Twice 3 > 2\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_access_while_condition_noparens",
+      "description": "Issue #1726, while condition noparens. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    While Twice 3 > 2\r\n    Wend\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_access_if_beep_parens",
+      "description": "Issue #1726, if beep parens. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then Beep()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_access_if_beep_parens_fixed",
+      "description": "Issue #1726, if beep parens. The module as the quick fix \"Remove empty parentheses\" (call-statement-forbids-parens) leaves it, which compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then Beep\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_access_if_else_beep_parens",
+      "description": "Issue #1726, if else beep parens. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then n = 1 Else Beep()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_access_if_else_beep_parens_fixed",
+      "description": "Issue #1726, if else beep parens. The module as the quick fix \"Remove empty parentheses\" (call-statement-forbids-parens) leaves it, which compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then n = 1 Else Beep\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_access_if_doevents_parens",
+      "description": "Issue #1726, if doevents parens. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then DoEvents()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_access_if_doevents_parens_fixed",
+      "description": "Issue #1726, if doevents parens. The module as the quick fix \"Remove empty parentheses\" (call-statement-forbids-parens) leaves it, which compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then DoEvents\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_access_sub_end_function",
+      "description": "Issue #1726, sub end function. The VBE refuses the module, \"Expected End Sub\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub A()\r\nEnd Function\r\n\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_access_sub_end_function_fixed",
+      "description": "Issue #1726, sub end function. The module as the quick fix \"Replace 'End Function' with 'End Sub'\" (mismatched-end-keyword) leaves it, which compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub A()\r\nEnd Sub\r\n\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_access_sub_end_property",
+      "description": "Issue #1726, sub end property. The VBE refuses the module, \"Expected End Sub\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub A()\r\nEnd Property\r\n\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_access_sub_end_property_fixed",
+      "description": "Issue #1726, sub end property. The module as the quick fix \"Replace 'End Property' with 'End Sub'\" (mismatched-end-keyword) leaves it, which compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub A()\r\nEnd Sub\r\n\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_access_function_end_sub",
+      "description": "Issue #1726, function end sub. The VBE refuses the module, \"Expected End Function\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function A() As Long\r\nEnd Sub\r\n\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_access_function_end_sub_fixed",
+      "description": "Issue #1726, function end sub. The module as the quick fix \"Replace 'End Sub' with 'End Function'\" (mismatched-end-keyword) leaves it, which compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function A() As Long\r\nEnd Function\r\n\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_access_function_end_property",
+      "description": "Issue #1726, function end property. The VBE refuses the module, \"Expected End Function\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function A() As Long\r\nEnd Property\r\n\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_access_function_end_property_fixed",
+      "description": "Issue #1726, function end property. The module as the quick fix \"Replace 'End Property' with 'End Function'\" (mismatched-end-keyword) leaves it, which compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function A() As Long\r\nEnd Function\r\n\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_access_property_end_sub",
+      "description": "Issue #1726, property end sub. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Property Get A() As Long\r\nEnd Sub\r\n\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_access_property_end_sub_fixed",
+      "description": "Issue #1726, property end sub. The module as the quick fix \"Replace 'End Sub' with 'End Property'\" (mismatched-end-keyword) leaves it, which compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Property Get A() As Long\r\nEnd Property\r\n\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_access_property_end_function",
+      "description": "Issue #1726, property end function. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Property Get A() As Long\r\nEnd Function\r\n\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_access_property_end_function_fixed",
+      "description": "Issue #1726, property end function. The module as the quick fix \"Replace 'End Function' with 'End Property'\" (mismatched-end-keyword) leaves it, which compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Property Get A() As Long\r\nEnd Property\r\n\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_access_ppif_both_arms_unused",
+      "description": "Issue #1726, ppif both arms unused. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n#If VBA7 Then\r\n    Dim spare As LongPtr\r\n#Else\r\n    Dim spare As Long\r\n#End If\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_access_ppif_both_arms_unused_fixed",
+      "description": "Issue #1726, ppif both arms unused. The module as the quick fix \"Remove unused declaration of 'spare'\" (unused-variable) leaves it, which compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n#If VBA7 Then\r\n#Else\r\n    Dim spare As Long\r\n#End If\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_access_one_line_proc_undeclared",
+      "description": "Issue #1726, one line proc undeclared. The VBE refuses the module, \"Variable not defined\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry(): total = 5: Debug.Print total: End Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_access_one_line_proc_undeclared_fixed",
+      "description": "Issue #1726, one line proc undeclared. The module as the quick fix \"Declare 'total' As Long in this procedure\" (undeclared-variable) leaves it, which compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry(): Dim total As Long: total = 5: Debug.Print total: End Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_access_header_line_statement_undeclared",
+      "description": "Issue #1726, header line statement undeclared. The VBE refuses the module, \"Variable not defined\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry(): total = 5\r\n    Debug.Print total\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1726_access_header_line_statement_undeclared_fixed",
+      "description": "Issue #1726, header line statement undeclared. The module as the quick fix \"Declare 'total' As Long in this procedure\" (undeclared-variable) leaves it, which compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry(): Dim total As Long: total = 5\r\n    Debug.Print total\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_access_if_condition_parens_ok",
+      "description": "Issue #1726, if condition parens ok. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If Twice(3) > 2 Then\r\n    End If\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_access_if_call_parens_ok",
+      "description": "Issue #1726, if call parens ok. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then Call Helper(1, 2)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_access_if_beep_ok",
+      "description": "Issue #1726, if beep ok. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If True Then Beep\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1726_access_if_function_then_operator_ok",
+      "description": "Issue #1726, if function then operator ok. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Helper(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Function Twice(ByVal a As Long, Optional ByVal b As Long) As Long\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    If Twice(1) - 1 > 0 And Not Twice(2) = 3 Then n = 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
     }
   ]
 }

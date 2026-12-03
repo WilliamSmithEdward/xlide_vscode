@@ -71,6 +71,14 @@ describe('too few arguments against the measured fixtures', () => {
 	it.each(fixtures.map((fixture) => [fixture.id, fixture] as const))('%s gets the VBE message', (_id, fixture) => {
 		const vbe = /Compile error: (.+?)\. Measured/.exec(fixture.description)![1];
 		const messages = argumentMessages(fixture);
+		// A Call with its arguments outside parentheses in a one-line If's branch is
+		// call-requires-parens, as it is on a line of its own (issue #1726).
+		if (/_branch_call_/.test(fixture.id)) {
+			expect(vbe).toBe('Syntax error');
+			expect(messages).toEqual([]);
+			expect(codes(fixture)).toEqual(['call-requires-parens']);
+			return;
+		}
 		expect(messages).toHaveLength(1);
 		if (vbe.startsWith('Wrong number of arguments')) {
 			expect(messages[0]).toMatch(/^Wrong number of arguments to /);
@@ -102,10 +110,11 @@ describe('too few arguments elsewhere', () => {
 		expect(argumentMessages(procedure('Call MsgBox()'))[0]).toMatch(/Argument not optional\.$/);
 		// Else ends the branch: the Call has no argument at all.
 		expect(argumentMessages(procedure('If True Then Call MsgBox Else v = 1'))[0]).toMatch(/Argument not optional\.$/);
-		// In a one-line If's branch call-requires-parens does not run, so it is reported here, as the VBE's Syntax error.
-		const branchCall = "The Call to 'MsgBox' gives its arguments outside parentheses. This is a VBE compile error: Syntax error.";
-		expect(argumentMessages(procedure('If v Then Call MsgBox "hello"'))).toEqual([branchCall]);
-		expect(argumentMessages(procedure('If v Then v = 1 Else Call MsgBox "hello"'))).toEqual([branchCall]);
+		// In a one-line If's branch it is that rule's too (issue #1726).
+		for (const line of ['If v Then Call MsgBox "hello"', 'If v Then v = 1 Else Call MsgBox "hello"']) {
+			expect(argumentMessages(procedure(line)), line).toEqual([]);
+			expect(codes(procedure(line)), line).toEqual(['call-requires-parens']);
+		}
 	});
 
 	it('leaves the statement form to call-requires-parens, which reports it', () => {

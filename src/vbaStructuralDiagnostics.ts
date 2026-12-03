@@ -472,16 +472,20 @@ export function analyzeVbaStructure(
         if (idx === -1) {
             const top = stack[stack.length - 1];
             if (top && isProcedureBlockKind(top.kind) && isProcedureBlockKind(closerKind)) {
-                // VBE accepts End Sub/Function/Property interchangeably as
-                // procedure closers (oracle-verified: the mismatch compiles), so
-                // this is a style warning, not a missing-closer compile error. The
-                // procedure is still closed (stack.pop below); the quick-fix swaps
-                // the keyword to match the opener.
+                // A Sub closes with End Sub only, and a Function with End Function:
+                // the VBE refuses another procedure closer there, "Expected End Sub"
+                // or "Expected End Function". A Property takes any of the three
+                // (issue #1726, measured in Excel, Word, PowerPoint and Access
+                // 16.0), so there it is a style warning. Either way the procedure
+                // is closed (stack.pop below), and the quick fix swaps the keyword.
+                const refused = top.kind !== 'Property';
                 const closerSpan = blockCloserColumnSpan(physical[line] ?? '', closerKind);
                 problems.push(fullLineProblem(
                     physical, top.line,
-                    `Procedure '${top.label}' is closed with '${CLOSE_PHRASE[closerKind]}'; use '${CLOSE_PHRASE[top.kind]}' to match the opening keyword.`,
-                    'warning',
+                    refused
+                        ? `Procedure '${top.label}' is closed with '${CLOSE_PHRASE[closerKind]}'; a ${top.kind} closes with '${CLOSE_PHRASE[top.kind]}'. This is a VBE compile error: Expected ${CLOSE_PHRASE[top.kind]}.`
+                        : `Procedure '${top.label}' is closed with '${CLOSE_PHRASE[closerKind]}'; use '${CLOSE_PHRASE[top.kind]}' to match the opening keyword.`,
+                    refused ? 'error' : 'warning',
                     {
                         code: 'mismatched-end-keyword',
                         expectedClose: CLOSE_PHRASE[top.kind],

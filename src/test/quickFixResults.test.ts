@@ -93,4 +93,42 @@ suite('Quick fix results', () => {
 			'the result needs no second fix',
 		);
 	});
+
+	test('Add parentheses is offered for a Call inside a one-line If (#1726)', async () => {
+		const text = await applyFix('QuickFixIfCall', [
+			'Option Explicit',
+			...HELPERS,
+			'Public Sub Main()',
+			'    If True Then Call Helper 1, 2',
+			'End Sub',
+		], 'call-requires-parens', 'Add parentheses to Call argument list');
+		assert.equal(text.split('\r\n')[4], '    If True Then Call Helper(1, 2)');
+		assert.deepEqual(
+			vscode.languages.getDiagnostics(vscode.window.activeTextEditor!.document.uri)
+				.filter((one) => one.severity === vscode.DiagnosticSeverity.Error).map((one) => one.code), [],
+			'nothing else is reported on the line',
+		);
+	});
+
+	test('a Sub closed with End Function is an error, and the fix swaps the closer (#1726)', async () => {
+		const lines = ['Option Explicit', 'Public Sub Main()', '    Debug.Print 1', 'End Function'];
+		const document = await open(await writeModule('QuickFixCloserWord', [...lines, ''].join('\r\n')));
+		const diagnostic = await until(
+			() => vscode.languages.getDiagnostics(document.uri).find((one) => one.code === 'mismatched-end-keyword'),
+			'the wrong closer should be reported',
+		);
+		assert.equal(diagnostic.severity, vscode.DiagnosticSeverity.Error);
+		assert.match(diagnostic.message, /This is a VBE compile error: Expected End Sub\./);
+		await closeAllEditors();
+		const text = await applyFix('QuickFixCloserWord', lines, 'mismatched-end-keyword', "Replace 'End Function' with 'End Sub'");
+		assert.equal(text.split('\r\n')[3], 'End Sub');
+	});
+
+	test('Declare variable stays inside a procedure written on one line (#1726)', async () => {
+		const text = await applyFix('QuickFixOneLine', [
+			'Option Explicit',
+			'Public Sub Main(): total = 5: Debug.Print total: End Sub',
+		], 'undeclared-variable', "Declare 'total' As Long in this procedure");
+		assert.equal(text.split('\r\n')[1], 'Public Sub Main(): Dim total As Long: total = 5: Debug.Print total: End Sub');
+	});
 });

@@ -94,7 +94,8 @@ export class VbaCodeActionProvider implements vscode.CodeActionProvider {
             if (!isXlideDiagnosticSource(diagnostic.source)) { continue; }
             const code = normalizeDiagnosticCode(diagnostic.code);
             if (!code) { continue; }
-            const structuralDiagnostic = code === 'missing-block-closer'
+            // A wrong procedure closer carries its replacement the same way (issue #1726).
+            const structuralDiagnostic = code === 'missing-block-closer' || code === 'mismatched-end-keyword'
                 ? matchingStructuralDiagnostic(
                     diagnostic,
                     structuralDiagnostics ??= analyzeVbaStructure(source),

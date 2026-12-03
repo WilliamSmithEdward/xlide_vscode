@@ -923,6 +923,7 @@ export const DIAGNOSTIC_RULE_REGISTRY: readonly DiagnosticRuleEntry[] = [
 			ctx.opts.projectProcedures,
 			ctx.opts.projectVisibleSymbols,
 			push,
+			ctx.activity,
 		),
 	},
 	{

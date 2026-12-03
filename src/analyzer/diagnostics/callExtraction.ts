@@ -672,17 +672,10 @@ export function validateArity(
 	}
 	if (n < required || n > max) {
 		// `Call MsgBox "hello"`: an explicit Call with its arguments outside
-		// parentheses is a Syntax error, whatever the count. As a statement of
-		// its own call-requires-parens reports it. In a one-line If's branch,
-		// where that rule does not run, it is reported here when its count is
-		// short too; a branch Call to a procedure with no required parameter,
-		// or to a member, goes unreported, as before.
-		const outside = call.explicitCall && n === 0 ? callArgumentsOutsideParentheses(source, call) : undefined;
-		if (outside === 'statement') {
-			return;
-		}
-		if (outside === 'branch') {
-			push('argumentCount', `The Call to '${displayName}' gives its arguments outside parentheses. This is a VBE compile error: Syntax error.`, call.nameSpan);
+		// parentheses is a Syntax error, whatever the count, and
+		// call-requires-parens reports it, as a statement of its own and in a
+		// one-line If's branch (issue #1726).
+		if (call.explicitCall && n === 0 && callArgumentsOutsideParentheses(source, call)) {
 			return;
 		}
 		const missingParam = n < required ? params[n] : undefined;
