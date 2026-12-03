@@ -37,6 +37,7 @@ import {
 } from '../walker';
 import { lateBoundReceiver, memberAssignmentTarget } from './assignments';
 import { resolveExactMemberCompletion } from '../typeInference';
+import { isParenlessArgumentStart } from './expressions';
 
 /**
  * Whether the statement assigns to a member or an array element that takes any
@@ -297,6 +298,9 @@ export function checkStatementForms(
 					const home = bareLower === undefined ? undefined : needsArgument.get(bareLower);
 					const qualifier = toks[i - 1]?.rawText === '.' ? tokenName(toks[i - 2])?.toLowerCase() : undefined;
 					if (name && home && target && i > eq && !['(', '.', '!', ':='].includes(toks[i + 1]?.rawText ?? '')
+						// `n = Twice 3` gives its argument outside parentheses, a Syntax
+						// error that expression-call-requires-parens reports (issue #1726).
+						&& !(isParenlessArgumentStart(toks[i + 1]) && toks[i + 1].start > toks[i].end)
 						&& (toks[i - 1]?.rawText !== '.' || (qualifier === home && toks[i - 3]?.rawText !== '.'))
 						&& tokenText(toks[i - 1]) !== 'addressof' && !(qualifier && tokenText(toks[i - 3]) === 'addressof') && !locals.has(bareLower!) && !env.has(bareLower!) && bareLower !== member.name.toLowerCase()) {
 						push('argumentCount', `'${name}' needs an argument, and is read here with none. This is a VBE compile error: Argument not optional.`, at(i));

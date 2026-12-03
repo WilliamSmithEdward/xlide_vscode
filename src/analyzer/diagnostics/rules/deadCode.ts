@@ -131,9 +131,14 @@ export function checkUnusedDeclarations(
 	// names see the whole module, each procedure's locals see its own span.
 	// Reference kinds are then classified in one walk as well, so the cost
 	// stays linear in module size however many procedures it has.
-	const scopes: Array<{ from: number; to: number; declarations: TrackedDeclaration[] }> = [];
+	// sites: where the scope's names are declared, in every arm of an #If. A
+	// name declared in both arms and never used is unused, and the arm that
+	// does not compile is no assignment to it (issue #1726).
+	const scopes: Array<{ from: number; to: number; declarations: TrackedDeclaration[]; sites: Set<number> }> = [];
+	const sitesOf = (groups: readonly VariableGroupNode[]) => new Set(groups.flatMap((group) => group.declarations.flatMap((decl) => (decl.nameSpan ? [decl.nameSpan.start] : []))));
 	if (moduleLevel.length > 0) {
-		scopes.push({ from: 0, to: source.length, declarations: moduleLevel });
+		const groups = activeModuleMembers(mod, undefined).filter((member): member is VariableGroupNode => member.kind === 'VariableGroup');
+		scopes.push({ from: 0, to: source.length, declarations: moduleLevel, sites: sitesOf(groups) });
 	}
 	for (const proc of procedures) {
 		const locals: TrackedDeclaration[] = [];
@@ -147,7 +152,9 @@ export function checkUnusedDeclarations(
 			}
 		}, activity);
 		if (locals.length > 0) {
-			scopes.push({ from: proc.span.start, to: proc.span.end, declarations: locals });
+			const groups: VariableGroupNode[] = [];
+			forEachVariableGroup(proc.body, (group) => { groups.push(group); });
+			scopes.push({ from: proc.span.start, to: proc.span.end, declarations: locals, sites: sitesOf(groups) });
 		}
 	}
 	if (scopes.length === 0) {
@@ -158,7 +165,7 @@ export function checkUnusedDeclarations(
 		tokens,
 		scope.from,
 		scope.to,
-		new Set(scope.declarations.map((decl) => decl.nameSpan.start)),
+		scope.sites,
 		new Set(scope.declarations.map((decl) => decl.lower)),
 	));
 	const allOffsets: number[] = [];

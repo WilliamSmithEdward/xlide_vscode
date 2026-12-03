@@ -1330,15 +1330,16 @@ function declarationDataFor(
 ): (name: string, declaredType: string | undefined) => VbaDiagnosticData | undefined {
 	// The insertion site depends only on this procedure and source. Resolve it
 	// once, and only when a diagnostic actually offers a declaration edit.
-	let site: { insertAt: number; indent: string; eol: string } | null | undefined;
+	let site: { insertAt: number; indent: string; eol: string; inline?: boolean } | null | undefined;
 	return (name, declaredType) => {
 		// Any letter the code page holds starts an identifier (issue #207).
 		if (!declaredType || !/^\p{L}[\p{L}\p{N}_]*$/u.test(name)) {
 			return undefined;
 		}
 		if (site === undefined) {
-			const insertAt = declarationInsertOffset(source, member);
-			site = insertAt === undefined ? null : {
+			const inline = inlineDeclarationOffset(source, member);
+			const insertAt = inline ?? declarationInsertOffset(source, member);
+			site = insertAt === undefined ? null : inline !== undefined ? { insertAt, indent: '', eol: '', inline: true } : {
 				insertAt,
 				indent: leadingWhitespaceOfLineAt(source, insertAt),
 				eol: moduleEol(),
@@ -1353,11 +1354,27 @@ function declarationDataFor(
 				declaredType,
 				edit: {
 					span: { start: site.insertAt, end: site.insertAt },
-					newText: `${site.indent}Dim ${name} As ${declaredType}${site.eol}`,
+					newText: site.inline ? `Dim ${name} As ${declaredType}: ` : `${site.indent}Dim ${name} As ${declaredType}${site.eol}`,
 				},
 			},
 		};
 	};
+}
+
+/**
+ * Where a Dim goes in a procedure whose first statement shares the header's
+ * line, `Public Sub Main(): total = 5: End Sub`: before that statement, with
+ * a colon after it (issue #1726). A line of its own there would be above the
+ * header, at module level, or below the procedure. Undefined when the body
+ * starts on a line of its own.
+ */
+function inlineDeclarationOffset(source: string, member: ProcedureNode): number | undefined {
+	const first = member.body.find((stmt) => isLeafStatement(stmt) || 'body' in stmt);
+	if (!first) {
+		return undefined;
+	}
+	const lineStart = lineStartAtAnyBreak(source, first.span.start);
+	return source.slice(lineStart, first.span.start).trim() === '' ? undefined : first.span.start;
 }
 
 /** Offset of the line after the procedure's leading declarations. */

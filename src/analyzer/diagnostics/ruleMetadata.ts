@@ -2688,13 +2688,15 @@ export const STRUCTURAL_DIAGNOSTIC_RULES = {
 		title: 'Mismatched procedure End keyword',
 		defaultSeverity: 'warning',
 		category: 'syntax',
-		// VBE accepts End Sub/Function/Property interchangeably as procedure
-		// closers (oracle-verified: the mismatch compiles), so this is a style
-		// warning rather than a compile error.
+		// The finding sets its own level. A Property takes any procedure
+		// closer, so there it is this style warning. A Sub or a Function
+		// closed with another's closer is refused, "Expected End Sub" or
+		// "Expected End Function", and is reported at error level (issue
+		// #1726, measured in Excel, Word, PowerPoint and Access 16.0).
 		vbeCompileEquivalent: false,
 		diagnosticKind: 'style-policy',
 		source: 'XLIDE',
-		specReference: 'VBE accepts End Sub/Function/Property interchangeably (oracle-verified); MS-VBAL 5.3.1',
+		specReference: 'VBE oracle: a Property closes with End Sub, End Function or End Property; a Sub or Function with its own closer only, else "Expected End Sub" / "Expected End Function"; MS-VBAL 5.3.1',
 		allowSeverityDowngrade: true,
 		confidence: 'high',
 	},
