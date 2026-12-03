@@ -34,7 +34,8 @@ import {
 	checkFixedLengthStringBounds,
 	checkIdentifierTooLong,
 	checkInvalidAsTypeNames,
-	isLibraryClassName,
+	libraryTypeKind,
+	projectTypeNames,
 	checkInvalidIdentifierStarts,
 	checkModuleDeclarationsAfterProcedures,
 	checkModuleDeclarationsInProcedureBodies,
@@ -1046,7 +1047,7 @@ export const DIAGNOSTIC_RULE_REGISTRY: readonly DiagnosticRuleEntry[] = [
 				referencedProjectSurfaces: ctx.opts.referencedProjectSurfaces,
 				projectModuleNames: ctx.opts.projectModuleNames,
 			},
-			(name) => isLibraryClassName(name, ctx.opts),
+			(name) => libraryTypeKind(name, ctx.opts) !== undefined || projectTypeNames(ctx.mod, ctx.activity, ctx.opts).has(name.toLowerCase()),
 		),
 	},
 	{

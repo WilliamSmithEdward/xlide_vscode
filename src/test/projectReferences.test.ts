@@ -99,6 +99,37 @@ suite('Project references', () => {
 		);
 	});
 
+	test('reports a member after a class as the VBE does, not as a missing library', async () => {
+		// Issue #1720, in a workbook whose references are read from the file.
+		const moduleName = 'TypeNameProbe';
+		writeModule(probe, moduleName, [
+			'Option Explicit',
+			'Public Sub Fill()',
+			'    Debug.Print New Collection.Count',
+			'    Dim p As StdPicture.Handle',
+			'End Sub',
+			'',
+		].join('\r\n'), 'standard');
+		assert.ok(listReferences(probe).some((one) => one.name === 'stdole'), 'the workbook should reference stdole');
+		const document = await open(encodeModuleUri(probe, moduleName));
+		const found = await until(
+			() => {
+				const all = vscode.languages.getDiagnostics(document.uri).filter((one) => one.code === 'invalid-as-type-name');
+				return all.length === 2 ? all : undefined;
+			},
+			'both names should be reported',
+		);
+		assert.deepEqual(found.map((one) => document.getText(one.range)).sort(), ['Collection.Count', 'StdPicture.Handle']);
+		for (const one of found) {
+			assert.match(one.message, /This is a VBE compile error: Type mismatch\./);
+			assert.equal(one.severity, vscode.DiagnosticSeverity.Error);
+		}
+		assert.deepEqual(
+			vscode.languages.getDiagnostics(document.uri).filter((one) => one.code === 'missing-library-reference'), [],
+			'neither is a missing library',
+		);
+	});
+
 	test('removes a reference again, through the command the tree calls', async () => {
 		// PowerPoint, which nothing in the probe names: the command warns
 		// before it takes a library the code still uses, and a modal has
