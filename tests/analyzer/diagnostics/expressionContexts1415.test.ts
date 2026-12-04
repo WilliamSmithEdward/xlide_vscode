@@ -118,10 +118,8 @@ describe('an assignment that runs on past a comma (issue #1415)', () => {
 	it.each(ids(['g6_inline_else_ok', 'g6_with_bang_ok', 'h_call_commas_ok', 'h_index_commas_ok', 'h_unary_minus_ok']))('%s compiles, and nothing reports it', (id) =>
 		expectOnly(id, 'accepted', []));
 
-	// A value ending at an operator is a Syntax error the VBE reports, and the
-	// line someone is typing: it stays quiet (controlFlow.test.ts).
-	it.each(ids(['g6_inline_else_dangling_plus', 'h_trailing_plus', 'h_inline_trailing_plus']))('%s stays quiet while it is typed', (id) => {
-		expect(byId.get(id)?.expected).toBe('rejected');
-		expect(errorCodes(byId.get(id)!)).not.toContain('invalid-expression-syntax');
-	});
+	// A value ending at `+` is a Syntax error as one ending at `*` is, and is
+	// reported the same (issue #1732).
+	it.each(ids(['g6_inline_else_dangling_plus', 'h_trailing_plus', 'h_inline_trailing_plus']))('%s is a Syntax error', (id) =>
+		expectOnly(id, 'rejected', ['invalid-expression-syntax']));
 });

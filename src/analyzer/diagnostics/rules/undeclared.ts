@@ -487,6 +487,15 @@ export function checkUnknownCallStatement(
 				push(control.rule, control.message, hit.span);
 				return;
 			}
+			// `Go To Done` is GoTo written as two words, and calls nothing
+			// (issue #1732, measured in Excel, Word, PowerPoint and Access 16.0).
+			if (hit && hit.name.toLowerCase() === 'go') {
+				const toks = statementTokens(source, stmt.span);
+				const at = toks.findIndex((tok) => stmt.span.start + tok.start === hit.span.start);
+				if (toks[at + 1]?.kind === 'keyword' && tokenText(toks[at + 1]) === 'to') {
+					return;
+				}
+			}
 			if (hit && !isKnown(hit.name, procSym)) {
 				const call = extractCall(source, stmt.span);
 				// A module's name alone is not a call: `Foo` with a module named
@@ -936,7 +945,11 @@ export function checkUndeclaredVariables(
 			// a `Let` comes first: `Let _` continues onto the next line.
 			const dateStatement = scalarTarget !== undefined && scalarTarget.name.toLowerCase() === 'date'
 				&& !startsWithLet(statementTokens(source, span));
-			if (target && !dateStatement) {
+			// `Case = 3` is a Select arm, which the VBE reads as `Case Is = 3`
+			// (issue #1732, measured in the same four hosts). It assigns nothing.
+			const caseComparison = scalarTarget !== undefined && scalarTarget.name.toLowerCase() === 'case'
+				&& !startsWithLet(statementTokens(source, span));
+			if (target && !dateStatement && !caseComparison) {
 				// A THUNK, called past the isKnown guard inside `report`. Typing
 				// the right-hand side costs a bind of the module, and running it
 				// for every assignment made a module whose variables are all
