@@ -2,6 +2,24 @@
 
 All notable changes to **XLIDE: VBA for VS Code** are documented here.
 
+## [11.2.14] - 2026-12-03
+
+An expression with a part missing is reported wherever the VBE refuses it.
+
+- An operator with nothing after it is an error before the end of its
+  statement, a colon, `)`, a comma, `Then`, `To`, `Step` or `Else`:
+  `n = 1 +`, `If n > Then`, `n = Abs(1 +)`, `For i = 1 + To 3`. A trailing
+  `+` or `-` was not reported before, nor was any operator on an `If`,
+  `For`, `While`, `Do`, `Loop`, `Select Case` or `With` line (#1733,
+  issue #1732).
+- So is an operator with nothing before it, `n = (* 1)`, and a line that
+  tests or names nothing: `If Then`, `With`, `Select Case`, `Case`.
+- The same in a Const's value, an array's bound and an Optional's default:
+  `Const K = 1 +`, `Dim a(1 To 3 *)`.
+- No longer reported, as the VBE compiles them: `If n = 1 GoTo Done` with
+  no `Then`, `Case = 3`, `Go To Done` in two words, and a `^` type
+  character that ends a statement, `Debug.Print big^`.
+
 ## [11.2.13] - 2026-12-03
 
 Quick fixes that leave code the VBE compiles, and more findings that say
