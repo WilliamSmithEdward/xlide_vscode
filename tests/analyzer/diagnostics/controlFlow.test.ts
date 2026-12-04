@@ -1024,24 +1024,33 @@ describe('analyzeModule - realtime incomplete-expression recovery (Priority 3 cl
 		}
 	};
 
+	// A line that ends at `+` is a Syntax error in the VBE, as one that ends
+	// at `*` is (issue #1732): it is reported once, on its operator, and
+	// nothing after it is.
+	const expectOperatorAlone = (src: string): void => {
+		const hits = byCode(analyzeModule(src), 'invalid-expression-syntax');
+		expect(hits).toHaveLength(1);
+		expect(spanText(src, hits[0])).toBe('+');
+	};
+
 	it('does not cascade a trailing-operator line into the recovered next statement', () => {
 		const src = 'Sub T()\n' + '    x = 1 +\n' + '    y = 2\n' + 'End Sub\n';
 		expectNoCascade(src);
-		expect(byCode(analyzeModule(src), 'invalid-expression-syntax')).toHaveLength(0);
+		expectOperatorAlone(src);
 	});
 
-	it('keeps a trailing-operator line soft, with no block-closer cascade into End Sub', () => {
+	it('confines a trailing-operator line, with no block-closer cascade into End Sub', () => {
 		const src = 'Sub T()\n' + '    x = 1 +\n' + 'End Sub\n';
 		expect(byCode(analyzeModule(src), 'missing-block-closer')).toHaveLength(0);
 		expect(byCode(analyzeModule(src), 'unmatched-block-closer')).toHaveLength(0);
-		expect(byCode(analyzeModule(src), 'invalid-expression-syntax')).toHaveLength(0);
+		expectOperatorAlone(src);
 	});
 
 	it('recovers a trailing-operator line at the next procedure boundary', () => {
 		const src =
 			'Sub T()\n' + '    x = 1 +\n' + 'End Sub\n' + 'Sub U()\n' + '    y = 2\n' + 'End Sub\n';
 		expectNoCascade(src);
-		expect(byCode(analyzeModule(src), 'invalid-expression-syntax')).toHaveLength(0);
+		expectOperatorAlone(src);
 	});
 
 	it('recovers a partial call after the next statement without a block cascade', () => {

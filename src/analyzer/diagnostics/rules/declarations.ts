@@ -45,7 +45,7 @@ import {
 	type PushFn,
 } from '../analysisContext';
 import type { InferredArgumentType } from '../callExtraction';
-import { juxtaposedValueIndex } from './expressions';
+import { incompleteExpression, juxtaposedValueIndex } from './expressions';
 import {
 	collectBodyLiteralIntegerConstants,
 	collectModuleLiteralIntegerConstants,
@@ -1276,7 +1276,20 @@ export function checkUnexpectedDeclarationTokens(
 					`Unexpected '${junk.text}' after '${decl.name}': ${junk.why}. This is a VBE compile error: ${junk.error ?? error}.`,
 					junk.span,
 				);
+			} else {
+				inspectExpressions(decl.span, error === 'Syntax error' ? error : 'Expected: expression');
 			}
+		}
+	};
+
+	// A Const's value, an array's bound or an Optional's default that ends at
+	// an operator or starts with one, `Const K = 1 +`, `Dim a(1 To 3 *)`
+	// (issue #1732, measured in Excel, Word, PowerPoint and Access 16.0):
+	// "Syntax error" in a procedure, "Expected: expression" at module level.
+	const inspectExpressions = (span: Span, error: string): void => {
+		const missing = incompleteExpression(statementTokens(source, span), span.start);
+		if (missing) {
+			push('unexpectedDeclarationToken', `${missing.why} This is a VBE compile error: ${error}.`, missing.span);
 		}
 	};
 
@@ -1296,6 +1309,7 @@ export function checkUnexpectedDeclarationTokens(
 		if (member.kind === 'Procedure') {
 			for (const param of member.params) {
 				inspectParameter(source, param, inspect);
+				inspectExpressions(param.span, 'Expected: expression');
 			}
 			const fixedResult = fixedLengthStringResult(source, member);
 			if (fixedResult) {

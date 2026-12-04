@@ -1173,7 +1173,11 @@ function checkContextStatement(
 	}
 	const w0 = tokenText(first);
 
-	if (w0 === 'if' && !toks.some((t) => tokenText(t) === 'then')) {
+	// `If n = 1 GoTo Done` needs no Then, with an Else after it or without
+	// (issue #1732, measured in Excel, Word, PowerPoint and Access 16.0).
+	// `If n = 1 GoSub Done` and a GoTo with no label are Syntax errors.
+	const jumps = toks.some((t, i) => i > 1 && i < toks.length - 1 && t.kind === 'keyword' && tokenText(t) === 'goto' && tokenText(toks[i - 1]) !== 'error');
+	if (w0 === 'if' && !jumps && !toks.some((t) => tokenText(t) === 'then')) {
 		push(
 			'ifMissingThen',
 			"If statement is missing 'Then'.",

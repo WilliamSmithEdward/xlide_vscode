@@ -302,10 +302,39 @@ export function checkInvalidExpressionSyntax(
 	symbols: ReturnType<typeof buildModuleSymbols>,
 	projectVisibleSymbols: readonly VbaSymbol[] | undefined,
 	push: PushFn,
+	activity?: ConditionalActivityTracker,
 ): ProcedureStatementVisitor {
+	const checkOperands = (span: Span): boolean => {
+		const missing = incompleteExpression(statementTokens(source, span), span.start);
+		if (missing) {
+			push('invalidExpressionSyntax', `${missing.why} This is a VBE compile error: Syntax error.`, missing.span);
+		}
+		return missing !== undefined;
+	};
 	return (member) => {
 		const env = typeEnvironmentFor(symbols, member);
 		const procSym = procedureSymbolFor(symbols, member);
+		// A block's own line holds expressions too, and the statement walk does
+		// not reach it: `If n > Then`, `For i = 1 + To 3`, `Loop Until n >`
+		// (issue #1732). An ElseIf or Case line is a statement of the walk.
+		const blockLines = (body: readonly BodyNode[]) => {
+			for (const node of body) {
+				if (isLeafStatement(node) || !('body' in node) || isInactiveNode(activity, node)) {
+					continue;
+				}
+				if (node.kind === 'IfBlock' && node.branches[0]) {
+					checkOperands(node.branches[0].headerSpan);
+				}
+				const { before, after } = blockHeaderStatements(source, node);
+				for (const line of [before, after]) {
+					if (line) {
+						checkOperands(line.span);
+					}
+				}
+				blockLines(node.body);
+			}
+		};
+		blockLines(member.body);
 		return (stmt) => {
 			// `L1^:` is the label L1 with a type character, not a `^`, after a
 			// line number too: `10 L1^:` (measured in Excel 16.0).
@@ -371,6 +400,9 @@ export function checkInvalidExpressionSyntax(
 				);
 				return;
 			}
+			if (checkOperands(stmt.span)) {
+				return;
+			}
 			const juxtaposed = juxtaposedRhsValues(source, stmt.span);
 			if (juxtaposed) {
 				push(
@@ -414,9 +446,8 @@ function newWithArgumentList(toks: readonly VbaToken[], offset: number): Span | 
  * inline Else (issue #1415, measured in Excel, Word, PowerPoint and Access
  * 16.0). Only a statement that is an assignment is read: a target of names,
  * `.` and `!` members and argument lists, then `=`. A Print list keeps its
- * commas. A value that ends at an operator, `n = 1 +`, is a Syntax error
- * too, but it is also a line being typed, and stays quiet on purpose (see the
- * realtime recovery tests in controlFlow.test.ts).
+ * commas. A value that ends at an operator, `n = 1 +`, is
+ * incompleteExpression's.
  */
 function incompleteAssignmentValue(toks: readonly VbaToken[], offset: number): { span: Span; why: string } | undefined {
 	let i = firstExecutableTokenIndex(toks);
@@ -607,7 +638,10 @@ function invalidOperatorSequence(
 		while (isNonUnaryBinaryOperator(toks[end + 1])) {
 			end++;
 		}
-		if (end > operatorEnd || operatorEnd === toks.length - 1) {
+		// `Debug.Print big^`: a `^` glued to the name it ends the statement
+		// after is the name's LongLong type character (issue #1732).
+		const typeCharacter = end === operatorEnd && toks[i].rawText === '^' && toks[i - 1]?.end === toks[i].start && tokenName(toks[i - 1]) !== undefined;
+		if (end > operatorEnd || (operatorEnd === toks.length - 1 && !typeCharacter)) {
 			const first = toks[i];
 			const last = toks[end];
 			return {
@@ -616,6 +650,93 @@ function invalidOperatorSequence(
 			};
 		}
 		i = operatorEnd;
+	}
+	return undefined;
+}
+
+/** The words that end an expression: nothing an operator can take as its operand. */
+const EXPRESSION_ENDING_WORDS: ReadonlySet<string> = new Set(['then', 'to', 'else', 'goto', 'gosub']);
+
+/** The words a condition, a value or a bound follows, so an operator next has no left operand. */
+const EXPRESSION_OPENING_WORDS: ReadonlySet<string> = new Set(['if', 'elseif', 'while', 'until', 'case', 'to', 'then', 'else']);
+
+/** The comparisons a Case arm may start with: the VBE reads `Case > 5` as `Case Is > 5`. */
+const CASE_COMPARISONS: ReadonlySet<string> = new Set(['=', '<', '>', '<=', '>=', '<>']);
+
+/**
+ * An expression with a part missing (issue #1732, measured in Excel, Word,
+ * PowerPoint and Access 16.0, each a compile error):
+ *
+ * - an operator the expression ends after: `n = 1 +`, `If n > Then`,
+ *   `n = (1 *)`, `Twice(1 +, 2)`, `For i = 1 + To 3`, `n = Twice(a:=)`;
+ * - an operator an expression starts with: `n = (* 1)`, `If > n Then`;
+ * - `To` or a For's `Step` with no bound after it: `Case 1 To`;
+ * - a line that tests or names nothing: `If Then`, `With`, `Select Case`,
+ *   `Case`.
+ *
+ * `+`, `-` and `Not` take one operand, so they are read only for what
+ * follows them. Left alone: a member named like an operator, `o.Is`; an `&`
+ * or `^` glued to the name before it, which is its type character,
+ * `Twice(total&)`; and a Case arm's own `Is` and the comparison it may start
+ * with.
+ */
+export function incompleteExpression(all: readonly VbaToken[], offset: number): { span: Span; why: string } | undefined {
+	const toks = all.filter((tok) => tok.kind !== 'comment');
+	const first = firstExecutableTokenIndex(toks);
+	if (first >= toks.length) {
+		return undefined;
+	}
+	const head = tokenText(toks[first]);
+	const isCase = head === 'case';
+	const at = (tok: VbaToken, why: string) => ({ span: { start: offset + tok.start, end: offset + tok.end }, why });
+	const second = toks[first + 1];
+	if ((head === 'if' || head === 'elseif') && second?.kind === 'keyword' && tokenText(second) === 'then') {
+		return at(toks[first], `'${toks[first].rawText}' has no condition.`);
+	}
+	if ((head === 'with' || isCase) && toks[first].kind === 'keyword' && !second) {
+		return at(toks[first], `'${toks[first].rawText}' has nothing after it.`);
+	}
+	if (head === 'select' && tokenText(second) === 'case' && !toks[first + 2]) {
+		return at(second, "'Select Case' has nothing to test.");
+	}
+	for (let i = first + 1; i < toks.length; i++) {
+		const tok = toks[i];
+		const prev = toks[i - 1];
+		const word = tokenText(tok);
+		const binary = isNonUnaryBinaryOperator(tok);
+		const unary = tok.kind === 'operator' ? tok.rawText === '+' || tok.rawText === '-' : tok.kind === 'keyword' && word === 'not';
+		// `To` and a For's `Step` take a bound as an operator takes an operand.
+		const bound = (tok.kind === 'keyword' && word === 'to') || (word === 'step' && head === 'for');
+		if ((!binary && !unary && !bound) || prev.rawText === '.' || prev.rawText === '!') {
+			continue;
+		}
+		if ((tok.rawText === '&' || tok.rawText === '^') && prev.end === tok.start && tokenName(prev) !== undefined) {
+			continue;
+		}
+		if (isCase && word === 'is') {
+			continue;
+		}
+		const next = toks[i + 1];
+		// A For that ends at its To or Step is the For rule's to report.
+		if (bound && !next && head === 'for') {
+			continue;
+		}
+		const nextWord = tokenText(next);
+		if (!next || next.kind === 'colon' || next.rawText === ')' || next.rawText === ',' || next.rawText === ';'
+			|| (next.kind === 'keyword' && EXPRESSION_ENDING_WORDS.has(nextWord)) || (nextWord === 'step' && head === 'for')) {
+			return at(tok, `'${tok.rawText}' has nothing after it.`);
+		}
+		if (!binary || tok.rawText === ':=' || (isCase && CASE_COMPARISONS.has(tok.rawText))) {
+			continue;
+		}
+		// `o.Else = 1`: a member named like a keyword is a name.
+		const before = toks[i - 2]?.rawText;
+		const prevWord = before === '.' || before === '!' ? '' : tokenText(prev);
+		// `Const K = * 1`. `=<` and `=>` are one comparison to the VBE.
+		if (prev.rawText === '(' || prev.rawText === ',' || prev.rawText === ';' || (prev.rawText === '=' && !CASE_COMPARISONS.has(tok.rawText))
+			|| (prev.kind === 'keyword' && EXPRESSION_OPENING_WORDS.has(prevWord)) || (prevWord === 'step' && head === 'for')) {
+			return at(tok, `'${tok.rawText}' has nothing before it.`);
+		}
 	}
 	return undefined;
 }
