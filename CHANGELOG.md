@@ -2,6 +2,41 @@
 
 All notable changes to **XLIDE: VBA for VS Code** are documented here.
 
+## [11.2.13] - 2026-12-03
+
+Quick fixes that leave code the VBE compiles, and more findings that say
+what the VBE says.
+
+- A name after a type where a type is named, as in `New Collection.Count` or
+  `Dim x As Collection.Count`, gets the VBE's error. It was reported as a
+  missing library. After a library class or Enum it is "Type mismatch",
+  after a VBA module "Automation type not supported in Visual Basic", and
+  after a type of the project "User-defined type not defined" (#1727, #1728,
+  issue #1720).
+- Quick fixes:
+  - "Add Set" writes `Set` before the assignment, after `Then`, `Else`, a
+    colon, a label or a line number (#1729, issue #1722);
+  - the parentheses fixes close at the end of a continued argument list, and
+    before an `Else` or a colon (#1729, #1730, issue #1723);
+  - "Insert 'End Sub'", `End Type` and `End Enum` go where the block ends,
+    not to the end of the module (#1729, issue #1724);
+  - "Split declaration initializer" writes `Set` for an object (#1729,
+    issue #1725);
+  - "Declare ... in this procedure" stays inside a procedure written on one
+    line (#1730);
+  - the fix that swaps a wrong procedure closer is offered in the editor
+    (#1730).
+- A call that needs parentheses is reported as that inside a one-line If,
+  with its fix, and in a condition such as `If Twice 3 > 2 Then` (#1730,
+  issue #1726).
+- `End Function` closing a Sub, or `End Sub` a Function, is an error, as the
+  VBE refuses it. A Property takes any procedure closer and stays a warning
+  (#1730).
+- A variable declared in both arms of `#If` and never used is an unused
+  variable, not one assigned and never read (#1730).
+- No longer reported: `Else` after a Print list in a one-line If (#1729).
+- glob, minimatch and cross-spawn are past their new advisories (#1721).
+
 ## [11.2.12] - 2026-11-28
 
 A host running inside 32-bit Office can tell the analyzer so.
