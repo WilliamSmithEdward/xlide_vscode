@@ -17,8 +17,10 @@ import {
 	ModuleSymbolKind,
 	VbaProcedureSignature,
 	VbaSymbol,
+	formatProcedureParamLabel,
 	isProcedureKind,
 	procedureDeclarationSignature,
+	procedureParamsFromSymbol,
 	procedureSignatureFromSymbol,
 } from '../symbols/symbolModel';
 import { Span } from '../parser/nodes';
@@ -527,7 +529,7 @@ function resolveProjectProcedureHover(
 		}
 	}
 	const info: HoverInfo = {
-		signature: procedureDeclarationSignature(procedure),
+		signature: procedureDeclarationSignature(procedure, { includePassing: true }),
 		details,
 		span,
 	};
@@ -690,9 +692,11 @@ function buildSymbolHover(
 			signature = cached;
 		} else {
 			const keyword = PROC_KEYWORD[symbol.kind] ?? 'Sub';
-			const params = (symbol.children ?? [])
-				.filter((c) => c.kind === 'parameter')
-				.map((p) => (p.asType ? `${p.name} As ${p.asType}` : p.name))
+			// Each parameter as the declaration wrote it: ByVal or ByRef, Optional
+			// in brackets with its default, ParamArray, and an array's `()`; the
+			// same facts a caller in another module is shown (issue #1748).
+			const params = procedureParamsFromSymbol(symbol, { includePassing: true })
+				.map((param) => formatProcedureParamLabel(param, { includePassing: true }))
 				.join(', ');
 			const ret = symbol.asType ? ` As ${symbol.asType}` : '';
 			signature = `${keyword} ${symbol.name}(${params})${ret}`;

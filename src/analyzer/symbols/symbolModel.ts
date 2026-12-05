@@ -183,9 +183,9 @@ export function formatProcedureParamLabel(
 export function procedureSignatureLabel(procedure: Pick<
 	VbaProcedureSignature,
 	'name' | 'kind' | 'params' | 'returnType' | 'external'
->): string {
+>, options: { includePassing?: boolean } = {}): string {
 	const params = procedure.params
-		.map((param) => formatProcedureParamLabel(param, { includePassing: procedure.external }))
+		.map((param) => formatProcedureParamLabel(param, { includePassing: procedure.external || options.includePassing }))
 		.join(', ');
 	const returns = procedure.kind === 'function' && procedure.returnType
 		? ` As ${procedure.returnType}`
@@ -193,11 +193,17 @@ export function procedureSignatureLabel(procedure: Pick<
 	return `${procedure.name}(${params})${returns}`;
 }
 
+/**
+ * The declaration line of a procedure. A Declare always says how each
+ * parameter is passed; a Sub or Function does with `includePassing`, which
+ * hover asks for (issue #1748). The call tip leaves it out, as the VBE's does.
+ */
 export function procedureDeclarationSignature(
 	procedure: Pick<
 		VbaProcedureSignature,
 		'name' | 'kind' | 'params' | 'returnType' | 'external' | 'ptrSafe' | 'libName' | 'aliasName'
 	>,
+	options: { includePassing?: boolean } = {},
 ): string {
 	if (procedure.external) {
 		const keyword = procedureKindKeyword(procedure.kind);
@@ -213,7 +219,7 @@ export function procedureDeclarationSignature(
 			: '';
 		return `Declare ${ptrSafe}${keyword} ${procedure.name}${externalTarget}(${params})${returns}`;
 	}
-	return `${procedureKindKeyword(procedure.kind)} ${procedureSignatureLabel(procedure)}`;
+	return `${procedureKindKeyword(procedure.kind)} ${procedureSignatureLabel(procedure, options)}`;
 }
 
 /** Project-defined type-name categories visible in `As` type positions. */
