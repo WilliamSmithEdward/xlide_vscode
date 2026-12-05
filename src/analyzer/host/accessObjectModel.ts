@@ -48,6 +48,11 @@ export function getAccessObjectModel(): HostObjectModel {
 			DAO_REFERENCE_ENUM_CONSTANTS,
 			data.constants,
 		),
+		// Access has no Global interface: its library marks Application the
+		// object VBA binds bare, so every member of it is a name on its own,
+		// `DLookup`, `Nz`, `CurrentDb`, `SysCmd` (issue #1735). The globals
+		// below win the names they share.
+		globalType: 'Access.Application',
 		globals: {
 			Application: 'Access.Application',
 			DoCmd: 'Access.DoCmd',

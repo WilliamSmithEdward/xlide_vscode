@@ -411,7 +411,9 @@ export function applicationMemberNames(model?: HostObjectModel): ReadonlySet<str
  */
 function computeApplicationMemberNames(model: HostObjectModel | undefined): ReadonlySet<string> {
 	const appType = resolveHostGlobal('Application', model);
-	const globalAnswers = (model ?? getExcelObjectModel()).globalType !== undefined;
+	// Access names Application itself as its global object (issue #1735).
+	const globalType = (model ?? getExcelObjectModel()).globalType;
+	const globalAnswers = globalType !== undefined && globalType !== appType;
 	// Only what Global has too: a bare `ScreenUpdating`, `Name` or `Caption`
 	// is "Variable not defined" in a standard module, Application's though
 	// they are (issue #318, measured in Excel 16.0; 250 of Application's 338
