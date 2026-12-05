@@ -223,7 +223,7 @@
       {
         "moduleName": "InvoiceService",
         "marker": "InvoiceTotal",
-        "signature": "Function InvoiceTotal(Subtotal As Currency, [TaxRate As Double = 0.08]) As Currency",
+        "signature": "Function InvoiceTotal(ByVal Subtotal As Currency, [ByVal TaxRate As Double = 0.08]) As Currency",
         "detailsContain": ["Declared in Module: Finance", "Visibility: Public"],
         "documentationContains": "Calculates the invoice total."
       },
