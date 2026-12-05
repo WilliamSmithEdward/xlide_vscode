@@ -323,6 +323,9 @@ function identifierCompletionsAt(
 			}
 			const constantHost = hostDisplayName(ctx.model);
 			for (const constant of getHostConstants(ctx.model)) {
+				if (constant.hidden) {
+					continue;
+				}
 				add(
 					constant.name,
 					'constant',

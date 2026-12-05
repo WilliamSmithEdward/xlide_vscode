@@ -1,7 +1,7 @@
 // Tripwire: the generated host models faithfully carry their reference dumps.
 //
 // Each host model's constants come from two sources: the host type library's
-// Enumeration dumps (reference/<host>/json, via
+// Enumeration and Module dumps (reference/<host>/json, via
 // generate-host-object-model.mjs) and the shared Office library table
 // (OFFICE_REFERENCE_ENUM_CONSTANTS, itself generated from
 // reference/office/json). This suite walks every dump and asserts the model
@@ -50,7 +50,9 @@ function dumpedConstants(host: string): Map<string, { values: Set<string>; types
 		} catch {
 			continue;
 		}
-		if (dump.kind !== 'Enumeration') {
+		// A module's constants belong to no enumeration: Access's Constants and
+		// OldConstants (issue #1736).
+		if (dump.kind !== 'Enumeration' && dump.kind !== 'Module') {
 			continue;
 		}
 		for (const constant of dump.constants ?? []) {
@@ -62,7 +64,28 @@ function dumpedConstants(host: string): Map<string, { values: Set<string>; types
 			entry.values.add(
 				typeof constant.value === 'number' ? String(constant.value) : String(constant.value ?? ''),
 			);
-			entry.types.add(dump.name);
+			if (dump.kind === 'Enumeration') {
+				entry.types.add(dump.name);
+			}
+			byLower.set(key, entry);
+		}
+	}
+	// The constants the library hides, which the dumps mostly leave out, from
+	// the hidden-members dump beside them. A keyword is no name: ProcKind's
+	// Let, Set and Get.
+	const hiddenFile = join(dir, '..', 'hidden.json');
+	const hidden = existsSync(hiddenFile)
+		? (JSON.parse(readFileSync(hiddenFile, 'utf8')) as { constants?: Record<string, Record<string, string | number>> }).constants ?? {}
+		: {};
+	for (const [owner, found] of Object.entries(hidden)) {
+		for (const [name, value] of Object.entries(found)) {
+			const key = name.toLowerCase();
+			if (['let', 'set', 'get'].includes(key)) {
+				continue;
+			}
+			const entry = byLower.get(key) ?? { values: new Set<string>(), types: new Set<string>() };
+			entry.values.add(String(value));
+			entry.types.add(owner);
 			byLower.set(key, entry);
 		}
 	}

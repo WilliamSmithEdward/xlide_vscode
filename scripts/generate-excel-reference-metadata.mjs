@@ -9,6 +9,7 @@ import {
 	memberAccess,
 	localizeHostName,
 	memberSignature,
+	mergeLibraryConstants,
 	readLibraryHidden,
 	typeDoc,
 } from './reference-curation.mjs';
@@ -557,8 +558,20 @@ function typeCoverage(entry) {
 const coverage = [...dumps.values()]
 	.map(typeCoverage)
 	.sort((a, b) => a.name.localeCompare(b.name, 'en'));
-const constants = collectConstants(dumps, 'Excel', descriptions);
-const enums = collectEnums(dumps, 'Excel', descriptions);
+// The dumps are older than the library and leave its hidden constants out:
+// xlPivotTableVersion16 to 18 and XlPythonRuntime compile and were reported
+// as undeclared (issue #1736). The library fills in what they lack.
+const constantsByLower = new Map(collectConstants(dumps, 'Excel', descriptions).map((constant) => [constant.name.toLowerCase(), constant]));
+const collectedEnums = collectEnums(dumps, 'Excel', descriptions);
+const libraryMerge = mergeLibraryConstants(
+	constantsByLower,
+	new Set(collectedEnums.map((entry) => entry.displayName)),
+	new Set([...dumps.values()].filter(({ dump }) => dump.kind === 'Module').map(({ dump }) => dump.name)),
+	libraryHidden.libraryConstants,
+);
+const constants = [...constantsByLower.values()].sort((a, b) => a.name.localeCompare(b.name, 'en'));
+const enums = [...collectedEnums, ...libraryMerge.addedEnums.map((displayName) => ({ displayName }))]
+	.sort((a, b) => a.displayName.localeCompare(b.displayName, 'en'));
 
 function countWhere(predicate) {
 	return coverage.filter(predicate).length;

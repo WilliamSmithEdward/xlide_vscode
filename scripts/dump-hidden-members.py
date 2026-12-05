@@ -144,6 +144,7 @@ def dump(lib_path):
     tlb = pythoncom.LoadTypeLib(lib_path)
     members = {}
     details = {}
+    constants = {}
     hidden_types = []
     for index in range(tlb.GetTypeInfoCount()):
         try:
@@ -175,6 +176,13 @@ def dump(lib_path):
                 desc.wVarFlags, VARFLAG_FHIDDEN, VARFLAG_FRESTRICTED, VARFLAG_FNONBROWSABLE)
             if names:
                 flagged.setdefault(name, sorted(set(names + flagged.get(name, []))))
+            # Every constant and its VALUE, hidden or not. The reference dumps
+            # leave the hidden ones out (acDataAccessPage compiles), and are
+            # older than the library: they lack xlPivotTableVersion16 (issue
+            # #1736). The generator adds what the dumps lack from here.
+            if desc.varkind == pythoncom.VAR_CONST \
+                    and isinstance(desc.value, (int, str)) and not isinstance(desc.value, bool):
+                constants.setdefault(type_name, {})[name] = desc.value
         if flagged:
             members.setdefault(type_name, {}).update(flagged)
             described = member_details(info, attr)
@@ -185,6 +193,7 @@ def dump(lib_path):
         'hiddenTypes': sorted(hidden_types),
         'members': {name: dict(sorted(flags.items())) for name, flags in sorted(members.items())},
         'details': {name: dict(sorted(found.items())) for name, found in sorted(details.items()) if found},
+        'constants': {name: dict(sorted(found.items())) for name, found in sorted(constants.items())},
     }
 
 

@@ -575,5 +575,70 @@ export function readLibraryHidden(file) {
 		}
 		return out;
 	};
-	return { isHidden, missingMembers };
+	// Every constant the library declares, with its value and whether the
+	// library hides it or its owner. The dumps leave the hidden ones out and
+	// are older than the library (issue #1736). A name VBA reads as a keyword
+	// is no name: ProcKind's Let, Set and Get are a syntax error bare.
+	const hiddenTypes = new Set((parsed.hiddenTypes ?? []).map((name) => name.toLowerCase()));
+	const libraryConstants = [];
+	for (const [owner, found] of Object.entries(parsed.constants ?? {})) {
+		for (const [name, value] of Object.entries(found)) {
+			if (/^[A-Za-z][A-Za-z0-9_]*$/.test(name) && !['let', 'set', 'get'].includes(name.toLowerCase())) {
+				libraryConstants.push({ owner, name, value, hidden: hiddenTypes.has(owner.toLowerCase()) || isHidden(owner, name) });
+			}
+		}
+	}
+	return { isHidden, missingMembers, libraryConstants };
+}
+
+/**
+ * Holds a model's constants to the library's: adds each one the dumps lack,
+ * marks each one the library hides, and takes the library's value where a dump
+ * disagrees. Each compiles by its bare name (issue #1736, measured in Excel,
+ * Word, PowerPoint and Access 16.0); a hidden one is known and never proposed.
+ *
+ * `constants` is keyed by lower-case name, `enumNames` holds the enumerations
+ * the model has, and `moduleOwners` the owners that are modules. Returns the
+ * enumerations it had to add and the counts.
+ */
+export function mergeLibraryConstants(constants, enumNames, moduleOwners, libraryConstants) {
+	const addedEnums = [];
+	let added = 0;
+	let corrected = 0;
+	for (const { owner, name, value, hidden } of libraryConstants) {
+		const lower = name.toLowerCase();
+		const known = constants.get(lower);
+		if (known) {
+			// Two enumerations can share a name; only its own owner speaks for it.
+			if (known.type !== undefined && known.type !== owner) { continue; }
+			if (hidden) { known.hidden = true; }
+			if (known.value !== undefined && String(known.value) !== String(value)) {
+				known.value = value;
+				corrected += 1;
+			}
+			continue;
+		}
+		const isEnum = !moduleOwners.has(owner);
+		if (isEnum && !enumNames.has(owner)) {
+			enumNames.add(owner);
+			addedEnums.push(owner);
+		}
+		const where = isEnum ? `Member of ${owner}.` : `Constant of the ${owner} module.`;
+		constants.set(lower, {
+			name,
+			...(isEnum ? { type: owner } : {}),
+			value,
+			source: 'external',
+			doc: {
+				summary: hidden
+					? `Hidden in the type library, so the reference documentation does not list it. ${where}`
+					: `In the type library and not in the reference documentation. ${where}`,
+				params: [],
+				source: 'derived',
+			},
+			...(hidden ? { hidden: true } : {}),
+		});
+		added += 1;
+	}
+	return { addedEnums, added, corrected };
 }
