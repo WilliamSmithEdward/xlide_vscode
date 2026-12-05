@@ -2,6 +2,32 @@
 
 All notable changes to **XLIDE: VBA for VS Code** are documented here.
 
+## [11.2.15] - 2026-12-04
+
+An Access module knows the names Access gives it: every member of
+Application by its bare name, and every constant of the library. Both were
+reported by mindflux.
+
+- `DLookup`, `Nz`, `CurrentDb`, `SysCmd`, `TempVars` and the rest of
+  Application's 156 members are offered, described on hover, given a call
+  tip and coloured when written bare in an Access module. Only nine names
+  were known that way before (#1738, issue #1735).
+- `acDataErrContinue`, `acDeleteOK`, `acFormatRTF`, `A_FORM` and the other
+  constants of Access's Constants and OldConstants modules are names. They
+  were underlined as not defined and not offered (#1740, issue #1736).
+- A constant the type library hides compiles, so it is known and is not
+  proposed: 133 more in Access, such as `acDataAccessPage`, and 9 in
+  PowerPoint, such as `ppSaveAsHTML` (#1740).
+- Excel's `xlPivotTableVersion16` to `18`, `xlStable` and `xlLatest` are
+  known, and `xlDialogPivotDefaultLayout` is 1361 (#1740).
+- In every host, a bare method of the application written without
+  parentheses has its arguments counted, as the VBE counts them: `Echo`,
+  `SetOption "a"`, `v = DLookup`, `Calculate 1`, `InchesToPoints 1, 2`
+  (#1738).
+- Completion no longer proposes a bare name the library hides, such as
+  `Assistant` or `ActiveDialog` (#1738).
+- minimatch is past a new advisory (#1739).
+
 ## [11.2.14] - 2026-12-03
 
 An expression with a part missing is reported wherever the VBE refuses it.
