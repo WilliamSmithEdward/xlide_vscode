@@ -317,7 +317,8 @@ function hostDefaultReads(
 	for (let i = first; i < toks.length; i++) {
 		const lower = tokenName(toks[i])?.toLowerCase();
 		const declared = lower ? typed.get(lower) : undefined;
-		if (!declared || i === eq - 1 || toks[i - 1]?.rawText === '.' || toks[i + 1]?.rawText === '.') {
+		// `nm!Total` is a member access, `nm.Item("Total")` (issue #1743).
+		if (!declared || i === eq - 1 || ['.', '!'].includes(toks[i - 1]?.rawText ?? '') || ['.', '!'].includes(toks[i + 1]?.rawText ?? '')) {
 			continue;
 		}
 		// An Object is read as what it holds, late.
@@ -537,8 +538,9 @@ function collectionArguments(
 /**
  * The names a statement reads as a value: the whole value of a Let
  * (`s = c`), an item Debug.Print prints (`Debug.Print "a"; c`), and an operand
- * of a scalar operator (`c & "x"`). A name followed by `(` or `.`, or after a
- * `.`, is a call or a member access, not the object's own value.
+ * of a scalar operator (`c & "x"`). A name followed by `(`, `.` or `!`, or
+ * after a `.` or `!`, is a call or a member access, not the object's own
+ * value: `"x" & rst!Field1` reads a Field (issue #1743).
  */
 function valueReads(
 	source: string,
@@ -555,7 +557,7 @@ function valueReads(
 	}
 	const out: Array<{ tok: VbaToken; operator: boolean; intoTypedValue?: boolean }> = [];
 	const plainName = (i: number): boolean => tokenName(toks[i]) !== undefined
-		&& toks[i - 1]?.rawText !== '.' && toks[i + 1]?.rawText !== '(' && toks[i + 1]?.rawText !== '.';
+		&& !['.', '!'].includes(toks[i - 1]?.rawText ?? '') && !['(', '.', '!'].includes(toks[i + 1]?.rawText ?? '');
 	const target = bareAssignmentTarget(source, span);
 	const eq = target ? toks.findIndex((tok) => tok.rawText === '=') : -1;
 	if (target) {
