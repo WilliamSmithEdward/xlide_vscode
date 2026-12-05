@@ -26,7 +26,14 @@ interface ProjectState {
 	modules: WorkerSeedModule[];
 	project: ReturnType<typeof buildVbaProjectIndex>;
 	procedures: ReturnType<typeof projectProcedureSignatures>;
-	/** Memoized per analyzed module name (lowercased). */
+	/**
+	 * The options of the modules analyzed most recently, by module name
+	 * (lowercased), least recent first; at most {@link OPTIONS_KEPT}. Each
+	 * holds sets of every name visible to its module, so keeping one for
+	 * every module grew with the square of the module count (issue #1744).
+	 * An evicted module's options are rebuilt from the index on its next
+	 * request, a few milliseconds at 300 modules.
+	 */
 	optionsByModule: Map<string, VbaProjectAnalysisOptions>;
 	/**
 	 * Digest of the cross-module surface each module actually consumes,
@@ -52,6 +59,12 @@ interface ProjectState {
 	 */
 	constantsKey: string;
 }
+
+/**
+ * How many modules' options a seed keeps: the editors a user has open and
+ * switches between, with room to spare. Exported for the tests.
+ */
+export const OPTIONS_KEPT = 16;
 
 export class AnalysisWorkerState {
 	private readonly _workbooks = new Map<string, ProjectState>();
@@ -162,22 +175,33 @@ export class AnalysisWorkerState {
 			}
 			const moduleKey = request.moduleName.toLowerCase();
 			let options = state.optionsByModule.get(moduleKey);
-			if (!options) {
+			if (options) {
+				// Most recent last.
+				state.optionsByModule.delete(moduleKey);
+			} else {
 				options = projectAnalysisOptionsForModule(
 					state.project,
 					request.moduleName,
 					state.procedures,
 				);
-				state.optionsByModule.set(moduleKey, options);
 				if (state.proceduresDigest === '') {
 					state.proceduresDigest = exportedProcedureDigest(options.projectProcedures);
 				}
 				// The per-module half covers only what visibility filtering makes
 				// specific to this module; the shared half rides along (issue #42).
-				state.surfaceDigestByModule.set(
-					moduleKey,
-					`${state.proceduresDigest}/${moduleSurfaceDigest(options)}`,
-				);
+				// A rebuild after eviction gives the same options, so the digest
+				// is folded once per seed.
+				if (!state.surfaceDigestByModule.has(moduleKey)) {
+					state.surfaceDigestByModule.set(
+						moduleKey,
+						`${state.proceduresDigest}/${moduleSurfaceDigest(options)}`,
+					);
+				}
+			}
+			state.optionsByModule.set(moduleKey, options);
+			for (const oldest of state.optionsByModule.keys()) {
+				if (state.optionsByModule.size <= OPTIONS_KEPT) { break; }
+				state.optionsByModule.delete(oldest);
 			}
 			projectOptions = options;
 			surfaceDigest = state.surfaceDigestByModule.get(moduleKey) ?? '';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AnalysisWorkerState } from '../../src/analysisWorkerLogic';
+import { AnalysisWorkerState, OPTIONS_KEPT } from '../../src/analysisWorkerLogic';
 import { analyzeVbaModuleSource } from '../../src/vbaModuleAnalysis';
 import {
 	buildVbaProjectIndex,
@@ -425,5 +425,72 @@ describe('the workbook\'s sheets reach the analysis (issue #229)', () => {
 		const state = new AnalysisWorkerState();
 		expect(analyze(state, 1, ['Data'], ['Sub A()\n    Worksheets.Add\nEnd Sub\n'])).toEqual([]);
 		expect(analyze(state, 2, ['Data'], ['Sub A()\n    Worksheets.Add.Name = "2024"\nEnd Sub\n'])).toEqual([]);
+	});
+});
+
+describe('a seed keeps the options of the modules analyzed last (issue #1744)', () => {
+	// Each module calls the next one's procedure with one argument too many,
+	// so every module's findings depend on the project surface.
+	const COUNT = OPTIONS_KEPT + 8;
+	const source = (m: number, extra = ''): string => [
+		'Option Explicit',
+		`Public Sub Work${m}(ByVal n As Long)`,
+		`    Work${(m + 1) % COUNT} n, 2`,
+		`    undeclared${m} = 1${extra}`,
+		'End Sub',
+		`Private Sub Hidden${m}()`,
+		'End Sub',
+		'',
+	].join('\n');
+	const modules = Array.from({ length: COUNT }, (_, m) => ({ moduleName: `Mod${m}`, source: source(m), type: 'standard' as const }));
+	const kept = (state: AnalysisWorkerState): string[] =>
+		[...(state as unknown as { _workbooks: Map<string, { optionsByModule: Map<string, unknown> }> })._workbooks.get('wb')!.optionsByModule.keys()];
+	const analyze = (state: AnalysisWorkerState, m: number, requestId: number, text = source(m)) => {
+		const response = state.handle({
+			kind: 'analyze', requestId, docKey: `doc${m}`, projectKey: 'wb', generation: 1,
+			source: text, moduleName: `Mod${m}`, moduleType: 'standard', moduleKind: 'standard',
+		});
+		if (response?.kind !== 'result') { throw new Error(`Mod${m}: ${response?.kind}`); }
+		return response;
+	};
+	const inHost = (m: number, text = source(m)) => {
+		const project = buildVbaProjectIndex(modules.map((mod) => ({ ...mod })));
+		return analyzeVbaModuleSource({
+			source: text, moduleName: `Mod${m}`, moduleType: 'standard', moduleKind: 'standard',
+			...projectAnalysisOptionsForModule(project, `Mod${m}`, projectProcedureSignatures(project)),
+		});
+	};
+
+	it('holds at most OPTIONS_KEPT modules after a pass over every module, the latest last', () => {
+		const state = new AnalysisWorkerState();
+		state.handle({ kind: 'seed', projectKey: 'wb', generation: 1, modules });
+		for (let m = 0; m < COUNT; m++) {
+			analyze(state, m, m);
+		}
+		expect(kept(state)).toEqual(modules.slice(COUNT - OPTIONS_KEPT).map((mod) => mod.moduleName.toLowerCase()));
+		// Analyzing a kept module makes it the latest, so it outlives the rest.
+		analyze(state, COUNT - OPTIONS_KEPT, 100);
+		analyze(state, 0, 101);
+		expect(kept(state)).toHaveLength(OPTIONS_KEPT);
+		expect(kept(state).slice(-2)).toEqual([`mod${COUNT - OPTIONS_KEPT}`, 'mod0']);
+	});
+
+	it('rebuilds an evicted module to the same findings, and keeps its incremental state', () => {
+		const state = new AnalysisWorkerState();
+		state.handle({ kind: 'seed', projectKey: 'wb', generation: 1, modules });
+		const first = analyze(state, 0, 0);
+		expect(first.diagnostics.map((d) => d.code)).toEqual(expect.arrayContaining(['argument-count']));
+		for (let m = 1; m < COUNT; m++) {
+			analyze(state, m, m);
+		}
+		expect(kept(state)).not.toContain('mod0');
+		// An edit in the evicted module: its options are built again, the
+		// surface digest is the one recorded before, so the rules reuse
+		// what they kept and the answer matches the in-host pass.
+		const edited = source(0, '\n    undeclaredMore = 2');
+		const again = analyze(state, 0, 200, edited);
+		expect(again.incrementalMode).toBe('incremental');
+		expect(again.diagnostics).toEqual(inHost(0, edited).diagnostics);
+		expect(again.diagnostics.some((d) => d.message.includes('undeclaredMore'))).toBe(true);
 	});
 });
