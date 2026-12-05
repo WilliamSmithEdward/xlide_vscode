@@ -287,6 +287,11 @@ function identifierCompletionsAt(
 		// globals above win the shared names (add() keeps the first).
 		const globalMemberHost = hostDisplayName(ctx.model);
 		for (const member of getHostGlobalMembers(ctx.model)) {
+			// Known, never proposed, as after a dot (issue #56): the library
+			// hides `Assistant`, `ActiveDialog`, `AppLoadString`.
+			if (member.hidden) {
+				continue;
+			}
 			add(
 				member.name,
 				'global',

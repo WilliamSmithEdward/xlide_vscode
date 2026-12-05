@@ -61,19 +61,20 @@ const REFUSED_AS: Readonly<Record<string, string>> = {
 	for_gray: 'undeclared-variable',
 	input_color: 'undeclared-variable',
 	const_loadpicture: 'undeclared-variable',
+	// Access's own Application.LoadPicture takes one argument (issue #1735).
+	loadpicture_four: 'argument-count',
+	loadpicture_five: 'argument-count',
+	loadpicture_noarg: 'argument-count',
 };
 
 /**
- * Refused by the VBE, not reported, and why. LoadPicture's arguments are
- * checked in a statement call only, not in an expression. Access's own
- * Application.LoadPicture takes one argument, and its arity is not checked;
- * as a member of Access's Application it was known on main too, so a Const's
- * value may use it there unreported.
+ * Refused by the VBE, not reported, and why. stdole's LoadPicture has its
+ * arguments checked in a statement call only, not in an expression. Access
+ * binds its own Application.LoadPicture, which takes exactly one argument
+ * and is checked; a Const's value may use it unreported.
  */
 const KNOWN_QUIET: ReadonlyMap<string, { hosts: 'all' | readonly string[] }> = new Map([
-	['loadpicture_five', { hosts: 'all' }],
-	['loadpicture_four', { hosts: ['access'] }],
-	['loadpicture_noarg', { hosts: ['access'] }],
+	['loadpicture_five', { hosts: ['excel', 'word', 'powerpoint'] }],
 	['const_loadpicture', { hosts: ['access'] }],
 ]);
 
@@ -121,7 +122,9 @@ describe("stdole's bare names elsewhere", () => {
 		const vb6 = (...lines: string[]) => analyzeModule(procedure(...lines), { host: 'vb6', moduleName: 'Module1', moduleKind: 'standard' })
 			.filter((diagnostic) => diagnostic.code === 'argument-count');
 		expect(vb6('LoadPicture "", 0, 0, 1, 1')).toEqual([]);
-		expect(errorCodes(procedure('Set p = LoadPicture("", 1, 1, 0)'), 'access')).toEqual([]);
+		// Access binds its own Application.LoadPicture, which takes one.
+		expect(errorCodes(procedure('Set p = LoadPicture("")'), 'access')).toEqual([]);
+		expect(errorCodes(procedure('Set p = LoadPicture("", 1, 1, 0)'), 'access')).toEqual(['argument-count']);
 	});
 
 	it("check SavePicture's arguments against stdole's signature", () => {

@@ -52,7 +52,7 @@ import {
 import { matchParenFrom, statementAndBranchSpans, statementTokens, tokenName, type ProcedureStatementVisitor } from '../walker';
 import { splitTopLevelTokenGroups } from '../../lexer/tokenHelpers';
 import type { VbaToken } from '../../lexer/tokenKinds';
-import { resolveHostGlobalMember } from '../../host/hostModel';
+import { getHostMembers, resolveHostGlobalMember } from '../../host/hostModel';
 import type { HostObjectModel } from '../../host/excelObjectModel';
 
 /**
@@ -197,6 +197,21 @@ const INDEXED_GLOBALS: ReadonlyMap<string, string> = new Map([
 	['range', 'Range(Cell1, [Cell2])'],
 ]);
 
+/** After a statement's first name, these make it something other than a call: an assignment, a label, a member. */
+const NOT_A_CALL_AFTER: ReadonlySet<string> = new Set(['=', ':=', ':', '.', '!']);
+
+const VALUE_OPERATORS: readonly string[] = ['+', '-', '*', '/', '\\', '&', '^', '=', '<', '>', '<=', '>=', '<>', 'and', 'or', 'xor', 'eqv', 'imp', 'mod'];
+
+/** What a value follows, and what follows a value that takes no argument list. */
+const VALUE_BEFORE: ReadonlySet<string> = new Set([...VALUE_OPERATORS, '(', ',', 'not']);
+const VALUE_AFTER: ReadonlySet<string> = new Set([...VALUE_OPERATORS, ')', ',', ';', 'then', 'to', 'step', 'else', 'is', 'like']);
+
+/** Whether the module's own object answers the name before the app object does: a form's control, a document's member. */
+function moduleObjectBinds(lower: string, ctx: MemberCompletionContext): boolean {
+	return ctx.implicitMembers?.some((one) => one.name.toLowerCase() === lower) === true
+		|| (ctx.meType !== undefined && getHostMembers(ctx.meType, ctx.model).some((one) => one.name.toLowerCase() === lower));
+}
+
 const SCALAR_TYPES: ReadonlySet<string> = new Set(['long', 'integer', 'byte', 'double', 'single', 'currency', 'boolean', 'longlong']);
 
 /**
@@ -252,7 +267,26 @@ function checkUnmodelledArity(
 			}
 			return;
 		}
-		if (toks[i + 1]?.rawText !== '(') {
+		const next = toks[i + 1]?.rawText.toLowerCase();
+		if (next !== '(') {
+			// `Echo`, `SetOption "a"`, `v = DLookup`: a bare app-object method
+			// written without parentheses takes its arguments all the same
+			// (issue #1735, measured in Excel, Word and Access 16.0).
+			if (member || toks[i - 1]?.rawText === '!' || bareCallableSourceShadowed(name, sourceNames) || runtimeCallableSourceShadowed(name, sourceNames) || env.has(lower)) {
+				return;
+			}
+			const global = resolveHostGlobalMember(name, memberCtx.model);
+			if (global?.kind !== 'method' || !global.signature || moduleObjectBinds(lower, memberCtx)) {
+				return;
+			}
+			const prev = toks[i - 1]?.rawText.toLowerCase();
+			// `Echo:` is a label, and its colon ends the statement's tokens.
+			const label = /^[ \t]*:/.test(source.slice(span.start + tok.end, span.start + tok.end + 40));
+			if (i === 0 && !label && !(next !== undefined && NOT_A_CALL_AFTER.has(next))) {
+				validate(global.signature, name, i, i + 1 < toks.length ? splitTopLevelTokenGroups(toks, i + 1, ',', toks.length) : []);
+			} else if (i === 1 && prev === 'call' ? next === undefined : prev !== undefined && VALUE_BEFORE.has(prev) && (next === undefined || VALUE_AFTER.has(next))) {
+				validate(global.signature, name, i, []);
+			}
 			return;
 		}
 		// `Evaluate()`, `Union(r)`, `Cells(1, 1, 1)`: a bare Excel Global member.
