@@ -2,6 +2,27 @@
 
 All notable changes to **XLIDE: VBA for VS Code** are documented here.
 
+## [11.2.16] - 2026-12-05
+
+A bang access after an operator is read as a member access, hover shows
+how each parameter is passed, and the analysis worker holds far less
+memory on a large project.
+
+- `"x" & rst!Field1`, `1 + c!Key`, `If "x" = rst!Field1` and the like are
+  no longer reported. A name before or after `!` was taken as the object
+  read whole when an operator came first: a DAO Recordset, a Collection,
+  an Object holding a Dictionary or a Collection, and Excel's Names. The
+  VBE compiles all of them (#1745, issue #1743).
+- Hover on a procedure shows each parameter as its declaration wrote it,
+  with `ByVal` or `ByRef`. In the declaring module it also dropped
+  `Optional`, the default, `ParamArray` and an array's `()` (#1749,
+  issue #1748).
+- The analysis worker keeps the project options of the 16 modules it
+  analyzed last and rebuilds others when asked. It kept one for every
+  module, which grew with the square of the module count: after a full
+  pass over 300 modules it now retains 146 MB, where it held 920 MB
+  (#1746, issue #1744).
+
 ## [11.2.15] - 2026-12-04
 
 An Access module knows the names Access gives it: every member of
