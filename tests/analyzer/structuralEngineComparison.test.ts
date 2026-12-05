@@ -390,7 +390,9 @@ describe('structural engine comparison (audit #74)', () => {
             `Unexplained block-balance divergence between the legacy structural engine ` +
             `and the analyzer parser:\n${unclassified.join('\n')}`,
         ).toEqual([]);
-    });
+        // Every oracle fixture is a sample, and there are more with each
+        // measured issue: past 5 s on a CI runner at 20,444 of them.
+    }, 60000);
 });
 
 // ---------------------------------------------------------------------------
