@@ -306,7 +306,7 @@ export function checkStatementForms(
 						push('argumentCount', `'${name}' needs an argument, and is read here with none. This is a VBE compile error: Argument not optional.`, at(i));
 						continue;
 					}
-					if (!name || toks[i - 1]?.rawText === '.' || toks[i + 1]?.rawText === ':=' || i === eq - 1) {
+					if (!name || toks[i - 1]?.rawText === '.' || toks[i - 1]?.rawText === '!' || toks[i + 1]?.rawText === ':=' || i === eq - 1) {
 						continue;
 					}
 					// `Main = Foo()` reads the module Foo too (issue #369).
@@ -342,7 +342,9 @@ export function checkStatementForms(
 							continue;
 						}
 					}
-					if (toks[i + 1]?.rawText !== '(' && toks[i + 1]?.rawText !== '.' && indexed(lower)) {
+					// `"x" & rst!Field1` reads a Field, not the Recordset (issue #1743).
+					const memberAfter = ['(', '.', '!'].includes(toks[i + 1]?.rawText ?? '');
+					if (!memberAfter && indexed(lower)) {
 						const typeName = env.get(lower)!;
 						// A Collection's is builtin-arguments' (issue #242).
 						if (valueCall && normalizeType(typeName) !== 'collection') {
@@ -364,7 +366,7 @@ export function checkStatementForms(
 					}
 					// `x + 1` and `s = x` on a Word Paragraph, whose default member
 					// Range holds an object (issue #462, measured in Word 16.0).
-					const holding = toks[i + 1]?.rawText !== '(' && toks[i + 1]?.rawText !== '.' && env.has(lower) ? objectHoldingDefault(env.get(lower), memberCtx) : undefined;
+					const holding = !memberAfter && env.has(lower) ? objectHoldingDefault(env.get(lower), memberCtx) : undefined;
 					if (holding) {
 						const typeName = env.get(lower)!;
 						const previous = i - 1 === eq ? undefined : toks[i - 1];
