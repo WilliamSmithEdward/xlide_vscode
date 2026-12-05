@@ -90,6 +90,11 @@ export interface HostConstant {
 	value?: string | number;
 	source?: 'external' | 'verified';
 	doc?: VbaDoc;
+	/**
+	 * The type library hides this constant (issue #1736): it compiles, so it
+	 * is resolved, hovered and coloured, and it is never proposed.
+	 */
+	hidden?: boolean;
 }
 
 /**

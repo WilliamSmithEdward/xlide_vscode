@@ -28,6 +28,7 @@ import {
     memberAccess,
     memberDoc,
     memberSignature,
+    mergeLibraryConstants,
     readDumps,
     readLibraryHidden,
     typeDoc,
@@ -226,21 +227,23 @@ for (const [name, dump] of dumps) {
         if (doc) { type.doc = doc; }
         types[qualified] = type;
         aliases[name.toLowerCase()] = qualified;
-    } else if (dump.kind === 'Module' && host === 'vb6') {
-        // A module's constants are plain names with no enum to belong to
-        // (VBRUN's RecordsetTypeConstants); its functions are not modelled.
-        // VB6 only: an Office host's constants are its enumerations' and the
-        // shared Office table's, which tests/vbaHostConstantRoundTrip holds
-        // every regeneration to - Access's Constants and OldConstants modules
-        // would add 479 names no enumeration owns.
+    } else if (dump.kind === 'Module') {
+        // A module's constants are plain names with no enum to belong to:
+        // VBRUN's RecordsetTypeConstants, and Access's Constants and
+        // OldConstants modules, `acDataErrContinue`, `acFormatRTF`, `A_FORM`
+        // (issue #1736). Its functions are not modelled. An enumeration's
+        // member of the same name wins, below.
         for (const c of dump.constants ?? []) {
             if (String(c.name ?? '').startsWith('_') || constants[c.name]) { continue; }
-            const summary = collapseWhitespace(c.description);
+            // The reference describes none of Access's; say what the library does.
+            const described = collapseWhitespace(c.description);
+            const summary = described
+                || (host === 'vb6' ? '' : `${c.type ? `${c.type} constant` : 'Constant'} of the ${prefix} library's ${dump.name} module.`);
             constants[c.name] = {
                 name: c.name,
                 value: typeof c.value === 'number' ? c.value : String(c.value ?? ''),
                 source: 'external',
-                ...(summary ? { doc: { summary, params: [], source: 'external' } } : {}),
+                ...(summary ? { doc: { summary, params: [], source: described ? 'external' : 'derived' } } : {}),
             };
             constantCount += 1;
         }
@@ -268,6 +271,21 @@ for (const [name, dump] of dumps) {
         }
     }
 }
+
+// The constants the dumps lack, which are the ones the library hides,
+// `acDataAccessPage`, `ppSaveAsHTML`, and any newer than the dumps (issue
+// #1736).
+const constantsByLower = new Map(Object.values(constants).map((constant) => [constant.name.toLowerCase(), constant]));
+const enumNames = new Set(Object.keys(enums));
+const moduleOwners = new Set([...dumps.values()].filter((dump) => dump.kind === 'Module').map((dump) => dump.name));
+const libraryMerge = mergeLibraryConstants(constantsByLower, enumNames, moduleOwners, libraryHidden.libraryConstants);
+for (const owner of libraryMerge.addedEnums) {
+    enums[owner] = { displayName: owner };
+}
+for (const constant of constantsByLower.values()) {
+    constants[constant.name] = constant;
+}
+constantCount += libraryMerge.added;
 
 // A COM method can return the default interface of a VBA coclass (IFile,
 // ITextStream). Preserve the declared signature but chain through that class,
@@ -360,5 +378,6 @@ console.log(
     + (eventCount ? `, ${eventCount} events from the type library` : '')
     + (hiddenAdded ? `, ${hiddenAdded} hidden members from the type library), ` : '), ')
     + `${constantCount} constants in ${Object.keys(enums).length} enumerations`
+    + (libraryMerge.added || libraryMerge.corrected ? ` (${libraryMerge.added} constants and ${libraryMerge.corrected} values from the type library)` : '')
     + (evidenceOnly ? `; ${evidenceOnly} evidence-only dumps left out.` : '.'),
 );
