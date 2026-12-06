@@ -92,6 +92,16 @@ export interface AccessTypeInfoEntry {
  */
 const STORED_NAMES = new WeakMap<AccessTypeInfoEntry, Buffer>();
 
+/**
+ * A name as VBA compares it, which is without regard to case. An entry keeps
+ * the case it was first written in: a control bound to a field is listed in
+ * the field's case, `COMMENTS` for a text box named `Comments`, and a rename
+ * that changes only the case leaves the entry as it was. Measured on Access
+ * 16.0, which compiles `Me.cmdSave.Enabled` on the button listed as `cmdsave`
+ * (issue #1759).
+ */
+const fold = (name: string): string => name.toLowerCase();
+
 const PAGE = 'Page';
 /** The page a stream is tried in when the project's own does not fit it. */
 const FALLBACK_CODE_PAGE = 1252;
@@ -145,9 +155,9 @@ export function typeInfoCodePage(
 	if (projectCodePage === FALLBACK_CODE_PAGE) {
 		return projectCodePage;
 	}
-	const names = new Set(designNames);
+	const names = new Set([...designNames].map(fold));
 	const fits = (codePage: number): number => readTypeInfo(stream, codePage)
-		.filter((entry) => STORED_NAMES.get(entry)!.some((byte) => byte >= 0x80) && names.has(entry.name))
+		.filter((entry) => STORED_NAMES.get(entry)!.some((byte) => byte >= 0x80) && names.has(fold(entry.name)))
 		.length;
 	return fits(FALLBACK_CODE_PAGE) > fits(projectCodePage) ? FALLBACK_CODE_PAGE : projectCodePage;
 }
@@ -166,9 +176,9 @@ export function typeInfoListedNames(
 		.map(accessDesignObjectName)
 		.filter((name): name is string => name !== undefined);
 	const listed = new Set(
-		readTypeInfo(stream, typeInfoCodePage(stream, names, projectCodePage)).map((entry) => entry.name),
+		readTypeInfo(stream, typeInfoCodePage(stream, names, projectCodePage)).map((entry) => fold(entry.name)),
 	);
-	return new Set(names.filter((name) => listed.has(name)));
+	return new Set(names.filter((name) => listed.has(fold(name))));
 }
 
 /** The class Access gives a record-source field's member. */
@@ -198,13 +208,13 @@ export function typeInfoMembers(
 		.map(accessDesignObjectName)
 		.filter((name): name is string => name !== undefined);
 	const entries = readTypeInfo(stream, typeInfoCodePage(stream, names, projectCodePage));
-	const listed = new Set(entries.map((entry) => entry.name));
-	const members = accessDesignMembers(design, kind, new Set(names.filter((name) => listed.has(name))));
-	const designNames = new Set(names);
-	const taken = new Set(members.map((member) => member.name.toLowerCase()));
+	const listed = new Set(entries.map((entry) => fold(entry.name)));
+	const members = accessDesignMembers(design, kind, new Set(names.filter((name) => listed.has(fold(name)))));
+	const designNames = new Set(names.map(fold));
+	const taken = new Set(members.map((member) => fold(member.name)));
 	for (const entry of entries) {
-		if (!designNames.has(entry.name) && !taken.has(entry.identifier.toLowerCase())) {
-			taken.add(entry.identifier.toLowerCase());
+		if (!designNames.has(fold(entry.name)) && !taken.has(fold(entry.identifier))) {
+			taken.add(fold(entry.identifier));
 			members.push({ name: entry.identifier, type: ACCESS_FIELD_CLASS });
 		}
 	}
@@ -358,25 +368,31 @@ export function updateTypeInfo(
 	renamed: ReadonlyMap<string, string> = new Map(),
 ): Buffer {
 	const members = membersOf(kind, design.objects);
-	const wanted = new Set(members.map((member) => member.name));
-	const codePage = typeInfoCodePage(existing, [...wanted, ...renamed.keys()], projectCodePage);
+	const wanted = new Set(members.map((member) => fold(member.name)));
+	const codePage = typeInfoCodePage(
+		existing, [...members.map((member) => member.name), ...renamed.keys()], projectCodePage,
+	);
 	const entries = readTypeInfo(existing, codePage);
+	// A rename that changes only the case is no rename to the stream.
+	const moves = new Map([...renamed]
+		.filter(([from, to]) => fold(from) !== fold(to))
+		.map(([from, to]) => [fold(from), to]));
 	const kept = entries
-		.filter((entry) => wanted.has(entry.name) && !renamed.has(entry.name))
+		.filter((entry) => wanted.has(fold(entry.name)) && !moves.has(fold(entry.name)))
 		.map(carried);
 	const moved = entries
-		.filter((entry) => renamed.has(entry.name) && wanted.has(renamed.get(entry.name)!))
+		.filter((entry) => moves.has(fold(entry.name)) && wanted.has(fold(moves.get(fold(entry.name))!)))
 		.map((entry) => {
-			const name = renamed.get(entry.name)!;
+			const name = moves.get(fold(entry.name))!;
 			return { ...entry, name, identifier: accessVbaIdentifier(name) };
 		})
 		.filter((entry) => codePageHolds(entry.name, codePage));
-	const present = new Set([...kept, ...moved].map((entry) => entry.name));
+	const present = new Set([...kept, ...moved].map((entry) => fold(entry.name)));
 	let ordinal = [...kept, ...moved]
 		.reduce((most, entry) => Math.max(most, entry.ordinal), -1) + 1;
 	const added: AccessTypeInfoEntry[] = [];
 	for (const member of members) {
-		if (present.has(member.name) || !codePageHolds(member.name, codePage)) {
+		if (present.has(fold(member.name)) || !codePageHolds(member.name, codePage)) {
 			continue;
 		}
 		added.push({
