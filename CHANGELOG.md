@@ -2,6 +2,29 @@
 
 All notable changes to **XLIDE: VBA for VS Code** are documented here.
 
+## [11.2.17] - 2026-12-05
+
+Four findings the VBE does not make are gone, and type-declaration
+characters on calls are checked the way the VBE checks them.
+
+- An Access control passes to a parameter, and is set to a variable,
+  declared `As Control`. A TextBox, a ComboBox or any other control class
+  was reported as the wrong type there, and a Control could not go back
+  into a TextBox (#1753, issue #1750).
+- A procedure whose header is written in each arm of an `#If` block, with
+  one body after `#End If`, is declared whichever arm is live. With the
+  `#Else` or an `#ElseIf` arm live, every use of it was reported as
+  undeclared. Its signature is taken from the live header (#1754,
+  issue #1751).
+- `n = F#(1, 2)` is a call, and no longer Argument not optional. The
+  arguments of `F#(...)`, `L&(...)` and the like are counted through the
+  character, and a character that names another type than the Function
+  returns is reported as Type-declaration character does not match
+  declared data type, as the VBE reports it (#1756, issue #1752).
+- `c.Controls(0).Caption` on an Access Control is no longer reported.
+  `Children.Item` is typed As Object with no class named, so the indexed
+  control is late bound and Access compiles it (#1757, issue #1755).
+
 ## [11.2.16] - 2026-12-05
 
 A bang access after an operator is read as a member access, hover shows
