@@ -2079,7 +2079,17 @@ function applyDefaultMemberReturnType(
 			union.map((item) => hostMemberReturn(item, 'Item', ctx.model)?.type ?? item),
 		);
 	}
-	return hostMemberReturn(typeName, 'Item', ctx.model)?.type ?? typeName;
+	const element = hostMemberReturn(typeName, 'Item', ctx.model);
+	if (element) {
+		return element.type;
+	}
+	// An Item the library types As Object and names no class for is late
+	// bound: `c.Controls(0).Caption` reads Caption on what Access's Children
+	// returns, and compiles (issue #1755). Indexing does not leave the
+	// collection's own type behind.
+	return getHostMembers(typeName, ctx.model).some((m) => m.name.toLowerCase() === 'item' && m.declaredType === 'Object')
+		? undefined
+		: typeName;
 }
 
 function hostMemberReturn(
