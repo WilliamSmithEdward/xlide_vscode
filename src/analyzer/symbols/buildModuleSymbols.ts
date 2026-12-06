@@ -252,20 +252,21 @@ function buildProcedure(
 	activity: ConditionalActivityTracker | undefined,
 ): VbaSymbol {
 	const children: VbaSymbol[] = [];
+	const header = liveProcedureHeader(proc, activity);
 	const symbol: VbaSymbol = {
 		name: proc.name,
 		kind: procSymbolKind(proc.procKind),
-		nameSpan: proc.nameSpan ?? proc.span,
+		nameSpan: header.nameSpan ?? proc.span,
 		fullSpan: proc.span,
 		moduleName,
-		visibility: procVisibility(proc.modifiers),
-		asType: proc.returnType,
-		isArray: procedureReturnIsArray(proc.returnType),
+		visibility: procVisibility(header.modifiers),
+		asType: header.returnType,
+		isArray: procedureReturnIsArray(header.returnType),
 		attributes: proc.attributes?.map(symbolAttribute),
 		children,
 	};
 
-	for (const param of proc.params) {
+	for (const param of header.params) {
 		const paramSymbol = buildParameterSymbol(param, moduleName, proc.name);
 		children.push(paramSymbol);
 		flat.push(paramSymbol);
@@ -279,6 +280,20 @@ function buildProcedure(
 	}
 
 	return symbol;
+}
+
+/**
+ * The header a build compiles: the first, unless it sits in an inactive `#If`
+ * arm and the procedure restates it in a live one (issue #1751).
+ */
+function liveProcedureHeader(
+	proc: ProcedureNode,
+	activity: ConditionalActivityTracker | undefined,
+): Pick<ProcedureNode, 'nameSpan' | 'modifiers' | 'params' | 'returnType'> {
+	if (!activity || !proc.alternativeHeaders || !activity.isInactive(proc.nameSpan ?? { start: proc.span.start, end: proc.span.start })) {
+		return proc;
+	}
+	return proc.alternativeHeaders.find((header) => !activity.isInactive(header.span)) ?? proc;
 }
 
 function procedureReturnIsArray(returnType: string | undefined): boolean {

@@ -64,6 +64,7 @@ import {
 	ParameterNode,
 	ParseDiagnostic,
 	ParseSeverity,
+	ProcedureHeader,
 	ProcedureNode,
 	ProcKind,
 	SelectBlockNode,
@@ -912,8 +913,8 @@ class Parser {
 
 	// -- Procedures --------------------------------------------------------
 
-	private parseProcedure(): ProcedureNode {
-		const head = this.cursor.next()!;
+	/** A procedure's header line: its kind, its name and the signature it declares. */
+	private parseProcedureHeader(head: LogicalStatement): ProcedureHeader & { procKind: ProcKind; name: string } {
 		const tokens = codeTokens(head);
 		const modIndex = this.leadingModifierCount(tokens);
 		const modifiers = tokens.slice(0, modIndex).map((t) => this.canonical(t));
@@ -944,7 +945,6 @@ class Parser {
 			i,
 			procKind === 'Function' || procKind === 'PropertyGet',
 		);
-		const name = declaredName.name;
 		i = declaredName.nextIndex;
 
 		let params: ParameterNode[] = [];
@@ -963,6 +963,25 @@ class Parser {
 		} else {
 			returnType = typeNameForDeclarationSuffix(declaredName.typeSuffix);
 		}
+		return {
+			procKind,
+			name: declaredName.name,
+			span: { start: head.start, end: head.end },
+			nameSpan: declaredName.nameSpan,
+			typeSuffix: declaredName.typeSuffix,
+			typeSuffixSpan: declaredName.typeSuffixSpan,
+			hasAsClause,
+			modifiers,
+			params,
+			returnType,
+		};
+	}
+
+	private parseProcedure(): ProcedureNode {
+		const head = this.cursor.next()!;
+		const header = this.parseProcedureHeader(head);
+		const { procKind, name, modifiers, params, returnType, hasAsClause } = header;
+		const alternativeHeaders: ProcedureHeader[] = [];
 
 		const expected = this.procCloser(procKind);
 		this.openStack.push(expected);
@@ -1010,7 +1029,8 @@ class Parser {
 					sawConditionalDirective &&
 					this.isAlternativeProcedureHeader(stmt, procKind, name)
 				) {
-					this.cursor.next();
+					const { procKind: _kind, name: _name, ...alternative } = this.parseProcedureHeader(this.cursor.next()!);
+					alternativeHeaders.push(alternative);
 					continue;
 				}
 				break;
@@ -1039,9 +1059,9 @@ class Parser {
 			kind: 'Procedure',
 			procKind,
 			name,
-			nameSpan: declaredName.nameSpan,
-			typeSuffix: declaredName.typeSuffix,
-			typeSuffixSpan: declaredName.typeSuffixSpan,
+			nameSpan: header.nameSpan,
+			typeSuffix: header.typeSuffix,
+			typeSuffixSpan: header.typeSuffixSpan,
 			hasAsClause,
 			modifiers,
 			params,
@@ -1051,6 +1071,7 @@ class Parser {
 			bodySpan: { start: attributes.at(-1)?.span.end ?? head.end, end: endStmt?.start ?? end },
 			closed,
 			span: { start: head.start, end },
+			...(alternativeHeaders.length > 0 ? { alternativeHeaders } : {}),
 		};
 	}
 
