@@ -329739,6 +329739,1551 @@
       ],
       "evidencePhase": "compile",
       "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1752_excel_call_double",
+      "description": "Issue #1752, `n = F#(1, 2)`. The module compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = F#(1, 2)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1752_excel_call_double_literal",
+      "description": "Issue #1752, `n = F#(3123.213122, 3)`. The module compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = F#(3123.213122, 3)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1752_excel_call_double_operand",
+      "description": "Issue #1752, `n = 1 + F#(1, 2)`. The module compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = 1 + F#(1, 2)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1752_excel_call_double_let",
+      "description": "Issue #1752, `Let n = F#(1, 2)`. The module compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    Let n = F#(1, 2)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1752_excel_call_long",
+      "description": "Issue #1752, `n = L&(1)`. The module compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = L&(1)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1752_excel_call_string_nested",
+      "description": "Issue #1752, `n = Len(S$(1))`. The module compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = Len(S$(1))\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1752_excel_call_double_print",
+      "description": "Issue #1752, `Debug.Print F#(1, 2)`. The module compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    Debug.Print F#(1, 2)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1752_excel_call_declared_suffix",
+      "description": "Issue #1752, `n = Twice#(2)`. The module compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = Twice#(2)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1752_excel_call_long_on_double",
+      "description": "Issue #1752, `n = F&(1, 2)`. The VBE refuses the module, \"Type-declaration character does not match declared data type\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = F&(1, 2)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1752_excel_call_integer_on_double",
+      "description": "Issue #1752, `n = F%(1, 2)`. The VBE refuses the module, \"Type-declaration character does not match declared data type\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = F%(1, 2)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1752_excel_call_double_on_string",
+      "description": "Issue #1752, `n = Len(S#(1))`. The VBE refuses the module, \"Type-declaration character does not match declared data type\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = Len(S#(1))\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1752_excel_call_string_on_variant",
+      "description": "Issue #1752, `n = Len(V$(1))`. The VBE refuses the module, \"Type-declaration character does not match declared data type\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = Len(V$(1))\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1752_excel_call_string_on_untyped",
+      "description": "Issue #1752, `n = Len(W$(1))`. The VBE refuses the module, \"Type-declaration character does not match declared data type\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = Len(W$(1))\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1752_excel_read_double_no_args",
+      "description": "Issue #1752, `n = F#`. The VBE refuses the module, \"Argument not optional\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = F#\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1752_word_call_double",
+      "description": "Issue #1752, `n = F#(1, 2)`. The module compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = F#(1, 2)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1752_word_call_double_literal",
+      "description": "Issue #1752, `n = F#(3123.213122, 3)`. The module compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = F#(3123.213122, 3)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1752_word_call_double_operand",
+      "description": "Issue #1752, `n = 1 + F#(1, 2)`. The module compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = 1 + F#(1, 2)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1752_word_call_double_let",
+      "description": "Issue #1752, `Let n = F#(1, 2)`. The module compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    Let n = F#(1, 2)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1752_word_call_long",
+      "description": "Issue #1752, `n = L&(1)`. The module compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = L&(1)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1752_word_call_string_nested",
+      "description": "Issue #1752, `n = Len(S$(1))`. The module compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = Len(S$(1))\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1752_word_call_double_print",
+      "description": "Issue #1752, `Debug.Print F#(1, 2)`. The module compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    Debug.Print F#(1, 2)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1752_word_call_declared_suffix",
+      "description": "Issue #1752, `n = Twice#(2)`. The module compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = Twice#(2)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1752_word_call_long_on_double",
+      "description": "Issue #1752, `n = F&(1, 2)`. The VBE refuses the module, \"Type-declaration character does not match declared data type\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = F&(1, 2)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1752_word_call_integer_on_double",
+      "description": "Issue #1752, `n = F%(1, 2)`. The VBE refuses the module, \"Type-declaration character does not match declared data type\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = F%(1, 2)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1752_word_call_double_on_string",
+      "description": "Issue #1752, `n = Len(S#(1))`. The VBE refuses the module, \"Type-declaration character does not match declared data type\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = Len(S#(1))\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1752_word_call_string_on_variant",
+      "description": "Issue #1752, `n = Len(V$(1))`. The VBE refuses the module, \"Type-declaration character does not match declared data type\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = Len(V$(1))\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1752_word_call_string_on_untyped",
+      "description": "Issue #1752, `n = Len(W$(1))`. The VBE refuses the module, \"Type-declaration character does not match declared data type\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = Len(W$(1))\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1752_word_read_double_no_args",
+      "description": "Issue #1752, `n = F#`. The VBE refuses the module, \"Argument not optional\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = F#\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1752_powerpoint_call_double",
+      "description": "Issue #1752, `n = F#(1, 2)`. The module compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = F#(1, 2)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1752_powerpoint_call_double_literal",
+      "description": "Issue #1752, `n = F#(3123.213122, 3)`. The module compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = F#(3123.213122, 3)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1752_powerpoint_call_double_operand",
+      "description": "Issue #1752, `n = 1 + F#(1, 2)`. The module compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = 1 + F#(1, 2)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1752_powerpoint_call_double_let",
+      "description": "Issue #1752, `Let n = F#(1, 2)`. The module compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    Let n = F#(1, 2)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1752_powerpoint_call_long",
+      "description": "Issue #1752, `n = L&(1)`. The module compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = L&(1)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1752_powerpoint_call_string_nested",
+      "description": "Issue #1752, `n = Len(S$(1))`. The module compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = Len(S$(1))\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1752_powerpoint_call_double_print",
+      "description": "Issue #1752, `Debug.Print F#(1, 2)`. The module compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    Debug.Print F#(1, 2)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1752_powerpoint_call_declared_suffix",
+      "description": "Issue #1752, `n = Twice#(2)`. The module compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = Twice#(2)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1752_powerpoint_call_long_on_double",
+      "description": "Issue #1752, `n = F&(1, 2)`. The VBE refuses the module, \"Type-declaration character does not match declared data type\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = F&(1, 2)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1752_powerpoint_call_integer_on_double",
+      "description": "Issue #1752, `n = F%(1, 2)`. The VBE refuses the module, \"Type-declaration character does not match declared data type\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = F%(1, 2)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1752_powerpoint_call_double_on_string",
+      "description": "Issue #1752, `n = Len(S#(1))`. The VBE refuses the module, \"Type-declaration character does not match declared data type\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = Len(S#(1))\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1752_powerpoint_call_string_on_variant",
+      "description": "Issue #1752, `n = Len(V$(1))`. The VBE refuses the module, \"Type-declaration character does not match declared data type\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = Len(V$(1))\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1752_powerpoint_call_string_on_untyped",
+      "description": "Issue #1752, `n = Len(W$(1))`. The VBE refuses the module, \"Type-declaration character does not match declared data type\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = Len(W$(1))\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1752_powerpoint_read_double_no_args",
+      "description": "Issue #1752, `n = F#`. The VBE refuses the module, \"Argument not optional\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = F#\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1752_access_call_double",
+      "description": "Issue #1752, `n = F#(1, 2)`. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = F#(1, 2)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1752_access_call_double_literal",
+      "description": "Issue #1752, `n = F#(3123.213122, 3)`. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = F#(3123.213122, 3)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1752_access_call_double_operand",
+      "description": "Issue #1752, `n = 1 + F#(1, 2)`. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = 1 + F#(1, 2)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1752_access_call_double_let",
+      "description": "Issue #1752, `Let n = F#(1, 2)`. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    Let n = F#(1, 2)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1752_access_call_long",
+      "description": "Issue #1752, `n = L&(1)`. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = L&(1)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1752_access_call_string_nested",
+      "description": "Issue #1752, `n = Len(S$(1))`. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = Len(S$(1))\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1752_access_call_double_print",
+      "description": "Issue #1752, `Debug.Print F#(1, 2)`. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    Debug.Print F#(1, 2)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1752_access_call_declared_suffix",
+      "description": "Issue #1752, `n = Twice#(2)`. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = Twice#(2)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1752_access_call_long_on_double",
+      "description": "Issue #1752, `n = F&(1, 2)`. The VBE refuses the module, \"Type-declaration character does not match declared data type\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = F&(1, 2)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1752_access_call_integer_on_double",
+      "description": "Issue #1752, `n = F%(1, 2)`. The VBE refuses the module, \"Type-declaration character does not match declared data type\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = F%(1, 2)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1752_access_call_double_on_string",
+      "description": "Issue #1752, `n = Len(S#(1))`. The VBE refuses the module, \"Type-declaration character does not match declared data type\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = Len(S#(1))\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1752_access_call_string_on_variant",
+      "description": "Issue #1752, `n = Len(V$(1))`. The VBE refuses the module, \"Type-declaration character does not match declared data type\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = Len(V$(1))\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1752_access_call_string_on_untyped",
+      "description": "Issue #1752, `n = Len(W$(1))`. The VBE refuses the module, \"Type-declaration character does not match declared data type\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = Len(W$(1))\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1752_access_read_double_no_args",
+      "description": "Issue #1752, `n = F#`. The VBE refuses the module, \"Argument not optional\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Function V(x As Variant) As Variant\r\n    V = 1\r\nEnd Function\r\nPublic Function W(x As Variant)\r\n    W = 1\r\nEnd Function\r\nPublic Function Twice#(x As Double)\r\n    Twice = 2 * x\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = F#\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1752_excel_call_double_too_few",
+      "description": "Issue #1752, `n = F#(1)`. The VBE refuses the module, \"Argument not optional\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = F#(1)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1752_excel_call_double_too_many",
+      "description": "Issue #1752, `n = F#(1, 2, 3)`. The VBE refuses the module, \"Wrong number of arguments or invalid property assignment\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = F#(1, 2, 3)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1752_excel_call_double_other_module",
+      "description": "Issue #1752, `n = F#(1, 2)` with F in Module2. The module compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = F#(1, 2)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "Module2",
+          "type": "standard",
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1752_excel_call_double_qualified",
+      "description": "Issue #1752, `n = Module2.F#(1, 2)` with F in Module2. The module compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = Module2.F#(1, 2)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "Module2",
+          "type": "standard",
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1752_excel_call_long_on_double_other_module",
+      "description": "Issue #1752, `n = F&(1, 2)` with F in Module2. The VBE refuses the module, \"Type-declaration character does not match declared data type\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = F&(1, 2)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "Module2",
+          "type": "standard",
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1752_word_call_double_too_few",
+      "description": "Issue #1752, `n = F#(1)`. The VBE refuses the module, \"Argument not optional\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = F#(1)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1752_word_call_double_too_many",
+      "description": "Issue #1752, `n = F#(1, 2, 3)`. The VBE refuses the module, \"Wrong number of arguments or invalid property assignment\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = F#(1, 2, 3)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1752_word_call_double_other_module",
+      "description": "Issue #1752, `n = F#(1, 2)` with F in Module2. The module compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = F#(1, 2)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "Module2",
+          "type": "standard",
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1752_word_call_double_qualified",
+      "description": "Issue #1752, `n = Module2.F#(1, 2)` with F in Module2. The module compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = Module2.F#(1, 2)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "Module2",
+          "type": "standard",
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1752_word_call_long_on_double_other_module",
+      "description": "Issue #1752, `n = F&(1, 2)` with F in Module2. The VBE refuses the module, \"Type-declaration character does not match declared data type\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = F&(1, 2)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "Module2",
+          "type": "standard",
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1752_powerpoint_call_double_too_few",
+      "description": "Issue #1752, `n = F#(1)`. The VBE refuses the module, \"Argument not optional\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = F#(1)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1752_powerpoint_call_double_too_many",
+      "description": "Issue #1752, `n = F#(1, 2, 3)`. The VBE refuses the module, \"Wrong number of arguments or invalid property assignment\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = F#(1, 2, 3)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1752_powerpoint_call_double_other_module",
+      "description": "Issue #1752, `n = F#(1, 2)` with F in Module2. The module compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = F#(1, 2)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "Module2",
+          "type": "standard",
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1752_powerpoint_call_double_qualified",
+      "description": "Issue #1752, `n = Module2.F#(1, 2)` with F in Module2. The module compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = Module2.F#(1, 2)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "Module2",
+          "type": "standard",
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1752_powerpoint_call_long_on_double_other_module",
+      "description": "Issue #1752, `n = F&(1, 2)` with F in Module2. The VBE refuses the module, \"Type-declaration character does not match declared data type\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = F&(1, 2)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "Module2",
+          "type": "standard",
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1752_access_call_double_too_few",
+      "description": "Issue #1752, `n = F#(1)`. The VBE refuses the module, \"Argument not optional\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = F#(1)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1752_access_call_double_too_many",
+      "description": "Issue #1752, `n = F#(1, 2, 3)`. The VBE refuses the module, \"Wrong number of arguments or invalid property assignment\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = F#(1, 2, 3)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1752_access_call_double_other_module",
+      "description": "Issue #1752, `n = F#(1, 2)` with F in Module2. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = F#(1, 2)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "Module2",
+          "type": "standard",
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1752_access_call_double_qualified",
+      "description": "Issue #1752, `n = Module2.F#(1, 2)` with F in Module2. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = Module2.F#(1, 2)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "Module2",
+          "type": "standard",
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1752_access_call_long_on_double_other_module",
+      "description": "Issue #1752, `n = F&(1, 2)` with F in Module2. The VBE refuses the module, \"Type-declaration character does not match declared data type\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Double\r\n    n = F&(1, 2)\r\n    Debug.Print n\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "Module2",
+          "type": "standard",
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1752_excel_concat_string_paren",
+      "description": "Issue #1752, `s = a&(b)` after `Dim a As String, b As String, s As String`. The VBE refuses the module, \"Type-declaration character does not match declared data type\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function G(x As Variant, numdec As Integer) As Single\r\n    G = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim a As String, b As String, s As String\r\n    s = a&(b)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1752_excel_concat_long_function",
+      "description": "Issue #1752, `s = L&(1)` after `Dim s As String`. The module compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function G(x As Variant, numdec As Integer) As Single\r\n    G = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim s As String\r\n    s = L&(1)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1752_excel_power_double_paren",
+      "description": "Issue #1752, `y = x^(2)` after `Dim x As Double, y As Double`. The VBE refuses the module, \"Type-declaration character does not match declared data type\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function G(x As Variant, numdec As Integer) As Single\r\n    G = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim x As Double, y As Double\r\n    y = x^(2)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1752_excel_single_function_paren",
+      "description": "Issue #1752, `n = G!(1, 2)` after `Dim n As Single`. The module compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function G(x As Variant, numdec As Integer) As Single\r\n    G = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Single\r\n    n = G!(1, 2)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1752_excel_single_function_too_few",
+      "description": "Issue #1752, `n = G!(1)` after `Dim n As Single`. The VBE refuses the module, \"Argument not optional\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function G(x As Variant, numdec As Integer) As Single\r\n    G = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Single\r\n    n = G!(1)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1752_excel_long_function_too_few",
+      "description": "Issue #1752, `n = L&()` after `Dim n As Long`. The VBE refuses the module, \"Argument not optional\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function G(x As Variant, numdec As Integer) As Single\r\n    G = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    n = L&()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1752_excel_string_local_indexed_with_character",
+      "description": "Issue #1752, `s = S$(1, 2)` after `Dim s As String`. The VBE refuses the module, \"Expected array\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function G(x As Variant, numdec As Integer) As Single\r\n    G = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Dim s As String\r\n    s = S$(1, 2)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1752_excel_double_function_parenless_print",
+      "description": "Issue #1752, `Debug.Print F#(1)` after `nothing`. The VBE refuses the module, \"Argument not optional\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Function F(x As Variant, numdec As Integer) As Double\r\n    F = 1\r\nEnd Function\r\nPublic Function G(x As Variant, numdec As Integer) As Single\r\n    G = 1\r\nEnd Function\r\nPublic Function L(x As Variant) As Long\r\n    L = 1\r\nEnd Function\r\nPublic Function S(x As Variant) As String\r\n    S = \"a\"\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print F#(1)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
     }
   ]
 }

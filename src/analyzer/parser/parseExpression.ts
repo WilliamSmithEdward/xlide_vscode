@@ -116,6 +116,9 @@ const LITERAL_KEYWORDS: Readonly<Record<string, LiteralKind>> = {
 /** Type-declaration characters that are never binary operators (safe as suffix). */
 const UNAMBIGUOUS_SUFFIXES = new Set(['$', '%', '@']);
 
+/** Type-declaration characters that are also operators, a suffix only before an adjacent `(`. */
+const OPERATOR_SUFFIXES = new Set(['&', '!', '#', '^']);
+
 /**
  * Binding power of the `Not` prefix (MS-VBAL 5.6.6): below the comparison
  * operators but above `And`, so `Not a = b` is `Not (a = b)` while `Not a And b`
@@ -730,13 +733,16 @@ class ExpressionParser {
 		};
 		// Capture an immediately-adjacent unambiguous type-declaration character
 		// ($/%/@). &/!/#/^ are left to the operator layer to avoid misreading a
-		// concatenation, bang, date, or exponent.
+		// concatenation, bang, date, or exponent, unless an adjacent `(` follows:
+		// the VBE reads `F#(1, 2)`, `a&(b)` and `x^(2)` as the name with its
+		// character (issue #1752, measured in Excel 16.0).
 		const suffix = this.peek();
+		const open = this.peekAt(1);
 		if (
 			suffix &&
-			suffix.kind === 'unknown' &&
-			UNAMBIGUOUS_SUFFIXES.has(suffix.rawText) &&
-			suffix.start === token.end
+			suffix.start === token.end &&
+			((suffix.kind === 'unknown' && UNAMBIGUOUS_SUFFIXES.has(suffix.rawText))
+				|| (OPERATOR_SUFFIXES.has(suffix.rawText) && open?.rawText === '(' && open.start === suffix.end))
 		) {
 			this.next();
 			node.typeSuffix = suffix.rawText;

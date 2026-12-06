@@ -1089,7 +1089,15 @@ export function expressionCalls(
 		if (!callName) {
 			continue;
 		}
-		const { name, parenIndex, nameEndIndex } = callName;
+		const { parenIndex, nameEndIndex } = callName;
+		// `S$(1)` with S a Function of the project calls S (issue #1752).
+		const calleeQualifier = i >= 2 && toks[i - 1].rawText === '.' ? tokenName(toks[i - 2]) : undefined;
+		const declared = (candidate: string): boolean => calleeQualifier
+			? moduleSignatures.has(qualifiedProcedureKey(calleeQualifier, candidate))
+			: callableSignatureFor(candidate, moduleSignatures, sourceNames) !== undefined;
+		const name = callName.baseName && callName.baseName !== callName.name && !declared(callName.name) && declared(callName.baseName)
+			? callName.baseName
+			: callName.name;
 		// `Take (i)` as a statement passes `(i)` as its one argument: the space
 		// makes the parentheses part of the argument, which is then a copy
 		// (issue #111). `Take(i)` glued, and `x = Take (i)` inside an
@@ -1173,9 +1181,14 @@ function isRedimTargetAt(toks: readonly VbaToken[], index: number, firstExecutab
 
 export interface ParenthesizedCallName {
 	name: string;
+	/** The name without its type-declaration character, where it has one. */
+	baseName?: string;
 	parenIndex: number;
 	nameEndIndex: number;
 }
+
+/** The type-declaration characters, which the lexer gives as a token of their own. */
+const CALL_TYPE_CHARACTERS: ReadonlySet<string> = new Set(['$', '%', '&', '^', '@', '!', '#']);
 
 export function parenthesizedCallNameAt(
 	toks: readonly VbaToken[],
@@ -1185,14 +1198,22 @@ export function parenthesizedCallNameAt(
 	if (!baseName) {
 		return undefined;
 	}
+	// `Left$(s, 1)` names VBA's Left$, and `F#(1, 2)` calls F: the VBE reads
+	// a character between a name and an adjacent `(` as the name's, whichever
+	// it is (issue #1752, measured in Excel 16.0).
 	const suffix = toks[nameIndex + 1];
 	if (
-		suffix?.rawText === '$' &&
+		suffix && CALL_TYPE_CHARACTERS.has(suffix.rawText) &&
 		toks[nameIndex].end === suffix.start &&
 		toks[nameIndex + 2]?.rawText === '(' &&
 		suffix.end === toks[nameIndex + 2].start
 	) {
-		return { name: `${baseName}$`, parenIndex: nameIndex + 2, nameEndIndex: nameIndex + 1 };
+		return {
+			name: suffix.rawText === '$' ? `${baseName}$` : baseName,
+			baseName,
+			parenIndex: nameIndex + 2,
+			nameEndIndex: nameIndex + 1,
+		};
 	}
 	if (toks[nameIndex + 1]?.rawText === '(') {
 		return { name: baseName, parenIndex: nameIndex + 1, nameEndIndex: nameIndex };

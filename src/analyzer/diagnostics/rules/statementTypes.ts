@@ -202,6 +202,26 @@ function variableNamed(ctx: Context, procSym: VbaSymbol | undefined, name: strin
 		: undefined;
 }
 
+/**
+ * The type a Function of the module or project returns, where it returns no
+ * array and its type is known: its As clause, or Variant for one of this
+ * module with none when no Deftype line could type it. Another module's
+ * Function with no As clause is left unknown, since a Deftype line there may
+ * type it.
+ */
+function functionReturnTypeNamed(ctx: Context, procSym: VbaSymbol | undefined, name: string): string | undefined {
+	const binding = sourceIdentifierBinding(ctx.symbols, procSym, ctx.projectVisibleSymbols, name, 'expression');
+	if (binding.scope === 'unresolved' || binding.scope === 'ambiguous' || binding.definitions.length !== 1) {
+		return undefined;
+	}
+	const [definition] = binding.definitions;
+	if (definition.kind !== 'function' || definition.isArray) {
+		return undefined;
+	}
+	return definition.asType
+		?? (ctx.untypedIsVariant && definition.moduleName === ctx.symbols.moduleName ? 'Variant' : undefined);
+}
+
 /** The scalar type a Function of the module or project returns, when the name is one. */
 function scalarFunctionNamed(ctx: Context, procSym: VbaSymbol | undefined, name: string): string | undefined {
 	const binding = sourceIdentifierBinding(ctx.symbols, procSym, ctx.projectVisibleSymbols, name, 'expression');
@@ -894,7 +914,24 @@ function checkTypeSuffixes(ctx: Context, procSym: VbaSymbol | undefined, toks: r
 			continue;
 		}
 		const variable = variableNamed(ctx, procSym, name);
-		if (!variable || variable.isArray) {
+		if (!variable) {
+			// `n = F&(1, 2)` with F a Function As Double, and `W$(1)` with W
+			// one with no As clause (issue #1752, measured in Excel, Word,
+			// PowerPoint and Access 16.0). `Left$` is VBA's own Left$ whatever
+			// Left the project declares (issue #645).
+			const vbaDollarFunction = suffixTok.rawText === '$' && resolveRuntimeFunction(`${name}$`) !== undefined;
+			const returnsAs = vbaDollarFunction ? undefined : functionReturnTypeNamed(ctx, procSym, name);
+			const returns = normalizeType(returnsAs);
+			if (returns && returns !== suffixType) {
+				ctx.push(
+					'typeSuffixMismatch',
+					`'${name}${suffixTok.rawText}' says ${suffixType}, but the Function '${name}' returns ${returnsAs}. This is a VBE compile error: Type-declaration character does not match declared data type.`,
+					{ start: span.start + nameTok.start, end: span.start + suffixTok.end },
+				);
+			}
+			continue;
+		}
+		if (variable.isArray) {
 			continue;
 		}
 		const declared = normalizeType(variable.asType) ?? (ctx.untypedIsVariant ? 'variant' : undefined);
