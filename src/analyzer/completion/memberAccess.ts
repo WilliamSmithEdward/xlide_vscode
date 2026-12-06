@@ -46,6 +46,7 @@ import {
 } from '../host/hostModel';
 import { derivedConstantDoc, derivedMemberDoc } from '../host/hostMemberDocs';
 import { hostTypeResolvesWhenCompiling } from '../host/typeExtensibility';
+import { HOST_DEFAULT_MEMBERS } from '../host/hostDefaultMembers';
 import {
 	resolveRuntimeObject,
 	resolveRuntimeObjectType,
@@ -2061,6 +2062,8 @@ function applyDefaultMemberReturnType(
 	typeName: string | undefined,
 	hasArguments: boolean,
 	ctx: MemberCompletionContext,
+	/** How many default members deep this index has passed: a library cycle ends. */
+	depth = 0,
 ): string | undefined {
 	if (!typeName || !hasArguments) {
 		return typeName;
@@ -2079,9 +2082,30 @@ function applyDefaultMemberReturnType(
 			union.map((item) => hostMemberReturn(item, 'Item', ctx.model)?.type ?? item),
 		);
 	}
+	// `Me("txtName").Value` in an Access form reaches its designer class's
+	// default member, Access.Form's Controls, which is late bound: it
+	// compiles (measured in Access 16.0). Where the designer has no default
+	// member to index, the project type stays.
+	const designerClass = parseCombinedTypeKey(typeName)?.hostType
+		?? (typeName.startsWith(PROJECT_TYPE_PREFIX) ? projectClassMembersByName(ctx).get(typeName.slice(PROJECT_TYPE_PREFIX.length))?.designerClass : undefined);
+	if (designerClass && depth < 3) {
+		const indexed = applyDefaultMemberReturnType(designerClass, true, ctx, depth + 1);
+		return indexed === designerClass ? typeName : indexed;
+	}
+	if (typeName.startsWith(PROJECT_TYPE_PREFIX) || typeName.startsWith(COMBINED_TYPE_PREFIX)) {
+		return typeName;
+	}
 	const element = hostMemberReturn(typeName, 'Item', ctx.model);
 	if (element) {
 		return element.type;
+	}
+	// An index passes through a default property that takes none to the
+	// object it returns, when that object has an Item to take it: Access.Form's
+	// Controls, whose Item is As Object.
+	const passThrough = HOST_DEFAULT_MEMBERS[typeName];
+	if (depth < 3 && passThrough?.kind === 'property' && passThrough.required === 0
+		&& getHostMembers(passThrough.returns, ctx.model).some((m) => m.name.toLowerCase() === 'item')) {
+		return applyDefaultMemberReturnType(passThrough.returns, true, ctx, depth + 1);
 	}
 	// An Item the library types As Object and names no class for is late
 	// bound: `c.Controls(0).Caption` reads Caption on what Access's Children

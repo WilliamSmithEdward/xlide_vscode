@@ -320,6 +320,14 @@ function membersOf(kind: AccessDesignKind, objects: AccessDesignObject[]): Membe
 	return [...sections, ...controls];
 }
 
+/** Every id a section or control of the design's kind takes in its stream. */
+function designIdents(kind: AccessDesignKind): ReadonlySet<number> {
+	return new Set([
+		...(TYPE_INFO_SECTIONS.get(kind)?.values() ?? []),
+		...(kind === 'report' ? TYPE_INFO_REPORT_IDS.values() : [...TYPE_INFO_IDS.values(), ...TYPE_INFO_HELD_IDS.values()]),
+	]);
+}
+
 /**
  * An entry as it is carried forward. The identifier Access stored is kept as
  * it is. One that is not an identifier at all is not Access's: this module
@@ -377,9 +385,25 @@ export function updateTypeInfo(
 	const moves = new Map([...renamed]
 		.filter(([from, to]) => fold(from) !== fold(to))
 		.map(([from, to]) => [fold(from), to]));
+	// A record-source field's entry has no object in the design, and it stays:
+	// `Me.Amount` on a form bound to a table compiles from it, and dropping it
+	// on any design edit refused the code that reads the field. A removed
+	// control's entry goes. A field entry carries no control's or section's
+	// id: 7935 on the fixture's Orders form, whose low byte 0xFF is no
+	// control's type code. A control that now takes a field's name is listed
+	// as the control, as Access lists a text box bound to its field.
+	const idents = designIdents(kind);
+	const isFieldEntry = (entry: AccessTypeInfoEntry): boolean => !idents.has(entry.ident);
+	const designMembers = new Map(members.map((member) => [fold(member.name), member]));
 	const kept = entries
-		.filter((entry) => wanted.has(fold(entry.name)) && !moves.has(fold(entry.name)))
-		.map(carried);
+		.filter((entry) => !moves.has(fold(entry.name))
+			&& (wanted.has(fold(entry.name)) || isFieldEntry(entry)))
+		.map((entry) => {
+			const member = designMembers.get(fold(entry.name));
+			return member && isFieldEntry(entry)
+				? { ...carried(entry), ident: member.ident, tail: member.tail }
+				: carried(entry);
+		});
 	const moved = entries
 		.filter((entry) => moves.has(fold(entry.name)) && wanted.has(fold(moves.get(fold(entry.name))!)))
 		.map((entry) => {

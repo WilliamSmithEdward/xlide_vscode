@@ -51,6 +51,7 @@ import {
 	collectModuleLiteralIntegerConstants,
 	resolveFixedLengthStringSize,
 } from '../constExpr';
+import { officeLibraryUnreferenced } from '../../host/hostModel';
 import { libraryTypeNames } from '../../host/libraryTypeNames';
 import {
 	declarationNameHit,
@@ -1795,7 +1796,7 @@ export function checkInvalidAsTypeNames(
 				...(opts.projectClassMembers ?? []).filter((type) => type.kind === 'standardModule').map((type) => type.name.toLowerCase()),
 				...(opts.moduleKind === 'standard' && opts.moduleName ? [opts.moduleName.toLowerCase()] : []),
 			]);
-			ownTypes ??= new Set(activeModuleMembers(mod, activity).filter((member) => member.kind === 'Type' || member.kind === 'Enum').map((member) => member.name.toLowerCase()));
+			ownTypes ??= activeTypeNames(mod, activity);
 			if (standardModules.has(lower) && !ownTypes.has(lower)
 				&& !(selfReportingDeclarationSpans ??= collectSelfReportingDeclarationSpans(mod, activity)).some((span) => containsSpan(span, ref.span))) {
 				push('invalidAsTypeName', `'${ref.name}' is a standard module of this project, and a module is not a type. This is a VBE compile error: A module is not a valid type.`, ref.span);
@@ -1870,6 +1871,22 @@ export function checkInvalidAsTypeNames(
 			);
 			continue;
 		}
+		// Office's types, FileDialog, CommandBar and the MsoTriState enum, are in
+		// every host's model, but a project without the Office reference cannot
+		// name them: an Access database until one is added (measured in Access
+		// 16.0). `Office.FileDialog` is missing-library-reference's.
+		if ((resolved?.kind === 'host' || resolved?.kind === 'enum') && !ref.qualifier
+			&& officeLibraryUnreferenced(opts.referencedLibraries) && libraryTypeNames('office')?.has(ref.name.toLowerCase())
+			&& !(opts.projectTypes ?? []).some((type) => type.name.toLowerCase() === ref.name.toLowerCase())
+			&& !(ownTypes ??= activeTypeNames(mod, activity)).has(ref.name.toLowerCase())
+			&& (libraries ??= referencedTypeNames(opts))?.every((names) => names !== undefined && !names.has(ref.name.toLowerCase()))) {
+			push(
+				'invalidAsTypeName',
+				`'${ref.name}' is a type of the Office library, which this project does not reference. Add a reference to the Microsoft Office Object Library, or declare it As Object. This is a VBE compile error: User-defined type not defined.`,
+				ref.span,
+			);
+			continue;
+		}
 		if (resolved) {
 			continue;
 		}
@@ -1939,13 +1956,8 @@ export function checkInvalidAsTypeNames(
 		// all known (issue #234, measured in Excel 16.0).
 		// The Scripting Runtime's own types are missing-library-reference's, which
 		// names the reference to add.
-		// The dir stream omits the implicit VBA and container-host libraries.
-		// They still contribute types even when only stdole/Office are recorded.
-		libraries ??= opts.referencedLibraries === undefined ? undefined :
-			[...new Set(opts.referencedLibraries.length
-				? ['VBA', opts.hostModel?.hostName ?? opts.host ?? 'Excel', ...opts.referencedLibraries] : opts.referencedLibraries)]
-				.map((library) => readProjectTypeNames(library, opts.referencedProjectSurfaces) ?? libraryTypeNames(library));
-		ownTypes ??= new Set(activeModuleMembers(mod, activity).filter((member) => member.kind === 'Type' || member.kind === 'Enum').map((member) => member.name.toLowerCase()));
+		libraries ??= referencedTypeNames(opts);
+		ownTypes ??= activeTypeNames(mod, activity);
 		if (!ref.qualifier && !SCRIPTING_TYPE_NAMES.has(ref.name.toLowerCase()) && !ownTypes.has(ref.name.toLowerCase()) && libraries !== undefined && libraries.length > 0 && libraries.every((names) => names !== undefined && !names.has(ref.name.toLowerCase()))) {
 			push(
 				'invalidAsTypeName',
@@ -1954,6 +1966,24 @@ export function checkInvalidAsTypeNames(
 			);
 		}
 	}
+}
+
+/** The Types and Enums the module declares itself, lowercased. */
+function activeTypeNames(mod: ModuleNode, activity: ConditionalActivityTracker | undefined): Set<string> {
+	return new Set(activeModuleMembers(mod, activity).filter((member) => member.kind === 'Type' || member.kind === 'Enum').map((member) => member.name.toLowerCase()));
+}
+
+/**
+ * The type names of each library the project references, undefined for one
+ * XLIDE has not read; undefined in all where the references are not known.
+ * The dir stream omits the implicit VBA and container-host libraries, which
+ * still contribute types when only stdole and Office are recorded.
+ */
+function referencedTypeNames(opts: AnalyzeModuleOptions): readonly (ReadonlySet<string> | undefined)[] | undefined {
+	if (opts.referencedLibraries === undefined) { return undefined; }
+	return [...new Set(opts.referencedLibraries.length
+		? ['VBA', opts.hostModel?.hostName ?? opts.host ?? 'Excel', ...opts.referencedLibraries] : opts.referencedLibraries)]
+		.map((library) => readProjectTypeNames(library, opts.referencedProjectSurfaces) ?? libraryTypeNames(library));
 }
 
 /**

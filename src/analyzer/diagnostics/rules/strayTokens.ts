@@ -18,6 +18,7 @@
 
 import type { ConditionalActivityTracker } from '../../conditional/conditionalCompilation';
 import { tokenizeCached } from '../../lexer/tokenize';
+import { drawingFormAt } from '../drawingForms';
 import type { VbaToken } from '../../lexer/tokenKinds';
 import type { PushFn } from '../analysisContext';
 import { tokenText } from '../walker';
@@ -98,7 +99,8 @@ export function checkStrayCharacters(
 		}
 		if (tok.kind === 'punctuation' && tok.rawText === ';' && !afterHash && !activity?.isInactive(span)) {
 			const head = statementHead ? tokenText(statementHead) : '';
-			if (!PRINT_LIKE.has(head)) {
+			// `Me.Print "x";` is a report's Print list (drawingForms.ts).
+			if (!PRINT_LIKE.has(head) && drawingFormAt(source, tok.start)?.method !== 'print') {
 				push(
 					'strayCharacter',
 					"A ';' ends no VBA statement: it separates items only in a Print or Write list. Remove it. This is a VBE compile error: Syntax error.",

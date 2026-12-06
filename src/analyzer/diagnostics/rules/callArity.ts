@@ -1,6 +1,7 @@
 import {sourceSetterAssignment} from '../setterAssignment';
 import { scalarFunctionCallTarget } from './assignments';
 import {applicationMemberNames, procedureSymbolFor} from '../analysisContext';
+import { drawingForms } from '../drawingForms';
 // Rule family: call-argument arity (audit #0).
 //
 // Extracted verbatim from analyzeModule.ts: wrong-number-of-arguments
@@ -53,6 +54,7 @@ import { matchParenFrom, statementAndBranchSpans, statementTokens, tokenName, ty
 import { splitTopLevelTokenGroups } from '../../lexer/tokenHelpers';
 import type { VbaToken } from '../../lexer/tokenKinds';
 import { getHostMembers, resolveHostGlobalMember } from '../../host/hostModel';
+import { HOST_PROPERTY_ARGUMENTS } from '../../host/hostPropertyArguments';
 import type { HostObjectModel } from '../../host/excelObjectModel';
 
 /**
@@ -134,7 +136,7 @@ export function checkArgumentCount(
 				stmt.span,
 				memberCtx,
 			)) {
-				if (setterNames.has(memberCall.call.nameSpan.start) || projectQualifiedCallSpans.has(callTargetSpanKey(memberCall.call)) || takesPrintList(memberCall.signature)) {
+				if (setterNames.has(memberCall.call.nameSpan.start) || projectQualifiedCallSpans.has(callTargetSpanKey(memberCall.call)) || takesOwnForm(source, memberCall)) {
 					continue;
 				}
 				validateArity(source, memberCall.signature, memberCall.call, push);
@@ -144,7 +146,7 @@ export function checkArgumentCount(
 				stmt.span,
 				memberCtx,
 			)) {
-				if (setterNames.has(memberCall.call.nameSpan.start) || projectQualifiedCallSpans.has(callTargetSpanKey(memberCall.call)) || takesPrintList(memberCall.signature)) {
+				if (setterNames.has(memberCall.call.nameSpan.start) || projectQualifiedCallSpans.has(callTargetSpanKey(memberCall.call)) || takesOwnForm(source, memberCall)) {
 					continue;
 				}
 				validateArity(source, memberCall.signature, memberCall.call, push);
@@ -173,7 +175,7 @@ export function checkArgumentCount(
 					recordProjectQualifiedCallSpan(branchCall, projectQualifiedCallSpans);
 				}
 				for (const memberCall of memberStatementCalls(source, branch, memberCtx)) {
-					if (setterNames.has(memberCall.call.nameSpan.start) || projectQualifiedCallSpans.has(callTargetSpanKey(memberCall.call)) || takesPrintList(memberCall.signature)) {
+					if (setterNames.has(memberCall.call.nameSpan.start) || projectQualifiedCallSpans.has(callTargetSpanKey(memberCall.call)) || takesOwnForm(source, memberCall)) {
 						continue;
 					}
 					validateArity(source, memberCall.signature, memberCall.call, push);
@@ -213,6 +215,25 @@ function moduleObjectBinds(lower: string, ctx: MemberCompletionContext): boolean
 }
 
 const SCALAR_TYPES: ReadonlySet<string> = new Set(['long', 'integer', 'byte', 'double', 'single', 'currency', 'boolean', 'longlong']);
+
+/** The names of the host properties that take arguments, so no other member is resolved for them. */
+const ARGUMENT_PROPERTY_NAMES: ReadonlySet<string> = new Set([...HOST_PROPERTY_ARGUMENTS.keys()].map((key) => key.slice(key.lastIndexOf('.') + 1)));
+
+/**
+ * What a host property that holds a number takes: the arguments its library
+ * gives it, `Selected(lRow As Long) As Long` on a ListBox, and otherwise
+ * none. The models list every property with no parameters.
+ */
+function hostPropertySignature(resolved: ReturnType<typeof resolveExactMemberCompletion>): string | undefined {
+	if (resolved?.kind !== 'property' || resolved.signature || resolved.definitions || resolved.letAccessor !== undefined) {
+		return undefined;
+	}
+	const type = normalizeType(resolved.declaredType ?? resolved.returns);
+	if (!type || !SCALAR_TYPES.has(type)) {
+		return undefined;
+	}
+	return HOST_PROPERTY_ARGUMENTS.get(`${resolved.owner}.${resolved.name}`.toLowerCase()) ?? `${resolved.name}()`;
+}
 
 /**
  * The calls the signature tables above do not reach (issue #304, each
@@ -272,6 +293,14 @@ function checkUnmodelledArity(
 			// `Echo`, `SetOption "a"`, `v = DLookup`: a bare app-object method
 			// written without parentheses takes its arguments all the same
 			// (issue #1735, measured in Excel, Word and Access 16.0).
+			// `l.Selected` leaves out the row its library requires: Argument not
+			// optional (measured in Excel, Word, PowerPoint and Access 16.0).
+			if (member && next !== '.' && next !== '!' && ARGUMENT_PROPERTY_NAMES.has(lower)) {
+				const signature = hostPropertySignature(resolveExactMemberCompletion(source, name, span.start + tok.end, memberCtx));
+				if (signature) {
+					validate(signature, name, i, []);
+				}
+			}
 			if (member || toks[i - 1]?.rawText === '!' || bareCallableSourceShadowed(name, sourceNames) || runtimeCallableSourceShadowed(name, sourceNames) || env.has(lower)) {
 				return;
 			}
@@ -299,13 +328,14 @@ function checkUnmodelledArity(
 			}
 			return;
 		}
-		// `Sheets.Count(1)`: a host property that holds a number takes no argument.
+		// `Sheets.Count(1)`: a host property that holds a number takes no
+		// argument, unless its library gives it some. `l.Selected(0)` compiles,
+		// and `l.Selected(0, 1)` is Wrong number of arguments.
 		if (member) {
-			const resolved = resolveExactMemberCompletion(source, name, span.start + tok.end, memberCtx);
-			const type = normalizeType(resolved?.declaredType ?? resolved?.returns);
+			const signature = hostPropertySignature(resolveExactMemberCompletion(source, name, span.start + tok.end, memberCtx));
 			const slots = argumentsAt(i + 1);
-			if (resolved?.kind === 'property' && !resolved.signature && !resolved.definitions && resolved.letAccessor === undefined && type && SCALAR_TYPES.has(type) && slots && slots.length > 0) {
-				validate(`${resolved.name}()`, name, i, slots);
+			if (signature && slots && slots.length > 0) {
+				validate(signature, name, i, slots);
 			}
 		}
 	});
@@ -415,4 +445,12 @@ function sameCallTarget(a: CallArguments, b: CallArguments | undefined): boolean
  */
 function takesPrintList(signature: { name: string }): boolean {
 	return signature.name.toLowerCase() === 'print';
+}
+
+/**
+ * A drawing method called in its special form, `Me.Line (0, 0)-(1, 1), , B`,
+ * which is no argument list (drawingForms.ts), or a Print list.
+ */
+function takesOwnForm(source: string, memberCall: { signature: { name: string }; call: CallArguments }): boolean {
+	return takesPrintList(memberCall.signature) || drawingForms(source).has(memberCall.call.nameSpan.start);
 }

@@ -331284,6 +331284,1650 @@
       ],
       "evidencePhase": "compile",
       "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "access_report_drawing_line_box",
+      "description": "A report's drawing method, `Me.Line (0, 0)-(100, 100), vbRed, B`, in the report's own module. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Report_Probe",
+          "type": "document",
+          "designerClass": "Access.Report",
+          "implicitMembers": [],
+          "source": "Option Explicit\r\nPrivate Sub Probe()\r\n    Me.Line (0, 0)-(100, 100), vbRed, B\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Sub Main()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "access_report_drawing_line_plain",
+      "description": "A report's drawing method, `Me.Line (0, 0)-(100, 100)`, in the report's own module. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Report_Probe",
+          "type": "document",
+          "designerClass": "Access.Report",
+          "implicitMembers": [],
+          "source": "Option Explicit\r\nPrivate Sub Probe()\r\n    Me.Line (0, 0)-(100, 100)\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Sub Main()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "access_report_drawing_line_from_current",
+      "description": "A report's drawing method, `Me.Line -(100, 100)`, in the report's own module. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Report_Probe",
+          "type": "document",
+          "designerClass": "Access.Report",
+          "implicitMembers": [],
+          "source": "Option Explicit\r\nPrivate Sub Probe()\r\n    Me.Line -(100, 100)\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Sub Main()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "access_report_drawing_line_step_fill",
+      "description": "A report's drawing method, `Me.Line Step(10, 10)-Step(100, 100), , BF`, in the report's own module. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Report_Probe",
+          "type": "document",
+          "designerClass": "Access.Report",
+          "implicitMembers": [],
+          "source": "Option Explicit\r\nPrivate Sub Probe()\r\n    Me.Line Step(10, 10)-Step(100, 100), , BF\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Sub Main()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "access_report_drawing_line_bare",
+      "description": "A report's drawing method, `Line (0, 0)-(100, 100)`, in the report's own module. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Report_Probe",
+          "type": "document",
+          "designerClass": "Access.Report",
+          "implicitMembers": [],
+          "source": "Option Explicit\r\nPrivate Sub Probe()\r\n    Line (0, 0)-(100, 100)\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Sub Main()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "access_report_drawing_line_bare_box",
+      "description": "A report's drawing method, `Line (0, 0)-(100, 100), vbRed, BF`, in the report's own module. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Report_Probe",
+          "type": "document",
+          "designerClass": "Access.Report",
+          "implicitMembers": [],
+          "source": "Option Explicit\r\nPrivate Sub Probe()\r\n    Line (0, 0)-(100, 100), vbRed, BF\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Sub Main()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "access_report_drawing_line_bad_flag",
+      "description": "A report's drawing method, `Me.Line (0, 0)-(100, 100), , X`, in the report's own module. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Report_Probe",
+          "type": "document",
+          "designerClass": "Access.Report",
+          "implicitMembers": [],
+          "source": "Option Explicit\r\nPrivate Sub Probe()\r\n    Me.Line (0, 0)-(100, 100), , X\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Sub Main()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "access_report_drawing_line_no_end",
+      "description": "A report's drawing method, `Me.Line (0, 0)`, in the report's own module. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Report_Probe",
+          "type": "document",
+          "designerClass": "Access.Report",
+          "implicitMembers": [],
+          "source": "Option Explicit\r\nPrivate Sub Probe()\r\n    Me.Line (0, 0)\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Sub Main()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "access_report_drawing_circle_plain",
+      "description": "A report's drawing method, `Me.Circle (100, 100), 50`, in the report's own module. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Report_Probe",
+          "type": "document",
+          "designerClass": "Access.Report",
+          "implicitMembers": [],
+          "source": "Option Explicit\r\nPrivate Sub Probe()\r\n    Me.Circle (100, 100), 50\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Sub Main()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "access_report_drawing_circle_full",
+      "description": "A report's drawing method, `Me.Circle (100, 100), 50, vbBlue, 0, 3.14, 0.5`, in the report's own module. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Report_Probe",
+          "type": "document",
+          "designerClass": "Access.Report",
+          "implicitMembers": [],
+          "source": "Option Explicit\r\nPrivate Sub Probe()\r\n    Me.Circle (100, 100), 50, vbBlue, 0, 3.14, 0.5\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Sub Main()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "access_report_drawing_circle_step",
+      "description": "A report's drawing method, `Me.Circle Step(1, 1), 5`, in the report's own module. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Report_Probe",
+          "type": "document",
+          "designerClass": "Access.Report",
+          "implicitMembers": [],
+          "source": "Option Explicit\r\nPrivate Sub Probe()\r\n    Me.Circle Step(1, 1), 5\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Sub Main()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "access_report_drawing_circle_bare",
+      "description": "A report's drawing method, `Circle (100, 100), 50`, in the report's own module. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Report_Probe",
+          "type": "document",
+          "designerClass": "Access.Report",
+          "implicitMembers": [],
+          "source": "Option Explicit\r\nPrivate Sub Probe()\r\n    Circle (100, 100), 50\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Sub Main()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "access_report_drawing_circle_no_parens",
+      "description": "A report's drawing method, `Me.Circle 100, 50`, in the report's own module. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Report_Probe",
+          "type": "document",
+          "designerClass": "Access.Report",
+          "implicitMembers": [],
+          "source": "Option Explicit\r\nPrivate Sub Probe()\r\n    Me.Circle 100, 50\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Sub Main()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "access_report_drawing_pset_plain",
+      "description": "A report's drawing method, `Me.PSet (1, 1)`, in the report's own module. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Report_Probe",
+          "type": "document",
+          "designerClass": "Access.Report",
+          "implicitMembers": [],
+          "source": "Option Explicit\r\nPrivate Sub Probe()\r\n    Me.PSet (1, 1)\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Sub Main()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "access_report_drawing_pset_color",
+      "description": "A report's drawing method, `Me.PSet (1, 1), vbRed`, in the report's own module. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Report_Probe",
+          "type": "document",
+          "designerClass": "Access.Report",
+          "implicitMembers": [],
+          "source": "Option Explicit\r\nPrivate Sub Probe()\r\n    Me.PSet (1, 1), vbRed\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Sub Main()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "access_report_drawing_pset_bare_step",
+      "description": "A report's drawing method, `PSet Step(1, 1)`, in the report's own module. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Report_Probe",
+          "type": "document",
+          "designerClass": "Access.Report",
+          "implicitMembers": [],
+          "source": "Option Explicit\r\nPrivate Sub Probe()\r\n    PSet Step(1, 1)\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Sub Main()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "access_report_drawing_scale_box",
+      "description": "A report's drawing method, `Me.Scale (0, 0)-(10, 10)`, in the report's own module. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Report_Probe",
+          "type": "document",
+          "designerClass": "Access.Report",
+          "implicitMembers": [],
+          "source": "Option Explicit\r\nPrivate Sub Probe()\r\n    Me.Scale (0, 0)-(10, 10)\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Sub Main()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "access_report_drawing_scale_reset",
+      "description": "A report's drawing method, `Me.Scale`, in the report's own module. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Report_Probe",
+          "type": "document",
+          "designerClass": "Access.Report",
+          "implicitMembers": [],
+          "source": "Option Explicit\r\nPrivate Sub Probe()\r\n    Me.Scale\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Sub Main()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "access_report_drawing_scale_bare_reset",
+      "description": "A report's drawing method, `Scale`, in the report's own module. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Report_Probe",
+          "type": "document",
+          "designerClass": "Access.Report",
+          "implicitMembers": [],
+          "source": "Option Explicit\r\nPrivate Sub Probe()\r\n    Scale\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Sub Main()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "access_report_drawing_print_semicolon",
+      "description": "A report's drawing method, `Me.Print \"x\";`, in the report's own module. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Report_Probe",
+          "type": "document",
+          "designerClass": "Access.Report",
+          "implicitMembers": [],
+          "source": "Option Explicit\r\nPrivate Sub Probe()\r\n    Me.Print \"x\";\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Sub Main()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "access_report_drawing_print_list",
+      "description": "A report's drawing method, `Me.Print \"x\"; \"y\", 1`, in the report's own module. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Report_Probe",
+          "type": "document",
+          "designerClass": "Access.Report",
+          "implicitMembers": [],
+          "source": "Option Explicit\r\nPrivate Sub Probe()\r\n    Me.Print \"x\"; \"y\", 1\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Sub Main()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "access_report_drawing_print_bare_semicolon",
+      "description": "A report's drawing method, `Print \"x\";`, in the report's own module. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Report_Probe",
+          "type": "document",
+          "designerClass": "Access.Report",
+          "implicitMembers": [],
+          "source": "Option Explicit\r\nPrivate Sub Probe()\r\n    Print \"x\";\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Sub Main()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "access_report_drawing_through_variable",
+      "description": "A report's drawing method, `Dim r As Report: Set r = Me: r.Line (0, 0)-(1, 1), , B`, in the report's own module. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Report_Probe",
+          "type": "document",
+          "designerClass": "Access.Report",
+          "implicitMembers": [],
+          "source": "Option Explicit\r\nPrivate Sub Probe()\r\n    Dim r As Report\r\n    Set r = Me\r\n    r.Line (0, 0)-(1, 1), , B\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Sub Main()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "access_report_drawing_through_with",
+      "description": "A report's drawing method, `With Me:     .Line (0, 0)-(1, 1):     .Circle (1, 1), 1: End With`, in the report's own module. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Report_Probe",
+          "type": "document",
+          "designerClass": "Access.Report",
+          "implicitMembers": [],
+          "source": "Option Explicit\r\nPrivate Sub Probe()\r\n    With Me\r\n        .Line (0, 0)-(1, 1)\r\n        .Circle (1, 1), 1\r\n    End With\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Sub Main()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "access_report_drawing_through_report_property",
+      "description": "A report's drawing method, `Me.Report.Line (0, 0)-(1, 1)`, in the report's own module. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Report_Probe",
+          "type": "document",
+          "designerClass": "Access.Report",
+          "implicitMembers": [],
+          "source": "Option Explicit\r\nPrivate Sub Probe()\r\n    Me.Report.Line (0, 0)-(1, 1)\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Sub Main()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "access_form_drawing_line",
+      "description": "A form has no Line method: `Me.Line (0, 0)-(100, 100)` in a form's module. The VBE refuses the module, \"Method or data member not found\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Form_Probe",
+          "type": "document",
+          "designerClass": "Access.Form",
+          "implicitMembers": [],
+          "source": "Option Explicit\r\nPrivate Sub Probe()\r\n    Me.Line (0, 0)-(100, 100)\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Sub Main()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "access_form_default_member_value",
+      "description": "A form's default member, `Debug.Print Me(\"txtName\").Value`, in a form's module. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Form_Probe",
+          "type": "document",
+          "designerClass": "Access.Form",
+          "implicitMembers": [],
+          "source": "Option Explicit\r\nPrivate Sub Probe()\r\n    Debug.Print Me(\"txtName\").Value\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Sub Main()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "access_form_default_member_visible",
+      "description": "A form's default member, `Me(\"txtName\").Visible = False`, in a form's module. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Form_Probe",
+          "type": "document",
+          "designerClass": "Access.Form",
+          "implicitMembers": [],
+          "source": "Option Explicit\r\nPrivate Sub Probe()\r\n    Me(\"txtName\").Visible = False\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Sub Main()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "access_form_default_member_index",
+      "description": "A form's default member, `Debug.Print Me(0).Name`, in a form's module. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Form_Probe",
+          "type": "document",
+          "designerClass": "Access.Form",
+          "implicitMembers": [],
+          "source": "Option Explicit\r\nPrivate Sub Probe()\r\n    Debug.Print Me(0).Name\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Sub Main()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "access_form_default_member_variable",
+      "description": "A form's default member, `Dim f As Form: Set f = Me: Debug.Print f(\"txtName\").Value`, in a form's module. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Form_Probe",
+          "type": "document",
+          "designerClass": "Access.Form",
+          "implicitMembers": [],
+          "source": "Option Explicit\r\nPrivate Sub Probe()\r\n    Dim f As Form\r\n    Set f = Me\r\n    Debug.Print f(\"txtName\").Value\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Sub Main()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "excel_property_arguments_adjustments_item",
+      "description": "A property that takes arguments, `Dim s As Shape: Debug.Print s.Adjustments.Item(1)`. The module compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim s As Shape\r\n    Debug.Print s.Adjustments.Item(1)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "excel_property_arguments_adjustments_item_bare",
+      "description": "A property that takes arguments, `Dim s As Shape: Debug.Print s.Adjustments.Item`. The VBE refuses the module, \"Argument not optional\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim s As Shape\r\n    Debug.Print s.Adjustments.Item\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "excel_property_arguments_adjustments_default",
+      "description": "A property that takes arguments, `Dim s As Shape: Debug.Print s.Adjustments(1)`. The module compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim s As Shape\r\n    Debug.Print s.Adjustments(1)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "excel_property_arguments_language_id",
+      "description": "A property that takes arguments, `Debug.Print Application.LanguageSettings.LanguageID(msoLanguageIDUI)`. The module compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print Application.LanguageSettings.LanguageID(msoLanguageIDUI)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "excel_property_arguments_language_preferred",
+      "description": "A property that takes arguments, `Debug.Print Application.LanguageSettings.LanguagePreferredForEditing(msoLanguageIDEnglishUS)`. The module compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print Application.LanguageSettings.LanguagePreferredForEditing(msoLanguageIDEnglishUS)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "excel_property_arguments_language_id_bare",
+      "description": "A property that takes arguments, `Debug.Print Application.LanguageSettings.LanguageID`. The VBE refuses the module, \"Argument not optional\". Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print Application.LanguageSettings.LanguageID\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "word_property_arguments_color_ink",
+      "description": "A property that takes arguments, `Dim c As ColorFormat: Debug.Print c.Ink(1)`. The module compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As ColorFormat\r\n    Debug.Print c.Ink(1)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "word_property_arguments_list_gallery_modified",
+      "description": "A property that takes arguments, `Debug.Print ListGalleries(1).Modified(1)`. The module compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print ListGalleries(1).Modified(1)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "word_property_arguments_paragraph_list_number_original",
+      "description": "A property that takes arguments, `Dim p As Paragraph: Debug.Print p.ListNumberOriginal(1)`. The module compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim p As Paragraph\r\n    Debug.Print p.ListNumberOriginal(1)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "word_property_arguments_application_is_object_valid",
+      "description": "A property that takes arguments, `Debug.Print Application.IsObjectValid(ActiveDocument)`. The module compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print Application.IsObjectValid(ActiveDocument)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "word_property_arguments_global_is_object_valid",
+      "description": "A property that takes arguments, `Debug.Print IsObjectValid(ActiveDocument)`. The module compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print IsObjectValid(ActiveDocument)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "word_property_arguments_document_compatibility",
+      "description": "A property that takes arguments, `Debug.Print ActiveDocument.Compatibility(wdNoTabHangIndent)`. The module compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print ActiveDocument.Compatibility(wdNoTabHangIndent)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "word_property_arguments_document_compatibility_bare",
+      "description": "A property that takes arguments, `Debug.Print ActiveDocument.Compatibility`. The VBE refuses the module, \"Argument not optional\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print ActiveDocument.Compatibility\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "word_property_arguments_adjustments_item",
+      "description": "A property that takes arguments, `Dim s As Shape: Debug.Print s.Adjustments.Item(1)`. The module compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim s As Shape\r\n    Debug.Print s.Adjustments.Item(1)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "word_property_arguments_language_id",
+      "description": "A property that takes arguments, `Debug.Print Application.LanguageSettings.LanguageID(msoLanguageIDUI)`. The module compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print Application.LanguageSettings.LanguageID(msoLanguageIDUI)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "word_property_arguments_language_preferred",
+      "description": "A property that takes arguments, `Debug.Print Application.LanguageSettings.LanguagePreferredForEditing(msoLanguageIDEnglishUS)`. The module compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print Application.LanguageSettings.LanguagePreferredForEditing(msoLanguageIDEnglishUS)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "word_property_arguments_language_id_bare",
+      "description": "A property that takes arguments, `Debug.Print Application.LanguageSettings.LanguageID`. The VBE refuses the module, \"Argument not optional\". Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print Application.LanguageSettings.LanguageID\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "powerpoint_property_arguments_adjustments_item",
+      "description": "A property that takes arguments, `Dim s As Shape: Debug.Print s.Adjustments.Item(1)`. The module compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim s As Shape\r\n    Debug.Print s.Adjustments.Item(1)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "powerpoint_property_arguments_adjustments_item_three",
+      "description": "A property that takes arguments, `Dim s As Shape: Debug.Print s.Adjustments.Item(1, 2, 3)`. The VBE refuses the module, \"Wrong number of arguments or invalid property assignment\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim s As Shape\r\n    Debug.Print s.Adjustments.Item(1, 2, 3)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "powerpoint_property_arguments_language_id",
+      "description": "A property that takes arguments, `Debug.Print Application.LanguageSettings.LanguageID(msoLanguageIDUI)`. The module compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print Application.LanguageSettings.LanguageID(msoLanguageIDUI)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "powerpoint_property_arguments_language_preferred",
+      "description": "A property that takes arguments, `Debug.Print Application.LanguageSettings.LanguagePreferredForEditing(msoLanguageIDEnglishUS)`. The module compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print Application.LanguageSettings.LanguagePreferredForEditing(msoLanguageIDEnglishUS)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "powerpoint_property_arguments_language_id_bare",
+      "description": "A property that takes arguments, `Debug.Print Application.LanguageSettings.LanguageID`. The VBE refuses the module, \"Argument not optional\". Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print Application.LanguageSettings.LanguageID\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "access_property_arguments_module_proc_body_line",
+      "description": "A property that takes arguments, `Dim m As Module: Debug.Print m.ProcBodyLine(\"x\", 0)`. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim m As Module\r\n    Debug.Print m.ProcBodyLine(\"x\", 0)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "access_property_arguments_module_proc_count_lines",
+      "description": "A property that takes arguments, `Dim m As Module: Debug.Print m.ProcCountLines(\"x\", 0)`. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim m As Module\r\n    Debug.Print m.ProcCountLines(\"x\", 0)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "access_property_arguments_module_proc_start_line",
+      "description": "A property that takes arguments, `Dim m As Module: Debug.Print m.ProcStartLine(\"x\", 0)`. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim m As Module\r\n    Debug.Print m.ProcStartLine(\"x\", 0)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "access_property_arguments_module_proc_start_line_short",
+      "description": "A property that takes arguments, `Dim m As Module: Debug.Print m.ProcStartLine(\"x\")`. The VBE refuses the module, \"Argument not optional\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim m As Module\r\n    Debug.Print m.ProcStartLine(\"x\")\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "access_property_arguments_listbox_selected_read",
+      "description": "A property that takes arguments, `Dim l As ListBox: Debug.Print l.Selected(0)`. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim l As ListBox\r\n    Debug.Print l.Selected(0)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "access_property_arguments_listbox_selected_write",
+      "description": "A property that takes arguments, `Dim l As ListBox: l.Selected(0) = True`. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim l As ListBox\r\n    l.Selected(0) = True\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "access_property_arguments_listbox_selected_bare",
+      "description": "A property that takes arguments, `Dim l As ListBox: Debug.Print l.Selected`. The VBE refuses the module, \"Argument not optional\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim l As ListBox\r\n    Debug.Print l.Selected\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "access_property_arguments_listbox_selected_two",
+      "description": "A property that takes arguments, `Dim l As ListBox: Debug.Print l.Selected(0, 1)`. The VBE refuses the module, \"Wrong number of arguments or invalid property assignment\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim l As ListBox\r\n    Debug.Print l.Selected(0, 1)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "access_property_arguments_combobox_selected_read",
+      "description": "A property that takes arguments, `Dim c As ComboBox: Debug.Print c.Selected(0)`. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As ComboBox\r\n    Debug.Print c.Selected(0)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "access_property_arguments_control_selected_read",
+      "description": "A property that takes arguments, `Dim c As Control: Debug.Print c.Selected(0)`. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As Control\r\n    Debug.Print c.Selected(0)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "access_property_arguments_listbox_column",
+      "description": "A property that takes arguments, `Dim l As ListBox: Debug.Print l.Column(0, 1)`. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim l As ListBox\r\n    Debug.Print l.Column(0, 1)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "access_property_arguments_language_id",
+      "description": "A property that takes arguments, `Debug.Print Application.LanguageSettings.LanguageID(msoLanguageIDUI)`. The VBE refuses the module, \"Variable not defined\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print Application.LanguageSettings.LanguageID(msoLanguageIDUI)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "access_property_arguments_language_preferred",
+      "description": "A property that takes arguments, `Debug.Print Application.LanguageSettings.LanguagePreferredForEditing(msoLanguageIDEnglishUS)`. The VBE refuses the module, \"Variable not defined\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print Application.LanguageSettings.LanguagePreferredForEditing(msoLanguageIDEnglishUS)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "access_property_arguments_language_id_bare",
+      "description": "A property that takes arguments, `Debug.Print Application.LanguageSettings.LanguageID`. The VBE refuses the module, \"Argument not optional\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print Application.LanguageSettings.LanguageID\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "access_no_office_reference_constant_bare",
+      "description": "An Access database references no Office library until one is added: `Debug.Print msoTrue`. The VBE refuses the module, \"Variable not defined\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print msoTrue\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "access_no_office_reference_constant_file_dialog",
+      "description": "An Access database references no Office library until one is added: `Debug.Print msoFileDialogFilePicker`. The VBE refuses the module, \"Variable not defined\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print msoFileDialogFilePicker\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "access_no_office_reference_constant_in_call",
+      "description": "An Access database references no Office library until one is added: `Debug.Print Application.FileDialog(msoFileDialogFilePicker).Title`. The VBE refuses the module, \"Variable not defined\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print Application.FileDialog(msoFileDialogFilePicker).Title\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "access_no_office_reference_constant_library_qualified",
+      "description": "An Access database references no Office library until one is added: `Debug.Print Office.msoTrue`. The VBE refuses the module, \"Variable not defined\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print Office.msoTrue\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "access_no_office_reference_constant_enum_qualified",
+      "description": "An Access database references no Office library until one is added: `Debug.Print MsoTriState.msoTrue`. The VBE refuses the module, \"Variable not defined\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print MsoTriState.msoTrue\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "access_no_office_reference_type_file_dialog",
+      "description": "An Access database references no Office library until one is added: `Dim fd As FileDialog`. The VBE refuses the module, \"User-defined type not defined\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim fd As FileDialog\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "access_no_office_reference_type_command_bar",
+      "description": "An Access database references no Office library until one is added: `Dim c As CommandBar`. The VBE refuses the module, \"User-defined type not defined\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim c As CommandBar\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "access_no_office_reference_type_language_settings",
+      "description": "An Access database references no Office library until one is added: `Dim l As LanguageSettings`. The VBE refuses the module, \"User-defined type not defined\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim l As LanguageSettings\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "access_no_office_reference_type_qualified",
+      "description": "An Access database references no Office library until one is added: `Dim fd As Office.FileDialog`. The VBE refuses the module, \"User-defined type not defined\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim fd As Office.FileDialog\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "access_no_office_reference_enum_type",
+      "description": "An Access database references no Office library until one is added: `Dim t As MsoTriState`. The VBE refuses the module, \"User-defined type not defined\". Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim t As MsoTriState\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "access_no_office_reference_file_dialog_late",
+      "description": "An Access database references no Office library until one is added: `Dim fd As Object: Set fd = Application.FileDialog(3)`. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim fd As Object\r\n    Set fd = Application.FileDialog(3)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "access_no_office_reference_file_dialog_member",
+      "description": "An Access database references no Office library until one is added: `Debug.Print Application.FileDialog(3).Title`. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print Application.FileDialog(3).Title\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "access_no_office_reference_command_bars_member",
+      "description": "An Access database references no Office library until one is added: `Debug.Print Application.CommandBars.Count`. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print Application.CommandBars.Count\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "access_no_office_reference_command_bars_item_member",
+      "description": "An Access database references no Office library until one is added: `Application.CommandBars(\"Menu Bar\").Enabled = True`. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "Module1",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Application.CommandBars(\"Menu Bar\").Enabled = True\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
     }
   ]
 }
