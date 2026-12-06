@@ -190,6 +190,11 @@ function indexedNextVariable(source: string, span: Span): { name: string; span: 
 		: undefined;
 }
 
+/** The type each type-declaration character stands for. */
+const CHARACTER_TYPES: Readonly<Record<string, string>> = {
+	'%': 'integer', '&': 'long', '^': 'longlong', '@': 'currency', '!': 'single', '#': 'double', '$': 'string',
+};
+
 /**
  * `Dim f As Long: Main = f(1)`: a number, string or date variable given
  * a subscript is the VBE compile error Expected array (issue #417,
@@ -210,13 +215,18 @@ function scalarLocalsIndexed(
 	const out: Array<{ name: string; asType: string; span: Span }> = [];
 	for (let i = 0; i < toks.length - 1; i++) {
 		const name = tokenName(toks[i]);
-		if (!name || toks[i + 1].rawText !== '(' || toks[i - 1]?.rawText === '.' || toks[i - 1]?.rawText === '!'
+		// `s$(1)` indexes s the same way (issue #1752, measured in Excel 16.0).
+		const suffix = toks[i + 1].start === toks[i].end && /^[%&^@!#$]$/.test(toks[i + 1].rawText)
+			&& toks[i + 2]?.rawText === '(' && toks[i + 2].start === toks[i + 1].end ? 1 : 0;
+		if (!name || toks[i + 1 + suffix].rawText !== '(' || toks[i - 1]?.rawText === '.' || toks[i - 1]?.rawText === '!'
 			|| name.toLowerCase() === proc.name.toLowerCase()) {
 			continue;
 		}
 		const shape = shapes.get(name.toLowerCase());
 		const normalized = shape && !shape.isArray && shape.asType ? normalizeType(shape.asType) : undefined;
-		if (!normalized || !isKnownScalarType(normalized)) {
+		// A character that names another type is that error first, which
+		// type-suffix-mismatch reports.
+		if (!normalized || !isKnownScalarType(normalized) || (suffix && CHARACTER_TYPES[toks[i + 1].rawText] !== normalized)) {
 			continue;
 		}
 		out.push({ name, asType: shape!.asType!, span: { start: span.start + toks[i].start, end: span.start + toks[i].end } });

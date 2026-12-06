@@ -91,6 +91,9 @@ function elementAssignmentTarget(toks: readonly VbaToken[], first: number): stri
 
 const SCALAR_OPERATORS: ReadonlySet<string> = new Set(['=', '<', '>', '<=', '>=', '<>', '+', '-', '*', '/', '\\', '&', '^']);
 
+/** The type-declaration characters, which the lexer gives as a token of their own. */
+const TYPE_DECLARATION_CHARACTERS: ReadonlySet<string> = new Set(['%', '&', '^', '@', '!', '#', '$']);
+
 /** Excel's Sheets and Worksheets, whose default member is typed Object (issue #369). */
 const SHEETS_TYPES: ReadonlySet<string> = new Set(['excel.sheets', 'excel.worksheets']);
 
@@ -297,7 +300,11 @@ export function checkStatementForms(
 					const bareLower = name?.toLowerCase();
 					const home = bareLower === undefined ? undefined : needsArgument.get(bareLower);
 					const qualifier = toks[i - 1]?.rawText === '.' ? tokenName(toks[i - 2])?.toLowerCase() : undefined;
-					if (name && home && target && i > eq && !['(', '.', '!', ':='].includes(toks[i + 1]?.rawText ?? '')
+					// `F#(1, 2)` calls F: the type-declaration character stands
+					// between the name and its arguments (issue #1752).
+					const suffixedCall = TYPE_DECLARATION_CHARACTERS.has(toks[i + 1]?.rawText ?? '') && toks[i + 1].start === toks[i].end
+						&& toks[i + 2]?.rawText === '(';
+					if (name && home && target && i > eq && !suffixedCall && !['(', '.', '!', ':='].includes(toks[i + 1]?.rawText ?? '')
 						// `n = Twice 3` gives its argument outside parentheses, a Syntax
 						// error that expression-call-requires-parens reports (issue #1726).
 						&& !(isParenlessArgumentStart(toks[i + 1]) && toks[i + 1].start > toks[i].end)
