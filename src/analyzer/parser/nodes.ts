@@ -246,6 +246,26 @@ export interface ProcedureNode extends NodeBase {
 	bodySpan?: Span;
 	/** True if a matching End Sub/Function/Property was found. */
 	closed: boolean;
+	/**
+	 * The header restated in another arm of an `#If` around it, in source
+	 * order: `#If X Then` / `Function F() As Long` / `#Else` /
+	 * `Function F() As Integer` / `#End If`, then one body (issue #1751). The
+	 * node's own fields are the first header's. Which header a build compiles
+	 * is the constants' choice, so the parser keeps them all.
+	 */
+	alternativeHeaders?: ProcedureHeader[];
+}
+
+/** One restated header of a procedure, as {@link ProcedureNode.alternativeHeaders} keeps it. */
+export interface ProcedureHeader {
+	span: Span;
+	nameSpan?: Span;
+	typeSuffix?: string;
+	typeSuffixSpan?: Span;
+	hasAsClause?: boolean;
+	modifiers: string[];
+	params: ParameterNode[];
+	returnType?: string;
 }
 
 export interface ParameterNode extends NodeBase {

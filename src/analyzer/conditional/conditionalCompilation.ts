@@ -140,8 +140,24 @@ export function createConditionalActivityTracker(
 		}
 		return lo >= 0 ? events[lo] : undefined;
 	};
-	const activityForSpan = (span: Span): ConditionalActivity =>
+	const activityAt = (span: Span): ConditionalActivity =>
 		eventForSpan(span)?.activity ?? 'active';
+	// A procedure whose header is restated in each arm of an `#If` starts at
+	// its first header, but a build compiles it whenever any header is live,
+	// with that header's signature (issue #1751). Its whole span takes the
+	// activity of the first header that is not inactive.
+	const procedureActivity = new Map<string, ConditionalActivity>();
+	for (const member of module.members) {
+		if (member.kind !== 'Procedure' || !member.alternativeHeaders || activityAt(member.span) !== 'inactive') {
+			continue;
+		}
+		const live = member.alternativeHeaders.find((header) => activityAt(header.span) !== 'inactive');
+		if (live) {
+			procedureActivity.set(`${member.span.start}:${member.span.end}`, activityAt(live.span));
+		}
+	}
+	const activityForSpan = (span: Span): ConditionalActivity =>
+		(procedureActivity.size > 0 ? procedureActivity.get(`${span.start}:${span.end}`) : undefined) ?? activityAt(span);
 	return {
 		activityForSpan,
 		isInactive: (span: Span): boolean => activityForSpan(span) === 'inactive',

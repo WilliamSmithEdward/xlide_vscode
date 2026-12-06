@@ -329455,6 +329455,290 @@
       ],
       "evidencePhase": "compile",
       "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1751_excel_else_arm_live",
+      "description": "Issue #1751, the header in both arms with the #Else arm live. The module compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\n#Const X = False\r\n#If X Then\r\nPublic Function F() As Long\r\n#Else\r\nPublic Function F() As Integer\r\n#End If\r\n    F = 1\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print TypeName(F)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1751_excel_if_arm_live",
+      "description": "Issue #1751, the header in both arms with the #If arm live. The module compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\n#Const X = True\r\n#If X Then\r\nPublic Function F() As Long\r\n#Else\r\nPublic Function F() As Integer\r\n#End If\r\n    F = 1\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print TypeName(F)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1751_excel_elseif_arm_live",
+      "description": "Issue #1751, the header in three arms with the #ElseIf arm live. The module compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\n#Const X = 0\r\n#Const Y = 1\r\n#If X Then\r\nPublic Function F() As Long\r\n#ElseIf Y Then\r\nPublic Function F() As Integer\r\n#Else\r\nPublic Function F() As String\r\n#End If\r\n    F = 1\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print TypeName(F)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1751_excel_sub_else_arm_live",
+      "description": "Issue #1751, a Sub header in both arms with the #Else arm live, its parameter used in the body. The module compiles. Measured in Excel 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\n#Const X = False\r\n#If X Then\r\nPublic Sub S(ByVal a As Long)\r\n#Else\r\nPublic Sub S(ByVal b As Integer)\r\n#End If\r\n    Debug.Print b\r\nEnd Sub\r\nPublic Sub XlideOracleEntry()\r\n    S 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1751_word_else_arm_live",
+      "description": "Issue #1751, the header in both arms with the #Else arm live. The module compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\n#Const X = False\r\n#If X Then\r\nPublic Function F() As Long\r\n#Else\r\nPublic Function F() As Integer\r\n#End If\r\n    F = 1\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print TypeName(F)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1751_word_if_arm_live",
+      "description": "Issue #1751, the header in both arms with the #If arm live. The module compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\n#Const X = True\r\n#If X Then\r\nPublic Function F() As Long\r\n#Else\r\nPublic Function F() As Integer\r\n#End If\r\n    F = 1\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print TypeName(F)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1751_word_elseif_arm_live",
+      "description": "Issue #1751, the header in three arms with the #ElseIf arm live. The module compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\n#Const X = 0\r\n#Const Y = 1\r\n#If X Then\r\nPublic Function F() As Long\r\n#ElseIf Y Then\r\nPublic Function F() As Integer\r\n#Else\r\nPublic Function F() As String\r\n#End If\r\n    F = 1\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print TypeName(F)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1751_word_sub_else_arm_live",
+      "description": "Issue #1751, a Sub header in both arms with the #Else arm live, its parameter used in the body. The module compiles. Measured in Word 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\n#Const X = False\r\n#If X Then\r\nPublic Sub S(ByVal a As Long)\r\n#Else\r\nPublic Sub S(ByVal b As Integer)\r\n#End If\r\n    Debug.Print b\r\nEnd Sub\r\nPublic Sub XlideOracleEntry()\r\n    S 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1751_powerpoint_else_arm_live",
+      "description": "Issue #1751, the header in both arms with the #Else arm live. The module compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\n#Const X = False\r\n#If X Then\r\nPublic Function F() As Long\r\n#Else\r\nPublic Function F() As Integer\r\n#End If\r\n    F = 1\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print TypeName(F)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1751_powerpoint_if_arm_live",
+      "description": "Issue #1751, the header in both arms with the #If arm live. The module compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\n#Const X = True\r\n#If X Then\r\nPublic Function F() As Long\r\n#Else\r\nPublic Function F() As Integer\r\n#End If\r\n    F = 1\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print TypeName(F)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1751_powerpoint_elseif_arm_live",
+      "description": "Issue #1751, the header in three arms with the #ElseIf arm live. The module compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\n#Const X = 0\r\n#Const Y = 1\r\n#If X Then\r\nPublic Function F() As Long\r\n#ElseIf Y Then\r\nPublic Function F() As Integer\r\n#Else\r\nPublic Function F() As String\r\n#End If\r\n    F = 1\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print TypeName(F)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1751_powerpoint_sub_else_arm_live",
+      "description": "Issue #1751, a Sub header in both arms with the #Else arm live, its parameter used in the body. The module compiles. Measured in PowerPoint 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\n#Const X = False\r\n#If X Then\r\nPublic Sub S(ByVal a As Long)\r\n#Else\r\nPublic Sub S(ByVal b As Integer)\r\n#End If\r\n    Debug.Print b\r\nEnd Sub\r\nPublic Sub XlideOracleEntry()\r\n    S 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1751_access_else_arm_live",
+      "description": "Issue #1751, the header in both arms with the #Else arm live. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\n#Const X = False\r\n#If X Then\r\nPublic Function F() As Long\r\n#Else\r\nPublic Function F() As Integer\r\n#End If\r\n    F = 1\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print TypeName(F)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1751_access_if_arm_live",
+      "description": "Issue #1751, the header in both arms with the #If arm live. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\n#Const X = True\r\n#If X Then\r\nPublic Function F() As Long\r\n#Else\r\nPublic Function F() As Integer\r\n#End If\r\n    F = 1\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print TypeName(F)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1751_access_elseif_arm_live",
+      "description": "Issue #1751, the header in three arms with the #ElseIf arm live. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\n#Const X = 0\r\n#Const Y = 1\r\n#If X Then\r\nPublic Function F() As Long\r\n#ElseIf Y Then\r\nPublic Function F() As Integer\r\n#Else\r\nPublic Function F() As String\r\n#End If\r\n    F = 1\r\nEnd Function\r\nPublic Sub XlideOracleEntry()\r\n    Debug.Print TypeName(F)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1751_access_sub_else_arm_live",
+      "description": "Issue #1751, a Sub header in both arms with the #Else arm live, its parameter used in the body. The module compiles. Measured in Access 16.0 (build 20625.20142) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\n#Const X = False\r\n#If X Then\r\nPublic Sub S(ByVal a As Long)\r\n#Else\r\nPublic Sub S(ByVal b As Integer)\r\n#End If\r\n    Debug.Print b\r\nEnd Sub\r\nPublic Sub XlideOracleEntry()\r\n    S 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
     }
   ]
 }
