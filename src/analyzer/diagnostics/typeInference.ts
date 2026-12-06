@@ -5153,6 +5153,34 @@ const HOST_VALUES_ALSO_OF_TYPE: ReadonlyMap<string, string> = new Map([
 ]);
 
 /**
+ * Every Access control is a Control (issue #1750). Measured on Access 16.0 by
+ * QueryInterface, the call VBA's Set makes: a control Access created of each
+ * of these types, on a form or a report, answered for Control's interface,
+ * and only a ListBox answered for ListBox's. A form, a report and a section
+ * did not. An EmptyCell cannot be created through CreateControl, so it was
+ * not measured.
+ */
+const ACCESS_CONTROL_CLASSES: ReadonlySet<string> = new Set([
+	'label', 'rectangle', 'line', 'image', 'commandbutton', 'optionbutton', 'checkbox',
+	'optiongroup', 'boundobjectframe', 'textbox', 'listbox', 'combobox', 'subform',
+	'subreport', 'objectframe', 'pagebreak', 'customcontrol', 'togglebutton', 'tabcontrol',
+	'attachment', 'webbrowsercontrol', 'navigationcontrol', 'navigationbutton', 'chart',
+	'edge', 'page',
+].map((name) => `access.${name}`));
+
+/**
+ * Whether a value of one host class can be Set into a variable of another.
+ * A control goes into a Control, and a Control back into a control class:
+ * that runs when the Control holds a control of that class, which only the
+ * run knows.
+ */
+function hostValueCanBeOfType(actual: string, expected: string): boolean {
+	return HOST_VALUES_ALSO_OF_TYPE.get(actual) === expected
+		|| (expected === 'access.control' && ACCESS_CONTROL_CLASSES.has(actual))
+		|| (actual === 'access.control' && ACCESS_CONTROL_CLASSES.has(expected));
+}
+
+/**
  * The reason a scalar value cannot be Set: a compile error, where every other
  * reason is an object of the wrong class, which compiles and raises 13 when
  * the Set runs (issue #202, measured in Excel 16.0).
@@ -5215,7 +5243,7 @@ export function objectAssignmentIncompatibilityReason(
 			? undefined
 			: `This object type is not compatible with ${expected.display}.`;
 	}
-	if (actualObject.kind === 'host' && HOST_VALUES_ALSO_OF_TYPE.get(actualObject.key) === expected.key) {
+	if (actualObject.kind === 'host' && expected.kind === 'host' && hostValueCanBeOfType(actualObject.key, expected.key)) {
 		return undefined;
 	}
 	// A document module is the host's own object: the workbook ThisWorkbook

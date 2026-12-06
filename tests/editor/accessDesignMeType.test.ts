@@ -182,6 +182,21 @@ describe('Me in the code behind an Access form', () => {
 		expect(refused('Me.Qty = 1: Qty = 1: Me.Detail.Visible = True: Me.Caption = "x"')).toEqual([]);
 	});
 
+	it('passes and sets a control as a Control, and not as another control class (issue #1750)', () => {
+		const findings = (parameter: string, body: string): string[] => analyze(
+			`Option Compare Database\r\nOption Explicit\r\n\r\nPrivate Sub toggleq(c As ${parameter})\r\nEnd Sub\r\n\r\nPrivate Sub Form_Load()\r\n    ${body}\r\nEnd Sub\r\n`,
+			FORM,
+			formOptions,
+		).filter((code) => /^(argument|assignment-object)-type-mismatch/.test(code));
+		expect(findings('Control', 'toggleq Me.Qty')).toEqual([]);
+		expect(findings('Access.Control', 'toggleq Me.Qty')).toEqual([]);
+		expect(findings('Control', 'toggleq Me.Lines')).toEqual([]);
+		expect(findings('Control', 'Dim c As Control: Set c = Me.Qty')).toEqual([]);
+		expect(findings('Object', 'toggleq Me.Qty')).toEqual([]);
+		expect(findings('TextBox', 'toggleq Me.Qty')).toEqual([]);
+		expect(findings('ListBox', 'toggleq Me.Qty')).toHaveLength(1);
+	});
+
 	it('still reports a call that nothing defines', () => {
 		const source = 'Option Explicit\r\n\r\nPrivate Sub Go()\r\n    NoSuchProcedure "x"\r\nEnd Sub\r\n';
 		expect(analyze(source, FORM, formOptions)).toContain("unknown-call: Sub or Function not defined: 'NoSuchProcedure'.");
