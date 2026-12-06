@@ -11,6 +11,7 @@ import {
 	standaloneMultiArgParenthesizedCallStatement,
 } from '../../call/callContext';
 import type { HostObjectModel } from '../../host/excelObjectModel';
+import { drawingFormAt } from '../drawingForms';
 import type { MemberCompletionContext } from '../../completion/memberAccess';
 import type { ConditionalActivityTracker } from '../../conditional/conditionalCompilation';
 import {
@@ -234,7 +235,8 @@ export function checkCallParens(
 				);
 			}
 			const multiArg = implicitParenthesizedMultiArgCall(source, span, moduleSignatures, sourceNames);
-			if (multiArg) {
+			// `Me.PSet (1, 1)` is a drawing method's point, no argument list.
+			if (multiArg && !drawingFormAt(source, multiArg.span.start)) {
 				push(
 					'callStatementMultiArgParens',
 					`A standalone call cannot enclose multiple arguments in parentheses; use 'Call ${multiArg.name}(...)' or remove the parentheses ('${multiArg.name} arg1, arg2'). VBA rejects this form as a compile error.`,

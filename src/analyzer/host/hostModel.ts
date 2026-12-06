@@ -367,6 +367,24 @@ export function resolveHostConstant(
 }
 
 /**
+ * Whether a project's read references leave out the Office library. A new
+ * Access database references VBA, Access, stdole and DAO only, and there
+ * `msoTrue`, `MsoTriState.msoTrue`, `Office.msoTrue` and `Dim fd As
+ * FileDialog` do not compile, while `Application.FileDialog(3).Title` does
+ * (measured in Access 16.0). References not read judge nothing.
+ */
+export function officeLibraryUnreferenced(referencedLibraries: readonly string[] | undefined): boolean {
+	return referencedLibraries !== undefined && referencedLibraries.length > 0
+		&& !referencedLibraries.some((name) => name.toLowerCase() === 'office');
+}
+
+/** Whether a host enum, or a host constant by its enum, is the Office library's. */
+export function isOfficeLibraryValue(name: string, model: HostObjectModel | undefined): boolean {
+	const enumeration = resolveHostEnum(name, model) ?? resolveHostEnum(resolveHostConstant(name, model)?.type ?? '', model);
+	return enumeration?.library?.toLowerCase() === 'office';
+}
+
+/**
  * Returns the verified call signature for a callable member of a host type,
  * first from generated member metadata, then from the curated fallback table.
  * Returns undefined when no signature is known. Case-insensitive on the member

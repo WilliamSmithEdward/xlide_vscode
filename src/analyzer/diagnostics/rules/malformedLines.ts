@@ -39,6 +39,7 @@
 import type { ConditionalActivityTracker } from '../../conditional/conditionalCompilation';
 import { tokenizeCached } from '../../lexer/tokenize';
 import { isReservedIdentifier } from '../../lexer/keywordTable';
+import { drawingForms } from '../drawingForms';
 import { colonDirectiveStarts, directiveRem, firstTokenAtOrAfter, isDecimalLineNumber, misplacedDirectiveStarts, remDirectiveStarts } from '../../lexer/tokenHelpers';
 import { isThenOrElseKeywordAt } from '../../parser/parserState';
 import type { VbaToken } from '../../lexer/tokenKinds';
@@ -150,6 +151,14 @@ export function checkMalformedLines(
 			checkDeclarationKeywords(source, member, push);
 		} else if (member.kind === 'Enum') {
 			checkEnumLines(source, member, activity, push);
+		}
+	}
+
+	// A drawing method's special form the VBE refuses: `Me.Line (0, 0)`,
+	// `Me.Circle 100, 50`, `.Line` in a With block (drawingForms.ts).
+	for (const form of drawingForms(source).values()) {
+		if (form.refused && active(form.statement) && place(form.statement.start) === 'procedure') {
+			push('malformedStatement', form.refused, form.statement);
 		}
 	}
 }

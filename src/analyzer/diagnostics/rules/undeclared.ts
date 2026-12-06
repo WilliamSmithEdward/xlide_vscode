@@ -12,6 +12,7 @@ import {
 } from '../../../vbaSourceScan';
 import { getExcelObjectModel, type HostObjectModel } from '../../host/excelObjectModel';
 import { HOST_LIBRARY_NAMES } from '../../host/hostLibraries';
+import { isDrawingFormWord } from '../drawingForms';
 import { STDOLE_CONSTANT_NAMES, STDOLE_FUNCTION_SIGNATURES } from '../../host/stdoleLibrary';
 import type { VbaHostToken } from '../../host/hostRegistry';
 import { bareCallStatementTarget as callStatementTarget } from '../../call/callContext';
@@ -19,6 +20,8 @@ import { privateMemberOwnerAt, projectClassMemberAt, projectTypeAt, resolveMembe
 import { MSFORMS_FORM_CONTROL_MEMBERS } from '../../host/msFormsFormControlMembers';
 import type { ConditionalActivityTracker } from '../../conditional/conditionalCompilation';
 import {
+	isOfficeLibraryValue,
+	officeLibraryUnreferenced,
 	resolveHostConstant,
 	resolveHostEnum,
 	resolveHostGlobal,
@@ -787,7 +790,15 @@ export function checkUndeclaredVariables(
 	// with their references compile, in any case, bracketed or continued
 	// (issue #1495, measured in Excel, Word, PowerPoint and Access 16.0).
 	const libraryQualifiers = libraryQualifierNames(hostModel, referencedHosts, project);
-	const isLibraryName = (lower: string): boolean => lower === 'vba' || libraryQualifiers.has(lower);
+	// Without the Office reference, an Access database's until one is added,
+	// Office's constants, enums and its own name are "Variable not defined"
+	// (measured in Access 16.0), though the host model merges them in.
+	const officeUnreferenced = officeLibraryUnreferenced(project.referencedLibraries);
+	const isLibraryName = (lower: string): boolean => lower === 'vba'
+		|| (libraryQualifiers.has(lower) && !(officeUnreferenced && lower === 'office'));
+	const isHostValue = (name: string): boolean =>
+		(resolveHostConstant(name, hostModel) !== undefined || resolveHostEnum(name, hostModel) !== undefined)
+		&& !(officeUnreferenced && isOfficeLibraryValue(name, hostModel));
 	const referencedNames = referencedProjectNames(project.referencedProjectSurfaces);
 	// Behind a referenced project XLIDE did not read, a name it cannot place is
 	// left unjudged: the project may supply it (issue #1621).
@@ -848,6 +859,9 @@ export function checkUndeclaredVariables(
 			// Excel 16.0). In a standard module Me has its own rule.
 			(lower === 'me' && moduleKind !== undefined && moduleKind !== 'standard') ||
 			redimDeclared.has(lower) ||
+			// Step and the B and BF flags of a drawing method's special form,
+			// `Me.Line Step(1, 1)-(2, 2), , BF` (drawingForms.ts).
+			(span !== undefined && isDrawingFormWord(source, span)) ||
 			// A UserForm's controls are members the designer declared, not the
 			// module's text; referring to one is correct VBA.
 			implicitMemberNames.has(lower) ||
@@ -862,10 +876,9 @@ export function checkUndeclaredVariables(
 			// Members of the host's hidden Global interface are callable bare
 			// (Word's InchesToPoints, Excel's Union) - issue #34.
 			resolveHostGlobalMember(name, hostModel) !== undefined ||
-			resolveHostConstant(name, hostModel) !== undefined ||
 			// An enum name is a legal qualifier: `XlAxisType.xlCategory` is
 			// ordinary VBA, and Option Explicit called the qualifier undeclared.
-			resolveHostEnum(name, hostModel) !== undefined ||
+			isHostValue(name) ||
 			resolveRuntimeConstant(name) !== undefined ||
 			resolveRuntimeObject(name) !== undefined ||
 			resolveRuntimeFunction(name) !== undefined ||
