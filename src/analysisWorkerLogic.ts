@@ -8,7 +8,9 @@ import {
 	buildVbaProjectIndex,
 	projectAnalysisOptionsForModule,
 	projectProcedureSignatures,
+	setVbaProjectModule,
 	type VbaProjectAnalysisOptions,
+	type VbaProjectModuleInput,
 } from './vbaProjectAnalysis';
 import type {
 	AnalysisWorkerRequest,
@@ -68,6 +70,37 @@ interface ProjectState {
  */
 export const OPTIONS_KEPT = 16;
 
+/** A seeded module as the project index takes it. */
+function projectModuleInput(module: WorkerSeedModule): VbaProjectModuleInput {
+	return {
+		moduleName: module.moduleName,
+		source: module.source,
+		type: module.type,
+		documentType: module.documentType as EventHandlerDocumentType | undefined,
+		// Folded into the form's member surface, so a CALLER module's
+		// qualified `EntryForm.NameBox` resolves - not only the form's
+		// own code-behind (#22).
+		implicitMembers: module.implicitMembers,
+		predeclaredId: module.predeclaredId,
+		designerClass: module.designerClass,
+	};
+}
+
+/** The same modules in the same order, which is the order the index keeps. */
+function sameModuleNames(before: readonly WorkerSeedModule[], after: readonly WorkerSeedModule[]): boolean {
+	return before.length === after.length && before.every((module, i) => module.moduleName === after[i].moduleName);
+}
+
+/** Whether the index would set this module just as it did before. */
+function sameSeedModule(before: WorkerSeedModule, after: WorkerSeedModule): boolean {
+	return before.source === after.source
+		&& before.type === after.type
+		&& before.documentType === after.documentType
+		&& before.predeclaredId === after.predeclaredId
+		&& before.designerClass === after.designerClass
+		&& JSON.stringify(before.implicitMembers) === JSON.stringify(after.implicitMembers);
+}
+
 export class AnalysisWorkerState {
 	private readonly _workbooks = new Map<string, ProjectState>();
 	private readonly _incrementalByDoc = new Map<string, ModuleRulesIncrementalState>();
@@ -92,25 +125,35 @@ export class AnalysisWorkerState {
 					compilerConstants: request.compilerConstants,
 					projectConstants: parseProjectConditionalConstants(request.conditionalConstants),
 				};
-				const project = buildVbaProjectIndex(request.modules.map((m) => ({
-					moduleName: m.moduleName,
-					source: m.source,
-					type: m.type,
-					documentType: m.documentType as EventHandlerDocumentType | undefined,
-					// Folded into the form's member surface, so a CALLER module's
-					// qualified `EntryForm.NameBox` resolves - not only the form's
-					// own code-behind (#22).
-					implicitMembers: m.implicitMembers,
-					predeclaredId: m.predeclaredId,
-					designerClass: m.designerClass,
-				})), undefined, {
-					// Both halves must be built under the same constants: giving
-					// them to the rules alone would leave a branch dropped from
-					// the symbols still being analyzed (issues/63). The host's
-					// compiler constants go with them, so a 32-bit host's
-					// `Win64 = 0` reaches the rules too (#1712).
-					conditionalCompilation,
-				});
+				const constantsKey = JSON.stringify(conditionalCompilation);
+				const previous = this._workbooks.get(request.projectKey);
+				let project: ProjectState['project'];
+				if (previous && previous.constantsKey === constantsKey && sameModuleNames(previous.modules, request.modules)) {
+					// A host re-seeds after every edit. With the same modules
+					// under the same constants, only the modules whose input
+					// changed are parsed again (issue #1763).
+					project = previous.project;
+					try {
+						request.modules.forEach((module, i) => {
+							if (!sameSeedModule(previous.modules[i], module)) {
+								setVbaProjectModule(project, projectModuleInput(module));
+							}
+						});
+					} catch (err) {
+						// Part updated is no index: the next request seeds again.
+						this._workbooks.delete(request.projectKey);
+						throw err;
+					}
+				} else {
+					project = buildVbaProjectIndex(request.modules.map(projectModuleInput), undefined, {
+						// Both halves must be built under the same constants: giving
+						// them to the rules alone would leave a branch dropped from
+						// the symbols still being analyzed (issues/63). The host's
+						// compiler constants go with them, so a 32-bit host's
+						// `Win64 = 0` reaches the rules too (#1712).
+						conditionalCompilation,
+					});
+				}
 				this._workbooks.set(request.projectKey, {
 					generation: request.generation,
 					modules: request.modules,
@@ -120,7 +163,7 @@ export class AnalysisWorkerState {
 					surfaceDigestByModule: new Map(),
 					itemHashes: new WeakMap(),
 					proceduresDigest: '',
-					constantsKey: JSON.stringify(conditionalCompilation),
+					constantsKey,
 					implicitMembersByModule: new Map(
 						request.modules
 							.filter((m) => m.implicitMembers !== undefined)

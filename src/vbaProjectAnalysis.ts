@@ -180,6 +180,14 @@ export function buildVbaProjectIndex(
 }
 
 /**
+ * Replaces one module of an index built by {@link buildVbaProjectIndex}, as
+ * that build would have set it. The index keeps every other module's parts.
+ */
+export function setVbaProjectModule(index: ProjectIndex, module: VbaProjectModuleInput): void {
+    applyProjectModule(projectIndexModuleSetter(index, {}), module);
+}
+
+/**
  * A module the live index leaves out, written to the analysis failure log:
  * every other module then sees none of its declarations, and nothing said so
  * (issue #178). A caller that keeps its own record passes onInvalidModule.
