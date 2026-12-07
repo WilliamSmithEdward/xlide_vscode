@@ -343,10 +343,11 @@ export class AgentMcpServer {
         try {
             rawBody = await readJsonBody(req);
         } catch (err) {
-            const status = (err as { statusCode?: number }).statusCode ?? 400;
+            const status = (err as { statusCode?: number }).statusCode === 413 ? 413 : 400;
+            const message = status === 413 ? 'Request body too large' : 'Failed to read request body';
             res.statusCode = status;
             res.setHeader('Content-Type', 'application/json');
-            res.end(JSON.stringify(rpcError(null, -32700, errorMessage(err))));
+            res.end(JSON.stringify(rpcError(null, -32700, message)));
             return;
         }
 
