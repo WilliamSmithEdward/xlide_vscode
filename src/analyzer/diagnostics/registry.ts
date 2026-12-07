@@ -529,7 +529,7 @@ export const DIAGNOSTIC_RULE_REGISTRY: readonly DiagnosticRuleEntry[] = [
 	},
 	{
 		name: 'formContents',
-		run: (ctx, push) => checkFormContents(ctx.source, ctx.mod, ctx.opts.implicitMembers, ctx.opts.projectNameMentions, ctx.activity, push),
+		run: (ctx, push) => checkFormContents(ctx.source, ctx.mod, ctx.opts.implicitMembers, ctx.activity, push),
 	},
 	{
 		name: 'classInstanceValues',

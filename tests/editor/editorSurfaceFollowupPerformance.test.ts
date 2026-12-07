@@ -175,7 +175,7 @@ describe('semantic token provider work', () => {
 		const doc = documentFor(fixture.modules[0].source, 'file');
 		(vscode.workspace as { textDocuments: readonly vscode.TextDocument[] }).textDocuments = [doc];
 		vi.mocked(liveProjectIndexForDocument).mockResolvedValue(fixture.project);
-		const facts = ['writtenNames', 'nameMentions', 'sheetChanges', 'openedFileNumbers'] as const;
+		const facts = ['writtenNames', 'sheetChanges', 'openedFileNumbers'] as const;
 		const spies = facts.map(name => vi.spyOn(fixture.project, name));
 		await provider.provideDocumentSemanticTokens(doc, active);
 		expect(service.contextForProject).toHaveBeenCalledTimes(1);

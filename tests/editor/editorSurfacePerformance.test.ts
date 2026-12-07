@@ -145,7 +145,7 @@ describe('editor surface performance', () => {
 			{ moduleName: 'Caller', source: 'Sub Demo()\nEnd Sub\n', moduleKind: 'standard' },
 			{ moduleName: 'Api', source: 'Public Sub Work()\nEnd Sub\n', moduleKind: 'standard' },
 		]);
-		const diagnosticQueries = ['writtenNames', 'nameMentions', 'sheetChanges', 'openedFileNumbers', 'stringLiteralWords'] as const;
+		const diagnosticQueries = ['writtenNames', 'sheetChanges', 'openedFileNumbers', 'stringLiteralWords'] as const;
 		const spies = diagnosticQueries.map(name => vi.spyOn(project, name));
 		const context = projectAnalysis.projectEditorSymbolContextForModule(project, 'Caller');
 		expect(context.externalProjectProcedures.some(proc => proc.name === 'Work')).toBe(true);

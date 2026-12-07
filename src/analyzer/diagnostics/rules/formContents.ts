@@ -14,7 +14,6 @@ export function checkFormContents(
 	source: string,
 	mod: ModuleNode,
 	controls: readonly FormControlInfo[] | undefined,
-	_nameMentions: ReadonlyMap<string, number> | undefined,
 	activity: ConditionalActivityTracker | undefined,
 	push: PushFn,
 ): void {

@@ -546,20 +546,6 @@ function stringLiteralWordsIn(source: string): ReadonlySet<string> {
 	return words;
 }
 
-/** The lowercased names one module mentions: its identifiers, and the identifier-shaped words of its strings. */
-function mentionedNamesIn(source: string): ReadonlySet<string> {
-	const names = new Set<string>();
-	for (const token of tokenizeCached(source)) {
-		if (token.kind === 'identifier') {
-			names.add(token.rawText.toLowerCase());
-		} else if (token.kind === 'stringLiteral') {
-			for (const word of identifierWords(token.rawText)) {
-				names.add(word);
-			}
-		}
-	}
-	return names;
-}
 
 /** A project-wide symbol index built from a set of module sources. */
 export class ProjectIndex {
@@ -585,7 +571,6 @@ export class ProjectIndex {
 	private readonly moduleOpenedFileNumbers = new Map<string, OpenedFileNumbers>();
 	/** Worksheet-change facts are retained only for the current source of each module. */
 	private readonly moduleSheetChanges = new Map<string, SheetChanges>();
-	private readonly moduleMentionedNames = new Map<string, ReadonlySet<string>>();
 	/** Local visibility contributions survive edits to other modules. */
 	private readonly moduleContributions = new Map<string, Map<string, unknown>>();
 	/** Whole-project query memo for the current index revision. */
@@ -612,7 +597,6 @@ export class ProjectIndex {
 		this.moduleWrittenNames.delete(key);
 		this.moduleOpenedFileNumbers.delete(key);
 		this.moduleSheetChanges.delete(key);
-		this.moduleMentionedNames.delete(key);
 		if (input.implicitMembers !== undefined) {
 			this.moduleImplicitMembersByName.set(key, input.implicitMembers);
 		} else {
@@ -645,7 +629,6 @@ export class ProjectIndex {
 		this.moduleWrittenNames.delete(key);
 		this.moduleOpenedFileNumbers.delete(key);
 		this.moduleSheetChanges.delete(key);
-		this.moduleMentionedNames.delete(key);
 		this.moduleImplicitMembersByName.delete(key);
 		this.modulePredeclaredIdByName.delete(key);
 		this.moduleDesignerClassByName.delete(key);
@@ -852,29 +835,6 @@ export class ProjectIndex {
 				}
 			}
 			return words;
-		});
-	}
-
-	/**
-	 * How many modules mention each lowercased name, as an identifier or a
-	 * word inside a string (issue #315). A form's control that one module
-	 * alone names can be reached from nowhere else, short of the Controls
-	 * collection.
-	 */
-	nameMentions(): ReadonlyMap<string, number> {
-		return this.cached('nameMentions', () => {
-			const counts = new Map<string, number>();
-			for (const [key, source] of this.moduleSources) {
-				let moduleNames = this.moduleMentionedNames.get(key);
-				if (!moduleNames) {
-					moduleNames = mentionedNamesIn(source);
-					this.moduleMentionedNames.set(key, moduleNames);
-				}
-				for (const name of moduleNames) {
-					counts.set(name, (counts.get(name) ?? 0) + 1);
-				}
-			}
-			return counts;
 		});
 	}
 

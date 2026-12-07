@@ -264,13 +264,6 @@ export interface AnalyzeModuleOptions {
 	 */
 	projectWrittenNames?: ReadonlySet<string>;
 	/**
-	 * How many modules of the project mention each lowercased name (from
-	 * ProjectIndex.nameMentions). A form's list or MultiPage that only its
-	 * own module names is judged from the designer's contents (issue #315).
-	 * When omitted, it is not.
-	 */
-	projectNameMentions?: ReadonlyMap<string, number>;
-	/**
 	 * The sheets of the workbook the project lives in, as saved, in tab order
 	 * (issue #229). Retained as project metadata; these are not runtime facts
 	 * and must not drive missing-sheet diagnostics. Absent outside Excel files.

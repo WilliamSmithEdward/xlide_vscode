@@ -75,7 +75,6 @@ export type VbaProjectAnalysisOptions = Pick<
     | 'projectRunnableProcedures'
     | 'projectModuleNames'
     | 'projectWrittenNames'
-    | 'projectNameMentions'
     | 'projectSheetChanges'
     | 'projectOpenedFileNumbers'
     | 'implicitMembers'
@@ -294,7 +293,6 @@ export function projectAnalysisOptionsForModule(
             projectRunnableProcedures: project.runnableProcedureNames(),
             projectModuleNames: new Set(project.moduleNames().map((name) => name.toLowerCase())),
             projectWrittenNames: project.writtenNames(),
-            projectNameMentions: project.nameMentions(),
             projectSheetChanges: project.sheetChanges(),
             projectOpenedFileNumbers: project.openedFileNumbers(),
             implementedInterfaces: project.implementedInterfaceNames(),
