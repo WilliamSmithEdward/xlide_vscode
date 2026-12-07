@@ -669,7 +669,7 @@ export class AccessVbaWriter {
 		// Worked out before anything is written, so a member list that is
 		// refused leaves the design as it was.
 		const members = typeInfo?.bytes?.length
-			? updateTypeInfo(found.kind, design, typeInfo.bytes, codePage, renamed)
+			? updateTypeInfo(found.kind, design, typeInfo.bytes, codePage, renamed, found.design)
 			: undefined;
 		this.writeStream(blob, buildAccessDesign(design));
 		if (typeInfo && members) {

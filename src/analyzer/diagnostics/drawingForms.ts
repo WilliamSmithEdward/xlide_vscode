@@ -14,7 +14,8 @@
 // Through any object, `Me.`, a variable As Report or `Me.Report.`, as bare.
 // Step and the B and BF flags name no variable. The VBE refuses `Me.Line
 // (0, 0)` with no end, a flag other than B or BF, `Me.Circle 100, 50` with
-// no parentheses, and any of them after a With block's bare dot, each a
+// no parentheses, `Me.Circle (1, 1)` with no radius, `Me.Scale (0, 0)` with
+// one point, and any of them after a With block's bare dot, each a
 // Syntax error (measured in Access 16.0 through the VBE oracle). The rules
 // that read an argument list skip a statement this module recognises, and
 // the malformed-statement rule reports the refused ones.
@@ -228,6 +229,9 @@ function readShape(method: DrawingMethod, args: readonly VbaToken[], qualified: 
 				return qualified ? { words } : undefined;
 			}
 			const first = readPoint(args, 0, words);
+			if (first === args.length) {
+				return { words, refused: `Scale takes two points, \`(x1, y1)-(x2, y2)\`, or none to reset. ${SYNTAX}` };
+			}
 			const second = first > 0 && args[first]?.rawText === '-' ? readPoint(args, first + 1, words) : -1;
 			return second === args.length ? { words } : undefined;
 		}
@@ -241,6 +245,9 @@ function readShape(method: DrawingMethod, args: readonly VbaToken[], qualified: 
 				return qualified
 					? { words, refused: `${method === 'circle' ? 'Circle' : 'PSet'} takes its point in parentheses, \`(x, y)\` or \`Step(x, y)\`. ${SYNTAX}` }
 					: undefined;
+			}
+			if (method === 'circle' && end === args.length) {
+				return { words, refused: `Circle takes a radius after its center: \`(x, y), radius\`. ${SYNTAX}` };
 			}
 			return trailingSlots(args, end) ? { words } : undefined;
 		}

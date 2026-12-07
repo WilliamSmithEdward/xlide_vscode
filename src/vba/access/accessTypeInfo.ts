@@ -12,6 +12,7 @@ import {
 import {
 	ACTIVEX_CONTROL,
 	CONTROL_TYPES,
+	PROPERTY_CODES,
 	TYPE_INFO_ACTIVEX_TAIL_LENGTH,
 	TYPE_INFO_CLSID_AT,
 	TYPE_INFO_ENTRIES_AT,
@@ -320,6 +321,30 @@ function membersOf(kind: AccessDesignKind, objects: AccessDesignObject[]): Membe
 	return [...sections, ...controls];
 }
 
+/** The id a form's record-source field takes, measured on forms bound to a table. */
+const FORM_FIELD_IDENT = 7935;
+
+/**
+ * The fields the designs' controls are bound to, in design order: each
+ * ControlSource that is a field's name, `Qty` or `[Unit Price]`, and not an
+ * expression (`=Date()`) or a qualified name.
+ */
+function boundFields(designs: readonly (AccessDesign | undefined)[]): string[] {
+	const code = PROPERTY_CODES.get('ControlSource');
+	const out = new Map<string, string>();
+	for (const design of designs) {
+		for (const object of design?.objects ?? []) {
+			const value = object.records.find((record) => record.code === code)?.value;
+			const source = value && value.length % 2 === 0 ? value.toString('utf16le').replace(/\0+$/, '').trim() : '';
+			const field = /^\[[^\]]+\]$/.test(source) ? source.slice(1, -1) : source;
+			if (field && !/^=|[.!\[\]]/.test(field) && !out.has(fold(field))) {
+				out.set(fold(field), field);
+			}
+		}
+	}
+	return [...out.values()];
+}
+
 /** Every id a section or control of the design's kind takes in its stream. */
 function designIdents(kind: AccessDesignKind): ReadonlySet<number> {
 	return new Set([
@@ -374,6 +399,8 @@ export function updateTypeInfo(
 	existing: Buffer,
 	projectCodePage: number,
 	renamed: ReadonlyMap<string, string> = new Map(),
+	/** The design before the edit, whose bound controls name fields a removed one may have hidden. */
+	previous?: AccessDesign,
 ): Buffer {
 	const members = membersOf(kind, design.objects);
 	const wanted = new Set(members.map((member) => fold(member.name)));
@@ -392,6 +419,8 @@ export function updateTypeInfo(
 	// id: 7935 on the fixture's Orders form, whose low byte 0xFF is no
 	// control's type code. A control that now takes a field's name is listed
 	// as the control, as Access lists a text box bound to its field.
+	// A field keeps the identifier Access stored, its own name: `Unit Price`
+	// is reached as `Me.[Unit Price]`, never as `Me.Unit_Price` (issue #206).
 	const idents = designIdents(kind);
 	const isFieldEntry = (entry: AccessTypeInfoEntry): boolean => !idents.has(entry.ident);
 	const designMembers = new Map(members.map((member) => [fold(member.name), member]));
@@ -400,9 +429,12 @@ export function updateTypeInfo(
 			&& (wanted.has(fold(entry.name)) || isFieldEntry(entry)))
 		.map((entry) => {
 			const member = designMembers.get(fold(entry.name));
-			return member && isFieldEntry(entry)
-				? { ...carried(entry), ident: member.ident, tail: member.tail }
-				: carried(entry);
+			if (!isFieldEntry(entry)) {
+				return carried(entry);
+			}
+			return member
+				? { ...entry, identifier: member.identifier, ident: member.ident, tail: member.tail }
+				: entry;
 		});
 	const moved = entries
 		.filter((entry) => moves.has(fold(entry.name)) && wanted.has(fold(moves.get(fold(entry.name))!)))
@@ -414,6 +446,22 @@ export function updateTypeInfo(
 	const present = new Set([...kept, ...moved].map((entry) => fold(entry.name)));
 	let ordinal = [...kept, ...moved]
 		.reduce((most, entry) => Math.max(most, entry.ordinal), -1) + 1;
+	// A control named for a field hides the field's entry. Removed or renamed,
+	// it leaves the field showing again, and Access lists the field at the next
+	// ordinal, after the entries it keeps and before the renamed control
+	// (measured in Access 16.0 on a form bound to a table). The fields known
+	// here are the ones a control's ControlSource names, in the design before
+	// the edit and after it.
+	const fieldIdent = entries.find(isFieldEntry)?.ident ?? (kind === 'form' ? FORM_FIELD_IDENT : undefined);
+	const restored: AccessTypeInfoEntry[] = [];
+	for (const field of fieldIdent === undefined ? [] : boundFields([previous, design])) {
+		if (wanted.has(fold(field)) || present.has(fold(field)) || !codePageHolds(field, codePage)) {
+			continue;
+		}
+		present.add(fold(field));
+		restored.push({ ident: fieldIdent!, ordinal, name: field, identifier: field, tail: Buffer.alloc(0) });
+		ordinal += 1;
+	}
 	const added: AccessTypeInfoEntry[] = [];
 	for (const member of members) {
 		if (present.has(fold(member.name)) || !codePageHolds(member.name, codePage)) {
@@ -424,7 +472,7 @@ export function updateTypeInfo(
 		});
 		ordinal += 1;
 	}
-	const next = [...kept, ...moved, ...added];
+	const next = [...kept, ...restored, ...moved, ...added];
 	refuseSharedIdentifiers(next);
 	const clsid = existing.subarray(TYPE_INFO_CLSID_AT, TYPE_INFO_CLSID_AT + 16);
 	return buildTypeInfo(kind, clsid, next, codePage);
