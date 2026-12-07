@@ -8,9 +8,11 @@ import {
 	buildVbaProjectIndex,
 	projectAnalysisOptionsForModule,
 	projectProcedureSignatures,
+	projectAnalysisOptionsLentBy,
 	setVbaProjectModule,
 	type VbaProjectAnalysisOptions,
 	type VbaProjectModuleInput,
+	type VbaProjectIndexBuildOptions,
 } from './vbaProjectAnalysis';
 import type {
 	AnalysisWorkerRequest,
@@ -62,6 +64,11 @@ interface ProjectState {
 	 * a re-seed that changes only these changes no surface the digest folds.
 	 */
 	constantsKey: string;
+	/**
+	 * What each module lends the others, by module name (lowercased), for
+	 * the modules a re-seed has compared so far. See {@link lendingDigest}.
+	 */
+	lendingByModule: Map<string, string>;
 }
 
 /**
@@ -118,9 +125,6 @@ export class AnalysisWorkerState {
 	handle(request: AnalysisWorkerRequest): AnalysisWorkerResponse | undefined {
 		switch (request.kind) {
 			case 'seed': {
-				for (const [key, completed] of this._completedByDoc) {
-					if (completed.projectKey === request.projectKey) { this._completedByDoc.delete(key); }
-				}
 				const conditionalCompilation = {
 					compilerConstants: request.compilerConstants,
 					projectConstants: parseProjectConditionalConstants(request.conditionalConstants),
@@ -128,16 +132,29 @@ export class AnalysisWorkerState {
 				const constantsKey = JSON.stringify(conditionalCompilation);
 				const previous = this._workbooks.get(request.projectKey);
 				let project: ProjectState['project'];
+				let lendingByModule: Map<string, string> | undefined;
+				let lendsAsBefore = false;
+				const changed = new Set<string>();
 				if (previous && previous.constantsKey === constantsKey && sameModuleNames(previous.modules, request.modules)) {
 					// A host re-seeds after every edit. With the same modules
 					// under the same constants, only the modules whose input
 					// changed are parsed again (issue #1763).
 					project = previous.project;
+					lendingByModule = new Map(previous.lendingByModule);
+					lendsAsBefore = true;
 					try {
 						request.modules.forEach((module, i) => {
-							if (!sameSeedModule(previous.modules[i], module)) {
-								setVbaProjectModule(project, projectModuleInput(module));
-							}
+							if (sameSeedModule(previous.modules[i], module)) { return; }
+							const key = module.moduleName.toLowerCase();
+							changed.add(key);
+							// An edit that changes nothing another module sees, a
+							// line in a procedure body most often, leaves every other
+							// module's options as they were (issue #1766).
+							const before = lendingByModule!.get(key) ?? lendingDigest(previous.modules[i], conditionalCompilation);
+							setVbaProjectModule(project, projectModuleInput(module));
+							const after = lendingDigest(module, conditionalCompilation);
+							lendsAsBefore &&= before !== undefined && before === after;
+							if (after === undefined) { lendingByModule!.delete(key); } else { lendingByModule!.set(key, after); }
 						});
 					} catch (err) {
 						// Part updated is no index: the next request seeds again.
@@ -145,6 +162,13 @@ export class AnalysisWorkerState {
 						throw err;
 					}
 				} else {
+					// A project built anew answers nothing the last one did. An
+					// update in place keeps the completed answers: each one is
+					// reused only while its module's text and its fingerprint,
+					// the surface digest included, are as they were.
+					for (const [key, completed] of this._completedByDoc) {
+						if (completed.projectKey === request.projectKey) { this._completedByDoc.delete(key); }
+					}
 					project = buildVbaProjectIndex(request.modules.map(projectModuleInput), undefined, {
 						// Both halves must be built under the same constants: giving
 						// them to the rules alone would leave a branch dropped from
@@ -154,15 +178,21 @@ export class AnalysisWorkerState {
 						conditionalCompilation,
 					});
 				}
+				// The changed modules' own options move with their text, so
+				// those are built again; every other module keeps its own.
+				const kept = <T>(map: Map<string, T>): Map<string, T> =>
+					new Map([...map].filter(([key]) => !changed.has(key)));
+				const carried = lendsAsBefore ? previous : undefined;
 				this._workbooks.set(request.projectKey, {
 					generation: request.generation,
 					modules: request.modules,
 					project,
 					procedures: projectProcedureSignatures(project),
-					optionsByModule: new Map(),
-					surfaceDigestByModule: new Map(),
-					itemHashes: new WeakMap(),
-					proceduresDigest: '',
+					optionsByModule: carried ? kept(carried.optionsByModule) : new Map(),
+					surfaceDigestByModule: carried ? kept(carried.surfaceDigestByModule) : new Map(),
+					itemHashes: carried?.itemHashes ?? new WeakMap(),
+					proceduresDigest: carried?.proceduresDigest ?? '',
+					lendingByModule: lendingByModule ?? new Map(),
 					constantsKey,
 					implicitMembersByModule: new Map(
 						request.modules
@@ -431,6 +461,24 @@ function exportedProcedureDigest(
 const DIGESTED_ELSEWHERE: ReadonlySet<string> = new Set(['projectProcedures', 'implicitMembers', 'conditionalCompilation']);
 
 /**
+ * What a module lends every other module's options, as a digest, or
+ * undefined where the index could not answer for it. Equal before and after
+ * an edit, every other module's options are as they were (issue #1766).
+ * Where a declaration sits is left out, as {@link moduleSurfaceDigest} leaves
+ * it out: no finding elsewhere depends on it.
+ */
+function lendingDigest(
+    module: WorkerSeedModule,
+    conditionalCompilation: VbaProjectIndexBuildOptions['conditionalCompilation'],
+): string | undefined {
+    const lent = projectAnalysisOptionsLentBy(projectModuleInput(module), { conditionalCompilation });
+    if (lent.projectContextFailure !== undefined) { return undefined; }
+    return moduleSurfaceDigest(lent, new WeakMap(), NOTHING_LEFT_OUT);
+}
+
+const NOTHING_LEFT_OUT: ReadonlySet<string> = new Set();
+
+/**
  * The half of the cross-module surface that visibility filtering makes specific
  * to one module: everything else the project index hands its analysis.
  *
@@ -444,10 +492,14 @@ const DIGESTED_ELSEWHERE: ReadonlySet<string> = new Set(['projectProcedures', 'i
  * Order-independent by construction, because the project index builds these by
  * walking modules and a re-seed must not invalidate on iteration order alone.
  */
-function moduleSurfaceDigest(options: VbaProjectAnalysisOptions, hashes: ItemHashes): string {
+function moduleSurfaceDigest(
+    options: VbaProjectAnalysisOptions,
+    hashes: ItemHashes,
+    leftOut: ReadonlySet<string> = DIGESTED_ELSEWHERE,
+): string {
     const fold = new SurfaceFold();
     for (const [option, value] of Object.entries(options)) {
-        if (value === undefined || DIGESTED_ELSEWHERE.has(option)) { continue; }
+        if (value === undefined || leftOut.has(option)) { continue; }
         // A collection goes in as its whole fold, which keeps the 64 bits
         // that tell one set of names from another.
         const [hash, length, collectionFold] = optionHash(value, hashes);
