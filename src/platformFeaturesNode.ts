@@ -51,8 +51,9 @@ export const platformFeatures: PlatformFeatures = {
 		explorer: ProjectExplorer,
 		fsProvider: XlideFileSystemProvider,
 		vbaIndex: VbaSymbolIndex,
+		log?: (line: string) => void,
 	): vscode.Disposable[] {
-		return registerAgentTools(context, bridge, explorer, fsProvider, vbaIndex);
+		return registerAgentTools(context, bridge, explorer, fsProvider, vbaIndex, undefined, log);
 	},
 
 	mirrorMcpEdits(

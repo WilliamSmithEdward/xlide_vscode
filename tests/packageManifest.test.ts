@@ -13,6 +13,7 @@ interface Manifest {
         commands: Array<{ command: string; title: string }>;
         menus: Record<string, Array<{ command?: string }>>;
         languageModelTools: Array<{ name: string }>;
+        mcpServerDefinitionProviders?: Array<{ id: string; label: string }>;
         viewsWelcome?: Array<{ contents: string }>;
         keybindings?: Array<{ command: string; key: string; mac?: string; when?: string; args?: { commands?: Array<string | { command: string; args?: Record<string, unknown> }> } }>;
     };
@@ -111,6 +112,12 @@ describe('package manifest consistency', () => {
     it('declared language-model tools and registrations match exactly', () => {
         expect([...declaredTools].filter((t) => !registeredTools.has(t))).toEqual([]);
         expect([...registeredTools].filter((t) => !declaredTools.has(t))).toEqual([]);
+    });
+
+    it('declared MCP server definition provider matches source', () => {
+        const providers = manifest.contributes.mcpServerDefinitionProviders ?? [];
+        expect(providers).toEqual([{ id: 'xlide.agentTools', label: 'XLIDE VBA Tools' }]);
+        expect(source).toContain("XLIDE_MCP_PROVIDER_ID = 'xlide.agentTools'");
     });
 
     it('every keybinding names a command that exists', () => {
