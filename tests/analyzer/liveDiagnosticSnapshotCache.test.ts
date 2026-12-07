@@ -42,7 +42,7 @@ describe('completed live diagnostic snapshots', () => {
         }
     });
 
-    it('clears completed results on forget and on reseeding the owning project', () => {
+    it('clears completed results on forget and on building the owning project anew', () => {
         const spy = vi.spyOn(analysis, 'analyzeVbaModuleSource');
         try {
             const state = new AnalysisWorkerState();
@@ -53,7 +53,13 @@ describe('completed live diagnostic snapshots', () => {
             state.handle(seeded);
             state.handle({ kind: 'forget', docKey: request.docKey });
             state.handle(seeded);
+            // The same modules again update the project in place, and the
+            // answer, whose fingerprint is unchanged, stands (issue #1766).
             state.handle(seed);
+            state.handle(seeded);
+            expect(spy).toHaveBeenCalledTimes(2);
+            // Another module list builds the project anew.
+            state.handle({ ...seed, modules: [...seed.modules, { moduleName: 'M', source: '', type: 'standard' }] });
             state.handle(seeded);
             expect(spy).toHaveBeenCalledTimes(3);
         } finally { spy.mockRestore(); }

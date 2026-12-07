@@ -253,6 +253,25 @@ export function projectProcedureSignatures(
     }
 }
 
+/** A name no module can have, for asking the index as a module outside it. */
+const OUTSIDE_MODULE = ' outside';
+
+/**
+ * What one module lends every other module's analysis: the options a module
+ * outside the project gets from a project of this module alone. The index
+ * builds each module's part of a query from that module alone (issue #1418),
+ * so an edit that leaves this unchanged leaves every other module's options
+ * unchanged, and a host can keep them (issue #1766). The index's own queries
+ * answer it, so no rule of theirs is copied here.
+ */
+export function projectAnalysisOptionsLentBy(
+    module: VbaProjectModuleInput,
+    options: Pick<VbaProjectIndexBuildOptions, 'conditionalCompilation'> = {},
+): VbaProjectAnalysisOptions {
+    const alone = buildVbaProjectIndex([module], undefined, options);
+    return projectAnalysisOptionsForModule(alone, OUTSIDE_MODULE);
+}
+
 export function projectAnalysisOptionsForModule(
     project: ProjectIndex,
     moduleName: string,

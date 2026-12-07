@@ -30,6 +30,9 @@ const CALLER = [
 	'    Dim a(1 To LIMIT) As Long',
 	'    EntryForm.NameBox.Value = "x"',
 	'    Debug.Print Book.Name',
+	'    Close #1',
+	'End Sub',
+	'Private Sub Hidden()',
 	'End Sub',
 	'',
 ].join('\n');
@@ -49,6 +52,12 @@ const change = (name: string, patch: Partial<WorkerSeedModule>): Edit => (module
 const EDITS: [string, Edit][] = [
 	['nothing', (modules) => modules],
 	['a body edit', change('Helpers', { source: HELPERS.replace('End Sub', '    Debug.Print n\nEnd Sub') })],
+	// Body edits each, that still change what the module lends (issue #1766).
+	['a body writing a public variable', change('Helpers', { source: HELPERS.replace('End Sub', '    Set gList = New Collection\nEnd Sub') })],
+	['a body naming a procedure in a string', change('Helpers', { source: HELPERS.replace('End Sub', '    Application.Run "Hidden"\nEnd Sub') })],
+	['a body mentioning a control', change('Helpers', { source: HELPERS.replace('End Sub', '    Debug.Print EntryForm.NameBox.Value\nEnd Sub') })],
+	['a body opening a file', change('Helpers', { source: HELPERS.replace('End Sub', '    Open "x" For Input As #1\nEnd Sub') })],
+	['a body edit again', change('Helpers', { source: HELPERS.replace('End Sub', '    Debug.Print n + 1\nEnd Sub') })],
 	['a signature', change('Helpers', { source: HELPERS.replace('ByVal n As Long', 'ByVal n As Long, ByVal m As Long') })],
 	['a setter removed', change('Counter', { source: COUNTER.replace(/Public Property Let[\s\S]*$/, '') })],
 	['a public variable written', change('Helpers', { source: `${HELPERS}Public Sub Fill()\n    Set gList = New Collection\nEnd Sub\n` })],
@@ -125,5 +134,38 @@ describe('a re-seed updates the project in place (issue #1763)', () => {
 		const reordered = indexOf(state, 'wb');
 		state.handle({ kind: 'seed', projectKey: 'wb', generation: 4, modules: [...BASE.slice(2), ...BASE.slice(1, 2)], conditionalConstants: 'DEBUG = 1' });
 		expect(indexOf(state, 'wb')).not.toBe(reordered);
+	});
+});
+
+describe('an edit that lends nothing new keeps the other modules\' options (issue #1766)', () => {
+	const optionsOf = (state: AnalysisWorkerState): Map<string, unknown> =>
+		(state as unknown as { _workbooks: Map<string, { optionsByModule: Map<string, unknown> }> })._workbooks.get('wb')!.optionsByModule;
+	const kept = (edit: Edit): string[] => {
+		const state = new AnalysisWorkerState();
+		seed(state, 'wb', 1, BASE);
+		findings(state, 'wb', 1, BASE);
+		const before = new Map(optionsOf(state));
+		seed(state, 'wb', 2, edit(BASE));
+		return [...optionsOf(state)].filter(([key, options]) => before.get(key) === options).map(([key]) => key);
+	};
+	const others = ['counter', 'caller', 'entryform', 'book'];
+
+	it('keeps them after a line in a procedure body', () => {
+		expect(kept(change('Helpers', { source: HELPERS.replace('End Sub', '    Debug.Print n\nEnd Sub') })).sort()).toEqual([...others].sort());
+	});
+
+	it('keeps them after a comment, and after a re-seed that changed nothing', () => {
+		expect(kept(change('Helpers', { source: `${HELPERS}' a comment\n` })).sort()).toEqual([...others].sort());
+		expect(kept((modules) => modules.map((mod) => ({ ...mod }))).sort()).toEqual([...others, 'helpers'].sort());
+	});
+
+	it.each<[string, Edit]>([
+		['a signature', change('Helpers', { source: HELPERS.replace('ByVal n As Long', 'ByVal n As Long, ByVal m As Long') })],
+		['a write to a public variable', change('Helpers', { source: HELPERS.replace('End Sub', '    Set gList = New Collection\nEnd Sub') })],
+		['a procedure named in a string', change('Helpers', { source: HELPERS.replace('End Sub', '    Application.Run "Hidden"\nEnd Sub') })],
+		['a control removed', change('EntryForm', { implicitMembers: [] })],
+		['a default instance', change('Counter', { predeclaredId: true })],
+	])('builds them again after %s', (_, edit) => {
+		expect(kept(edit)).toEqual([]);
 	});
 });
