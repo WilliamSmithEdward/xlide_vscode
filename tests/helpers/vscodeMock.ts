@@ -45,6 +45,35 @@ export class EventEmitter<T> {
 
 export class CancellationError extends Error {}
 
+export class CancellationTokenSource {
+	private cancelled = false;
+	private readonly listeners = new Set<() => void>();
+	readonly token = {
+		get isCancellationRequested(): boolean { return this._get(); },
+		_get: () => this.cancelled,
+		onCancellationRequested: (listener: () => void): Disposable => {
+			if (this.cancelled) {
+				listener();
+				return new Disposable();
+			}
+			this.listeners.add(listener);
+			return new Disposable(() => this.listeners.delete(listener));
+		},
+	};
+	cancel(): void {
+		if (this.cancelled) {
+			return;
+		}
+		this.cancelled = true;
+		for (const listener of [...this.listeners]) {
+			listener();
+		}
+	}
+	dispose(): void {
+		this.listeners.clear();
+	}
+}
+
 export class Position {
 	constructor(
 		public line: number,
@@ -178,6 +207,7 @@ export function vscodeMock(overrides: Record<string, unknown> = {}): Record<stri
 	};
 	const merged: Record<string, unknown> = {
 		CancellationError,
+		CancellationTokenSource,
 		Disposable,
 		EventEmitter,
 		LanguageModelTextPart,

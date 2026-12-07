@@ -2,6 +2,21 @@
 
 All notable changes to **XLIDE: VBA for VS Code** are documented here.
 
+## [11.2.20] - 2026-12-07
+
+XLIDE's bundled agent tools now work when GitHub Copilot runs through the
+Copilot SDK / Agent Host.
+
+- Expose XLIDE's bundled `xlide_*` tools through a built-in loopback
+  Streamable HTTP MCP server registered via VS Code's
+  `mcpServerDefinitionProviders` API (`xlide.agentTools`), authenticated
+  with a per-window bearer token and Host check. Agents running outside the
+  extension host in the Copilot SDK host can now invoke the same in-window
+  tools — with write diffs, Keep / Revert, Office host coordination, and
+  outside-workspace read confirmation — without installing anything extra.
+- Keep `languageModelTools` registered alongside the MCP server provider so
+  older VS Code releases (`1.95.0`–`1.100.x`) continue to work unchanged.
+
 ## [11.2.19] - 2026-12-06
 
 An edit that adds a call to another module's procedure no longer makes the

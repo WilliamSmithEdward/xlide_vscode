@@ -49,6 +49,8 @@ import { formatChangeSummary, withWriteAudit } from './xlideWriteAudit';
 import { runWriteWithHostCoordination } from './officeWriteCoordinator';
 import { registerXlideCommand } from './xlideCommandRegistration';
 import { gitChangesReport, gitModuleCompareDeps, type GitModuleCompareDeps } from './gitModuleCompare';
+import { registerAgentMcpProvider } from './agentMcpProvider';
+import type { AgentMcpToolManifestEntry } from './agentMcpServer';
 
 // --------------------------------------------------------------------------
 // Input types matching the inputSchema in package.json
@@ -209,13 +211,22 @@ function vbaTestSelectionFromInput(input: RunVbaTestsInput): VbaTestSelectionOpt
 }
 
 export function registerAgentTools(
-    _context: vscode.ExtensionContext,
+    context: vscode.ExtensionContext,
     bridge: ProjectEngine,
     explorer: ProjectExplorer,
     fsProvider: XlideFileSystemProvider,
     vbaIndex: VbaSymbolIndex,
     gitDeps: GitModuleCompareDeps = gitModuleCompareDeps(bridge),
+    log?: (line: string) => void,
 ): vscode.Disposable[] {
+    const registeredTools = new Map<string, vscode.LanguageModelTool<Record<string, unknown>>>();
+    const registerTool = <T>(
+        name: string,
+        tool: vscode.LanguageModelTool<T>,
+    ): vscode.Disposable => {
+        registeredTools.set(name, tool as unknown as vscode.LanguageModelTool<Record<string, unknown>>);
+        return vscode.lm.registerTool(name, tool);
+    };
     const ops: ProjectModuleOperationDeps = { bridge, explorer, fsProvider, vbaIndex };
     // Revert runs through the same audited write path as the tools, so the
     // audit log shows the user's revert next to the agent write it undoes.
@@ -375,7 +386,7 @@ export function registerAgentTools(
         return { plan, selectedIds: items.map((item) => item.id) };
     }
 
-    return [
+    const disposables: vscode.Disposable[] = [
         registerAgentDiffProvider(),
         // The tree marks follow pending reviews: redraw the module that gained
         // or lost one, and the folders it sits under.
@@ -431,7 +442,7 @@ export function registerAgentTools(
         // ----------------------------------------------------------------
         // xlide_listProjects
         // ----------------------------------------------------------------
-        vscode.lm.registerTool<Record<string, never>>('xlide_listProjects', {
+        registerTool<Record<string, never>>('xlide_listProjects', {
             async invoke(_options, _token) {
                 const uris = await findMacroContainerFiles();
                 const files = uris.map((u) => u.fsPath);
@@ -442,7 +453,7 @@ export function registerAgentTools(
         // ----------------------------------------------------------------
         // xlide_listModules
         // ----------------------------------------------------------------
-        vscode.lm.registerTool<ListModulesInput>('xlide_listModules', {
+        registerTool<ListModulesInput>('xlide_listModules', {
             prepareInvocation: (options) => confirmReadOutsideWorkspace(options.input.filePath),
             async invoke(options, token) {
                 const modules = await bridge.call<Array<{ name: string; type: string }>>(
@@ -458,7 +469,7 @@ export function registerAgentTools(
         // ----------------------------------------------------------------
         // xlide_listSubs
         // ----------------------------------------------------------------
-        vscode.lm.registerTool<ListSubsInput>('xlide_listSubs', {
+        registerTool<ListSubsInput>('xlide_listSubs', {
             prepareInvocation: (options) => confirmReadOutsideWorkspace(options.input.filePath),
             async invoke(options, token) {
                 const subs = await bridge.call<Array<{ name: string; kind: string; line: number }>>(
@@ -473,7 +484,7 @@ export function registerAgentTools(
         // ----------------------------------------------------------------
         // xlide_searchModules
         // ----------------------------------------------------------------
-        vscode.lm.registerTool<SearchModulesInput>('xlide_searchModules', {
+        registerTool<SearchModulesInput>('xlide_searchModules', {
             prepareInvocation: (options) => confirmReadOutsideWorkspace(options.input.filePath),
             async invoke(options, token) {
                 const { filePath, query, isRegex, matchCase, maxResults } = options.input;
@@ -519,7 +530,7 @@ export function registerAgentTools(
         // ----------------------------------------------------------------
         // xlide_readModule
         // ----------------------------------------------------------------
-        vscode.lm.registerTool<ReadModuleInput>('xlide_readModule', {
+        registerTool<ReadModuleInput>('xlide_readModule', {
             prepareInvocation: (options) => confirmReadOutsideWorkspace(options.input.filePath),
             async invoke(options, token) {
                 const { filePath, moduleName, startLine, endLine, ranges, procedures } = options.input;
@@ -565,7 +576,7 @@ export function registerAgentTools(
         // ----------------------------------------------------------------
         // xlide_writeModule  (requires user confirmation)
         // ----------------------------------------------------------------
-        vscode.lm.registerTool<WriteModuleInput>('xlide_writeModule', {
+        registerTool<WriteModuleInput>('xlide_writeModule', {
             async invoke(options, _token) {
                 const { filePath, moduleName, source, expectedContentToken } = options.input;
                 // What a create makes. The description offered kind='class'
@@ -647,7 +658,7 @@ export function registerAgentTools(
         // procedures, named as the read showed them. The edits only mean
         // anything against that read, so the token is required here where
         // the whole-module write leaves it optional.
-        vscode.lm.registerTool<EditModuleInput>('xlide_editModule', {
+        registerTool<EditModuleInput>('xlide_editModule', {
             async invoke(options, _token) {
                 const { filePath, moduleName, expectedContentToken, edits } = options.input;
                 if (!expectedContentToken) {
@@ -722,7 +733,7 @@ export function registerAgentTools(
         // ----------------------------------------------------------------
         // xlide_renameModule  (requires user confirmation)
         // ----------------------------------------------------------------
-        vscode.lm.registerTool<RenameModuleInput>('xlide_renameModule', {
+        registerTool<RenameModuleInput>('xlide_renameModule', {
             async invoke(options, _token) {
                 const { filePath, moduleName, newName } = options.input;
                 let renamedTo = newName;
@@ -764,7 +775,7 @@ export function registerAgentTools(
         // ----------------------------------------------------------------
         // xlide_deleteModule  (requires user confirmation)
         // ----------------------------------------------------------------
-        vscode.lm.registerTool<DeleteModuleInput>('xlide_deleteModule', {
+        registerTool<DeleteModuleInput>('xlide_deleteModule', {
             async invoke(options, _token) {
                 const { filePath, moduleName } = options.input;
                 const { summary } = await withWriteAudit({
@@ -803,7 +814,7 @@ export function registerAgentTools(
         // ----------------------------------------------------------------
         // xlide_listSheets
         // ----------------------------------------------------------------
-        vscode.lm.registerTool<ListSheetsInput>('xlide_listSheets', {
+        registerTool<ListSheetsInput>('xlide_listSheets', {
             prepareInvocation: (options) => confirmReadOutsideWorkspace(options.input.filePath),
             async invoke(options, token) {
                 const result = await bridge.call<{ sheets: Array<{ name: string; dimensions: string }> }>(
@@ -818,7 +829,7 @@ export function registerAgentTools(
         // ----------------------------------------------------------------
         // xlide_getProjectInfo
         // ----------------------------------------------------------------
-        vscode.lm.registerTool<GetProjectInfoInput>('xlide_getProjectInfo', {
+        registerTool<GetProjectInfoInput>('xlide_getProjectInfo', {
             prepareInvocation: (options) => confirmReadOutsideWorkspace(options.input.filePath),
             async invoke(options, token) {
                 const result = await bridge.call<{
@@ -836,7 +847,7 @@ export function registerAgentTools(
         // ----------------------------------------------------------------
         // xlide_validateProject
         // ----------------------------------------------------------------
-        vscode.lm.registerTool<ValidateProjectInput>('xlide_validateProject', {
+        registerTool<ValidateProjectInput>('xlide_validateProject', {
             prepareInvocation: (options) => confirmReadOutsideWorkspace(options.input.filePath),
             async invoke(options, token) {
                 const result = await bridge.call<{ issues: string[] }>(
@@ -851,7 +862,7 @@ export function registerAgentTools(
         // ----------------------------------------------------------------
         // xlide_analyzeProject
         // ----------------------------------------------------------------
-        vscode.lm.registerTool<AnalyzeProjectInput>('xlide_analyzeProject', {
+        registerTool<AnalyzeProjectInput>('xlide_analyzeProject', {
             prepareInvocation: (options) => confirmReadOutsideWorkspace(options.input.filePath),
             async invoke(options, token) {
                 const { filePath, moduleName } = options.input;
@@ -879,7 +890,7 @@ export function registerAgentTools(
         // ----------------------------------------------------------------
         // xlide_runVbaTests
         // ----------------------------------------------------------------
-        vscode.lm.registerTool<RunVbaTestsInput>('xlide_runVbaTests', {
+        registerTool<RunVbaTestsInput>('xlide_runVbaTests', {
             async invoke(options, _token) {
                 const { filePath, failFast, includeHostEvents } = options.input;
                 const selection = vbaTestSelectionFromInput(options.input);
@@ -948,7 +959,7 @@ export function registerAgentTools(
         // ----------------------------------------------------------------
         // xlide_createProject
         // ----------------------------------------------------------------
-        vscode.lm.registerTool<CreateProjectInput>('xlide_createProject', {
+        registerTool<CreateProjectInput>('xlide_createProject', {
             async invoke(options, _token) {
                 const { filePath } = options.input;
                 const { result } = await withWriteAudit({
@@ -1002,7 +1013,7 @@ export function registerAgentTools(
         // ----------------------------------------------------------------
         // xlide_readCells
         // ----------------------------------------------------------------
-        vscode.lm.registerTool<ReadCellsInput>('xlide_readCells', {
+        registerTool<ReadCellsInput>('xlide_readCells', {
             prepareInvocation: (options) => confirmReadOutsideWorkspace(options.input.filePath),
             async invoke(options, token) {
                 const { filePath, sheet, range } = options.input;
@@ -1018,7 +1029,7 @@ export function registerAgentTools(
         // ----------------------------------------------------------------
         // xlide_readFormulas
         // ----------------------------------------------------------------
-        vscode.lm.registerTool<ReadFormulasInput>('xlide_readFormulas', {
+        registerTool<ReadFormulasInput>('xlide_readFormulas', {
             prepareInvocation: (options) => confirmReadOutsideWorkspace(options.input.filePath),
             async invoke(options, token) {
                 const { filePath, sheet, range } = options.input;
@@ -1034,7 +1045,7 @@ export function registerAgentTools(
         // ----------------------------------------------------------------
         // xlide_writeCells  (requires user confirmation)
         // ----------------------------------------------------------------
-        vscode.lm.registerTool<WriteCellsInput>('xlide_writeCells', {
+        registerTool<WriteCellsInput>('xlide_writeCells', {
             async invoke(options, _token) {
                 const { filePath, sheet, startCell, data } = options.input;
                 const { summary } = await withWriteAudit({
@@ -1078,7 +1089,7 @@ export function registerAgentTools(
         // ----------------------------------------------------------------
         // xlide_listReferences
         // ----------------------------------------------------------------
-        vscode.lm.registerTool<ListReferencesInput>('xlide_listReferences', {
+        registerTool<ListReferencesInput>('xlide_listReferences', {
             prepareInvocation: (options) => confirmReadOutsideWorkspace(options.input.filePath),
             async invoke(options, token) {
                 const result = await bridge.call<{ references: unknown[] }>(
@@ -1093,7 +1104,7 @@ export function registerAgentTools(
         // ----------------------------------------------------------------
         // xlide_addReference  (requires user confirmation)
         // ----------------------------------------------------------------
-        vscode.lm.registerTool<AddReferenceInput>('xlide_addReference', {
+        registerTool<AddReferenceInput>('xlide_addReference', {
             async invoke(options, _token) {
                 const { filePath, library } = options.input;
                 const { result, summary } = await withWriteAudit({
@@ -1138,7 +1149,7 @@ export function registerAgentTools(
         // ----------------------------------------------------------------
         // xlide_removeReference  (requires user confirmation)
         // ----------------------------------------------------------------
-        vscode.lm.registerTool<RemoveReferenceInput>('xlide_removeReference', {
+        registerTool<RemoveReferenceInput>('xlide_removeReference', {
             async invoke(options, _token) {
                 const { filePath, library } = options.input;
                 const { result, summary } = await withWriteAudit({
@@ -1182,7 +1193,7 @@ export function registerAgentTools(
         // ----------------------------------------------------------------
         // xlide_listShapes
         // ----------------------------------------------------------------
-        vscode.lm.registerTool<ListShapesInput>('xlide_listShapes', {
+        registerTool<ListShapesInput>('xlide_listShapes', {
             prepareInvocation: (options) => confirmReadOutsideWorkspace(options.input.filePath),
             async invoke(options, token) {
                 const { filePath } = options.input;
@@ -1199,7 +1210,7 @@ export function registerAgentTools(
         // ----------------------------------------------------------------
         // xlide_editShape  (requires user confirmation)
         // ----------------------------------------------------------------
-        vscode.lm.registerTool<EditShapeInput>('xlide_editShape', {
+        registerTool<EditShapeInput>('xlide_editShape', {
             async invoke(options, _token) {
                 const { filePath, surface: named, sheet, ...edit } = options.input;
                 // Word's body is the surface a caller who names none means.
@@ -1262,7 +1273,7 @@ export function registerAgentTools(
         // ----------------------------------------------------------------
         // xlide_exportModules  (requires user confirmation)
         // ----------------------------------------------------------------
-        vscode.lm.registerTool<ExportModulesInput>('xlide_exportModules', {
+        registerTool<ExportModulesInput>('xlide_exportModules', {
             async invoke(options, _token) {
                 const { filePath, exportFolder, exportMode } = options.input;
                 const { result, summary } = await withWriteAudit({
@@ -1307,7 +1318,7 @@ export function registerAgentTools(
         // The Import Modules from Folder command, without its preview: the
         // confirmation says what the folder would change, and the apply is
         // the command's own (issue #92).
-        vscode.lm.registerTool<ImportModulesInput>('xlide_importModules', {
+        registerTool<ImportModulesInput>('xlide_importModules', {
             async invoke(options, _token) {
                 const { filePath } = options.input;
                 const planned = await planImport(options.input);
@@ -1378,7 +1389,7 @@ export function registerAgentTools(
         // ----------------------------------------------------------------
         // xlide_configureExportMode  (requires user confirmation)
         // ----------------------------------------------------------------
-        vscode.lm.registerTool<ConfigureExportModeInput>('xlide_configureExportMode', {
+        registerTool<ConfigureExportModeInput>('xlide_configureExportMode', {
             async invoke(options, _token) {
                 const { filePath, exportMode } = options.input;
                 const updated = await setProjectModuleSyncExportMode(filePath, exportMode);
@@ -1407,7 +1418,7 @@ export function registerAgentTools(
         // so an agent can review a change or write a commit message from it.
         // Refusals (no repository, untracked) come back as a report, so the
         // agent can read the reason instead of catching an error.
-        vscode.lm.registerTool<GitChangesInput>('xlide_gitChanges', {
+        registerTool<GitChangesInput>('xlide_gitChanges', {
             prepareInvocation: (options) => confirmReadOutsideWorkspace(options.input.filePath),
             async invoke(options, _token) {
                 const { filePath, revision, moduleName } = options.input;
@@ -1416,4 +1427,19 @@ export function registerAgentTools(
             },
         }),
     ];
+    const pkg = context?.extension?.packageJSON as {
+        version?: unknown;
+        contributes?: { languageModelTools?: AgentMcpToolManifestEntry[] };
+    } | undefined;
+    const manifestTools = Array.isArray(pkg?.contributes?.languageModelTools)
+        ? pkg.contributes.languageModelTools
+        : [];
+    const version = typeof pkg?.version === 'string' ? pkg.version : '0.0.0';
+    disposables.push(registerAgentMcpProvider({
+        tools: registeredTools,
+        manifestTools,
+        version,
+        log,
+    }));
+    return disposables;
 }

@@ -68,13 +68,14 @@ export interface PlatformFeatures {
 	/** The UserForm preview and the VB6 form designer. */
 	registerDesigners(context: vscode.ExtensionContext, bridge: ProjectEngine): void;
 
-	/** The language model tools agents call. */
+	/** The language model tools and bundled MCP server agents call. */
 	registerAgentTools(
 		context: vscode.ExtensionContext,
 		bridge: ProjectEngine,
 		explorer: ProjectExplorer,
 		fsProvider: XlideFileSystemProvider,
 		vbaIndex: VbaSymbolIndex,
+		log?: (line: string) => void,
 	): vscode.Disposable[];
 
 	/**

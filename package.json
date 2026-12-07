@@ -2,7 +2,7 @@
   "name": "xlide",
   "displayName": "XLIDE: VBA for VS Code",
   "description": "Office VBA and Visual Basic 6 in VS Code - Excel, Word, PowerPoint, Access and .vbp projects; project tree, module editing, UserForm and VB6 form designers, static analysis, unit tests, AI agent tools",
-  "version": "11.2.19",
+  "version": "11.2.20",
   "publisher": "WilliamSmithE",
   "license": "MIT",
   "icon": "assets/images/extension_logo.png",
@@ -2369,6 +2369,12 @@
             "filePath"
           ]
         }
+      }
+    ],
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "xlide.agentTools",
+        "label": "XLIDE VBA Tools"
       }
     ]
   },
