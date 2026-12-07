@@ -494,3 +494,83 @@ describe('a seed keeps the options of the modules analyzed last (issue #1744)', 
 		expect(again.diagnostics.some((d) => d.message.includes('undeclaredMore'))).toBe(true);
 	});
 });
+
+describe('a re-seed answers as a fresh seed does (issue #1761)', () => {
+	// Each case changes one module and leaves Caller's text alone, so the
+	// worker is free to reuse what it kept for Caller. Whatever it reuses,
+	// the answer has to be the one a project seeded under a new key gives.
+	const COUNTER_GET = 'Public Property Get Size() As Long\n    Size = mSize\nEnd Property\n';
+	const counter = (setter: string): string => `Option Explicit\nPrivate mSize As Long\n${COUNTER_GET}${setter}`;
+	const LET = 'Public Property Let Size(ByVal value As Long)\n    mSize = value\nEnd Property\n';
+	const SET = 'Public Property Set Size(ByVal value As Object)\nEnd Property\n';
+	const USES_COUNTER = 'Option Explicit\nPublic Sub Run()\n    Dim c As New Counter\n    c.Size = 5\nEnd Sub\n';
+	const cases: { name: string; caller: string; before: Record<string, string>; after: Record<string, string> }[] = [
+		{ name: 'a Property Let removed', caller: USES_COUNTER, before: { Counter: counter(LET) }, after: { Counter: counter('') } },
+		{ name: 'a Property Let added', caller: USES_COUNTER, before: { Counter: counter('') }, after: { Counter: counter(LET) } },
+		{ name: 'a Property Let turned into a Set', caller: USES_COUNTER, before: { Counter: counter(LET) }, after: { Counter: counter(SET) } },
+		{
+			name: "a Let's value type changed",
+			caller: 'Option Explicit\nPublic Sub Run()\n    Dim c As New Counter\n    c.Size = "x"\nEnd Sub\n',
+			before: { Counter: counter(LET) },
+			after: { Counter: counter(LET.replace('ByVal value As Long', 'ByVal value As Collection')) },
+		},
+		{
+			name: "another module writing one of Caller's public variables",
+			caller: 'Option Explicit\nPublic gList As Collection\nPublic Sub Run()\n    Debug.Print gList.Count\nEnd Sub\n',
+			before: { Other: 'Option Explicit\nPublic Sub Touch()\n    Debug.Print gList Is Nothing\nEnd Sub\n' },
+			after: { Other: 'Option Explicit\nPublic Sub Touch()\n    Set gList = New Collection\nEnd Sub\n' },
+		},
+		{
+			name: "a public constant's value changed",
+			caller: 'Option Explicit\nPublic Sub Run()\n    Dim a(1 To LIMIT) As Long\n    Debug.Print a(1)\nEnd Sub\n',
+			before: { Other: 'Option Explicit\nPublic Const LIMIT As Long = 3\n' },
+			after: { Other: 'Option Explicit\nPublic Const LIMIT As Long = 0\n' },
+		},
+	];
+	const kinds: Record<string, 'class' | 'standard'> = { Counter: 'class', Other: 'standard' };
+	const seed = (state: AnalysisWorkerState, projectKey: string, generation: number, caller: string, others: Record<string, string>) => state.handle({
+		kind: 'seed', projectKey, generation,
+		modules: [
+			{ moduleName: 'Caller', source: caller, type: 'standard' },
+			...Object.entries(others).map(([moduleName, source]) => ({ moduleName, source, type: kinds[moduleName] })),
+		],
+	});
+	const analyze = (state: AnalysisWorkerState, projectKey: string, generation: number, caller: string) => {
+		const response = state.handle({
+			kind: 'analyze', requestId: generation, docKey: `doc:${projectKey}`, projectKey, generation,
+			source: caller, moduleName: 'Caller', moduleType: 'standard', moduleKind: 'standard',
+		});
+		if (response?.kind !== 'result') { throw new Error(`Caller: ${response?.kind}`); }
+		return response.diagnostics;
+	};
+
+	it.each(cases)('$name', ({ caller, before, after }) => {
+		const fresh = new AnalysisWorkerState();
+		seed(fresh, 'other', 1, caller, before);
+		const was = analyze(fresh, 'other', 1, caller);
+		seed(fresh, 'new', 1, caller, after);
+		const expected = analyze(fresh, 'new', 1, caller);
+		// The change has to matter, or the case proves nothing.
+		expect(expected).not.toEqual(was);
+
+		const state = new AnalysisWorkerState();
+		seed(state, 'wb', 1, caller, before);
+		expect(analyze(state, 'wb', 1, caller)).toEqual(was);
+		seed(state, 'wb', 2, caller, after);
+		expect(analyze(state, 'wb', 2, caller)).toEqual(expected);
+	});
+
+	it("keeps Caller's analysis when Counter's declarations only move, or their comments change", () => {
+		const state = new AnalysisWorkerState();
+		seed(state, 'wb', 1, USES_COUNTER, { Counter: counter(LET) });
+		analyze(state, 'wb', 1, USES_COUNTER);
+		const moved = `'''<summary>The size.</summary>\n\n\n${counter(LET)}`;
+		seed(state, 'wb', 2, USES_COUNTER, { Counter: moved });
+		const edited = USES_COUNTER.replace('c.Size = 5', 'c.Size = 6');
+		const response = state.handle({
+			kind: 'analyze', requestId: 3, docKey: 'doc:wb', projectKey: 'wb', generation: 2,
+			source: edited, moduleName: 'Caller', moduleType: 'standard', moduleKind: 'standard',
+		});
+		expect(response?.kind === 'result' && response.incrementalMode).toBe('incremental');
+	});
+});
