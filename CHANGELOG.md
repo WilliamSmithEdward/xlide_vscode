@@ -2,6 +2,18 @@
 
 All notable changes to **XLIDE: VBA for VS Code** are documented here.
 
+## [11.2.19] - 2026-12-06
+
+An edit that adds a call to another module's procedure no longer makes the
+analysis worker check every module again.
+
+- After an edit in a procedure body that mentions a name the module did
+  not mention before, such as a call to another module's function, the
+  other modules keep their last answers, as they do after any other body
+  edit. On a 120-module project the pass after such an edit took 0.2 s,
+  where it took 8.6 s. The worker counted which modules mention each name,
+  and no rule has read that count (#1771, issue #1770).
+
 ## [11.2.18] - 2026-12-06
 
 Access forms and reports are read and written as Access writes them, a
