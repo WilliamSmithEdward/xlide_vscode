@@ -44,6 +44,8 @@ interface ProjectState {
 	 * re-analysis of every module in the project.
 	 */
 	surfaceDigestByModule: Map<string, string>;
+	/** What the surface digests of this seed have hashed so far. */
+	itemHashes: ItemHashes;
 	/** Host-supplied designer members, per seeded module name (lowercased). */
 	implicitMembersByModule: Map<string, WorkerImplicitMember[]>;
 	/**
@@ -116,6 +118,7 @@ export class AnalysisWorkerState {
 					procedures: projectProcedureSignatures(project),
 					optionsByModule: new Map(),
 					surfaceDigestByModule: new Map(),
+					itemHashes: new WeakMap(),
 					proceduresDigest: '',
 					constantsKey: JSON.stringify(conditionalCompilation),
 					implicitMembersByModule: new Map(
@@ -185,7 +188,7 @@ export class AnalysisWorkerState {
 					state.procedures,
 				);
 				if (state.proceduresDigest === '') {
-					state.proceduresDigest = exportedProcedureDigest(options.projectProcedures);
+					state.proceduresDigest = exportedProcedureDigest(options.projectProcedures, state.itemHashes);
 				}
 				// The per-module half covers only what visibility filtering makes
 				// specific to this module; the shared half rides along (issue #42).
@@ -194,7 +197,7 @@ export class AnalysisWorkerState {
 				if (!state.surfaceDigestByModule.has(moduleKey)) {
 					state.surfaceDigestByModule.set(
 						moduleKey,
-						`${state.proceduresDigest}/${moduleSurfaceDigest(options)}`,
+						`${state.proceduresDigest}/${moduleSurfaceDigest(options, state.itemHashes)}`,
 					);
 				}
 			}
@@ -326,21 +329,38 @@ class SurfaceFold {
     private _mixed = 0;
 
     add(text: string): void {
-        let hash = 0x811c9dc5;
-        for (let i = 0; i < text.length; i += 1) {
-            hash ^= text.charCodeAt(i);
-            hash = Math.imul(hash, 0x01000193);
-        }
-        const value = hash >>> 0;
+        this.addHashed(textHash(text), text.length);
+    }
+
+    addHashed(value: number, length: number): void {
         this._items += 1;
         this._sum = (this._sum + value) >>> 0;
-        this._mixed = (this._mixed ^ Math.imul(value ^ text.length, 0x9e3779b1)) >>> 0;
+        this._mixed = (this._mixed ^ Math.imul(value ^ length, 0x9e3779b1)) >>> 0;
     }
 
     toString(): string {
         return `${this._items}:${this._sum.toString(36)}:${this._mixed.toString(36)}`;
     }
 }
+
+/** FNV-1a over a text's UTF-16 code units. */
+function textHash(text: string): number {
+    let hash = 0x811c9dc5;
+    for (let i = 0; i < text.length; i += 1) {
+        hash ^= text.charCodeAt(i);
+        hash = Math.imul(hash, 0x01000193);
+    }
+    return hash >>> 0;
+}
+
+/**
+ * Each folded object's hash and text length, for one seed, and a
+ * collection's whole fold. The options of every module share the index's
+ * symbols and member surfaces, so each is written out once per seed rather
+ * than once per module that sees it.
+ */
+type ItemHashes = WeakMap<object, ItemHash>;
+type ItemHash = readonly [hash: number, length: number, collectionFold?: string];
 
 /**
  * The project's exported procedure signatures - what a call site in ANY module
@@ -349,67 +369,155 @@ class SurfaceFold {
  */
 function exportedProcedureDigest(
     projectProcedures: VbaProjectAnalysisOptions['projectProcedures'],
+    hashes: ItemHashes,
 ): string {
     const fold = new SurfaceFold();
     for (const [key, signatures] of projectProcedures ?? []) {
         for (const signature of signatures) {
-            fold.add(`${key}:${signature.moduleName ?? ''}.${signature.name}:${signature.kind}:${signature.returnType ?? ''}:${
-                signature.params
-                    .map((param) => `${param.name}|${param.type ?? ''}|${param.optional ? '1' : '0'}|${param.paramArray ? '1' : '0'}`)
-                    .join(',')
-            }`);
+            const [hash, length] = optionHash(signature, hashes);
+            fold.addHashed(mixHashes(textHash(key), hash), length);
         }
     }
     return fold.toString();
 }
 
 /**
+ * Options the digest leaves to another part of the fingerprint: the shared
+ * procedure half, the designer's controls and the `#If` constants.
+ */
+const DIGESTED_ELSEWHERE: ReadonlySet<string> = new Set(['projectProcedures', 'implicitMembers', 'conditionalCompilation']);
+
+/**
  * The half of the cross-module surface that visibility filtering makes specific
- * to one module: the names it can see, the types visible to it, and the
- * source-backed member surfaces it resolves against.
+ * to one module: everything else the project index hands its analysis.
+ *
+ * Every option and every field is folded, because a fact left out lets a
+ * re-seed that changed it reuse the analysis made before. A hand-picked list
+ * left out a member's setters, so a removed Property Let went unnoticed
+ * (issue #1761). Only where a declaration sits is left out: no finding in
+ * this module depends on it, and folding it would discard every module's
+ * state on an edit that moves lines elsewhere (issue #42).
  *
  * Order-independent by construction, because the project index builds these by
  * walking modules and a re-seed must not invalidate on iteration order alone.
  */
-function moduleSurfaceDigest(options: VbaProjectAnalysisOptions): string {
+function moduleSurfaceDigest(options: VbaProjectAnalysisOptions, hashes: ItemHashes): string {
     const fold = new SurfaceFold();
-    for (const set of [
-        options.knownProcedures,
-        options.knownIdentifiers,
-        options.knownNonTypeNames,
-        options.hiddenTypeNames,
-        // A string in another module can name one of this module's private
-        // procedures, so a new mention there has to clear the finding here.
-        options.projectStringLiteralWords,
-    ]) {
-        for (const name of set ?? []) {
-            fold.add(name);
-        }
-    }
-    for (const type of options.projectTypes ?? []) {
-        fold.add(`${type.name}:${type.kind}:${type.moduleName ?? ''}`);
-    }
-    for (const surface of options.projectClassMembers ?? []) {
-        // The default-instance bit changes which bare qualifiers are legal, so a
-        // re-seed that answers it differently must not reuse the old analysis. All
-        // THREE states are distinct: unknown is not the same claim as false (#47).
-        fold.add(`${surface.name}:${surface.kind}:${surface.exhaustive === true ? '1' : '0'}`
-            + `:${surface.predeclaredId === undefined ? '?' : surface.predeclaredId ? '1' : '0'}`
-            // Which object a document module is decides what a variable of its
-            // type takes: a renamed workbook module holds a Workbook.
-            + `:${surface.documentType ?? ''}`);
-        for (const member of surface.members) {
-            fold.add(`${surface.name}.${member.name}:${member.kind}:${member.returns ?? ''}`);
-        }
-    }
-    // Another module adding or naming a sheet decides whether this one's
-    // `ThisWorkbook.Sheets("x")` is reported (issue #229).
-    const sheets = options.projectSheetChanges;
-    if (sheets) {
-        fold.add(`sheets:${sheets.addsSheets ? '1' : '0'}${sheets.assignsComputedName ? '1' : '0'}`);
-        for (const name of sheets.namesAssigned) {
-            fold.add(`sheet:${name}`);
+    for (const [option, value] of Object.entries(options)) {
+        if (value === undefined || DIGESTED_ELSEWHERE.has(option)) { continue; }
+        // A collection goes in as its whole fold, which keeps the 64 bits
+        // that tell one set of names from another.
+        const [hash, length, collectionFold] = optionHash(value, hashes);
+        if (collectionFold === undefined) {
+            fold.addHashed(mixHashes(textHash(option), hash), length);
+        } else {
+            fold.add(`${option}=${collectionFold}`);
         }
     }
     return fold.toString();
 }
+
+function mixHashes(first: number, second: number): number {
+    return Math.imul(first ^ Math.imul(second, 0x9e3779b1), 0x01000193) >>> 0;
+}
+
+/**
+ * The hash of one option's value. A collection is folded without regard to
+ * order, and one the index shares between modules, like the project's
+ * runnable procedures, is folded once per seed.
+ */
+function optionHash(value: unknown, hashes: ItemHashes): ItemHash {
+    if (value === null || typeof value !== 'object') {
+        return new ValueHasher(hashes).value(value).result();
+    }
+    const known = hashes.get(value);
+    if (known) { return known; }
+    let result: ItemHash;
+    if (value instanceof Map || value instanceof Set || Array.isArray(value)) {
+        const fold = new SurfaceFold();
+        if (value instanceof Map) {
+            for (const [key, item] of value) {
+                const [keyHash] = optionHash(key, hashes);
+                const [hash, length] = optionHash(item, hashes);
+                fold.addHashed(mixHashes(keyHash, hash), length);
+            }
+        } else {
+            for (const item of value) {
+                const [hash, length] = optionHash(item, hashes);
+                fold.addHashed(hash, length);
+            }
+        }
+        const folded = `${value instanceof Map ? 'M' : 'S'}${fold.toString()}`;
+        result = [...new ValueHasher(hashes).text(folded).result(), folded];
+    } else {
+        result = new ValueHasher(hashes).value(value).result();
+    }
+    hashes.set(value, result);
+    return result;
+}
+
+/** Where a declaration sits, which {@link ValueHasher} leaves out. */
+function isLocationKey(key: string): boolean {
+    return key.endsWith('Span') || key === 'definitions' || key === 'doc';
+}
+
+/**
+ * FNV-1a over a value as if written out, without building the text, and
+ * without its {@link isLocationKey} keys. A string goes in with its length,
+ * so no two values run together. A set or map nested in an object is folded
+ * without regard to order. An object's keys keep their order: the index
+ * builds the same content with the same keys in the same order.
+ */
+class ValueHasher {
+    private _hash = 0x811c9dc5;
+    private _length = 0;
+
+    constructor(private readonly _hashes: ItemHashes) {}
+
+    text(text: string): this {
+        let hash = this._hash;
+        for (let i = 0; i < text.length; i += 1) {
+            hash ^= text.charCodeAt(i);
+            hash = Math.imul(hash, 0x01000193);
+        }
+        this._hash = hash;
+        this._length += text.length;
+        return this;
+    }
+
+    value(value: unknown): this {
+        if (typeof value === 'string') {
+            return this.text(`s${value.length}:`).text(value);
+        }
+        if (value === null || typeof value !== 'object') {
+            return this.text(`${typeof value}:${String(value)};`);
+        }
+        if (Array.isArray(value)) {
+            this.text('[');
+            for (const item of value) {
+                this.value(item);
+            }
+            return this.text(']');
+        }
+        if (value instanceof Set || value instanceof Map) {
+            const [hash, length] = optionHash(value, this._hashes);
+            return this.text(`c${hash}:${length};`);
+        }
+        if (value instanceof Error) {
+            return this.text('E').value(value.message);
+        }
+        this.text('{');
+        for (const key in value) {
+            const item = (value as Record<string, unknown>)[key];
+            if (item !== undefined && !isLocationKey(key)) {
+                this.text(key).text('=').value(item);
+            }
+        }
+        return this.text('}');
+    }
+
+    result(): readonly [hash: number, length: number] {
+        return [this._hash >>> 0, this._length];
+    }
+}
+
