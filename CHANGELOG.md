@@ -2,6 +2,46 @@
 
 All notable changes to **XLIDE: VBA for VS Code** are documented here.
 
+## [11.2.18] - 2026-12-06
+
+Access forms and reports are read and written as Access writes them, a
+hunt over the Access surfaces removed findings the VBE does not make, and
+the analysis worker does far less work after an edit.
+
+- A form control whose name differs only in case from its TypeInfo entry
+  is the control. It was typed as a field of the record source, so every
+  member access on it was refused, and passing it to a TextBox parameter
+  was a type mismatch (#1760, issue #1759).
+- A bound form's TypeInfo is written as Access writes it after a control
+  is added, renamed or removed. The record source's fields were dropped,
+  and then `Me.Amount` was refused. A field keeps the name Access stored,
+  `Unit Price` with its space (#1762, #1764).
+- A report's drawing methods compile as the VBE compiles them:
+  `Me.Line (0, 0)-(100, 100), vbRed, BF`, `Me.Circle Step(1, 1), 5`,
+  `Me.PSet (1, 1)`, `Me.Scale (0, 0)-(10, 10)` and `Me.Print "x";`, in
+  every host through a late-bound Object too. The forms the VBE refuses
+  are reported as its Syntax error, among them `Me.Circle (1, 1)` with no
+  radius (#1762, #1764).
+- A property that takes an argument is called with it:
+  `ListBox.Selected(0)`, `Module.ProcStartLine(name, kind)` and 413 more
+  from the Excel, Word, PowerPoint, Access, Office and DAO libraries. A
+  bare `l.Selected` is Argument not optional (#1762).
+- `Me("txtName").Value` in an Access form indexes its controls, and is no
+  longer Method or data member not found (#1762).
+- A new Access database references no Office library, so `msoTrue` and
+  `Dim fd As FileDialog` are refused there, as Access refuses them, while
+  `Application.FileDialog(3).Title` compiles (#1762).
+- A module's findings follow an edit in another module that removes a
+  Property Let, turns it into a Set or changes what it takes, writes one of
+  its public variables, or changes anything else another module sees. The
+  analysis worker kept the last answer until the module's own text changed
+  (#1765, issue #1761).
+- After an edit the analysis worker parses only the modules that changed,
+  and when the edit changes nothing another module sees, such as a line
+  in a procedure body, the other modules keep their last answers. On a
+  240-module project a pass after such an edit took 0.2 s, where it took
+  2.5 s (#1767, #1768, issues #1763 and #1766).
+
 ## [11.2.17] - 2026-12-05
 
 Four findings the VBE does not make are gone, and type-declaration
