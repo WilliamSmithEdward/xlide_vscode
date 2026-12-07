@@ -154,6 +154,10 @@ describe('an edit that lends nothing new keeps the other modules\' options (issu
 		expect(kept(change('Helpers', { source: HELPERS.replace('End Sub', '    Debug.Print n\nEnd Sub') })).sort()).toEqual([...others].sort());
 	});
 
+	it('keeps them after a body line that calls another module\'s procedure (issue #1770)', () => {
+		expect(kept(change('Helpers', { source: HELPERS.replace('End Sub', '    Run\nEnd Sub') })).sort()).toEqual([...others].sort());
+	});
+
 	it('keeps them after a comment, and after a re-seed that changed nothing', () => {
 		expect(kept(change('Helpers', { source: `${HELPERS}' a comment\n` })).sort()).toEqual([...others].sort());
 		expect(kept((modules) => modules.map((mod) => ({ ...mod }))).sort()).toEqual([...others, 'helpers'].sort());
