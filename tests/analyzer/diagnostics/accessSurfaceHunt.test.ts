@@ -14,9 +14,14 @@
 // - A new Access database references no Office library: msoTrue,
 //   MsoTriState and Dim fd As FileDialog do not compile there, while
 //   Application.FileDialog(3).Title does.
+// - The drawing forms are syntax in every host. Through a late-bound Object
+//   in Excel, Word and PowerPoint, `o.Circle 1, 2` and `o.Line (0, 0)` are
+//   Syntax errors while `o.Line (0, 0)-(1, 1), , B` compiles. A Circle needs
+//   its radius, and Scale takes two points or none.
 //
 // The cases are syntax_corpus/oracle/vbe_oracle_cases.json's access_report_*,
-// access_form_*, access_no_office_reference_* and <host>_property_arguments_*.
+// access_form_*, access_module_*, access_no_office_reference_*,
+// <host>_object_drawing_* and <host>_property_arguments_*.
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -37,7 +42,7 @@ interface OracleCase {
 const corpus: { cases: OracleCase[] } = JSON.parse(
 	readFileSync(join(process.cwd(), 'syntax_corpus', 'oracle', 'vbe_oracle_cases.json'), 'utf8'),
 );
-const MEASURED = corpus.cases.filter((one) => /^(access_report_drawing_|access_form_drawing_|access_form_default_member_|access_no_office_reference_|\w+_property_arguments_)/.test(one.id));
+const MEASURED = corpus.cases.filter((one) => /^(access_report_drawing_|access_report_event_|access_form_|access_module_|access_no_office_reference_|\w+_object_drawing_|\w+_property_arguments_)/.test(one.id));
 
 /** The compile errors the analyzer finds in the case's project, as the extension would. */
 function errors(one: OracleCase): string[] {
@@ -57,7 +62,7 @@ function errors(one: OracleCase): string[] {
 
 describe('the Access surfaces, measured', () => {
 	it('has every measured case', () => {
-		expect(MEASURED.length).toBe(80);
+		expect(MEASURED.length).toBe(159);
 	});
 
 	it.each(MEASURED.map((one) => [one.id, one] as const))('%s: an error exactly where the host refuses the module', (_id, one) => {
