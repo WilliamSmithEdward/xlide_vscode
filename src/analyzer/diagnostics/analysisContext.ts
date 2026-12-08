@@ -107,6 +107,15 @@ export interface VbaRemoveUnreachableCodeData {
 	};
 }
 
+/** The edit that annotates a Private procedure as a Rubberduck `'@EntryPoint`. */
+export interface VbaMarkEntryPointData {
+	procedureName: string;
+	edit: {
+		span: Span;
+		newText: string;
+	};
+}
+
 /** One way to bring a doc comment in line with its declaration. */
 export interface VbaDocCommentFix {
 	title: string;
@@ -123,6 +132,7 @@ export interface VbaDiagnosticData {
 	declareVariable?: VbaDeclareVariableData;
 	removeDeclaration?: VbaRemoveDeclarationData;
 	removeUnreachableCode?: VbaRemoveUnreachableCodeData;
+	markEntryPoint?: VbaMarkEntryPointData;
 	docCommentFixes?: VbaDocCommentFix[];
 	/** The Office library a missing-reference diagnostic would have the user add. */
 	addLibraryReference?: VbaAddLibraryReferenceData;

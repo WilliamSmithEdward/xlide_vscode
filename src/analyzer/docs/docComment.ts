@@ -271,14 +271,22 @@ function isOrdinaryComment(trimmed: string): boolean {
 	return trimmed.startsWith("'") && !trimmed.startsWith("'''");
 }
 
+const RUBBERDUCK_MEMBER_ANNOTATION_RE =
+	/^'[ \t]*@(?:entrypoint|description|defaultmember|enumerator|excelhotkey|variabledescription|ignore|testmethod|testinitialize|testcleanup|moduleinitialize|modulecleanup)(?=$|\s|\()/i;
+
 /**
- * xlide's own directive comments - analysis suppressions and test markers -
- * are transparent to the doc scans: a `'''` block attaches to its member
- * through them, whatever order the three comment grammars stack in. Any
- * OTHER intervening line still detaches the block, as documented.
+ * xlide's own directive comments (analysis suppressions and test markers) and
+ * Rubberduck member annotations (`'@EntryPoint`, `'@Description`, `'@Ignore`,
+ * etc.) are transparent to the doc scans: a `'''` block attaches to its member
+ * through them, whatever order the comment grammars stack in. Module-level
+ * annotations (`'@Folder`, `'@PredeclaredId`, `'@IgnoreModule`) stay module
+ * boundaries, and any other intervening line still detaches the block.
  */
-function isXlideDirectiveComment(trimmed: string): boolean {
-	return isOrdinaryComment(trimmed) && /^'+\s*@xlide-\S/i.test(trimmed);
+function isMemberDirectiveComment(trimmed: string): boolean {
+	return isOrdinaryComment(trimmed) && (
+		/^'+\s*@xlide-\S/i.test(trimmed) ||
+		RUBBERDUCK_MEMBER_ANNOTATION_RE.test(trimmed)
+	);
 }
 
 function isModuleHeaderBoundary(trimmed: string): boolean {
@@ -286,7 +294,7 @@ function isModuleHeaderBoundary(trimmed: string): boolean {
 	// directives, so a block a directive "separates" belongs to the member
 	// below - letting the header also claim it would attach it twice.
 	return trimmed === '' ||
-		(isOrdinaryComment(trimmed) && !isXlideDirectiveComment(trimmed)) ||
+		(isOrdinaryComment(trimmed) && !isMemberDirectiveComment(trimmed)) ||
 		/^Option\b/i.test(trimmed);
 }
 
@@ -356,9 +364,9 @@ export function leadingDocLines(
 	const lines: DocBlockLine[] = [];
 	for (const { start: prevStart, text: line } of precedingLines(source, declStart)) {
 		const trimmed = line.trimStart();
-		if (isXlideDirectiveComment(trimmed)) {
-			// Suppression and test directives are the product's own grammar;
-			// the block attaches through them in any stacking order.
+		if (isMemberDirectiveComment(trimmed)) {
+			// Suppression, test directives, and Rubberduck member annotations
+			// are transparent; the block attaches through them in any stacking order.
 			const below = lines[lines.length - 1];
 			if (below) {
 				below.directivesStart = prevStart;
@@ -390,7 +398,7 @@ export function attachedCommentsStart(source: string, declStart: number): number
 	let start = lineStartAtAnyBreak(source, declStart);
 	for (const line of precedingLines(source, declStart)) {
 		const trimmed = line.text.trimStart();
-		if (!trimmed.startsWith("'''") && !isXlideDirectiveComment(trimmed)) { break; }
+		if (!trimmed.startsWith("'''") && !isMemberDirectiveComment(trimmed)) { break; }
 		start = line.start;
 	}
 	return start;

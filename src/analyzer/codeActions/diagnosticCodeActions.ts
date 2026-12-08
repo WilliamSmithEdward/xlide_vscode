@@ -102,6 +102,8 @@ function ruleSpecificDiagnosticCodeActions(
 			return declareVariableActions(diagnostic);
 		case 'unused-variable':
 			return removeDeclarationActions(diagnostic);
+		case 'unused-procedure':
+			return markEntryPointActions(diagnostic);
 		case 'unreachable-code':
 			return removeUnreachableCodeActions(diagnostic);
 		case 'doc-param-missing':
@@ -151,6 +153,21 @@ function removeUnreachableCodeActions(
 	}
 	return [{
 		title: 'Remove unreachable code',
+		kind: 'quickfix',
+		isPreferred: false,
+		edits: [data.edit],
+	}];
+}
+
+function markEntryPointActions(
+	diagnostic: VbaDiagnosticCodeActionInput,
+): VbaDiagnosticCodeAction[] {
+	const data = diagnostic.data?.markEntryPoint;
+	if (!data) {
+		return [];
+	}
+	return [{
+		title: `Mark '${data.procedureName}' as '@EntryPoint`,
 		kind: 'quickfix',
 		isPreferred: false,
 		edits: [data.edit],
