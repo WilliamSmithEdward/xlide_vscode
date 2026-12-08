@@ -103,6 +103,32 @@ export function scanAnalysisSuppressions(
 		}
 		const parsed = parseDirectiveComment(token.rawText, { start: token.start, end: token.end });
 		if (!parsed) {
+			const rd = parseRubberduckIgnoreComment(token.rawText);
+			if (!rd) {
+				continue;
+			}
+			if (rd.scope === 'module') {
+				state.file = mergeTargets(state.file, rd.codes);
+				continue;
+			}
+			// Rubberduck `'@Ignore` binds to the next declaration/statement,
+			// walking past intervening annotations, comments, and blank lines.
+			const targetToken = tokens.find((candidate) =>
+				candidate.start >= token.end &&
+				candidate.kind !== 'comment' &&
+				candidate.kind !== 'newline',
+			);
+			if (!targetToken) {
+				continue;
+			}
+			continued ??= continuedLines(tokens, lineStarts);
+			let last = targetToken.line;
+			while (continued.has(last)) {
+				last += 1;
+			}
+			for (let line = targetToken.line; line <= last; line += 1) {
+				addLineSuppression(state, line, rd.codes);
+			}
 			continue;
 		}
 		state.diagnostics.push(...parsed.diagnostics);
@@ -270,6 +296,54 @@ export function filterDiagnosticsWithSuppressions<T extends { code?: string; spa
 
 function isApostropheDirectiveCandidate(rawText: string): boolean {
 	return rawText.startsWith("'") && !rawText.startsWith("'''");
+}
+
+const RUBBERDUCK_IGNORE_TO_XLIDE: Readonly<Record<string, string>> = {
+	procedurenotused: 'unused-procedure',
+	variablenotused: 'unused-variable',
+	constantnotused: 'unused-variable',
+	unreachablecode: 'unreachable-code',
+	optionexplicit: 'option-explicit-missing',
+};
+
+/**
+ * Parses Rubberduck's `'@Ignore <names>` and `'@IgnoreModule <names>`
+ * annotations for inspections with direct XLIDE equivalents. Unknown
+ * Rubberduck inspection names are silently ignored so existing Rubberduck
+ * codebases never pick up spurious directive warnings.
+ */
+function parseRubberduckIgnoreComment(
+	rawText: string,
+): { scope: 'next' | 'module'; codes: ReadonlySet<string> } | undefined {
+	const body = rawText.slice(1).trimStart();
+	const match = /^@(ignoremodule|ignore)(?=$|\s|\()(.*)$/i.exec(body);
+	if (!match) {
+		return undefined;
+	}
+	const scope = match[1].toLowerCase() === 'ignoremodule' ? 'module' : 'next';
+	let rest = match[2].trim();
+	if (!rest) {
+		return undefined;
+	}
+	if (rest.startsWith('(')) {
+		const close = rest.indexOf(')');
+		rest = close >= 0 ? rest.slice(1, close) : rest.slice(1);
+	}
+	// Rubberduck allows a free-text justification after the comma-separated list
+	// (often separated by whitespace or a colon/comment). Take only leading
+	// identifier names separated by commas.
+	const namesMatch = /^([A-Za-z][A-Za-z0-9_]*(?:\s*,\s*[A-Za-z][A-Za-z0-9_]*)*)/.exec(rest.trim());
+	if (!namesMatch) {
+		return undefined;
+	}
+	const codes = new Set<string>();
+	for (const part of namesMatch[1].split(',')) {
+		const mapped = RUBBERDUCK_IGNORE_TO_XLIDE[part.trim().toLowerCase()];
+		if (mapped) {
+			codes.add(mapped);
+		}
+	}
+	return codes.size > 0 ? { scope, codes } : undefined;
 }
 
 function parseDirectiveComment(

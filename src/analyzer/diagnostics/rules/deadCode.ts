@@ -49,7 +49,7 @@ import {
 	isInactiveNode,
 	tokenText,
 } from '../walker';
-import { wholeLineSpan, lineStartAt, lineStartAtAnyBreak, lineEndAtOrAfter, leadingWhitespace } from '../../../vbaSourceScan';
+import { detectEol, wholeLineSpan, lineStartAt, lineStartAtAnyBreak, lineEndAtOrAfter, leadingWhitespace } from '../../../vbaSourceScan';
 import { attachedCommentsStart } from '../../docs/docComment';
 
 interface TrackedDeclaration {
@@ -338,7 +338,7 @@ function removeDeclarationData(
 // ---------------------------------------------------- uncalled procedures
 
 const AUTO_MACRO = /^auto_(open|close|activate|deactivate|exec|new|add|remove)$/i;
-const ENTRY_POINT_ANNOTATION = /^\s*'[ \t]*@entrypoint(?=$|\s|\()/i;
+const HOST_CALLED_ANNOTATION = /^\s*'[ \t]*@(?:entrypoint|excelhotkey|defaultmember|enumerator)(?=$|\s|\()/i;
 const BLANK_OR_COMMENT = /^\s*(?:'|Rem\b|$)/i;
 
 /** Private procedures no token in the module and no string in the project names. */
@@ -403,6 +403,7 @@ export function checkUnusedPrivateProcedures(
 				? `Private Property '${proc.name}' is never used.`
 				: `Private ${kind} '${proc.name}' is never called.`,
 			declaredNameSpan(source, proc.span, proc.name),
+			{ markEntryPoint: markEntryPointData(source, proc) },
 		);
 	}
 }
@@ -446,10 +447,11 @@ function isHostCalled(name: string, moduleKind: ModuleSymbolKind): boolean {
 }
 
 /**
- * Whether a Rubberduck `'@EntryPoint` annotation sits in the comment and blank
- * lines directly above the procedure header (matching how member annotations
- * bind, so stacked annotations like `'@Description` or doc comments between
- * `'@EntryPoint` and the procedure still attach).
+ * Whether a Rubberduck host-entry annotation (`'@EntryPoint`, `'@ExcelHotkey`,
+ * `'@DefaultMember`, or `'@Enumerator`) sits in the comment and blank lines
+ * directly above the procedure header (matching how member annotations bind,
+ * so stacked annotations like `'@Description` or doc comments between the
+ * annotation and the procedure still attach).
  */
 function hasEntryPointAnnotation(source: string, procStart: number): boolean {
 	let lineStart = lineStartAt(source, procStart);
@@ -457,7 +459,7 @@ function hasEntryPointAnnotation(source: string, procStart: number): boolean {
 		const prevEnd = lineStart - 1;
 		const prevStart = lineStartAt(source, prevEnd);
 		const line = source.slice(prevStart, prevEnd).replace(/\r$/, '');
-		if (ENTRY_POINT_ANNOTATION.test(line)) {
+		if (HOST_CALLED_ANNOTATION.test(line)) {
 			return true;
 		}
 		if (!BLANK_OR_COMMENT.test(line)) {
@@ -466,6 +468,23 @@ function hasEntryPointAnnotation(source: string, procStart: number): boolean {
 		lineStart = prevStart;
 	}
 	return false;
+}
+
+function markEntryPointData(
+	source: string,
+	proc: ProcedureNode,
+): { procedureName: string; edit: { span: Span; newText: string } } {
+	const lineStart = lineStartAt(source, proc.span.start);
+	const lineEnd = lineEndAtOrAfter(source, lineStart);
+	const indent = leadingWhitespace(source.slice(lineStart, lineEnd));
+	const eol = detectEol(source);
+	return {
+		procedureName: proc.name,
+		edit: {
+			span: { start: lineStart, end: lineStart },
+			newText: `${indent}'@EntryPoint${eol}`,
+		},
+	};
 }
 
 // ------------------------------------------------------- unreachable code

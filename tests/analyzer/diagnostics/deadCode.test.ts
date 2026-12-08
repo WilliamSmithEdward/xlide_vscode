@@ -6,7 +6,8 @@
 // through (ByRef, a string, a host-called handler) must keep it quiet.
 
 import { describe, expect, it } from 'vitest';
-import { analyzeModule, resolveDiagnosticCodeActions } from '../../../src/analyzer';
+import { analyzeModule, filterDiagnosticsWithSuppressions, resolveDiagnosticCodeActions } from '../../../src/analyzer';
+import { attachedCommentsStart, extractLeadingDoc, extractModuleHeaderDoc } from '../../../src/analyzer/docs/docComment';
 import { byCode, expectDiagnostic, expectDiagnostics, spanText } from '../../helpers/diagnostics';
 import { analyzeProjectModule } from './helpers';
 
@@ -350,6 +351,106 @@ describe('analyzeModule - unused-procedure', () => {
 			{ span: 'InDocComment' },
 			{ span: 'PrefixOnly' },
 		]);
+	});
+
+	it("never reports Private procedures with '@ExcelHotkey, '@DefaultMember, or '@Enumerator", () => {
+		const src = [
+			'Option Explicit',
+			'',
+			"'@ExcelHotkey(\"D\")",
+			'Private Sub HotkeyMacro()',
+			'End Sub',
+			'',
+			"'@DefaultMember",
+			'Private Property Get Item(ByVal i As Long) As Variant',
+			'    Item = i',
+			'End Property',
+			'',
+			"'@Enumerator",
+			'Private Function NewEnum() As Object',
+			'    Set NewEnum = Nothing',
+			'End Function',
+		].join('\n');
+		expect(hits(src, 'unused-procedure', { moduleKind: 'class' })).toHaveLength(0);
+	});
+
+	it("offers a quick fix to mark an unused Private procedure as '@EntryPoint", () => {
+		const src = [
+			'Option Explicit',
+			'',
+			'Private Sub RibbonCallback(ByVal control As Object)',
+			'    Debug.Print TypeName(control)',
+			'End Sub',
+		].join('\n');
+		const [found] = hits(src, 'unused-procedure');
+		expect(found).toBeDefined();
+		const actions = resolveDiagnosticCodeActions(src, {
+			code: 'unused-procedure',
+			message: found.message,
+			span: found.span,
+			data: found.data,
+			includeSuppressionAction: true,
+		});
+		const mark = actions.find((a) => a.title === "Mark 'RibbonCallback' as '@EntryPoint");
+		expect(mark).toBeDefined();
+		const edit = mark!.edits[0];
+		const updated = src.slice(0, edit.span.start) + edit.newText + src.slice(edit.span.end);
+		expect(updated).toContain("'@EntryPoint\nPrivate Sub RibbonCallback");
+		expect(hits(updated, 'unused-procedure')).toHaveLength(0);
+	});
+
+	it("honors Rubberduck '@Ignore and '@IgnoreModule without warning on unknown inspection names", () => {
+		const src = [
+			'Option Explicit',
+			'',
+			"'@Ignore ProcedureNotUsed, UseMeaningfulName",
+			"'@Description \"Ribbon callback\"",
+			'Private Sub IgnoredProc()',
+			'End Sub',
+			'',
+			'Public Sub Main()',
+			"    '@Ignore VariableNotUsed",
+			'    Dim unusedLocal As Long',
+			"    '@Ignore UseMeaningfulName",
+			'    Dim stillUnused As Long',
+			'End Sub',
+		].join('\n');
+		const filtered = filterDiagnosticsWithSuppressions(src, analyzeModule(src));
+		const all = [...filtered.diagnostics, ...filtered.directiveDiagnostics];
+		expect(byCode(all, 'unused-procedure')).toHaveLength(0);
+		expect(byCode(all, 'analysis-suppression-directive')).toHaveLength(0);
+		expectDiagnostics(src, all, 'unused-variable', [{ span: 'stillUnused' }]);
+
+		const modIgnored = [
+			"'@IgnoreModule ProcedureNotUsed, ImplicitByRefModifier",
+			'Option Explicit',
+			'Private Sub HelperA()',
+			'End Sub',
+			'Private Sub HelperB()',
+			'End Sub',
+		].join('\n');
+		const modFiltered = filterDiagnosticsWithSuppressions(modIgnored, analyzeModule(modIgnored));
+		const modAll = [...modFiltered.diagnostics, ...modFiltered.directiveDiagnostics];
+		expect(byCode(modAll, 'unused-procedure')).toHaveLength(0);
+		expect(byCode(modAll, 'analysis-suppression-directive')).toHaveLength(0);
+	});
+
+	it("attaches ''' doc comments and attachedCommentsStart across Rubberduck member annotations, not '@Folder", () => {
+		const src = [
+			"''' <summary>Module doc.</summary>",
+			"'@Folder(\"App.Ribbon\")",
+			'Option Explicit',
+			'',
+			"''' <summary>Runs the callback.</summary>",
+			"'@EntryPoint",
+			"'@Description \"Procedure's description.\"",
+			'Private Sub RunProcedure()',
+			'End Sub',
+		].join('\n');
+		expect(extractModuleHeaderDoc(src)?.summary).toBe('Module doc.');
+		const procOffset = src.indexOf('Private Sub RunProcedure');
+		expect(extractLeadingDoc(src, procOffset)?.summary).toBe('Runs the callback.');
+		expect(attachedCommentsStart(src, procOffset)).toBe(src.indexOf("''' <summary>Runs the callback.</summary>"));
 	});
 });
 

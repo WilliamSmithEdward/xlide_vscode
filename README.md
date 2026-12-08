@@ -502,3 +502,7 @@ projects maintainable, support helps keep the project moving.
 - [GitHub Sponsors](https://github.com/sponsors/WilliamSmithEdward)
 - [PayPal](https://www.paypal.com/donate/?business=ML855BRLNR838&no_recurring=0&item_name=VBA+has+always+treated+me+well.+It+was+how+I+first+grew+professional+as+a+programmer%2C+I%27m+happy+to+show+it+some+love+%E2%9D%A4%EF%B8%8F&currency_code=USD)
 - [Cash App](https://cash.app/$williamesmithjcil)
+
+## Acknowledgements
+
+XLIDE adopts the VBA comment annotation conventions pioneered by [Rubberduck](https://github.com/rubberduck-vba/Rubberduck)—including `'@Folder`, `'@PredeclaredId`, `'@ModuleDescription`, `'@Exposed`, `'@Description`, `'@VariableDescription`, `'@DefaultMember`, `'@Enumerator`, `'@ExcelHotkey`, `'@EntryPoint`, and `'@Ignore` / `'@IgnoreModule`—so VBA projects organized and annotated for Rubberduck work seamlessly in XLIDE. Full credit to the Rubberduck team and contributors for establishing these conventions for the VBA community.
