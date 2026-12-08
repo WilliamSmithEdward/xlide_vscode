@@ -17,6 +17,7 @@
 import { VbaDoc, VbaDocParam, VbaDocSource } from './docModel';
 import type { Span } from '../parser/nodes';
 import { lineStartAtAnyBreak, lineEndAtOrAfter } from '../../vbaSourceScan';
+import { extractRubberduckDescriptionArgument } from '../annotations/commentAnnotations';
 
 /** Decodes the five predefined XML entities. */
 function decodeEntities(text: string): string {
@@ -272,7 +273,7 @@ function isOrdinaryComment(trimmed: string): boolean {
 }
 
 const RUBBERDUCK_MEMBER_ANNOTATION_RE =
-	/^'[ \t]*@(?:entrypoint|description|defaultmember|enumerator|excelhotkey|variabledescription|ignore|testmethod|testinitialize|testcleanup|moduleinitialize|modulecleanup)(?=$|\s|\()/i;
+	/^'[ \t]*@(?:entrypoint|description|defaultmember|enumerator|excelhotkey|variabledescription|ignore|ignoretest|testmethod|testinitialize|testcleanup|moduleinitialize|modulecleanup)(?=$|\s|\()/i;
 
 /**
  * xlide's own directive comments (analysis suppressions and test markers) and
@@ -320,13 +321,35 @@ export function extractModuleHeaderDoc(
 		const trimmed = line.text.trimStart();
 		if (docLines.length === 0) {
 			if (trimmed === '' || isOrdinaryComment(trimmed)) { continue; }
-			if (!trimmed.startsWith("'''")) { return undefined; }
+			if (!trimmed.startsWith("'''")) { return fallbackModuleDescription(source, safeOffset); }
 		} else if (!trimmed.startsWith("'''")) {
-			return isModuleHeaderBoundary(trimmed) ? docFromLines(docLines) : undefined;
+			return isModuleHeaderBoundary(trimmed)
+				? docFromLines(docLines)
+				: fallbackModuleDescription(source, safeOffset);
 		}
 		docLines.push(stripDocPrefix(trimmed));
 	}
-	return docFromLines(docLines);
+	return docFromLines(docLines) ?? fallbackModuleDescription(source, safeOffset);
+}
+
+/**
+ * Fallback module doc from Rubberduck's `'@ModuleDescription("...")` in the
+ * declarations section (before the first procedure) when no `'''` header doc
+ * is present.
+ */
+function fallbackModuleDescription(source: string, startOffset: number): VbaDoc | undefined {
+	for (const line of sourceLines(source)) {
+		if (!(line.start >= startOffset)) { continue; }
+		const trimmed = line.text.trimStart();
+		if (/^(?:(?:public|private|friend)\s+)?(?:static\s+)?(?:sub|function|property\s+(?:get|let|set))\b/i.test(trimmed)) {
+			break;
+		}
+		const desc = extractRubberduckDescriptionArgument(line.text, ['moduledescription']);
+		if (desc) {
+			return { summary: desc, params: [], source: 'inline' };
+		}
+	}
+	return undefined;
 }
 
 /** One `'''` line of the block above a declaration. */
@@ -417,7 +440,23 @@ export function extractLeadingDoc(
 	source: string,
 	declStart: number,
 ): VbaDoc | undefined {
-	return docFromLines(leadingDocLines(source, declStart).map((line) => line.text));
+	const xmlDoc = docFromLines(leadingDocLines(source, declStart).map((line) => line.text));
+	if (xmlDoc) {
+		return xmlDoc;
+	}
+	// Fallback: Rubberduck `'@Description("...")` / `'@VariableDescription("...")`
+	// in the contiguous comment lines directly above the declaration.
+	for (const { text } of precedingLines(source, declStart)) {
+		const trimmed = text.trimStart();
+		if (!trimmed.startsWith("'")) {
+			break;
+		}
+		const desc = extractRubberduckDescriptionArgument(text, ['description', 'variabledescription']);
+		if (desc) {
+			return { summary: desc, params: [], source: 'inline' };
+		}
+	}
+	return undefined;
 }
 
 /** Where the `<param>` tags above a declaration name `paramName`: their `name` values. */

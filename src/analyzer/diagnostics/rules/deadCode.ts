@@ -338,7 +338,7 @@ function removeDeclarationData(
 // ---------------------------------------------------- uncalled procedures
 
 const AUTO_MACRO = /^auto_(open|close|activate|deactivate|exec|new|add|remove)$/i;
-const HOST_CALLED_ANNOTATION = /^\s*'[ \t]*@(?:entrypoint|excelhotkey|defaultmember|enumerator)(?=$|\s|\()/i;
+const HOST_CALLED_ANNOTATION = /^\s*'[ \t]*@(?:entrypoint|excelhotkey|defaultmember|enumerator|testmethod|ignoretest|moduleinitialize|modulecleanup|testinitialize|testcleanup|xlide-test(?:-(?:skip|xfail))?)(?=$|\s|\()/i;
 const BLANK_OR_COMMENT = /^\s*(?:'|Rem\b|$)/i;
 
 /** Private procedures no token in the module and no string in the project names. */
@@ -403,7 +403,10 @@ export function checkUnusedPrivateProcedures(
 				? `Private Property '${proc.name}' is never used.`
 				: `Private ${kind} '${proc.name}' is never called.`,
 			declaredNameSpan(source, proc.span, proc.name),
-			{ markEntryPoint: markEntryPointData(source, proc) },
+			{
+				markEntryPoint: markEntryPointData(source, proc),
+				removeProcedure: removeProcedureData(source, proc),
+			},
 		);
 	}
 }
@@ -483,6 +486,21 @@ function markEntryPointData(
 		edit: {
 			span: { start: lineStart, end: lineStart },
 			newText: `${indent}'@EntryPoint${eol}`,
+		},
+	};
+}
+
+function removeProcedureData(
+	source: string,
+	proc: ProcedureNode,
+): { procedureName: string; edit: { span: Span; newText: string } } {
+	const start = attachedCommentsStart(source, proc.span.start);
+	const end = wholeLineSpan(source, proc.span).end;
+	return {
+		procedureName: proc.name,
+		edit: {
+			span: { start, end },
+			newText: '',
 		},
 	};
 }

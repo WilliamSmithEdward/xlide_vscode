@@ -103,7 +103,7 @@ function ruleSpecificDiagnosticCodeActions(
 		case 'unused-variable':
 			return removeDeclarationActions(diagnostic);
 		case 'unused-procedure':
-			return markEntryPointActions(diagnostic);
+			return unusedProcedureActions(diagnostic);
 		case 'unreachable-code':
 			return removeUnreachableCodeActions(diagnostic);
 		case 'doc-param-missing':
@@ -159,19 +159,29 @@ function removeUnreachableCodeActions(
 	}];
 }
 
-function markEntryPointActions(
+function unusedProcedureActions(
 	diagnostic: VbaDiagnosticCodeActionInput,
 ): VbaDiagnosticCodeAction[] {
-	const data = diagnostic.data?.markEntryPoint;
-	if (!data) {
-		return [];
+	const actions: VbaDiagnosticCodeAction[] = [];
+	const mark = diagnostic.data?.markEntryPoint;
+	if (mark) {
+		actions.push({
+			title: `Mark '${mark.procedureName}' as '@EntryPoint`,
+			kind: 'quickfix',
+			isPreferred: false,
+			edits: [mark.edit],
+		});
 	}
-	return [{
-		title: `Mark '${data.procedureName}' as '@EntryPoint`,
-		kind: 'quickfix',
-		isPreferred: false,
-		edits: [data.edit],
-	}];
+	const remove = diagnostic.data?.removeProcedure;
+	if (remove) {
+		actions.push({
+			title: `Remove unused procedure '${remove.procedureName}'`,
+			kind: 'quickfix',
+			isPreferred: false,
+			edits: [remove.edit],
+		});
+	}
+	return actions;
 }
 
 function missingRequiredArgumentPlaceholderActions(
