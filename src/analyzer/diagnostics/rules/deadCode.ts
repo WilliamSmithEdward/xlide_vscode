@@ -15,8 +15,9 @@
 //     `Application.Run` in a file XLIDE cannot see, so its silence proves
 //     nothing. A Private one can only be reached from its own module - or by
 //     name in a string, which is why every string literal in the project is
-//     searched too. Event handlers and procedures with member attributes are
-//     never reported: the host calls those.
+//     searched too. Event handlers, procedures with member attributes, and
+//     procedures marked `'@EntryPoint` are never reported: the host calls
+//     those.
 //   - Code after `Exit Sub`, `Exit Function`, `Exit Property`, `Exit Do`,
 //     `Exit For`, `GoTo`, `Resume`, `Return` or `End` in the same block is
 //     unreachable until a label, a line number, a `Case` or a `#If` gives the
@@ -48,7 +49,7 @@ import {
 	isInactiveNode,
 	tokenText,
 } from '../walker';
-import { wholeLineSpan, lineStartAtAnyBreak, lineEndAtOrAfter, leadingWhitespace } from '../../../vbaSourceScan';
+import { wholeLineSpan, lineStartAt, lineStartAtAnyBreak, lineEndAtOrAfter, leadingWhitespace } from '../../../vbaSourceScan';
 import { attachedCommentsStart } from '../../docs/docComment';
 
 interface TrackedDeclaration {
@@ -337,6 +338,8 @@ function removeDeclarationData(
 // ---------------------------------------------------- uncalled procedures
 
 const AUTO_MACRO = /^auto_(open|close|activate|deactivate|exec|new|add|remove)$/i;
+const ENTRY_POINT_ANNOTATION = /^\s*'[ \t]*@entrypoint(?=$|\s|\()/i;
+const BLANK_OR_COMMENT = /^\s*(?:'|Rem\b|$)/i;
 
 /** Private procedures no token in the module and no string in the project names. */
 export function checkUnusedPrivateProcedures(
@@ -354,7 +357,8 @@ export function checkUnusedPrivateProcedures(
 		&& member.modifiers.some((modifier) => modifier.toLowerCase() === 'private')
 		&& !!member.nameSpan
 		&& !hasMemberAttribute(source, member, symbols)
-		&& !isHostCalled(member.name, moduleKind),
+		&& !isHostCalled(member.name, moduleKind)
+		&& !hasEntryPointAnnotation(source, member.span.start),
 	);
 	if (candidates.length === 0) {
 		return;
@@ -439,6 +443,29 @@ function isHostCalled(name: string, moduleKind: ModuleSymbolKind): boolean {
 		return AUTO_MACRO.test(name);
 	}
 	return name.includes('_');
+}
+
+/**
+ * Whether a Rubberduck `'@EntryPoint` annotation sits in the comment and blank
+ * lines directly above the procedure header (matching how member annotations
+ * bind, so stacked annotations like `'@Description` or doc comments between
+ * `'@EntryPoint` and the procedure still attach).
+ */
+function hasEntryPointAnnotation(source: string, procStart: number): boolean {
+	let lineStart = lineStartAt(source, procStart);
+	while (lineStart > 0) {
+		const prevEnd = lineStart - 1;
+		const prevStart = lineStartAt(source, prevEnd);
+		const line = source.slice(prevStart, prevEnd).replace(/\r$/, '');
+		if (ENTRY_POINT_ANNOTATION.test(line)) {
+			return true;
+		}
+		if (!BLANK_OR_COMMENT.test(line)) {
+			return false;
+		}
+		lineStart = prevStart;
+	}
+	return false;
 }
 
 // ------------------------------------------------------- unreachable code

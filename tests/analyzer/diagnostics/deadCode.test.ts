@@ -300,6 +300,57 @@ describe('analyzeModule - unused-procedure', () => {
 		const src = 'Private Sub Hot()\nAttribute Hot.VB_ProcData.VB_Invoke_Func = "h\\n14"\nEnd Sub\n';
 		expect(hits(src, 'unused-procedure')).toHaveLength(0);
 	});
+
+	it("never reports a Private procedure annotated with Rubberduck's '@EntryPoint", () => {
+		const src = [
+			'Option Explicit',
+			'',
+			"'@EntryPoint",
+			"'@Description \"Procedure's description.\"",
+			'Private Sub RunProcedure(ByVal control As Object)',
+			'    Debug.Print TypeName(control)',
+			'End Sub',
+			'',
+			"' @entrypoint(\"Ribbon callback\")",
+			'Private Function GetLabel(ByVal control As Object) As String',
+			'    GetLabel = TypeName(control)',
+			'End Function',
+			'',
+			"'@ENTRYPOINT",
+			"''' <summary>Exposed via CallByName.</summary>",
+			'Private Property Get EntryProp() As Long',
+			'    EntryProp = 1',
+			'End Property',
+			'',
+			'Private Sub StillUnused()',
+			'End Sub',
+		].join('\n');
+		expectDiagnostics(src, analyzeModule(src), 'unused-procedure', [
+			{ span: 'StillUnused', message: "Private Sub 'StillUnused' is never called." },
+		]);
+	});
+
+	it("does not let '@EntryPoint cross a declaration, doc comment triple-apostrophe, or prefix match", () => {
+		const src = [
+			"'@EntryPoint",
+			'Option Explicit',
+			'Private Sub AfterOption()',
+			'End Sub',
+			'',
+			"'''@EntryPoint",
+			'Private Sub InDocComment()',
+			'End Sub',
+			'',
+			"'@EntryPointExtra",
+			'Private Sub PrefixOnly()',
+			'End Sub',
+		].join('\n');
+		expectDiagnostics(src, analyzeModule(src), 'unused-procedure', [
+			{ span: 'AfterOption' },
+			{ span: 'InDocComment' },
+			{ span: 'PrefixOnly' },
+		]);
+	});
 });
 
 describe('analyzeModule - unreachable-code', () => {
