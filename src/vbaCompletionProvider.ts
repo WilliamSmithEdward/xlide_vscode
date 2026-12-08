@@ -57,6 +57,7 @@ import {
 	resolveVbaTestDirectiveCompletions,
 	type VbaTestDirectiveCompletion,
 } from './vbaTestDirectiveCompletion';
+import { resolveCommentAnnotationCompletions } from './analyzer/annotations/commentAnnotations';
 import { startPerformanceTrace } from './performanceTrace';
 import { vbaColorNameShadowedAt } from './vbaColors';
 import { vbaIndentUnit } from './vbaSmartEnter';
@@ -766,10 +767,17 @@ export class VbaMemberCompletionProvider implements vscode.CompletionItemProvide
 		document: vscode.TextDocument,
 		position: vscode.Position,
 	): VbaTestDirectiveCompletion[] {
-		return resolveVbaTestDirectiveCompletions(
-			document.lineAt(position.line).text,
-			position.character,
-		);
+		const lineText = document.lineAt(position.line).text;
+		const testItems = resolveVbaTestDirectiveCompletions(lineText, position.character);
+		const annotationItems = resolveCommentAnnotationCompletions(lineText, position.character);
+		if (annotationItems.length === 0) {
+			return testItems;
+		}
+		const seen = new Set(testItems.map((item) => item.label.toLowerCase()));
+		return [
+			...testItems,
+			...annotationItems.filter((item) => !seen.has(item.label.toLowerCase())),
+		];
 	}
 
 	private _toTestDirectiveItem(

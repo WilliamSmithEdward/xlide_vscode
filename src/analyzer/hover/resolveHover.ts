@@ -53,6 +53,7 @@ import { DocRegistry } from '../docs/docRegistry';
 import { VbaDoc, hasDocContent, renderDocMarkdown } from '../docs/docModel';
 import type { VbaProjectClassMembers } from '../symbols/symbolModel';
 import { macroNameStringAt, macroNameStringMayResolveAt, macroNameTarget } from '../completion/macroNames';
+import { commentAnnotationMayHoverAt, resolveCommentAnnotationHover } from '../annotations/commentAnnotations';
 
 /** A resolved hover description for the identifier under the cursor. */
 export interface HoverInfo {
@@ -120,6 +121,7 @@ function contains(span: Span, offset: number): boolean {
 /** Whether project context could produce a hover here. String literals stay
  * eligible because their parameter can name a macro in project metadata. */
 export function hoverMayResolveAt(source: string, offset: number): boolean {
+	if (commentAnnotationMayHoverAt(source, offset)) { return true; }
 	const tokens = tokenizeCached(source);
 	if (findIdentTokenIndex(tokens, offset) >= 0) { return true; }
 	return macroNameStringMayResolveAt(source, offset, true);
@@ -137,7 +139,7 @@ export function resolveHover(
 	const tokens = tokenizeCached(source);
 	const idx = findIdentTokenIndex(tokens, offset);
 	if (idx < 0) {
-		return resolveMacroNameHover(source, offset, ctx);
+		return resolveCommentAnnotationHover(source, offset) ?? resolveMacroNameHover(source, offset, ctx);
 	}
 	const token = tokens[idx];
 	const span: Span = { start: token.start, end: token.end };

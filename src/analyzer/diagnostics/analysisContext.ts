@@ -116,6 +116,15 @@ export interface VbaMarkEntryPointData {
 	};
 }
 
+/** The edit that removes an unused Private procedure (with its attached comments). */
+export interface VbaRemoveProcedureData {
+	procedureName: string;
+	edit: {
+		span: Span;
+		newText: string;
+	};
+}
+
 /** One way to bring a doc comment in line with its declaration. */
 export interface VbaDocCommentFix {
 	title: string;
@@ -133,6 +142,7 @@ export interface VbaDiagnosticData {
 	removeDeclaration?: VbaRemoveDeclarationData;
 	removeUnreachableCode?: VbaRemoveUnreachableCodeData;
 	markEntryPoint?: VbaMarkEntryPointData;
+	removeProcedure?: VbaRemoveProcedureData;
 	docCommentFixes?: VbaDocCommentFix[];
 	/** The Office library a missing-reference diagnostic would have the user add. */
 	addLibraryReference?: VbaAddLibraryReferenceData;

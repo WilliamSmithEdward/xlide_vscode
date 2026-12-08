@@ -67,7 +67,16 @@
           "name": "comment.line.apostrophe.vba",
           "begin": "'",
           "end": "(?=\\n)",
-          "patterns": [{ "include": "#comment-continuation" }]
+          "patterns": [
+            {
+              "comment": "Rubberduck annotations ('@EntryPoint, '@Folder, etc.) and XLIDE directives (' @xlide-*)",
+              "match": "\\G(?!'')[ \\t]*(@[A-Za-z][A-Za-z0-9-]*)(?=$|[\\s(])",
+              "captures": {
+                "1": { "name": "storage.type.annotation.vba" }
+              }
+            },
+            { "include": "#comment-continuation" }
+          ]
         },
         {
           "comment": "Rem immediately after Then is a word, not a comment (oracle issue231_59_compile)",

@@ -452,20 +452,39 @@ function precedingTestAnnotation(
     const metadata = defaultTestMetadata();
     let annotationLine: number | undefined;
     let discovered = false;
+    let rubberduckSkipReason: string | undefined;
     for (const entry of block) {
         const directive = parseXlideTestDirective(entry.text);
-        if (!directive) {
+        if (directive) {
+            if (annotationLine === undefined) {
+                annotationLine = entry.line;
+            }
+            discovered = true;
+            mergeDirectiveMetadata(metadata, directive);
             continue;
         }
-        if (annotationLine === undefined) {
-            annotationLine = entry.line;
+        const rdTest = parseRubberduckTestMethod(entry.text);
+        if (rdTest) {
+            if (annotationLine === undefined) {
+                annotationLine = entry.line;
+            }
+            discovered = true;
+            if (rdTest.category && !metadata.tags.some((t) => t.toLowerCase() === rdTest.category!.toLowerCase())) {
+                metadata.tags.push(rdTest.category);
+            }
+            continue;
         }
-        discovered = true;
-        mergeDirectiveMetadata(metadata, directive);
+        const rdIgnore = parseRubberduckIgnoreTest(entry.text);
+        if (rdIgnore !== undefined) {
+            rubberduckSkipReason = rdIgnore;
+        }
     }
 
     if (!discovered || annotationLine === undefined) {
         return undefined;
+    }
+    if (rubberduckSkipReason !== undefined && metadata.skipReason === undefined) {
+        metadata.skipReason = rubberduckSkipReason;
     }
     return {
         line: annotationLine,
@@ -524,6 +543,40 @@ function parseXlideTestDirective(line: string): ParsedTestDirective | undefined 
         values: metadata.values,
         metadata,
     };
+}
+
+function parseRubberduckTestMethod(line: string): { category?: string } | undefined {
+    const match = /^\s*'(?!'')[ \t]*@testmethod(?=$|\s|\()(.*)$/i.exec(line);
+    if (!match) {
+        return undefined;
+    }
+    const category = extractOptionalRubberduckArg(match[1]);
+    return category ? { category } : {};
+}
+
+function parseRubberduckIgnoreTest(line: string): string | undefined {
+    const match = /^\s*'(?!'')[ \t]*@ignoretest(?=$|\s|\()(.*)$/i.exec(line);
+    if (!match) {
+        return undefined;
+    }
+    return extractOptionalRubberduckArg(match[1]) ?? 'Ignored via @IgnoreTest';
+}
+
+function extractOptionalRubberduckArg(rest: string): string | undefined {
+    const trimmed = rest.trim();
+    if (!trimmed) {
+        return undefined;
+    }
+    const m = /^(?:\(\s*(?:"((?:[^"]|"")*)"|([^)]*?))\s*\)|"((?:[^"]|"")*)")/.exec(trimmed);
+    if (!m) {
+        return undefined;
+    }
+    const value = m[1] !== undefined
+        ? m[1].replace(/""/g, '"')
+        : m[3] !== undefined
+            ? m[3].replace(/""/g, '"')
+            : (m[2] ?? '').trim();
+    return value.trim() || undefined;
 }
 
 function parseDirectiveKeyValues(text: string): ParsedDirectiveKeyValues {
