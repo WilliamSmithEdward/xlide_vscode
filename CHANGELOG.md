@@ -2,6 +2,16 @@
 
 All notable changes to **XLIDE: VBA for VS Code** are documented here.
 
+## [11.2.22] - 2026-12-08
+
+Rubberduck annotations now have fallback hover/completion docs, hover cards, comment completion, syntax highlighting, test discovery, and a quick fix to delete unused Private procedures.
+
+- `'@Description`, `'@VariableDescription`, and `'@ModuleDescription` provide fallback hover and completion documentation when no `'''` XML doc comment is present (#1780).
+- Hovering any recognized Rubberduck annotation (`'@EntryPoint`, `'@Folder`, `'@Description`, `'@Ignore`, `'@TestMethod`, etc.) or XLIDE directive (`' @xlide-analysis-*`, `' @xlide-test*`) shows a markdown hover card; typing `'@` in a comment completes all supported annotations and directives (plus inspection names after `'@Ignore ` / `'@IgnoreModule `) (#1780).
+- Single-apostrophe `'@AnnotationName` tokens are highlighted distinctly in the VBA grammar (#1780).
+- `unused-procedure` now offers `Remove unused procedure '<name>'` (removing attached comments) alongside `Mark '<name>' as '@EntryPoint` (#1780).
+- The VBA test runner now discovers Rubberduck's `'@TestMethod` / `'@TestMethod("Category")` and `'@IgnoreTest("Reason")` annotations, and keeps `Private` test/lifecycle procedures quiet for `unused-procedure` (#1780).
+
 ## [11.2.21] - 2026-12-08
 
 Rubberduck's `'@EntryPoint`, host-called attribute annotations, and `'@Ignore` / `'@IgnoreModule` annotations are now honored by dead-code analysis and doc comments.
