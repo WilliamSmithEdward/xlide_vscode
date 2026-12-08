@@ -2,6 +2,16 @@
 
 All notable changes to **XLIDE: VBA for VS Code** are documented here.
 
+## [11.2.21] - 2026-12-08
+
+Rubberduck's `'@EntryPoint`, host-called attribute annotations, and `'@Ignore` / `'@IgnoreModule` annotations are now honored by dead-code analysis and doc comments.
+
+- `Private` procedures annotated with Rubberduck's `'@EntryPoint`, `'@ExcelHotkey`, `'@DefaultMember`, or `'@Enumerator` in the comment/blank lines above their header (including when stacked with `'@Description` or `'''` doc comments) no longer report `unused-procedure` (#1778, xlide_vbide#300).
+- `unused-procedure` now offers a `Mark '<name>' as '@EntryPoint` quick fix (#1778).
+- `'''` XML doc comments and refactoring attachment (`attachedCommentsStart`) now treat Rubberduck member annotations as transparent while keeping module annotations (`'@Folder`, `'@PredeclaredId`, etc.) as module-header boundaries (#1778).
+- Rubberduck's `'@Ignore` and `'@IgnoreModule` annotations now suppress direct XLIDE equivalents (`ProcedureNotUsed`, `VariableNotUsed`, `ConstantNotUsed`, `UnreachableCode`, `OptionExplicit`) while silently ignoring unknown Rubberduck inspection names (#1778).
+- Added a Rubberduck Acknowledgements section to `README.md` (#1778).
+
 ## [11.2.20] - 2026-12-07
 
 XLIDE's bundled agent tools now work when GitHub Copilot runs through the
