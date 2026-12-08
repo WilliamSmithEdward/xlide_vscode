@@ -458,7 +458,7 @@ export function resolveCommentAnnotationCompletions(
 			.map((item, index) => ({
 				label: item.rubberduckName,
 				insertText: item.rubberduckName,
-				detail: `${item.xlideCode} — ${item.detail}`,
+				detail: `${item.xlideCode}: ${item.detail}`,
 				documentation: `Maps to XLIDE's \`${item.xlideCode}\` diagnostic rule.`,
 				sortText: `0:${index}:${item.rubberduckName}`,
 				range: { start: Math.max(commentStart, start), end },
