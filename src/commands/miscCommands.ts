@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
 import { xlideExplorerAutoExpandCollapseFromConfig } from '../globalSettings';
-import { MACRO_CONTAINER_GLOB } from '../macroContainerUi';
+import { findMacroContainerFiles } from '../macroContainerDiscovery';
 import { registerXlideCommand } from '../xlideCommandRegistration';
 import type { XlideNode } from '../projectExplorer';
 import { errorMessage } from '../util/errors';
@@ -116,9 +116,7 @@ export function registerMiscCommands(deps: CommandDeps): vscode.Disposable[] {
         registerXlideCommand('xlide.dev.smoke', async () => {
             log('[smoke] Starting smoke test...');
 
-            const uris = (await vscode.workspace.findFiles(MACRO_CONTAINER_GLOB,
-                '{**/node_modules/**,**/.venv/**,**/venv/**}'))
-                .filter(u => !path.basename(u.fsPath).startsWith('~$'));
+            const uris = await findMacroContainerFiles();
 
             if (uris.length === 0) {
                 vscode.window.showErrorMessage('XLIDE Smoke: No project found in the workspace.');

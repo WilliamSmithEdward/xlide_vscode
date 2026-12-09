@@ -13,7 +13,8 @@ import { ProjectEngine } from './projectEngine';
 import { ProjectExplorer } from './projectExplorer';
 import { XlideFileSystemProvider } from './xlideFileSystem';
 import { VbaSymbolIndex } from './vbaSymbolIndex';
-import { findMacroContainerFiles } from './macroContainerDiscovery';
+import { findMacroContainerFiles, isPathXlideIgnored } from './macroContainerDiscovery';
+import { normalizeIgnorePath } from './xlideIgnore';
 import { canAddVbaProjectTo, containerAppNameForPath } from './macroContainerUi';
 import {
     agentWriteDiffsEnabled,
@@ -210,6 +211,39 @@ function vbaTestSelectionFromInput(input: RunVbaTestsInput): VbaTestSelectionOpt
     return selection;
 }
 
+function isAbsoluteCrossPlatform(value: string): boolean {
+    return value.startsWith('/') || value.startsWith('\\') || /^[a-zA-Z]:[/\\]/.test(value);
+}
+
+function resolveFolderAgainstFile(folder: string, filePath: string | undefined): string {
+    if (isAbsoluteCrossPlatform(folder) || !filePath) {
+        return folder;
+    }
+    const normFile = normalizeIgnorePath(filePath);
+    const lastSlash = normFile.lastIndexOf('/');
+    const baseDir = lastSlash > 0 ? normFile.slice(0, lastSlash) : lastSlash === 0 ? '/' : '';
+    return baseDir ? normalizeIgnorePath(`${baseDir}/${folder}`) : folder;
+}
+
+async function findIgnoredToolPath(input: Record<string, unknown>): Promise<string | undefined> {
+    const filePath = typeof input.filePath === 'string' && input.filePath.length > 0
+        ? input.filePath
+        : undefined;
+    if (filePath && await isPathXlideIgnored(filePath)) {
+        return filePath;
+    }
+    for (const folderKey of ['exportFolder', 'importFolder'] as const) {
+        const folder = input[folderKey];
+        if (typeof folder === 'string' && folder.length > 0) {
+            const resolved = resolveFolderAgainstFile(folder, filePath);
+            if (await isPathXlideIgnored(resolved, { isDirectory: true })) {
+                return folder;
+            }
+        }
+    }
+    return undefined;
+}
+
 export function registerAgentTools(
     context: vscode.ExtensionContext,
     bridge: ProjectEngine,
@@ -224,8 +258,19 @@ export function registerAgentTools(
         name: string,
         tool: vscode.LanguageModelTool<T>,
     ): vscode.Disposable => {
-        registeredTools.set(name, tool as unknown as vscode.LanguageModelTool<Record<string, unknown>>);
-        return vscode.lm.registerTool(name, tool);
+        const guarded: vscode.LanguageModelTool<T> = {
+            ...tool,
+            async invoke(options, token) {
+                const input = (options?.input ?? {}) as Record<string, unknown>;
+                const blocked = await findIgnoredToolPath(input);
+                if (blocked !== undefined) {
+                    throw new Error(`Refused: "${blocked}" is ignored by .xlideignore.`);
+                }
+                return tool.invoke(options, token);
+            },
+        };
+        registeredTools.set(name, guarded as unknown as vscode.LanguageModelTool<Record<string, unknown>>);
+        return vscode.lm.registerTool(name, guarded);
     };
     const ops: ProjectModuleOperationDeps = { bridge, explorer, fsProvider, vbaIndex };
     // Revert runs through the same audited write path as the tools, so the

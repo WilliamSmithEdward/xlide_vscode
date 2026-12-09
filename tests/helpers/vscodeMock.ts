@@ -191,6 +191,7 @@ export function vscodeMock(overrides: Record<string, unknown> = {}): Record<stri
 				inspect: () => ({}),
 			})),
 			onDidChangeConfiguration: vi.fn(() => new Disposable()),
+			onDidChangeWorkspaceFolders: vi.fn(() => new Disposable()),
 			onDidChangeTextDocument: vi.fn(() => new Disposable()),
 			onDidSaveTextDocument: vi.fn(() => new Disposable()),
 			onDidCloseTextDocument: vi.fn(() => new Disposable()),

@@ -10,7 +10,7 @@
 
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { findMacroContainerFiles } from './macroContainerDiscovery';
+import { findMacroContainerFiles, onDidChangeXlideIgnore } from './macroContainerDiscovery';
 import { containerAppNameForPath, MACRO_CONTAINER_GLOB } from './macroContainerUi';
 import { osPlatform, type OsPlatform } from './util/osPlatform';
 import {
@@ -91,6 +91,7 @@ export class OpenTargetStatusBar implements vscode.Disposable {
             watcher,
             watcher.onDidCreate(projectsChanged),
             watcher.onDidDelete(projectsChanged),
+            onDidChangeXlideIgnore(projectsChanged),
             vscode.workspace.onDidChangeWorkspaceFolders(projectsChanged),
             vscode.window.onDidChangeActiveTextEditor(() => this.render()),
             onDidChangeProjectTargetInputs(() => this.render()),

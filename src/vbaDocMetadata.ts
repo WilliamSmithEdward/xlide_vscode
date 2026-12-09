@@ -16,6 +16,7 @@ import {
 	xlideDocsEnabledFromConfig,
 	xlideDocsMetadataGlobFromConfig,
 } from './globalSettings';
+import { getXlideIgnoreMatcherForPaths, onDidChangeXlideIgnore } from './macroContainerDiscovery';
 import { startPerformanceTrace } from './performanceTrace';
 import { debounce } from './util/debounce';
 
@@ -54,6 +55,7 @@ export class DocMetadataLoader {
 			dispose: (): void => this.dispose(),
 		});
 		context.subscriptions.push(
+			onDidChangeXlideIgnore(() => this._scheduleReload()),
 			vscode.workspace.onDidChangeConfiguration((e) => {
 				if (
 					e.affectsConfiguration('xlide.docs.metadataGlob') ||
@@ -81,6 +83,10 @@ export class DocMetadataLoader {
 			trace.end('failed', 'findFiles');
 			return;
 		}
+		const ignoreMatcher = await getXlideIgnoreMatcherForPaths(
+			uris.map((uri) => uri.fsPath || uri.path),
+		);
+		uris = uris.filter((uri) => !ignoreMatcher.isIgnored(uri.fsPath || uri.path));
 		let loadedCount = 0;
 		for (const uri of uris) {
 			try {
