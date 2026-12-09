@@ -1,6 +1,6 @@
 import { workspaceFiles } from './util/workspaceFiles';
 import { workspaceUriFor } from './util/workspaceUris';
-import { findMacroContainerFiles } from './macroContainerDiscovery';
+import { findMacroContainerFiles, onDidChangeXlideIgnore } from './macroContainerDiscovery';
 import { MACRO_CONTAINER_GLOB } from './macroContainerUi';
 import * as path from 'path';
 import * as vscode from 'vscode';
@@ -301,6 +301,7 @@ function registerXlideSidebar(options: XlideSidebarOptions = {}): XlideSidebarRe
             watcher.onDidDelete(projectFilesChanged);
             return watcher;
         })(),
+        onDidChangeXlideIgnore(projectFilesChanged),
         (() => {
             const watcher = vscode.workspace.createFileSystemWatcher('**/*.xlide_settings.json');
             watcher.onDidCreate(scheduleRefresh);

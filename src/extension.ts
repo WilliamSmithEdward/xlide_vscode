@@ -1,6 +1,10 @@
 import { osPlatform } from './util/osPlatform';
 import * as vscode from 'vscode';
 import { MACRO_CONTAINER_GLOB } from './macroContainerUi';
+import {
+    onDidChangeXlideIgnore,
+    registerXlideIgnoreWatcher,
+} from './macroContainerDiscovery';
 import * as path from 'path';
 import { errorMessage } from './util/errors';
 import { debounce } from './util/debounce';
@@ -343,6 +347,11 @@ export function activate(context: vscode.ExtensionContext): void {
                 applyExplorerMemberSort();
             }
         }),
+
+        // Watch .xlideignore files so the explorer, sidebar, status bar, and
+        // agent tools pick up changes immediately.
+        registerXlideIgnoreWatcher(),
+        onDidChangeXlideIgnore(() => explorer.refresh()),
 
         // Refresh the explorer when macro-container files are added or removed
         // Debounced so rapid file-system events (save storms) coalesce into one refresh.

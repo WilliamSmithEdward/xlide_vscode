@@ -2,6 +2,14 @@
 
 All notable changes to **XLIDE: VBA for VS Code** are documented here.
 
+## [11.3.0] - 2026-12-09
+
+XLIDE now supports `.xlideignore` files (following `.gitignore` semantics) to hide files and folders from the XLIDE tree and block XLIDE agent tools from interacting with them.
+
+- Supports comments (`#`), blank lines, wildcards (`*`, `?`, `[...]`, `**`), leading/middle `/` anchoring, trailing `/` directory-only rules, `!` negation, nested `.xlideignore` precedence, and Windows case-insensitive path matching with `..` normalization.
+- Hides matching files and folders from the XLIDE Explorer tree, XLIDE Sidebar, Open Target status bar, VB6 project locator, smoke test discovery, and external `.vbref.xml` documentation metadata, refreshing automatically when any `.xlideignore` file is created, edited, or deleted.
+- Refuses all XLIDE agent tools (both VS Code `languageModelTools` and XLIDE's built-in MCP server) when targeting a file or folder (including `exportFolder` and `importFolder`) matched by `.xlideignore`, and omits ignored projects from `xlide_listProjects`.
+
 ## [11.2.22] - 2026-12-08
 
 Rubberduck annotations now have fallback hover/completion docs, hover cards, comment completion, syntax highlighting, test discovery, and a quick fix to delete unused Private procedures.

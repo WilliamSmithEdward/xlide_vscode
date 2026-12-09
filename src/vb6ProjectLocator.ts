@@ -10,7 +10,7 @@
 
 import * as vscode from 'vscode';
 import type { ProjectEngine } from './projectEngine';
-import { findMacroContainerFiles } from './macroContainerDiscovery';
+import { findMacroContainerFiles, onDidChangeXlideIgnore } from './macroContainerDiscovery';
 import { isVb6ProjectPath } from './macroContainerUi';
 import { projectIdentityKey } from './projectIdentity';
 
@@ -119,6 +119,7 @@ export function registerVb6ProjectLocator(
 		watcher.onDidCreate(reload),
 		watcher.onDidChange(reload),
 		watcher.onDidDelete(reload),
+		onDidChangeXlideIgnore(reload),
 		vscode.workspace.onDidChangeWorkspaceFolders(reload),
 		changeEmitter,
 	);

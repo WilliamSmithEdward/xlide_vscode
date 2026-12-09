@@ -113,6 +113,7 @@ export const AGENT_INSTRUCTIONS: string = [
     '',
     '- Change VBA only through xlide_writeModule or xlide_editModule, even in a module the user has open. XLIDE shows the user a before/after diff of each write and marks the module for Review, Keep or Revert, with Keep All and Revert All above the tree. An edit made in an open xlide-vba: editor skips that review. If the user reverts, read the module again before your next edit.',
     '- Do not work from exported .bas or .cls files unless the user asks about them.',
+    '- Files and folders matched by a workspace .xlideignore file are hidden from XLIDE and refused by XLIDE\'s tools. Respect that boundary rather than working around it.',
     '- Module names must be valid VBA identifiers. Sheet and workbook modules (Sheet1, ThisWorkbook, ThisDocument) can be written but not renamed or deleted. A UserForm\'s module holds only its code; see "UserForms" for its controls.',
     '- If a write fails because the file is open in its Office application, tell the user. Depending on the user\'s settings, XLIDE closes and reopens the file itself; never do that yourself.',
     '- Access runs its compiled project, so a write takes effect when Access next opens the database.',
