@@ -33,6 +33,7 @@ vi.mock('vscode', async () => (await import('../helpers/vscodeMock')).vscodeMock
 
 vi.mock('../../src/macroContainerDiscovery', () => ({
     findMacroContainerFiles: vi.fn(async () => state.projects),
+    onDidChangeXlideIgnore: vi.fn(() => ({ dispose: vi.fn() })),
 }));
 
 vi.mock('../../src/xlideFileSystem', () => ({

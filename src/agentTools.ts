@@ -14,6 +14,7 @@ import { ProjectExplorer } from './projectExplorer';
 import { XlideFileSystemProvider } from './xlideFileSystem';
 import { VbaSymbolIndex } from './vbaSymbolIndex';
 import { findMacroContainerFiles, isPathXlideIgnored } from './macroContainerDiscovery';
+import { normalizeIgnorePath } from './xlideIgnore';
 import { canAddVbaProjectTo, containerAppNameForPath } from './macroContainerUi';
 import {
     agentWriteDiffsEnabled,
@@ -210,6 +211,20 @@ function vbaTestSelectionFromInput(input: RunVbaTestsInput): VbaTestSelectionOpt
     return selection;
 }
 
+function isAbsoluteCrossPlatform(value: string): boolean {
+    return value.startsWith('/') || value.startsWith('\\') || /^[a-zA-Z]:[/\\]/.test(value);
+}
+
+function resolveFolderAgainstFile(folder: string, filePath: string | undefined): string {
+    if (isAbsoluteCrossPlatform(folder) || !filePath) {
+        return folder;
+    }
+    const normFile = normalizeIgnorePath(filePath);
+    const lastSlash = normFile.lastIndexOf('/');
+    const baseDir = lastSlash > 0 ? normFile.slice(0, lastSlash) : lastSlash === 0 ? '/' : '';
+    return baseDir ? normalizeIgnorePath(`${baseDir}/${folder}`) : folder;
+}
+
 async function findIgnoredToolPath(input: Record<string, unknown>): Promise<string | undefined> {
     const filePath = typeof input.filePath === 'string' && input.filePath.length > 0
         ? input.filePath
@@ -220,9 +235,7 @@ async function findIgnoredToolPath(input: Record<string, unknown>): Promise<stri
     for (const folderKey of ['exportFolder', 'importFolder'] as const) {
         const folder = input[folderKey];
         if (typeof folder === 'string' && folder.length > 0) {
-            const resolved = path.isAbsolute(folder) || !filePath
-                ? folder
-                : path.resolve(path.dirname(filePath), folder);
+            const resolved = resolveFolderAgainstFile(folder, filePath);
             if (await isPathXlideIgnored(resolved, { isDirectory: true })) {
                 return folder;
             }
