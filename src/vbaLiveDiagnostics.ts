@@ -24,6 +24,7 @@ import {
     moduleNameFromDocument,
 } from './vbaDocumentIdentity';
 import { moduleKindFromType } from './vbaProjectAnalysis';
+import { onDidChangeLinkedExportFolders } from './linkedExportFolderLocator';
 import { onDidChangeVb6Projects } from './vb6ProjectLocator';
 import {
     diagnosticMetadataForCode,
@@ -908,10 +909,17 @@ export function registerVbaDiagnostics(
                     : { localDelayMs: DIAGNOSTIC_PROJECT_CHANGE_DELAY_MS });
             }
         }),
-        // A VB6 project map that just loaded or changed can move a file from
-        // "loose module" to "member of a project", which changes its
-        // analysis: rerun every open file on disk.
+        // A VB6 or linked export-folder map that just loaded or changed can
+        // move a file from "loose module" to "member of a project", which
+        // changes its analysis: rerun every open file on disk.
         onDidChangeVb6Projects(() => {
+            for (const document of vscode.workspace.textDocuments) {
+                if (document.uri.scheme === 'file' && isVbaDocument(document)) {
+                    scheduler.schedule(document);
+                }
+            }
+        }),
+        onDidChangeLinkedExportFolders(() => {
             for (const document of vscode.workspace.textDocuments) {
                 if (document.uri.scheme === 'file' && isVbaDocument(document)) {
                     scheduler.schedule(document);

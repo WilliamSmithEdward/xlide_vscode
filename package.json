@@ -582,6 +582,18 @@
         "icon": "$(export)"
       },
       {
+        "command": "xlide.importCurrentFileToProject",
+        "title": "Import Current File into Office Project",
+        "category": "XLIDE",
+        "icon": "$(cloud-upload)"
+      },
+      {
+        "command": "xlide.toggleAutoImportOnSave",
+        "title": "Toggle Auto-Import on Save",
+        "category": "XLIDE",
+        "icon": "$(sync)"
+      },
+      {
         "command": "xlide.newProject",
         "title": "New Macro-Enabled File",
         "category": "XLIDE",
@@ -1011,6 +1023,16 @@
           "command": "xlide.exportCurrentModuleToFolder",
           "when": "resourceScheme == xlide-vba && !xlide.isWeb",
           "group": "xlide@2"
+        },
+        {
+          "command": "xlide.importCurrentFileToProject",
+          "when": "resourceScheme == file && (resourceExtname == .bas || resourceExtname == .cls || resourceExtname == .frm) && !xlide.isWeb",
+          "group": "xlide@2"
+        },
+        {
+          "command": "xlide.toggleAutoImportOnSave",
+          "when": "resourceScheme == file && (resourceExtname == .bas || resourceExtname == .cls || resourceExtname == .frm) && !xlide.isWeb",
+          "group": "xlide@3"
         },
         {
           "command": "xlide.refactor.extractMethod",

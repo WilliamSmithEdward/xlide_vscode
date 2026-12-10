@@ -251,6 +251,17 @@ describe('projectSettings', () => {
 		await expect(readProjectSettings(project)).rejects.toThrow('Expected "folderLayout" to be "flat" or "folders"');
 	});
 
+	it('rejects non-boolean autoImportOnSave values from disk', async () => {
+		const { project } = tempWorkbook();
+		fs.writeFileSync(
+			settingsPathForProject(project),
+			`${JSON.stringify({ exportFolder: 'C:/repo', autoImportOnSave: 'yes' }, null, 2)}\n`,
+			'utf8',
+		);
+
+		await expect(readProjectSettings(project)).rejects.toThrow('Expected "autoImportOnSave" to be a boolean');
+	});
+
 	it('rejects invalid project analysis settings from disk', async () => {
 		const { project } = tempWorkbook();
 		fs.writeFileSync(

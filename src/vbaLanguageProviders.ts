@@ -36,6 +36,7 @@ import { VbaSymbolIndex } from './vbaSymbolIndex';
 import { registerVbaMemberCompletion } from './vbaMemberCompletion';
 import { DocMetadataLoader } from './vbaDocMetadata';
 import { VbaProjectIndexService } from './vbaProjectIndexService';
+import { registerLinkedExportFolderLocator } from './linkedExportFolderLocator';
 import { registerVb6ProjectLocator } from './vb6ProjectLocator';
 import { analysisSourceForDocument, moduleLocationOfDocument } from './vbaDocumentLocation';
 import { VbaFormattingProvider } from './vbaFormattingProvider';
@@ -60,9 +61,11 @@ export function registerVbaLanguageProviders(
 ): { index: VbaSymbolIndex; projectIndexService: VbaProjectIndexService } {
     const index = new VbaSymbolIndex(bridge);
     const projectIndexService = new VbaProjectIndexService(index);
-    // Which .vbp a file on disk belongs to: the answer every provider below
-    // needs before it can treat a VB6 module like a project module.
+    // Which .vbp or Office exportFolder a file on disk belongs to: the answer
+    // every provider below needs before it can treat a disk module like a
+    // project module.
     registerVb6ProjectLocator(context, bridge);
+    registerLinkedExportFolderLocator(context, log);
 
     registerVbaDiagnostics(context, projectIndexService, workerClient, errorWorker);
     registerVbaAutoBlock(context);

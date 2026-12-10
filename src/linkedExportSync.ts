@@ -1,0 +1,300 @@
+// Reverse-workflow sync for exported `.bas`/`.cls`/`.frm` files on disk.
+//
+// When a file sits inside an Office project's configured `exportFolder`,
+// XLIDE already resolves its IntelliSense, hover, diagnostics, and navigation
+// against the owning Office project via `linkedExportFolderLocator`. This
+// module adds the write-back half:
+//   - a status bar indicator/toggle for `autoImportOnSave`
+//   - `xlide.toggleAutoImportOnSave` to flip write-back on/off per project
+//   - `xlide.importCurrentFileToProject` for one-click manual import of the
+//     active disk file
+//   - opt-in auto-import on explicit Ctrl+S (`onDidSaveTextDocument`) with
+//     external-drift detection so workbook edits made outside the disk file
+//     are never silently clobbered.
+
+import * as path from 'path';
+import * as vscode from 'vscode';
+import {
+	linkedExportModuleOwnerOf,
+	linkedExportResolutionOf,
+	onDidChangeLinkedExportFolders,
+	refreshLinkedExportFolders,
+	type LinkedExportModuleOwner,
+} from './linkedExportFolderLocator';
+import { isPathXlideIgnored } from './macroContainerDiscovery';
+import { folderPathFromRelativeName } from './moduleExport';
+import { importSingleModuleFile } from './moduleImport';
+import { setProjectModuleSyncAutoImportOnSave } from './projectModuleSyncSettings';
+import { moduleIdentityKey, projectIdentityKey } from './projectIdentity';
+import { errorMessage } from './util/errors';
+import { readFolderAnnotation } from './vba/folderAnnotation';
+import { normalizeEol } from './vbaSourceScan';
+import { registerXlideCommand } from './xlideCommandRegistration';
+import { outputLogger, statusMessage, type CommandDeps } from './commands/shared';
+
+/**
+ * Tracks the last-known Office-project source for each linked module so
+ * auto-import on save can detect when the Office file changed externally
+ * (in Excel/VBE or `xlide-vba:`) since the file was opened or last synced.
+ */
+export class LinkedExportDriftTracker {
+	private readonly _baselines = new Map<string, string>();
+
+	private _key(projectPath: string, moduleName: string): string {
+		return `${projectIdentityKey(projectPath)}::${moduleIdentityKey(moduleName)}`;
+	}
+
+	recordBaseline(projectPath: string, moduleName: string, liveSource: string): void {
+		this._baselines.set(this._key(projectPath, moduleName), normalizeEol(liveSource));
+	}
+
+	clearBaseline(projectPath: string, moduleName: string): void {
+		this._baselines.delete(this._key(projectPath, moduleName));
+	}
+
+	/**
+	 * True when we previously observed a baseline for this module, the live
+	 * Office project source no longer matches that baseline, AND the live
+	 * source also differs from the disk source being saved.
+	 */
+	hasExternalDrift(
+		projectPath: string,
+		moduleName: string,
+		currentLiveSource: string,
+		incomingDiskSource: string,
+	): boolean {
+		const baseline = this._baselines.get(this._key(projectPath, moduleName));
+		if (baseline === undefined) {
+			return false;
+		}
+		const normalizedLive = normalizeEol(currentLiveSource);
+		if (normalizedLive === baseline) {
+			return false;
+		}
+		return normalizedLive !== normalizeEol(incomingDiskSource);
+	}
+}
+
+export function registerLinkedExportSync(deps: CommandDeps): vscode.Disposable[] {
+	const { bridge, out } = deps;
+	const log = outputLogger(out);
+	const drift = new LinkedExportDriftTracker();
+
+	const statusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 99);
+	statusBar.command = 'xlide.toggleAutoImportOnSave';
+
+	const renderStatusBar = (editor: vscode.TextEditor | undefined = vscode.window.activeTextEditor): void => {
+		if (!editor || editor.document.uri.scheme !== 'file') {
+			statusBar.hide();
+			return;
+		}
+		const resolution = linkedExportResolutionOf(editor.document.uri.fsPath);
+		if (resolution.kind === 'none') {
+			statusBar.hide();
+			return;
+		}
+		if (resolution.kind === 'ambiguous') {
+			statusBar.text = '$(warning) XLIDE: Multiple projects share this folder';
+			statusBar.tooltip = `This export folder is configured by multiple projects: ${resolution.projectPaths.map((p) => path.basename(p)).join(', ')}.`;
+			statusBar.show();
+			return;
+		}
+		const { owner } = resolution;
+		const projectName = path.basename(owner.projectPath);
+		if (owner.autoImportOnSave) {
+			statusBar.text = `$(sync) XLIDE: Auto-Import On (${projectName})`;
+			statusBar.tooltip = `Saving this file automatically imports "${owner.moduleName}" into ${owner.projectPath}. Click to pause auto-import on save.`;
+		} else {
+			statusBar.text = `$(sync-ignored) XLIDE: Auto-Import Off (${projectName})`;
+			statusBar.tooltip = `Linked to ${owner.projectPath} (IntelliSense active). Click to enable automatic import on save, or run "XLIDE: Import Current File into Office Project".`;
+		}
+		statusBar.show();
+	};
+
+	const seedBaseline = async (document: vscode.TextDocument): Promise<void> => {
+		if (document.uri.scheme !== 'file') {
+			return;
+		}
+		const owner = linkedExportModuleOwnerOf(document.uri.fsPath);
+		if (!owner) {
+			return;
+		}
+		try {
+			const read = await bridge.call<{ source: string }>('readModule', {
+				path: owner.projectPath,
+				module: owner.moduleName,
+				full: true,
+			});
+			drift.recordBaseline(owner.projectPath, owner.moduleName, read.source);
+		} catch {
+			// New module not yet in project, or project not currently accessible.
+		}
+	};
+
+	const runSingleImport = async (
+		owner: LinkedExportModuleOwner,
+		sourcePath: string,
+		command: string,
+		adjustFolderAnnotations: boolean,
+	): Promise<void> => {
+		await bridge.call('ensureProjectAccess', { path: owner.projectPath });
+		const result = await importSingleModuleFile(deps, {
+			projectPath: owner.projectPath,
+			folderPath: owner.exportFolder,
+			sourcePath,
+			relativeName: owner.relativeName,
+			moduleName: owner.moduleName,
+			adjustFolderAnnotations,
+			command,
+			log,
+		});
+		if (result.writtenSource !== undefined) {
+			drift.recordBaseline(owner.projectPath, result.moduleName, result.writtenSource);
+		}
+		const projectName = path.basename(owner.projectPath);
+		if (result.status === 'imported') {
+			const verb = result.created ? 'Created' : 'Imported';
+			statusMessage(`XLIDE: ${verb} ${result.moduleName} into ${projectName}`);
+		} else if (result.status === 'skipped') {
+			statusMessage(`XLIDE: Skipped ${result.moduleName} (${result.reason ?? 'unsupported'})`);
+		} else if (command === 'xlide.importCurrentFileToProject') {
+			statusMessage(`XLIDE: ${result.moduleName} is already up to date in ${projectName}`);
+		}
+	};
+
+	const handleDocumentSave = async (document: vscode.TextDocument): Promise<void> => {
+		if (document.uri.scheme !== 'file') {
+			return;
+		}
+		const owner = linkedExportModuleOwnerOf(document.uri.fsPath);
+		if (!owner || !owner.autoImportOnSave) {
+			return;
+		}
+		if (await isPathXlideIgnored(document.uri.fsPath) || await isPathXlideIgnored(owner.projectPath)) {
+			log(`[linkedImport] Skipping auto-import for ignored path: ${document.uri.fsPath}`);
+			return;
+		}
+		const diskSource = document.getText();
+		try {
+			const live = await bridge.call<{ source: string }>('readModule', {
+				path: owner.projectPath,
+				module: owner.moduleName,
+				full: true,
+			});
+			if (drift.hasExternalDrift(owner.projectPath, owner.moduleName, live.source, diskSource)) {
+				const projectName = path.basename(owner.projectPath);
+				const choice = await vscode.window.showWarningMessage(
+					`XLIDE: "${owner.moduleName}" in ${projectName} was modified outside this file since your last sync. Auto-import paused for this save.`,
+					'Overwrite Office File',
+					'Open Import Preview',
+				);
+				if (choice === 'Overwrite Office File') {
+					await runSingleImport(owner, document.uri.fsPath, 'xlide.autoImportOnSave', false);
+				} else if (choice === 'Open Import Preview') {
+					await vscode.commands.executeCommand('xlide.importModulesFromFolder', { filePath: owner.projectPath });
+				}
+				return;
+			}
+		} catch {
+			// Module may be brand new in the export folder; proceed to create/import.
+		}
+
+		try {
+			await runSingleImport(owner, document.uri.fsPath, 'xlide.autoImportOnSave', false);
+		} catch (err) {
+			const msg = errorMessage(err);
+			log(`[linkedImport] Auto-import failed for ${owner.moduleName}: ${msg}`);
+			vscode.window.showWarningMessage(`XLIDE: Auto-import failed for ${owner.moduleName}: ${msg}`);
+		}
+	};
+
+	// Seed baselines for already-open linked files and render initial status bar.
+	for (const doc of vscode.workspace.textDocuments) {
+		void seedBaseline(doc);
+	}
+	renderStatusBar();
+
+	return [
+		statusBar,
+		vscode.window.onDidChangeActiveTextEditor((editor) => renderStatusBar(editor)),
+		onDidChangeLinkedExportFolders(() => {
+			renderStatusBar();
+			for (const doc of vscode.workspace.textDocuments) {
+				void seedBaseline(doc);
+			}
+		}),
+		vscode.workspace.onDidOpenTextDocument((doc) => { void seedBaseline(doc); }),
+		vscode.workspace.onDidSaveTextDocument((doc) => { void handleDocumentSave(doc); }),
+
+		registerXlideCommand('xlide.toggleAutoImportOnSave', async () => {
+			const editor = vscode.window.activeTextEditor;
+			if (!editor || editor.document.uri.scheme !== 'file') {
+				vscode.window.showInformationMessage('XLIDE: Open an exported .bas, .cls, or .frm file inside a project export folder to toggle auto-import on save.');
+				return;
+			}
+			const resolution = linkedExportResolutionOf(editor.document.uri.fsPath);
+			if (resolution.kind === 'ambiguous') {
+				vscode.window.showWarningMessage(
+					`XLIDE: Multiple projects share this export folder (${resolution.projectPaths.map((p) => path.basename(p)).join(', ')}). Configure distinct export folders to use auto-import on save.`,
+				);
+				return;
+			}
+			if (resolution.kind === 'none') {
+				vscode.window.showInformationMessage('XLIDE: This file is not inside a configured XLIDE export folder. Export your Office project to a folder first.');
+				return;
+			}
+			const { owner } = resolution;
+			const next = !owner.autoImportOnSave;
+			await setProjectModuleSyncAutoImportOnSave(owner.projectPath, next);
+			await refreshLinkedExportFolders();
+			renderStatusBar();
+			const projectName = path.basename(owner.projectPath);
+			statusMessage(`XLIDE: Auto-import on save ${next ? 'enabled' : 'disabled'} for ${projectName}`);
+		}, { errorPrefix: 'Failed to toggle auto-import on save', logTag: 'linkedImport', log }),
+
+		registerXlideCommand('xlide.importCurrentFileToProject', async () => {
+			const editor = vscode.window.activeTextEditor;
+			if (!editor || editor.document.uri.scheme !== 'file') {
+				vscode.window.showWarningMessage('XLIDE: Open an exported .bas, .cls, or .frm file to import it into its Office project.');
+				return;
+			}
+			if (editor.document.isDirty) {
+				const saved = await editor.document.save();
+				if (!saved) {
+					vscode.window.showWarningMessage('XLIDE: Save the current file before importing it.');
+					return;
+				}
+			}
+			const resolution = linkedExportResolutionOf(editor.document.uri.fsPath);
+			if (resolution.kind === 'ambiguous') {
+				vscode.window.showWarningMessage(
+					`XLIDE: Multiple projects share this export folder (${resolution.projectPaths.map((p) => path.basename(p)).join(', ')}). Use "Import Modules from Folder" on the target project instead.`,
+				);
+				return;
+			}
+			if (resolution.kind === 'none') {
+				vscode.window.showWarningMessage('XLIDE: This file is not inside a configured XLIDE export folder. Export your Office project to a folder first.');
+				return;
+			}
+			const { owner } = resolution;
+			if (await isPathXlideIgnored(editor.document.uri.fsPath) || await isPathXlideIgnored(owner.projectPath)) {
+				vscode.window.showWarningMessage('XLIDE: This file or its project is excluded by .xlideignore.');
+				return;
+			}
+			let adjustFolderAnnotations = false;
+			if (owner.folderLayout === 'folders') {
+				const diskFolder = folderPathFromRelativeName(owner.relativeName);
+				const annotatedFolder = readFolderAnnotation(editor.document.getText()).folder;
+				if ((diskFolder ?? '') !== (annotatedFolder ?? '')) {
+					const choice = await vscode.window.showInformationMessage(
+						`XLIDE: "${owner.relativeName}" is in disk subfolder "${diskFolder ?? '(root)'}", which differs from its '@Folder' annotation ("${annotatedFolder ?? '(none)'}"). Adjust '@Folder' on import?`,
+						'Adjust @Folder',
+						'Keep As-Is',
+					);
+					adjustFolderAnnotations = choice === 'Adjust @Folder';
+				}
+			}
+			await runSingleImport(owner, editor.document.uri.fsPath, 'xlide.importCurrentFileToProject', adjustFolderAnnotations);
+		}, { errorPrefix: 'Failed to import current file', logTag: 'linkedImport', log }),
+	];
+}
