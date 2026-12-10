@@ -44,6 +44,8 @@ describe('project module sync settings', () => {
 			exportModeSource: 'default',
 			importMode: 'updateOnly',
 			importModeSource: 'default',
+			folderLayout: 'folders',
+			folderLayoutSource: 'default',
 			settingsPath: settingsPathForProject(project),
 		});
 	});
@@ -54,6 +56,7 @@ describe('project module sync settings', () => {
 			exportFolder: ABSOLUTE_FOLDER,
 			exportMode: 'trueUp',
 			importMode: 'trueUpStandardClass',
+			folderLayout: 'flat',
 		});
 
 		await expect(effectiveProjectModuleSyncSettings(project)).resolves.toEqual({
@@ -63,6 +66,8 @@ describe('project module sync settings', () => {
 			exportModeSource: 'project',
 			importMode: 'trueUpStandardClass',
 			importModeSource: 'project',
+			folderLayout: 'flat',
+			folderLayoutSource: 'project',
 			settingsPath: settingsPathForProject(project),
 		});
 	});

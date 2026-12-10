@@ -2,17 +2,20 @@ import { resolveProjectModuleSyncFolderPath } from './projectModuleSyncSettingsH
 import type { ImportMode, ModuleSyncModeSource } from './moduleSyncPlan';
 import {
     normalizeExportMode,
+    normalizeFolderLayout,
     normalizeImportMode,
     readProjectSettings,
     resolveProjectSetting,
     settingsPathForProject,
     updateProjectSettings,
     type ExportMode,
+    type FolderLayout,
     type ProjectSettingsConfig,
 } from './projectSettings';
 
 export const DEFAULT_PROJECT_EXPORT_MODE: ExportMode = 'exportAll';
 export const DEFAULT_PROJECT_IMPORT_MODE: ImportMode = 'updateOnly';
+export const DEFAULT_PROJECT_FOLDER_LAYOUT: FolderLayout = 'folders';
 
 export type ProjectModuleSyncFolderSource = 'project' | 'session' | 'missing';
 export type ProjectModuleSyncModeSource = ModuleSyncModeSource;
@@ -24,6 +27,8 @@ export interface EffectiveProjectModuleSyncSettings {
     exportModeSource: ProjectModuleSyncModeSource;
     importMode: ImportMode;
     importModeSource: ProjectModuleSyncModeSource;
+    folderLayout: FolderLayout;
+    folderLayoutSource: ProjectModuleSyncModeSource;
     settingsPath: string;
 }
 
@@ -31,6 +36,7 @@ export interface ProjectModuleSyncSettingsPatch {
     folderPath?: string;
     exportMode?: ExportMode;
     importMode?: ImportMode;
+    folderLayout?: FolderLayout;
 }
 
 export async function effectiveProjectModuleSyncSettings(
@@ -54,6 +60,10 @@ export function effectiveProjectModuleSyncSettingsFromConfig(
         value: DEFAULT_PROJECT_IMPORT_MODE,
         source: 'default',
     });
+    const folderLayout = resolveProjectSetting(config.folderLayout, {
+        value: DEFAULT_PROJECT_FOLDER_LAYOUT,
+        source: 'default',
+    });
     const exportFolder = config.exportFolder && config.exportFolder.trim() !== ''
         ? config.exportFolder
         : undefined;
@@ -67,6 +77,8 @@ export function effectiveProjectModuleSyncSettingsFromConfig(
         exportModeSource: exportMode.source,
         importMode: importMode.value,
         importModeSource: importMode.source,
+        folderLayout: folderLayout.value,
+        folderLayoutSource: folderLayout.source,
         settingsPath: settingsPathForProject(projectPath),
     };
 }
@@ -101,5 +113,8 @@ export function projectSettingsWithModuleSyncPatch(
         importMode: patch.importMode === undefined
             ? existing.importMode
             : normalizeImportMode(patch.importMode),
+        folderLayout: patch.folderLayout === undefined
+            ? existing.folderLayout
+            : normalizeFolderLayout(patch.folderLayout),
     };
 }

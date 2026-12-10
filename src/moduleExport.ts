@@ -4,7 +4,9 @@ import * as path from 'path';
 import { ProjectEngine } from './projectEngine';
 import {
     normalizeExportMode,
+    normalizeFolderLayout,
     type ExportMode,
+    type FolderLayout,
 } from './projectSettings';
 import {
     effectiveProjectModuleSyncSettings,
@@ -13,6 +15,7 @@ import {
 import { measurePerformance } from './performanceTrace';
 import { fileExists, isPathInside } from './util/fs';
 import { createKeyedAsyncLock } from './util/keyedAsyncLock';
+import { normalizeFolderPath, readFolderAnnotation } from './vba/folderAnnotation';
 
 const exportFolderLock = createKeyedAsyncLock();
 
@@ -26,9 +29,14 @@ function exportFolderKey(folder: string): string {
 // export filenames case-insensitively on those platforms; otherwise trueUp would
 // classify the just-written export as "stale" and delete it (data loss).
 function caseNormalizedRelName(name: string): string {
+    const normalized = normalizeRelativePath(name);
     return osPlatform() === 'win32' || osPlatform() === 'darwin'
-        ? name.toLowerCase()
-        : name;
+        ? normalized.toLowerCase()
+        : normalized;
+}
+
+function normalizeRelativePath(relPath: string): string {
+    return relPath.replace(/\\/g, '/');
 }
 
 /**
@@ -52,12 +60,14 @@ interface ExportModulesParams {
     filePath: string;
     exportFolder?: string;
     exportMode?: ExportMode;
+    folderLayout?: FolderLayout;
 }
 
 interface ExportModulesResult {
     filePath: string;
     exportFolder: string;
     exportMode: ExportMode;
+    folderLayout: FolderLayout;
     writtenCount: number;
     removedCount: number;
     writtenFiles: string[];
@@ -71,6 +81,7 @@ interface ExportModuleParams {
     moduleName: string;
     exportFolder?: string;
     exportMode?: ExportMode;
+    folderLayout?: FolderLayout;
 }
 
 interface ExportModuleResult {
@@ -79,6 +90,7 @@ interface ExportModuleResult {
     moduleType: string;
     exportFolder: string;
     exportMode: ExportMode;
+    folderLayout: FolderLayout;
     relativeName: string;
     written: boolean;
     writtenFiles: string[];
@@ -94,40 +106,93 @@ function extensionForModuleType(moduleType: string): string {
     return moduleType === 'standard' ? 'bas' : 'cls';
 }
 
+const WINDOWS_RESERVED_NAME_RE = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
+const SKIPPED_SCAN_DIRS = new Set(['.git', '.hg', '.svn', '.vscode', 'node_modules']);
+
 function sanitizeFileName(name: string): string {
     return name.replace(/[<>:"/\\|?*\x00-\x1F]/g, '_').replace(/[. ]+$/g, '');
 }
 
-function isRootVbaModuleFileName(value: string): boolean {
+function sanitizeFolderSegment(segment: string): string {
+    const trimmed = segment.trim();
+    if (trimmed === '' || trimmed === '.' || trimmed === '..') {
+        return '';
+    }
+    const cleaned = sanitizeFileName(trimmed);
+    if (cleaned === '' || cleaned === '.' || cleaned === '..') {
+        return '';
+    }
+    return WINDOWS_RESERVED_NAME_RE.test(cleaned) ? `_${cleaned}` : cleaned;
+}
+
+function folderPathToSegments(folder: string | undefined): string[] {
+    if (!folder) {
+        return [];
+    }
+    return normalizeFolderPath(folder)
+        .split('.')
+        .map(sanitizeFolderSegment)
+        .filter((segment) => segment.length > 0);
+}
+
+function folderPathFromRelativeName(relativeName: string): string | undefined {
+    const normalized = normalizeRelativePath(relativeName);
+    const slash = normalized.lastIndexOf('/');
+    if (slash === -1) {
+        return undefined;
+    }
+    const folder = normalizeFolderPath(normalized.slice(0, slash).replace(/\//g, '.'));
+    return folder.length > 0 ? folder : undefined;
+}
+
+function isVbaModuleFileName(value: string): boolean {
     // A .frx is NOT a module file: it is the binary designer sidecar the VBE's
     // importer reads beside a .frm, so it is neither listed nor ever removed
     // as a stale module.
     return !/[\\/]/.test(value) && /\.(bas|cls|frm)$/i.test(value);
 }
 
-async function listRootVbaModuleFiles(folder: string): Promise<string[]> {
-    let entries: DirectoryEntry[];
-    try {
-        entries = await workspaceFiles.listDirectory(folder);
-    } catch {
-        return [];
-    }
-    return entries
-        .filter((entry) => !entry.isDirectory && isRootVbaModuleFileName(entry.name))
-        .map((entry) => entry.name)
-        .sort((left, right) => left.localeCompare(right));
+async function listVbaModuleFiles(
+    folder: string,
+    options: { recursive?: boolean } = {},
+): Promise<string[]> {
+    const results: string[] = [];
+    const visit = async (dir: string, prefix: string): Promise<void> => {
+        let entries: DirectoryEntry[];
+        try {
+            entries = await workspaceFiles.listDirectory(dir);
+        } catch {
+            return;
+        }
+        for (const entry of entries) {
+            if (entry.isDirectory) {
+                if (!options.recursive || SKIPPED_SCAN_DIRS.has(entry.name.toLowerCase())) {
+                    continue;
+                }
+                const nextPrefix = prefix ? `${prefix}/${entry.name}` : entry.name;
+                await visit(path.join(dir, entry.name), nextPrefix);
+                continue;
+            }
+            if (isVbaModuleFileName(entry.name)) {
+                results.push(prefix ? `${prefix}/${entry.name}` : entry.name);
+            }
+        }
+    };
+    await visit(folder, '');
+    return results.sort((left, right) => left.localeCompare(right));
 }
 
-// Stale repo files for trueUp export: root .bas/.cls/.frm files with no live
+// Stale repo files for trueUp export: .bas/.cls/.frm files with no live
 // project module, guarded against escaping the export folder. Shared by the
 // sync-plan preview and the export action so both agree on what gets removed.
 async function computeStaleExportFiles(
     exportFolder: string,
     liveRelativeNames: ReadonlySet<string>,
+    options: { recursive?: boolean } = {},
 ): Promise<string[]> {
     const stale: string[] = [];
     const liveNormalized = new Set([...liveRelativeNames].map(caseNormalizedRelName));
-    for (const relPath of await listRootVbaModuleFiles(exportFolder)) {
+    for (const relPath of await listVbaModuleFiles(exportFolder, options)) {
         if (liveNormalized.has(caseNormalizedRelName(relPath))) {
             continue;
         }
@@ -140,10 +205,36 @@ async function computeStaleExportFiles(
     return stale;
 }
 
-function relativeNameForModule(mod: ModuleInfo): string {
+async function pruneEmptyParentDirs(rootFolder: string, removedFilePath: string): Promise<void> {
+    const resolvedRoot = path.resolve(rootFolder);
+    let current = path.resolve(path.dirname(removedFilePath));
+    while (current !== resolvedRoot && isPathInside(resolvedRoot, current)) {
+        const removed = await workspaceFiles.removeEmptyDirectory(current);
+        if (!removed) {
+            break;
+        }
+        const parent = path.dirname(current);
+        if (parent === current) {
+            break;
+        }
+        current = parent;
+    }
+}
+
+function relativeNameForModule(
+    mod: ModuleInfo,
+    options: { folderLayout?: FolderLayout; source?: string } = {},
+): string {
     const safeName = sanitizeFileName(mod.name) || mod.name;
     const ext = extensionForModuleType(mod.type);
-    return `${safeName}.${ext}`;
+    const fileName = `${safeName}.${ext}`;
+    if (options.folderLayout === 'folders' && typeof options.source === 'string') {
+        const segments = folderPathToSegments(readFolderAnnotation(options.source).folder);
+        if (segments.length > 0) {
+            return `${segments.join('/')}/${fileName}`;
+        }
+    }
+    return fileName;
 }
 
 async function exportModuleFile(
@@ -152,10 +243,8 @@ async function exportModuleFile(
     mod: ModuleInfo,
     exportFolder: string,
     source?: string,
+    folderLayout: FolderLayout = 'folders',
 ): Promise<{ relativeName: string; sidecarRelativeName?: string; written: boolean }> {
-    const relativeName = relativeNameForModule(mod);
-    const outPath = path.join(exportFolder, relativeName);
-
     // A form exports as a pair: the composed .frm and the .frx sidecar the
     // designer travels in. When the designer cannot be read, the .frm is the
     // module text alone and no sidecar is written - never a guessed one.
@@ -165,10 +254,16 @@ async function exportModuleFile(
                 'readFormExport',
                 { path: filePath, module: mod.name },
             );
+            const relativeName = relativeNameForModule(mod, { folderLayout, source: pair.frm });
+            const outPath = path.join(exportFolder, relativeName);
+            if (!isPathInside(exportFolder, outPath)) {
+                throw new Error(`Refusing to write outside the export folder: ${relativeName}`);
+            }
             const frxBytes = Buffer.isBuffer(pair.frx)
                 ? pair.frx
                 : Buffer.from((pair.frx as { data?: number[] }).data ?? []);
             const sidecarRelativeName = relativeName.replace(/\.frm$/i, '.frx');
+            await workspaceFiles.makeDirectory(path.dirname(outPath));
             await workspaceFiles.writeText(outPath, pair.frm);
             await workspaceFiles.writeBytes(path.join(exportFolder, sidecarRelativeName), frxBytes);
             return { relativeName, sidecarRelativeName, written: true };
@@ -178,6 +273,12 @@ async function exportModuleFile(
     }
 
     const moduleSource = source ?? await readFullModuleSource(bridge, filePath, mod.name);
+    const relativeName = relativeNameForModule(mod, { folderLayout, source: moduleSource });
+    const outPath = path.join(exportFolder, relativeName);
+    if (!isPathInside(exportFolder, outPath)) {
+        throw new Error(`Refusing to write outside the export folder: ${relativeName}`);
+    }
+    await workspaceFiles.makeDirectory(path.dirname(outPath));
     await workspaceFiles.writeText(outPath, moduleSource);
     return { relativeName, written: true };
 }
@@ -246,8 +347,8 @@ async function loadProjectModulesWithSources(
  * present.
  */
 async function withExportTarget<T>(
-    params: { filePath: string; exportFolder?: string; exportMode?: ExportMode },
-    body: (exportFolder: string, exportMode: ExportMode) => Promise<T>,
+    params: { filePath: string; exportFolder?: string; exportMode?: ExportMode; folderLayout?: FolderLayout },
+    body: (exportFolder: string, exportMode: ExportMode, folderLayout: FolderLayout) => Promise<T>,
 ): Promise<T> {
     const existingSettings = await effectiveProjectModuleSyncSettings(params.filePath);
     const exportFolder = params.exportFolder ?? existingSettings.folderPath;
@@ -255,9 +356,10 @@ async function withExportTarget<T>(
         throw new Error('No export folder configured. Choose a folder first or provide exportFolder.');
     }
     const exportMode = normalizeExportMode(params.exportMode ?? existingSettings.exportMode);
+    const folderLayout = normalizeFolderLayout(params.folderLayout ?? existingSettings.folderLayout);
     return withExportFolderLock(exportFolder, async () => {
         await workspaceFiles.makeDirectory(exportFolder);
-        return body(exportFolder, exportMode);
+        return body(exportFolder, exportMode, folderLayout);
     });
 }
 
@@ -267,7 +369,7 @@ async function exportProjectModule(
 ): Promise<ExportModuleResult> {
     return measurePerformance('moduleExport.single', params.moduleName, async () => {
     const modules = await bridge.call<ModuleInfo[]>('listModules', { path: params.filePath });
-    return withExportTarget(params, async (exportFolder, exportMode) => {
+    return withExportTarget(params, async (exportFolder, exportMode, folderLayout) => {
 
 
     const mod = modules.find(
@@ -277,11 +379,12 @@ async function exportProjectModule(
         throw new Error(`Module "${params.moduleName}" was not found in the project.`);
     }
 
-    const exported = await exportModuleFile(bridge, params.filePath, mod, exportFolder);
+    const exported = await exportModuleFile(bridge, params.filePath, mod, exportFolder, undefined, folderLayout);
 
     const updatedSettings = await updateProjectModuleSyncSettings(params.filePath, {
         folderPath: exportFolder,
         exportMode,
+        folderLayout,
     });
 
     return {
@@ -290,6 +393,7 @@ async function exportProjectModule(
         moduleType: mod.type,
         exportFolder,
         exportMode,
+        folderLayout,
         relativeName: exported.relativeName,
         written: exported.written,
         writtenFiles: exported.written ? [exported.relativeName] : [],
@@ -305,7 +409,7 @@ async function exportProjectModules(
 ): Promise<ExportModulesResult> {
     return measurePerformance('moduleExport.project', path.basename(params.filePath), async () => {
     const { modules, sourceFor } = await loadProjectModulesWithSources(bridge, params.filePath);
-    return withExportTarget(params, async (exportFolder, exportMode) => {
+    return withExportTarget(params, async (exportFolder, exportMode, folderLayout) => {
 
 
     const liveRelativeNames = new Set<string>();
@@ -319,6 +423,7 @@ async function exportProjectModules(
             mod,
             exportFolder,
             await sourceFor(mod.name),
+            folderLayout,
         );
         liveRelativeNames.add(exported.relativeName);
         writtenFiles.push(exported.relativeName);
@@ -328,8 +433,13 @@ async function exportProjectModules(
     }
 
     if (exportMode === 'trueUp') {
-        for (const relPath of await computeStaleExportFiles(exportFolder, liveRelativeNames)) {
-            await workspaceFiles.remove(path.join(exportFolder, relPath));
+        const recursive = folderLayout === 'folders';
+        for (const relPath of await computeStaleExportFiles(exportFolder, liveRelativeNames, { recursive })) {
+            const stalePath = path.join(exportFolder, relPath);
+            await workspaceFiles.remove(stalePath);
+            if (recursive) {
+                await pruneEmptyParentDirs(exportFolder, stalePath);
+            }
             removedFiles.push(relPath);
         }
     }
@@ -337,12 +447,14 @@ async function exportProjectModules(
     const updatedSettings = await updateProjectModuleSyncSettings(params.filePath, {
         folderPath: exportFolder,
         exportMode,
+        folderLayout,
     });
 
     return {
         filePath: params.filePath,
         exportFolder,
         exportMode,
+        folderLayout,
         writtenCount: writtenFiles.length,
         removedCount: removedFiles.length,
         writtenFiles,
@@ -363,9 +475,14 @@ export {
     type ProjectModulesWithSources,
     computeStaleExportFiles,
     extensionForModuleType,
+    folderPathFromRelativeName,
+    folderPathToSegments,
+    listVbaModuleFiles,
     loadProjectModulesWithSources,
+    pruneEmptyParentDirs,
     relativeNameForModule,
     sanitizeFileName,
+    sanitizeFolderSegment,
     exportProjectModule,
     exportProjectModules,
 };

@@ -84,6 +84,19 @@ export const workspaceFiles: WorkspaceFiles = {
         }
     },
 
+    async removeEmptyDirectory(dirPath: string): Promise<boolean> {
+        try {
+            const entries = await vscode.workspace.fs.readDirectory(uriOf(dirPath));
+            if (entries.length > 0) {
+                return false;
+            }
+            await vscode.workspace.fs.delete(uriOf(dirPath), { recursive: false });
+            return true;
+        } catch {
+            return false;
+        }
+    },
+
     writeTextDuringShutdown(filePath: string, text: string): void {
         // There is no synchronous write in a browser. Starting it and not
         // waiting keeps the same best-effort contract the desktop has: the

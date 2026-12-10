@@ -3,7 +3,12 @@
 // read leniently: the four spellings below all name the same folder.
 
 import { describe, expect, it } from 'vitest';
-import { normalizeFolderPath, readFolderAnnotation } from '../../src/vba/folderAnnotation';
+import {
+	formatFolderAnnotation,
+	normalizeFolderPath,
+	readFolderAnnotation,
+	setFolderAnnotation,
+} from '../../src/vba/folderAnnotation';
 
 const folderOf = (source: string): string | undefined =>
 	readFolderAnnotation(source).folder;
@@ -119,5 +124,47 @@ describe('reading a prefix of the module rather than all of it', () => {
 		// would stop the caller from making the read that finds the whole name.
 		expect(readFolderAnnotation('Option Explicit\n\'@Folder("Accounts.Led', { truncated: true }))
 			.toEqual({ complete: false });
+	});
+});
+
+describe('rewriting the folder annotation', () => {
+	it('formats canonical Rubberduck @Folder annotations', () => {
+		expect(formatFolderAnnotation('Core . Util')).toBe('\'@Folder("Core.Util")');
+	});
+
+	it('inserts @Folder right after VBA headers and Attribute lines while preserving CRLF', () => {
+		const src = [
+			'VERSION 1.0 CLASS',
+			'BEGIN',
+			'  MultiUse = -1  \'True',
+			'END',
+			'Attribute VB_Name = "MyClass"',
+			'Option Explicit',
+			'',
+		].join('\r\n');
+		expect(setFolderAnnotation(src, 'Core.Util')).toBe([
+			'VERSION 1.0 CLASS',
+			'BEGIN',
+			'  MultiUse = -1  \'True',
+			'END',
+			'Attribute VB_Name = "MyClass"',
+			'\'@Folder("Core.Util")',
+			'Option Explicit',
+			'',
+		].join('\r\n'));
+	});
+
+	it('replaces an existing lenient @Folder annotation in place', () => {
+		const src = 'Attribute VB_Name = "Mod1"\n\'@Folder(Old)\nOption Explicit\n';
+		expect(setFolderAnnotation(src, 'Core.New')).toBe(
+			'Attribute VB_Name = "Mod1"\n\'@Folder("Core.New")\nOption Explicit\n',
+		);
+	});
+
+	it('removes a standalone @Folder line when moving back to root', () => {
+		const src = 'Attribute VB_Name = "Mod1"\r\n\'@Folder("Core")\r\nOption Explicit\r\n';
+		expect(setFolderAnnotation(src, undefined)).toBe(
+			'Attribute VB_Name = "Mod1"\r\nOption Explicit\r\n',
+		);
 	});
 });

@@ -105,6 +105,7 @@
                 folderPath: plan.folderPath,
                 exportMode: plan.direction === 'export' ? el('syncMode').value : undefined,
                 importMode: plan.direction === 'import' ? el('syncMode').value : undefined,
+                folderLayout: el('folderLayout').value,
             };
         }
 
@@ -275,6 +276,11 @@
             const modeSource = plan.direction === 'export' ? plan.exportModeSource : plan.importModeSource;
             el('modeSource').textContent = `Source: ${settingsSourceLabel(modeSource)}`;
             setTooltip('modeSource', `This mode uses a project override when present, otherwise the built-in default.${settingsPathDescription()}`);
+            const layout = el('folderLayout');
+            layout.value = plan.folderLayout || 'folders';
+            el('layoutSource').textContent = `Source: ${settingsSourceLabel(plan.folderLayoutSource)}`;
+            setTooltip('folderLayout', 'By @Folder Annotation (default) mirrors Rubberduck @Folder("A.B") paths into subfolders. Flat stores all modules in one folder.');
+            setTooltip('layoutSource', `This layout uses a project override when present, otherwise the built-in default (By @Folder Annotation).${settingsPathDescription()}`);
             updateModeTitle();
             el('selectChanged').textContent = 'Select Pending';
             setTooltip('selectChanged', plan.direction === 'import'
@@ -568,6 +574,7 @@
             el('apply').disabled = applying || applied || selectedItems.length === 0;
             el('chooseFolder').disabled = applying;
             el('syncMode').disabled = applying;
+            el('folderLayout').disabled = applying;
         }
 
         function clearSettingsAutosave() {
@@ -639,6 +646,9 @@
         });
         el('syncMode').addEventListener('change', () => {
             updateModeTitle();
+            refreshSettings();
+        });
+        el('folderLayout').addEventListener('change', () => {
             refreshSettings();
         });
         el('cancel').addEventListener('click', () => {

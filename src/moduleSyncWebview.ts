@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
 import type { ImportMode, ModuleSyncFolderSource, ModuleSyncModeSource, ModuleSyncPlan } from './moduleSyncPlan';
-import { settingsPathForProject, type ExportMode } from './projectSettings';
+import { settingsPathForProject, type ExportMode, type FolderLayout } from './projectSettings';
 import { measurePerformance, measurePerformanceSync } from './performanceTrace';
 import { randomNonce, scriptJson } from './webview/html';
 import { webviewHeadHtml } from './webview/page';
@@ -24,6 +24,9 @@ export interface ModuleSyncSettings {
     exportModeSource?: ModuleSyncModeSource;
     importMode?: ImportMode;
     importModeSource?: ModuleSyncModeSource;
+    folderLayout?: FolderLayout;
+    folderLayoutSource?: ModuleSyncModeSource;
+    adjustFolderAnnotations?: boolean;
     settingsPath?: string;
 }
 
@@ -172,6 +175,7 @@ export function openModuleSyncPreview(
             folderPath?: string;
             exportMode?: ExportMode;
             importMode?: ImportMode;
+            folderLayout?: FolderLayout;
             itemId?: string;
             side?: 'left' | 'right';
             showHeaders?: boolean;
@@ -315,7 +319,7 @@ function renderModuleSyncHtml(plan: ModuleSyncPlan): string {
 
 function settingsFromMessage(
     plan: ModuleSyncPlan,
-    message: { folderPath?: string; exportMode?: ExportMode; importMode?: ImportMode },
+    message: { folderPath?: string; exportMode?: ExportMode; importMode?: ImportMode; folderLayout?: FolderLayout },
 ): ModuleSyncSettings {
     const exportModeSource = message.exportMode !== undefined && message.exportMode !== plan.exportMode
         ? 'session'
@@ -323,6 +327,10 @@ function settingsFromMessage(
     const importModeSource = message.importMode !== undefined && message.importMode !== plan.importMode
         ? 'session'
         : plan.importModeSource;
+    const folderLayoutChanged = message.folderLayout !== undefined && message.folderLayout !== plan.folderLayout;
+    const folderLayoutSource = folderLayoutChanged
+        ? 'session'
+        : plan.folderLayoutSource;
     return {
         folderPath: message.folderPath ?? plan.folderPath,
         folderPathSource: plan.folderPathSource,
@@ -330,6 +338,9 @@ function settingsFromMessage(
         exportModeSource,
         importMode: message.importMode ?? plan.importMode,
         importModeSource,
+        folderLayout: message.folderLayout ?? plan.folderLayout,
+        folderLayoutSource,
+        adjustFolderAnnotations: folderLayoutChanged ? undefined : plan.adjustFolderAnnotations,
         settingsPath: plan.settingsPath,
     };
 }
@@ -342,10 +353,13 @@ export function settingsFromPlan(plan: ModuleSyncPlan): ModuleSyncSettings {
         exportModeSource: plan.exportModeSource,
         importMode: plan.importMode,
         importModeSource: plan.importModeSource,
+        folderLayout: plan.folderLayout,
+        folderLayoutSource: plan.folderLayoutSource,
+        adjustFolderAnnotations: plan.adjustFolderAnnotations,
         settingsPath: plan.settingsPath,
     };
 }
 
 function isModuleSyncWatchedPath(filePath: string): boolean {
-    return /\.(bas|cls)$/i.test(filePath);
+    return /\.(bas|cls|frm)$/i.test(filePath);
 }

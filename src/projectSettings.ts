@@ -16,6 +16,7 @@ import { errorMessage } from './util/errors';
 import { createKeyedAsyncLock } from './util/keyedAsyncLock';
 
 type ExportMode = 'exportAll' | 'trueUp';
+type FolderLayout = 'flat' | 'folders';
 type ProjectSettingSource = 'project' | XlideGlobalSettingSource;
 
 interface ResolvedProjectSetting<T> {
@@ -27,6 +28,7 @@ interface ProjectSettingsConfig {
     exportFolder?: string;
     exportMode?: ExportMode;
     importMode?: ImportMode;
+    folderLayout?: FolderLayout;
     analysis?: ProjectAnalysisSettingsConfig;
     tests?: ProjectTestSettingsConfig;
 }
@@ -70,6 +72,10 @@ function normalizeImportMode(mode: ImportMode | unknown): ImportMode {
     return mode === 'trueUpStandardClass' ? 'trueUpStandardClass' : 'updateOnly';
 }
 
+function normalizeFolderLayout(layout: FolderLayout | unknown): FolderLayout {
+    return layout === 'flat' ? 'flat' : 'folders';
+}
+
 function resolveProjectSetting<T>(
     projectValue: T | undefined,
     fallback: { value: T; source: XlideGlobalSettingSource },
@@ -89,6 +95,7 @@ function normalizeProjectSettingsConfig(config: {
     exportFolder?: unknown;
     exportMode?: unknown;
     importMode?: unknown;
+    folderLayout?: unknown;
     analysis?: unknown;
     tests?: unknown;
 }): ProjectSettingsConfig {
@@ -113,7 +120,7 @@ function codecProjectSettingsConfig(
     reject: ProjectSettingsReject,
 ): ProjectSettingsConfig {
     if (reject) {
-        assertKnownKeys(value, 'root', ['exportFolder', 'exportMode', 'importMode', 'analysis', 'tests'], reject);
+        assertKnownKeys(value, 'root', ['exportFolder', 'exportMode', 'importMode', 'folderLayout', 'analysis', 'tests'], reject);
     }
     const config: ProjectSettingsConfig = {};
     const exportFolder = codecOptionalString(value.exportFolder, 'exportFolder', reject);
@@ -127,6 +134,10 @@ function codecProjectSettingsConfig(
     const importMode = codecImportMode(value.importMode, 'importMode', reject);
     if (importMode !== undefined) {
         config.importMode = importMode;
+    }
+    const folderLayout = codecFolderLayout(value.folderLayout, 'folderLayout', reject);
+    if (folderLayout !== undefined) {
+        config.folderLayout = folderLayout;
     }
     const analysis = codecAnalysisSettings(value.analysis, 'analysis', reject);
     if (analysis) {
@@ -312,6 +323,20 @@ function codecImportMode(
         return value;
     }
     return reject?.(`Expected "${fieldPath}" to be "updateOnly" or "trueUpStandardClass".`);
+}
+
+function codecFolderLayout(
+    value: unknown,
+    fieldPath: string,
+    reject: ProjectSettingsReject,
+): FolderLayout | undefined {
+    if (value === undefined) {
+        return undefined;
+    }
+    if (value === 'flat' || value === 'folders') {
+        return value;
+    }
+    return reject?.(`Expected "${fieldPath}" to be "flat" or "folders".`);
 }
 
 function assertKnownKeys(
@@ -504,6 +529,7 @@ function findJsonRootEnd(raw: string, start: number): number | undefined {
 
 export {
     type ExportMode,
+    type FolderLayout,
     type ResolvedProjectSetting,
     type ProjectAnalysisSettingsConfig,
     type ProjectSettingSource,
@@ -512,6 +538,7 @@ export {
     ProjectSettingsError,
     isProjectSettingsError,
     normalizeExportMode,
+    normalizeFolderLayout,
     normalizeImportMode,
     readProjectSettings,
     resolveProjectSetting,

@@ -8,6 +8,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { splitFrmSource } from './vba/formDesigner';
+import { setFolderAnnotation } from './vba/folderAnnotation';
 import { withExportFolderLock } from './moduleExport';
 import type { ModuleSyncPlan, ModuleSyncPlanItem } from './moduleSyncPlan';
 import { updateProjectModuleSyncSettings } from './projectModuleSyncSettings';
@@ -123,6 +124,14 @@ export async function applyImportModuleSyncPlan(
             }
             continue;
         }
+        if (item.status === 'read-error') {
+            skipped.push({
+                moduleName: item.moduleName,
+                relativeName: item.relativeName,
+                reason: item.detail ?? 'read error',
+            });
+            continue;
+        }
         if (item.status === 'skipping-import' || (item.unsupportedDirectCreation && !item.existsInProject)) {
             skipped.push({
                 moduleName: item.moduleName,
@@ -148,8 +157,11 @@ export async function applyImportModuleSyncPlan(
             const sourcePath = item.sourcePath;
             // Read under the folder lock so a concurrent export cannot have a
             // half-written file in flight when we read it.
-            const source = await withExportFolderLock(plan.folderPath, () =>
+            const rawSource = await withExportFolderLock(plan.folderPath, () =>
                 fs.promises.readFile(sourcePath, 'utf8'));
+            const source = plan.adjustFolderAnnotations && item.folderMismatch
+                ? setFolderAnnotation(rawSource, item.diskFolder)
+                : rawSource;
             const before = options.agentReviewHandled
                 ? await moduleBefore(deps, plan.projectPath, item.moduleName)
                 : { before: '', beforeExisted: item.existsInProject };
@@ -211,6 +223,7 @@ export async function applyImportModuleSyncPlan(
             folderPath: plan.folderPath,
             exportMode: plan.exportMode,
             importMode: plan.importMode,
+            folderLayout: plan.folderLayout,
         });
     } catch (err) {
         failed.push('project settings');

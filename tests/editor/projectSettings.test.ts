@@ -240,6 +240,17 @@ describe('projectSettings', () => {
 		await expect(readProjectSettings(project)).rejects.toThrow('Expected "exportMode" to be "exportAll" or "trueUp"');
 	});
 
+	it('rejects invalid folderLayout values from disk', async () => {
+		const { project } = tempWorkbook();
+		fs.writeFileSync(
+			settingsPathForProject(project),
+			`${JSON.stringify({ exportFolder: 'C:/repo', folderLayout: 'nested' }, null, 2)}\n`,
+			'utf8',
+		);
+
+		await expect(readProjectSettings(project)).rejects.toThrow('Expected "folderLayout" to be "flat" or "folders"');
+	});
+
 	it('rejects invalid project analysis settings from disk', async () => {
 		const { project } = tempWorkbook();
 		fs.writeFileSync(
