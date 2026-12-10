@@ -301,6 +301,7 @@ export class VbaEditorProjectContextService implements vscode.Disposable {
 	private readonly _projectContextCache = new Map<string, CachedEditorProjectContext>();
 	private readonly _localContextCache = new Map<string, CachedLocalEditorProjectContext>();
 	private readonly _projectContextBuilds = new Map<string, EditorProjectContextBuild>();
+	private readonly _projectIndexWarms = new Map<string, Promise<void>>();
 	private _nextBuildId = 0;
 	private readonly _projectContextWarmTimers = new Map<string, { timer: ReturnType<typeof setTimeout>; document: vscode.TextDocument; documentVersion: number }>();
 
@@ -322,6 +323,7 @@ export class VbaEditorProjectContextService implements vscode.Disposable {
 	dispose(): void {
 		this._disposed = true;
 		this._documentCloseSubscription.dispose();
+		this._projectIndexWarms.clear();
 		this.invalidate();
 	}
 
@@ -544,8 +546,52 @@ export class VbaEditorProjectContextService implements vscode.Disposable {
 		}, documentVersion);
 	}
 
+	/**
+	 * Warms the shared project index for `document`'s project in the background
+	 * without tying it to `document.version`. Subsequent keystrokes in the
+	 * active module never cancel this load, so once the project index finishes
+	 * loading, `readyEditorProjectContext(document)` immediately serves full
+	 * cross-module symbols (including sibling module names) synchronously.
+	 */
+	warmProjectIndex(document: vscode.TextDocument): void {
+		if (this._disposed || document.isClosed) { return; }
+		const location = moduleLocationOfDocument(document);
+		if (!location) { return; }
+		if (this._projectIndexService.cachedContextForProject?.(location.projectPath)) {
+			return;
+		}
+		const projectKey = projectIdentityKey(location.projectPath);
+		if (this._projectIndexWarms.has(projectKey)) {
+			return;
+		}
+		// Defer to the next turn so project loading never runs synchronously
+		// ahead of an available completion or hover response.
+		const warm = new Promise<void>((resolve) => {
+			setTimeout(() => {
+				if (this._disposed) {
+					resolve();
+					return;
+				}
+				void this._projectIndexService.contextForProject(location.projectPath, 'live')
+					.then(() => resolve(), () => resolve());
+			}, 0);
+		}).finally(() => {
+			if (this._projectIndexWarms.get(projectKey) === warm) {
+				this._projectIndexWarms.delete(projectKey);
+			}
+		});
+		this._projectIndexWarms.set(projectKey, warm);
+	}
+
 	warmEditorProjectContext(document: vscode.TextDocument, source: string): void {
 		if (this._disposed || document.isClosed) { return; }
+		if (moduleLocationOfDocument(document)) {
+			// Project-backed modules share one project-level warm that survives
+			// per-keystroke version bumps; once loaded, readyEditorProjectContext
+			// serves the full cross-module context synchronously.
+			this.warmProjectIndex(document);
+			return;
+		}
 		const key = document.uri.toString();
 		const documentVersion = document.version;
 		const build = this._projectContextBuilds.get(key);

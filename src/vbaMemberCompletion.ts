@@ -88,6 +88,9 @@ export function registerVbaMemberCompletion(
 		vscode.window.onDidChangeActiveTextEditor((editor) => {
 			keywordSnippets.handleActiveEditorChange(editor);
 			canonicalCase.handleActiveEditorChange(editor);
+			if (editor && isVbaDocument(editor.document)) {
+				projectContext.warmProjectIndex(editor.document);
+			}
 		}),
 		vscode.window.onDidChangeWindowState((state) => {
 			canonicalCase.handleWindowStateChange(state);
@@ -114,5 +117,8 @@ export function registerVbaMemberCompletion(
 		}),
 		vscode.workspace.onDidCloseTextDocument((doc) => { keywordSnippets.handleDocumentClose(doc); canonicalCase.handleDocumentClose(doc); }),
 	);
+	if (vscode.window.activeTextEditor && isVbaDocument(vscode.window.activeTextEditor.document)) {
+		projectContext.warmProjectIndex(vscode.window.activeTextEditor.document);
+	}
 }
 

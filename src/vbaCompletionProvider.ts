@@ -630,6 +630,15 @@ export class VbaMemberCompletionProvider implements vscode.CompletionItemProvide
 	}
 
 	private _memberItemKind(mem: MemberCompletion): vscode.CompletionItemKind {
+		if (mem.symbolKind === 'constant') {
+			return vscode.CompletionItemKind.Constant;
+		}
+		if (mem.symbolKind === 'enum') {
+			return vscode.CompletionItemKind.Enum;
+		}
+		if (mem.symbolKind === 'enumMember') {
+			return vscode.CompletionItemKind.EnumMember;
+		}
 		switch (mem.kind) {
 			case 'method':
 				return vscode.CompletionItemKind.Method;

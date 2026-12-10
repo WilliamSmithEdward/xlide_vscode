@@ -294,7 +294,7 @@ function moduleRawIntegerConstantExpressions(mod: ModuleSymbols): Map<string, st
 	return out;
 }
 
-function isVisibleProjectObjectMember(symbol: VbaSymbol): boolean {
+function isVisibleProjectObjectMember(symbol: VbaSymbol, mod: ModuleSymbols): boolean {
 	if (isProcedureKind(symbol.kind)) {
 		return symbol.visibility !== 'Private';
 	}
@@ -303,6 +303,13 @@ function isVisibleProjectObjectMember(symbol: VbaSymbol): boolean {
 	}
 	if (symbol.kind === 'moduleVariable') {
 		return symbol.visibility === 'Public' || symbol.visibility === 'Global';
+	}
+	if (symbol.kind === 'enum') {
+		return isTypeExported(symbol);
+	}
+	if (symbol.kind === 'enumMember') {
+		const container = enumContainerForMember(mod, symbol);
+		return container ? isEnumMemberExported(container, mod.moduleKind) : false;
 	}
 	return false;
 }
@@ -1368,7 +1375,7 @@ export class ProjectIndex {
 				: true,
 			members,
 			privateMembers: projectMemberCandidateSymbols(mod, false)
-				.filter((symbol) => !isVisibleProjectObjectMember(symbol) && projectObjectMemberKind(symbol) !== undefined)
+				.filter((symbol) => !isVisibleProjectObjectMember(symbol, mod) && projectObjectMemberKind(symbol) !== undefined)
 				.map((symbol) => symbol.name),
 		};
 	}
@@ -1794,7 +1801,11 @@ export class ProjectIndex {
 	}
 
 	private visibleObjectMembers(mod: ModuleSymbols): VbaProjectClassMember[] {
-		return this.visibleProjectMembers(mod, (symbol) => isVisibleProjectObjectMember(symbol));
+		return this.visibleProjectMembers(
+			mod,
+			(symbol) => isVisibleProjectObjectMember(symbol, mod),
+			{ includeEnumMembers: true },
+		);
 	}
 
 	private visibleStandardModuleMembers(
@@ -1867,6 +1878,9 @@ export class ProjectIndex {
 			byName.set(key, {
 				name: symbol.name,
 				kind,
+				...(symbol.kind === 'constant' || symbol.kind === 'enum' || symbol.kind === 'enumMember'
+					? { symbolKind: symbol.kind }
+					: {}),
 				returns: projectObjectMemberReturnType(symbol, mod),
 				signature: projectObjectMemberSignature(symbol),
 				writable: projectObjectMemberWritable(symbol),
