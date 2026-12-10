@@ -260,11 +260,12 @@
           "enum": [
             "code",
             "name",
-            "kind"
+            "kind",
+            "visibility"
           ],
           "scope": "machine",
           "default": "code",
-          "description": "The order the XLIDE explorer lists a module's members in. Code keeps the order they are written in. Name sorts them by name. Kind lists Enums, Types, Subs, Functions, then Properties, each by name. A property's Get, Let and Set stay together in every order. The Sort Members button above the explorer switches it too."
+          "description": "The order the XLIDE explorer lists a module's members in. Code keeps the order they are written in. Name sorts them by name. Kind lists Constants, Enums, Types, Subs, Functions, then Properties, each by name. Visibility groups Public, Friend, then Private, each by name. A property's Get, Let and Set stay together in every order. The Sort Members button above the explorer switches it too."
         },
         "xlide.vb6.codePage": {
           "type": "string",

@@ -2,7 +2,18 @@ import * as vscode from 'vscode';
 import * as path from 'path';
 import { ProjectEngine } from './projectEngine';
 import { moduleIdentityKey, projectIdentityKey } from './xlideFileSystem';
-import { compareVbaModulesForTreeOrder, memberThemeIconName, moduleThemeIconName, orderModuleMembers } from './moduleDisplay';
+import {
+    compareVbaModulesForTreeOrder,
+    defaultMemberVisibility,
+    memberIconFileName,
+    memberRowDescription,
+    memberRowTooltip,
+    memberThemeIconName,
+    moduleThemeIconName,
+    orderModuleMembers,
+    type MemberVisibility,
+    type ModuleMemberEntry,
+} from './moduleDisplay';
 import { buildFolderTree, folderPathChain, type FolderTree, type FolderTreeFolder } from './folderTree';
 import type { XlideExplorerMemberSort, XlideExplorerView } from './globalSettings';
 import { canAddVbaProjectTo, containerAppNameForPath, containerContextValue, isVb6ProjectPath } from './macroContainerUi';
@@ -43,8 +54,12 @@ export interface XlideNode {
      * project): opening the node opens this file, not a virtual document.
      */
     moduleFilePath?: string;
-    /** 1-based line number of the procedure, Enum or Type (for 'sub' nodes). */
+    /** 1-based line number of the procedure, Const, Enum or Type (for 'sub' nodes). */
     line?: number;
+    /** Member kind (`Sub`, `Function`, `Property Get`, `Const`, `Enum`, `Type`) for 'sub' nodes. */
+    memberKind?: string;
+    /** Effective member visibility (`Public`, `Friend`, `Private`) for 'sub' nodes. */
+    memberVisibility?: MemberVisibility;
     /**
      * sub only: which of the module's rows with this label it is, from 0.
      * Two share a label only while a duplicate procedure is being edited.
@@ -130,8 +145,8 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
     // leave a just-added module invisible until the next refresh).
     private _generation = 0;
     private _disposed = false;
-    private _subsListCache = new Map<string, Array<{ name: string; kind: string; line: number }>>();
-    private _subsListLoads = new Map<string, Promise<Array<{ name: string; kind: string; line: number }>>>();
+    private _subsListCache = new Map<string, ModuleMemberEntry[]>();
+    private _subsListLoads = new Map<string, Promise<ModuleMemberEntry[]>>();
     private _subListVersions = new Map<string, number>();
     // The drawn sub/designer rows of a module, kept so reveal() can name one.
     private _subNodes = new Map<string, { nodes: XlideNode[]; byLabel: Map<string, XlideNode> }>();
@@ -539,6 +554,10 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
                 // Its tree item id, which names the file, the surface and the
                 // shape's place among groups.
                 return `${node.kind}::${this._shapes.treeItem(node).id}`;
+            case 'sub': {
+                const memberKey = node.memberKind ? `${node.memberKind} ${node.label}` : node.label;
+                return `sub::${moduleNodeKey(node.filePath, node.moduleName ?? '')}::${memberKey}`;
+            }
             default:
                 return `${node.kind}::${moduleNodeKey(node.filePath, node.moduleName ?? '')}::${node.label}`;
         }
@@ -822,7 +841,8 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
             // Not the line, which every edit above the procedure moves: a new
             // id is a new row to VS Code, and the selection on the old one,
             // the caret's procedure, went with it on each save.
-            item.id = `s::${node.filePath}::${node.moduleName}::${node.label}::${node.occurrence ?? 0}`;
+            const memberKey = node.memberKind ? `${node.memberKind} ${node.label}` : node.label;
+            item.id = `s::${node.filePath}::${node.moduleName}::${memberKey}::${node.occurrence ?? 0}`;
         } else if (node.kind === 'designer') {
             item.id = `d::${node.filePath}::${node.moduleName}`;
         } else if (node.kind === 'project') {
@@ -950,9 +970,25 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
                 };
                 break;
 
-            case 'sub':
-                // The row of an Enum or Type, too (issue #1341), named for it.
-                item.iconPath = new vscode.ThemeIcon(memberThemeIconName(node.label));
+            case 'sub': {
+                // Distinct icons per kind (Sub, Function, Property, Const, Enum, Type)
+                // and visibility (Public, Friend, Private), keeping names vertically
+                // left-aligned (issues #1341, #1791, #1795).
+                const kindOrLabel = node.memberKind ?? node.label;
+                if (this._assetRoot) {
+                    const iconFile = memberIconFileName(kindOrLabel, node.memberVisibility);
+                    item.iconPath = {
+                        light: vscode.Uri.joinPath(this._assetRoot, 'assets', 'icons', 'light', iconFile),
+                        dark: vscode.Uri.joinPath(this._assetRoot, 'assets', 'icons', 'dark', iconFile),
+                    };
+                } else {
+                    item.iconPath = new vscode.ThemeIcon(memberThemeIconName(kindOrLabel));
+                }
+                const desc = memberRowDescription(node.memberKind);
+                if (desc) {
+                    item.description = desc;
+                }
+                item.tooltip = memberRowTooltip(node.label, node.memberKind, node.memberVisibility, node.line);
                 item.contextValue = 'sub';
                 item.command = {
                     command: 'xlide.openModule',
@@ -960,6 +996,7 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
                     arguments: [node],
                 };
                 break;
+            }
 
             case 'loadError':
                 item.iconPath = new vscode.ThemeIcon('warning', new vscode.ThemeColor('problemsWarningIcon.foreground'));
@@ -1485,7 +1522,7 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
             if (!subs) {
                 let load = this._subsListLoads.get(cacheKey);
                 if (!load) {
-                    load = this._bridge.call<Array<{ name: string; kind: string; line: number }>>(
+                    load = this._bridge.call<ModuleMemberEntry[]>(
                         'listSubs',
                         { path: filePath, module: moduleName, members: true },
                     );
@@ -1528,9 +1565,9 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
                 const byLabel = new Map<string, XlideNode>();
                 for (const node of nodes) {
                     if (node.kind !== 'sub') { continue; }
-                    const label = node.label.toLowerCase();
+                    const lookupKey = (node.memberKind ? `${node.memberKind} ${node.label}` : node.label).toLowerCase();
                     // Match the first row, as the previous case-insensitive find did.
-                    if (!byLabel.has(label)) { byLabel.set(label, node); }
+                    if (!byLabel.has(lookupKey)) { byLabel.set(lookupKey, node); }
                 }
                 cached = { nodes, byLabel };
                 this._subNodes.set(cacheKey, cached);
@@ -1549,17 +1586,26 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
     }
 
     private _buildSubNodes(
-        subs: ReadonlyArray<{ name: string; kind: string; line: number }>,
+        subs: readonly ModuleMemberEntry[],
         filePath: string,
         moduleName: string,
         moduleType: string | undefined,
     ): XlideNode[] {
         const seen = new Map<string, number>();
         const nodes: XlideNode[] = orderModuleMembers(subs, this._memberSort).map((s) => {
-            const label = `${s.kind} ${s.name}`;
-            const occurrence = seen.get(label) ?? 0;
-            seen.set(label, occurrence + 1);
-            return { kind: 'sub' as const, label, filePath, moduleName, line: s.line, occurrence };
+            const qualifiedKey = `${s.kind} ${s.name}`;
+            const occurrence = seen.get(qualifiedKey) ?? 0;
+            seen.set(qualifiedKey, occurrence + 1);
+            return {
+                kind: 'sub' as const,
+                label: s.name,
+                memberKind: s.kind,
+                memberVisibility: s.visibility ?? defaultMemberVisibility(s.kind),
+                filePath,
+                moduleName,
+                line: s.line,
+                occurrence,
+            };
         });
         // A VB6 form, UserControl, or PropertyPage opens in the designer too,
         // drawn from its own header (roadmap_vb6_support.md, Slice 5).

@@ -512,13 +512,14 @@ describe('ProjectExplorer', () => {
         expect(vscodeMock.treeEvents).toContainEqual({ filePath: project.filePath, moduleName: 'Module1' });
     });
 
-    it('lists a module\'s Enums and Types with their own icons, in the member order picked (#1341)', async () => {
+    it('lists a module\'s members with left-aligned names, distinct icons, and visibility sorting (#1341, #1791, #1795)', async () => {
         const bridge = fakeBridge(
             [{ name: 'Module1', type: 'standard' }],
             [
-                { name: 'Run', kind: 'Sub', line: 1 },
-                { name: 'Colors', kind: 'Enum', line: 4 },
-                { name: 'Point', kind: 'Type', line: 8 },
+                { name: 'Run', kind: 'Sub', line: 1, visibility: 'Private' } as never,
+                { name: 'Colors', kind: 'Enum', line: 4, visibility: 'Public' } as never,
+                { name: 'Point', kind: 'Type', line: 8, visibility: 'Friend' } as never,
+                { name: 'Amount', kind: 'Property Get', line: 12, visibility: 'Public' } as never,
             ],
         );
         const explorer = new ProjectExplorer(bridge);
@@ -529,14 +530,19 @@ describe('ProjectExplorer', () => {
         };
 
         const asWritten = await rows();
-        expect(asWritten.map((item) => item.label)).toEqual(['Sub Run', 'Enum Colors', 'Type Point']);
+        expect(asWritten.map((item) => item.label)).toEqual(['Run', 'Colors', 'Point', 'Amount']);
+        expect(asWritten.map((item) => item.description)).toEqual([undefined, undefined, undefined, 'Get']);
         expect(asWritten.map((item) => (item.iconPath as { id: string }).id))
-            .toEqual(['symbol-method', 'symbol-enum', 'symbol-struct']);
+            .toEqual(['symbol-method', 'symbol-enum', 'symbol-struct', 'symbol-property']);
+        expect(asWritten[0]?.tooltip).toBe('Private Sub Run (line 1)');
         expect(vi.mocked(bridge.call).mock.calls.find(([method]) => method === 'listSubs')?.[1])
             .toMatchObject({ members: true });
 
         explorer.setMemberSort('kind');
-        expect((await rows()).map((item) => item.label)).toEqual(['Enum Colors', 'Type Point', 'Sub Run']);
+        expect((await rows()).map((item) => item.label)).toEqual(['Colors', 'Point', 'Run', 'Amount']);
+
+        explorer.setMemberSort('visibility');
+        expect((await rows()).map((item) => item.label)).toEqual(['Amount', 'Colors', 'Point', 'Run']);
     });
 
     it('keeps two procedures of one label apart while a duplicate is being edited', async () => {
@@ -708,7 +714,7 @@ describe('ProjectExplorer transient load failures', () => {
         failNext = false;
         explorer.retryLoad(failed[0]);
         const recovered = await explorer.getChildren(module);
-        expect(recovered).toMatchObject([{ kind: 'sub', label: 'Sub DoIt' }]);
+        expect(recovered).toMatchObject([{ kind: 'sub', label: 'DoIt', memberKind: 'Sub' }]);
     });
 });
 

@@ -249,8 +249,8 @@ describe('native workbook service', () => {
 		const target = tempCopy();
 		svc.writeModule(target, 'Procs', 'Public Sub First()\r\nEnd Sub\r\n\r\nPrivate Function Second() As Long\r\nEnd Function\r\n');
 		expect(svc.listSubs(target, 'Procs')).toEqual([
-			{ name: 'First', kind: 'Sub', line: 1 },
-			{ name: 'Second', kind: 'Function', line: 4 },
+			{ name: 'First', kind: 'Sub', line: 1, visibility: 'Public' },
+			{ name: 'Second', kind: 'Function', line: 4, visibility: 'Private' },
 		]);
 	});
 

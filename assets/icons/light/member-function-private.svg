@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <defs><mask id="m"><rect width="16" height="16" fill="#fff"/><rect x="8" y="6.6" width="8" height="9.4" rx="1.2" fill="#000"/></mask></defs>
+  <g mask="url(#m)"><g fill="none" stroke="#007acc" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M7.8 2.6c-1.4-.3-2.3.5-2.6 2L3.8 11.4c-.2 1.2-.9 2-2 1.8"/><path d="M2.6 6.8h4.5"/><path d="M8.6 6.4l4.2 5.4M12.8 6.4l-4.2 5.4"/></g></g>
+  <g fill="none" stroke="#424242" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M10.4 10.2V8.8a1.4 1.4 0 0 1 2.8 0v1.4"/>
+    <rect x="9.2" y="10.2" width="5.2" height="4.4" rx=".7"/>
+    <path d="M11.8 11.7v1.4"/>
+  </g>
+</svg>

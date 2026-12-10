@@ -413,12 +413,12 @@ describe('the row for the procedure the caret is in', () => {
         const inFlight = explorer.getChildren(module);
         explorer.refresh();
         release!([{ name: 'Stale', kind: 'Sub', line: 1 }]);
-        expect((await inFlight).map((n) => n.label)).toEqual(['Sub Stale']);
+        expect((await inFlight).map((n) => n.label)).toEqual(['Stale']);
 
         pending = Promise.resolve([{ name: 'Fresh', kind: 'Sub', line: 1 }]);
         const [freshProject] = await explorer.getChildren();
         const freshModule = (await explorer.getChildren(freshProject)).find((m) => m.moduleName === 'Helpers')!;
-        expect((await explorer.getChildren(freshModule)).map((n) => n.label)).toEqual(['Sub Fresh']);
+        expect((await explorer.getChildren(freshModule)).map((n) => n.label)).toEqual(['Fresh']);
     });
 
     it('forgets the rows when the module is re-listed, so a rename is not stale', async () => {
