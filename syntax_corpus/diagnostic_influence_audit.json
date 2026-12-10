@@ -14805,6 +14805,17 @@
       "observeOnlyOracleCases": [],
       "pendingLegacyCorpusFiles": [],
       "notes": "Information-only: a named line label in a procedure that no GoTo, GoSub, Resume, On Error GoTo, On ... GoTo, or On ... GoSub in that procedure targets (including references inside inactive #If arms). Numeric line numbers are left alone because they may serve Erl error-line reporting or implicit If ... Then/Else line-number jumps."
+    },
+    {
+      "code": "empty-string-literal",
+      "status": "spec-derived",
+      "diagnosticKind": "style-policy",
+      "sourceOfTruth": "MS-VBAL 3.3.4 string literals plus XLIDE style policy",
+      "corpusInfluence": "none",
+      "assertedOracleCases": [],
+      "observeOnlyOracleCases": [],
+      "pendingLegacyCorpusFiles": [],
+      "notes": "Information-only: flags empty string literal \"\" in executable VBA code and default parameter values where vbNullString avoids allocating a BSTR. Skips Attribute lines, conditional compilation directives (#Const/#If/#ElseIf), Declare statements, StrPtr(\"\"), arguments to Declared external procedures, and inactive #If arms."
     }
   ]
 }

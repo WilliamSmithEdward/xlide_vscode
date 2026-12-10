@@ -145,6 +145,12 @@ removes the lines. To silence a rule, set it to
 `off` in `xlide.analysis.ruleSeverityOverrides`, or untrack it from the
 analysis results panel.
 
+## Style and Allocations
+
+| Code | Reports | Never reports |
+|---|---|---|
+| `empty-string-literal` | An empty string literal (`""`) where `vbNullString` avoids allocating a BSTR. Offers a quick fix to replace `""` with `vbNullString`. | `Attribute` lines, `#Const`/`#If`/`#ElseIf` directives, `Declare` statements, `StrPtr("")`, arguments to `Declare`d external procedures, and inactive `#If` arms. |
+
 ## Doc Comments
 
 When a procedure's `'''` doc comment is written in XML, six rules check it

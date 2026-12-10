@@ -2603,6 +2603,17 @@ export const DIAGNOSTIC_RULES = {
 		tag: 'unnecessary',
 		confidence: 'high',
 	},
+	emptyStringLiteral: {
+		code: 'empty-string-literal',
+		title: 'Empty string literal allocates a BSTR; use vbNullString',
+		defaultSeverity: 'information',
+		category: 'style',
+		vbeCompileEquivalent: false,
+		diagnosticKind: 'style-policy',
+		source: 'XLIDE',
+		specReference: 'MS-VBAL 3.3.4 (String literals) plus XLIDE style policy',
+		confidence: 'high',
+	},
 	docParamMissing: {
 		code: 'doc-param-missing',
 		title: 'Doc comment does not describe a parameter',

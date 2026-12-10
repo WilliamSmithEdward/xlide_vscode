@@ -56,6 +56,11 @@ export const RUBBERDUCK_IGNORE_MAPPINGS: readonly RubberduckIgnoreMapping[] = [
 		detail: 'Suppresses unused-label on the following line label',
 	},
 	{
+		rubberduckName: 'EmptyStringLiteral',
+		xlideCode: 'empty-string-literal',
+		detail: 'Suppresses empty-string-literal on the following statement or declaration',
+	},
+	{
 		rubberduckName: 'UnreachableCode',
 		xlideCode: 'unreachable-code',
 		detail: 'Suppresses unreachable-code on the following statement',
@@ -130,7 +135,7 @@ export const COMMENT_ANNOTATION_SPECS: readonly CommentAnnotationSpec[] = [
 		origin: 'Rubberduck annotation',
 		scope: 'statement',
 		documentation:
-			'Suppresses comma-separated Rubberduck inspection names on the following declaration or statement. XLIDE honors `ProcedureNotUsed`, `VariableNotUsed`, `ConstantNotUsed`, `LineLabelNotUsed`, `UnreachableCode`, and `OptionExplicit` and silently ignores other Rubberduck inspection names.\n\n```vba\n\'@Ignore ProcedureNotUsed\nPrivate Sub Callback()\n```',
+			'Suppresses comma-separated Rubberduck inspection names on the following declaration or statement. XLIDE honors `ProcedureNotUsed`, `VariableNotUsed`, `ConstantNotUsed`, `LineLabelNotUsed`, `EmptyStringLiteral`, `UnreachableCode`, and `OptionExplicit` and silently ignores other Rubberduck inspection names.\n\n```vba\n\'@Ignore ProcedureNotUsed\nPrivate Sub Callback()\n```',
 	},
 	{
 		name: '@TestMethod',
@@ -231,7 +236,7 @@ export const COMMENT_ANNOTATION_SPECS: readonly CommentAnnotationSpec[] = [
 		origin: 'Rubberduck annotation',
 		scope: 'module',
 		documentation:
-			'Suppresses comma-separated Rubberduck inspection names for the whole module. XLIDE honors `ProcedureNotUsed`, `VariableNotUsed`, `ConstantNotUsed`, `LineLabelNotUsed`, `UnreachableCode`, and `OptionExplicit` and silently ignores other Rubberduck inspection names.',
+			'Suppresses comma-separated Rubberduck inspection names for the whole module. XLIDE honors `ProcedureNotUsed`, `VariableNotUsed`, `ConstantNotUsed`, `LineLabelNotUsed`, `EmptyStringLiteral`, `UnreachableCode`, and `OptionExplicit` and silently ignores other Rubberduck inspection names.',
 	},
 	{
 		name: '@TestModule',
