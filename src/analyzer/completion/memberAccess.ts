@@ -154,6 +154,8 @@ export interface MemberCompletionContext {
 export interface MemberCompletion {
 	name: string;
 	kind: HostMemberKind;
+	/** Finer declaration kind for project constants and enums (drives completion icon). */
+	symbolKind?: 'constant' | 'enum' | 'enumMember';
 	/** Qualified type the member returns, when chainable. */
 	returns?: string;
 	/** Verified call signature, when the host metadata has one. */
@@ -232,6 +234,7 @@ type CompletionMemberSource = Pick<
 	sub?: boolean;
 	setAccessor?: boolean;
 	attributes?: readonly VbaSymbolAttribute[];
+	symbolKind?: 'constant' | 'enum' | 'enumMember';
 };
 
 interface MemberSurface {
@@ -819,6 +822,7 @@ function completionFromSurfaceMember(
 		...(letParamsOf(mem) !== undefined ? { letParamCount: letParamsOf(mem) } : {}),
 		...((mem as { knownValue?: MemberCompletion['knownValue'] }).knownValue ? { knownValue: (mem as { knownValue?: MemberCompletion['knownValue'] }).knownValue } : {}),
 		...((mem as VbaProjectClassMember).procedureParams ? {procedureParams: (mem as VbaProjectClassMember).procedureParams} : {}),
+		...(mem.symbolKind ? { symbolKind: mem.symbolKind } : {}),
 		attributes: mem.attributes,
 	};
 }

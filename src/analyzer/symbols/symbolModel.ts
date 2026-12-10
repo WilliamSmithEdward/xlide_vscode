@@ -259,6 +259,8 @@ export interface VbaProjectClassMemberDefinition {
 export interface VbaProjectClassMember {
 	name: string;
 	kind: 'property' | 'method' | 'event';
+	/** Finer declaration kind for constants and enums so completion UI shows the right icon. */
+	symbolKind?: 'constant' | 'enum' | 'enumMember';
 	/** Declared return/object type when the source provides one. */
 	returns?: string;
 	/** Source-backed callable signature for methods and argument-taking properties. */

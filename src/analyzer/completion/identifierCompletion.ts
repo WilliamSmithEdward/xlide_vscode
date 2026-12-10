@@ -518,13 +518,20 @@ function addProjectModules(
 	add: AddFn,
 ): void {
 	for (const surface of surfaces ?? []) {
-		if (surface.kind !== 'standardModule') {
+		let detail: string | undefined;
+		if (surface.kind === 'standardModule') {
+			detail = 'Standard module';
+		} else if (surface.kind === 'userform') {
+			detail = 'UserForm';
+		} else if (surface.kind === 'class' && surface.predeclaredId === true) {
+			detail = 'Predeclared class';
+		} else {
 			continue;
 		}
 		const documentation = () => hasDocContent(surface.doc)
 			? renderDocMarkdown(surface.doc)
 			: undefined;
-		add(surface.name, 'module', 'Standard module', documentation);
+		add(surface.name, 'module', detail, documentation);
 	}
 }
 

@@ -172,13 +172,76 @@ export function listProcedures(body: string): ProcedureEntry[] {
 const TYPE_DECL_RE =
 	/^[ \t]*(?:(?:Public|Private)[ \t]+)?(Enum|Type)[ \t]+([\p{L}_][\p{L}\p{M}\p{N}_]*)[ \t]*(?='|\r|\n|$)/gimu;
 
+// Module-level Const declaration (in the declarations section, before the first
+// procedure). Supports Public/Private/Global/bare Const and comma-separated
+// declarators on the same line (e.g. `Public Const A = 1, B As Long = 2`).
+const CONST_LINE_RE =
+	/^[ \t]*(?:(?:Public|Private|Global)[ \t]+)?Const[ \t]+(.+)$/imu;
+const CONST_NAME_RE =
+	/^[ \t]*([\p{L}_][\p{L}\p{M}\p{N}_]*)[$%&!#@^]?(?:[ \t]+As[ \t]+[^=,']+)?[ \t]*=/iu;
+
+/** Splits a Const declarator list at top-level commas, stopping at a comment `'`. */
+function splitConstDeclarators(rest: string): string[] {
+	const parts: string[] = [];
+	let start = 0;
+	let inString = false;
+	let depth = 0;
+	for (let i = 0; i < rest.length; i += 1) {
+		const ch = rest[i];
+		if (inString) {
+			if (ch === '"') {
+				if (rest[i + 1] === '"') {
+					i += 1;
+				} else {
+					inString = false;
+				}
+			}
+			continue;
+		}
+		if (ch === '"') {
+			inString = true;
+		} else if (ch === "'") {
+			parts.push(rest.slice(start, i));
+			return parts;
+		} else if (ch === '(') {
+			depth += 1;
+		} else if (ch === ')' && depth > 0) {
+			depth -= 1;
+		} else if (ch === ',' && depth === 0) {
+			parts.push(rest.slice(start, i));
+			start = i + 1;
+		}
+	}
+	parts.push(rest.slice(start));
+	return parts;
+}
+
 /**
- * The procedures a module body declares, with its Enums and Types (kind
- * `Enum` or `Type`), in the order they appear: the members the explorer
- * lists under a module (issue #1341).
+ * The procedures a module body declares, with its module-level Constants,
+ * Enums and Types (kind `Const`, `Enum` or `Type`), in the order they appear:
+ * the members the explorer lists under a module (issues #1341, #1784).
  */
 export function listModuleMembers(body: string): ProcedureEntry[] {
 	const out = listProcedures(body);
+	const firstProcLine = out.length > 0 ? out[0].line : Infinity;
+
+	// Scan module-level Const declarations in the declarations section (before
+	// the first procedure) so local Const statements inside procedures stay out.
+	const lines = body.split(/\r?\n/);
+	const maxDeclLine = Math.min(lines.length, firstProcLine - 1);
+	for (let i = 0; i < maxDeclLine; i += 1) {
+		const match = CONST_LINE_RE.exec(lines[i]);
+		if (!match) {
+			continue;
+		}
+		for (const declarator of splitConstDeclarators(match[1])) {
+			const nameMatch = CONST_NAME_RE.exec(declarator);
+			if (nameMatch) {
+				out.push({ name: nameMatch[1], kind: 'Const', line: i + 1 });
+			}
+		}
+	}
+
 	TYPE_DECL_RE.lastIndex = 0;
 	let m: RegExpExecArray | null;
 	let scanned = 0;

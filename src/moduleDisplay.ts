@@ -71,7 +71,7 @@ export interface ModuleMemberEntry {
 
 export type ModuleMemberSort = 'code' | 'name' | 'kind';
 
-const MEMBER_KIND_ORDER: Record<string, number> = { enum: 0, type: 1, sub: 2, function: 3, property: 4 };
+const MEMBER_KIND_ORDER: Record<string, number> = { const: 0, enum: 1, type: 2, sub: 3, function: 4, property: 5 };
 const PROPERTY_PART_ORDER: Record<string, number> = { get: 0, let: 1, set: 2 };
 
 /**
@@ -115,9 +115,10 @@ export function orderModuleMembers<T extends ModuleMemberEntry>(
     return groups.flatMap((group) => group.members);
 }
 
-/** The icon of a member's row, from its label ("Enum Colors", "Sub Run"). */
+/** The icon of a member's row, from its label ("Const MAX", "Enum Colors", "Sub Run"). */
 export function memberThemeIconName(label: string): string {
     const word = label.split(' ', 1)[0];
+    if (word === 'Const') { return 'symbol-constant'; }
     return word === 'Enum' ? 'symbol-enum' : word === 'Type' ? 'symbol-struct' : 'symbol-method';
 }
 
