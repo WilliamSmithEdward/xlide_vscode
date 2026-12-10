@@ -302,6 +302,15 @@ export class VbaEditorProjectContextService implements vscode.Disposable {
 	private readonly _localContextCache = new Map<string, CachedLocalEditorProjectContext>();
 	private readonly _projectContextBuilds = new Map<string, EditorProjectContextBuild>();
 	private readonly _projectIndexWarms = new Map<string, Promise<void>>();
+	private readonly _projectStaticCache = new WeakMap<VbaProjectContext, {
+		host: VbaHostToken | undefined;
+		hostModel: HostObjectModel | undefined;
+		entriesByLower: Map<string, ModuleEntry>;
+		codeNameMap: Record<string, string>;
+		codeNameList: string[];
+		referenced: Pick<EditorProjectContext, 'referencedProjectSurfaces' | 'referencedLookupOrder'>;
+	}>();
+	private readonly _derivedModuleCache = new WeakMap<VbaProjectContext, Map<string, { generation: number; context: EditorProjectContext }>>();
 	private _nextBuildId = 0;
 	private readonly _projectContextWarmTimers = new Map<string, { timer: ReturnType<typeof setTimeout>; document: vscode.TextDocument; documentVersion: number }>();
 
@@ -505,36 +514,58 @@ export class VbaEditorProjectContextService implements vscode.Disposable {
 
 	private _contextFromProject(document: vscode.TextDocument, projectPath: string, moduleName: string,
 		projectContext: VbaProjectContext, documentVersion: number): EditorProjectContext {
-		const host = hostTokenForFileName(projectPath);
-		const allEntries: ModuleEntry[] = [...projectContext.moduleMetadata.values()].map(
-			(metadata) => ({
-				name: metadata.moduleName,
-				type: metadata.moduleType ?? 'standard',
-				documentType: metadata.documentType,
-				designerClass: metadata.designerClass,
-			}),
-		);
-		const current = allEntries.find(
-			(entry) => entry.name.toLowerCase() === moduleName.toLowerCase(),
-		);
+		const moduleKey = moduleName.toLowerCase();
+		const generation = projectContext.generation;
+		if (generation !== undefined) {
+			const derived = this._derivedModuleCache.get(projectContext)?.get(moduleKey);
+			if (derived && derived.generation === generation) {
+				return this._storeEditorProjectContext(document, derived.context, documentVersion);
+			}
+		}
+		let staticCtx = this._projectStaticCache.get(projectContext);
+		if (!staticCtx) {
+			const host = hostTokenForFileName(projectPath);
+			const allEntries: ModuleEntry[] = [...projectContext.moduleMetadata.values()].map(
+				(metadata) => ({
+					name: metadata.moduleName,
+					type: metadata.moduleType ?? 'standard',
+					documentType: metadata.documentType,
+					designerClass: metadata.designerClass,
+				}),
+			);
+			const entriesByLower = new Map<string, ModuleEntry>();
+			for (const entry of allEntries) {
+				entriesByLower.set(entry.name.toLowerCase(), entry);
+			}
+			staticCtx = {
+				host,
+				hostModel: hostObjectModelForTokens(
+					hostTokensForProject(host, projectContext.references),
+				),
+				entriesByLower,
+				codeNameMap: codeNameHostTypesForModules(allEntries, host),
+				codeNameList: codeNameListFor(allEntries),
+				referenced: referencedProjectContext(projectContext, host),
+			};
+			this._projectStaticCache.set(projectContext, staticCtx);
+		}
+		const current = staticCtx.entriesByLower.get(moduleKey);
 		const moduleKind = moduleKindFromType(current?.type);
 		const context = projectEditorSymbolContextForModule(
 			projectContext.project,
 			moduleName,
 		);
-		return this._storeEditorProjectContext(document, {
+		const built: EditorProjectContext = {
 			moduleName: moduleName,
 			moduleKind,
-			host,
+			host: staticCtx.host,
 			// The project's references decide which object models answer
 			// here: a document that references Excel can name its types.
-			hostModel: hostObjectModelForTokens(
-				hostTokensForProject(host, projectContext.references),
-			),
+			hostModel: staticCtx.hostModel,
 			documentType: documentTypeFor(current),
-			codeNameMap: codeNameHostTypesForModules(allEntries, host),
-			codeNameList: codeNameListFor(allEntries),
-			meType: meTypeFor(current, host),
+			codeNameMap: staticCtx.codeNameMap,
+			codeNameList: staticCtx.codeNameList,
+			meType: meTypeFor(current, staticCtx.host),
 			meProjectType: meProjectTypeFor(current),
 			projectTypes: context.analysisOptions.projectTypes,
 			projectClassMembers: context.analysisOptions.projectClassMembers,
@@ -542,8 +573,17 @@ export class VbaEditorProjectContextService implements vscode.Disposable {
 			projectProcedures: context.externalProjectProcedures,
 			macroProcedures: moduleKind === 'standard' ? projectContext.project.visibleProcedureSignatures(moduleName) : context.externalProjectProcedures,
 			projectSymbols: context.externalProjectSymbols,
-			...referencedProjectContext(projectContext, host),
-		}, documentVersion);
+			...staticCtx.referenced,
+		};
+		if (generation !== undefined) {
+			let perModule = this._derivedModuleCache.get(projectContext);
+			if (!perModule) {
+				perModule = new Map();
+				this._derivedModuleCache.set(projectContext, perModule);
+			}
+			perModule.set(moduleKey, { generation, context: built });
+		}
+		return this._storeEditorProjectContext(document, built, documentVersion);
 	}
 
 	/**

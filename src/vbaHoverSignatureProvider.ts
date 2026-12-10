@@ -6,6 +6,7 @@
 import * as vscode from 'vscode';
 import { XLIDE_SCHEME } from './xlideFileSystem';
 import { VBA_LANGUAGE_ID } from './languageIds';
+import { moduleLocationOfDocument } from './vbaDocumentLocation';
 import {
 	DocRegistry,
 	HoverContext,
@@ -24,6 +25,26 @@ import {
 
 const HOVER_PROJECT_CONTEXT_BUDGET_MS = 120;
 const SIGNATURE_HELP_PROJECT_CONTEXT_BUDGET_MS = 150;
+const HOVER_IDENT_CHAR_RE = /[\p{L}\p{M}\p{N}_$%&!#@^]/u;
+
+/**
+ * Cheap O(1) single-line gate so mouse hovers over blank lines, indentation,
+ * operators/punctuation, or plain non-annotation comments return immediately
+ * without copying the full module text or running the full-module lexer.
+ */
+export function lineMayHoverAt(lineText: string, character: number): boolean {
+	if (lineText.length === 0) {
+		return false;
+	}
+	const at = character < lineText.length ? lineText[character] : '';
+	const before = character > 0 ? lineText[character - 1] : '';
+	if (HOVER_IDENT_CHAR_RE.test(at) || HOVER_IDENT_CHAR_RE.test(before)) {
+		return true;
+	}
+	// Bracketed identifiers (`[Sheet 1]`), quoted macro-name strings, or
+	// comment annotations (`'@Folder`, `' @xlide-test`) can contain spaces.
+	return lineText.includes('[') || lineText.includes('"') || lineText.includes('@');
+}
 
 export class VbaHoverSignatureProvider
 	implements vscode.HoverProvider, vscode.SignatureHelpProvider
@@ -56,6 +77,11 @@ export class VbaHoverSignatureProvider
 	): Promise<vscode.Hover | undefined> {
 		if (token?.isCancellationRequested || document.isClosed) {
 			return undefined;
+		}
+		if (typeof document.lineAt === 'function' && position.line < document.lineCount) {
+			if (!lineMayHoverAt(document.lineAt(position.line).text, position.character)) {
+				return undefined;
+			}
 		}
 		const source = document.getText();
 		const offset = document.offsetAt(position);
@@ -164,16 +190,18 @@ export class VbaHoverSignatureProvider
 		resolve: (ctx: EditorProjectContext) => T | undefined,
 	): Promise<T | undefined> {
 		const requestVersion = document.version;
-		const cached = this._projectContext.cachedEditorProjectContext(document);
+		const cached = this._projectContext.cachedEditorProjectContext(document)
+			?? this._projectContext.readyEditorProjectContext?.(document);
+		const hasProject = document.uri.scheme === XLIDE_SCHEME || Boolean(moduleLocationOfDocument(document));
 		const fastCtx = cached ?? this._projectContext.cheapEditorProjectContext(document);
-		if (!cached && document.uri.scheme === XLIDE_SCHEME) {
+		if (!cached && hasProject) {
 			this._projectContext.warmEditorProjectContext(document, source);
 		}
 		let info = resolve(fastCtx);
 		if (!info && !cached) {
 			info = resolve(this._projectContext.localEditorProjectContext(document, source));
 		}
-		if (!info && !cached && document.uri.scheme === XLIDE_SCHEME) {
+		if (!info && !cached && hasProject) {
 			const projectCtx = await this._projectContext.buildEditorProjectContextWithin(document, source, budgetMs);
 			if (token?.isCancellationRequested || document.isClosed || document.version !== requestVersion) {
 				return undefined;
