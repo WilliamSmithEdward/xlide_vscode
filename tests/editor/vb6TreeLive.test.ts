@@ -61,7 +61,8 @@ describe('the tree over a VB6 project on disk', () => {
 			const subs = children.filter((c) => c.kind === 'sub');
 			procedures += subs.length;
 			for (const sub of subs) {
-				expect(sub.label).toMatch(/^(Sub|Function|Property (Get|Let|Set)) \w+$/);
+				expect(sub.memberKind).toMatch(/^(Sub|Function|Property (Get|Let|Set))$/);
+				expect(sub.label).toMatch(/^\w+$/);
 				expect(sub.moduleName).toBe(module.moduleName);
 				expect(sub.line).toBeGreaterThan(0);
 				expect(explorer.getTreeItem(sub).command?.command).toBeTruthy();
