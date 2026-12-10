@@ -61,6 +61,15 @@ export const workspaceFiles: WorkspaceFiles = {
         await fs.promises.rm(filePath, { force: true });
     },
 
+    async removeEmptyDirectory(dirPath: string): Promise<boolean> {
+        try {
+            await fs.promises.rmdir(dirPath);
+            return true;
+        } catch {
+            return false;
+        }
+    },
+
     writeTextDuringShutdown(filePath: string, text: string): void {
         fs.writeFileSync(filePath, text, 'utf8');
     },

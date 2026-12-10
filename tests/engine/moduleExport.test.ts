@@ -60,6 +60,7 @@ describe('moduleExport', () => {
 		expect(await readProjectSettings(project)).toEqual({
 			exportFolder,
 			exportMode: 'trueUp',
+			folderLayout: 'folders',
 		});
 		expect(settingsPathForProject(project)).toBe(path.join(path.dirname(project), 'Book.xlsm.xlide_settings.json'));
 	});
@@ -91,7 +92,7 @@ describe('moduleExport', () => {
 		expect(settingsPathForProject(project)).toBe(path.join(path.dirname(project), 'Book.xlsm.xlide_settings.json'));
 	});
 
-	it('only deletes root bas/cls/frm module files during true-up', async () => {
+	it('only deletes root bas/cls/frm module files during true-up in flat layout', async () => {
 		const { project, exportFolder } = tempWorkbook();
 		fs.mkdirSync(exportFolder, { recursive: true });
 		fs.writeFileSync(path.join(exportFolder, 'Stale.bas'), 'old', 'utf8');
@@ -103,7 +104,7 @@ describe('moduleExport', () => {
 		fs.writeFileSync(path.join(exportFolder, 'UserForm1.frx'), 'keep', 'utf8');
 		fs.mkdirSync(path.join(exportFolder, 'nested'));
 		fs.writeFileSync(path.join(exportFolder, 'nested', 'StaleClass.cls'), 'keep', 'utf8');
-		await writeProjectSettings(project, { exportFolder, exportMode: 'trueUp' });
+		await writeProjectSettings(project, { exportFolder, exportMode: 'trueUp', folderLayout: 'flat' });
 
 		const result = await exportProjectModules(fakeProjectEngine([
 			{ name: 'Module1', type: 'standard', source: 'Sub T()\nEnd Sub\n' },
@@ -116,6 +117,28 @@ describe('moduleExport', () => {
 		expect(fs.existsSync(path.join(exportFolder, 'UserForm1.frm'))).toBe(false);
 		expect(fs.existsSync(path.join(exportFolder, 'UserForm1.frx'))).toBe(true);
 		expect(fs.existsSync(path.join(exportFolder, 'nested', 'StaleClass.cls'))).toBe(true);
+	});
+
+	it('exports modules into Rubberduck @Folder subdirectories by default and prunes empty stale dirs on true-up', async () => {
+		const { project, exportFolder } = tempWorkbook();
+		fs.mkdirSync(path.join(exportFolder, 'Legacy', 'Old'), { recursive: true });
+		fs.writeFileSync(path.join(exportFolder, 'Legacy', 'Old', 'Moved.bas'), 'Sub Old()\nEnd Sub\n', 'utf8');
+		await writeProjectSettings(project, { exportFolder, exportMode: 'trueUp' });
+
+		const result = await exportProjectModules(fakeProjectEngine([
+			{ name: 'Moved', type: 'standard', source: '\'@Folder("Core.Util")\nSub T()\nEnd Sub\n' },
+			{ name: 'Helper', type: 'standard', source: '\'@Folder(Util)\nSub H()\nEnd Sub\n' },
+			{ name: 'RootMod', type: 'standard', source: 'Sub R()\nEnd Sub\n' },
+		]), { filePath: project });
+
+		expect(result.folderLayout).toBe('folders');
+		expect(result.writtenFiles).toEqual(['Core/Util/Moved.bas', 'Util/Helper.bas', 'RootMod.bas']);
+		expect(result.removedFiles).toEqual(['Legacy/Old/Moved.bas']);
+		expect(fs.existsSync(path.join(exportFolder, 'Core', 'Util', 'Moved.bas'))).toBe(true);
+		expect(fs.existsSync(path.join(exportFolder, 'Util', 'Helper.bas'))).toBe(true);
+		expect(fs.existsSync(path.join(exportFolder, 'RootMod.bas'))).toBe(true);
+		expect(fs.existsSync(path.join(exportFolder, 'Legacy'))).toBe(false);
+		expect(fs.existsSync(exportFolder)).toBe(true);
 	});
 
 	it('preserves project analysis overrides when exporting modules', async () => {
@@ -136,6 +159,7 @@ describe('moduleExport', () => {
 		expect(await readProjectSettings(project)).toEqual({
 			exportFolder,
 			exportMode: 'trueUp',
+			folderLayout: 'folders',
 			analysis: {
 				visibleSeverities: ['error', 'information'],
 				untrackedRules: ['option-explicit-missing'],

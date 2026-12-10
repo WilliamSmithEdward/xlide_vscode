@@ -100,6 +100,21 @@ Import mode is project-specific:
 Document modules and UserForm code-behind modules are excluded from
 `trueUpStandardClass` removals.
 
+## Folder Layout (`@Folder` Annotations)
+
+Folder layout is project-specific and defaults to honoring Rubberduck
+`'@Folder` annotations:
+
+| Layout | UI label | Behavior |
+|---|---|---|
+| `folders` (default) | By `@Folder` Annotation | Mirrors Rubberduck `'@Folder("Core.Util")` annotations into nested subfolders (for example, `Core/Util/MyModule.bas`). Modules without a `'@Folder` annotation stay in the root folder. |
+| `flat` | Flat (Single Folder) | Exports and imports all module files directly in the selected root folder. Subfolders are ignored. |
+
+When `folders` layout is active:
+
+- **Export (`trueUp`)** scans subfolders for stale `.bas`/`.cls`/`.frm` files (including old locations after a module's `'@Folder` changes) and prunes empty subdirectories after removing stale files.
+- **Import** scans subfolders recursively, rejects duplicate module names across subfolders, and asks whether to adjust `'@Folder` annotations on import when a file's disk subfolder differs from its annotation.
+
 ## Project Sync Settings
 
 XLIDE stores project-specific sync settings beside the project in
@@ -114,7 +129,8 @@ built-in defaults, or the current session.
 {
   "exportFolder": "C:/absolute/path/to/export/folder",
   "exportMode": "exportAll",
-  "importMode": "updateOnly"
+  "importMode": "updateOnly",
+  "folderLayout": "folders"
 }
 ```
 

@@ -36,7 +36,7 @@ import {
 import {
     exportProjectModules,
 } from './moduleExport';
-import { type ExportMode } from './projectSettings';
+import { type ExportMode, type FolderLayout } from './projectSettings';
 import { setProjectModuleSyncExportMode } from './projectModuleSyncSettings';
 import { analyzeProject } from './vbaProjectWideAnalysis';
 import { executeVbaTestRun } from './vbaTestRunPipeline';
@@ -113,8 +113,8 @@ interface EditShapeInput {
     line?: Record<string, unknown>;
     font?: Record<string, unknown>;
 }
-interface ExportModulesInput { filePath: string; exportFolder?: string; exportMode?: ExportMode; }
-interface ImportModulesInput { filePath: string; importFolder?: string; importMode?: ImportMode; modules?: string[]; }
+interface ExportModulesInput { filePath: string; exportFolder?: string; exportMode?: ExportMode; folderLayout?: FolderLayout; }
+interface ImportModulesInput { filePath: string; importFolder?: string; importMode?: ImportMode; folderLayout?: FolderLayout; adjustFolderAnnotations?: boolean; modules?: string[]; }
 interface ConfigureExportModeInput { filePath: string; exportMode: ExportMode; }
 interface GitChangesInput { filePath: string; revision?: string; moduleName?: string; }
 
@@ -373,9 +373,12 @@ export function registerAgentTools(
     async function planImport(
         input: ImportModulesInput,
     ): Promise<{ plan: ModuleSyncPlan; selectedIds: string[] } | { refused: string }> {
-        const { filePath, importMode, modules } = input;
+        const { filePath, importMode, folderLayout, adjustFolderAnnotations, modules } = input;
         if (importMode !== undefined && importMode !== 'updateOnly' && importMode !== 'trueUpStandardClass') {
             return { refused: `importMode must be 'updateOnly' or 'trueUpStandardClass', not '${String(importMode)}'.` };
+        }
+        if (folderLayout !== undefined && folderLayout !== 'flat' && folderLayout !== 'folders') {
+            return { refused: `folderLayout must be 'flat' or 'folders', not '${String(folderLayout)}'.` };
         }
         if (modules !== undefined && (!Array.isArray(modules) || modules.some((name) => typeof name !== 'string'))) {
             return { refused: 'modules must be a list of module names.' };
@@ -404,8 +407,11 @@ export function registerAgentTools(
             projectPath: filePath,
             importFolder: folder,
             importMode: importMode ?? settings.importMode,
+            folderLayout: folderLayout ?? settings.folderLayout,
             folderPathSource: input.importFolder ? 'session' : settings.folderPathSource,
             importModeSource: importMode ? 'session' : settings.importModeSource,
+            folderLayoutSource: folderLayout ? 'session' : settings.folderLayoutSource,
+            adjustFolderAnnotations: adjustFolderAnnotations === true,
             settingsPath: settings.settingsPath,
             // The confirmation counts the items and the apply writes them;
             // nobody looks at a diff.
@@ -1320,7 +1326,10 @@ export function registerAgentTools(
         // ----------------------------------------------------------------
         registerTool<ExportModulesInput>('xlide_exportModules', {
             async invoke(options, _token) {
-                const { filePath, exportFolder, exportMode } = options.input;
+                const { filePath, exportFolder, exportMode, folderLayout } = options.input;
+                if (folderLayout !== undefined && folderLayout !== 'flat' && folderLayout !== 'folders') {
+                    return textResult(`folderLayout must be 'flat' or 'folders', not '${String(folderLayout)}'.`);
+                }
                 const { result, summary } = await withWriteAudit({
                     command: 'xlide_exportModules',
                     operation: 'export-modules',
@@ -1328,7 +1337,7 @@ export function registerAgentTools(
                     targetPath: exportFolder,
                     failedSummary: 'Export modules: 0 changed, 1 failed',
                 }, async () => {
-                    const result = await exportProjectModules(bridge, { filePath, exportFolder, exportMode });
+                    const result = await exportProjectModules(bridge, { filePath, exportFolder, exportMode, folderLayout });
                     return {
                         result,
                         targetPath: result.exportFolder,
@@ -1342,13 +1351,14 @@ export function registerAgentTools(
                 return textResult(JSON.stringify({ ...result, changeSummary: summary }, null, 2));
             },
             async prepareInvocation(options, _token) {
-                const { filePath, exportFolder, exportMode } = options.input;
+                const { filePath, exportFolder, exportMode, folderLayout } = options.input;
                 return {
                     invocationMessage: `Exporting VBA modules for "${filePath}"`,
                     confirmationMessages: {
                         title: 'Export VBA Modules',
                         message: new vscode.MarkdownString(
                             `Export all modules for \`${filePath}\` using mode **${exportMode ?? 'exportAll'}**` +
+                            `${folderLayout ? `, layout **${folderLayout}**` : ''}` +
                             `${exportFolder ? ` to folder \`${exportFolder}\`` : ' using configured folder'}` +
                             `?\n\nThis writes files and updates <project>.xlide_settings.json.`,
                         ),
@@ -1393,15 +1403,26 @@ export function registerAgentTools(
                         }
                     }
                 }
+                const folderMismatches = plan.items
+                    .filter((item) => item.folderMismatch)
+                    .map((item) => ({
+                        module: item.moduleName,
+                        file: item.relativeName,
+                        diskFolder: item.diskFolder ?? null,
+                        annotatedFolder: item.annotatedFolder ?? null,
+                        adjusted: Boolean(plan.adjustFolderAnnotations),
+                    }));
                 return textResult(JSON.stringify({
                     filePath,
                     importFolder: plan.folderPath,
                     importMode: plan.importMode,
+                    folderLayout: plan.folderLayout,
                     updated: result.written.filter((module) => module.beforeExisted).map((module) => module.moduleName),
                     created: result.written.filter((module) => !module.beforeExisted).map((module) => module.moduleName),
                     removed: result.removed,
                     skipped: result.skipped.map((skip) => ({ module: skip.moduleName, file: skip.relativeName, reason: skip.reason })),
                     failed: result.failed,
+                    ...(folderMismatches.length > 0 ? { folderMismatches } : {}),
                     changeSummary: result.summary,
                 }, null, 2));
             },

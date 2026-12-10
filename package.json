@@ -2233,6 +2233,14 @@
                 "trueUp"
               ],
               "description": "Optional mode override for this run"
+            },
+            "folderLayout": {
+              "type": "string",
+              "enum": [
+                "flat",
+                "folders"
+              ],
+              "description": "Optional folder layout override: 'folders' (default, mirror Rubberduck '@Folder' annotations into subfolders) or 'flat' (all modules in one folder)"
             }
           },
           "required": [
@@ -2264,6 +2272,18 @@
                 "trueUpStandardClass"
               ],
               "description": "Optional mode override for this run"
+            },
+            "folderLayout": {
+              "type": "string",
+              "enum": [
+                "flat",
+                "folders"
+              ],
+              "description": "Optional folder layout override: 'folders' (default, recursively scan subfolders matching Rubberduck '@Folder' layout) or 'flat' (root folder only)"
+            },
+            "adjustFolderAnnotations": {
+              "type": "boolean",
+              "description": "When folderLayout is 'folders', set true to update each imported module's '@Folder' annotation to match its disk subfolder path (default false)"
             },
             "modules": {
               "type": "array",

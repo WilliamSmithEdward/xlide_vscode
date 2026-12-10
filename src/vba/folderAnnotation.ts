@@ -1,3 +1,5 @@
+import { isVbaAttributeLine, vbaHeaderBlockEnd } from '../vbaSourceScan';
+
 /**
  * The Rubberduck `@Folder` annotation: a comment in a module's declarations
  * section that says where the module belongs in a folder layout.
@@ -109,11 +111,99 @@ export function normalizeFolderPath(raw: string): string {
 }
 
 /**
+ * Formats a normalized dotted folder path in the canonical Rubberduck form:
+ * `'@Folder("Accounts.Ledger")`.
+ */
+export function formatFolderAnnotation(folder: string): string {
+	return `'@Folder("${normalizeFolderPath(folder)}")`;
+}
+
+/**
+ * Updates, inserts, or removes the module's Rubberduck `'@Folder` annotation
+ * in the declarations section. Preserves existing line endings and leaves the
+ * VBA VERSION/BEGIN/END and Attribute header block intact.
+ */
+export function setFolderAnnotation(source: string, folder: string | undefined): string {
+	const normalized = folder ? normalizeFolderPath(folder) : '';
+	const eol = source.includes('\r\n') ? '\r\n' : '\n';
+
+	LINE_BREAK_RE.lastIndex = 0;
+	let start = 0;
+	for (;;) {
+		const match = LINE_BREAK_RE.exec(source);
+		const lineEnd = match ? match.index : source.length;
+		const nextStart = match ? LINE_BREAK_RE.lastIndex : source.length;
+		const line = source.slice(start, lineEnd);
+		if (PROCEDURE_HEADER_RE.test(line)) {
+			break;
+		}
+		const comment = commentSpanOf(line);
+		if (comment !== undefined && FOLDER_TAG_RE.test(comment.text)) {
+			const before = line.slice(0, comment.start);
+			if (normalized) {
+				const replacement = before.trim().length === 0
+					? `${before}${formatFolderAnnotation(normalized)}`
+					: `${before}${formatFolderAnnotation(normalized)}`;
+				return source.slice(0, start) + replacement + source.slice(lineEnd);
+			}
+			if (before.trim().length === 0) {
+				return source.slice(0, start) + source.slice(nextStart);
+			}
+			return source.slice(0, start) + before.replace(/[ \t]+$/, '') + source.slice(lineEnd);
+		}
+		if (match === null) {
+			break;
+		}
+		start = nextStart;
+	}
+
+	if (!normalized) {
+		return source;
+	}
+
+	const annotationLine = formatFolderAnnotation(normalized);
+	if (source.length === 0) {
+		return `${annotationLine}${eol}`;
+	}
+
+	const lines = source.split(/\r\n|\r|\n/);
+	let insertIndex = vbaHeaderBlockEnd(lines);
+	while (insertIndex < lines.length && isVbaAttributeLine(lines[insertIndex])) {
+		insertIndex += 1;
+	}
+
+	// Find the exact character offset of `insertIndex` in `source` so original
+	// line endings elsewhere in the module remain untouched.
+	LINE_BREAK_RE.lastIndex = 0;
+	let offset = 0;
+	let lineIndex = 0;
+	while (lineIndex < insertIndex) {
+		const match = LINE_BREAK_RE.exec(source);
+		if (!match) {
+			offset = source.length;
+			break;
+		}
+		offset = LINE_BREAK_RE.lastIndex;
+		lineIndex += 1;
+	}
+
+	if (offset === source.length) {
+		const needsLeadingEol = source.length > 0 && !/(?:\r\n|\r|\n)$/.test(source);
+		return `${source}${needsLeadingEol ? eol : ''}${annotationLine}${eol}`;
+	}
+	return `${source.slice(0, offset)}${annotationLine}${eol}${source.slice(offset)}`;
+}
+
+/**
  * The comment part of a line, or undefined when the line carries none. The
  * scan steps over string literals so the apostrophe in `Const S = "it's"`
  * does not open a comment.
  */
 function commentTextOf(line: string): string | undefined {
+	return commentSpanOf(line)?.text;
+}
+
+function commentSpanOf(line: string): { start: number; text: string } | undefined {
 	let inString = false;
 	// `Rem` is a comment only as a whole word starting the statement, so the
 	// test is worth making once - not at every "r" in a long declaration.
@@ -129,14 +219,14 @@ function commentTextOf(line: string): string | undefined {
 			continue;
 		}
 		if (ch === "'") {
-			return line.slice(i + 1);
+			return { start: i, text: line.slice(i + 1) };
 		}
 		if (atStatementStart) {
 			if (ch === ' ' || ch === '\t') {
 				continue;
 			}
 			if ((ch === 'R' || ch === 'r') && REM_COMMENT_RE.test(line.slice(i))) {
-				return line.slice(i + 3);
+				return { start: i, text: line.slice(i + 3) };
 			}
 			atStatementStart = false;
 		}

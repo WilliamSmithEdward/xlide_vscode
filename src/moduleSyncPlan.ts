@@ -4,19 +4,24 @@ import type { ProjectEngine } from './projectEngine';
 import {
     type ModuleInfo,
     computeStaleExportFiles,
+    folderPathFromRelativeName,
+    listVbaModuleFiles,
     loadProjectModulesWithSources,
     relativeNameForModule,
     sanitizeFileName,
 } from './moduleExport';
 import {
     normalizeExportMode,
+    normalizeFolderLayout,
     normalizeImportMode,
     type ExportMode,
+    type FolderLayout,
     type ProjectSettingSource,
 } from './projectSettings';
 import { measurePerformance } from './performanceTrace';
 import { isVbaAttributeLine, normalizeEol, vbaHeaderBlockEnd } from './vbaSourceScan';
 import { fileExists } from './util/fs';
+import { readFolderAnnotation, setFolderAnnotation } from './vba/folderAnnotation';
 import { classifyModuleType } from './vba/projectService';
 
 export type ModuleSyncDirection = 'export' | 'import';
@@ -61,6 +66,9 @@ export interface ModuleSyncPlanItem {
     existsInProject: boolean;
     existsInRepo: boolean;
     unsupportedDirectCreation: boolean;
+    diskFolder?: string;
+    annotatedFolder?: string;
+    folderMismatch?: boolean;
     leftTitle: string;
     rightTitle: string;
     leftCode: string;
@@ -80,6 +88,9 @@ export interface ModuleSyncPlan {
     exportModeSource?: ModuleSyncModeSource;
     importMode?: ImportMode;
     importModeSource?: ModuleSyncModeSource;
+    folderLayout?: FolderLayout;
+    folderLayoutSource?: ModuleSyncModeSource;
+    adjustFolderAnnotations?: boolean;
     settingsPath?: string;
     title: string;
     items: ModuleSyncPlanItem[];
@@ -101,21 +112,38 @@ export async function buildExportModuleSyncPlan(
         projectPath: string;
         exportFolder: string;
         exportMode?: ExportMode;
+        folderLayout?: FolderLayout;
         folderPathSource?: ModuleSyncFolderSource;
         exportModeSource?: ModuleSyncModeSource;
+        folderLayoutSource?: ModuleSyncModeSource;
         settingsPath?: string;
     },
 ): Promise<ModuleSyncPlan> {
     return measurePerformance('moduleSync.buildExportPlan', path.basename(params.projectPath), async () => {
     const exportMode = normalizeExportMode(params.exportMode);
+    const folderLayout = normalizeFolderLayout(params.folderLayout);
     const { modules, sourceFor } = await loadProjectModulesWithSources(bridge, params.projectPath);
     await fs.promises.mkdir(params.exportFolder, { recursive: true });
-    const liveRelativeNames = new Set(modules.map(relativeNameForModule));
-    const items = await Promise.all(modules.map(async (mod): Promise<ModuleSyncPlanItem> => {
-        const relativeName = relativeNameForModule(mod);
+    const moduleEntries = await Promise.all(modules.map(async (mod) => {
+        const liveSource = await sourceFor(mod.name);
+        const relativeName = relativeNameForModule(mod, { folderLayout, source: liveSource });
+        return { mod, liveSource, relativeName };
+    }));
+    const liveRelativeNames = new Set(moduleEntries.map((entry) => entry.relativeName));
+    const warnings: string[] = [];
+    const seenPaths = new Map<string, string>();
+    for (const entry of moduleEntries) {
+        const key = entry.relativeName.toLowerCase();
+        const existing = seenPaths.get(key);
+        if (existing) {
+            warnings.push(`Export path collision: "${existing}" and "${entry.mod.name}" both map to "${entry.relativeName}".`);
+        } else {
+            seenPaths.set(key, entry.mod.name);
+        }
+    }
+    const items = await Promise.all(moduleEntries.map(async ({ mod, liveSource, relativeName }): Promise<ModuleSyncPlanItem> => {
         const targetPath = path.join(params.exportFolder, relativeName);
         const existsInRepo = await fileExists(targetPath);
-        const liveSource = await sourceFor(mod.name);
         const repoSource = existsInRepo
             ? await fs.promises.readFile(targetPath, 'utf8')
             : '';
@@ -156,7 +184,7 @@ export async function buildExportModuleSyncPlan(
     const staleItems: ModuleSyncPlanItem[] = [];
 
     if (exportMode === 'trueUp') {
-        for (const relPath of await computeStaleExportFiles(params.exportFolder, liveRelativeNames)) {
+        for (const relPath of await computeStaleExportFiles(params.exportFolder, liveRelativeNames, { recursive: folderLayout === 'folders' })) {
             const stalePath = path.join(params.exportFolder, relPath);
             let repoSource: string;
             try {
@@ -202,10 +230,12 @@ export async function buildExportModuleSyncPlan(
         folderPathSource: params.folderPathSource,
         exportMode,
         exportModeSource: params.exportModeSource,
+        folderLayout,
+        folderLayoutSource: params.folderLayoutSource,
         settingsPath: params.settingsPath,
         title: `Export modules: ${path.basename(params.projectPath)}`,
         items: [...items, ...staleItems].sort(compareSyncItems),
-        warnings: [],
+        warnings,
     };
     });
 }
@@ -216,8 +246,11 @@ export async function buildImportModuleSyncPlan(
         projectPath: string;
         importFolder: string;
         importMode?: ImportMode;
+        folderLayout?: FolderLayout;
         folderPathSource?: ModuleSyncFolderSource;
         importModeSource?: ModuleSyncModeSource;
+        folderLayoutSource?: ModuleSyncModeSource;
+        adjustFolderAnnotations?: boolean;
         settingsPath?: string;
         /**
          * False for a caller that applies the plan without showing it, such
@@ -229,45 +262,78 @@ export async function buildImportModuleSyncPlan(
 ): Promise<ModuleSyncPlan> {
     return measurePerformance('moduleSync.buildImportPlan', path.basename(params.projectPath), async () => {
     const importMode = normalizeImportMode(params.importMode);
+    const folderLayout = normalizeFolderLayout(params.folderLayout);
+    const adjustFolderAnnotations = folderLayout === 'folders' && params.adjustFolderAnnotations === true;
     const diffOf = params.withDiffs === false
         ? (): ModuleSyncDiffLine[] => []
         : buildSideBySideDiff;
     const { modules: liveModules, sourceFor } = await loadProjectModulesWithSources(bridge, params.projectPath);
     const liveByName = new Map(liveModules.map((mod) => [mod.name.toLowerCase(), mod]));
-    const entries = (await fs.promises.readdir(params.importFolder, { withFileTypes: true }))
-        .filter((entry) => entry.isFile() && /\.(bas|cls|frm)$/i.test(entry.name))
-        .map((entry) => entry.name)
-        .sort((a, b) => a.localeCompare(b));
+    const entries = await listVbaModuleFiles(params.importFolder, { recursive: folderLayout === 'folders' });
     const repoFiles = await Promise.all(entries.map((entry) =>
         readRepoModuleFile(params.importFolder, entry),
     ));
     const repoModuleNames = new Set(repoFiles.map((repo) => repo.moduleName.toLowerCase()));
+    const filesByModuleName = new Map<string, string[]>();
+    for (const repo of repoFiles) {
+        const key = repo.moduleName.toLowerCase();
+        const existing = filesByModuleName.get(key);
+        if (existing) {
+            existing.push(repo.file);
+        } else {
+            filesByModuleName.set(key, [repo.file]);
+        }
+    }
+    const duplicateWarnings: string[] = [];
+    for (const [, files] of filesByModuleName) {
+        if (files.length > 1) {
+            duplicateWarnings.push(`Duplicate module name found across subfolders: ${files.join(', ')}. Resolve duplicates before importing.`);
+        }
+    }
 
     const items = await Promise.all(repoFiles.map(async (repo): Promise<ModuleSyncPlanItem> => {
         const live = liveByName.get(repo.moduleName.toLowerCase());
         const existsInProject = Boolean(live);
         const moduleType = live?.type ?? repo.inferredType;
+        const duplicates = filesByModuleName.get(repo.moduleName.toLowerCase()) ?? [];
+        const isDuplicate = duplicates.length > 1;
+        const diskFolder = folderLayout === 'folders' ? folderPathFromRelativeName(repo.file) : undefined;
+        const annotatedFolder = folderLayout === 'folders' ? readFolderAnnotation(repo.source).folder : undefined;
+        const folderMismatch = folderLayout === 'folders' && (diskFolder ?? '') !== (annotatedFolder ?? '');
+        const effectiveSource = adjustFolderAnnotations && folderMismatch
+            ? setFolderAnnotation(repo.source, diskFolder)
+            : repo.source;
         const unsupportedDirectCreation =
             !existsInProject && (repo.subtype === 'document' || repo.subtype === 'userform');
         const projectSource = existsInProject
             ? await sourceFor(repo.moduleName)
             : '';
-        const repoDisplaySource = editorPreviewSource(repo.source);
+        const repoDisplaySource = editorPreviewSource(effectiveSource);
         const projectDisplaySource = editorPreviewSource(projectSource);
-        const equal = existsInProject &&
-            moduleSyncSourcesEqual(moduleType, repo.source, projectSource);
-        const status: ModuleSyncItemStatus = unsupportedDirectCreation
-            ? 'skipping-import'
-            : equal
-                ? 'unchanged'
-                : existsInProject
-                    ? 'will-update'
-                    : 'will-create';
-        const warning = unsupportedDirectCreation
-            ? `${moduleKindLabel(repo.subtype)} modules cannot be created directly. XLIDE will skip this import unless the module already exists in the project.`
-            : documentLike(moduleType)
-                ? `${moduleKindLabel(moduleType)} code can be updated because the module already exists in the project.`
-                : undefined;
+        const equal = !isDuplicate && existsInProject &&
+            moduleSyncSourcesEqual(moduleType, effectiveSource, projectSource);
+        const status: ModuleSyncItemStatus = isDuplicate
+            ? 'read-error'
+            : unsupportedDirectCreation
+                ? 'skipping-import'
+                : equal
+                    ? 'unchanged'
+                    : existsInProject
+                        ? 'will-update'
+                        : 'will-create';
+        const folderNote = folderMismatch
+            ? adjustFolderAnnotations
+                ? `Adjusting @Folder to "${diskFolder ?? '(root)'}" to match disk folder.`
+                : `Disk folder "${diskFolder ?? '(root)'}" differs from @Folder "${annotatedFolder ?? '(none)'}".`
+            : undefined;
+        const baseWarning = isDuplicate
+            ? `Duplicate module name "${repo.moduleName}" found in: ${duplicates.join(', ')}. VBA module names must be unique per project.`
+            : unsupportedDirectCreation
+                ? `${moduleKindLabel(repo.subtype)} modules cannot be created directly. XLIDE will skip this import unless the module already exists in the project.`
+                : documentLike(moduleType)
+                    ? `${moduleKindLabel(moduleType)} code can be updated because the module already exists in the project.`
+                    : undefined;
+        const warning = [baseWarning, folderNote].filter(Boolean).join(' ') || undefined;
 
         return {
             id: `import:${repo.file}`,
@@ -277,21 +343,24 @@ export async function buildImportModuleSyncPlan(
             relativeName: repo.file,
             sourcePath: repo.sourcePath,
             status,
-            checked: status === 'will-update' || status === 'will-create',
-            selectable: true,
+            checked: !isDuplicate && (status === 'will-update' || status === 'will-create'),
+            selectable: !isDuplicate,
             warning,
-            detail: statusLabel(status),
+            detail: isDuplicate ? 'Duplicate module name' : statusLabel(status),
             existsInProject,
             existsInRepo: true,
             unsupportedDirectCreation,
+            diskFolder,
+            annotatedFolder,
+            folderMismatch,
             leftTitle: `Repo: ${repo.file}`,
             rightTitle: importProjectTitle(repo.moduleName, status),
             leftCode: repoDisplaySource,
             rightCode: projectDisplaySource,
-            leftRawCode: repo.source,
+            leftRawCode: effectiveSource,
             rightRawCode: projectSource,
             diff: diffOf(repoDisplaySource, projectDisplaySource, writeDiffTones()),
-            diffWithHeaders: diffOf(repo.source, projectSource, writeDiffTones()),
+            diffWithHeaders: diffOf(effectiveSource, projectSource, writeDiffTones()),
         };
     }));
     const projectOnlyItems: ModuleSyncPlanItem[] = [];
@@ -301,8 +370,8 @@ export async function buildImportModuleSyncPlan(
             if (repoModuleNames.has(mod.name.toLowerCase()) || !importTrueUpCanRemove(mod)) {
                 continue;
             }
-            const relativeName = relativeNameForModule(mod);
             const projectSource = await sourceFor(mod.name);
+            const relativeName = relativeNameForModule(mod, { folderLayout, source: projectSource });
             const projectDisplaySource = editorPreviewSource(projectSource);
             projectOnlyItems.push({
                 id: `import-stale:${mod.name}`,
@@ -337,12 +406,18 @@ export async function buildImportModuleSyncPlan(
         folderPathSource: params.folderPathSource,
         importMode,
         importModeSource: params.importModeSource,
+        folderLayout,
+        folderLayoutSource: params.folderLayoutSource,
+        adjustFolderAnnotations,
         settingsPath: params.settingsPath,
         title: `Import modules: ${path.basename(params.projectPath)}`,
         items: [...items, ...projectOnlyItems].sort(compareSyncItems),
-        warnings: items
-            .filter((item) => item.unsupportedDirectCreation)
-            .map((item) => `${item.moduleName}: skipping import unless the module already exists in the file.`),
+        warnings: [
+            ...duplicateWarnings,
+            ...items
+                .filter((item) => item.unsupportedDirectCreation)
+                .map((item) => `${item.moduleName}: skipping import unless the module already exists in the file.`),
+        ],
     };
     });
 }

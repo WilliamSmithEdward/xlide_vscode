@@ -195,7 +195,7 @@ describe('module sync plan', () => {
 		expect(stale?.warning).toContain('stale .bas/.cls/.frm repo module file');
 	});
 
-	it('does not preview non-module or nested files as export deletions', async () => {
+	it('does not preview non-module or nested files as export deletions in flat layout', async () => {
 		const { project, repo } = tempWorkbook();
 		fs.writeFileSync(path.join(repo, 'Stale.bas'), 'Sub Old()\nEnd Sub\n', 'utf8');
 		fs.writeFileSync(path.join(repo, 'StaleClass.cls'), 'VERSION 1.0 CLASS\n', 'utf8');
@@ -211,6 +211,7 @@ describe('module sync plan', () => {
 			projectPath: project,
 			exportFolder: repo,
 			exportMode: 'trueUp',
+			folderLayout: 'flat',
 		});
 
 		const staleRows = plan.items.filter((item) => item.status === 'will-remove').map((item) => item.relativeName);
@@ -694,5 +695,96 @@ describe('a form compares on the half its text can say (issue #36)', () => {
 		const plan = await buildImportModuleSyncPlan(bridge, { projectPath: project, importFolder: repo });
 		expect(plan.items.find((candidate) => candidate.moduleName === 'Person')?.status)
 			.toBe('will-update');
+	});
+
+	it('honors @Folder annotations on export by default and marks moved files stale on trueUp', async () => {
+		const { project, repo } = tempWorkbook();
+		fs.mkdirSync(path.join(repo, 'Old'), { recursive: true });
+		fs.writeFileSync(path.join(repo, 'Old', 'CoreMod.bas'), '\'@Folder("Old")\nSub Run()\nEnd Sub\n', 'utf8');
+
+		const plan = await buildExportModuleSyncPlan(fakeProjectEngine([
+			{ name: 'CoreMod', type: 'standard', source: '\'@Folder("Core.Sub")\nSub Run()\nEnd Sub\n' },
+			{ name: 'FlatMod', type: 'standard', source: 'Sub Plain()\nEnd Sub\n' },
+		]), {
+			projectPath: project,
+			exportFolder: repo,
+			exportMode: 'trueUp',
+		});
+
+		expect(plan.folderLayout).toBe('folders');
+		const coreItem = plan.items.find((item) => item.moduleName === 'CoreMod' && item.status !== 'will-remove');
+		expect(coreItem).toMatchObject({
+			relativeName: 'Core/Sub/CoreMod.bas',
+			status: 'will-create',
+		});
+		const flatItem = plan.items.find((item) => item.moduleName === 'FlatMod');
+		expect(flatItem?.relativeName).toBe('FlatMod.bas');
+		const staleItem = plan.items.find((item) => item.status === 'will-remove');
+		expect(staleItem?.relativeName).toBe('Old/CoreMod.bas');
+	});
+
+	it('discovers nested modules on import, detects @Folder mismatches, and adjusts annotations when requested', async () => {
+		const { project, repo } = tempWorkbook();
+		fs.mkdirSync(path.join(repo, 'Core', 'Util'), { recursive: true });
+		const diskSource = 'Attribute VB_Name = "Calc"\n\'@Folder("Old")\nSub Go()\nEnd Sub\n';
+		fs.writeFileSync(path.join(repo, 'Core', 'Util', 'Calc.bas'), diskSource, 'utf8');
+
+		const bridge = fakeProjectEngine([
+			{ name: 'Calc', type: 'standard', source: diskSource },
+		]);
+
+		const unadjusted = await buildImportModuleSyncPlan(bridge, {
+			projectPath: project,
+			importFolder: repo,
+		});
+		expect(unadjusted.items[0]).toMatchObject({
+			moduleName: 'Calc',
+			relativeName: 'Core/Util/Calc.bas',
+			status: 'unchanged',
+			diskFolder: 'Core.Util',
+			annotatedFolder: 'Old',
+			folderMismatch: true,
+		});
+
+		const adjusted = await buildImportModuleSyncPlan(bridge, {
+			projectPath: project,
+			importFolder: repo,
+			adjustFolderAnnotations: true,
+		});
+		expect(adjusted.items[0]).toMatchObject({
+			moduleName: 'Calc',
+			relativeName: 'Core/Util/Calc.bas',
+			status: 'will-update',
+			checked: true,
+			folderMismatch: true,
+		});
+		expect(adjusted.items[0]?.leftRawCode).toContain('\'@Folder("Core.Util")');
+	});
+
+	it('flags duplicate module names across subfolders as unselectable read-error on import', async () => {
+		const { project, repo } = tempWorkbook();
+		fs.mkdirSync(path.join(repo, 'Core'), { recursive: true });
+		fs.mkdirSync(path.join(repo, 'Util'), { recursive: true });
+		fs.writeFileSync(path.join(repo, 'Core', 'Dup.bas'), 'Sub A()\nEnd Sub\n', 'utf8');
+		fs.writeFileSync(path.join(repo, 'Util', 'Dup.bas'), 'Sub B()\nEnd Sub\n', 'utf8');
+
+		const plan = await buildImportModuleSyncPlan(fakeProjectEngine([
+			{ name: 'Dup', type: 'standard', source: 'Sub Live()\nEnd Sub\n' },
+		]), {
+			projectPath: project,
+			importFolder: repo,
+			importMode: 'trueUpStandardClass',
+		});
+
+		const dupItems = plan.items.filter((item) => item.moduleName === 'Dup');
+		expect(dupItems).toHaveLength(2);
+		for (const item of dupItems) {
+			expect(item.status).toBe('read-error');
+			expect(item.selectable).toBe(false);
+			expect(item.checked).toBe(false);
+		}
+		expect(plan.warnings.some((w) => w.includes('Duplicate module name'))).toBe(true);
+		// Must not schedule live Dup for deletion during trueUp when colliding files exist
+		expect(plan.items.some((item) => item.status === 'will-remove')).toBe(false);
 	});
 });

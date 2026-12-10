@@ -7,6 +7,7 @@ import {
 } from '../xlideFileSystem';
 import {
     exportProjectModule,
+    pruneEmptyParentDirs,
     withExportFolderLock,
 } from '../moduleExport';
 import {
@@ -51,6 +52,7 @@ interface ResolvedModuleSyncSettings extends ModuleSyncSettings {
     folderPathSource: ProjectModuleSyncFolderSource;
     exportModeSource?: ProjectModuleSyncModeSource;
     importModeSource?: ProjectModuleSyncModeSource;
+    folderLayoutSource?: ProjectModuleSyncModeSource;
     settingsPath: string;
 }
 
@@ -74,6 +76,8 @@ export function registerModuleSyncCommands(deps: CommandDeps): vscode.Disposable
                 folderPath: existing.folderPath,
                 folderPathSource: existing.folderPathSource,
                 ...modeFields,
+                folderLayout: existing.folderLayout,
+                folderLayoutSource: existing.folderLayoutSource,
                 settingsPath: existing.settingsPath,
             };
         }
@@ -92,6 +96,8 @@ export function registerModuleSyncCommands(deps: CommandDeps): vscode.Disposable
             folderPath: selected[0].fsPath,
             folderPathSource: 'session',
             ...modeFields,
+            folderLayout: existing.folderLayout,
+            folderLayoutSource: existing.folderLayoutSource,
             settingsPath: existing.settingsPath,
         } : undefined;
     }
@@ -119,12 +125,15 @@ export function registerModuleSyncCommands(deps: CommandDeps): vscode.Disposable
     ): Promise<ModuleSyncPlan> {
         log(`[exportModules] Target folder: ${settings.folderPath}`);
         log(`[exportModules] Mode: ${settings.exportMode ?? 'exportAll'}`);
+        log(`[exportModules] Layout: ${settings.folderLayout ?? 'folders'}`);
         return buildExportModuleSyncPlan(bridge, {
             projectPath: filePath,
             exportFolder: settings.folderPath,
             exportMode: settings.exportMode,
+            folderLayout: settings.folderLayout,
             folderPathSource: settings.folderPathSource,
             exportModeSource: settings.exportModeSource,
+            folderLayoutSource: settings.folderLayoutSource,
             settingsPath: settings.settingsPath,
         });
     }
@@ -132,17 +141,52 @@ export function registerModuleSyncCommands(deps: CommandDeps): vscode.Disposable
     async function buildImportSyncPlanFromSettings(
         filePath: string,
         settings: ModuleSyncSettings,
+        options: { promptForFolderAdjustment?: boolean } = {},
     ): Promise<ModuleSyncPlan> {
         log(`[importModules] Source folder: ${settings.folderPath}`);
         log(`[importModules] Mode: ${settings.importMode ?? 'updateOnly'}`);
-        return buildImportModuleSyncPlan(bridge, {
+        log(`[importModules] Layout: ${settings.folderLayout ?? 'folders'}`);
+        const plan = await buildImportModuleSyncPlan(bridge, {
             projectPath: filePath,
             importFolder: settings.folderPath,
             importMode: settings.importMode,
+            folderLayout: settings.folderLayout,
             folderPathSource: settings.folderPathSource,
             importModeSource: settings.importModeSource,
+            folderLayoutSource: settings.folderLayoutSource,
+            adjustFolderAnnotations: settings.adjustFolderAnnotations,
             settingsPath: settings.settingsPath,
         });
+        if (
+            options.promptForFolderAdjustment
+            && plan.folderLayout === 'folders'
+            && settings.adjustFolderAnnotations === undefined
+        ) {
+            const mismatches = plan.items.filter((item) => item.folderMismatch && item.selectable);
+            if (mismatches.length > 0) {
+                const sample = mismatches.slice(0, 3).map((item) => item.relativeName).join(', ');
+                const extra = mismatches.length > 3 ? ` (+${mismatches.length - 3} more)` : '';
+                const choice = await vscode.window.showInformationMessage(
+                    `XLIDE: ${mismatches.length === 1 ? '1 module file has' : `${mismatches.length} module files have`} a disk subfolder that differs from its '@Folder' annotation (${sample}${extra}). Adjust '@Folder' annotations on import to match disk folders?`,
+                    'Adjust @Folder',
+                    'Keep As-Is',
+                );
+                if (choice === 'Adjust @Folder') {
+                    return buildImportModuleSyncPlan(bridge, {
+                        projectPath: filePath,
+                        importFolder: settings.folderPath,
+                        importMode: settings.importMode,
+                        folderLayout: settings.folderLayout,
+                        folderPathSource: settings.folderPathSource,
+                        importModeSource: settings.importModeSource,
+                        folderLayoutSource: settings.folderLayoutSource,
+                        adjustFolderAnnotations: true,
+                        settingsPath: settings.settingsPath,
+                    });
+                }
+            }
+        }
+        return plan;
     }
 
     async function buildExportSyncPlanFromProjectSettings(
@@ -167,6 +211,7 @@ export function registerModuleSyncCommands(deps: CommandDeps): vscode.Disposable
             folderPath: settings.folderPath,
             exportMode: settings.exportMode,
             importMode: settings.importMode,
+            folderLayout: settings.folderLayout,
         });
         return updated.settingsPath;
     }
@@ -226,6 +271,7 @@ export function registerModuleSyncCommands(deps: CommandDeps): vscode.Disposable
             moduleName,
             exportFolder: target.folderPath,
             exportMode: target.exportMode,
+            folderLayout: target.folderLayout,
         });
         const changeSummary: XlideChangeSummary = {
             operation: 'Export current module',
@@ -261,6 +307,8 @@ export function registerModuleSyncCommands(deps: CommandDeps): vscode.Disposable
             folderPathSource: target.folderPathSource,
             exportMode: target.exportMode,
             exportModeSource: target.exportModeSource,
+            folderLayout: target.folderLayout,
+            folderLayoutSource: target.folderLayoutSource,
             settingsPath: target.settingsPath,
         });
         const result = await openModuleSyncPreview(
@@ -306,8 +354,10 @@ export function registerModuleSyncCommands(deps: CommandDeps): vscode.Disposable
             folderPathSource: target.folderPathSource,
             importMode: target.importMode,
             importModeSource: target.importModeSource,
+            folderLayout: target.folderLayout,
+            folderLayoutSource: target.folderLayoutSource,
             settingsPath: target.settingsPath,
-        });
+        }, { promptForFolderAdjustment: true });
         const result = await openModuleSyncPreview(
             context,
             plan,
@@ -318,9 +368,17 @@ export function registerModuleSyncCommands(deps: CommandDeps): vscode.Disposable
                     if (!folderPath) {
                         return undefined;
                     }
-                    return buildImportSyncPlanFromSettings(filePath, { ...settings, folderPath, folderPathSource: 'session' });
+                    return buildImportSyncPlanFromSettings(
+                        filePath,
+                        { ...settings, folderPath, folderPathSource: 'session', adjustFolderAnnotations: undefined },
+                        { promptForFolderAdjustment: true },
+                    );
                 },
-                onRefresh: (settings) => buildImportSyncPlanFromSettings(filePath, settings),
+                onRefresh: (settings) => buildImportSyncPlanFromSettings(
+                    filePath,
+                    settings,
+                    { promptForFolderAdjustment: settings.adjustFolderAnnotations === undefined },
+                ),
                 onReloadProjectSettings: () => buildImportSyncPlanFromProjectSettings(filePath),
                 onSaveSettings: (settings) => saveModuleSyncSettings(filePath, 'xlide.importModulesFromFolder', settings),
             },
@@ -362,6 +420,9 @@ export function registerModuleSyncCommands(deps: CommandDeps): vscode.Disposable
                     const didRemove = await withExportFolderLock(plan.folderPath, async () => {
                         if (await fileExists(targetPath)) {
                             await fs.promises.unlink(targetPath);
+                            if (plan.folderLayout === 'folders') {
+                                await pruneEmptyParentDirs(plan.folderPath, targetPath);
+                            }
                             return true;
                         }
                         return false;
@@ -384,6 +445,7 @@ export function registerModuleSyncCommands(deps: CommandDeps): vscode.Disposable
                     moduleName: item.moduleName,
                     exportFolder: plan.folderPath,
                     exportMode: plan.exportMode,
+                    folderLayout: plan.folderLayout,
                 });
                 changed.push(...result.writtenFiles);
             } catch (err) {

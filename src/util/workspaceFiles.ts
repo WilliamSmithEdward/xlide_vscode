@@ -39,6 +39,9 @@ export interface WorkspaceFiles {
     /** Deleting something that is not there is not an error. */
     remove(filePath: string): Promise<void>;
 
+    /** Removes a directory only if it is empty; returns true when removed. */
+    removeEmptyDirectory(dirPath: string): Promise<boolean>;
+
     /**
      * Best effort, for deactivation. dispose() cannot await, so the desktop
      * writes synchronously and the browser - which has no synchronous write -
