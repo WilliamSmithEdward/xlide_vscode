@@ -2,6 +2,13 @@
 
 All notable changes to **XLIDE: VBA for VS Code** are documented here.
 
+## [11.5.0] - 2026-12-10
+
+Adds editing support for linked exported VBA files with full Office IntelliSense and toggleable auto-import on save, plus an `unused-label` dead-code rule with quick fix.
+
+- **Linked export-folder editing and auto-import on save (#1790, #1792):** Exported `.bas`, `.cls`, and `.frm` files inside a project's configured `exportFolder` now resolve directly to their owning Excel, Word, PowerPoint, or Access project without needing a `.vbp` file, providing full Office host IntelliSense, cross-module navigation, diagnostics, and canonical casing alongside native Git diffs and search. Added **XLIDE: Import Current File into Office Project** (`xlide.importCurrentFileToProject`) and an opt-in `autoImportOnSave` setting with a status bar toggle (`xlide.toggleAutoImportOnSave`), `.xlideignore` enforcement, and external-drift detection.
+- **Unused line label dead-code rule (`unused-label`) (#1793):** Reports lingering named line labels (`Done:`, `L1$:`) that no `GoTo`, `GoSub`, `Resume`, `On Error GoTo`, `On Local Error GoTo`, `On ... GoTo`, or `On ... GoSub` in the same procedure targets as faded informational diagnostics (`tag: 'unnecessary'`), while leaving numeric line numbers alone for `Erl` and implicit line-number jumps and respecting `#If` branches. Includes a preferred `Remove unused label '<name>'` quick fix, Rubberduck `'@Ignore LineLabelNotUsed` / `'@IgnoreModule LineLabelNotUsed` support, and label-reference fixes for single-line `If ... On n GoTo`, `If ... On Local Error GoTo 0/-1`, and type-suffixed targets (`GoTo L1$`).
+
 ## [11.4.0] - 2026-12-10
 
 Module export and import now honor Rubberduck `'@Folder` annotations by default, alongside faster editor responsiveness for hover, signature help, canonical casing, and completion.
