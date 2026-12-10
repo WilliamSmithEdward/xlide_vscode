@@ -98,6 +98,8 @@ export interface VbaProjectContext {
      * reseed an analysis worker. A record rebuilt for the same project starts
      * above every value an earlier one gave, so a rebuild moves it too.
      */
+    /** Monotonic counter of all module-source changes applied to this record. */
+    readonly generation?: number;
     crossModuleGeneration(moduleName: string): number;
 }
 
@@ -203,6 +205,10 @@ class ProjectRecord implements VbaProjectContext {
     markChanged(): void {
         this.projectProcedures = undefined;
         this.loadedAt = Date.now();
+    }
+
+    get generation(): number {
+        return this._generationBase + this._changeCounter;
     }
 
     crossModuleGeneration(moduleName: string): number {

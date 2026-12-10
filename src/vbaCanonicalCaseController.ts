@@ -189,7 +189,12 @@ export class VbaCanonicalCaseController implements vscode.Disposable {
 	}
 
 	private _canonicalCaseContext(document: vscode.TextDocument): CanonicalCaseContext {
-		const projectCtx = this._projectContext.cachedEditorProjectContext(document) ?? {};
+		const projectCtx = this._projectContext.cachedEditorProjectContext(document)
+			?? this._projectContext.readyEditorProjectContext?.(document)
+			?? this._projectContext.cheapEditorProjectContext?.(document);
+		if (!projectCtx) {
+			return {};
+		}
 		return {
 			member: toMemberCompletionContext(projectCtx),
 			identifier: toIdentifierCompletionContext(projectCtx),
