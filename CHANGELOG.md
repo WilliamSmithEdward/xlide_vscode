@@ -2,6 +2,14 @@
 
 All notable changes to **XLIDE: VBA for VS Code** are documented here.
 
+## [11.4.0] - 2026-12-10
+
+Module export and import now honor Rubberduck `'@Folder` annotations by default, alongside faster editor responsiveness for hover, signature help, canonical casing, and completion.
+
+- **Rubberduck `'@Folder` export and import (#1786, #1788):** Module export and import now default to `folderLayout: "folders"`, mirroring `'@Folder("Core.Util")` (and lenient forms like `'@Folder(Core)`) into nested subfolders while keeping unannotated modules flat at the root. A `Folder layout` selector (`By @Folder Annotation` / `Flat (Single Folder)`) is persisted in `<project>.xlide_settings.json` and exposed on `xlide_exportModules` and `xlide_importModules`. `trueUp` export cleans up moved files and prunes empty directories, and import detects duplicate module names across subfolders and asks whether to adjust `'@Folder` annotations when a file's disk subfolder differs from its annotation.
+- **Completion and Modules panel improvements (#1784, #1785):** Background project-index warming no longer starves during continuous typing; `Public Enum` declarations on Class, Document, and UserForm modules now appear in dot-member completion with distinct `Constant`, `Enum`, and `EnumMember` icons; and module-level `Const` declarations are now listed in the Modules panel.
+- **Editor hover, signature help, and canonical-case speedups (#1787):** Added a synchronous ready-context fast path for hover and signature help (including VB6 `file:` documents), an O(1) single-line hover pre-gate before full-module parsing, memoized static project projections and generation-keyed derived `EditorProjectContext`, and preserved cross-module and host context during canonical-case passes after edits.
+
 ## [11.3.0] - 2026-12-09
 
 XLIDE now supports `.xlideignore` files (following `.gitignore` semantics) to hide files and folders from the XLIDE tree and block XLIDE agent tools from interacting with them.
