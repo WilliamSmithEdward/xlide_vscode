@@ -115,6 +115,31 @@ When `folders` layout is active:
 - **Export (`trueUp`)** scans subfolders for stale `.bas`/`.cls`/`.frm` files (including old locations after a module's `'@Folder` changes) and prunes empty subdirectories after removing stale files.
 - **Import** scans subfolders recursively, rejects duplicate module names across subfolders, and asks whether to adjust `'@Folder` annotations on import when a file's disk subfolder differs from its annotation.
 
+## Editing Exported Files Directly (Reverse Workflow)
+
+Once a project has an `exportFolder` configured in `<file>.xlide_settings.json`
+(for example, after running **Export All Modules to Folder** once), you can
+open and edit the exported `.bas`, `.cls`, and `.frm` files directly on disk
+without creating a `.vbp` file:
+
+- **Full IntelliSense and analysis on disk files:** XLIDE links every `.bas`,
+  `.cls`, and `.frm` inside a project's `exportFolder` back to its owning
+  Excel, Word, PowerPoint, or Access project. Opening those files gives you
+  the full Office host object model, cross-module completion, hover, signature
+  help, go-to-definition, diagnostics, and canonical casing alongside native
+  VS Code Git diffs, GitLens, and workspace search.
+- **Manual single-file import:** Run **XLIDE: Import Current File into Office
+  Project** from the Command Palette or editor context menu to import just the
+  active disk file back into the Office document.
+- **Opt-in Auto-Import on Save:** Click the `XLIDE: Auto-Import Off (<file>)`
+  status bar item (or run **XLIDE: Toggle Auto-Import on Save**) to turn on
+  automatic write-back whenever you save a linked file with Ctrl+S. This
+  setting is stored as `"autoImportOnSave": true` in
+  `<file>.xlide_settings.json`. Auto-import only runs on explicit saves (not
+  raw file-watcher deletes, so `git checkout` / `git pull` stays safe) and
+  pauses with a warning if the Office file was modified externally since your
+  last sync.
+
 ## Project Sync Settings
 
 XLIDE stores project-specific sync settings beside the project in
@@ -130,7 +155,8 @@ built-in defaults, or the current session.
   "exportFolder": "C:/absolute/path/to/export/folder",
   "exportMode": "exportAll",
   "importMode": "updateOnly",
-  "folderLayout": "folders"
+  "folderLayout": "folders",
+  "autoImportOnSave": false
 }
 ```
 

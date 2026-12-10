@@ -29,6 +29,7 @@ interface ProjectSettingsConfig {
     exportMode?: ExportMode;
     importMode?: ImportMode;
     folderLayout?: FolderLayout;
+    autoImportOnSave?: boolean;
     analysis?: ProjectAnalysisSettingsConfig;
     tests?: ProjectTestSettingsConfig;
 }
@@ -96,6 +97,7 @@ function normalizeProjectSettingsConfig(config: {
     exportMode?: unknown;
     importMode?: unknown;
     folderLayout?: unknown;
+    autoImportOnSave?: unknown;
     analysis?: unknown;
     tests?: unknown;
 }): ProjectSettingsConfig {
@@ -120,7 +122,7 @@ function codecProjectSettingsConfig(
     reject: ProjectSettingsReject,
 ): ProjectSettingsConfig {
     if (reject) {
-        assertKnownKeys(value, 'root', ['exportFolder', 'exportMode', 'importMode', 'folderLayout', 'analysis', 'tests'], reject);
+        assertKnownKeys(value, 'root', ['exportFolder', 'exportMode', 'importMode', 'folderLayout', 'autoImportOnSave', 'analysis', 'tests'], reject);
     }
     const config: ProjectSettingsConfig = {};
     const exportFolder = codecOptionalString(value.exportFolder, 'exportFolder', reject);
@@ -138,6 +140,10 @@ function codecProjectSettingsConfig(
     const folderLayout = codecFolderLayout(value.folderLayout, 'folderLayout', reject);
     if (folderLayout !== undefined) {
         config.folderLayout = folderLayout;
+    }
+    const autoImportOnSave = codecOptionalBoolean(value.autoImportOnSave, 'autoImportOnSave', reject);
+    if (autoImportOnSave !== undefined) {
+        config.autoImportOnSave = autoImportOnSave;
     }
     const analysis = codecAnalysisSettings(value.analysis, 'analysis', reject);
     if (analysis) {
@@ -337,6 +343,20 @@ function codecFolderLayout(
         return value;
     }
     return reject?.(`Expected "${fieldPath}" to be "flat" or "folders".`);
+}
+
+function codecOptionalBoolean(
+    value: unknown,
+    fieldPath: string,
+    reject: ProjectSettingsReject,
+): boolean | undefined {
+    if (value === undefined) {
+        return undefined;
+    }
+    if (typeof value === 'boolean') {
+        return value;
+    }
+    return reject?.(`Expected "${fieldPath}" to be a boolean.`);
 }
 
 function assertKnownKeys(

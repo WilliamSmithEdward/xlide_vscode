@@ -16,6 +16,7 @@ import {
 export const DEFAULT_PROJECT_EXPORT_MODE: ExportMode = 'exportAll';
 export const DEFAULT_PROJECT_IMPORT_MODE: ImportMode = 'updateOnly';
 export const DEFAULT_PROJECT_FOLDER_LAYOUT: FolderLayout = 'folders';
+export const DEFAULT_PROJECT_AUTO_IMPORT_ON_SAVE = false;
 
 export type ProjectModuleSyncFolderSource = 'project' | 'session' | 'missing';
 export type ProjectModuleSyncModeSource = ModuleSyncModeSource;
@@ -29,6 +30,8 @@ export interface EffectiveProjectModuleSyncSettings {
     importModeSource: ProjectModuleSyncModeSource;
     folderLayout: FolderLayout;
     folderLayoutSource: ProjectModuleSyncModeSource;
+    autoImportOnSave: boolean;
+    autoImportOnSaveSource: ProjectModuleSyncModeSource;
     settingsPath: string;
 }
 
@@ -37,6 +40,7 @@ export interface ProjectModuleSyncSettingsPatch {
     exportMode?: ExportMode;
     importMode?: ImportMode;
     folderLayout?: FolderLayout;
+    autoImportOnSave?: boolean;
 }
 
 export async function effectiveProjectModuleSyncSettings(
@@ -64,6 +68,10 @@ export function effectiveProjectModuleSyncSettingsFromConfig(
         value: DEFAULT_PROJECT_FOLDER_LAYOUT,
         source: 'default',
     });
+    const autoImportOnSave = resolveProjectSetting(config.autoImportOnSave, {
+        value: DEFAULT_PROJECT_AUTO_IMPORT_ON_SAVE,
+        source: 'default',
+    });
     const exportFolder = config.exportFolder && config.exportFolder.trim() !== ''
         ? config.exportFolder
         : undefined;
@@ -79,6 +87,8 @@ export function effectiveProjectModuleSyncSettingsFromConfig(
         importModeSource: importMode.source,
         folderLayout: folderLayout.value,
         folderLayoutSource: folderLayout.source,
+        autoImportOnSave: autoImportOnSave.value,
+        autoImportOnSaveSource: autoImportOnSave.source,
         settingsPath: settingsPathForProject(projectPath),
     };
 }
@@ -100,6 +110,13 @@ export async function setProjectModuleSyncExportMode(
     return updateProjectModuleSyncSettings(projectPath, { exportMode });
 }
 
+export async function setProjectModuleSyncAutoImportOnSave(
+    projectPath: string,
+    autoImportOnSave: boolean,
+): Promise<EffectiveProjectModuleSyncSettings> {
+    return updateProjectModuleSyncSettings(projectPath, { autoImportOnSave });
+}
+
 export function projectSettingsWithModuleSyncPatch(
     existing: ProjectSettingsConfig,
     patch: ProjectModuleSyncSettingsPatch,
@@ -116,5 +133,8 @@ export function projectSettingsWithModuleSyncPatch(
         folderLayout: patch.folderLayout === undefined
             ? existing.folderLayout
             : normalizeFolderLayout(patch.folderLayout),
+        autoImportOnSave: patch.autoImportOnSave === undefined
+            ? existing.autoImportOnSave
+            : Boolean(patch.autoImportOnSave),
     };
 }

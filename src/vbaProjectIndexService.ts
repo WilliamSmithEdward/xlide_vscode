@@ -419,8 +419,10 @@ export class VbaProjectIndexService implements vscode.Disposable {
             // An editor left open on a module the project no longer has -
             // renamed or deleted, by an agent, the tree or the VBE - is no
             // part of it. Folding it in kept the module alive for analysis, so
-            // a call to it still resolved.
-            if (!record.byModule.has(moduleIdentityKey(location.moduleName))) {
+            // a call to it still resolved. Exception: a newly created linked
+            // export file on disk is folded in so cross-module IntelliSense
+            // works before its first import.
+            if (!record.byModule.has(moduleIdentityKey(location.moduleName)) && !location.linkedExport) {
                 continue;
             }
             const documentKey = openDocument.uri.toString();

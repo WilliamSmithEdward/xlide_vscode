@@ -10,6 +10,7 @@ import { AnalysisWorkerClient } from './analysisWorkerClient';
 import { registerAgentTools } from './agentTools';
 import { registerOfficeAppCommands } from './commands/officeAppCommands';
 import { registerModuleSyncCommands } from './commands/moduleSyncCommands';
+import { registerLinkedExportSync } from './linkedExportSync';
 import { registerSupportBundleCommands } from './commands/supportBundleCommands';
 import { registerVbaTestCommands } from './commands/vbaTestCommands';
 import type { CommandDeps } from './commands/shared';
@@ -74,6 +75,7 @@ export const platformFeatures: PlatformFeatures = {
 		return [
 			...registerOfficeAppCommands(deps),
 			...registerModuleSyncCommands(deps),
+			...registerLinkedExportSync(deps),
 			...registerSupportBundleCommands(deps),
 			...registerVbaTestCommands(deps),
 			...registerGitCompareCommands(deps.bridge),

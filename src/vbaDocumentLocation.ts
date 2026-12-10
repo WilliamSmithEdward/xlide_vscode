@@ -5,6 +5,7 @@
 
 import * as vscode from 'vscode';
 import { XLIDE_SCHEME, decodeModuleUri, encodeModuleUri } from './xlideFileSystem';
+import { linkedExportModuleOwnerOf } from './linkedExportFolderLocator';
 import { vb6ModuleOwnerOf } from './vb6ProjectLocator';
 import { blankDesignerHeader } from './vba/moduleSource';
 import { moduleIdentityKey, projectIdentityKey } from './projectIdentity';
@@ -17,6 +18,8 @@ export interface ModuleLocation {
 	moduleType?: string;
 	/** True when the document IS the module's file rather than a virtual view of it. */
 	native: boolean;
+	/** True when the file is an exported module inside an Office project's configured exportFolder. */
+	linkedExport?: boolean;
 }
 
 /**
@@ -41,10 +44,19 @@ export function moduleLocationOfUri(uri: vscode.Uri): ModuleLocation | undefined
 		return undefined;
 	}
 	const owner = vb6ModuleOwnerOf(uri.fsPath);
-	if (!owner) {
+	if (owner) {
+		return { projectPath: owner.vbpPath, moduleName: owner.moduleName, moduleType: owner.moduleType, native: true };
+	}
+	const linked = linkedExportModuleOwnerOf(uri.fsPath);
+	if (!linked) {
 		return undefined;
 	}
-	return { projectPath: owner.vbpPath, moduleName: owner.moduleName, moduleType: owner.moduleType, native: true };
+	return {
+		projectPath: linked.projectPath,
+		moduleName: linked.moduleName,
+		native: true,
+		linkedExport: true,
+	};
 }
 
 /**

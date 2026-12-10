@@ -8,8 +8,10 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { splitFrmSource } from './vba/formDesigner';
-import { setFolderAnnotation } from './vba/folderAnnotation';
-import { withExportFolderLock } from './moduleExport';
+import { readFolderAnnotation, setFolderAnnotation } from './vba/folderAnnotation';
+import { classifyModuleType } from './vba/projectService';
+import { folderPathFromRelativeName, withExportFolderLock } from './moduleExport';
+import { normalizeEol } from './vbaSourceScan';
 import type { ModuleSyncPlan, ModuleSyncPlanItem } from './moduleSyncPlan';
 import { updateProjectModuleSyncSettings } from './projectModuleSyncSettings';
 import {
@@ -262,4 +264,147 @@ async function moduleBefore(
     } catch {
         return { before: '', beforeExisted: false };
     }
+}
+
+export interface ImportSingleModuleFileParams {
+    projectPath: string;
+    folderPath: string;
+    sourcePath: string;
+    relativeName: string;
+    moduleName: string;
+    adjustFolderAnnotations?: boolean;
+    command: string;
+    log: (line: string) => void;
+}
+
+export interface ImportSingleModuleFileResult {
+    status: 'imported' | 'unchanged' | 'skipped';
+    moduleName: string;
+    relativeName: string;
+    created: boolean;
+    reason?: string;
+    writtenSource?: string;
+}
+
+/**
+ * Imports a single `.bas`/`.cls`/`.frm` file from a linked export folder back
+ * into its owning Office project, using the same write/designer/refresh/audit
+ * pipeline as batch import.
+ */
+export async function importSingleModuleFile(
+    deps: ProjectModuleOperationDeps,
+    params: ImportSingleModuleFileParams,
+): Promise<ImportSingleModuleFileResult> {
+    const tag = 'linkedImport';
+    const rawSource = await withExportFolderLock(params.folderPath, () =>
+        fs.promises.readFile(params.sourcePath, 'utf8'));
+
+    const diskFolder = folderPathFromRelativeName(params.relativeName);
+    const annotatedFolder = readFolderAnnotation(rawSource).folder;
+    const folderMismatch = (diskFolder ?? '') !== (annotatedFolder ?? '');
+    const source = params.adjustFolderAnnotations && folderMismatch
+        ? setFolderAnnotation(rawSource, diskFolder)
+        : rawSource;
+
+    const ext = path.extname(params.sourcePath).toLowerCase();
+    const inferredType: 'standard' | 'class' | 'document' | 'userform' = ext === '.bas'
+        ? 'standard'
+        : ext === '.frm'
+            ? 'userform'
+            : (() => {
+                const kind = classifyModuleType(params.moduleName, source);
+                return kind === 'document' || kind === 'userform' ? kind : 'class';
+            })();
+
+    const liveModules = await deps.bridge.call<Array<{ name: string; type: string }>>('listModules', {
+        path: params.projectPath,
+    });
+    const live = liveModules.find((mod) => mod.name.toLowerCase() === params.moduleName.toLowerCase());
+    const existsInProject = Boolean(live);
+    const moduleName = live?.name ?? params.moduleName;
+    const moduleType = live?.type ?? inferredType;
+
+    if (!existsInProject && (inferredType === 'document' || inferredType === 'userform')) {
+        const reason = `${inferredType === 'document' ? 'Document module' : 'UserForm'} cannot be created directly`;
+        recordWriteAudit({
+            command: params.command,
+            operation: 'import-module',
+            outcome: 'skipped',
+            projectPath: params.projectPath,
+            moduleName,
+            sourcePath: params.sourcePath,
+            summary: `Import module: 0 changed, 1 skipped (${reason})`,
+        });
+        return {
+            status: 'skipped',
+            moduleName,
+            relativeName: params.relativeName,
+            created: false,
+            reason,
+        };
+    }
+
+    if (existsInProject) {
+        try {
+            const current = await deps.bridge.call<{ source: string }>('readModule', {
+                path: params.projectPath,
+                module: moduleName,
+                full: true,
+            });
+            if (normalizeEol(current.source) === normalizeEol(source)) {
+                return {
+                    status: 'unchanged',
+                    moduleName,
+                    relativeName: params.relativeName,
+                    created: false,
+                    writtenSource: source,
+                };
+            }
+        } catch {
+            // Fall through and write.
+        }
+    }
+
+    params.log(`[${tag}] Importing ${moduleName} from ${params.relativeName}`);
+    await writeProjectModule(deps, {
+        filePath: params.projectPath,
+        moduleName,
+        source,
+        kind: moduleType,
+    }, { refreshProjectState: false });
+
+    if (ext === '.frm' && existsInProject) {
+        const frxPath = params.sourcePath.replace(/\.frm$/i, '.frx');
+        const frx = await withExportFolderLock(params.folderPath, () =>
+            fs.promises.readFile(frxPath).catch(() => undefined));
+        const designerBlock = splitFrmSource(source)?.designerBlock;
+        if (frx) {
+            params.log(`[${tag}] Importing designer for ${moduleName} from ${path.basename(frxPath)}`);
+            await writeProjectFormDesigner(deps, {
+                filePath: params.projectPath,
+                moduleName,
+                frx,
+                frmDesignerBlock: designerBlock,
+            }, { refreshProjectState: false });
+        }
+    }
+
+    refreshProjectState(deps, params.projectPath);
+    recordWriteAudit({
+        command: params.command,
+        operation: 'import-module',
+        outcome: 'succeeded',
+        projectPath: params.projectPath,
+        moduleName,
+        sourcePath: params.sourcePath,
+        summary: 'Import module: 1 changed',
+    });
+
+    return {
+        status: 'imported',
+        moduleName,
+        relativeName: params.relativeName,
+        created: !existsInProject,
+        writtenSource: source,
+    };
 }

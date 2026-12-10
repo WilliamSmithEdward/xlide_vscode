@@ -8,6 +8,7 @@
 
 import * as vscode from 'vscode';
 import { moduleLocationOfDocument } from './vbaDocumentLocation';
+import { onDidChangeLinkedExportFolders } from './linkedExportFolderLocator';
 import { isVbaDocument } from './xlideFileSystem';
 import { DocRegistry } from './analyzer';
 import { VbaProjectIndexService } from './vbaProjectIndexService';
@@ -88,6 +89,13 @@ export function registerVbaMemberCompletion(
 		vscode.window.onDidChangeActiveTextEditor((editor) => {
 			keywordSnippets.handleActiveEditorChange(editor);
 			canonicalCase.handleActiveEditorChange(editor);
+			if (editor && isVbaDocument(editor.document)) {
+				projectContext.warmProjectIndex(editor.document);
+			}
+		}),
+		onDidChangeLinkedExportFolders(() => {
+			projectContext.invalidate();
+			const editor = vscode.window.activeTextEditor;
 			if (editor && isVbaDocument(editor.document)) {
 				projectContext.warmProjectIndex(editor.document);
 			}
