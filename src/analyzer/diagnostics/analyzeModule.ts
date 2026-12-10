@@ -409,7 +409,7 @@ function runRules(
 
 // These rules only emit warnings/information; severity overrides cannot promote them.
 const NON_ERROR_RULES: ReadonlySet<string> = new Set([
-	'unusedDeclarations', 'unusedPrivateProcedures', 'unreachableCode', 'docComments',
+	'unusedDeclarations', 'unusedPrivateProcedures', 'unreachableCode', 'unusedLabels', 'docComments',
 ]);
 
 /** The codes of the rules that report an error raised when a statement runs. */

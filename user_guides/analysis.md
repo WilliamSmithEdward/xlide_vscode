@@ -122,7 +122,7 @@ It names nothing from the library, which is the whole point of it.
 
 ## Dead Code
 
-Four rules point at code the module does not need. They report as
+Five rules point at code the module does not need. They report as
 Information, and the editor fades the range instead of underlining it.
 
 | Code | Reports | Never reports |
@@ -131,6 +131,7 @@ Information, and the editor fades the range instead of underlining it.
 | `variable-never-read` | A variable whose every mention assigns to it. | A `For` counter, an array written by element, a `ReDim Preserve`, a `Mid` target, or a variable passed to a procedure. Those count as reads. |
 | `unused-procedure` | A `Private` Sub, Function or Property that nothing in its module calls and no string in the project names. | `Public` procedures, event handlers, interface members, `Auto_Open` and friends, and procedures with attributes. |
 | `unreachable-code` | Statements after `Exit Sub`, `Exit Do`, `GoTo`, `Resume`, `End` or `Return` in the same block. | Anything after a label, a line number, a `Case` arm or a `#If`, which give control somewhere to land. |
+| `unused-label` | A named line label (`Done:`) that no `GoTo`, `GoSub`, `Resume`, `On Error GoTo`, `On ... GoTo`, or `On ... GoSub` in the same procedure targets. | Numeric line numbers (used for `Erl` or implicit `If ... Then/Else <line>` jumps), labels referenced in inactive `#If` arms, and labels declared in inactive `#If` arms. |
 
 Public procedures are left alone on purpose. A button, a shape, the ribbon, a
 hotkey, `OnTime` or `Application.Run` in another file can all call one, and
@@ -138,8 +139,9 @@ XLIDE cannot see any of them. A Private procedure can only be reached from its
 own module, or by name in a string, so every string literal in the project is
 searched before it is reported.
 
-`unused-variable` offers a quick fix that removes the declaration, and
-`unreachable-code` one that removes the lines. To silence a rule, set it to
+`unused-variable` offers a quick fix that removes the declaration,
+`unused-label` one that removes the label, and `unreachable-code` one that
+removes the lines. To silence a rule, set it to
 `off` in `xlide.analysis.ruleSeverityOverrides`, or untrack it from the
 analysis results panel.
 

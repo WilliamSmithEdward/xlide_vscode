@@ -106,6 +106,8 @@ function ruleSpecificDiagnosticCodeActions(
 			return unusedProcedureActions(diagnostic);
 		case 'unreachable-code':
 			return removeUnreachableCodeActions(diagnostic);
+		case 'unused-label':
+			return removeLabelActions(diagnostic);
 		case 'doc-param-missing':
 		case 'doc-param-unknown':
 		case 'doc-returns-missing':
@@ -155,6 +157,21 @@ function removeUnreachableCodeActions(
 		title: 'Remove unreachable code',
 		kind: 'quickfix',
 		isPreferred: false,
+		edits: [data.edit],
+	}];
+}
+
+function removeLabelActions(
+	diagnostic: VbaDiagnosticCodeActionInput,
+): VbaDiagnosticCodeAction[] {
+	const data = diagnostic.data?.removeLabel;
+	if (!data) {
+		return [];
+	}
+	return [{
+		title: `Remove unused label '${data.labelName}'`,
+		kind: 'quickfix',
+		isPreferred: true,
 		edits: [data.edit],
 	}];
 }

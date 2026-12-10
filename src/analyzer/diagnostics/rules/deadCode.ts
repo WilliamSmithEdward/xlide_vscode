@@ -1,5 +1,5 @@
 // Dead code: declarations nothing reads, private procedures nothing calls,
-// and statements nothing can reach.
+// statements nothing can reach, and named line labels nothing jumps to.
 //
 // Every finding here is a structural fact about the module's own text, not a
 // guess about how it runs, and each one stops at the point where the text can
@@ -22,6 +22,11 @@
 //     `Exit For`, `GoTo`, `Resume`, `Return` or `End` in the same block is
 //     unreachable until a label, a line number, a `Case` or a `#If` gives the
 //     flow somewhere to land.
+//   - Only named line labels (`Done:`) are reported as unused when no `GoTo`,
+//     `GoSub`, `Resume`, `On Error GoTo`, `On ... GoTo`, or `On ... GoSub` in
+//     the same procedure targets them (including inactive `#If` arms). Numeric
+//     line numbers are left alone because they may serve `Erl` error-line
+//     reporting or implicit `If ... Then/Else <line>` jumps.
 
 import type { VbaToken } from '../../lexer/tokenKinds';
 import { tokenizeCached } from '../../lexer/tokenize';
@@ -51,6 +56,11 @@ import {
 } from '../walker';
 import { detectEol, wholeLineSpan, lineStartAt, lineStartAtAnyBreak, lineEndAtOrAfter, leadingWhitespace } from '../../../vbaSourceScan';
 import { attachedCommentsStart } from '../../docs/docComment';
+import {
+	collectProcedureLabelDeclarations,
+	collectProcedureLabelReferences,
+	type VbaProcedureLabel,
+} from '../../flow/procedureLabels';
 
 interface TrackedDeclaration {
 	name: string;
@@ -760,4 +770,131 @@ function blockHasLandingPoint(source: string, node: BodyNode): boolean {
 		}
 	}
 	return false;
+}
+
+// ----------------------------------------------------------- unused labels
+
+/**
+ * Named procedure-local line labels that no branch or error-handling statement
+ * in the same procedure targets. Numeric line numbers are skipped because they
+ * may exist for `Erl` reporting or implicit `If ... Then/Else <line>` jumps.
+ */
+export function checkUnusedLabels(
+	source: string,
+	mod: ModuleNode,
+	activity: ConditionalActivityTracker | undefined,
+	push: PushFn,
+	procedureFilter?: (member: ProcedureNode) => boolean,
+): void {
+	for (const member of activeModuleMembers(mod, activity)) {
+		if (member.kind !== 'Procedure') {
+			continue;
+		}
+		if (procedureFilter && !procedureFilter(member)) {
+			continue;
+		}
+		const declarations = collectProcedureLabelDeclarations(source, member, activity)
+			.filter((label) => label.kind === 'name');
+		if (declarations.length === 0) {
+			continue;
+		}
+		// Collect references across all #If arms so a target used in another
+		// build (e.g. `#If Mac Then`) is not falsely flagged, while references
+		// in a mutually exclusive arm of the same `#If` chain do not count.
+		const refSpansByKey = new Map<string, Span[]>();
+		for (const ref of collectProcedureLabelReferences(source, member, undefined)) {
+			if (ref.kind !== 'name') {
+				continue;
+			}
+			const list = refSpansByKey.get(ref.key);
+			if (list) {
+				list.push(ref.span);
+			} else {
+				refSpansByKey.set(ref.key, [ref.span]);
+			}
+		}
+		const seen = new Map<string, Span[]>();
+		for (const label of declarations) {
+			const refs = refSpansByKey.get(label.key);
+			if (refs && refs.some((refSpan) => !activity?.mutuallyExclusive(label.span, refSpan))) {
+				continue;
+			}
+			const earlier = seen.get(label.key);
+			if (earlier) {
+				const duplicate = earlier.some((prior) => !activity?.mutuallyExclusive(prior, label.span));
+				earlier.push(label.span);
+				if (duplicate) {
+					continue;
+				}
+			} else {
+				seen.set(label.key, [label.span]);
+			}
+			const span = labelSpanWithColon(source, label);
+			const removeLabel = removeLabelData(source, label, span);
+			push(
+				'unusedLabel',
+				`Label '${label.text}' is declared but never used.`,
+				span,
+				removeLabel ? { removeLabel } : undefined,
+			);
+		}
+	}
+}
+
+/** Widens a named label's span to include its optional type suffix and colon (`Done:`, `L1$:`). */
+function labelSpanWithColon(source: string, label: VbaProcedureLabel): Span {
+	let i = label.span.end;
+	if (i < source.length && /^[%&!#@$^]$/.test(source[i])) {
+		i += 1;
+	}
+	while (i < source.length && (source[i] === ' ' || source[i] === '\t')) {
+		i += 1;
+	}
+	if (source[i] === ':') {
+		return { start: label.span.start, end: i + 1 };
+	}
+	return label.span;
+}
+
+/**
+ * The edit that removes one unused named label: its whole line when it stands
+ * alone, or just the label prefix/suffix when it shares a line with a line
+ * number, statement, or comment. Absent when followed directly by a line
+ * continuation (`Done: _`).
+ */
+function removeLabelData(
+	source: string,
+	label: VbaProcedureLabel,
+	span: Span,
+): { labelName: string; edit: { span: Span; newText: string } } | undefined {
+	if (source[span.end - 1] !== ':') {
+		return undefined;
+	}
+	const lineStart = lineStartAtAnyBreak(source, span.start);
+	const lineEnd = lineEndAtOrAfter(source, span.end);
+	const before = source.slice(lineStart, span.start);
+	const after = source.slice(span.end, lineEnd);
+	if (/^[ \t]*_[ \t]*$/.test(after)) {
+		return undefined;
+	}
+	if (before.trim() === '' && after.trim() === '') {
+		return {
+			labelName: label.text,
+			edit: { span: wholeLineSpan(source, span), newText: '' },
+		};
+	}
+	if (after.trim() === '') {
+		// Preceded on the same line (for example `10 Done:`): preserve the leading line number.
+		const leadingSpaces = /[ \t]*$/.exec(before)?.[0].length ?? 0;
+		return {
+			labelName: label.text,
+			edit: { span: { start: span.start - leadingSpaces, end: lineEnd }, newText: '' },
+		};
+	}
+	// Followed by a statement or comment on the same line (`Done: Exit Sub`, `10 Done: Exit Sub`).
+	const trailingSpaces = /^[ \t]*/.exec(after)?.[0].length ?? 0;
+	return {
+		labelName: label.text,
+		edit: { span: { start: span.start, end: span.end + trailingSpaces }, newText: '' },
+	};
 }

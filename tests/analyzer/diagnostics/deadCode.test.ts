@@ -1,5 +1,5 @@
 // Diagnostics tests: the dead-code rules - unused-variable,
-// variable-never-read, unused-procedure and unreachable-code.
+// variable-never-read, unused-procedure, unreachable-code and unused-label.
 //
 // Each is a fact about the module text. The tests pin what is reported and,
 // at greater length, what is left alone: a mention the rule cannot see
@@ -617,5 +617,221 @@ describe('analyzeModule - unreachable-code', () => {
 	it('closes the block If at a one-word EndIf, which the VBE reads as End If (issue #88)', () => {
 		const src = wrap('Dim x As Long', 'If x = 1 Then', '    Exit Sub', 'EndIf', 'x = 2');
 		expect(hits(src, 'unreachable-code')).toHaveLength(0);
+	});
+});
+
+describe('analyzeModule - unused-label', () => {
+	function applyEdit(source: string, edit: { span: { start: number; end: number }; newText: string }): string {
+		return source.slice(0, edit.span.start) + edit.newText + source.slice(edit.span.end);
+	}
+
+	it('flags a lingering named label as information with an unnecessary quick fix', () => {
+		const src = [
+			'Option Explicit',
+			'Private Sub Test()',
+			'    Dim ThisItem As Double',
+			'    ThisItem = 3.14',
+			'    If ThisItem > 0 Then',
+			'        Exit Sub',
+			'    End If',
+			'Done:',
+			'End Sub',
+			'',
+		].join('\n');
+		const found = expectDiagnostic(src, analyzeModule(src), 'unused-label', {
+			severity: 'information',
+			span: 'Done:',
+			message: "Label 'Done' is declared but never used.",
+		});
+		expect(found.data?.removeLabel?.labelName).toBe('Done');
+		const actions = resolveDiagnosticCodeActions(src, {
+			code: 'unused-label',
+			message: found.message,
+			span: found.span,
+			data: found.data,
+			includeSuppressionAction: true,
+		});
+		const remove = actions.find((action) => action.title === "Remove unused label 'Done'");
+		expect(remove).toBeDefined();
+		expect(remove!.isPreferred).toBe(true);
+		const updated = applyEdit(src, remove!.edits[0]);
+		expect(updated).not.toContain('Done:');
+		expect(hits(updated, 'unused-label')).toHaveLength(0);
+	});
+
+	it('removes only the label when it shares a line with a statement, comment, or line number', () => {
+		const sameLineStmt = 'Sub T()\n    Done: Exit Sub\nEnd Sub\n';
+		const [stmtDiag] = hits(sameLineStmt, 'unused-label');
+		expect(spanText(sameLineStmt, stmtDiag)).toBe('Done:');
+		expect(applyEdit(sameLineStmt, stmtDiag.data!.removeLabel!.edit)).toBe('Sub T()\n    Exit Sub\nEnd Sub\n');
+
+		const sameLineComment = "Sub T()\nDone: ' cleanup\nEnd Sub\n";
+		const [commentDiag] = hits(sameLineComment, 'unused-label');
+		expect(applyEdit(sameLineComment, commentDiag.data!.removeLabel!.edit)).toBe("Sub T()\n' cleanup\nEnd Sub\n");
+
+		const numberedOnly = 'Sub T()\n10 Done:\nEnd Sub\n';
+		const [numOnlyDiag] = hits(numberedOnly, 'unused-label');
+		expect(spanText(numberedOnly, numOnlyDiag)).toBe('Done:');
+		expect(applyEdit(numberedOnly, numOnlyDiag.data!.removeLabel!.edit)).toBe('Sub T()\n10\nEnd Sub\n');
+
+		const numberedStmt = 'Sub T()\n10 Done: Exit Sub\nEnd Sub\n';
+		const [numStmtDiag] = hits(numberedStmt, 'unused-label');
+		expect(spanText(numberedStmt, numStmtDiag)).toBe('Done:');
+		expect(applyEdit(numberedStmt, numStmtDiag.data!.removeLabel!.edit)).toBe('Sub T()\n10 Exit Sub\nEnd Sub\n');
+
+		const suffixed = 'Sub T()\nL1$:\nEnd Sub\n';
+		const [suffixDiag] = hits(suffixed, 'unused-label');
+		expect(spanText(suffixed, suffixDiag)).toBe('L1$:');
+		expect(applyEdit(suffixed, suffixDiag.data!.removeLabel!.edit)).toBe('Sub T()\nEnd Sub\n');
+
+		const crlfStandalone = 'Sub T()\r\n    Done:\r\nEnd Sub\r\n';
+		const [crlfDiag] = hits(crlfStandalone, 'unused-label');
+		expect(applyEdit(crlfStandalone, crlfDiag.data!.removeLabel!.edit)).toBe('Sub T()\r\nEnd Sub\r\n');
+	});
+
+	it('offers no quick fix when a label line ends directly in a line continuation', () => {
+		const src = 'Sub T()\nDone: _\n    Exit Sub\nEnd Sub\n';
+		const [found] = hits(src, 'unused-label');
+		expect(found).toBeDefined();
+		expect(found.data?.removeLabel).toBeUndefined();
+	});
+
+	it('stays quiet for every VBA branch and error-handler reference form', () => {
+		const src = [
+			'Option Explicit',
+			'Sub T(ByVal n As Long)',
+			'    On Error GoTo ErrHandler',
+			'    On Local Error GoTo LocalErr',
+			'    If n = 1 Then GoTo SingleIf',
+			'    If n = 2 Then GoTo IfThen Else GoTo IfElse',
+			'    If n = 3 Then On n GoTo MultiA, MultiB',
+			'    If n = 4 Then Debug.Print n: GoTo ColonTail',
+			'    GoSub SubRoutine',
+			'    On n GoTo JumpA, JumpB',
+			'    On n GoSub SubA, SubB',
+			'    GoTo caseInsensitive',
+			'    GoTo Suffixed$',
+			'    Exit Sub',
+			'ErrHandler:',
+			'    Resume ResumeTarget',
+			'LocalErr:',
+			'SingleIf:',
+			'IfThen:',
+			'IfElse:',
+			'MultiA:',
+			'MultiB:',
+			'ColonTail:',
+			'SubRoutine:',
+			'    Return',
+			'JumpA:',
+			'JumpB:',
+			'SubA:',
+			'SubB:',
+			'CaseInsensitive:',
+			'Suffixed$:',
+			'ResumeTarget:',
+			'End Sub',
+		].join('\n');
+		expect(hits(src, 'unused-label')).toHaveLength(0);
+	});
+
+	it('ignores numeric line numbers even when unreferenced, while still checking named labels on numbered lines', () => {
+		const numberedOnly = [
+			'Option Explicit',
+			'Sub T()',
+			'10  Debug.Print 1',
+			'20  Debug.Print 2',
+			'30:',
+			'End Sub',
+		].join('\n');
+		expect(hits(numberedOnly, 'unused-label')).toHaveLength(0);
+
+		const mixed = [
+			'Option Explicit',
+			'Sub T()',
+			'    GoTo 10',
+			'10 UnusedName: Debug.Print 1',
+			'End Sub',
+		].join('\n');
+		expectDiagnostics(mixed, analyzeModule(mixed), 'unused-label', [
+			{ span: 'UnusedName:', message: "Label 'UnusedName' is declared but never used." },
+		]);
+	});
+
+	it('isolates label usage per procedure', () => {
+		const src = [
+			'Sub A()',
+			'    GoTo Done',
+			'Done:',
+			'End Sub',
+			'Sub B()',
+			'Done:',
+			'End Sub',
+		].join('\n');
+		const found = hits(src, 'unused-label');
+		expect(found).toHaveLength(1);
+		expect(found[0].span.start).toBeGreaterThan(src.indexOf('Sub B()'));
+	});
+
+	it('handles #If branches without false positives on cross-platform targets', () => {
+		const usedInInactive = [
+			'Sub T()',
+			'#If Mac Then',
+			'    GoTo Done',
+			'#End If',
+			'Done:',
+			'End Sub',
+		].join('\n');
+		expect(hits(usedInInactive, 'unused-label')).toHaveLength(0);
+
+		const declaredInInactive = [
+			'Sub T()',
+			'#If False Then',
+			'InactiveOnly:',
+			'#End If',
+			'End Sub',
+		].join('\n');
+		expect(hits(declaredInInactive, 'unused-label')).toHaveLength(0);
+
+		const mutuallyExclusive = [
+			'Sub T()',
+			'#If Win64 Then',
+			'Done:',
+			'#Else',
+			'    GoTo Done',
+			'#End If',
+			'End Sub',
+		].join('\n');
+		expectDiagnostics(mutuallyExclusive, analyzeModule(mutuallyExclusive), 'unused-label', [
+			{ span: 'Done:' },
+		]);
+	});
+
+	it('supports XLIDE suppression directives, Rubberduck LineLabelNotUsed, and severity override off', () => {
+		const src = [
+			'Option Explicit',
+			'Sub T()',
+			"    ' @xlide-analysis-disable-next-line unused-label",
+			'First:',
+			"    '@Ignore LineLabelNotUsed",
+			'Second:',
+			'Third:',
+			'End Sub',
+		].join('\n');
+		const filtered = filterDiagnosticsWithSuppressions(src, analyzeModule(src));
+		expect(filtered.directiveDiagnostics).toHaveLength(0);
+		expectDiagnostics(src, filtered.diagnostics, 'unused-label', [{ span: 'Third:' }]);
+
+		const modIgnored = [
+			"'@IgnoreModule LineLabelNotUsed",
+			'Option Explicit',
+			'Sub T()',
+			'Done:',
+			'End Sub',
+		].join('\n');
+		const modFiltered = filterDiagnosticsWithSuppressions(modIgnored, analyzeModule(modIgnored));
+		expect(byCode(modFiltered.diagnostics, 'unused-label')).toHaveLength(0);
+
+		expect(hits(src, 'unused-label', { severityOverrides: { 'unused-label': 'off' } })).toHaveLength(0);
 	});
 });

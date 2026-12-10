@@ -14794,6 +14794,17 @@
       "observeOnlyOracleCases": [],
       "pendingLegacyCorpusFiles": [],
       "notes": "Getter-only Variant scalar values cannot receive an assignment at runtime. Object-valued getters and default-member writes remain outside this rule; writable RowHeight is the negative control."
+    },
+    {
+      "code": "unused-label",
+      "status": "spec-derived",
+      "diagnosticKind": "style-policy",
+      "sourceOfTruth": "MS-VBAL 5.4.1.1 line labels plus XLIDE dead-code policy",
+      "corpusInfluence": "none",
+      "assertedOracleCases": [],
+      "observeOnlyOracleCases": [],
+      "pendingLegacyCorpusFiles": [],
+      "notes": "Information-only: a named line label in a procedure that no GoTo, GoSub, Resume, On Error GoTo, On ... GoTo, or On ... GoSub in that procedure targets (including references inside inactive #If arms). Numeric line numbers are left alone because they may serve Erl error-line reporting or implicit If ... Then/Else line-number jumps."
     }
   ]
 }

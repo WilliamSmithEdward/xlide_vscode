@@ -179,10 +179,7 @@ function labelReferencesIn(tokens: readonly VbaToken[], span: Span, firstWord = 
 			if (word === 'goto' && isOnErrorGotoDisableAt(toks, i)) {
 				continue;
 			}
-			const ref = labelReferenceAfter(toks, span, i + 1, word);
-			if (ref) {
-				refs.push(ref);
-			}
+			refs.push(...labelReferencesAfter(toks, span, i + 1, word));
 			continue;
 		}
 		if (word === 'resume') {
@@ -472,9 +469,31 @@ function onErrorGotoDisableTarget(toks: readonly VbaToken[], index: number): boo
 }
 
 function isOnErrorGotoDisableAt(toks: readonly VbaToken[], gotoIndex: number): boolean {
-	return tokenWord(toks[gotoIndex - 2]) === 'on' &&
-		tokenWord(toks[gotoIndex - 1]) === 'error' &&
-		onErrorGotoDisableTarget(toks, gotoIndex + 1);
+	const isOnError =
+		(tokenWord(toks[gotoIndex - 2]) === 'on' && tokenWord(toks[gotoIndex - 1]) === 'error')
+		|| (tokenWord(toks[gotoIndex - 3]) === 'on'
+			&& tokenWord(toks[gotoIndex - 2]) === 'local'
+			&& tokenWord(toks[gotoIndex - 1]) === 'error');
+	return isOnError && onErrorGotoDisableTarget(toks, gotoIndex + 1);
+}
+
+function labelReferencesAfter(
+	toks: readonly VbaToken[],
+	base: Span,
+	index: number,
+	statementKind: VbaProcedureLabelReference['statementKind'],
+): VbaProcedureLabelReference[] {
+	const rest = toks.slice(index);
+	const end = rest.findIndex((tok) => tokenWord(tok) === 'else');
+	const slice = end >= 0 ? rest.slice(0, end) : rest;
+	const refs: VbaProcedureLabelReference[] = [];
+	for (const group of splitTopLevelTokenGroups(slice, 0, ',')) {
+		const ref = labelReferenceGroup(group, base, statementKind);
+		if (ref) {
+			refs.push(ref);
+		}
+	}
+	return refs;
 }
 
 function labelReferenceAfter(
@@ -494,6 +513,14 @@ function labelReferenceGroup(
 	statementKind: VbaProcedureLabelReference['statementKind'],
 ): VbaProcedureLabelReference | undefined {
 	const content = group;
+	if (content.length === 2
+		&& content[0].kind !== 'integerLiteral'
+		&& tokenName(content[0]) !== undefined
+		&& content[1].start === content[0].end
+		&& /^[%&!#@$^]$/.test(content[1].rawText)) {
+		const label = labelFromToken(content[0], base);
+		return label ? { ...label, statementKind } : undefined;
+	}
 	if (content.length !== 1) {
 		return undefined;
 	}

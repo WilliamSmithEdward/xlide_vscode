@@ -302,6 +302,7 @@ const RUBBERDUCK_IGNORE_TO_XLIDE: Readonly<Record<string, string>> = {
 	procedurenotused: 'unused-procedure',
 	variablenotused: 'unused-variable',
 	constantnotused: 'unused-variable',
+	linelabelnotused: 'unused-label',
 	unreachablecode: 'unreachable-code',
 	optionexplicit: 'option-explicit-missing',
 };
