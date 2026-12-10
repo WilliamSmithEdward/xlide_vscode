@@ -58,7 +58,7 @@ describe('procedure line numbers', () => {
 	it('counts the first procedure as line 1', () => {
 		const target = tempWorkbook();
 		svc.writeModule(target, 'AtTop', 'Public Sub Only()\r\nEnd Sub\r\n', 'standard');
-		expect(svc.listSubs(target, 'AtTop')).toEqual([{ name: 'Only', kind: 'Sub', line: 1 }]);
+		expect(svc.listSubs(target, 'AtTop')).toEqual([{ name: 'Only', kind: 'Sub', line: 1, visibility: 'Public' }]);
 	});
 
 	it('agrees with a direct scan on a module with many procedures', () => {

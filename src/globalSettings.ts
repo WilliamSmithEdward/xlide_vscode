@@ -142,7 +142,7 @@ const BLOCK_LAYOUT_VALUES = ['comfy', 'compact'] as const;
 const EXPLORER_VIEW_VALUES = ['tree', 'folders'] as const;
 /** Which layout the XLIDE explorer draws a project's modules in. */
 export type XlideExplorerView = (typeof EXPLORER_VIEW_VALUES)[number];
-const EXPLORER_MEMBER_SORT_VALUES = ['code', 'name', 'kind'] as const;
+const EXPLORER_MEMBER_SORT_VALUES = ['code', 'name', 'kind', 'visibility'] as const;
 /** The order the XLIDE explorer lists a module's members in. */
 export type XlideExplorerMemberSort = (typeof EXPLORER_MEMBER_SORT_VALUES)[number];
 const RULE_SEVERITY_OVERRIDE_VALUES = ['off', 'warning'] as const;
@@ -343,13 +343,13 @@ const XLIDE_GLOBAL_SETTINGS: {
     },
     'explorer.memberSort': {
         defaultValue: () => 'code' as XlideExplorerMemberSort,
-        normalize: (value) => (value === 'name' || value === 'kind' ? value : 'code'),
+        normalize: (value) => (value === 'name' || value === 'kind' || value === 'visibility' ? value : 'code'),
         validate: (values, problems, key) => expectEnum(values, problems, key, EXPLORER_MEMBER_SORT_VALUES),
         manifest: { type: 'string', enum: EXPLORER_MEMBER_SORT_VALUES },
         webviewCard: {
             section: 'editor',
             label: 'Explorer Member Order',
-            description: "The order the XLIDE explorer lists a module's members in. Code keeps the order they are written in. Name sorts them by name. Kind lists Enums, Types, Subs, Functions, then Properties, each by name. A property's Get, Let and Set stay together in every order. The Sort Members button above the explorer switches it too.",
+            description: "The order the XLIDE explorer lists a module's members in. Code keeps the order they are written in. Name sorts them by name. Kind lists Constants, Enums, Types, Subs, Functions, then Properties, each by name. Visibility groups Public, Friend, then Private, each by name. A property's Get, Let and Set stay together in every order. The Sort Members button above the explorer switches it too.",
             control: { kind: 'enum', values: EXPLORER_MEMBER_SORT_VALUES },
         },
     },

@@ -2,6 +2,7 @@ import {
 	ProjectIndex,
 	type ModuleSymbolKind,
 	type Span,
+	type SymbolVisibility,
 	type VbaSymbol,
 	type VbaSymbolKind,
 } from './analyzer';
@@ -10,6 +11,7 @@ export interface VbaPresentedSymbol {
 	name: string;
 	kind: VbaSymbolKind;
 	detail: string;
+	visibility?: 'Public' | 'Private' | 'Friend';
 	moduleName: string;
 	containerName?: string;
 	nameSpan: Span;
@@ -27,44 +29,90 @@ export interface VbaPresentedWorkspaceSymbol {
 	fullSpan: Span;
 }
 
-export function symbolDetail(symbol: Pick<VbaSymbol, 'kind' | 'asType' | 'declareKind'>): string {
+/** Effective Public / Friend / Private visibility for module-level VBA declarations. */
+export function effectiveOutlineVisibility(
+	symbol: Pick<VbaSymbol, 'kind' | 'visibility' | 'containerName'>,
+): 'Public' | 'Private' | 'Friend' | undefined {
+	if (symbol.containerName) {
+		return undefined;
+	}
+	switch (symbol.kind) {
+		case 'sub':
+		case 'function':
+		case 'propertyGet':
+		case 'propertyLet':
+		case 'propertySet':
+		case 'enum':
+		case 'type':
+		case 'event':
+		case 'declare':
+			return normalizeOutlineVisibility(symbol.visibility, 'Public');
+		case 'constant':
+		case 'moduleVariable':
+			return normalizeOutlineVisibility(symbol.visibility, 'Private');
+		default:
+			return undefined;
+	}
+}
+
+function normalizeOutlineVisibility(
+	visibility: SymbolVisibility | undefined,
+	fallback: 'Public' | 'Private',
+): 'Public' | 'Private' | 'Friend' {
+	if (visibility === 'Private' || visibility === 'Dim') {
+		return 'Private';
+	}
+	if (visibility === 'Friend') {
+		return 'Friend';
+	}
+	if (visibility === 'Public' || visibility === 'Global') {
+		return 'Public';
+	}
+	return fallback;
+}
+
+export function symbolDetail(
+	symbol: Pick<VbaSymbol, 'kind' | 'asType' | 'declareKind' | 'visibility' | 'containerName'>,
+): string {
+	const vis = effectiveOutlineVisibility(symbol);
+	const prefix = vis ? `${vis} ` : '';
 	switch (symbol.kind) {
 		case 'module':
 			return 'Module';
 		case 'sub':
-			return 'Sub';
+			return `${prefix}Sub`;
 		case 'function':
-			return symbol.asType ? `Function As ${symbol.asType}` : 'Function';
+			return symbol.asType ? `${prefix}Function As ${symbol.asType}` : `${prefix}Function`;
 		case 'propertyGet':
-			return symbol.asType ? `Property Get As ${symbol.asType}` : 'Property Get';
+			return symbol.asType ? `${prefix}Property Get As ${symbol.asType}` : `${prefix}Property Get`;
 		case 'propertyLet':
-			return 'Property Let';
+			return `${prefix}Property Let`;
 		case 'propertySet':
-			return 'Property Set';
+			return `${prefix}Property Set`;
 		case 'parameter':
 			return symbol.asType ? `Parameter As ${symbol.asType}` : 'Parameter';
 		case 'localVariable':
 			return symbol.asType ? `Local As ${symbol.asType}` : 'Local';
 		case 'moduleVariable':
-			return symbol.asType ? `Variable As ${symbol.asType}` : 'Variable';
+			return symbol.asType ? `${prefix}Variable As ${symbol.asType}` : `${prefix}Variable`;
 		case 'constant':
-			return symbol.asType ? `Const As ${symbol.asType}` : 'Const';
+			return symbol.asType ? `${prefix}Const As ${symbol.asType}` : `${prefix}Const`;
 		case 'enum':
-			return 'Enum';
+			return `${prefix}Enum`;
 		case 'enumMember':
 			return 'Enum member';
 		case 'type':
-			return 'Type';
+			return `${prefix}Type`;
 		case 'typeField':
 			return symbol.asType ? `Field As ${symbol.asType}` : 'Field';
 		case 'event':
-			return 'Event';
+			return `${prefix}Event`;
 		case 'declare':
 			return symbol.declareKind === 'Sub'
-				? 'Declare Sub'
+				? `${prefix}Declare Sub`
 				: symbol.asType
-					? `Declare Function As ${symbol.asType}`
-					: 'Declare Function';
+					? `${prefix}Declare Function As ${symbol.asType}`
+					: `${prefix}Declare Function`;
 	}
 }
 
@@ -105,6 +153,7 @@ function presentDocumentSymbol(symbol: VbaSymbol): VbaPresentedSymbol {
 		name: symbol.name,
 		kind: symbol.kind,
 		detail: symbolDetail(symbol),
+		visibility: effectiveOutlineVisibility(symbol),
 		moduleName: symbol.moduleName,
 		containerName: symbol.containerName,
 		nameSpan: symbol.nameSpan,

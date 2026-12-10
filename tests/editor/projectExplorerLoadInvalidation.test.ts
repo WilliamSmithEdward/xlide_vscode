@@ -54,7 +54,7 @@ describe('targeted tree load invalidation', () => {
             }
             const [before, after] = await Promise.all([pending, current]);
             expect(before).toEqual(after);
-            expect((await explorer.getChildren(module)).map(row => row.label)).toEqual(['Sub Fresh']);
+            expect((await explorer.getChildren(module)).map(row => row.label)).toEqual(['Fresh']);
             expect(explorer.getProcedureNode(BOOK, 'M', 'Sub Fresh')?.line).toBe(9);
             expect(listSubs).toHaveBeenCalledTimes(2);
         });

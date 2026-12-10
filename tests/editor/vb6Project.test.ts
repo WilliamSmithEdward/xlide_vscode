@@ -224,7 +224,7 @@ describe('a VB6 project through the engine', () => {
 
 		expect(listModules(vbp).map((m) => `${m.name}:${m.type}`)).toEqual(['ctxThing:usercontrol', 'ppThing:propertypage']);
 		// The code-behind is readable like any module's; the designer is what stays opaque.
-		expect(listSubs(vbp, 'ctxThing')).toEqual([{ name: 'UserControl_Resize', kind: 'Sub', line: 7 }]);
+		expect(listSubs(vbp, 'ctxThing')).toEqual([{ name: 'UserControl_Resize', kind: 'Sub', line: 7, visibility: 'Private' }]);
 		const page = readModule(vbp, 'ppThing').source;
 		expect(page).not.toMatch(/Begin VB\.PropertyPage/);
 		expect(page).toMatch(/Attribute VB_Name = "ppThing"/);

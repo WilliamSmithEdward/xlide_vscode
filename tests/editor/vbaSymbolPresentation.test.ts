@@ -24,10 +24,10 @@ describe('VBA symbol presentation', () => {
 
 		const symbols = documentOutlineSymbolsForSource('Module1', 'standard', source);
 		expect(symbols.map((symbol) => `${symbol.name}:${symbol.kind}:${symbol.detail}`)).toEqual([
-			'mState:moduleVariable:Variable As Long',
-			'MaxItems:constant:Const As Long',
-			'TPoint:type:Type',
-			'DoWork:sub:Sub',
+			'mState:moduleVariable:Private Variable As Long',
+			'MaxItems:constant:Public Const As Long',
+			'TPoint:type:Public Type',
+			'DoWork:sub:Public Sub',
 		]);
 
 		expect(symbols.find((symbol) => symbol.name === 'TPoint')?.children
@@ -84,5 +84,27 @@ describe('VBA symbol presentation', () => {
 		expect(symbols.find((symbol) => symbol.name === 'InvoiceLine')?.children
 			.map((child) => `${child.name}:${child.kind}:${child.containerName}`))
 			.toEqual(['Amount:typeField:InvoiceLine']);
+	});
+
+	it('includes effective Public, Friend, and Private visibility in outline details', () => {
+		const source = [
+			'Const ImplicitPrivate = 1',
+			'Public Const ExplicitPublic As Long = 2',
+			'Sub DefaultPublic()',
+			'End Sub',
+			'Friend Function InternalCalc() As Long',
+			'End Function',
+			'Private Property Get SecretValue() As String',
+			'End Property',
+		].join('\n');
+
+		const symbols = documentOutlineSymbolsForSource('Class1', 'class', source);
+		expect(symbols.map((symbol) => `${symbol.name}:${symbol.visibility}:${symbol.detail}`)).toEqual([
+			'ImplicitPrivate:Private:Private Const',
+			'ExplicitPublic:Public:Public Const As Long',
+			'DefaultPublic:Public:Public Sub',
+			'InternalCalc:Friend:Friend Function As Long',
+			'SecretValue:Private:Private Property Get As String',
+		]);
 	});
 });

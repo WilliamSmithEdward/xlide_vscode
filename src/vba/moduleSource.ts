@@ -12,12 +12,31 @@ const ATTR_LINE_RE = /^Attribute\s+VB_/i;
 // a base plus a combining mark, and stopping at the mark made those
 // procedures vanish the same way.
 const PROC_RE =
-	/^[ \t]*(?:(?:Public|Private|Friend|Static)\s+)*(Sub|Function|Property\s+(?:Get|Let|Set))\s+([\p{L}_][\p{L}\p{M}\p{N}_]*)\s*[(\r\n]/gimu;
+	/^[ \t]*((?:(?:Public|Private|Friend|Static)\s+)*)(Sub|Function|Property\s+(?:Get|Let|Set))\s+([\p{L}_][\p{L}\p{M}\p{N}_]*)\s*[(\r\n]/gimu;
+
+export type MemberVisibility = 'Public' | 'Private' | 'Friend';
 
 export interface ProcedureEntry {
 	name: string;
 	kind: string;
 	line: number;
+	visibility?: MemberVisibility;
+}
+
+function visibilityFromModifiers(modifiers: string | undefined, defaultVisibility: MemberVisibility): MemberVisibility {
+	if (!modifiers) {
+		return defaultVisibility;
+	}
+	if (/\bprivate\b/i.test(modifiers)) {
+		return 'Private';
+	}
+	if (/\bfriend\b/i.test(modifiers)) {
+		return 'Friend';
+	}
+	if (/\b(?:public|global)\b/i.test(modifiers)) {
+		return 'Public';
+	}
+	return defaultVisibility;
 }
 
 /**
@@ -159,9 +178,10 @@ export function listProcedures(body: string): ProcedureEntry[] {
 			}
 		}
 		out.push({
-			name: m[2],
-			kind: m[1].replace(/\s+/g, ' ').trim(),
+			name: m[3],
+			kind: m[2].replace(/\s+/g, ' ').trim(),
 			line,
+			visibility: visibilityFromModifiers(m[1], 'Public'),
 		});
 	}
 	return out;
@@ -170,13 +190,13 @@ export function listProcedures(body: string): ProcedureEntry[] {
 // An Enum or Type block's opening line. The name ends the statement: a
 // comment may follow, nothing else, so `Type = 1` and `End Type` are not one.
 const TYPE_DECL_RE =
-	/^[ \t]*(?:(?:Public|Private)[ \t]+)?(Enum|Type)[ \t]+([\p{L}_][\p{L}\p{M}\p{N}_]*)[ \t]*(?='|\r|\n|$)/gimu;
+	/^[ \t]*(?:(Public|Private)[ \t]+)?(Enum|Type)[ \t]+([\p{L}_][\p{L}\p{M}\p{N}_]*)[ \t]*(?='|\r|\n|$)/gimu;
 
 // Module-level Const declaration (in the declarations section, before the first
 // procedure). Supports Public/Private/Global/bare Const and comma-separated
 // declarators on the same line (e.g. `Public Const A = 1, B As Long = 2`).
 const CONST_LINE_RE =
-	/^[ \t]*(?:(?:Public|Private|Global)[ \t]+)?Const[ \t]+(.+)$/imu;
+	/^[ \t]*(?:(Public|Private|Global)[ \t]+)?Const[ \t]+(.+)$/imu;
 const CONST_NAME_RE =
 	/^[ \t]*([\p{L}_][\p{L}\p{M}\p{N}_]*)[$%&!#@^]?(?:[ \t]+As[ \t]+[^=,']+)?[ \t]*=/iu;
 
@@ -234,10 +254,11 @@ export function listModuleMembers(body: string): ProcedureEntry[] {
 		if (!match) {
 			continue;
 		}
-		for (const declarator of splitConstDeclarators(match[1])) {
+		const visibility = visibilityFromModifiers(match[1], 'Private');
+		for (const declarator of splitConstDeclarators(match[2])) {
 			const nameMatch = CONST_NAME_RE.exec(declarator);
 			if (nameMatch) {
-				out.push({ name: nameMatch[1], kind: 'Const', line: i + 1 });
+				out.push({ name: nameMatch[1], kind: 'Const', line: i + 1, visibility });
 			}
 		}
 	}
@@ -252,7 +273,12 @@ export function listModuleMembers(body: string): ProcedureEntry[] {
 				line += 1;
 			}
 		}
-		out.push({ name: m[2], kind: m[1].toLowerCase() === 'enum' ? 'Enum' : 'Type', line });
+		out.push({
+			name: m[3],
+			kind: m[2].toLowerCase() === 'enum' ? 'Enum' : 'Type',
+			line,
+			visibility: visibilityFromModifiers(m[1], 'Public'),
+		});
 	}
 	return out.sort((left, right) => left.line - right.line);
 }

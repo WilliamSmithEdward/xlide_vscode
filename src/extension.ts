@@ -325,7 +325,8 @@ export function activate(context: vscode.ExtensionContext): void {
             const choices: Array<vscode.QuickPickItem & { sort: XlideExplorerMemberSort }> = [
                 { sort: 'code', label: 'As in Code', description: 'the order they are written in' },
                 { sort: 'name', label: 'By Name' },
-                { sort: 'kind', label: 'By Kind', description: 'Enums, Types, Subs, Functions, then Properties' },
+                { sort: 'kind', label: 'By Kind', description: 'Constants, Enums, Types, Subs, Functions, then Properties' },
+                { sort: 'visibility', label: 'By Visibility', description: 'Public, Friend, then Private' },
             ];
             for (const choice of choices) {
                 if (choice.sort === current) { choice.label = `$(check) ${choice.label}`; }

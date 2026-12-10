@@ -212,13 +212,13 @@ describe('issue #1784: module completions, dot-members, and Modules panel', () =
 
         const members = listModuleMembers(body);
         expect(members).toEqual([
-            { name: 'MAX_ROWS', kind: 'Const', line: 2 },
-            { name: 'SEP', kind: 'Const', line: 3 },
-            { name: 'TITLE', kind: 'Const', line: 3 },
-            { name: 'BARE_VAL', kind: 'Const', line: 4 },
-            { name: 'Colors', kind: 'Enum', line: 5 },
-            { name: 'Point', kind: 'Type', line: 8 },
-            { name: 'Run', kind: 'Sub', line: 11 },
+            { name: 'MAX_ROWS', kind: 'Const', line: 2, visibility: 'Public' },
+            { name: 'SEP', kind: 'Const', line: 3, visibility: 'Private' },
+            { name: 'TITLE', kind: 'Const', line: 3, visibility: 'Private' },
+            { name: 'BARE_VAL', kind: 'Const', line: 4, visibility: 'Private' },
+            { name: 'Colors', kind: 'Enum', line: 5, visibility: 'Public' },
+            { name: 'Point', kind: 'Type', line: 8, visibility: 'Public' },
+            { name: 'Run', kind: 'Sub', line: 11, visibility: 'Public' },
         ]);
 
         expect(orderModuleMembers(members, 'kind').map((m) => `${m.kind} ${m.name}`)).toEqual([
