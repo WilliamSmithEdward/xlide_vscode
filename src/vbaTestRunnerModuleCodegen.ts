@@ -204,7 +204,7 @@ export function buildVbaTestDispatchModule(modules: readonly VbaTestDispatchModu
         // MacroName in the project the moment this module is staged (#38).
         'Public Sub XlideInvokeTarget(ByVal MacroName As String)',
         '    On Error GoTo Caught',
-        '    XlideAssert.RecordTargetOutcome 0, "", ""',
+        '    XlideAssert.RecordTargetOutcome 0, vbNullString, vbNullString',
         '    Dim targetKey As String',
         '    targetKey = Trim$(MacroName)',
         ...dispatchCalls,

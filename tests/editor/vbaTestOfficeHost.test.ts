@@ -333,7 +333,7 @@ describe('the staged Throws dispatcher', () => {
         expect(source).toContain('Case "Tests.PlainTarget", "PlainTarget"');
         expect(source).toContain('            Tests.PlainTarget');
         // Errors come back as recorded state, never across a Run boundary.
-        expect(source).toContain('XlideAssert.RecordTargetOutcome 0, "", ""');
+        expect(source).toContain('XlideAssert.RecordTargetOutcome 0, vbNullString, vbNullString');
         expect(source).toContain('XlideAssert.RecordTargetOutcome Err.Number, Err.Source, Err.Description');
         expect(source).toContain('Err.Raise 5, "XLIDE.TestDispatch", "Unknown test target: " & MacroName');
         expect(source).not.toContain('Application.Run');

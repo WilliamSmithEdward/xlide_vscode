@@ -108,6 +108,8 @@ function ruleSpecificDiagnosticCodeActions(
 			return removeUnreachableCodeActions(diagnostic);
 		case 'unused-label':
 			return removeLabelActions(diagnostic);
+		case 'empty-string-literal':
+			return replaceEmptyStringLiteralActions(diagnostic);
 		case 'doc-param-missing':
 		case 'doc-param-unknown':
 		case 'doc-returns-missing':
@@ -173,6 +175,17 @@ function removeLabelActions(
 		kind: 'quickfix',
 		isPreferred: true,
 		edits: [data.edit],
+	}];
+}
+
+function replaceEmptyStringLiteralActions(
+	diagnostic: VbaDiagnosticCodeActionInput,
+): VbaDiagnosticCodeAction[] {
+	return [{
+		title: 'Replace "" with vbNullString',
+		kind: 'quickfix',
+		isPreferred: true,
+		edits: [{ span: diagnostic.span, newText: 'vbNullString' }],
 	}];
 }
 

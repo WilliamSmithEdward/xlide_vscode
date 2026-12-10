@@ -194,6 +194,7 @@ import {
 	checkUnusedPrivateProcedures,
 } from './rules/deadCode';
 import { checkDocComments } from './rules/docComments';
+import { checkEmptyStringLiterals } from './rules/emptyStringLiteral';
 
 /**
  * One registered rule: a stable name plus exactly one execution form.
@@ -1307,6 +1308,10 @@ export const DIAGNOSTIC_RULE_REGISTRY: readonly DiagnosticRuleEntry[] = [
 		name: 'unusedLabels',
 		incrementalProcedureBodies: true,
 		run: (ctx, push) => checkUnusedLabels(ctx.source, ctx.mod, ctx.activity, push, ctx.opts.walkProcedureFilter),
+	},
+	{
+		name: 'emptyStringLiterals',
+		run: (ctx, push) => checkEmptyStringLiterals(ctx.source, ctx.mod, ctx.activity, push),
 	},
 	{
 		name: 'docComments',
