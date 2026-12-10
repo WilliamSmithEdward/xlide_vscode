@@ -190,6 +190,7 @@ import { checkStatementTypes } from './rules/statementTypes';
 import {
 	checkUnreachableCode,
 	checkUnusedDeclarations,
+	checkUnusedLabels,
 	checkUnusedPrivateProcedures,
 } from './rules/deadCode';
 import { checkDocComments } from './rules/docComments';
@@ -1301,6 +1302,11 @@ export const DIAGNOSTIC_RULE_REGISTRY: readonly DiagnosticRuleEntry[] = [
 		name: 'unreachableCode',
 		incrementalProcedureBodies: true,
 		run: (ctx, push) => checkUnreachableCode(ctx.source, ctx.mod, ctx.activity, push, ctx.opts.walkProcedureFilter),
+	},
+	{
+		name: 'unusedLabels',
+		incrementalProcedureBodies: true,
+		run: (ctx, push) => checkUnusedLabels(ctx.source, ctx.mod, ctx.activity, push, ctx.opts.walkProcedureFilter),
 	},
 	{
 		name: 'docComments',

@@ -15,7 +15,7 @@ suite('Dead code diagnostics', () => {
 		await closeAllEditors();
 	});
 
-	test('reports an unused variable, an uncalled Private Sub and unreachable code as faded information', async () => {
+	test('reports an unused variable, an uncalled Private Sub, unreachable code and an unused label as faded information', async () => {
 		const uri = await writeModule('DeadProbe', [
 			'Option Explicit',
 			'',
@@ -26,6 +26,7 @@ suite('Dead code diagnostics', () => {
 			'    Dim unused As Long',
 			'    Exit Sub',
 			'    Debug.Print 1',
+			'Done:',
 			'End Sub',
 			'',
 		].join('\r\n'));
@@ -33,9 +34,9 @@ suite('Dead code diagnostics', () => {
 
 		const diagnostics = await until(() => {
 			const found = vscode.languages.getDiagnostics(document.uri)
-				.filter((d) => typeof d.code === 'string' && ['unused-variable', 'unused-procedure', 'unreachable-code'].includes(d.code));
-			return found.length === 3 ? found : undefined;
-		}, 'the three dead-code findings should be published');
+				.filter((d) => typeof d.code === 'string' && ['unused-variable', 'unused-procedure', 'unreachable-code', 'unused-label'].includes(d.code));
+			return found.length === 4 ? found : undefined;
+		}, 'the four dead-code findings should be published');
 
 		for (const diagnostic of diagnostics) {
 			assert.equal(diagnostic.severity, vscode.DiagnosticSeverity.Information, String(diagnostic.code));
@@ -45,6 +46,7 @@ suite('Dead code diagnostics', () => {
 		assert.equal(document.getText(byCode.get('unused-variable')!.range), 'unused');
 		assert.equal(document.getText(byCode.get('unused-procedure')!.range), 'Helper');
 		assert.equal(document.getText(byCode.get('unreachable-code')!.range), 'Debug.Print 1');
+		assert.equal(document.getText(byCode.get('unused-label')!.range), 'Done:');
 
 		const actions = await vscode.commands.executeCommand<vscode.CodeAction[]>(
 			'vscode.executeCodeActionProvider', document.uri, byCode.get('unused-variable')!.range,

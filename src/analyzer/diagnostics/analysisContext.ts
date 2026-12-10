@@ -125,6 +125,15 @@ export interface VbaRemoveProcedureData {
 	};
 }
 
+/** The edit that removes an unused line label. */
+export interface VbaRemoveLabelData {
+	labelName: string;
+	edit: {
+		span: Span;
+		newText: string;
+	};
+}
+
 /** One way to bring a doc comment in line with its declaration. */
 export interface VbaDocCommentFix {
 	title: string;
@@ -141,6 +150,7 @@ export interface VbaDiagnosticData {
 	declareVariable?: VbaDeclareVariableData;
 	removeDeclaration?: VbaRemoveDeclarationData;
 	removeUnreachableCode?: VbaRemoveUnreachableCodeData;
+	removeLabel?: VbaRemoveLabelData;
 	markEntryPoint?: VbaMarkEntryPointData;
 	removeProcedure?: VbaRemoveProcedureData;
 	docCommentFixes?: VbaDocCommentFix[];

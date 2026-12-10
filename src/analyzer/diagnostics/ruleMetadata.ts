@@ -2591,6 +2591,18 @@ export const DIAGNOSTIC_RULES = {
 		tag: 'unnecessary',
 		confidence: 'high',
 	},
+	unusedLabel: {
+		code: 'unused-label',
+		title: 'Line label is never used',
+		defaultSeverity: 'information',
+		category: 'style',
+		vbeCompileEquivalent: false,
+		diagnosticKind: 'style-policy',
+		source: 'XLIDE',
+		specReference: 'MS-VBAL 5.4.1.1 (line labels) plus XLIDE dead-code policy',
+		tag: 'unnecessary',
+		confidence: 'high',
+	},
 	docParamMissing: {
 		code: 'doc-param-missing',
 		title: 'Doc comment does not describe a parameter',

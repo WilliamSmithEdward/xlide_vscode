@@ -854,4 +854,10 @@ describe('diagnostic message wording', () => {
 		const hits = byCode(analyzeModule(src), 'unreachable-code');
 		expect(hits[0].message).toBe("Unreachable code after 'Exit Sub'.");
 	});
+
+	it('pins the message for unused-label', () => {
+		const src = 'Sub T()\nDone:\nEnd Sub\n';
+		const hits = byCode(analyzeModule(src), 'unused-label');
+		expect(hits[0].message).toBe("Label 'Done' is declared but never used.");
+	});
 });
