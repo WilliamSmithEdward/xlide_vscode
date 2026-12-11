@@ -63,7 +63,7 @@ describe('VBA runtime metadata', () => {
 		expect(resolveRuntimeFunction('Time')?.returns).toBe('Date');
 		expect(resolveRuntimeFunction('Error')?.returns).toBe('String');
 		expect(resolveRuntimeFunction('Error$')?.returns).toBe('String');
-		expect(resolveRuntimeFunction('String$')?.signature).toBe('String$(Number, Character) As String');
+		expect(resolveRuntimeFunction('String$')?.signature).toBe('String$(Number As Long, Character As Variant) As String');
 	});
 
 	it('includes verified gap-filled built-ins from the VBA library', () => {
@@ -182,14 +182,14 @@ describe('identifier completion - runtime built-ins', () => {
 		});
 		const left = got.find((item) => item.name === 'Left');
 		const leftString = got.find((item) => item.name === 'Left$');
-		expect(left?.detail).toBe('Left(String, Length) As String');
+		expect(left?.detail).toBe('Left(String As Variant, Length As Long) As String');
 		expect(left?.documentation).toContain('**VBA runtime function**');
-		expect(left?.documentation).toContain('```vba\nLeft(String, Length) As String\n```');
+		expect(left?.documentation).toContain('```vba\nLeft(String As Variant, Length As Long) As String\n```');
 		// The Variant form takes a Variant and hands Null back; only Left$
 		// takes a String (issue #104).
 		expect(left?.documentation).toContain('`String` As `Variant`');
 		expect(left?.documentation).toContain('`Length` As `Long`');
-		expect(leftString?.detail).toBe('Left$(String, Length) As String');
+		expect(leftString?.detail).toBe('Left$(String As String, Length As Long) As String');
 
 		const errSrc = 'Sub T()\n    Er\nEnd Sub\n';
 		const errItems = resolveIdentifierCompletions(errSrc, errSrc.indexOf('Er') + 2, {

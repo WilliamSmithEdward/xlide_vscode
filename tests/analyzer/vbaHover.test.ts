@@ -388,9 +388,9 @@ describe('hover - built-in VBA runtime', () => {
 		const left = resolveHover(src, src.indexOf('Left(') + 1, {
 			moduleName: 'M',
 		});
-		expect(left?.signature).toBe('Left(String, Length) As String');
+		expect(left?.signature).toBe('Left(String As Variant, Length As Long) As String');
 		const cstr = resolveHover(src, src.indexOf('CStr(') + 1, { moduleName: 'M' });
-		expect(cstr?.signature).toBe('CStr(Expression) As String');
+		expect(cstr?.signature).toBe('CStr(Expression As Variant) As String');
 	});
 
 	it('describes built-in VBA and Excel constants', () => {

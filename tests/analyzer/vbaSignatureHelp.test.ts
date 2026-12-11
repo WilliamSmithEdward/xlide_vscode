@@ -100,8 +100,8 @@ describe('signature help - host members', () => {
 describe('signature help - runtime built-ins', () => {
 	it('offers MsgBox', () => {
 		const info = help('Sub T()\nx = MsgBox(|\nEnd Sub');
-		expect(info?.label.startsWith('MsgBox(Prompt')).toBe(true);
-		expect(info?.parameters[0].label).toBe('Prompt');
+		expect(info?.label.startsWith('MsgBox(Prompt As Variant')).toBe(true);
+		expect(info?.parameters[0].label).toBe('Prompt As Variant');
 		expect(info?.activeParameter).toBe(0);
 	});
 
@@ -113,17 +113,17 @@ describe('signature help - runtime built-ins', () => {
 
 	it('offers Left with two parameters', () => {
 		const info = help('Sub T()\ns = Left(|\nEnd Sub');
-		expect(info?.label).toBe('Left(String, Length) As String');
-		expect(info?.parameters.map((p) => p.label)).toEqual(['String', 'Length']);
+		expect(info?.label).toBe('Left(String As Variant, Length As Long) As String');
+		expect(info?.parameters.map((p) => p.label)).toEqual(['String As Variant', 'Length As Long']);
 	});
 
 	it('offers string-suffixed runtime aliases', () => {
 		const left = help('Sub T()\ns = Left$(|\nEnd Sub');
-		expect(left?.label).toBe('Left$(String, Length) As String');
-		expect(left?.parameters.map((p) => p.label)).toEqual(['String', 'Length']);
+		expect(left?.label).toBe('Left$(String As String, Length As Long) As String');
+		expect(left?.parameters.map((p) => p.label)).toEqual(['String As String', 'Length As Long']);
 
 		const repeated = help('Sub T()\ns = String$(3, |\nEnd Sub');
-		expect(repeated?.label).toBe('String$(Number, Character) As String');
+		expect(repeated?.label).toBe('String$(Number As Long, Character As Variant) As String');
 		expect(repeated?.activeParameter).toBe(1);
 	});
 
