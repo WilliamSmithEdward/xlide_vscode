@@ -141,11 +141,20 @@ describe('member icons and row presentation', () => {
         const iconsRoot = path.resolve(__dirname, '..', '..', 'assets', 'icons');
         const kinds = ['Sub', 'Function', 'Property Get', 'Const', 'Enum', 'Type'];
         const visibilities: MemberVisibility[] = ['Public', 'Friend', 'Private'];
+        const expectedBadgeColors: Record<'dark' | 'light', Record<MemberVisibility, string>> = {
+            dark: { Public: '#4ec968', Friend: '#e5b545', Private: '#f14c4c' },
+            light: { Public: '#16825d', Friend: '#b07800', Private: '#c72e2e' },
+        };
         for (const kind of kinds) {
             for (const vis of visibilities) {
                 const file = memberIconFileName(kind, vis);
-                expect(fs.existsSync(path.join(iconsRoot, 'dark', file)), `dark/${file}`).toBe(true);
-                expect(fs.existsSync(path.join(iconsRoot, 'light', file)), `light/${file}`).toBe(true);
+                for (const theme of ['dark', 'light'] as const) {
+                    const fullPath = path.join(iconsRoot, theme, file);
+                    expect(fs.existsSync(fullPath), `${theme}/${file}`).toBe(true);
+                    const svg = fs.readFileSync(fullPath, 'utf8');
+                    expect(svg, `${theme}/${file} mask`).toContain('maskUnits="userSpaceOnUse"');
+                    expect(svg, `${theme}/${file} visibility badge color`).toContain(expectedBadgeColors[theme][vis]);
+                }
             }
         }
     });

@@ -1,3 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
-  <g fill="none" stroke="#d7ba7d" stroke-width="1.2" stroke-linejoin="round"><rect x="2" y="2.2" width="11" height="10.6" rx="1.2"/><path d="M2 5.4h11M7.5 5.4v7.4"/></g>
+  <defs><mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="16" height="16"><rect width="16" height="16" fill="#fff"/><g fill="#000" stroke="#000" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path fill="none" d="M12.4 10.5V8.9a1.45 1.45 0 0 1 2.9 0v.65"/><rect x="8.5" y="10.5" width="5" height="4.5" rx=".8"/></g></mask></defs>
+  <g mask="url(#m)"><path fill="#cccccc" fill-rule="evenodd" clip-rule="evenodd" d="M1 3C1 2.44772 1.44772 2 2 2H14C14.5523 2 15 2.44772 15 3V6C15 6.55228 14.5523 7 14 7H2C1.44772 7 1 6.55228 1 6V3ZM2 3H14V6H2L2 3Z"/><path fill="#cccccc" fill-rule="evenodd" clip-rule="evenodd" d="M2 9C1.44772 9 1 9.44772 1 10V13C1 13.5523 1.44772 14 2 14H5C5.55228 14 6 13.5523 6 13V10C6 9.44772 5.55228 9 5 9H2ZM5 10H2V13H5V10Z"/><path fill="#cccccc" fill-rule="evenodd" clip-rule="evenodd" d="M11 9C10.4477 9 10 9.44772 10 10V13C10 13.5523 10.4477 14 11 14H14C14.5523 14 15 13.5523 15 13V10C15 9.44772 14.5523 9 14 9H11ZM14 10H11V13H14V10Z"/></g>
+  <g fill="none" stroke="#4ec968" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12.4 10.5V8.9a1.45 1.45 0 0 1 2.9 0v.65"/>
+    <rect x="8.5" y="10.5" width="5" height="4.5" rx=".8"/>
+    <circle cx="11" cy="12.75" r=".6" fill="#4ec968" stroke="none"/>
+  </g>
 </svg>
