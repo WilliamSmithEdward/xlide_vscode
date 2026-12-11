@@ -788,6 +788,9 @@ describe('VBA language configuration', () => {
 			'xlide.officeIntegration.reopenMode',
 			'xlide.officeIntegration.reopenReadOnlyAfterSave',
 			'xlide.officeIntegration.trackOpenedFiles',
+			'xlide.outline.autoExpandCollapse',
+			'xlide.outline.followCursor',
+			'xlide.outline.sort',
 			'xlide.performance.trace',
 			'xlide.vb6.codePage',
 		]);

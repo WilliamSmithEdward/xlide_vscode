@@ -681,6 +681,11 @@
         "category": "XLIDE"
       },
       {
+        "command": "xlide.outline.revealSymbol",
+        "title": "Go to Outline Symbol",
+        "category": "XLIDE"
+      },
+      {
         "command": "xlide.refactor.extractMethod",
         "title": "Extract Method",
         "category": "XLIDE"
@@ -1191,6 +1196,10 @@
         },
         {
           "command": "xlide.openModule",
+          "when": "false"
+        },
+        {
+          "command": "xlide.outline.revealSymbol",
           "when": "false"
         },
         {
