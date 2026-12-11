@@ -33,12 +33,21 @@ const VBA_SOURCE = [
     'Private mState As Long',
     'Public Sub RunDemo()',
     '    Dim x As Long',
+    '    Dim y As String',
     '    x = 1',
     'End Sub',
     'Friend Function Compute(ByVal n As Long) As Long',
     '    Compute = n + 1',
     'End Function',
+    'Public Sub TailRoutine()',
+    'End Sub',
 ].join('\r\n');
+
+async function flushMicrotasks(): Promise<void> {
+    for (let i = 0; i < 6; i++) {
+        await Promise.resolve();
+    }
+}
 
 function makeVbaEditor(source: string, version = 1, activeLine = 0): vscode.TextEditor {
     const uri = vscode.Uri.from({
@@ -87,7 +96,7 @@ function makeFakeTreeView(initialVisible: boolean) {
     };
 }
 
-describe('VbaOutlineProvider responsiveness, auto-expand, and icons', () => {
+describe('VbaOutlineProvider responsiveness, auto-expand, auto-scroll, and icons', () => {
     afterEach(() => {
         vi.useRealTimers();
         vi.restoreAllMocks();
@@ -95,7 +104,7 @@ describe('VbaOutlineProvider responsiveness, auto-expand, and icons', () => {
         (vscode.window as unknown as { visibleTextEditors: vscode.TextEditor[] }).visibleTextEditors = [];
     });
 
-    it('does zero parsing while hidden, auto-expands active member on cursor follow, and avoids re-parsing on cursor moves', () => {
+    it('does zero parsing while hidden, auto-expands and scrolls children into view, and avoids re-parsing on cursor moves', async () => {
         const parseSpy = vi.spyOn(symbolPresentation, 'documentOutlineSymbolsForSource');
         const assetRoot = vscode.Uri.file('/ext');
         const provider = new VbaOutlineProvider(assetRoot);
@@ -117,21 +126,25 @@ describe('VbaOutlineProvider responsiveness, auto-expand, and icons', () => {
                 selections: [],
             } as unknown as vscode.TextEditorSelectionChangeEvent);
         }
+        await flushMicrotasks();
 
         // Hidden view must do zero parsing work.
         expect(parseSpy).toHaveBeenCalledTimes(0);
 
-        // Opening the view parses once, reveals RunDemo with expand=true, and marks RunDemo Expanded.
+        // Opening the view parses once, expands RunDemo, scrolls its tail child `y` into view, and keeps RunDemo selected.
         tree.setVisible(true);
+        await flushMicrotasks();
         expect(parseSpy).toHaveBeenCalledTimes(1);
         expect(tree.raw.description).toBe('Module1');
         expect(tree.raw.message).toBeUndefined();
-        expect(tree.revealed).toHaveLength(1);
-        expect(tree.revealed[0].element.symbol.name).toBe('RunDemo');
-        expect(tree.revealed[0].options).toEqual({ select: true, focus: false, expand: true });
+        expect(tree.revealed.map((r) => [r.element.symbol.name, r.options])).toEqual([
+            ['RunDemo', { select: true, focus: false, expand: true }],
+            ['y', { select: false, focus: false, expand: false }],
+            ['RunDemo', { select: true, focus: false, expand: false }],
+        ]);
 
         const roots = provider.getChildren();
-        expect(roots.map((n) => n.symbol.name)).toEqual(['mState', 'RunDemo', 'Compute']);
+        expect(roots.map((n) => n.symbol.name)).toEqual(['mState', 'RunDemo', 'Compute', 'TailRoutine']);
         const runItemWhileActive = provider.getTreeItem(roots[1]);
         const computeItemWhileInactive = provider.getTreeItem(roots[2]);
         expect(runItemWhileActive.collapsibleState).toBe(vscode.TreeItemCollapsibleState.Expanded);
@@ -145,21 +158,25 @@ describe('VbaOutlineProvider responsiveness, auto-expand, and icons', () => {
             textEditor: editor,
             selections: [],
         } as unknown as vscode.TextEditorSelectionChangeEvent);
+        await flushMicrotasks();
         expect(parseSpy).toHaveBeenCalledTimes(1);
-        expect(tree.revealed).toHaveLength(1);
+        expect(tree.revealed).toHaveLength(3);
 
-        // Moving cursor into Compute collapses RunDemo (bumping its render id) and expands Compute with zero re-parsing.
+        // Moving cursor into Compute collapses RunDemo (bumping its render id), expands Compute, and scrolls Compute's child into view with zero re-parsing.
         (editor as unknown as { selection: { active: vscode.Position } }).selection = {
-            active: new vscode.Position(7, 0),
+            active: new vscode.Position(8, 0),
         };
         selectionEmitter.fire({
             textEditor: editor,
             selections: [],
         } as unknown as vscode.TextEditorSelectionChangeEvent);
+        await flushMicrotasks();
         expect(parseSpy).toHaveBeenCalledTimes(1);
-        expect(tree.revealed).toHaveLength(2);
-        expect(tree.revealed[1].element.symbol.name).toBe('Compute');
-        expect(tree.revealed[1].options).toEqual({ select: true, focus: false, expand: true });
+        expect(tree.revealed.slice(3).map((r) => [r.element.symbol.name, r.options])).toEqual([
+            ['Compute', { select: true, focus: false, expand: true }],
+            ['n', { select: false, focus: false, expand: false }],
+            ['Compute', { select: true, focus: false, expand: false }],
+        ]);
 
         const runItemAfterMove = provider.getTreeItem(roots[1]);
         const computeItemAfterMove = provider.getTreeItem(roots[2]);
@@ -184,7 +201,7 @@ describe('VbaOutlineProvider responsiveness, auto-expand, and icons', () => {
         provider.dispose();
     });
 
-    it('respects opting out of auto-expand while still following the cursor', () => {
+    it('respects opting out of auto-expand while still auto-scrolling with sibling lookahead', async () => {
         const provider = new VbaOutlineProvider(vscode.Uri.file('/ext'));
         provider.setAutoExpandCollapse(false);
         const tree = makeFakeTreeView(true);
@@ -194,9 +211,12 @@ describe('VbaOutlineProvider responsiveness, auto-expand, and icons', () => {
         (vscode.window as unknown as { visibleTextEditors: vscode.TextEditor[] }).visibleTextEditors = [editor];
 
         provider.attachTreeView(tree.view);
-        expect(tree.revealed).toHaveLength(1);
-        expect(tree.revealed[0].element.symbol.name).toBe('RunDemo');
-        expect(tree.revealed[0].options).toEqual({ select: true, focus: false, expand: false });
+        await flushMicrotasks();
+        expect(tree.revealed.map((r) => [r.element.symbol.name, r.options])).toEqual([
+            ['RunDemo', { select: true, focus: false, expand: false }],
+            ['TailRoutine', { select: false, focus: false, expand: false }],
+            ['RunDemo', { select: true, focus: false, expand: false }],
+        ]);
 
         const roots = provider.getChildren();
         const runIdBefore = provider.getTreeItem(roots[1]).id;
@@ -204,15 +224,18 @@ describe('VbaOutlineProvider responsiveness, auto-expand, and icons', () => {
 
         // Moving to Compute selects Compute without expanding or forcing RunDemo's id to change.
         (editor as unknown as { selection: { active: vscode.Position } }).selection = {
-            active: new vscode.Position(7, 0),
+            active: new vscode.Position(8, 0),
         };
         selectionEmitter.fire({
             textEditor: editor,
             selections: [],
         } as unknown as vscode.TextEditorSelectionChangeEvent);
-        expect(tree.revealed).toHaveLength(2);
-        expect(tree.revealed[1].element.symbol.name).toBe('Compute');
-        expect(tree.revealed[1].options).toEqual({ select: true, focus: false, expand: false });
+        await flushMicrotasks();
+        expect(tree.revealed.slice(3).map((r) => [r.element.symbol.name, r.options])).toEqual([
+            ['Compute', { select: true, focus: false, expand: false }],
+            ['TailRoutine', { select: false, focus: false, expand: false }],
+            ['Compute', { select: true, focus: false, expand: false }],
+        ]);
         expect(provider.getTreeItem(roots[1]).id).toBe(runIdBefore);
         expect(provider.getTreeItem(roots[2]).collapsibleState).toBe(vscode.TreeItemCollapsibleState.Collapsed);
 

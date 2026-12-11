@@ -573,6 +573,29 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
         return this._subNodes.get(moduleNodeKey(filePath, moduleName))?.byLabel.get(label.toLowerCase());
     }
 
+    /**
+     * Sibling row `offset` places below `node` in its module's rendered member
+     * list, so cursor follow can scroll a few context rows into view instead of
+     * pinning the active procedure to the very bottom pixel of the tree pane.
+     */
+    getProcedureLookahead(
+        filePath: string,
+        moduleName: string,
+        node: XlideNode,
+        offset = 3,
+    ): XlideNode | undefined {
+        const nodes = this._subNodes.get(moduleNodeKey(filePath, moduleName))?.nodes;
+        if (!nodes || nodes.length === 0) {
+            return undefined;
+        }
+        const index = nodes.indexOf(node);
+        if (index < 0 || index + 1 >= nodes.length) {
+            return undefined;
+        }
+        const candidate = nodes[Math.min(nodes.length - 1, index + offset)];
+        return candidate !== node ? candidate : undefined;
+    }
+
     /** The view that draws this tree; set once, right after it is created. */
     get selectedNode(): XlideNode | undefined { return this._treeView?.selection[0]; }
 

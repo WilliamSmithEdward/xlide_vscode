@@ -27,6 +27,10 @@ import {
 import { debounce } from './util/debounce';
 
 const EDIT_REFRESH_DEBOUNCE_MS = 150;
+/** Max child rows scrolled into view below an auto-expanded outline member. */
+const EXPANDED_CHILD_SCROLL_CAP = 8;
+/** Sibling rows revealed below a non-expanded active item for bottom-edge breathing room. */
+const SIBLING_SCROLL_LOOKAHEAD = 3;
 
 export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNode>, vscode.Disposable {
     private readonly _onDidChangeTreeData = new vscode.EventEmitter<VbaOutlineNode | undefined | void>();
@@ -44,7 +48,10 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
     private _activeExpandedNodeId: string | undefined;
     private readonly _expandedTopIds = new Set<string>();
     private readonly _nodeRenderVersions = new Map<string, number>();
+    private _revealGeneration = 0;
+    private _revealQueue: Promise<void> = Promise.resolve();
     private _dirty = true;
+    private _disposed = false;
 
     private readonly _disposables: vscode.Disposable[] = [];
     private readonly _scheduleEditRefresh: (() => void) & { cancel: () => void };
@@ -89,6 +96,7 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
         this._followCursor = enabled;
         if (!enabled) {
             this._activeExpandedNodeId = undefined;
+            this._revealGeneration += 1;
             return;
         }
         if (this._treeView?.visible) {
@@ -175,6 +183,7 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
                     this._cachedKey = undefined;
                     this._roots = [];
                     this._lastRevealedNodeId = undefined;
+                    this._revealGeneration += 1;
                     this._resetExpansionState();
                     if (this._treeView?.visible) {
                         this._updateViewChrome(undefined);
@@ -283,6 +292,8 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
     }
 
     dispose(): void {
+        this._disposed = true;
+        this._revealGeneration += 1;
         this._scheduleEditRefresh.cancel();
         this._onDidChangeTreeData.dispose();
         for (const disposable of this._disposables) {
@@ -323,6 +334,7 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
             this._cachedKey = undefined;
             this._roots = [];
             this._lastRevealedNodeId = undefined;
+            this._revealGeneration += 1;
             this._resetExpansionState();
             this._updateViewChrome(undefined);
             return changed;
@@ -390,10 +402,11 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
             return;
         }
         this._lastRevealedNodeId = match.id;
+        const matchIndex = this._roots.indexOf(match);
 
         const shouldExpand = this._autoExpandCollapse && match.children.length > 0;
         if (this._autoExpandCollapse) {
-            let needsTreeRefresh = false;
+            let collapsedAny = false;
             const toCollapse = new Set<string>();
             if (this._activeExpandedNodeId && this._activeExpandedNodeId !== match.id) {
                 toCollapse.add(this._activeExpandedNodeId);
@@ -406,28 +419,71 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
             for (const id of toCollapse) {
                 this._expandedTopIds.delete(id);
                 this._bumpNodeVersion(id);
-                needsTreeRefresh = true;
+                collapsedAny = true;
             }
 
             const nextExpandedId = shouldExpand ? match.id : undefined;
-            if (nextExpandedId && nextExpandedId !== this._activeExpandedNodeId && !this._expandedTopIds.has(nextExpandedId)) {
-                this._bumpNodeVersion(nextExpandedId);
-                needsTreeRefresh = true;
-            }
             this._activeExpandedNodeId = nextExpandedId;
             if (nextExpandedId) {
                 this._expandedTopIds.add(nextExpandedId);
             }
-            if (needsTreeRefresh) {
+            if (collapsedAny) {
                 this._onDidChangeTreeData.fire();
             }
         }
 
-        void Promise.resolve(
-            this._treeView.reveal(match, { select: true, focus: false, expand: shouldExpand }),
-        ).catch(() => {
+        const generation = ++this._revealGeneration;
+        const scrollTarget = this._scrollContextTarget(match, matchIndex, shouldExpand);
+        this._revealQueue = this._revealQueue
+            .then(() => this._performReveal(generation, match, shouldExpand, scrollTarget))
+            .catch(() => undefined);
+    }
+
+    private _scrollContextTarget(
+        match: VbaOutlineNode,
+        matchIndex: number,
+        shouldExpand: boolean,
+    ): VbaOutlineNode | undefined {
+        if (shouldExpand && match.children.length > 0) {
+            const tailIndex = Math.min(match.children.length - 1, EXPANDED_CHILD_SCROLL_CAP - 1);
+            return match.children[tailIndex];
+        }
+        if (matchIndex >= 0 && matchIndex + 1 < this._roots.length) {
+            const lookaheadIndex = Math.min(this._roots.length - 1, matchIndex + SIBLING_SCROLL_LOOKAHEAD);
+            const candidate = this._roots[lookaheadIndex];
+            return candidate !== match ? candidate : undefined;
+        }
+        return undefined;
+    }
+
+    private async _performReveal(
+        generation: number,
+        match: VbaOutlineNode,
+        shouldExpand: boolean,
+        scrollTarget: VbaOutlineNode | undefined,
+    ): Promise<void> {
+        const stale = (): boolean => this._disposed || !this._treeView?.visible || generation !== this._revealGeneration;
+        if (stale() || !this._treeView) {
+            return;
+        }
+        try {
+            await this._treeView.reveal(match, { select: true, focus: false, expand: shouldExpand });
+            if (stale() || !scrollTarget) {
+                return;
+            }
+            // VS Code's reveal() stops as soon as the target row touches the bottom
+            // edge of the viewport, leaving expanded children (or upcoming siblings)
+            // clipped below the fold. Revealing the tail child or lookahead sibling
+            // scrolls those rows cleanly into view, then re-revealing match ensures
+            // match stays selected and visible even in a short pane.
+            await this._treeView.reveal(scrollTarget, { select: false, focus: false, expand: false });
+            if (stale()) {
+                return;
+            }
+            await this._treeView.reveal(match, { select: true, focus: false, expand: false });
+        } catch {
             // Tree may have updated before reveal settled; safe to ignore.
-        });
+        }
     }
 }
 

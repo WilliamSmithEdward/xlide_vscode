@@ -501,4 +501,25 @@ describe('the explorer following the editor', () => {
         host.activeEditorChanged?.(undefined);
         expect(explorer.collapseAllFolders).toHaveBeenCalledTimes(1);
     });
+
+    it('scrolls a lookahead sibling into view before selecting the active procedure', async () => {
+        const { caret, explorer, procedures, treeView } = make();
+        const lookahead = procedures.get('Sub ASecond')!;
+        (explorer as unknown as { getProcedureLookahead: (p: string, m: string, n: XlideNode, o?: number) => XlideNode | undefined }).getProcedureLookahead =
+            vi.fn(() => lookahead);
+        treeView.reveal.mockImplementation(async (node: XlideNode, options?: { select?: boolean }) => {
+            if (options?.select !== false) {
+                treeView.select([node]);
+            }
+        });
+
+        caret.moveTo('A', 'First');
+        await settle();
+
+        expect(treeView.reveal.mock.calls.map(([node, options]) => [node.label, options])).toEqual([
+            ['Sub ASecond', { select: false, focus: false, expand: false }],
+            ['Sub AFirst', { select: true, focus: false, expand: false }],
+        ]);
+        expect(treeView.selection.map((n) => n.label)).toEqual(['Sub AFirst']);
+    });
 });
