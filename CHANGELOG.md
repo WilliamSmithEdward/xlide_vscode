@@ -2,6 +2,15 @@
 
 All notable changes to **XLIDE: VBA for VS Code** are documented here.
 
+## [11.6.0] - 2026-12-10
+
+Adds a dedicated **XLIDE Outline** view, official VS Code Codicon-matched member kind icons with color-coded padlock visibility overlays, vertically left-aligned Explorer member names, `By Visibility` sorting, parameter modifier details, deeper auto-scroll, and an `empty-string-literal` analyzer rule.
+
+- **Dedicated XLIDE Outline view (`xlide.outline`) (#1791, #1795, #1800):** Added an **XLIDE Outline** tree view in the Explorer sidebar so active VBA modules across Excel, Word, PowerPoint, Access, VB6, and standalone `.bas`/`.cls`/`.frm` files display the exact same member-kind glyphs and color-coded visibility padlocks as the XLIDE Explorer tree (VS Code's built-in Outline `DocumentSymbol` API does not support custom SVGs or overlay badges). Includes **Sort Outline...** (`xlide.outline.sort`: `code`, `name`, `kind`, `visibility`), **Follow Cursor** (`xlide.outline.followCursor`), an opt-out auto-expand/collapse accordion on cursor follow (`xlide.outline.autoExpandCollapse`, on by default), and deeper lookahead auto-scrolling in both **XLIDE Outline** and the **XLIDE Explorer** tree.
+- **Official Codicon base glyphs, color-coded visibility padlocks, left-aligned Explorer names, and visibility sorting (#1791, #1795, #1797, #1799):** Added dark and light SVG icons built on official Microsoft VS Code Codicon paths (`symbol-method` for `Sub`, italic `fx` for `Function` and `Declare Function`, `symbol-property` wrench, `symbol-constant`, `symbol-enum`, `symbol-structure`, `symbol-field`, and `symbol-event`) overlaid with color-coded visibility padlocks (`Public` green unlocked padlock, `Friend` amber padlock with heart, `Private` red closed padlock). Removed `Sub` / `Function` / `Property` / `Const` / `Enum` / `Type` prefixes from Explorer member rows so names left-align vertically (showing `Get`/`Let`/`Set` on the right for properties and full `<Visibility> <Kind> <Name> (line N)` in tooltips), and added `visibility` (`Public`, `Friend`, then `Private`) to `xlide.explorer.memberSort` and **Sort Members**.
+- **Outline visibility and parameter modifier details (#1791, #1797, #1800):** Both **XLIDE Outline** and VS Code's built-in **Outline** now show effective `Public` / `Friend` / `Private` visibility on module-level declarations, plus `ByVal`, `ByRef` (explicit and implicit default), `Optional`, `ParamArray`, array `()` suffixes, and default values on parameters (and array `()` suffixes on variables and UDT fields).
+- **Empty string literal rule (`empty-string-literal`) and `vbNullString` in `XlideAssert` (#1796):** Added the `empty-string-literal` static analysis rule with a quick fix to replace `""` with `vbNullString` (plus Rubberduck `'@Ignore EmptyStringLiteral` suppression support), and updated `XlideAssert` to use `vbNullString`.
+
 ## [11.5.0] - 2026-12-10
 
 Adds editing support for linked exported VBA files with full Office IntelliSense and toggleable auto-import on save, plus an `unused-label` dead-code rule with quick fix.
