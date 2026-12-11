@@ -2,6 +2,13 @@
 
 All notable changes to **XLIDE: VBA for VS Code** are documented here.
 
+## [11.6.1] - 2026-12-11
+
+Adds verified `VBE7.DLL` parameter data types to built-in VBA runtime signatures and enables deterministic enum and runtime argument type linting.
+
+- **Verified `VBE7.DLL` parameter types in Signature Help and Hover (#1801):** Updated built-in VBA runtime signatures (`MsgBox`, `InputBox`, `Left`/`Right`/`Mid`, `RGB`, `DateSerial`, `DateAdd`, `Sin`/`Cos`/`Tan`/`Sqr`/`Exp`/`Log`, `Round`, `Chr`, `PV`/`FV`/`Pmt`, `EOF`/`LOF`/`Seek`, `Choose`, `InStrRev`, `MonthName`, `WeekdayName`, and related runtime built-ins) with their exact COM type library parameter data types.
+- **Deterministic enum and runtime argument type linting (#1801):** Known VBA runtime, host, and project `Enum` types now validate against their underlying `Long` storage type across call arguments (such as `MsgBox "hi", "not-buttons"`), assignments, and optional parameter defaults, while preserving specialized Excel COM error rules and deduplicating `Long` overflow diagnostics.
+
 ## [11.6.0] - 2026-12-10
 
 Adds a dedicated **XLIDE Outline** view, official VS Code Codicon-matched member kind icons with color-coded padlock visibility overlays, vertically left-aligned Explorer member names, `By Visibility` sorting, parameter modifier details, deeper auto-scroll, and an `empty-string-literal` analyzer rule.
