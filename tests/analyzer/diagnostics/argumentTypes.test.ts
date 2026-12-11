@@ -1379,4 +1379,60 @@ describe('analyzeModule - argument type validation', () => {
 		expect(byCode(diagnostics, 'argument-type-mismatch')).toHaveLength(0);
 		expect(byCode(diagnostics, 'argument-object-type-mismatch')).toHaveLength(0);
 	});
+
+	it('flags deterministic type mismatches against verified VBE7 runtime parameter types', () => {
+		const src =
+			'Option Explicit\n' +
+			'Public Sub T()\n' +
+			'    Dim x As Variant\n' +
+			'    x = MsgBox("hi", "not-buttons")\n' +
+			'    x = RGB("red", 0, 0)\n' +
+			'    x = DateSerial("year", 1, 1)\n' +
+			'    x = DateAdd("d", "five", Now)\n' +
+			'    x = Sin("angle")\n' +
+			'    x = Round(1.234, "digits")\n' +
+			'    x = Chr("code")\n' +
+			'    x = PV("rate", 12, 100)\n' +
+			'    x = EOF("file")\n' +
+			'    x = Choose("idx", "a", "b")\n' +
+			'    x = MonthName("jan")\n' +
+			'    x = InStrRev("abc", "b", "start")\n' +
+			'End Sub\n';
+		const hits = byCode(analyzeModule(src), 'argument-type-mismatch');
+		expect(hits).toHaveLength(12);
+	});
+
+	it('flags deterministic enum type mismatches on assignments and optional defaults', () => {
+		const src =
+			'Option Explicit\n' +
+			'Public Sub T(Optional ByVal style As VbMsgBoxStyle = "bad-default")\n' +
+			'    Dim s As VbMsgBoxStyle\n' +
+			'    s = "bad-assign"\n' +
+			'    s = vbYesNo\n' +
+			'End Sub\n';
+		const diags = analyzeModule(src);
+		expect(byCode(diags, 'assignment-type-mismatch')).toHaveLength(1);
+		expect(byCode(diags, 'parameter-default-type-mismatch')).toHaveLength(1);
+	});
+
+	it('keeps valid calls to VBE7-typed runtime functions quiet', () => {
+		const src =
+			'Option Explicit\n' +
+			'Public Sub T()\n' +
+			'    Dim x As Variant\n' +
+			'    x = MsgBox(123, vbYesNo + vbQuestion, 456)\n' +
+			'    x = RGB(255, 128, 0)\n' +
+			'    x = DateSerial(2026, 12, 11)\n' +
+			'    x = DateAdd("d", 5, Now)\n' +
+			'    x = Sin(1.5)\n' +
+			'    x = Round(1.234, 2)\n' +
+			'    x = Chr(65)\n' +
+			'    x = PV(0.05, 12, 100)\n' +
+			'    x = EOF(1)\n' +
+			'    x = Choose(1, "a", "b")\n' +
+			'    x = MonthName(12)\n' +
+			'    x = InStrRev("abc", "b", 3)\n' +
+			'End Sub\n';
+		expect(byCode(analyzeModule(src), 'argument-type-mismatch')).toHaveLength(0);
+	});
 });

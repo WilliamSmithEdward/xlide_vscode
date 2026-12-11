@@ -27,11 +27,13 @@ import {
 	getHostType,
 	resolveHostAlias,
 	resolveHostConstant,
+	resolveHostEnum,
 	resolveHostGlobal,
 	resolveHostGlobalMember,
 } from '../host/hostModel';
 import { hostTypeResolvesWhenCompiling } from '../host/typeExtensibility';
 import {
+	VBA_RUNTIME_CONSTANTS,
 	resolveRuntimeConstant,
 	resolveRuntimeFunction,
 	resolveRuntimeObject,
@@ -1670,7 +1672,7 @@ export function validateArgumentTypesForSignature(
 			);
 			continue;
 		}
-		const reason = incompatibilityReason(expected, actual);
+		const reason = incompatibilityReason(expected, actual, memberCtx);
 		if (!reason) {
 			continue;
 		}
@@ -3057,12 +3059,15 @@ export function spanForTokens(toks: readonly VbaToken[], sliceStart: number): Sp
 export function incompatibilityReason(
 	expectedRaw: string,
 	actual: InferredArgumentType,
+	memberCtx?: MemberCompletionContext,
 ): string | undefined {
-	const expected = normalizeType(expectedRaw);
-	const actualType = normalizeType(actual.type);
-	if (!expected || !actualType || expected === 'variant' || actualType === 'variant') {
+	const rawExpected = normalizeType(expectedRaw);
+	const rawActual = normalizeType(actual.type);
+	if (!rawExpected || !rawActual || rawExpected === 'variant' || rawActual === 'variant') {
 		return undefined;
 	}
+	const expected = isKnownEnumType(expectedRaw, memberCtx) ? 'long' : rawExpected;
+	const actualType = isKnownEnumType(actual.type, memberCtx) ? 'long' : rawActual;
 	if (actualType === 'error' && isKnownScalarType(expected)) {
 		return "An Error Variant cannot be coerced to this scalar type. This will raise Run-time error '13': Type mismatch.";
 	}
@@ -3225,6 +3230,55 @@ export function normalizeType(type: string | undefined): string | undefined {
 const NUMERIC_TYPES: ReadonlySet<string> = new Set([
 	'byte', 'integer', 'long', 'longlong', 'longptr', 'single', 'double', 'currency', 'decimal',
 ]);
+
+let runtimeEnumNames: ReadonlySet<string> | undefined;
+
+function getRuntimeEnumNames(): ReadonlySet<string> {
+	if (!runtimeEnumNames) {
+		const names = new Set<string>();
+		for (const item of VBA_RUNTIME_CONSTANTS) {
+			if (item.type) {
+				const lower = item.type.toLowerCase();
+				if (!isKnownScalarType(lower) && lower !== 'variant' && lower !== 'object') {
+					names.add(lower);
+				}
+			}
+		}
+		runtimeEnumNames = names;
+	}
+	return runtimeEnumNames;
+}
+
+/**
+ * True when `typeRaw` names a known VBA runtime, host, or project Enum.
+ * In VBA (MS-VBAL 5.2.3.1.2), every Enum has underlying storage type Long.
+ */
+export function isKnownEnumType(typeRaw: string | undefined, memberCtx?: MemberCompletionContext): boolean {
+	if (!typeRaw) {
+		return false;
+	}
+	const trimmed = typeRaw.trim();
+	if (!trimmed) {
+		return false;
+	}
+	const lower = normalizeType(trimmed);
+	if (!lower) {
+		return false;
+	}
+	const dot = lower.lastIndexOf('.');
+	const bare = dot >= 0 ? lower.slice(dot + 1) : lower;
+	if (getRuntimeEnumNames().has(bare)) {
+		return true;
+	}
+	if (memberCtx && (resolveHostEnum(trimmed, memberCtx.model) !== undefined
+		|| (dot >= 0 && resolveHostEnum(bare, memberCtx.model) !== undefined))) {
+		return true;
+	}
+	if (memberCtx?.projectClassMembers?.some((m) => m.kind === 'enum' && m.name.toLowerCase() === bare)) {
+		return true;
+	}
+	return false;
+}
 
 export function isNumericType(type: string): boolean {
 	return NUMERIC_TYPES.has(type);
