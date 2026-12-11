@@ -60,6 +60,7 @@ interface XlideGlobalSettingValues {
     'explorer.memberSort': XlideExplorerMemberSort;
     'outline.sort': XlideExplorerMemberSort;
     'outline.followCursor': boolean;
+    'outline.autoExpandCollapse': boolean;
     'vb6.codePage': string;
     'docs.enabled': boolean;
     'docs.metadataGlob': string;
@@ -379,6 +380,18 @@ const XLIDE_GLOBAL_SETTINGS: {
             control: { kind: 'boolean' },
         },
     },
+    'outline.autoExpandCollapse': {
+        defaultValue: () => true,
+        normalize: normalizeBoolean(true),
+        validate: expectBoolean,
+        manifest: { type: 'boolean' },
+        webviewCard: {
+            section: 'editor',
+            label: 'Auto Expand And Collapse Outline Members',
+            description: 'When XLIDE Outline follows the cursor, automatically expand the active Sub, Function, Property, Enum, or Type to show its parameters, locals, or members, and collapse the others. Turn off to leave outline nodes expanded or collapsed as you arrange them.',
+            control: { kind: 'boolean' },
+        },
+    },
     'vb6.codePage': {
         defaultValue: () => '',
         normalize: (value) => (typeof value === 'string' && /^\d*$/.test(value.trim()) ? value.trim() : ''),
@@ -620,6 +633,10 @@ function xlideOutlineSortFromConfig(config: vscode.WorkspaceConfiguration) {
 
 function xlideOutlineFollowCursorFromConfig(config: vscode.WorkspaceConfiguration) {
     return xlideGlobalSettingFromConfig(config, 'outline.followCursor');
+}
+
+function xlideOutlineAutoExpandCollapseFromConfig(config: vscode.WorkspaceConfiguration) {
+    return xlideGlobalSettingFromConfig(config, 'outline.autoExpandCollapse');
 }
 
 function xlideVb6CodePageFromConfig(config: vscode.WorkspaceConfiguration) {
@@ -950,6 +967,7 @@ export {
     xlideExplorerMemberSortFromConfig,
     xlideOutlineSortFromConfig,
     xlideOutlineFollowCursorFromConfig,
+    xlideOutlineAutoExpandCollapseFromConfig,
     xlideGlobalSettingCards,
     xlideGlobalSettingManifest,
     xlidePerformanceTraceFromConfig,

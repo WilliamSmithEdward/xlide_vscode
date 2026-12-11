@@ -285,6 +285,12 @@
           "default": true,
           "description": "Automatically highlight the enclosing member in the XLIDE Outline view as you move the cursor through a VBA module. Turn off to leave the outline selection where you clicked it."
         },
+        "xlide.outline.autoExpandCollapse": {
+          "type": "boolean",
+          "scope": "machine",
+          "default": true,
+          "description": "When XLIDE Outline follows the cursor, automatically expand the active Sub, Function, Property, Enum, or Type to show its parameters, locals, or members, and collapse the others. Turn off to leave outline nodes expanded or collapsed as you arrange them."
+        },
         "xlide.vb6.codePage": {
           "type": "string",
           "pattern": "^\\d*$",
@@ -670,6 +676,11 @@
         "category": "XLIDE"
       },
       {
+        "command": "xlide.outline.toggleAutoExpandCollapse",
+        "title": "Toggle Outline Auto-Expand on Cursor",
+        "category": "XLIDE"
+      },
+      {
         "command": "xlide.refactor.extractMethod",
         "title": "Extract Method",
         "category": "XLIDE"
@@ -850,6 +861,11 @@
           "command": "xlide.outline.toggleFollowCursor",
           "when": "view == xlide.outline",
           "group": "1_options@0"
+        },
+        {
+          "command": "xlide.outline.toggleAutoExpandCollapse",
+          "when": "view == xlide.outline",
+          "group": "1_options@1"
         }
       ],
       "view/item/context": [

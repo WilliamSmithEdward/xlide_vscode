@@ -44,6 +44,7 @@ import {
     xlideExplorerAutoExpandCollapseFromConfig,
     xlideExplorerMemberSortFromConfig,
     xlideExplorerViewFromConfig,
+    xlideOutlineAutoExpandCollapseFromConfig,
     xlideOutlineFollowCursorFromConfig,
     xlideOutlineSortFromConfig,
     xlideVb6CodePageFromConfig,
@@ -208,6 +209,12 @@ export function activate(context: vscode.ExtensionContext): void {
         outlineProvider.setFollowCursor(xlideOutlineFollowCursorFromConfig(vscode.workspace.getConfiguration('xlide')).value);
     };
     applyOutlineFollowCursor();
+    const applyOutlineAutoExpandCollapse = (): void => {
+        outlineProvider.setAutoExpandCollapse(
+            xlideOutlineAutoExpandCollapseFromConfig(vscode.workspace.getConfiguration('xlide')).value,
+        );
+    };
+    applyOutlineAutoExpandCollapse();
 
     // The code page VB6 files are read and written in (issue #205): the
     // setting when it names one, else the machine's own.
@@ -394,6 +401,19 @@ export function activate(context: vscode.ExtensionContext): void {
                 out.appendLine(`Outline follow cursor set to ${next} for this window only: ${errorMessage(err)}`);
             }
         }),
+        registerXlideCommand('xlide.outline.toggleAutoExpandCollapse', async () => {
+            const next = !outlineProvider.autoExpandCollapse;
+            outlineProvider.setAutoExpandCollapse(next);
+            try {
+                await setXlideGlobalSettingValue(
+                    vscode.workspace.getConfiguration('xlide'),
+                    'outline.autoExpandCollapse',
+                    next,
+                );
+            } catch (err) {
+                out.appendLine(`Outline auto-expand set to ${next} for this window only: ${errorMessage(err)}`);
+            }
+        }),
         vscode.workspace.onDidChangeConfiguration((e) => {
             if (e.affectsConfiguration('xlide.explorer.view')) {
                 applyExplorerView();
@@ -406,6 +426,9 @@ export function activate(context: vscode.ExtensionContext): void {
             }
             if (e.affectsConfiguration('xlide.outline.followCursor')) {
                 applyOutlineFollowCursor();
+            }
+            if (e.affectsConfiguration('xlide.outline.autoExpandCollapse')) {
+                applyOutlineAutoExpandCollapse();
             }
         }),
 

@@ -35,11 +35,15 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
     private _treeView: vscode.TreeView<VbaOutlineNode> | undefined;
     private _sort: OutlineSortOrder = 'code';
     private _followCursor = true;
+    private _autoExpandCollapse = true;
 
     private _activeDocumentUri: vscode.Uri | undefined;
     private _cachedKey: string | undefined;
     private _roots: VbaOutlineNode[] = [];
     private _lastRevealedNodeId: string | undefined;
+    private _activeExpandedNodeId: string | undefined;
+    private readonly _expandedTopIds = new Set<string>();
+    private readonly _nodeRenderVersions = new Map<string, number>();
     private _dirty = true;
 
     private readonly _disposables: vscode.Disposable[] = [];
@@ -64,6 +68,10 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
         return this._followCursor;
     }
 
+    get autoExpandCollapse(): boolean {
+        return this._autoExpandCollapse;
+    }
+
     setSortOrder(sort: OutlineSortOrder): void {
         if (this._sort === sort) {
             return;
@@ -79,9 +87,32 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
 
     setFollowCursor(enabled: boolean): void {
         this._followCursor = enabled;
-        if (enabled && this._treeView?.visible) {
+        if (!enabled) {
+            this._activeExpandedNodeId = undefined;
+            return;
+        }
+        if (this._treeView?.visible) {
             const editor = this._resolveTargetEditor();
             if (editor) {
+                this._lastRevealedNodeId = undefined;
+                this._revealActiveCursor(editor);
+            }
+        }
+    }
+
+    setAutoExpandCollapse(enabled: boolean): void {
+        if (this._autoExpandCollapse === enabled) {
+            return;
+        }
+        this._autoExpandCollapse = enabled;
+        if (!enabled) {
+            this._activeExpandedNodeId = undefined;
+            return;
+        }
+        if (this._followCursor && this._treeView?.visible) {
+            const editor = this._resolveTargetEditor();
+            if (editor) {
+                this._lastRevealedNodeId = undefined;
                 this._revealActiveCursor(editor);
             }
         }
@@ -94,6 +125,19 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
             treeView.onDidChangeVisibility((event) => {
                 if (event.visible && this._dirty) {
                     this._refreshForEditor(this._resolveTargetEditor(), true);
+                }
+            }),
+            treeView.onDidExpandElement((event) => {
+                if (!event.element.parent) {
+                    this._expandedTopIds.add(event.element.id);
+                }
+            }),
+            treeView.onDidCollapseElement((event) => {
+                if (!event.element.parent) {
+                    this._expandedTopIds.delete(event.element.id);
+                    if (this._activeExpandedNodeId === event.element.id) {
+                        this._activeExpandedNodeId = undefined;
+                    }
                 }
             }),
             vscode.window.onDidChangeActiveTextEditor((editor) => {
@@ -131,6 +175,7 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
                     this._cachedKey = undefined;
                     this._roots = [];
                     this._lastRevealedNodeId = undefined;
+                    this._resetExpansionState();
                     if (this._treeView?.visible) {
                         this._updateViewChrome(undefined);
                         this._onDidChangeTreeData.fire();
@@ -170,12 +215,25 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
     }
 
     getTreeItem(element: VbaOutlineNode): vscode.TreeItem {
-        const collapsibleState = element.children.length > 0
-            ? vscode.TreeItemCollapsibleState.Collapsed
-            : vscode.TreeItemCollapsibleState.None;
+        const isAutoExpanded = !element.parent
+            && element.children.length > 0
+            && this._followCursor
+            && this._autoExpandCollapse
+            && element.id === this._activeExpandedNodeId;
+
+        const collapsibleState = element.children.length === 0
+            ? vscode.TreeItemCollapsibleState.None
+            : isAutoExpanded
+                ? vscode.TreeItemCollapsibleState.Expanded
+                : vscode.TreeItemCollapsibleState.Collapsed;
 
         const item = new vscode.TreeItem(element.symbol.name, collapsibleState);
-        item.id = element.id;
+        if (!element.parent && element.children.length > 0) {
+            const version = this._nodeRenderVersions.get(element.id) ?? 0;
+            item.id = version === 0 ? element.id : `${element.id}::v${version}`;
+        } else {
+            item.id = element.id;
+        }
         item.description = element.symbol.detail;
         item.tooltip = outlineNodeTooltip(element);
 
@@ -233,6 +291,12 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
         this._disposables.length = 0;
     }
 
+    private _resetExpansionState(): void {
+        this._activeExpandedNodeId = undefined;
+        this._expandedTopIds.clear();
+        this._nodeRenderVersions.clear();
+    }
+
     private _resolveTargetEditor(): vscode.TextEditor | undefined {
         const active = vscode.window.activeTextEditor;
         if (active) {
@@ -259,15 +323,22 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
             this._cachedKey = undefined;
             this._roots = [];
             this._lastRevealedNodeId = undefined;
+            this._resetExpansionState();
             this._updateViewChrome(undefined);
             return changed;
         }
 
         const document = editor.document;
-        const cacheKey = `${document.uri.toString()}@${document.version}:${this._sort}`;
+        const previousUri = this._activeDocumentUri?.toString();
+        const nextUri = document.uri.toString();
+        const cacheKey = `${nextUri}@${document.version}:${this._sort}`;
         if (cacheKey === this._cachedKey) {
             this._updateViewChrome(document);
             return false;
+        }
+
+        if (previousUri !== nextUri) {
+            this._resetExpansionState();
         }
 
         const source = analysisSourceForDocument(document);
@@ -305,6 +376,10 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
         this._treeView.message = this._roots.length === 0 ? 'No symbols found in this module.' : undefined;
     }
 
+    private _bumpNodeVersion(nodeId: string): void {
+        this._nodeRenderVersions.set(nodeId, (this._nodeRenderVersions.get(nodeId) ?? 0) + 1);
+    }
+
     private _revealActiveCursor(editor: vscode.TextEditor): void {
         if (!this._treeView?.visible || this._roots.length === 0) {
             return;
@@ -315,7 +390,42 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
             return;
         }
         this._lastRevealedNodeId = match.id;
-        void Promise.resolve(this._treeView.reveal(match, { select: true, focus: false, expand: false })).catch(() => {
+
+        const shouldExpand = this._autoExpandCollapse && match.children.length > 0;
+        if (this._autoExpandCollapse) {
+            let needsTreeRefresh = false;
+            const toCollapse = new Set<string>();
+            if (this._activeExpandedNodeId && this._activeExpandedNodeId !== match.id) {
+                toCollapse.add(this._activeExpandedNodeId);
+            }
+            for (const expandedId of this._expandedTopIds) {
+                if (expandedId !== match.id) {
+                    toCollapse.add(expandedId);
+                }
+            }
+            for (const id of toCollapse) {
+                this._expandedTopIds.delete(id);
+                this._bumpNodeVersion(id);
+                needsTreeRefresh = true;
+            }
+
+            const nextExpandedId = shouldExpand ? match.id : undefined;
+            if (nextExpandedId && nextExpandedId !== this._activeExpandedNodeId && !this._expandedTopIds.has(nextExpandedId)) {
+                this._bumpNodeVersion(nextExpandedId);
+                needsTreeRefresh = true;
+            }
+            this._activeExpandedNodeId = nextExpandedId;
+            if (nextExpandedId) {
+                this._expandedTopIds.add(nextExpandedId);
+            }
+            if (needsTreeRefresh) {
+                this._onDidChangeTreeData.fire();
+            }
+        }
+
+        void Promise.resolve(
+            this._treeView.reveal(match, { select: true, focus: false, expand: shouldExpand }),
+        ).catch(() => {
             // Tree may have updated before reveal settled; safe to ignore.
         });
     }
