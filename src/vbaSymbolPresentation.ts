@@ -12,6 +12,7 @@ export interface VbaPresentedSymbol {
 	kind: VbaSymbolKind;
 	detail: string;
 	visibility?: 'Public' | 'Private' | 'Friend';
+	declareKind?: 'Sub' | 'Function';
 	moduleName: string;
 	containerName?: string;
 	nameSpan: Span;
@@ -154,6 +155,7 @@ function presentDocumentSymbol(symbol: VbaSymbol): VbaPresentedSymbol {
 		kind: symbol.kind,
 		detail: symbolDetail(symbol),
 		visibility: effectiveOutlineVisibility(symbol),
+		...(symbol.declareKind ? { declareKind: symbol.declareKind } : {}),
 		moduleName: symbol.moduleName,
 		containerName: symbol.containerName,
 		nameSpan: symbol.nameSpan,

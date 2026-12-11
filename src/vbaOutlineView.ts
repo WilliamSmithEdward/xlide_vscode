@@ -1,0 +1,351 @@
+// Dedicated XLIDE Outline TreeView provider.
+//
+// VS Code's built-in Outline view (DocumentSymbolProvider) only renders fixed
+// SymbolKind integers and does not accept custom SVG icons or visibility badges.
+// This provider backs the `xlide.outline` TreeView in the Explorer sidebar so
+// active VBA modules show the exact same official-Codicon base glyphs, italic
+// `fx` Functions, and green/amber/red padlock visibility overlays as the XLIDE
+// Explorer tree across Excel, Word, PowerPoint, Access, VB6, and standalone
+// VBA files.
+
+import * as vscode from 'vscode';
+import { isVbaDocument } from './xlideFileSystem';
+import {
+    analysisSourceForDocument,
+    moduleKindFromDocument,
+    moduleNameFromDocument,
+} from './vbaDocumentIdentity';
+import { documentOutlineSymbolsForSource } from './vbaSymbolPresentation';
+import {
+    buildOutlineTree,
+    findActiveOutlineNodeByLine,
+    outlineNodeTooltip,
+    outlineSymbolIcon,
+    type OutlineSortOrder,
+    type VbaOutlineNode,
+} from './vbaOutlineCore';
+import { debounce } from './util/debounce';
+
+const EDIT_REFRESH_DEBOUNCE_MS = 150;
+
+export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNode>, vscode.Disposable {
+    private readonly _onDidChangeTreeData = new vscode.EventEmitter<VbaOutlineNode | undefined | void>();
+    readonly onDidChangeTreeData = this._onDidChangeTreeData.event;
+
+    private _treeView: vscode.TreeView<VbaOutlineNode> | undefined;
+    private _sort: OutlineSortOrder = 'code';
+    private _followCursor = true;
+
+    private _activeDocumentUri: vscode.Uri | undefined;
+    private _cachedKey: string | undefined;
+    private _roots: VbaOutlineNode[] = [];
+    private _lastRevealedNodeId: string | undefined;
+    private _dirty = true;
+
+    private readonly _disposables: vscode.Disposable[] = [];
+    private readonly _scheduleEditRefresh: (() => void) & { cancel: () => void };
+
+    constructor(private readonly _assetRoot?: vscode.Uri) {
+        const debounced = debounce(() => {
+            if (!this._treeView?.visible) {
+                this._dirty = true;
+                return;
+            }
+            this._refreshForEditor(this._resolveTargetEditor(), false);
+        }, EDIT_REFRESH_DEBOUNCE_MS);
+        this._scheduleEditRefresh = debounced;
+    }
+
+    get sortOrder(): OutlineSortOrder {
+        return this._sort;
+    }
+
+    get followCursor(): boolean {
+        return this._followCursor;
+    }
+
+    setSortOrder(sort: OutlineSortOrder): void {
+        if (this._sort === sort) {
+            return;
+        }
+        this._sort = sort;
+        this._cachedKey = undefined;
+        if (!this._treeView?.visible) {
+            this._dirty = true;
+            return;
+        }
+        this._refreshForEditor(this._resolveTargetEditor(), false);
+    }
+
+    setFollowCursor(enabled: boolean): void {
+        this._followCursor = enabled;
+        if (enabled && this._treeView?.visible) {
+            const editor = this._resolveTargetEditor();
+            if (editor) {
+                this._revealActiveCursor(editor);
+            }
+        }
+    }
+
+    attachTreeView(treeView: vscode.TreeView<VbaOutlineNode>): void {
+        this._treeView = treeView;
+
+        this._disposables.push(
+            treeView.onDidChangeVisibility((event) => {
+                if (event.visible && this._dirty) {
+                    this._refreshForEditor(this._resolveTargetEditor(), true);
+                }
+            }),
+            vscode.window.onDidChangeActiveTextEditor((editor) => {
+                this._scheduleEditRefresh.cancel();
+                this._lastRevealedNodeId = undefined;
+                if (!this._treeView?.visible) {
+                    this._dirty = true;
+                    return;
+                }
+                const target = editor
+                    ? (isVbaDocument(editor.document) ? editor : undefined)
+                    : this._findStillVisibleTrackedEditor();
+                this._refreshForEditor(target, true);
+            }),
+            vscode.workspace.onDidChangeTextDocument((event) => {
+                if (!this._activeDocumentUri) {
+                    return;
+                }
+                if (event.document.uri.toString() !== this._activeDocumentUri.toString()) {
+                    return;
+                }
+                if (event.contentChanges.length === 0) {
+                    return;
+                }
+                if (!this._treeView?.visible) {
+                    this._dirty = true;
+                    return;
+                }
+                this._scheduleEditRefresh();
+            }),
+            vscode.workspace.onDidCloseTextDocument((document) => {
+                if (this._activeDocumentUri?.toString() === document.uri.toString()) {
+                    this._scheduleEditRefresh.cancel();
+                    this._activeDocumentUri = undefined;
+                    this._cachedKey = undefined;
+                    this._roots = [];
+                    this._lastRevealedNodeId = undefined;
+                    if (this._treeView?.visible) {
+                        this._updateViewChrome(undefined);
+                        this._onDidChangeTreeData.fire();
+                    } else {
+                        this._dirty = true;
+                    }
+                }
+            }),
+            vscode.window.onDidChangeTextEditorSelection((event) => {
+                if (!this._followCursor || !this._treeView?.visible) {
+                    return;
+                }
+                if (!this._activeDocumentUri) {
+                    return;
+                }
+                if (event.textEditor.document.uri.toString() !== this._activeDocumentUri.toString()) {
+                    return;
+                }
+                this._revealActiveCursor(event.textEditor);
+            }),
+        );
+
+        if (treeView.visible) {
+            this._refreshForEditor(this._resolveTargetEditor(), true);
+        } else {
+            this._dirty = true;
+        }
+    }
+
+    refresh(): void {
+        this._cachedKey = undefined;
+        if (!this._treeView?.visible) {
+            this._dirty = true;
+            return;
+        }
+        this._refreshForEditor(this._resolveTargetEditor(), true);
+    }
+
+    getTreeItem(element: VbaOutlineNode): vscode.TreeItem {
+        const collapsibleState = element.children.length > 0
+            ? vscode.TreeItemCollapsibleState.Collapsed
+            : vscode.TreeItemCollapsibleState.None;
+
+        const item = new vscode.TreeItem(element.symbol.name, collapsibleState);
+        item.id = element.id;
+        item.description = element.symbol.detail;
+        item.tooltip = outlineNodeTooltip(element);
+
+        const iconSpec = outlineSymbolIcon(element.symbol);
+        if (iconSpec.type === 'asset' && this._assetRoot) {
+            item.iconPath = {
+                light: vscode.Uri.joinPath(this._assetRoot, 'assets', 'icons', 'light', iconSpec.fileName),
+                dark: vscode.Uri.joinPath(this._assetRoot, 'assets', 'icons', 'dark', iconSpec.fileName),
+            };
+        } else if (iconSpec.type === 'theme') {
+            item.iconPath = iconSpec.colorId
+                ? new vscode.ThemeIcon(iconSpec.icon, new vscode.ThemeColor(iconSpec.colorId))
+                : new vscode.ThemeIcon(iconSpec.icon);
+        } else {
+            item.iconPath = new vscode.ThemeIcon('symbol-method');
+        }
+
+        if (this._activeDocumentUri) {
+            item.command = {
+                command: 'xlide.outline.revealSymbol',
+                title: 'Go to Symbol',
+                arguments: [
+                    this._activeDocumentUri,
+                    element.nameLine,
+                    element.nameCharacter,
+                    element.nameEndLine,
+                    element.nameEndCharacter,
+                ],
+            };
+        }
+
+        return item;
+    }
+
+    getChildren(element?: VbaOutlineNode): VbaOutlineNode[] {
+        if (!element) {
+            if (this._dirty) {
+                this._rebuildForEditor(this._resolveTargetEditor());
+            }
+            return this._roots;
+        }
+        return element.children;
+    }
+
+    getParent(element: VbaOutlineNode): VbaOutlineNode | undefined {
+        return element.parent;
+    }
+
+    dispose(): void {
+        this._scheduleEditRefresh.cancel();
+        this._onDidChangeTreeData.dispose();
+        for (const disposable of this._disposables) {
+            disposable.dispose();
+        }
+        this._disposables.length = 0;
+    }
+
+    private _resolveTargetEditor(): vscode.TextEditor | undefined {
+        const active = vscode.window.activeTextEditor;
+        if (active) {
+            return isVbaDocument(active.document) ? active : undefined;
+        }
+        return this._findStillVisibleTrackedEditor();
+    }
+
+    private _findStillVisibleTrackedEditor(): vscode.TextEditor | undefined {
+        if (!this._activeDocumentUri) {
+            return vscode.window.visibleTextEditors.find((ed) => isVbaDocument(ed.document));
+        }
+        const key = this._activeDocumentUri.toString();
+        return vscode.window.visibleTextEditors.find(
+            (ed) => ed.document.uri.toString() === key && isVbaDocument(ed.document),
+        );
+    }
+
+    private _rebuildForEditor(editor: vscode.TextEditor | undefined): boolean {
+        this._dirty = false;
+        if (!editor || !isVbaDocument(editor.document)) {
+            const changed = this._activeDocumentUri !== undefined || this._roots.length > 0;
+            this._activeDocumentUri = undefined;
+            this._cachedKey = undefined;
+            this._roots = [];
+            this._lastRevealedNodeId = undefined;
+            this._updateViewChrome(undefined);
+            return changed;
+        }
+
+        const document = editor.document;
+        const cacheKey = `${document.uri.toString()}@${document.version}:${this._sort}`;
+        if (cacheKey === this._cachedKey) {
+            this._updateViewChrome(document);
+            return false;
+        }
+
+        const source = analysisSourceForDocument(document);
+        const moduleName = moduleNameFromDocument(document);
+        const moduleKind = moduleKindFromDocument(document);
+        const symbols = documentOutlineSymbolsForSource(moduleName, moduleKind, source);
+
+        this._activeDocumentUri = document.uri;
+        this._cachedKey = cacheKey;
+        this._roots = buildOutlineTree(symbols, source, this._sort);
+        this._updateViewChrome(document);
+        return true;
+    }
+
+    private _refreshForEditor(editor: vscode.TextEditor | undefined, revealCursor: boolean): void {
+        const changed = this._rebuildForEditor(editor);
+        if (changed) {
+            this._onDidChangeTreeData.fire();
+        }
+        if (revealCursor && editor && this._followCursor && this._treeView?.visible) {
+            this._revealActiveCursor(editor);
+        }
+    }
+
+    private _updateViewChrome(document: vscode.TextDocument | undefined): void {
+        if (!this._treeView) {
+            return;
+        }
+        if (!document) {
+            this._treeView.description = undefined;
+            this._treeView.message = 'Open a VBA module to see its outline.';
+            return;
+        }
+        this._treeView.description = moduleNameFromDocument(document);
+        this._treeView.message = this._roots.length === 0 ? 'No symbols found in this module.' : undefined;
+    }
+
+    private _revealActiveCursor(editor: vscode.TextEditor): void {
+        if (!this._treeView?.visible || this._roots.length === 0) {
+            return;
+        }
+        const activeLine = editor.selection.active.line;
+        const match = findActiveOutlineNodeByLine(this._roots, activeLine);
+        if (!match || match.id === this._lastRevealedNodeId) {
+            return;
+        }
+        this._lastRevealedNodeId = match.id;
+        void Promise.resolve(this._treeView.reveal(match, { select: true, focus: false, expand: false })).catch(() => {
+            // Tree may have updated before reveal settled; safe to ignore.
+        });
+    }
+}
+
+export async function revealOutlineSymbolInEditor(
+    uri: vscode.Uri,
+    startLine: number,
+    startChar: number,
+    endLine: number,
+    endChar: number,
+): Promise<void> {
+    const start = new vscode.Position(startLine, startChar);
+    const end = new vscode.Position(endLine, endChar);
+    const range = new vscode.Range(start, end);
+
+    const visible = vscode.window.visibleTextEditors.find(
+        (ed) => ed.document.uri.toString() === uri.toString(),
+    );
+    const editor = visible
+        ? await vscode.window.showTextDocument(visible.document, {
+            viewColumn: visible.viewColumn,
+            selection: range,
+            preserveFocus: false,
+        })
+        : await vscode.window.showTextDocument(uri, {
+            selection: range,
+            preserveFocus: false,
+        });
+
+    editor.selection = new vscode.Selection(start, start);
+    editor.revealRange(range, vscode.TextEditorRevealType.InCenterIfOutsideViewport);
+}
