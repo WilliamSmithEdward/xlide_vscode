@@ -207,6 +207,8 @@ describe('vbaOutlineCore', () => {
         expect(compute.nameLine).toBe(18); // 0-based line 18 => 1-based line 19
         expect(compute.children.every((child) => child.parent === compute)).toBe(true);
         expect(outlineNodeTooltip(compute)).toBe('Friend Function As Long Compute (line 19)');
+        expect(compute.children[0].symbol.detail).toBe('ByVal As Long');
+        expect(outlineNodeTooltip(compute.children[0])).toBe('Parameter n: ByVal As Long (line 19)');
 
         // Cursor inside Compute body resolves to Compute; cursor on Option Explicit resolves to undefined.
         expect(findActiveOutlineNodeByLine(roots, 0)).toBeUndefined();

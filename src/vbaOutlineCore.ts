@@ -303,5 +303,8 @@ export function findActiveOutlineNodeByLine(
 
 /** Tooltip text for an XLIDE Outline row. */
 export function outlineNodeTooltip(node: VbaOutlineNode): string {
+    if (node.symbol.kind === 'parameter') {
+        return `Parameter ${node.symbol.name}: ${node.symbol.detail} (line ${node.nameLine + 1})`;
+    }
     return `${node.symbol.detail} ${node.symbol.name} (line ${node.nameLine + 1})`;
 }

@@ -35,7 +35,7 @@ describe('VBA symbol presentation', () => {
 			.toEqual(['X:typeField:Field As Long', 'Y:typeField:Field As Long']);
 		expect(symbols.find((symbol) => symbol.name === 'DoWork')?.children
 			.map((child) => `${child.name}:${child.kind}:${child.detail}`))
-			.toEqual(['count:parameter:Parameter As Long', 'total:localVariable:Local As Long']);
+			.toEqual(['count:parameter:ByVal As Long', 'total:localVariable:Local As Long']);
 	});
 
 	it('uses the project workspace symbol filter without module roots', () => {
@@ -105,6 +105,25 @@ describe('VBA symbol presentation', () => {
 			'DefaultPublic:Public:Public Sub',
 			'InternalCalc:Friend:Friend Function As Long',
 			'SecretValue:Private:Private Property Get As String',
+		]);
+	});
+
+	it('includes ByVal, ByRef, Optional, default values, ParamArray, and array suffixes on parameters', () => {
+		const source = [
+			'Public Sub Sample(ByVal actual As Object, Optional ByVal message As String = "", ByRef total As Long, implicitRef As Document, names() As String, ParamArray rest() As Variant)',
+			'    Dim buffer() As Byte',
+			'End Sub',
+		].join('\n');
+
+		const symbols = documentOutlineSymbolsForSource('Module1', 'standard', source);
+		expect(symbols[0].children.map((child) => `${child.name}:${child.detail}`)).toEqual([
+			'actual:ByVal As Object',
+			'message:Optional ByVal As String = ""',
+			'total:ByRef As Long',
+			'implicitRef:ByRef As Document',
+			'names:ByRef As String()',
+			'rest:ParamArray As Variant()',
+			'buffer:Local As Byte()',
 		]);
 	});
 });
