@@ -301,7 +301,7 @@ export class ExplorerFollow implements vscode.Disposable {
         // declarations section, the module itself, opened.
         const target = procedureNode ?? moduleNode;
         const lookahead = procedureNode
-            ? explorer.getProcedureLookahead?.(position.projectPath, position.moduleName, procedureNode, 3)
+            ? explorer.getProcedureLookahead?.(position.projectPath, position.moduleName, procedureNode, 8)
             : undefined;
         this._target = explorer.rowIdentity(target);
         await this._reveal(target, target === moduleNode, lookahead, stale);

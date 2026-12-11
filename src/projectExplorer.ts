@@ -582,7 +582,7 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
         filePath: string,
         moduleName: string,
         node: XlideNode,
-        offset = 3,
+        offset = 8,
     ): XlideNode | undefined {
         const nodes = this._subNodes.get(moduleNodeKey(filePath, moduleName))?.nodes;
         if (!nodes || nodes.length === 0) {

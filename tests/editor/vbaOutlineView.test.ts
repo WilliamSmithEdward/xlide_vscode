@@ -131,7 +131,7 @@ describe('VbaOutlineProvider responsiveness, auto-expand, auto-scroll, and icons
         // Hidden view must do zero parsing work.
         expect(parseSpy).toHaveBeenCalledTimes(0);
 
-        // Opening the view parses once, expands RunDemo, scrolls its tail child `y` into view, and keeps RunDemo selected.
+        // Opening the view parses once, expands RunDemo, scrolls past its children into following siblings, and keeps RunDemo selected.
         tree.setVisible(true);
         await flushMicrotasks();
         expect(parseSpy).toHaveBeenCalledTimes(1);
@@ -139,7 +139,7 @@ describe('VbaOutlineProvider responsiveness, auto-expand, auto-scroll, and icons
         expect(tree.raw.message).toBeUndefined();
         expect(tree.revealed.map((r) => [r.element.symbol.name, r.options])).toEqual([
             ['RunDemo', { select: true, focus: false, expand: true }],
-            ['y', { select: false, focus: false, expand: false }],
+            ['TailRoutine', { select: false, focus: false, expand: false }],
             ['RunDemo', { select: true, focus: false, expand: false }],
         ]);
 
@@ -162,7 +162,7 @@ describe('VbaOutlineProvider responsiveness, auto-expand, auto-scroll, and icons
         expect(parseSpy).toHaveBeenCalledTimes(1);
         expect(tree.revealed).toHaveLength(3);
 
-        // Moving cursor into Compute collapses RunDemo (bumping its render id), expands Compute, and scrolls Compute's child into view with zero re-parsing.
+        // Moving cursor into Compute collapses RunDemo (bumping its render id), expands Compute, and scrolls past Compute's children into TailRoutine with zero re-parsing.
         (editor as unknown as { selection: { active: vscode.Position } }).selection = {
             active: new vscode.Position(8, 0),
         };
@@ -174,7 +174,7 @@ describe('VbaOutlineProvider responsiveness, auto-expand, auto-scroll, and icons
         expect(parseSpy).toHaveBeenCalledTimes(1);
         expect(tree.revealed.slice(3).map((r) => [r.element.symbol.name, r.options])).toEqual([
             ['Compute', { select: true, focus: false, expand: true }],
-            ['n', { select: false, focus: false, expand: false }],
+            ['TailRoutine', { select: false, focus: false, expand: false }],
             ['Compute', { select: true, focus: false, expand: false }],
         ]);
 

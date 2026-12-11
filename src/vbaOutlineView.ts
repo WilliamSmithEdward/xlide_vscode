@@ -27,10 +27,12 @@ import {
 import { debounce } from './util/debounce';
 
 const EDIT_REFRESH_DEBOUNCE_MS = 150;
-/** Max child rows scrolled into view below an auto-expanded outline member. */
-const EXPANDED_CHILD_SCROLL_CAP = 8;
-/** Sibling rows revealed below a non-expanded active item for bottom-edge breathing room. */
-const SIBLING_SCROLL_LOOKAHEAD = 3;
+/** Max child rows scrolled into view when an expanded member has many children or sits at the end. */
+const EXPANDED_CHILD_SCROLL_CAP = 14;
+/** Expanded members with at most this many children also scroll sibling lookahead below them. */
+const COMPACT_EXPANDED_CHILDREN_LIMIT = 10;
+/** Sibling rows revealed below the active item so it sits comfortably in the upper/middle viewport. */
+const SIBLING_SCROLL_LOOKAHEAD = 10;
 
 export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNode>, vscode.Disposable {
     private readonly _onDidChangeTreeData = new vscode.EventEmitter<VbaOutlineNode | undefined | void>();
@@ -444,16 +446,19 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
         matchIndex: number,
         shouldExpand: boolean,
     ): VbaOutlineNode | undefined {
+        const hasFollowingSibling = matchIndex >= 0 && matchIndex + 1 < this._roots.length;
+        const followingSibling = hasFollowingSibling
+            ? this._roots[Math.min(this._roots.length - 1, matchIndex + SIBLING_SCROLL_LOOKAHEAD)]
+            : undefined;
+
         if (shouldExpand && match.children.length > 0) {
+            if (followingSibling && followingSibling !== match && match.children.length <= COMPACT_EXPANDED_CHILDREN_LIMIT) {
+                return followingSibling;
+            }
             const tailIndex = Math.min(match.children.length - 1, EXPANDED_CHILD_SCROLL_CAP - 1);
             return match.children[tailIndex];
         }
-        if (matchIndex >= 0 && matchIndex + 1 < this._roots.length) {
-            const lookaheadIndex = Math.min(this._roots.length - 1, matchIndex + SIBLING_SCROLL_LOOKAHEAD);
-            const candidate = this._roots[lookaheadIndex];
-            return candidate !== match ? candidate : undefined;
-        }
-        return undefined;
+        return followingSibling && followingSibling !== match ? followingSibling : undefined;
     }
 
     private async _performReveal(
