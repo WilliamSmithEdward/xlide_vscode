@@ -267,6 +267,30 @@
           "default": "code",
           "description": "The order the XLIDE explorer lists a module's members in. Code keeps the order they are written in. Name sorts them by name. Kind lists Constants, Enums, Types, Subs, Functions, then Properties, each by name. Visibility groups Public, Friend, then Private, each by name. A property's Get, Let and Set stay together in every order. The Sort Members button above the explorer switches it too."
         },
+        "xlide.outline.sort": {
+          "type": "string",
+          "enum": [
+            "code",
+            "name",
+            "kind",
+            "visibility"
+          ],
+          "scope": "machine",
+          "default": "code",
+          "description": "The order the XLIDE Outline view lists a module's symbols in. Code keeps the order they are written in. Name sorts them by name. Kind groups Constants, Module Variables, Enums, Types, Events, Declares, Subs, Functions, then Properties, each by name. Visibility groups Public, Friend, then Private, each by name. A property's Get, Let and Set stay together under Name, Kind, and Visibility. The Sort Outline button above the view switches it too."
+        },
+        "xlide.outline.followCursor": {
+          "type": "boolean",
+          "scope": "machine",
+          "default": true,
+          "description": "Automatically highlight the enclosing member in the XLIDE Outline view as you move the cursor through a VBA module. Turn off to leave the outline selection where you clicked it."
+        },
+        "xlide.outline.autoExpandCollapse": {
+          "type": "boolean",
+          "scope": "machine",
+          "default": true,
+          "description": "When XLIDE Outline follows the cursor, automatically expand the active Sub, Function, Property, Enum, or Type to show its parameters, locals, or members, and collapse the others. Turn off to leave outline nodes expanded or collapsed as you arrange them."
+        },
         "xlide.vb6.codePage": {
           "type": "string",
           "pattern": "^\\d*$",
@@ -641,6 +665,27 @@
         "icon": "$(list-ordered)"
       },
       {
+        "command": "xlide.outline.sort",
+        "title": "Sort Outline...",
+        "category": "XLIDE",
+        "icon": "$(list-ordered)"
+      },
+      {
+        "command": "xlide.outline.toggleFollowCursor",
+        "title": "Toggle Outline Follow Cursor",
+        "category": "XLIDE"
+      },
+      {
+        "command": "xlide.outline.toggleAutoExpandCollapse",
+        "title": "Toggle Outline Auto-Expand on Cursor",
+        "category": "XLIDE"
+      },
+      {
+        "command": "xlide.outline.revealSymbol",
+        "title": "Go to Outline Symbol",
+        "category": "XLIDE"
+      },
+      {
         "command": "xlide.refactor.extractMethod",
         "title": "Extract Method",
         "category": "XLIDE"
@@ -755,6 +800,12 @@
           "name": "XLIDE",
           "contextualTitle": "VBA Explorer",
           "icon": "$(file-code)"
+        },
+        {
+          "id": "xlide.outline",
+          "name": "XLIDE Outline",
+          "contextualTitle": "VBA Outline",
+          "icon": "$(symbol-class)"
         }
       ]
     },
@@ -805,6 +856,21 @@
           "command": "xlide.revertAllAgentChanges",
           "when": "view == xlide.explorer && xlide.agentReviewsPending",
           "group": "navigation@4"
+        },
+        {
+          "command": "xlide.outline.sort",
+          "when": "view == xlide.outline",
+          "group": "navigation@0"
+        },
+        {
+          "command": "xlide.outline.toggleFollowCursor",
+          "when": "view == xlide.outline",
+          "group": "1_options@0"
+        },
+        {
+          "command": "xlide.outline.toggleAutoExpandCollapse",
+          "when": "view == xlide.outline",
+          "group": "1_options@1"
         }
       ],
       "view/item/context": [
@@ -1130,6 +1196,10 @@
         },
         {
           "command": "xlide.openModule",
+          "when": "false"
+        },
+        {
+          "command": "xlide.outline.revealSymbol",
           "when": "false"
         },
         {

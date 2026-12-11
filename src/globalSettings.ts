@@ -58,6 +58,9 @@ interface XlideGlobalSettingValues {
     'explorer.autoExpandCollapse': boolean;
     'explorer.view': XlideExplorerView;
     'explorer.memberSort': XlideExplorerMemberSort;
+    'outline.sort': XlideExplorerMemberSort;
+    'outline.followCursor': boolean;
+    'outline.autoExpandCollapse': boolean;
     'vb6.codePage': string;
     'docs.enabled': boolean;
     'docs.metadataGlob': string;
@@ -353,6 +356,42 @@ const XLIDE_GLOBAL_SETTINGS: {
             control: { kind: 'enum', values: EXPLORER_MEMBER_SORT_VALUES },
         },
     },
+    'outline.sort': {
+        defaultValue: () => 'code' as XlideExplorerMemberSort,
+        normalize: (value) => (value === 'name' || value === 'kind' || value === 'visibility' ? value : 'code'),
+        validate: (values, problems, key) => expectEnum(values, problems, key, EXPLORER_MEMBER_SORT_VALUES),
+        manifest: { type: 'string', enum: EXPLORER_MEMBER_SORT_VALUES },
+        webviewCard: {
+            section: 'editor',
+            label: 'Outline Symbol Order',
+            description: "The order the XLIDE Outline view lists a module's symbols in. Code keeps the order they are written in. Name sorts them by name. Kind groups Constants, Module Variables, Enums, Types, Events, Declares, Subs, Functions, then Properties, each by name. Visibility groups Public, Friend, then Private, each by name. A property's Get, Let and Set stay together under Name, Kind, and Visibility. The Sort Outline button above the view switches it too.",
+            control: { kind: 'enum', values: EXPLORER_MEMBER_SORT_VALUES },
+        },
+    },
+    'outline.followCursor': {
+        defaultValue: () => true,
+        normalize: normalizeBoolean(true),
+        validate: expectBoolean,
+        manifest: { type: 'boolean' },
+        webviewCard: {
+            section: 'editor',
+            label: 'Outline Follow Cursor',
+            description: 'Automatically highlight the enclosing member in the XLIDE Outline view as you move the cursor through a VBA module. Turn off to leave the outline selection where you clicked it.',
+            control: { kind: 'boolean' },
+        },
+    },
+    'outline.autoExpandCollapse': {
+        defaultValue: () => true,
+        normalize: normalizeBoolean(true),
+        validate: expectBoolean,
+        manifest: { type: 'boolean' },
+        webviewCard: {
+            section: 'editor',
+            label: 'Auto Expand And Collapse Outline Members',
+            description: 'When XLIDE Outline follows the cursor, automatically expand the active Sub, Function, Property, Enum, or Type to show its parameters, locals, or members, and collapse the others. Turn off to leave outline nodes expanded or collapsed as you arrange them.',
+            control: { kind: 'boolean' },
+        },
+    },
     'vb6.codePage': {
         defaultValue: () => '',
         normalize: (value) => (typeof value === 'string' && /^\d*$/.test(value.trim()) ? value.trim() : ''),
@@ -586,6 +625,18 @@ function xlideExplorerViewFromConfig(config: vscode.WorkspaceConfiguration) {
 
 function xlideExplorerMemberSortFromConfig(config: vscode.WorkspaceConfiguration) {
     return xlideGlobalSettingFromConfig(config, 'explorer.memberSort');
+}
+
+function xlideOutlineSortFromConfig(config: vscode.WorkspaceConfiguration) {
+    return xlideGlobalSettingFromConfig(config, 'outline.sort');
+}
+
+function xlideOutlineFollowCursorFromConfig(config: vscode.WorkspaceConfiguration) {
+    return xlideGlobalSettingFromConfig(config, 'outline.followCursor');
+}
+
+function xlideOutlineAutoExpandCollapseFromConfig(config: vscode.WorkspaceConfiguration) {
+    return xlideGlobalSettingFromConfig(config, 'outline.autoExpandCollapse');
 }
 
 function xlideVb6CodePageFromConfig(config: vscode.WorkspaceConfiguration) {
@@ -914,6 +965,9 @@ export {
     xlideExplorerAutoExpandCollapseFromConfig,
     xlideExplorerViewFromConfig,
     xlideExplorerMemberSortFromConfig,
+    xlideOutlineSortFromConfig,
+    xlideOutlineFollowCursorFromConfig,
+    xlideOutlineAutoExpandCollapseFromConfig,
     xlideGlobalSettingCards,
     xlideGlobalSettingManifest,
     xlidePerformanceTraceFromConfig,

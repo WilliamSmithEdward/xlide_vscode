@@ -43,6 +43,8 @@ export interface FollowedExplorer {
     readonly onDidReplaceRows: vscode.Event<{ filePath: string; moduleName: string } | undefined>;
     resolveModuleNode(filePath: string, moduleName: string): Promise<XlideNode | undefined>;
     resolveProcedureNode(filePath: string, moduleName: string, label: string): Promise<XlideNode | undefined>;
+    /** Optional sibling row below a procedure so reveal() gives bottom-edge scroll breathing room. */
+    getProcedureLookahead?(filePath: string, moduleName: string, node: XlideNode, offset?: number): XlideNode | undefined;
     setActiveModule(filePath: string, moduleName: string): void;
     clearActiveModule(filePath: string, moduleName: string): void;
     foldModuleUnlessActive(filePath: string, moduleName: string): void;
@@ -298,8 +300,11 @@ export class ExplorerFollow implements vscode.Disposable {
         // The procedure's row, which opens every row above it; or, in the
         // declarations section, the module itself, opened.
         const target = procedureNode ?? moduleNode;
+        const lookahead = procedureNode
+            ? explorer.getProcedureLookahead?.(position.projectPath, position.moduleName, procedureNode, 8)
+            : undefined;
         this._target = explorer.rowIdentity(target);
-        await this._reveal(target, target === moduleNode);
+        await this._reveal(target, target === moduleNode, lookahead, stale);
         const selection = treeView.selection;
         if (!stale() && this._state === 'pending'
             && selection.length === 1 && explorer.rowIdentity(selection[0]) === this._target) {
@@ -307,12 +312,26 @@ export class ExplorerFollow implements vscode.Disposable {
         }
     }
 
-    private async _reveal(node: XlideNode, expand: boolean): Promise<void> {
+    private async _reveal(
+        node: XlideNode,
+        expand: boolean,
+        lookahead?: XlideNode,
+        stale?: () => boolean,
+    ): Promise<void> {
         // The row itself and every row above it: the rows the reveal selects
         // and expands. A procedure row cannot expand, so counting it among
         // them only marks its selection as ours.
         const rows = this._claim(node, Number.POSITIVE_INFINITY);
+        const lookaheadRows = lookahead ? this._claim(lookahead, Number.POSITIVE_INFINITY) : [];
         try {
+            if (lookahead && lookahead !== node) {
+                // Scroll a few rows past a procedure at the bottom edge of the
+                // tree viewport so it does not stay pinned flush against the bottom.
+                await this._deps.treeView.reveal(lookahead, { select: false, focus: false, expand: false });
+                if (stale?.()) {
+                    return;
+                }
+            }
             await this._deps.treeView.reveal(node, { select: true, focus: false, expand });
         } catch {
             // Whether it landed is read from the selection; VS Code drops
@@ -320,6 +339,9 @@ export class ExplorerFollow implements vscode.Disposable {
         } finally {
             const until = Date.now() + REVEAL_EVENT_GRACE_MS;
             for (const row of rows) {
+                this._ours.set(row, until);
+            }
+            for (const row of lookaheadRows) {
                 this._ours.set(row, until);
             }
         }

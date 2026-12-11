@@ -12,6 +12,7 @@ export interface VbaPresentedSymbol {
 	kind: VbaSymbolKind;
 	detail: string;
 	visibility?: 'Public' | 'Private' | 'Friend';
+	declareKind?: 'Sub' | 'Function';
 	moduleName: string;
 	containerName?: string;
 	nameSpan: Span;
@@ -71,30 +72,77 @@ function normalizeOutlineVisibility(
 	return fallback;
 }
 
+function formatTypeClause(asType: string | undefined, isArray: boolean | undefined): string | undefined {
+	if (asType) {
+		return isArray ? `As ${asType}()` : `As ${asType}`;
+	}
+	return isArray ? '()' : undefined;
+}
+
+function formatParameterDetail(
+	symbol: Pick<VbaSymbol, 'optional' | 'paramArray' | 'byVal' | 'byRef' | 'isArray' | 'asType' | 'defaultRaw'>,
+): string {
+	const parts: string[] = [];
+	if (symbol.optional) {
+		parts.push('Optional');
+	}
+	if (symbol.paramArray) {
+		parts.push('ParamArray');
+	} else if (symbol.byVal) {
+		parts.push('ByVal');
+	} else {
+		// Explicit ByRef or VBA's implicit ByRef default.
+		parts.push('ByRef');
+	}
+	const typeClause = formatTypeClause(symbol.asType, symbol.isArray);
+	if (typeClause) {
+		parts.push(typeClause);
+	}
+	const defaultText = symbol.defaultRaw?.trim();
+	if (defaultText) {
+		parts.push(`= ${defaultText}`);
+	}
+	return parts.join(' ');
+}
+
 export function symbolDetail(
-	symbol: Pick<VbaSymbol, 'kind' | 'asType' | 'declareKind' | 'visibility' | 'containerName'>,
+	symbol: Pick<
+		VbaSymbol,
+		| 'kind'
+		| 'asType'
+		| 'declareKind'
+		| 'visibility'
+		| 'containerName'
+		| 'optional'
+		| 'paramArray'
+		| 'byVal'
+		| 'byRef'
+		| 'isArray'
+		| 'defaultRaw'
+	>,
 ): string {
 	const vis = effectiveOutlineVisibility(symbol);
 	const prefix = vis ? `${vis} ` : '';
+	const typeClause = formatTypeClause(symbol.asType, symbol.isArray);
 	switch (symbol.kind) {
 		case 'module':
 			return 'Module';
 		case 'sub':
 			return `${prefix}Sub`;
 		case 'function':
-			return symbol.asType ? `${prefix}Function As ${symbol.asType}` : `${prefix}Function`;
+			return typeClause ? `${prefix}Function ${typeClause}` : `${prefix}Function`;
 		case 'propertyGet':
-			return symbol.asType ? `${prefix}Property Get As ${symbol.asType}` : `${prefix}Property Get`;
+			return typeClause ? `${prefix}Property Get ${typeClause}` : `${prefix}Property Get`;
 		case 'propertyLet':
 			return `${prefix}Property Let`;
 		case 'propertySet':
 			return `${prefix}Property Set`;
 		case 'parameter':
-			return symbol.asType ? `Parameter As ${symbol.asType}` : 'Parameter';
+			return formatParameterDetail(symbol);
 		case 'localVariable':
-			return symbol.asType ? `Local As ${symbol.asType}` : 'Local';
+			return typeClause ? `Local ${typeClause}` : 'Local';
 		case 'moduleVariable':
-			return symbol.asType ? `${prefix}Variable As ${symbol.asType}` : `${prefix}Variable`;
+			return typeClause ? `${prefix}Variable ${typeClause}` : `${prefix}Variable`;
 		case 'constant':
 			return symbol.asType ? `${prefix}Const As ${symbol.asType}` : `${prefix}Const`;
 		case 'enum':
@@ -104,14 +152,14 @@ export function symbolDetail(
 		case 'type':
 			return `${prefix}Type`;
 		case 'typeField':
-			return symbol.asType ? `Field As ${symbol.asType}` : 'Field';
+			return typeClause ? `Field ${typeClause}` : 'Field';
 		case 'event':
 			return `${prefix}Event`;
 		case 'declare':
 			return symbol.declareKind === 'Sub'
 				? `${prefix}Declare Sub`
-				: symbol.asType
-					? `${prefix}Declare Function As ${symbol.asType}`
+				: typeClause
+					? `${prefix}Declare Function ${typeClause}`
 					: `${prefix}Declare Function`;
 	}
 }
@@ -154,6 +202,7 @@ function presentDocumentSymbol(symbol: VbaSymbol): VbaPresentedSymbol {
 		kind: symbol.kind,
 		detail: symbolDetail(symbol),
 		visibility: effectiveOutlineVisibility(symbol),
+		...(symbol.declareKind ? { declareKind: symbol.declareKind } : {}),
 		moduleName: symbol.moduleName,
 		containerName: symbol.containerName,
 		nameSpan: symbol.nameSpan,

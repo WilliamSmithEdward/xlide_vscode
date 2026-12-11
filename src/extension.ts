@@ -9,6 +9,7 @@ import * as path from 'path';
 import { errorMessage } from './util/errors';
 import { debounce } from './util/debounce';
 import { ProjectExplorer } from './projectExplorer';
+import { VbaOutlineProvider, revealOutlineSymbolInEditor } from './vbaOutlineView';
 import {
     isVbaDocument,
     XlideFileSystemProvider,
@@ -43,6 +44,9 @@ import {
     xlideExplorerAutoExpandCollapseFromConfig,
     xlideExplorerMemberSortFromConfig,
     xlideExplorerViewFromConfig,
+    xlideOutlineAutoExpandCollapseFromConfig,
+    xlideOutlineFollowCursorFromConfig,
+    xlideOutlineSortFromConfig,
     xlideVb6CodePageFromConfig,
     xlidePerformanceTraceFromConfig,
     type XlideExplorerMemberSort,
@@ -138,6 +142,17 @@ export function activate(context: vscode.ExtensionContext): void {
         showCollapseAll: true,
     });
     explorer.attachTreeView(treeView);
+
+    // Dedicated XLIDE Outline view: renders the active VBA module's members
+    // with the exact same official-Codicon base glyphs, italic `fx` Functions,
+    // and color-coded padlock visibility overlays as the XLIDE tree (VS Code's
+    // built-in Outline DocumentSymbol API does not support custom SVGs).
+    const outlineProvider = new VbaOutlineProvider(context.extensionUri);
+    const outlineView = vscode.window.createTreeView('xlide.outline', {
+        treeDataProvider: outlineProvider,
+        showCollapseAll: true,
+    });
+    outlineProvider.attachTreeView(outlineView);
     // What the tree shows, for the integration suite: nothing in the API says
     // which rows are expanded. Never registered in an installed extension.
     if (context.extensionMode !== vscode.ExtensionMode.Production) {
@@ -186,6 +201,20 @@ export function activate(context: vscode.ExtensionContext): void {
         explorer.setMemberSort(xlideExplorerMemberSortFromConfig(vscode.workspace.getConfiguration('xlide')).value);
     };
     applyExplorerMemberSort();
+    const applyOutlineSort = (): void => {
+        outlineProvider.setSortOrder(xlideOutlineSortFromConfig(vscode.workspace.getConfiguration('xlide')).value);
+    };
+    applyOutlineSort();
+    const applyOutlineFollowCursor = (): void => {
+        outlineProvider.setFollowCursor(xlideOutlineFollowCursorFromConfig(vscode.workspace.getConfiguration('xlide')).value);
+    };
+    applyOutlineFollowCursor();
+    const applyOutlineAutoExpandCollapse = (): void => {
+        outlineProvider.setAutoExpandCollapse(
+            xlideOutlineAutoExpandCollapseFromConfig(vscode.workspace.getConfiguration('xlide')).value,
+        );
+    };
+    applyOutlineAutoExpandCollapse();
 
     // The code page VB6 files are read and written in (issue #205): the
     // setting when it names one, else the machine's own.
@@ -299,6 +328,9 @@ export function activate(context: vscode.ExtensionContext): void {
 
         treeView,
         explorer,
+        outlineView,
+        outlineProvider,
+        registerXlideCommand('xlide.outline.revealSymbol', revealOutlineSymbolInEditor),
 
         // The tree follows the editor: the module being edited open, the
         // others folded, and the caret's procedure selected. Every input
@@ -340,12 +372,63 @@ export function activate(context: vscode.ExtensionContext): void {
                 out.appendLine(`Explorer member order set to ${picked.sort} for this window only: ${errorMessage(err)}`);
             }
         }),
+        registerXlideCommand('xlide.outline.sort', async () => {
+            const current = outlineProvider.sortOrder;
+            const choices: Array<vscode.QuickPickItem & { sort: XlideExplorerMemberSort }> = [
+                { sort: 'code', label: 'As in Code', description: 'the order they are written in' },
+                { sort: 'name', label: 'By Name' },
+                { sort: 'kind', label: 'By Kind', description: 'Constants, Variables, Enums, Types, Events, Declares, Subs, Functions, then Properties' },
+                { sort: 'visibility', label: 'By Visibility', description: 'Public, Friend, then Private' },
+            ];
+            for (const choice of choices) {
+                if (choice.sort === current) { choice.label = `$(check) ${choice.label}`; }
+            }
+            const picked = await vscode.window.showQuickPick(choices, { placeHolder: 'Sort XLIDE Outline symbols' });
+            if (!picked || picked.sort === current) { return; }
+            outlineProvider.setSortOrder(picked.sort);
+            try {
+                await setXlideGlobalSettingValue(vscode.workspace.getConfiguration('xlide'), 'outline.sort', picked.sort);
+            } catch (err) {
+                out.appendLine(`Outline symbol order set to ${picked.sort} for this window only: ${errorMessage(err)}`);
+            }
+        }),
+        registerXlideCommand('xlide.outline.toggleFollowCursor', async () => {
+            const next = !outlineProvider.followCursor;
+            outlineProvider.setFollowCursor(next);
+            try {
+                await setXlideGlobalSettingValue(vscode.workspace.getConfiguration('xlide'), 'outline.followCursor', next);
+            } catch (err) {
+                out.appendLine(`Outline follow cursor set to ${next} for this window only: ${errorMessage(err)}`);
+            }
+        }),
+        registerXlideCommand('xlide.outline.toggleAutoExpandCollapse', async () => {
+            const next = !outlineProvider.autoExpandCollapse;
+            outlineProvider.setAutoExpandCollapse(next);
+            try {
+                await setXlideGlobalSettingValue(
+                    vscode.workspace.getConfiguration('xlide'),
+                    'outline.autoExpandCollapse',
+                    next,
+                );
+            } catch (err) {
+                out.appendLine(`Outline auto-expand set to ${next} for this window only: ${errorMessage(err)}`);
+            }
+        }),
         vscode.workspace.onDidChangeConfiguration((e) => {
             if (e.affectsConfiguration('xlide.explorer.view')) {
                 applyExplorerView();
             }
             if (e.affectsConfiguration('xlide.explorer.memberSort')) {
                 applyExplorerMemberSort();
+            }
+            if (e.affectsConfiguration('xlide.outline.sort')) {
+                applyOutlineSort();
+            }
+            if (e.affectsConfiguration('xlide.outline.followCursor')) {
+                applyOutlineFollowCursor();
+            }
+            if (e.affectsConfiguration('xlide.outline.autoExpandCollapse')) {
+                applyOutlineAutoExpandCollapse();
             }
         }),
 
