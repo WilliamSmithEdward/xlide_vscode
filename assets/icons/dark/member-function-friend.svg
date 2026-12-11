@@ -1,5 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
-  <defs><mask id="m"><rect width="16" height="16" fill="#fff"/><circle cx="11.8" cy="11.6" r="4.3" fill="#000"/></mask></defs>
-  <g mask="url(#m)"><g fill="none" stroke="#4ec9b0" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M7.8 2.6c-1.4-.3-2.3.5-2.6 2L3.8 11.4c-.2 1.2-.9 2-2 1.8"/><path d="M2.6 6.8h4.5"/><path d="M8.6 6.4l4.2 5.4M12.8 6.4l-4.2 5.4"/></g></g>
-  <path d="M11.8 14.9l-.4-.35C9.55 12.95 8.5 12 8.5 10.75a1.85 1.85 0 0 1 1.85-1.85c.58 0 1.13.28 1.45.74.32-.46.87-.74 1.45-.74a1.85 1.85 0 0 1 1.85 1.85c0 1.25-1.05 2.2-2.9 3.8l-.4.35z" fill="#3794ff"/>
+  <defs><mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="16" height="16"><rect width="16" height="16" fill="#fff"/><g fill="#000" stroke="#000" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10.35 10.3V8.8a1.55 1.55 0 0 1 3.1 0v1.5"/><rect x="8.8" y="10.3" width="6.2" height="4.8" rx=".85"/></g></mask></defs>
+  <g mask="url(#m)"><g fill="none" stroke="#b180d7" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M7.6 2.6c-1.15-.5-2.1.1-2.4 1.5L3.6 12.1c-.25 1.15-.95 1.7-1.9 1.3"/><path d="M2.5 6.3h4.4"/><path d="M7.4 5.1l4.0 4.0M11.4 5.1l-4.0 4.0"/></g></g>
+  <g fill="none" stroke="#e5b545" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M10.35 10.3V8.8a1.55 1.55 0 0 1 3.1 0v1.5"/>
+    <rect x="8.8" y="10.3" width="6.2" height="4.8" rx=".85"/>
+  </g>
+  <path fill="#e5b545" d="M11.9 14.15C11.9 14.15 10.35 13.15 10.35 12.2C10.35 11.65 10.75 11.3 11.2 11.3C11.55 11.3 11.8 11.52 11.9 11.78C12 11.52 12.25 11.3 12.6 11.3C13.05 11.3 13.45 11.65 13.45 12.2C13.45 13.15 11.9 14.15 11.9 14.15Z"/>
 </svg>

@@ -51,3 +51,14 @@ The `VBRUN` library metadata is read from the type library inside the Visual
 Basic 6.0 runtime that Windows ships (`msvbvm60.dll`, file version
 6.0.98.48): type, member and constant names, signatures, values and the help
 strings the library carries. The runtime itself is not bundled.
+
+## Microsoft VS Code Codicons
+
+The dark and light module-member icons under `assets/icons/{dark,light}/member-*.svg`
+incorporate base symbol paths (`symbol-method`, `symbol-property`,
+`symbol-constant`, `symbol-enum`, and `symbol-structure`) from Microsoft's
+VS Code Codicons library (https://github.com/microsoft/vscode-codicons),
+licensed under Creative Commons Attribution 4.0 International (CC-BY-4.0,
+https://creativecommons.org/licenses/by/4.0/). The icons are modified by
+recoloring to match VS Code's default symbol foregrounds and adding
+visibility-state overlays (`Public`, `Friend`, and `Private`).
