@@ -224,7 +224,17 @@ export function callableTypeSignaturesFor(
 		return cached.result;
 	}
 	// Copy: buildModuleTypeSignatures' result is memoized and must stay pure.
-	const out = new Map(buildModuleTypeSignatures(symbols));
+	const own = buildModuleTypeSignatures(symbols);
+	const out = new Map(own);
+	if (symbols.moduleKind === 'standard') {
+		const modKey = symbols.moduleName.toLowerCase();
+		for (const [lower, sig] of own) {
+			const qualified = `${modKey}.${lower}`;
+			if (!out.has(qualified)) {
+				out.set(qualified, sig);
+			}
+		}
+	}
 	for (const [lower, sig] of uniqueProjectTypeSignatures(projectProcedures)) {
 		if (!out.has(lower)) {
 			out.set(lower, sig);

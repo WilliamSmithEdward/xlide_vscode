@@ -13,7 +13,8 @@
 //    end of statement". In a one-line If's Then or Else list it is a comment.
 
 import type { ConditionalActivityTracker } from '../../conditional/conditionalCompilation';
-import type { ModuleNode, ProcedureNode, Span } from '../../parser/nodes';
+import type { BodyNode, LeafStatementNode, ModuleNode, ProcedureNode, Span } from '../../parser/nodes';
+import { isLeafStatement } from '../../parser/nodes';
 import { isDecimalLineNumber } from '../../lexer/tokenHelpers';
 import type { VbaToken } from '../../lexer/tokenKinds';
 import { tokenizeCached } from '../../lexer/tokenize';
@@ -27,8 +28,9 @@ import { resolveHostAlias } from '../../host/hostModel';
 import {
 	activeModuleMembers,
 	bareAssignmentTarget,
+	blockHeaderStatements,
 	firstExecutableTokenIndex,
-	forEachStatement,
+	isInactiveNode,
 	statementAndBranchSpans,
 	statementTokens,
 	tokenName,
@@ -143,21 +145,59 @@ export function checkStatementForms(
 	}
 	// Functions and Property Gets that need an argument, by name: this
 	// module's, and another module's Public one when it is the only one of
-	// its name. Read bare, `Main = F`, one is "Argument not optional" (issue
-	// #645, measured in Excel 16.0).
+	// its name. Read bare, `Main = F` or `MsgBox F`, one is "Argument not
+	// optional" (issues #645, #1803, measured in Excel 16.0).
 	const needsArgument = new Map<string, string>();
+	const ownNeedsArgument = new Set<string>();
+	const ownPublicFunctionNames = new Set<string>();
+	const qualifiedNeedsArgument = new Set<string>();
+	let ownIsProjectClassCache: boolean | undefined;
+	const ownIsProjectClass = (): boolean => (
+		ownIsProjectClassCache ??= (memberCtx.projectClassMembers ?? []).some((type) => type.kind === 'class' && type.name.toLowerCase() === ownModuleLower)
+	);
 	const required = (params: readonly { optional: boolean; paramArray: boolean }[]): boolean => params.some((p) => !p.optional && !p.paramArray);
 	const ownSignatures = buildModuleTypeSignatures(symbols);
+	const ownModuleLower = symbols.moduleName.toLowerCase();
 	for (const [lower, signature] of ownSignatures) {
 		if (signature.valued && required(signature.params)) {
-			needsArgument.set(lower, symbols.moduleName.toLowerCase());
+			needsArgument.set(lower, ownModuleLower);
+			ownNeedsArgument.add(lower);
+			qualifiedNeedsArgument.add(`${ownModuleLower}.${lower}`);
+		}
+	}
+	// Also inspect own AST symbols directly so a Property Let written after a
+	// Property Get does not overwrite the Property Get's required-arg signature,
+	// and Declare Functions with required parameters are included too.
+	for (const symbol of symbols.root.children ?? []) {
+		const lower = symbol.name.toLowerCase();
+		if (symbol.kind === 'function' && symbol.visibility !== 'Private') {
+			ownPublicFunctionNames.add(lower);
+		}
+		const ownSig = ownSignatures.get(lower);
+		const isPropertyGetWithRequired =
+			symbol.kind === 'propertyGet'
+			&& (symbol.children ?? []).some((child) => child.kind === 'parameter' && !child.optional && !child.paramArray);
+		const isDeclareFnWithRequired =
+			symbol.kind === 'declare' && symbol.declareKind !== 'Sub' && ownSig !== undefined && required(ownSig.params);
+		if (isPropertyGetWithRequired || isDeclareFnWithRequired) {
+			needsArgument.set(lower, ownModuleLower);
+			ownNeedsArgument.add(lower);
+			qualifiedNeedsArgument.add(`${ownModuleLower}.${lower}`);
 		}
 	}
 	for (const [lower, signatures] of projectProcedures ?? []) {
+		const lowerKey = lower.toLowerCase();
+		for (const sig of signatures) {
+			if (sig.kind === 'function' && sig.visibility !== 'Private'
+				&& sig.moduleName.toLowerCase() !== ownModuleLower && required(sig.params)) {
+				qualifiedNeedsArgument.add(`${sig.moduleName.toLowerCase()}.${lowerKey}`);
+			}
+		}
 		const [only] = signatures;
-		if (signatures.length === 1 && !ownSignatures.has(lower.toLowerCase()) && !ownNames.has(lower.toLowerCase()) && only.kind === 'function'
-			&& only.visibility !== 'Private' && only.moduleName.toLowerCase() !== symbols.moduleName.toLowerCase() && required(only.params)) {
-			needsArgument.set(lower.toLowerCase(), only.moduleName.toLowerCase());
+		if (signatures.length === 1 && !ownSignatures.has(lowerKey) && !ownNames.has(lowerKey)
+			&& only.kind === 'function'
+			&& only.visibility !== 'Private' && only.moduleName.toLowerCase() !== ownModuleLower && required(only.params)) {
+			needsArgument.set(lowerKey, only.moduleName.toLowerCase());
 		}
 	}
 	let classSubNames: Set<string> | undefined;
@@ -231,7 +271,7 @@ export function checkStatementForms(
 				arrays.add(child.name.toLowerCase());
 			}
 		}
-		forEachStatement(member.body, (stmt) => {
+		visitStatementsAndAllHeaders(source, member.body, (stmt) => {
 			for (const span of statementAndBranchSpans(stmt)) {
 				const toks = statementTokens(source, span);
 				const at = (i: number) => ({ start: span.start + toks[i].start, end: span.start + toks[i].end });
@@ -285,31 +325,65 @@ export function checkStatementForms(
 					? toks.findIndex((tok) => tokenText(tok) === 'then')
 					: -1;
 				const limit = then > 0 ? then : toks.length;
+				const head = tokenText(toks[first]);
+				const rawEq = COMPARING_OR_LOOP_HEADS.has(head) ? -1 : topLevelOperatorIndex(toks.slice(first, limit), '=');
+				const stmtAssignEq = rawEq >= 0 && isAssignmentEquals(toks, first, first + rawEq) ? first + rawEq : -1;
+				let parenDepth = 0;
 				for (let i = 0; i < limit; i++) {
+					const raw = toks[i].rawText;
+					if (raw === '(') {
+						parenDepth++;
+						continue;
+					}
+					if (raw === ')') {
+						parenDepth = Math.max(0, parenDepth - 1);
+						continue;
+					}
 					const name = tokenName(toks[i]);
-					// `x = c.DoIt()` with DoIt a Sub of c's class (issue #369).
-					// After AddressOf it is addressof-misuse's (issue #299).
-					if (name && target && i > eq && toks[i - 1]?.rawText === '.' && toks[i + 1]?.rawText !== '.' && tokenText(toks[i - 3]) !== 'addressof'
+					const inExpr = name !== undefined && isExpressionValueAt(toks, i, head, stmtAssignEq, callee, parenDepth);
+					// `x = c.DoIt()` or `MsgBox c.DoIt` with DoIt a Sub of c's class (issues #369, #1803).
+					// After AddressOf it is addressof-misuse's (issue #299); Set RHS is propertyUse's.
+					if (name && inExpr && !(setStatement && stmtAssignEq >= 0 && i > stmtAssignEq)
+						&& toks[i - 1]?.rawText === '.' && toks[i + 1]?.rawText !== '.' && tokenText(toks[i - 3]) !== 'addressof'
 						&& mightBeClassSub(name)
 						&& projectClassMemberAt(source, span.start + toks[i - 1].end, name, memberCtx)?.sub) {
 						push('subUsedAsValue', `'${name}' is a Sub of the class, which returns nothing, so it cannot be used as a value. This is a VBE compile error: Expected Function or variable.`, at(i));
 						continue;
 					}
-					// `Main = F`, `F + 1`, `CStr(F)` and `Module1.F` with F a Function
-					// that needs an argument (issue #645).
+					// `Main = F`, `MsgBox F`, `Debug.Print F`, `If F = "" Then`,
+					// `Module1.F`, and `Me.F` with F a Function/Property Get that
+					// needs an argument (issues #645, #1803).
 					const bareLower = name?.toLowerCase();
-					const home = bareLower === undefined ? undefined : needsArgument.get(bareLower);
-					const qualifier = toks[i - 1]?.rawText === '.' ? tokenName(toks[i - 2])?.toLowerCase() : undefined;
+					const isDotted = toks[i - 1]?.rawText === '.';
+					const isChainedDot = toks[i - 3]?.rawText === '.';
+					const qualifier = isDotted ? tokenName(toks[i - 2])?.toLowerCase() : undefined;
 					// `F#(1, 2)` calls F: the type-declaration character stands
 					// between the name and its arguments (issue #1752).
 					const suffixedCall = TYPE_DECLARATION_CHARACTERS.has(toks[i + 1]?.rawText ?? '') && toks[i + 1].start === toks[i].end
 						&& toks[i + 2]?.rawText === '(';
-					if (name && home && target && i > eq && !suffixedCall && !['(', '.', '!', ':='].includes(toks[i + 1]?.rawText ?? '')
+					const bareArgumentStart = isParenlessArgumentStart(toks[i + 1])
+						&& !CLAUSE_END_KEYWORDS.has(tokenText(toks[i + 1]))
+						&& toks[i + 1].start > toks[i].end;
+					const matchesBareNeedsArg = !isDotted
+						&& bareLower !== undefined
+						&& needsArgument.has(bareLower)
+						&& !locals.has(bareLower)
+						&& (ownNeedsArgument.has(bareLower) || !env.has(bareLower))
+						&& bareLower !== member.name.toLowerCase();
+					const matchesQualifiedNeedsArg = isDotted && !isChainedDot && qualifier !== undefined && bareLower !== undefined
+						&& qualifiedNeedsArgument.has(`${qualifier}.${bareLower}`)
+						&& !locals.has(qualifier)
+						&& !env.has(qualifier);
+					const matchesMeNeedsArg = isDotted && !isChainedDot && qualifier === 'me' && bareLower !== undefined
+						&& symbols.moduleKind !== 'standard'
+						&& ownNeedsArgument.has(bareLower)
+						&& !(ownPublicFunctionNames.has(bareLower) && ownIsProjectClass());
+					if (name && inExpr && (matchesBareNeedsArg || matchesQualifiedNeedsArg || matchesMeNeedsArg)
+						&& !suffixedCall && !['(', '.', '!', ':='].includes(toks[i + 1]?.rawText ?? '')
 						// `n = Twice 3` gives its argument outside parentheses, a Syntax
 						// error that expression-call-requires-parens reports (issue #1726).
-						&& !(isParenlessArgumentStart(toks[i + 1]) && toks[i + 1].start > toks[i].end)
-						&& (toks[i - 1]?.rawText !== '.' || (qualifier === home && toks[i - 3]?.rawText !== '.'))
-						&& tokenText(toks[i - 1]) !== 'addressof' && !(qualifier && tokenText(toks[i - 3]) === 'addressof') && !locals.has(bareLower!) && !env.has(bareLower!) && bareLower !== member.name.toLowerCase()) {
+						&& !bareArgumentStart
+						&& !isLabel(i)) {
 						push('argumentCount', `'${name}' needs an argument, and is read here with none. This is a VBE compile error: Argument not optional.`, at(i));
 						continue;
 					}
@@ -388,7 +462,7 @@ export function checkStatementForms(
 							continue;
 						}
 					}
-					if (target && i > eq && subs.has(lower) && !notSubs.has(lower) && !locals.has(lower) && !env.has(lower)) {
+					if (inExpr && !bareArgumentStart && subs.has(lower) && !notSubs.has(lower) && !locals.has(lower) && !env.has(lower) && !isLabel(i)) {
 						push('subUsedAsValue', `'${name}' is a Sub, which returns nothing, so it cannot be used as a value. This is a VBE compile error: Expected Function or variable.`, at(i));
 					}
 				}
@@ -398,6 +472,199 @@ export function checkStatementForms(
 }
 
 const REM_COMMENT = /^rem\b/i;
+
+const COMPARING_OR_LOOP_HEADS: ReadonlySet<string> = new Set([
+	'if', 'elseif', 'do', 'loop', 'while', 'select', 'case', 'for',
+]);
+
+const NON_VALUE_STATEMENT_HEADS: ReadonlySet<string> = new Set([
+	'dim', 'static', 'const', 'private', 'public', 'global', 'friend',
+	'option', 'implements', 'exit', 'end', 'goto', 'gosub', 'resume',
+	'erase', 'next', 'declare', 'type', 'enum', 'event',
+	'defbool', 'defbyte', 'defint', 'deflng', 'defcur', 'defsng',
+	'defdbl', 'defdec', 'defdate', 'defstr', 'defobj', 'defvar',
+	'deflnglng', 'deflngptr',
+]);
+
+/** Clause-delimiting keywords that terminate a bare expression rather than starting a parenless argument. */
+const CLAUSE_END_KEYWORDS: ReadonlySet<string> = new Set([
+	'then', 'else', 'to', 'step', 'like', 'as', 'in', 'until', 'while',
+]);
+
+const NON_EXPRESSION_PREV_KEYWORDS: ReadonlySet<string> = new Set([
+	'as', 'new', 'addressof', 'goto', 'gosub', 'resume', '#',
+]);
+
+/**
+ * Whether a top-level `=` at `eq` separates an assignment LHS from its RHS
+ * (such as `x =`, `Set x =`, `a(0) =`, `obj.Prop =`, `.Prop =`), as opposed to
+ * a comparison `=` inside a call statement argument (`MsgBox F = ""`).
+ */
+function isAssignmentEquals(toks: readonly VbaToken[], first: number, eq: number): boolean {
+	const head = tokenText(toks[first]);
+	let k = head === 'set' || head === 'let' ? first + 1 : first;
+	if (k >= eq) {
+		return false;
+	}
+	if (toks[k]?.rawText === '.') {
+		k++;
+	}
+	if (k >= eq || !tokenName(toks[k])) {
+		return false;
+	}
+	while (k < eq) {
+		if (!tokenName(toks[k])) {
+			return false;
+		}
+		k++;
+		while (k < eq && toks[k]?.rawText === '(') {
+			let depth = 1;
+			k++;
+			while (k < eq && depth > 0) {
+				if (toks[k].rawText === '(') { depth++; }
+				else if (toks[k].rawText === ')') { depth--; }
+				k++;
+			}
+			if (depth !== 0) {
+				return false;
+			}
+		}
+		if (k === eq) {
+			return true;
+		}
+		if (toks[k]?.rawText !== '.' && toks[k]?.rawText !== '!') {
+			return false;
+		}
+		k++;
+	}
+	return false;
+}
+
+/**
+ * Whether token `i` sits in an expression/value position (not a declaration,
+ * assignment target at depth 0, statement-level call head, type/label/AddressOf
+ * target, or loop variable).
+ */
+function isExpressionValueAt(
+	toks: readonly VbaToken[],
+	i: number,
+	head: string,
+	stmtAssignEq: number,
+	callee: number,
+	parenDepth: number,
+): boolean {
+	if (NON_VALUE_STATEMENT_HEADS.has(head)) {
+		return false;
+	}
+	if (stmtAssignEq >= 0 && i <= stmtAssignEq && parenDepth === 0) {
+		return false;
+	}
+	const prev = tokenText(toks[i - 1]);
+	if (NON_EXPRESSION_PREV_KEYWORDS.has(prev)) {
+		return false;
+	}
+	if (toks[i - 1]?.rawText === '.') {
+		const beforeQual = tokenText(toks[i - 3]);
+		if (beforeQual === 'addressof' || beforeQual === 'as' || beforeQual === 'new') {
+			return false;
+		}
+	}
+	if (stmtAssignEq < 0 && parenDepth === 0) {
+		if (isStatementHeadChain(toks, callee, i)) {
+			return false;
+		}
+		if (head === 'redim') {
+			return false;
+		}
+		if (head === 'for' && (prev === 'for' || prev === 'each')) {
+			return false;
+		}
+		if (head === 'open' && (prev === 'for' || prev === 'access' || prev === 'lock')) {
+			return false;
+		}
+	}
+	return true;
+}
+
+/**
+ * Whether token `targetIndex` is the callee or a member in the statement-head
+ * call chain starting at `callee` (e.g. `Foo`, `c.DoWork`, `c.Self.S`,
+ * `c.At(1).F`, `.Self.F`). A whitespace-separated `.Member` after the head
+ * (such as `c.S .Self` or `MsgBox .F`) is an argument expression, not part of
+ * the head chain.
+ */
+function isStatementHeadChain(toks: readonly VbaToken[], callee: number, targetIndex: number): boolean {
+	let k = callee;
+	if (toks[k]?.rawText === '.') {
+		k++;
+	}
+	while (k <= targetIndex) {
+		if (!tokenName(toks[k])) {
+			return false;
+		}
+		if (k === targetIndex) {
+			return true;
+		}
+		k++;
+		while (k < targetIndex && toks[k]?.rawText === '(') {
+			let depth = 1;
+			k++;
+			while (k < targetIndex && depth > 0) {
+				if (toks[k].rawText === '(') { depth++; }
+				else if (toks[k].rawText === ')') { depth--; }
+				k++;
+			}
+			if (depth !== 0) {
+				return false;
+			}
+		}
+		if ((toks[k]?.rawText !== '.' && toks[k]?.rawText !== '!') || toks[k].start > toks[k - 1].end) {
+			return false;
+		}
+		k++;
+	}
+	return false;
+}
+
+/**
+ * Visits every leaf statement plus all block headers, including If/ElseIf
+ * branch conditions (which sit on `IfBlock.branches` rather than `node.body`).
+ */
+function visitStatementsAndAllHeaders(
+	source: string,
+	body: BodyNode[],
+	visit: (stmt: LeafStatementNode) => void,
+	activity?: ConditionalActivityTracker,
+): void {
+	for (const node of body) {
+		if (isInactiveNode(activity, node)) {
+			continue;
+		}
+		if (isLeafStatement(node)) {
+			visit(node);
+		} else if (node.kind === 'IfBlock') {
+			for (const branch of node.branches) {
+				if (branch.branchKind !== 'else') {
+					visit({
+						kind: 'Statement',
+						span: branch.headerSpan,
+						raw: source.slice(branch.headerSpan.start, branch.headerSpan.end),
+					});
+				}
+				visitStatementsAndAllHeaders(source, branch.body, visit, activity);
+			}
+		} else if ('body' in node && Array.isArray(node.body)) {
+			const { before, after } = blockHeaderStatements(source, node);
+			if (before) {
+				visit(before);
+			}
+			visitStatementsAndAllHeaders(source, node.body, visit, activity);
+			if (after) {
+				visit(after);
+			}
+		}
+	}
+}
 
 /**
  * Rules: rem-after-then and rem-after-statement (issues #125 and #231,
