@@ -83,6 +83,7 @@ export function checkArgumentCount(
 	objectNames: ReadonlySet<string> = new Set(),
 ): ProcedureStatementVisitor {
 	const sameModuleSignatures = sameModuleCallableSignatures(symbols);
+	const ownModuleLower = symbols.moduleKind === 'standard' ? symbols.moduleName.toLowerCase() : undefined;
 	const projectSignatures = uniqueProjectTypeSignatures(projectProcedures);
 	const moduleSignatures = callableTypeSignaturesFor(symbols, projectProcedures);
 	const applicationMembers = applicationMemberNames(memberCtx.model);
@@ -120,6 +121,7 @@ export function checkArgumentCount(
 					objectNames,
 					applicationMembers,
 					memberCtx.model,
+					ownModuleLower,
 				);
 				recordProjectQualifiedCallSpan(effectiveStatementCall, projectQualifiedCallSpans);
 			}
@@ -128,7 +130,7 @@ export function checkArgumentCount(
 				if (setterNames.has(call.nameSpan.start) || sameCallTarget(call, effectiveStatementCall)) {
 					continue;
 				}
-				validateCallableArity(source, call, sameModuleSignatures, projectSignatures, sourceNames, push, objectNames, applicationMembers, memberCtx.model);
+				validateCallableArity(source, call, sameModuleSignatures, projectSignatures, sourceNames, push, objectNames, applicationMembers, memberCtx.model, ownModuleLower);
 				recordProjectQualifiedCallSpan(call, projectQualifiedCallSpans);
 			}
 			for (const memberCall of memberExpressionCalls(
@@ -171,6 +173,7 @@ export function checkArgumentCount(
 						objectNames,
 						applicationMembers,
 						memberCtx.model,
+						ownModuleLower,
 					);
 					recordProjectQualifiedCallSpan(branchCall, projectQualifiedCallSpans);
 				}
@@ -281,8 +284,14 @@ function checkUnmodelledArity(
 			if (resolveExactMemberCompletion(source, name, span.start + tok.end, memberCtx)?.definitions) {
 				return;
 			}
-			const statement = i === 2 && toks[i + 1]?.rawText !== '(' && toks[i + 1]?.rawText !== '=';
-			const slots = toks[i + 1]?.rawText === '(' ? argumentsAt(i + 1) : statement ? (i + 1 < toks.length ? splitTopLevelTokenGroups(toks, i + 1, ',', toks.length) : []) : undefined;
+			const next = toks[i + 1]?.rawText.toLowerCase();
+			const statement = i === 2 && next !== '(' && next !== '=';
+			const bareRead = !statement && lower === 'item' && !(i === 2 && next === '=') && (next === undefined || VALUE_AFTER.has(next));
+			const slots = next === '('
+				? argumentsAt(i + 1)
+				: statement
+					? (i + 1 < toks.length ? splitTopLevelTokenGroups(toks, i + 1, ',', toks.length) : [])
+					: bareRead ? [] : undefined;
 			if (slots) {
 				validate(COLLECTION_SIGNATURES.get(lower)!, name, i, slots);
 			}
@@ -361,6 +370,7 @@ function validateCallableArity(
 	objectNames: ReadonlySet<string> = new Set(),
 	applicationMembers: ReadonlySet<string> = new Set(),
 	hostModel?: HostObjectModel,
+	ownModuleLower?: string,
 ): void {
 	const lower = call.lookupKey ?? call.name.toLowerCase();
 	const check = (signature: CallableTypeSignature, report: PushFn): void => validateArity(source, signature, call, report);
@@ -377,9 +387,9 @@ function validateCallableArity(
 	if (!call.qualifier && bareCallableSourceShadowed(call.name, sourceNames)) {
 		return;
 	}
-	const candidates = call.qualifier
-		? undefined
-		: sameModuleSignatures.get(call.name.toLowerCase());
+	const candidates = !call.qualifier || (ownModuleLower !== undefined && call.qualifier.toLowerCase() === ownModuleLower)
+		? sameModuleSignatures.get(call.name.toLowerCase())
+		: undefined;
 	if (candidates) {
 		if (candidates.length === 1) {
 			check(candidates[0], push);
