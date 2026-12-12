@@ -1566,8 +1566,8 @@ function likePatternRegex(pattern: string): RegExp | undefined {
 				list = list.slice(1);
 			}
 			if (list.length === 0) {
-				// `[]` matches nothing at all, `[!]` any one character.
-				source += negated ? '[\\s\\S]' : '(?!)';
+				// MS-VBAL 5.6.9.6: `[]` matches zero characters, `[!]` matches a literal `!`.
+				source += negated ? '!' : '';
 			} else {
 				const escaped = list.replace(/[\\\]^]/g, (c) => `\\${c}`);
 				source += negated ? `[^${escaped}]` : `[${escaped}]`;

@@ -257,11 +257,10 @@ function shadowedByOwnModule(
 
 function isEnumMemberExported(
 	enumSymbol: VbaSymbol,
-	moduleKind?: ModuleSymbolKind,
+	_moduleKind?: ModuleSymbolKind,
 ): boolean {
-	// A Public Enum in an object module is project-visible too (issue #110).
-	return (moduleKind === 'standard' && isTypeExported(enumSymbol))
-		|| enumSymbol.visibility === 'Public';
+	// An unmodified Enum defaults to Public in every module kind (MS-VBAL 5.2.3.4).
+	return isTypeExported(enumSymbol);
 }
 
 function moduleRawIntegerConstantExpressions(mod: ModuleSymbols): Map<string, string | undefined> {
@@ -1085,14 +1084,14 @@ export class ProjectIndex {
 			return value === undefined ? fallback : String(value);
 		};
 		for (const mod of this.modules.values()) {
-			if (mod.moduleName.toLowerCase() === currentLower || mod.moduleKind !== 'standard') {
+			if (mod.moduleName.toLowerCase() === currentLower) {
 				continue;
 			}
 			const part = this.contribution('integerConstants', mod, false, () => {
 				const exported: { name: string; raw: string | undefined }[] = [];
 				const moduleResolved = this.moduleIntegerConstants(mod);
 				for (const symbol of mod.root.children ?? []) {
-					if (symbol.kind === 'constant' && isExported(symbol, mod.moduleKind)) {
+					if (mod.moduleKind === 'standard' && symbol.kind === 'constant' && isExported(symbol, mod.moduleKind)) {
 						const raw = resolvedRaw(moduleResolved, symbol.name, symbol.defaultRaw);
 						exported.push({ name: symbol.name, raw });
 						continue;
@@ -1111,7 +1110,9 @@ export class ProjectIndex {
 			});
 			for (const { name, raw } of part) {
 				add(name, raw);
-				addQualified(mod, name, raw);
+				if (mod.moduleKind === 'standard') {
+					addQualified(mod, name, raw);
+				}
 			}
 		}
 		return out;
@@ -1737,7 +1738,7 @@ export class ProjectIndex {
 		// measured in Excel 16.0). A class's other declarations stay behind the
 		// instance.
 		if (mod.moduleKind !== 'standard') {
-			return symbol.kind === 'enum' && symbol.visibility === 'Public';
+			return symbol.kind === 'enum' && isTypeExported(symbol);
 		}
 		if (symbol.kind === 'enum' || symbol.kind === 'type') {
 			return isTypeExported(symbol);

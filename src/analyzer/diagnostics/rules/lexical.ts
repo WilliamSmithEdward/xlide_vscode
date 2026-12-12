@@ -160,6 +160,13 @@ function physicalLineCommentStart(
 			statementStart = true;
 			continue;
 		}
+		if (statementStart && ch >= '0' && ch <= '9') {
+			// A leading line number (`10 Rem ...`) still leaves `Rem` at statement start.
+			while (i + 1 < lineEnd && source[i + 1] >= '0' && source[i + 1] <= '9') {
+				i++;
+			}
+			continue;
+		}
 		if (statementStart && startsRemComment(source, i, lineEnd)) {
 			return i;
 		}
@@ -175,6 +182,7 @@ function underscoresOutsideStrings(
 ): number[] {
 	const offsets: number[] = [];
 	let inString = false;
+	let inBracket = false;
 	for (let i = start; i < end; i++) {
 		const ch = source[i];
 		if (inString) {
@@ -187,8 +195,18 @@ function underscoresOutsideStrings(
 			}
 			continue;
 		}
+		if (inBracket) {
+			if (ch === ']') {
+				inBracket = false;
+			}
+			continue;
+		}
 		if (ch === '"') {
 			inString = true;
+			continue;
+		}
+		if (ch === '[') {
+			inBracket = true;
 			continue;
 		}
 		if (ch === '_') {
@@ -235,5 +253,5 @@ function isVbaWsc(ch: string | undefined): boolean {
 }
 
 function isIdentifierPartChar(ch: string | undefined): boolean {
-	return ch !== undefined && /[A-Za-z0-9_]/.test(ch);
+	return ch !== undefined && /[\p{L}\p{N}_]/u.test(ch);
 }

@@ -175,6 +175,12 @@ function labelReferencesIn(tokens: readonly VbaToken[], span: Span, firstWord = 
 	const refs: VbaProcedureLabelReference[] = [];
 	for (let i = 0; i < toks.length; i++) {
 		const word = i === 0 ? firstWord : tokenWord(toks[i]);
+		// Member calls like `Application.Goto rng`, `Selection.GoTo wdGoToLine`,
+		// or `obj.Resume state` are not label jumps.
+		const prevRaw = toks[i - 1]?.rawText;
+		if (prevRaw === '.' || prevRaw === '!') {
+			continue;
+		}
 		if (word === 'goto' || word === 'gosub') {
 			if (word === 'goto' && isOnErrorGotoDisableAt(toks, i)) {
 				continue;

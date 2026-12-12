@@ -26,7 +26,7 @@ import type { buildModuleSymbols } from '../../symbols/buildModuleSymbols';
 import type { VbaSymbol } from '../../symbols/symbolModel';
 import type { PushFn } from '../analysisContext';
 import { sourceIdentifierBinding } from '../typeInference';
-import { activeModuleMembers, forEachVariableGroup, isInactiveNode, tokenName, tokenText } from '../walker';
+import { activeModuleMembers, blockHeaderLineSpan, forEachVariableGroup, isInactiveNode, tokenName, tokenText } from '../walker';
 
 interface LocalDeclaration {
 	name: string;
@@ -62,11 +62,11 @@ export function checkLocalDeclarationOrder(
 			for (const decl of group.declarations) {
 				const key = decl.name.toLowerCase();
 				if (!isInactiveNode(activity, decl) && !declarations.has(key)) {
-					lastDeclaration = Math.max(lastDeclaration, group.span.start);
+					lastDeclaration = Math.max(lastDeclaration, decl.span.start);
 					declarations.set(key, {
 						name: decl.name,
 						nameSpan: decl.nameSpan ?? decl.span,
-						start: group.span.start,
+						start: decl.span.start,
 						isConst: group.isConst,
 					});
 				}
@@ -76,8 +76,8 @@ export function checkLocalDeclarationOrder(
 			continue;
 		}
 		const params = new Set(member.params.map((param) => param.name.toLowerCase()));
-		const headerEnd = source.indexOf('\n', member.span.start);
-		const bodyStart = headerEnd < 0 ? member.span.end : headerEnd;
+		// Skip the entire procedure header, including line-continued parameter defaults.
+		const bodyStart = blockHeaderLineSpan(source, member.span).end;
 		tokens ??= tokenizeCached(source);
 		const reported = new Set<string>();
 		let constSpans: Span[] | undefined;
@@ -99,6 +99,13 @@ export function checkLocalDeclarationOrder(
 		};
 		for (let i = firstTokenAtOrAfter(tokens, bodyStart); i < tokens.length && tokens[i].start < lastDeclaration; i++) {
 			const tok = tokens[i];
+			// Compiler directives (#Const, #If, #ElseIf) live in a separate namespace.
+			if (tok.rawText === '#' && (i === 0 || tokens[i - 1].kind === 'newline')) {
+				while (i + 1 < tokens.length && tokens[i + 1].kind !== 'newline') {
+					i++;
+				}
+				continue;
+			}
 			const key = tok.kind === 'identifier' ? tokenName(tok)?.toLowerCase() : undefined;
 			const declaration = key ? declarations.get(key) : undefined;
 			if (!key || !declaration || tok.start >= declaration.start || params.has(key) || reported.has(key)) {
@@ -145,6 +152,18 @@ function isValueUse(tokens: readonly VbaToken[], i: number): boolean {
 	}
 	if (after?.rawText === ':=') {
 		return false;
+	}
+	// Comma-separated label targets in `On expr GoTo L1, L2` / `On expr GoSub L1, L2`.
+	if (before?.rawText === ',') {
+		for (let k = i - 2; k >= 0 && tokens[k].kind !== 'newline' && tokens[k].kind !== 'colon'; k--) {
+			const w = tokenText(tokens[k]);
+			if (w === 'goto' || w === 'gosub') {
+				return false;
+			}
+			if (tokens[k].rawText !== ',' && tokens[k].kind !== 'identifier' && tokens[k].kind !== 'integerLiteral') {
+				break;
+			}
+		}
 	}
 	// `Label:` at the start of a line, and `Label$:` with a type character
 	// (measured in Excel 16.0).
