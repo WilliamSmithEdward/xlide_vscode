@@ -2573,7 +2573,7 @@ export function knownArrayShapesAt(
 	proc: ProcedureNode,
 	activity: ConditionalActivityTracker | undefined,
 	optionBase: number,
-): (stmt: LeafStatementNode) => ReadonlyMap<string, FixedArrayBound> {
+): (stmt: BodyNode) => ReadonlyMap<string, FixedArrayBound> {
 	const whole = knownArrayShapes(source, proc.body, symbols, proc, activity, optionBase);
 	const compare = moduleCompare(source);
 	const locals = arrayValueLocals(symbols, proc);
@@ -2600,6 +2600,11 @@ export function knownArrayShapesAt(
 		let result = results.get(assignments);
 		if (!result) {
 			const next = new Map(whole);
+			for (const lower of locals.keys()) {
+				if (!assignments.has(lower)) {
+					next.delete(lower);
+				}
+			}
 			for (const [lower, value] of assignments) {
 				if (!locals.has(lower)) {
 					continue;

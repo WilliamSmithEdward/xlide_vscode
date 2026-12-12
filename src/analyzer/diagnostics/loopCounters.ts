@@ -116,10 +116,12 @@ export function loopCountersAt(
 					? steppedCounter(source, node.span, nodes[k - 1], loopBody, activity, zeroAtStart)
 					: undefined;
 			if (found) {
-				const counter: LoopCounter = { ...found.counter, loopNode: node };
-				const counters = new Map([[counter.name.toLowerCase(), counter]]);
 				const leaves: LeafStatementNode[] = [];
-				everyPassLeaves(source, found.body, activity, leaves);
+				const runsToEnd = everyPassLeaves(source, found.body, activity, leaves);
+				const counter: LoopCounter = runsToEnd
+					? { ...found.counter, loopNode: node }
+					: { ...found.counter, last: undefined, upTo: undefined, loopNode: node };
+				const counters = new Map([[counter.name.toLowerCase(), counter]]);
 				for (const leaf of leaves) {
 					out.set(leaf, counters);
 				}
@@ -211,7 +213,10 @@ function steppedCounter(
 		return undefined;
 	}
 	const lower = tested.toLowerCase();
-	const assigned = before && isLeafStatement(before) ? bareAssignmentTarget(source, before.span) : undefined;
+	const beforeIsUnconditional = before && isLeafStatement(before)
+		&& !before.singleLineIfTail
+		&& !(before.kind === 'Statement' && before.singleLineIfBranches);
+	const assigned = beforeIsUnconditional ? bareAssignmentTarget(source, before.span) : undefined;
 	const init = assigned?.name.toLowerCase() === lower
 		? { name: assigned.name, first: counterValue(assigned.valueTokens) }
 		: zeroAtStart?.(lower) ? { name: tested, first: { offset: 0 } } : undefined;
@@ -234,7 +239,10 @@ function steppedCounter(
 	}
 	const passes = body.filter((node) => !isInactiveNode(activity, node) && node.kind !== 'VariableGroup');
 	const increment = passes[passes.length - 1];
-	if (!increment || !isLeafStatement(increment) || !isIncrementOf(source, increment.span, lower)) {
+	if (!increment || !isLeafStatement(increment)
+		|| increment.singleLineIfTail
+		|| (increment.kind === 'Statement' && increment.singleLineIfBranches)
+		|| !isIncrementOf(source, increment.span, lower)) {
 		return undefined;
 	}
 	const rest = passes.slice(0, -1);

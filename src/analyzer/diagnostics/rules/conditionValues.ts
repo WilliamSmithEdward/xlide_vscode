@@ -57,9 +57,9 @@ export function checkConditionValues(
 		// A Collection set here holds one, as an `As New` one always does
 		// (issue #415, measured in Excel 16.0).
 		let heldAt: ReturnType<typeof heldObjectsAt> | undefined;
-		const holdsOne = (stmt: LeafStatementNode, lower: string): boolean =>
-			collections.get(lower) === true || (heldAt ??= heldObjectsAt(source, member, symbols, activity))(stmt).classes.get(lower)?.toLowerCase() === 'collection';
-		const check = (stmt: LeafStatementNode): void => {
+		const holdsOne = (stateNode: BodyNode | undefined, lower: string): boolean =>
+			collections.get(lower) === true || (stateNode !== undefined && (heldAt ??= heldObjectsAt(source, member, symbols, activity))(stateNode).classes.get(lower)?.toLowerCase() === 'collection');
+		const check = (stmt: LeafStatementNode, stateNode: BodyNode | undefined = stmt): void => {
 			const toks = statementTokensAfterLeadingLabel(source, stmt.span);
 			for (const { index, form } of conditionOperands(toks)) {
 				const tok = toks[index];
@@ -69,7 +69,7 @@ export function checkConditionValues(
 				if (collections.has(lower)) {
 					if (form === 'select' || form === 'not' || form === 'logical') {
 						push('collectionOperand', `'${tok.rawText}' is a Collection: its default member Item needs an index, so ${where} has no value to work on. This is a VBE compile error: Argument not optional.`, at);
-					} else if (holdsOne(stmt, lower)) {
+					} else if (holdsOne(stateNode, lower)) {
 						push('objectDefaultValue', `'${tok.rawText}' is a Collection: its default member Item needs an index, so ${where} has no value to read. This will raise Run-time error '450': Wrong number of arguments or invalid property assignment.`, at);
 					}
 				} else if (arrays.has(lower)) {
@@ -78,8 +78,8 @@ export function checkConditionValues(
 					} else if (form === 'iif') {
 						push('variantValueMisuse', `'${tok.rawText}' is an array, which IIf cannot read as its condition. This will raise Run-time error '13': Type mismatch.`, at);
 					}
-				} else if (variants.has(lower)) {
-					const shape = (shapesAt ??= knownArrayShapesAt(source, symbols, member, activity, optionBase))(stmt).get(lower);
+				} else if (variants.has(lower) && stateNode !== undefined) {
+					const shape = (shapesAt ??= knownArrayShapesAt(source, symbols, member, activity, optionBase))(stateNode).get(lower);
 					if (shape) {
 						push('variantValueMisuse', `'${tok.rawText}' holds an array from ${shape.origin} here, which ${where} cannot read as one value. This will raise Run-time error '13': Type mismatch.`, at);
 					}
@@ -102,11 +102,11 @@ export function checkConditionValues(
 				const opening = node.kind === 'IfBlock' ? node.branches[0]?.headerSpan : undefined;
 				const header = before ?? (opening ? { kind: 'Statement' as const, span: opening, raw: source.slice(opening.start, opening.end) } : undefined);
 				if (header) {
-					check(header);
+					check(header, node);
 				}
 				visit(node.body as BodyNode[]);
 				if (after) {
-					check(after);
+					check(after, undefined);
 				}
 			}
 		};

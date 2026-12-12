@@ -57,14 +57,26 @@ export function checkDeletedSettings(
 				if (!isLeafStatement(node)) {
 					// A block may save or delete settings on one path only.
 					gone.clear();
+					const savedResume = resumeNext;
 					if ('body' in node && Array.isArray(node.body)) {
 						run(node.body as BodyNode[]);
 					}
+					resumeNext = savedResume;
 					gone.clear();
 					continue;
 				}
 				if (statementLabelDeclaration(source, node.span)) {
 					gone.clear();
+				}
+				if (node.kind === 'Statement' && node.singleLineIfBranches?.length) {
+					for (const branch of node.singleLineIfBranches) {
+						const bToks = statementTokensAfterLeadingLabel(source, branch);
+						if (tokenText(bToks[0]) === 'on' && tokenText(bToks[1]) === 'error' && tokenText(bToks[2]) === 'resume') {
+							resumeNext = true;
+						}
+					}
+					gone.clear();
+					continue;
 				}
 				const toks = statementTokensAfterLeadingLabel(source, node.span);
 				const head = tokenText(toks[0]);

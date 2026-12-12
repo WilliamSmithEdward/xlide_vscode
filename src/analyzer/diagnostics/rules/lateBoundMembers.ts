@@ -186,7 +186,7 @@ function argumentRefusal(toks: readonly VbaToken[], at: number, params: readonly
 			return undefined;
 		}
 		args = close === open + 1 ? [] : splitTopLevelTokenGroups(toks, open + 1, ',', close);
-	} else if (at === 0 && toks.length > open && toks[open].rawText !== '=' && toks[open].rawText !== '.') {
+	} else if (at === 0 && toks.length > open && toks[open].rawText !== '=' && toks[open].rawText !== '.' && toks[open].rawText !== '!') {
 		args = splitTopLevelTokenGroups(toks, open, ',', toks.length);
 	} else if (at === 0 && toks.length === open) {
 		args = [];
@@ -276,7 +276,7 @@ function checkProgIdObjects(base: number, toks: readonly VbaToken[], held: Reado
 			continue;
 		}
 		const known = held.get(tokenName(toks[i])?.toLowerCase() ?? '');
-		if (!known || toks[i - 1]?.rawText === '.' || toks[i + 1].rawText !== '.') {
+		if (!known || toks[i - 1]?.rawText === '.' || toks[i - 1]?.rawText === '!' || toks[i + 1].rawText !== '.') {
 			continue;
 		}
 		const member = tokenText(toks[i + 2]);
@@ -612,8 +612,11 @@ function knownClassForSurface(projectType: VbaProjectClassMembers): KnownClass {
 	const params = new Map<string, readonly KnownParam[]>();
 	for (const m of projectType.members) {
 		// A Property Get's parameters too: `o.Idx` with Idx(ByVal i As Long) raises 449 (issue #685).
+		// Skip 0-arg Functions / Property Gets that can return an indexable object, Variant, or array
+		// so `o.Items(1)` on `Property Get Items() As Collection` is not misread as passing an arg.
 		const list = (m.kind === 'method' || (m.kind === 'property' && !m.letAccessor && !m.setAccessor)) && m.signature ? signatureParams(m.signature) : undefined;
-		if (list) {
+		const returnsScalarOnly = m.sub === true || (m.returns !== undefined && !/\(\s*\)\s*$/.test(m.returns) && isKnownScalarType(normalizeType(m.returns) ?? ''));
+		if (list && (list.length > 0 || returnsScalarOnly)) {
 			params.set(m.name.toLowerCase(), list);
 		}
 	}
@@ -719,7 +722,7 @@ function checkStatement(
 			}
 			continue;
 		}
-		if (toks[i + 1].rawText !== '.' || toks[i - 1]?.rawText === '.') {
+		if (toks[i + 1].rawText !== '.' || toks[i - 1]?.rawText === '.' || toks[i - 1]?.rawText === '!') {
 			continue;
 		}
 		const receiver = tokenName(toks[i]);
@@ -739,7 +742,9 @@ function checkStatement(
 			// A Sub assigned, `o.M = 5`, raises 450, and one read with
 			// arguments, `x = o.M(1)`, 451 (issue #414, measured in Excel 16.0).
 			const statementHead = tokenText(toks[0]);
-			const target = toks[i + 3]?.rawText === '=' && (i === 0 || (i === 1 && (statementHead === 'set' || statementHead === 'let')));
+			const closeIdx = toks[i + 3]?.rawText === '(' ? matchParenFrom(toks, i + 3) : -1;
+			const afterMember = closeIdx >= 0 ? closeIdx + 1 : i + 3;
+			const target = toks[afterMember]?.rawText === '=' && (i === 0 || (i === 1 && (statementHead === 'set' || statementHead === 'let')));
 			if (known.subs?.has(lower)) {
 				if (target) {
 					push('runtimeMemberNotFound', `'${receiver}' holds a ${known.display} here, whose '${memberName}' is a Sub, which takes no assignment. This will raise Run-time error '450': Wrong number of arguments or invalid property assignment${nothing}.`, at);
@@ -773,9 +778,9 @@ function checkStatement(
 				push('runtimeMemberNotFound', `'${receiver}' holds a ${known.display} here: ${refusal}${nothing}.`, at);
 				continue;
 			}
-			// `o.RO = 5` as the statement, a Let into a Get-only property.
-			const assigned = i === 0 && toks[i + 3]?.rawText === '=';
-			if (assigned && known.readOnly?.has(lower)) {
+			// `o.RO = 5`, `Let o.Val = 5`, `o.Cell(1) = 5`: a Let into a property.
+			const assigned = target && statementHead !== 'set';
+			if (assigned && closeIdx < 0 && known.readOnly?.has(lower)) {
 				push('runtimeMemberNotFound', `'${receiver}' holds a ${known.display} here, whose '${memberName}' has a Property Get and no Property Let. This will raise Run-time error '451': Property let procedure not defined and property get procedure did not return an object${nothing}.`, at);
 			} else if (!assigned && known.writeOnly?.has(lower)) {
 				push('runtimeMemberNotFound', `'${receiver}' holds a ${known.display} here, whose '${memberName}' has a Property Let and no Property Get, so it has no value to read. This will raise Run-time error '450': Wrong number of arguments or invalid property assignment${nothing}.`, at);
@@ -827,7 +832,7 @@ function checkOpenTypeMembers(
 		const lower = name.toLowerCase();
 		const at = { start: base + toks[i + 1].start, end: base + toks[i + 1].end };
 		// A plain name before the dot: `c.Nope`, `a.Nope`, `ActiveSheet.Nope`.
-		const receiver = toks[i - 1].rawText !== ')' && toks[i - 2]?.rawText !== '.' ? tokenName(toks[i - 1]) : undefined;
+		const receiver = toks[i - 1].rawText !== ')' && toks[i - 2]?.rawText !== '.' && toks[i - 2]?.rawText !== '!' ? tokenName(toks[i - 1]) : undefined;
 		const declared = receiver ? normalizeType(env.get(receiver.toLowerCase())) : undefined;
 		if (declared === 'collection' || declared === 'vba.collection') {
 			if (!COLLECTION_SURFACE.has(lower) && !projectTypes.some((type) => type.name.toLowerCase() === 'collection')) {

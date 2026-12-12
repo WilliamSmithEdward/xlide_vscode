@@ -52,7 +52,8 @@ function hostObjectHeld(value: readonly VbaToken[], declared: ReadonlySet<string
 	if (value.length === 1 && (last === 'activedocument' || last === 'thisdocument') && !declared.has(last)) {
 		return 'Document';
 	}
-	if (last === 'names' && (value.length === 1 ? !declared.has('names') : value[value.length - 2]?.rawText === '.')) {
+	const namesReceiver = value.length >= 3 && value[value.length - 2]?.rawText === '.' ? tokenText(value[value.length - 3]) : undefined;
+	if (last === 'names' && (value.length === 1 ? !declared.has('names') : (namesReceiver === 'activeworkbook' || namesReceiver === 'thisworkbook' || namesReceiver === 'application'))) {
 		return 'Names';
 	}
 	// Excel's ActiveSheet, whichever kind of sheet it is: a Collection

@@ -34,6 +34,7 @@ import { straightLineAssignments, type ReachingAssignments } from '../straightLi
 import { isKnownScalarType, normalizeType, stringLiteralValue } from '../typeInference';
 import {
 	activeModuleMembers,
+	blockFooterLineSpan,
 	blockHeaderLineSpan,
 	matchParenFrom,
 	statementAndBranchSpans,
@@ -178,8 +179,18 @@ export function checkErrorValues(
 						const name = tokenText(toks[call.name]);
 						const qualified = toks[call.name - 1]?.rawText === '.';
 						if (!qualified && VALUE_FUNCTIONS.has(name)) {
-							use = `an argument of ${toks[call.name].rawText}`;
-							error = name === 'cbyte' ? '6' : '13';
+							// `CByte(CVErr(0..255))` fits in a Byte and does not overflow.
+							const cverrFitsByte = name === 'cbyte'
+								&& tokenText(toks[i]) === 'cverr'
+								&& toks[i + 1]?.rawText === '('
+								&& toks[i + 3]?.rawText === ')'
+								&& toks[i + 2]?.kind === 'integerLiteral'
+								&& Number(toks[i + 2].rawText) >= 0
+								&& Number(toks[i + 2].rawText) <= 255;
+							if (!cverrFitsByte) {
+								use = `an argument of ${toks[call.name].rawText}`;
+								error = name === 'cbyte' ? '6' : '13';
+							}
 						} else if (!qualified && FIRST_ARGUMENT_FUNCTIONS.has(name) && call.slot === 0) {
 							use = `the first argument of ${toks[call.name].rawText}`;
 						} else if (qualified && tokenText(toks[call.name - 2]) === 'worksheetfunction' && name === 'sum' && toks[call.name - 3]?.rawText !== '.') {
@@ -220,13 +231,14 @@ export function checkErrorValues(
 			const now = lower ? held?.get(lower)?.filter((tok) => tok.kind !== 'comment').map((tok) => tok.rawText).join(' ') : undefined;
 			return given && now === given.text ? { end: i + 1, what: `'${toks[i].rawText}' ${given.what}` } : undefined;
 		};
-		// `v = Range("A1").Value` after the error was written there, `v = a(1)`.
+		// `v = Range("A1").Value` or `Let v = Range("A1").Value` after the error was written there, `v = a(1)`.
 		const noteGiven = (toks: readonly VbaToken[], held: ReachingAssignments | undefined): void => {
-			const lower = tokenName(toks[0])?.toLowerCase();
-			if (!lower || toks[1]?.rawText !== '=' || !variantLocal(lower)) {
+			const offset = tokenText(toks[0]) === 'let' ? 1 : 0;
+			const lower = tokenName(toks[offset])?.toLowerCase();
+			if (!lower || toks[offset + 1]?.rawText !== '=' || !variantLocal(lower)) {
 				return;
 			}
-			const value = toks.slice(2);
+			const value = toks.slice(offset + 2);
 			const found = errorOperand(value, 0, held, variantLocal, errorCells, optionBase) ?? arrayLiteralElement(value, optionBase);
 			if (found && found.end === value.length) {
 				errorLocals.set(lower, { text: value.map((tok) => tok.rawText).join(' '), what: `holds what ${found.what.replace(/^'?([^' ]+)'? /, '$1 ')}, an error value,` });
@@ -247,7 +259,21 @@ export function checkErrorValues(
 						// A Case of a number or text compares the subject with a value.
 						const literalCase = node.kind === 'SelectBlock' && (node.body as BodyNode[]).some((item) => isLeafStatement(item) && literalCaseItem(statementTokens(source, item.span)));
 						check(header, statementTokens(source, header), reaching.get(node), true, literalCase);
+						if (node.kind === 'IfBlock') {
+							for (const branch of node.branches) {
+								if (branch.branchKind === 'elseif') {
+									check(branch.headerSpan, statementTokens(source, branch.headerSpan), reaching.get(node), true);
+								}
+							}
+						}
 						visit(node.body as BodyNode[]);
+						if (node.kind === 'DoBlock') {
+							const footer = blockFooterLineSpan(source, node.span);
+							const footToks = statementTokens(source, footer);
+							if (tokenText(footToks[0]) === 'loop' && ['while', 'until'].includes(tokenText(footToks[1]))) {
+								check(footer, footToks, reaching.get(node), true);
+							}
+						}
 						errorCells = new Map();
 					}
 					continue;
@@ -263,7 +289,7 @@ export function checkErrorValues(
 					if (branches && span === node.span) {
 						check(span, toks.slice(0, toks.findIndex((tok) => tokenText(tok) === 'then') + 1), reaching.get(node), true);
 					} else {
-						check(span, toks, reaching.get(node), false);
+						check(span, toks, reaching.get(node), tokenText(toks[0]) === 'elseif');
 					}
 				}
 				const own = statementTokens(source, node.span);
