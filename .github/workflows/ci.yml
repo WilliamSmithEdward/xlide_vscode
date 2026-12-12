@@ -37,12 +37,12 @@ jobs:
         run: npm run compile
 
   test:
-    name: Test (shard ${{ matrix.shard }}/4)
+    name: Test (shard ${{ matrix.shard }}/2)
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -54,7 +54,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Test
-        run: npx --no-install vitest run --shard=${{ matrix.shard }}/4
+        run: npx --no-install vitest run --shard=${{ matrix.shard }}/2
 
   # Windows-specific regressions run in a single runner (Ubuntu already runs
   # every test file in the sharded test job above):
