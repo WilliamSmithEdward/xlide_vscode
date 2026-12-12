@@ -42,7 +42,7 @@ import {
 	withKnownLocals,
 	type SourceNameScope,
 } from '../typeInference';
-import { activeModuleMembers, matchParenFrom, pluralizeCount, rawExpressionTokens, statementTokensAfterLeadingLabel, tokenName, tokenText } from '../walker';
+import { activeModuleMembers, matchParenFrom, pluralizeCount, rawExpressionTokens, statementAndBranchSpans, statementTokensAfterLeadingLabel, tokenName, tokenText } from '../walker';
 import { moduleOptionBase, shapeSubscriptViolation, type FixedArrayBound } from './arrays';
 import { isBareOrVbaQualifiedIntrinsicCall } from './shared';
 import { resolveRuntimeFunction } from '../../runtime/vbaRuntime';
@@ -76,20 +76,25 @@ export function checkTypeFieldArrays(
 		const valuesAt = knownLocalLiteralValuesAt(source, member, symbols, activity);
 		const statesAt: MemberStatesAt | undefined = types.size === 0 ? undefined : typeMemberStatesAt(source, symbols, member, types, activity, optionBase);
 		walkWithSubjects(source, member.body, activity, symbols, member, types, undefined, (stmt, subject) => {
-			const toks = statementTokensAfterLeadingLabel(source, stmt.span);
 			const lookup = withKnownLocals(constants, valuesAt(stmt));
-			for (const hit of lenOfArrays(stmt.span, toks, symbols, member, types, subject, sourceNames, valueType)) {
-				push(hit.rule, hit.message, hit.span);
-			}
-			if (!statesAt || ['redim', 'erase'].includes(tokenText(toks[0]))) {
-				return; // a ReDim's bounds are not subscripts
-			}
-			for (let i = 0; i < toks.length; i++) {
-				const root = typeRootAt(toks, i, symbols, member, types, subject);
-				const states = root ? statesAt(stmt, stmt.span.start + toks[i].start) : undefined;
-				const hit = root && states ? chainViolation(stmt.span, toks, i, fieldChain(toks, root, types), states, lookup) : undefined;
-				if (hit) {
-					push(hit.rule ?? 'arraySubscriptOutOfBounds', hit.message, hit.span);
+			const isSingleLineIf = stmt.kind === 'Statement' && (stmt.singleLineIfBranches?.length ?? 0) > 0;
+			for (const span of statementAndBranchSpans(stmt)) {
+				const rawToks = statementTokensAfterLeadingLabel(source, span);
+				const thenIndex = isSingleLineIf && span === stmt.span ? rawToks.findIndex((tok) => tokenText(tok) === 'then') : -1;
+				const toks = thenIndex >= 0 ? rawToks.slice(0, thenIndex + 1) : rawToks;
+				for (const hit of lenOfArrays(span, toks, symbols, member, types, subject, sourceNames, valueType)) {
+					push(hit.rule, hit.message, hit.span);
+				}
+				if (!statesAt || ['redim', 'erase'].includes(tokenText(toks[0]))) {
+					continue; // a ReDim's bounds are not subscripts
+				}
+				for (let i = 0; i < toks.length; i++) {
+					const root = typeRootAt(toks, i, symbols, member, types, subject);
+					const states = root ? statesAt(stmt, span.start + toks[i].start) : undefined;
+					const hit = root && states ? chainViolation(span, toks, i, fieldChain(toks, root, types), states, lookup) : undefined;
+					if (hit) {
+						push(hit.rule ?? 'arraySubscriptOutOfBounds', hit.message, hit.span);
+					}
 				}
 			}
 		});
@@ -150,8 +155,12 @@ function boundViolation(
 	}
 	const close = matchParenFrom(toks, start - 1);
 	const dimension = after === ',' && close > step.at + 2 ? toks.slice(step.at + 2, close) : [];
-	const value = dimension.length === 1 && dimension[0].kind === 'integerLiteral' ? Number(dimension[0].rawText) : undefined;
-	if (value === undefined || (value >= 1 && value <= shape.dims.length)) {
+	const dimRaw = dimension.length === 1 && dimension[0].kind === 'integerLiteral' ? dimension[0].rawText.replace(/[%&^]$/, '') : undefined;
+	const value = dimRaw === undefined ? undefined
+		: /^&h/i.test(dimRaw) ? parseInt(dimRaw.slice(2), 16)
+			: /^&o/i.test(dimRaw) ? parseInt(dimRaw.slice(2), 8)
+				: Number(dimRaw);
+	if (value === undefined || !Number.isFinite(value) || (value >= 1 && value <= shape.dims.length)) {
 		return undefined;
 	}
 	return {

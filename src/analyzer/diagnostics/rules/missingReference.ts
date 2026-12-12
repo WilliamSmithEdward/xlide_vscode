@@ -21,6 +21,7 @@
 // does not exist yet, and guessing between the two would put a reference
 // suggestion on ordinary broken code.
 
+import type { ConditionalActivityTracker } from '../../conditional/conditionalCompilation';
 import { referencedProjectNames, type ReferencedProjectSurface } from '../../symbols/referencedProjects';
 import { buildModuleSymbols } from '../../symbols/buildModuleSymbols';
 import { isProcedureKind, type ModuleSymbols, type VbaSymbol } from '../../symbols/symbolModel';
@@ -116,7 +117,7 @@ function qualifiedNamesIn(source: string, bindings?: SourceQualifierBindings): A
 		if (toks[i + 2].kind !== 'identifier' && toks[i + 2].kind !== 'keyword' && toks[i + 2].kind !== 'bracketedIdentifier') { continue; }
 		// A member access further along a chain (`a.b.c`) is not a library
 		// qualifier: `b` there is a member of whatever `a` is.
-		if (i > 0 && toks[i - 1].rawText === '.') { continue; }
+		if (i > 0 && (toks[i - 1].rawText === '.' || toks[i - 1].rawText === '!')) { continue; }
 		const typeQualifier = ['as', 'new', 'implements'].includes(toks[i - 1]?.rawText.toLowerCase() ?? '');
 		if (bindings && !typeQualifier) {
 			while (procedureIndex < procedures.length && procedures[procedureIndex].fullSpan.end < toks[i].start) { procedureIndex++; }
@@ -161,6 +162,7 @@ export function checkMissingScriptingReference(
 	referencedLibraries: readonly string[] | undefined,
 	projectTypes: ReadonlySet<string>,
 	push: PushFn,
+	activity?: ConditionalActivityTracker,
 ): void {
 	if (referencedLibraries === undefined || referencedLibraries.some((name) => name.toLowerCase() === 'scripting')) {
 		return;
@@ -169,6 +171,13 @@ export function checkMissingScriptingReference(
 	for (let i = 0; i + 1 < toks.length; i++) {
 		const word = toks[i].rawText.toLowerCase();
 		if (word !== 'as' && word !== 'new') {
+			continue;
+		}
+		if (i > 0 && (toks[i - 1].rawText === '.' || toks[i - 1].rawText === '!')) {
+			continue;
+		}
+		// `Name oldPath As Dictionary` is the file-rename statement, not a type clause.
+		if (word === 'as' && i >= 2 && toks[i - 2].rawText.toLowerCase() === 'name') {
 			continue;
 		}
 		let at = i + 1;
@@ -181,11 +190,15 @@ export function checkMissingScriptingReference(
 		if (!name || !lower || (!qualified && (!SCRIPTING_TYPES.has(lower) || projectTypes.has(lower) || toks[at + 1]?.rawText === '.'))) {
 			continue;
 		}
+		const span = { start: toks[at].start, end: (qualified ? toks[at + 2] : toks[at]).end };
+		if (activity?.isInactive(span)) {
+			continue;
+		}
 		push(
 			'missingLibraryReference',
 			`'${name}' is the Scripting Runtime's, which this project does not reference. Add a reference to Microsoft Scripting Runtime, or bind late: `
 			+ `Dim x As Object: Set x = CreateObject("Scripting.${name}"). This is a VBE compile error: User-defined type not defined.`,
-			{ start: toks[at].start, end: (qualified ? toks[at + 2] : toks[at]).end },
+			span,
 			{ addLibraryReference: { library: 'scripting' } },
 		);
 		return;
@@ -256,6 +269,7 @@ export function checkMissingLibraryReference(
 	project?: ProjectNames,
 	/** Whether a name is a type, a library's or the project's: `Collection.Count` names no library, and invalid-as-type-name reports it (issue #1720). */
 	isTypeName: (name: string) => boolean = () => false,
+	activity?: ConditionalActivityTracker,
 ): void {
 	const present = librariesInModel(model);
 	// Nothing is known about any library, so nothing can be said about one
@@ -266,8 +280,10 @@ export function checkMissingLibraryReference(
 	const seen = new Set<string>();
 	let qualifiers: ReadonlySet<string> | undefined;
 	const tokens = tokenizeCached(source).filter(token => token.kind !== 'comment' && token.kind !== 'newline');
-	const explicit = tokens.some((token, i) => token.rawText.toLowerCase() === 'option' && tokens[i + 1]?.rawText.toLowerCase() === 'explicit');
+	const explicit = tokens.some((token, i) => token.rawText.toLowerCase() === 'option' && tokens[i + 1]?.rawText.toLowerCase() === 'explicit'
+		&& !activity?.isInactive({ start: token.start, end: tokens[i + 1].end }));
 	for (const found of qualifiedNamesIn(source, bindings ?? {symbols: buildModuleSymbols('', 'standard', source)})) {
+		if (activity?.isInactive(found.span)) { continue; }
 		// Without Option Explicit an unknown value receiver is an implicit Variant,
 		// not a missing-library compile error (native Excel control).
 		if (!found.typeQualifier && !explicit) { continue; }

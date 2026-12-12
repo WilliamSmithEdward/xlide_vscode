@@ -820,6 +820,7 @@ export const DIAGNOSTIC_RULE_REGISTRY: readonly DiagnosticRuleEntry[] = [
 	},
 	{
 		name: 'meOutsideObjectModule',
+		blockHeaders: true,
 		procedureStatements: (ctx, push) => checkMeOutsideObjectModule(ctx.moduleKind, ctx.source, push),
 	},
 	{
@@ -1035,6 +1036,7 @@ export const DIAGNOSTIC_RULE_REGISTRY: readonly DiagnosticRuleEntry[] = [
 			ctx.source, ctx.opts.referencedLibraries,
 			new Set([...(ctx.memberCtx.projectClassMembers ?? []).map((type) => type.name), ...(ctx.symbols.root.children ?? []).map((symbol) => symbol.name)].map((name) => name.toLowerCase())),
 			push,
+			ctx.activity,
 		),
 	},
 	{
@@ -1053,6 +1055,7 @@ export const DIAGNOSTIC_RULE_REGISTRY: readonly DiagnosticRuleEntry[] = [
 				projectModuleNames: ctx.opts.projectModuleNames,
 			},
 			(name) => libraryTypeKind(name, ctx.opts) !== undefined || projectTypeNames(ctx.mod, ctx.activity, ctx.opts).has(name.toLowerCase()),
+			ctx.activity,
 		),
 	},
 	{

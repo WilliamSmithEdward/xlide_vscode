@@ -661,8 +661,8 @@ function parameterJunk(param: readonly VbaToken[]): VbaToken | undefined {
 		return undefined;
 	}
 	i++;
-	// A type character glued to the name, `s$`, and an array's `()`.
-	if (param[i] && param[i].start === name.end && /^[$%&!#@]$/.test(param[i].rawText)) {
+	// A type character glued to the name, `s$` / `x^`, and an array's `()`.
+	if (param[i] && param[i].start === name.end && /^[$%&!#@^]$/.test(param[i].rawText)) {
 		i++;
 	}
 	if (param[i]?.rawText === '(' && param[i + 1]?.rawText === ')') {
@@ -675,13 +675,42 @@ function parameterJunk(param: readonly VbaToken[]): VbaToken | undefined {
 	return next;
 }
 
+/** Index of the `Print` token when a statement (or a single-line If's Then arm) is a Print statement. */
+function findPrintStatementHead(toks: readonly VbaToken[], head: number): number {
+	const checkAt = (start: number): number => {
+		if (start < toks.length && tokenText(toks[start]) === 'print') {
+			return start;
+		}
+		if (start + 2 < toks.length && toks[start + 1].rawText === '.' && tokenText(toks[start + 2]) === 'print') {
+			return start + 2;
+		}
+		return -1;
+	};
+	if (tokenText(toks[head]) !== 'if') {
+		return checkAt(head);
+	}
+	let depth = 0;
+	for (let i = head + 1; i < toks.length; i++) {
+		const raw = toks[i].rawText;
+		if (raw === '(') {
+			depth++;
+		} else if (raw === ')') {
+			depth--;
+		} else if (depth === 0 && tokenText(toks[i]) === 'then' && toks[i - 1]?.rawText !== '.' && toks[i - 1]?.rawText !== '!') {
+			return checkAt(i + 1);
+		}
+	}
+	return -1;
+}
+
 /**
  * A statement keyword where a value goes: inside parentheses, after an
  * assignment's `=`, after Print, and after Case.
  */
 function checkValueKeywords(source: string, span: Span, context: 'statement' | 'const', push: PushFn): void {
 	const toks = statementTokens(source, span);
-	const print = toks.findIndex((tok) => tokenText(tok) === 'print');
+	const head = isDecimalLineNumber(toks[0]) ? 1 : 0;
+	const print = findPrintStatementHead(toks, head);
 	let valueFrom: number;
 	if (context === 'const') {
 		valueFrom = 0;
@@ -767,12 +796,13 @@ const ARGUMENT_LIST_WORDS: ReadonlySet<string> = new Set([...VALUE_WORD_ERRORS.k
 
 function checkValueWords(source: string, span: Span, push: PushFn): void {
 	const toks = statementTokens(source, span);
-	// A Print list, `Debug.Print "a"; Tab(5)` or `Print #1, Spc(2)`, takes Tab and Spc.
-	const print = toks.findIndex((tok, i) => tokenText(tok) === 'print' && (i === 0 || toks[i - 1].rawText === '.'));
 	const head = isDecimalLineNumber(toks[0]) ? 1 : 0;
+	const isIf = tokenText(toks[head]) === 'if';
+	// A Print list, `Debug.Print "a"; Tab(5)` or `Print #1, Spc(2)`, takes Tab and Spc.
+	const print = findPrintStatementHead(toks, head);
 	const assigned = valueStart(source, span, toks);
 	// After `=`; failing that, a Print list's items and an If's condition.
-	const condition = assigned < 0 && print < 0 && tokenText(toks[head]) === 'if';
+	const condition = assigned < 0 && print < 0 && isIf;
 	const valueFrom = assigned >= 0 ? assigned : print >= 0 ? print + 1 : condition ? head + 1 : -1;
 	// The condition ends at Then; the arms are statements of their own.
 	const valueEnd = condition ? toks.findIndex((tok) => tokenText(tok) === 'then') : -1;
@@ -782,6 +812,9 @@ function checkValueWords(source: string, span: Span, push: PushFn): void {
 	for (let i = 0; i < toks.length; i++) {
 		depth += toks[i].rawText === '(' ? 1 : toks[i].rawText === ')' ? -1 : 0;
 		const word = tokenText(toks[i]);
+		if (depth === 0 && i >= valueFrom && valueFrom >= 0 && toks[i].kind === 'keyword' && word === 'else') {
+			return;
+		}
 		const error = VALUE_WORD_ERRORS.get(word);
 		const next = toks[i + 1]?.rawText;
 		if (!error || (depth === 0 && (valueFrom < 0 || i < valueFrom)) || (valueEnd >= 0 && i >= valueEnd) || ['.', '!'].includes(toks[i - 1]?.rawText ?? '') || ['.', '!', ':='].includes(next ?? '')) {

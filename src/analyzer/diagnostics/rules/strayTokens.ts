@@ -59,7 +59,7 @@ export function checkStrayCharacters(
 			statementHead = tok;
 			// `#Const`, `#If` lines are directives; `Print #1, x` names a file.
 			afterHash = tok.kind === 'directive';
-		} else if (tok.kind === 'keyword' && (tokenText(tok) === 'then' || tokenText(tok) === 'else')) {
+		} else if (tok.kind === 'keyword' && (tokenText(tok) === 'then' || tokenText(tok) === 'else') && prior?.rawText !== '.' && prior?.rawText !== '!') {
 			// A one-line If runs a statement after Then and another after Else:
 			// `If x Then Debug.Print a; b` is a Print list (issue #143).
 			statementHead = undefined;

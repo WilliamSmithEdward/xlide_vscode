@@ -97,7 +97,7 @@ export function forEachExpressionInBody(
 				break;
 			case 'IfBlock':
 				for (const branch of node.branches) {
-					if (branch.condition) {
+					if (branch.condition && !activity?.isInactive(branch.headerSpan)) {
 						forEachSubExpression(branch.condition, visit);
 					}
 				}
