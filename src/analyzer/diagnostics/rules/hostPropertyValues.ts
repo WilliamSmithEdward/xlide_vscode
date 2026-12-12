@@ -185,6 +185,7 @@ export function formulaStringProblem(target: MemberCompletion, valueTokens: read
 	}
 	let depth = 0;
 	let inString = false;
+	let inSingleQuote = false;
 	let why: string | undefined;
 	for (let i = 1; i < text.length && why === undefined; i++) {
 		const ch = text[i];
@@ -196,8 +197,18 @@ export function formulaStringProblem(target: MemberCompletion, valueTokens: read
 			}
 			continue;
 		}
+		if (inSingleQuote) {
+			if (ch === "'" && text[i + 1] === "'") {
+				i++;
+			} else if (ch === "'") {
+				inSingleQuote = false;
+			}
+			continue;
+		}
 		if (ch === '"') {
 			inString = true;
+		} else if (ch === "'") {
+			inSingleQuote = true;
 		} else if (ch === '(') {
 			depth++;
 		} else if (ch === ')' && --depth < 0) {

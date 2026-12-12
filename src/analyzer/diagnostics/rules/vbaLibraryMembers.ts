@@ -58,7 +58,7 @@ export function checkVbaLibraryMembers(
 				const toks = statementTokens(source, span);
 				const at = (k: number) => ({ start: span.start + toks[k].start, end: span.start + toks[k].end });
 				for (let i = 0; i + 2 < toks.length; i++) {
-					if (tokenText(toks[i]) !== 'vba' || toks[i - 1]?.rawText === '.' || toks[i + 1].rawText !== '.') {
+					if (tokenText(toks[i]) !== 'vba' || toks[i - 1]?.rawText === '.' || toks[i - 1]?.rawText === '!' || toks[i + 1].rawText !== '.') {
 						continue;
 					}
 					const first = nameAt(toks, i + 2);
@@ -108,7 +108,7 @@ function checkExcelLibraryNames(source: string, mod: ModuleNode, activity: Condi
 			for (const span of statementAndBranchSpans(stmt)) {
 				const toks = statementTokens(source, span);
 				for (let i = 0; i + 2 < toks.length; i++) {
-					if (tokenText(toks[i]) !== 'excel' || toks[i - 1]?.rawText === '.' || toks[i + 1].rawText !== '.'
+					if (tokenText(toks[i]) !== 'excel' || toks[i - 1]?.rawText === '.' || toks[i - 1]?.rawText === '!' || toks[i + 1].rawText !== '.'
 						|| ['as', 'new'].includes(tokenText(toks[i - 1]) ?? '')) {
 						continue;
 					}

@@ -514,7 +514,7 @@ function runtimeStatementValueHits(
 		}
 		if (tokenText(tok) === 'like' && toks[i + 1]?.kind === 'stringLiteral') {
 			const pattern = stringLiteralValue(toks[i + 1].rawText);
-			const problem = invalidLikePattern(pattern);
+			const problem = invalidLikePattern(pattern, /^[ \t]*Option[ \t]+Compare[ \t]+Text\b/im.test(source));
 			// The matcher meets a bad list only with a character left to
 			// compare, so the string matched decides it (issue #193).
 			const subject = likeSubject(toks, i, knownStrings);
@@ -592,10 +592,27 @@ function numericOperandBefore(toks: readonly VbaToken[], index: number): number 
 			if (toks[start].rawText === '(') { depth--; if (depth === 0) { break; } }
 		}
 		if (start < 0) { return undefined; }
+		const beforeOpen = toks[start - 1];
+		if (beforeOpen && (
+			beforeOpen.kind === 'identifier'
+			|| beforeOpen.kind === 'bracketedIdentifier'
+			|| beforeOpen.rawText === ')'
+			|| beforeOpen.rawText === ']'
+			|| '$%&!#@^'.includes(beforeOpen.rawText)
+			|| (beforeOpen.kind === 'keyword' && !GROUPING_PREFIX_KEYWORDS.has(tokenText(beforeOpen)))
+		)) {
+			return undefined;
+		}
 		return numericLiteralGroupValue(toks.slice(start + 1, end));
 	}
 	return numericLiteralGroupValue([toks[end]]);
 }
+
+const GROUPING_PREFIX_KEYWORDS: ReadonlySet<string> = new Set([
+	'if', 'elseif', 'then', 'else', 'while', 'until', 'case', 'to', 'step',
+	'and', 'or', 'xor', 'eqv', 'imp', 'not', 'mod', 'is', 'like', 'return',
+	'print', 'debug',
+]);
 
 /** A numeric literal (optionally signed and parenthesized) right after `index`. */
 function numericOperandAfter(toks: readonly VbaToken[], index: number): number | undefined {
@@ -733,7 +750,7 @@ function charListHas(list: string, c: string): boolean {
 }
 
 /** Why a Like pattern raises error 93, or undefined when it is well formed. */
-function invalidLikePattern(pattern: string): string | undefined {
+function invalidLikePattern(pattern: string, compareText = false): string | undefined {
 	for (let i = 0; i < pattern.length; i++) {
 		if (pattern[i] !== '[') {
 			continue;
@@ -747,8 +764,16 @@ function invalidLikePattern(pattern: string): string | undefined {
 			body = body.slice(1);
 		}
 		for (let k = 1; k + 1 < body.length; k++) {
-			if (body[k] === '-' && body[k - 1] > body[k + 1]) {
-				return `has the reversed range ${body[k - 1]}-${body[k + 1]}`;
+			if (body[k] === '-') {
+				const lo = body[k - 1];
+				const hi = body[k + 1];
+				const reversed = compareText
+					? lo.toLowerCase() > hi.toLowerCase()
+					: lo > hi;
+				if (reversed) {
+					return `has the reversed range ${lo}-${hi}`;
+				}
+				k += 2;
 			}
 		}
 		i = close;
@@ -1048,8 +1073,8 @@ function argumentRelationHit(
 				return undefined;
 			}
 			const [rate, pmt, pv] = [value(0), value(1), value(2)];
-			const fv = call.slots.length >= 4 && present(4) ? value(3) : 0;
-			const type = call.slots.length >= 5 && present(5) ? value(4) : 0;
+			const fv = call.slots.length >= 4 && call.slots[3].length > 0 ? value(3) : 0;
+			const type = call.slots.length >= 5 && call.slots[4].length > 0 ? value(4) : 0;
 			if (rate === undefined || pmt === undefined || pv === undefined || fv === undefined || type === undefined) {
 				return undefined;
 			}
@@ -1172,9 +1197,9 @@ function dateAddPastMaximum(
 	if (count === undefined || count === 0) {
 		return undefined;
 	}
-	// The count is held as a Long: 2147483648 of any interval overflows
+	// The count is held as a Long: outside [-2147483648, 2147483647] overflows
 	// (issue #332, measured in Excel 16.0).
-	if (Math.abs(count) > 2147483647) {
+	if (count < -2147483648 || count > 2147483647) {
 		const first = numberSlot[0];
 		const last = numberSlot[numberSlot.length - 1];
 		return {

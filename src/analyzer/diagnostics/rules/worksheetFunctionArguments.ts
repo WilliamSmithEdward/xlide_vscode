@@ -102,7 +102,7 @@ export function worksheetFunctionRefusal(name: string, args: readonly (readonly 
 		case 'match': {
 			const items = arrayLiteral(args[1]);
 			const exact = values[2] === 0;
-			if (!items || !exact || a === undefined || items.some((item) => typeof item !== typeof a)) {
+			if (!items || !exact || a === undefined || (typeof a === 'string' && /[*?~]/.test(a)) || items.some((item) => typeof item !== typeof a)) {
 				return undefined;
 			}
 			const same = (item: Literal): boolean => (typeof a === 'string' && typeof item === 'string' ? a.toLowerCase() === item.toLowerCase() : a === item);

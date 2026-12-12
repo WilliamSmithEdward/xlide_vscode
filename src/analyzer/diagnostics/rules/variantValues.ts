@@ -295,9 +295,12 @@ export function checkVariantValueMisuse(
 			const literals = scalarsFor(valuesAt(stmt));
 			const scalars = { get: (lower: string): string | undefined => cells.get(lower) ?? literals.get(lower) };
 			const arrays = arraysFor(shapesAt(stmt));
+			const isSingleLineIf = stmt.kind === 'Statement' && (stmt.singleLineIfBranches?.length ?? 0) > 0;
 			for (const span of statementAndBranchSpans(stmt)) {
-				const toks = statementTokens(source, span);
-				const target = bareAssignmentTarget(source, span);
+				const rawToks = statementTokens(source, span);
+				const thenIndex = isSingleLineIf && span === stmt.span ? rawToks.findIndex((tok) => tokenText(tok) === 'then') : -1;
+				const toks = thenIndex >= 0 ? rawToks.slice(0, thenIndex + 1) : rawToks;
+				const target = thenIndex >= 0 ? undefined : bareAssignmentTarget(source, span);
 				const targetIndex = target ? toks.findIndex((tok) => tok.rawText === '=') - 1 : -1;
 				let propertyAssignmentEquals: number | undefined;
 				for (let i = 0; i < toks.length; i++) {

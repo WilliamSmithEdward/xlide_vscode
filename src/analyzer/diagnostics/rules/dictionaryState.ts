@@ -91,7 +91,12 @@ export function checkDictionaryState(
 				states.clear();
 			}
 			if (node.kind === 'Statement' && node.singleLineIfBranches) {
-				forget(namesIn(source, node.span));
+				const names = namesIn(source, node.span);
+				const subject = withSubjects[withSubjects.length - 1];
+				if (subject && statementTokensAfterLeadingLabel(source, node.span).some((tok) => tok.rawText === '.')) {
+					names.add(subject);
+				}
+				forget(names);
 				return;
 			}
 			const own = statementTokensAfterLeadingLabel(source, node.span);
@@ -160,7 +165,12 @@ export function checkDictionaryState(
 				if (tokenText(toks[0]) === 'for' && tokenText(toks[1]) === 'each' && tokenText(toks[3]) === 'in' && toks.length === 5 && tokenName(toks[2])) {
 					return new Set([tokenName(toks[2])!.toLowerCase()]);
 				}
-				return namesIn(source, stmt.span);
+				const touched = namesIn(source, stmt.span);
+				const subject = withSubjects[withSubjects.length - 1];
+				if (subject && toks.some((tok) => tok.rawText === '.')) {
+					touched.add(subject);
+				}
+				return touched;
 			},
 			enter: (node) => {
 				if (node.kind !== 'WithBlock') {

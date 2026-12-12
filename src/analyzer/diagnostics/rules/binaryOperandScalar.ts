@@ -76,16 +76,21 @@ export function checkBinaryOperandScalar(
 				);
 				return;
 			}
-			// A unary minus negates one value, and an array is none: `-a` is
-			// Type mismatch, where `Not a` compiles (measured in Excel 16.0).
-			if (expr.exprKind === 'UnaryExpr' && expr.operator === '-' && expr.operand.exprKind === 'IdentifierExpr'
-				&& shapes.get(expr.operand.name.toLowerCase())?.isArray === true) {
-				push(
-					'nonScalarBinaryOperand',
-					`The '-' operator requires a scalar operand, but '${expr.operand.name}' is declared As an array. This will fail to compile with 'Type mismatch'.`,
-					expr.operand.span,
-				);
-				return;
+			// A unary minus negates one value, and an array is none: `-a` and
+			// `-(a)` are Type mismatch, where `Not a` compiles (measured in Excel 16.0).
+			if (expr.exprKind === 'UnaryExpr' && expr.operator === '-') {
+				let operand = expr.operand;
+				while (operand.exprKind === 'ParenExpr') {
+					operand = operand.inner;
+				}
+				if (operand.exprKind === 'IdentifierExpr' && shapes.get(operand.name.toLowerCase())?.isArray === true) {
+					push(
+						'nonScalarBinaryOperand',
+						`The '-' operator requires a scalar operand, but '${operand.name}' is declared As an array. This will fail to compile with 'Type mismatch'.`,
+						operand.span,
+					);
+					return;
+				}
 			}
 			// `Case a` compares the Select value with a, and an array is no value
 			// to compare (issue #1415, measured in Excel, Word, PowerPoint and
@@ -121,7 +126,10 @@ export function checkBinaryOperandScalar(
 }
 
 function isNothing(expr: ExprNode): boolean {
-	const inner = expr.exprKind === 'ParenExpr' ? expr.inner : expr;
+	let inner = expr;
+	while (inner.exprKind === 'ParenExpr') {
+		inner = inner.inner;
+	}
 	return inner.exprKind === 'LiteralExpr' && inner.literalKind === 'nothing';
 }
 

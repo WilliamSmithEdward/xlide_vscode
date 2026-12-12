@@ -38,7 +38,7 @@ import type { VbaToken } from '../../lexer/tokenKinds';
 const INTEGER_MAX = 32767;
 const LONG_MAX = 2147483647;
 const LONGLONG_MAX = 9223372036854775807n;
-const SINGLE_MAX = 3.402823e38;
+const SINGLE_MAX = 3.4028235e38;
 const CURRENCY_MAX = 922337203685477.5807;
 
 export function checkSuffixedLiteralOverflow(
@@ -139,9 +139,15 @@ function checkInteger(tok: VbaToken, next: VbaToken | undefined, push: PushFn): 
 	if (suffix === '%' && value > BigInt(INTEGER_MAX)) {
 		reject(`The literal '${raw}' is outside the Integer range -32768 to 32767 of its '%' type suffix.`);
 	} else if (suffix === '&' && value > BigInt(LONG_MAX)) {
-		// `3000000000&"x"` reads as concatenation; only a `&` nothing follows,
-		// or an operator follows, is the Long suffix.
-		if (next === undefined || next.kind === 'newline' || next.kind === 'colon' || next.kind === 'comment' || next.kind === 'operator' || next.kind === 'punctuation') {
+		// `3000000000&"x"`, `3000000000&(1 + 2)`, `3000000000&-1` read as
+		// concatenation; only a `&` nothing follows, or a non-operand-starting
+		// operator/punctuation follows, is the Long suffix.
+		const startsConcatOperand = next !== undefined && (
+			next.rawText === '('
+			|| next.rawText === '-'
+			|| next.rawText === '+'
+		);
+		if (!startsConcatOperand && (next === undefined || next.kind === 'newline' || next.kind === 'colon' || next.kind === 'comment' || next.kind === 'operator' || next.kind === 'punctuation')) {
 			reject(`The literal '${raw}' is outside the Long range -2147483648 to 2147483647 of its '&' type suffix.`);
 		}
 	} else if (suffix === '^' && value > LONGLONG_MAX) {
@@ -255,8 +261,13 @@ function datePartProblem(text: string): string | undefined {
 			return undefined;
 		}
 		month = fromName;
-		day = Number(numbers[0]);
-		yearText = numbers[1];
+		if (numbers.length === 2 && numbers[0].length >= 3 && numbers[1].length <= 2) {
+			yearText = numbers[0];
+			day = Number(numbers[1]);
+		} else {
+			day = Number(numbers[0]);
+			yearText = numbers[1];
+		}
 		if (numbers.length === 1 && day > 31) {
 			return undefined; // `#Jan 2000#` is a month and a year
 		}
