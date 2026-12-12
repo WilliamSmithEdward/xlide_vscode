@@ -55,15 +55,19 @@ export function checkRefusedDeclarations(
 	push: PushFn,
 ): void {
 	checkPrivateTypesInPublicSignatures(source, mod, moduleKind, activity, push);
-	const typeNames = new Map<string, Span>();
-	const enumNames = new Map<string, Span>();
+	const typeNames = new Map<string, Span[]>();
+	const enumNames = new Map<string, Span[]>();
 	// Two Enums or two Types of one name: Ambiguous name detected (issue
-	// #639, measured in Excel 16.0).
-	const repeatedName = (seen: Map<string, Span>, name: string, span: Span, kinds: string): void => {
-		if (seen.has(name.toLowerCase())) {
+	// #639, measured in Excel 16.0). Mutually exclusive #If/#Else arms do not conflict.
+	const repeatedName = (seen: Map<string, Span[]>, name: string, span: Span, kinds: string): void => {
+		const key = name.toLowerCase();
+		const prior = seen.get(key);
+		if (prior?.some((earlier) => !activity?.mutuallyExclusive(earlier, span))) {
 			push('typeEnumNameConflict', `Two ${kinds} in this module are both named '${name}'. This is a VBE compile error: Ambiguous name detected.`, span);
+		} else if (prior) {
+			prior.push(span);
 		} else {
-			seen.set(name.toLowerCase(), span);
+			seen.set(key, [span]);
 		}
 	};
 	for (const member of activeModuleMembers(mod, activity)) {
@@ -173,15 +177,24 @@ export function checkRefusedDeclarations(
 				break;
 		}
 	}
-	for (const [name, span] of enumNames) {
-		const typeSpan = typeNames.get(name);
-		if (typeSpan) {
-			const later = typeSpan.start > span.start ? typeSpan : span;
-			push(
-				'typeEnumNameConflict',
-				`A Type and an Enum in this module are both named '${source.slice(later.start, later.end)}'. This is a VBE compile error: Ambiguous name detected.`,
-				later,
+	for (const [name, eSpans] of enumNames) {
+		const tSpans = typeNames.get(name);
+		if (!tSpans) {
+			continue;
+		}
+		for (const span of eSpans) {
+			const conflict = tSpans.find(
+				(typeSpan) => !activity?.mutuallyExclusive(span, typeSpan),
 			);
+			if (conflict) {
+				const later = conflict.start > span.start ? conflict : span;
+				push(
+					'typeEnumNameConflict',
+					`A Type and an Enum in this module are both named '${source.slice(later.start, later.end)}'. This is a VBE compile error: Ambiguous name detected.`,
+					later,
+				);
+				break;
+			}
 		}
 	}
 }

@@ -156,10 +156,16 @@ export function typeMemberStatesAt(
 		// guard it: `If Not t.o Is Nothing Then t.o.Add 1`.
 		const singleLineIf = (node.kind === 'Statement' && node.singleLineIfBranches !== undefined) || node.singleLineIfTail === true;
 		if (singleLineIf) {
-			const then = toks.findIndex((tok) => tokenText(tok) === 'then');
-			if (then > 0) {
-				forget(rootsIn(toks.slice(0, then), subject));
-				branches.set(node, { then: node.span.start + toks[then].start, states });
+			let lastThen = -1;
+			for (let k = toks.length - 1; k >= 0; k--) {
+				if (tokenText(toks[k]) === 'then') {
+					lastThen = k;
+					break;
+				}
+			}
+			if (lastThen > 0) {
+				forget(rootsIn(toks.slice(0, lastThen), subject));
+				branches.set(node, { then: node.span.start + toks[lastThen].start, states });
 				shared = true;
 			}
 			forget(rootsIn(toks, subject));
@@ -309,7 +315,7 @@ function initialStates(
 function passedWhole(toks: readonly VbaToken[], start: number, end: number): boolean {
 	const prev = toks[start - 1];
 	const next = toks[end + 1];
-	const opens = prev === undefined || prev.rawText === '(' || prev.rawText === ',' || prev.kind === 'identifier' || (prev.kind === 'keyword' && tokenText(prev) === 'call');
+	const opens = prev === undefined || prev.rawText === '(' || prev.rawText === ',' || prev.rawText === ':=' || prev.kind === 'identifier' || (prev.kind === 'keyword' && tokenText(prev) === 'call');
 	const closes = next === undefined || next.rawText === ')' || next.rawText === ',' || next.rawText === ':' || next.kind === 'comment';
 	return opens && closes;
 }

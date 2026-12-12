@@ -66,6 +66,9 @@ export function moduleTypes(source: string, mod: ModuleNode, activity: Condition
 		}
 		const fields = new Map<string, TypeFieldInfo>();
 		for (const field of member.fields) {
+			if (isInactiveNode(activity, field)) {
+				continue;
+			}
 			// Bounds a module Const or Enum member states are read too, and
 			// bounds that cannot be read still make the field fixed (issue #366).
 			const bounds = field.isArray ? boundsTokens(source, field.span) : undefined;

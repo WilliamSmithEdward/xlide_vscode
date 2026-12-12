@@ -41,6 +41,7 @@ import {
 	forEachVariableGroup,
 	isInactiveNode,
 	matchParenFrom,
+	statementAndBranchSpans,
 	statementTokens,
 	statementTokensAfterLeadingLabel,
 	tokenName,
@@ -167,8 +168,11 @@ export function checkMeOutsideObjectModule(
 			if (tokenText(toks[i]) !== 'me') {
 				continue;
 			}
-			if (i > 0 && toks[i - 1].rawText === '.') {
+			if (i > 0 && (toks[i - 1].rawText === '.' || toks[i - 1].rawText === '!')) {
 				continue; // a member named Me, not the Me keyword
+			}
+			if (toks[i + 1]?.rawText === ':=') {
+				continue; // a named argument label `Foo Me:=1`
 			}
 			push(
 				'meOutsideObjectModule',
@@ -491,34 +495,31 @@ export function checkRaiseEventTargets(
 		if (member.kind !== 'Procedure') {
 			continue;
 		}
-		forEachProcedureBodyLine(source, member, (lineSpan) => {
-			if (activity?.isInactive(lineSpan)) {
-				return;
-			}
-			// A single physical line can carry several `:`-separated statements
-			// (e.g. `RaiseEvent A: RaiseEvent B`), so check every RaiseEvent on it.
-			for (const hit of raiseEventTargetHits(source, lineSpan)) {
-				const key = hit.name.toLowerCase();
-				if (events.has(key)) {
-					const expected = events.get(key);
-					if (expected !== undefined && hit.argumentCount !== undefined && hit.argumentCount !== expected) {
-						push(
-							'raiseEventArgumentCount',
-							hit.argumentCount > expected
-								? `Event '${hit.name}' takes ${expected} argument${expected === 1 ? '' : 's'}, and RaiseEvent passes ${hit.argumentCount}. This is a VBE compile error: Wrong number of arguments or invalid property assignment.`
-								: `Event '${hit.name}' takes ${expected} argument${expected === 1 ? '' : 's'}, and RaiseEvent passes ${hit.argumentCount}. This is a VBE compile error: Argument not optional.`,
-							hit.span,
-						);
+		forEachStatement(member.body, (stmt) => {
+			for (const span of statementAndBranchSpans(stmt)) {
+				for (const hit of raiseEventTargetHits(source, span)) {
+					const key = hit.name.toLowerCase();
+					if (events.has(key)) {
+						const expected = events.get(key);
+						if (expected !== undefined && hit.argumentCount !== undefined && hit.argumentCount !== expected) {
+							push(
+								'raiseEventArgumentCount',
+								hit.argumentCount > expected
+									? `Event '${hit.name}' takes ${expected} argument${expected === 1 ? '' : 's'}, and RaiseEvent passes ${hit.argumentCount}. This is a VBE compile error: Wrong number of arguments or invalid property assignment.`
+									: `Event '${hit.name}' takes ${expected} argument${expected === 1 ? '' : 's'}, and RaiseEvent passes ${hit.argumentCount}. This is a VBE compile error: Argument not optional.`,
+								hit.span,
+							);
+						}
+						continue;
 					}
-					continue;
+					push(
+						'raiseEventUndeclaredEvent',
+						`Event '${hit.name}' is not declared in this module, so it cannot be raised with RaiseEvent.`,
+						hit.span,
+					);
 				}
-				push(
-					'raiseEventUndeclaredEvent',
-					`Event '${hit.name}' is not declared in this module, so it cannot be raised with RaiseEvent.`,
-					hit.span,
-				);
 			}
-		});
+		}, activity);
 	}
 }
 

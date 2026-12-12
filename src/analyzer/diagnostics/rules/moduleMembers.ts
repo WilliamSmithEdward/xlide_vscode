@@ -118,7 +118,17 @@ export function checkModuleMemberForms(
 					}
 					return;
 				}
-				const statementCall = assignAt < 0 && toks[first + 3]?.rawText !== '.' && toks[first + 3]?.rawText !== '!';
+				const afterClose = toks[first + 3]?.rawText === '(' ? (() => {
+					let depth = 1;
+					let k = first + 4;
+					while (k < toks.length && depth > 0) {
+						if (toks[k].rawText === '(') { depth++; }
+						else if (toks[k].rawText === ')') { depth--; }
+						k++;
+					}
+					return depth === 0 ? toks[k]?.rawText : undefined;
+				})() : toks[first + 3]?.rawText;
+				const statementCall = assignAt < 0 && afterClose !== '.' && afterClose !== '!';
 				if (statementCall && found.length === 1 && ['moduleVariable', 'constant', 'enumMember'].includes(found[0].kind)) {
 					const kind = found[0].kind === 'moduleVariable' ? 'a module variable' : found[0].kind === 'constant' ? 'a constant' : 'an Enum member';
 					push('nonCallableCallStatement', `Cannot call '${label}' because it resolves to ${kind}, not a Sub or Function. This is a VBE compile error: Expected procedure, not variable.`, where);
@@ -140,7 +150,7 @@ export function checkModuleMemberForms(
 			}
 			// Bare `M`, `Call M` and `M = 9`, with M a standard module's Property Get.
 			const bare = tokenName(toks[first]);
-			if (!bare || toks[first + 1]?.rawText === '.' || toks[first + 1]?.rawText === '(') {
+			if (!bare || toks[first + 1]?.rawText === '.' || toks[first + 1]?.rawText === '!' || toks[first + 1]?.rawText === '(') {
 				return;
 			}
 			if (propertyNames.has(bare.toLowerCase())) {

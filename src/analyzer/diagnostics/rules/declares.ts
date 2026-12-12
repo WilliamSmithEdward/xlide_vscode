@@ -72,13 +72,14 @@ function checkDeclareLine(source: string, declare: DeclareNode, push: PushFn): v
 	}
 	let open = -1;
 	for (let i = 0; i < toks.length; i++) {
+		if (toks[i].rawText === '(') {
+			open = i;
+			break;
+		}
 		const word = tokenText(toks[i]);
 		if ((word === 'lib' || word === 'alias') && toks[i + 1] && toks[i + 1].kind !== 'stringLiteral') {
 			refuse(toks[i + 1], `${toks[i].rawText} takes a string literal, and '${toks[i + 1].rawText}' is none`, 'Expected: string constant');
 			return;
-		}
-		if (toks[i].rawText === '(' && open < 0) {
-			open = i;
 		}
 	}
 	const close = open < 0 ? -1 : matchParenFrom(toks, open);
@@ -164,7 +165,7 @@ export function checkUnusableDeclareCalls(
 			for (let i = 0; i < toks.length; i++) {
 				const lower = tokenName(toks[i])?.toLowerCase();
 				const why = lower && !hidden.has(lower) ? failing.get(lower) : undefined;
-				if (!why || toks[i - 1]?.rawText === '.' || toks[i - 1]?.rawText === '!') {
+				if (!why || toks[i - 1]?.rawText === '.' || toks[i - 1]?.rawText === '!' || toks[i + 1]?.rawText === ':=') {
 					continue;
 				}
 				push('unusableDeclare', `'${toks[i].rawText}' ${why}.`, { start: stmt.span.start + toks[i].start, end: stmt.span.start + toks[i].end });

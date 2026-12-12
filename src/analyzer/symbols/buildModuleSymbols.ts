@@ -362,6 +362,7 @@ function buildType(
 	node: TypeNode,
 	moduleName: string,
 	flat: VbaSymbol[],
+	activity?: ConditionalActivityTracker,
 ): VbaSymbol {
 	const children: VbaSymbol[] = [];
 	const symbol: VbaSymbol = {
@@ -374,6 +375,9 @@ function buildType(
 		children,
 	};
 	for (const field of node.fields) {
+		if (isInactiveSymbolNode(activity, field)) {
+			continue;
+		}
 		const fieldSymbol: VbaSymbol = {
 			name: field.name,
 			kind: 'typeField',
@@ -396,6 +400,7 @@ function buildEnum(
 	node: EnumNode,
 	moduleName: string,
 	flat: VbaSymbol[],
+	activity?: ConditionalActivityTracker,
 ): VbaSymbol {
 	const children: VbaSymbol[] = [];
 	const symbol: VbaSymbol = {
@@ -408,6 +413,9 @@ function buildEnum(
 		children,
 	};
 	for (const member of node.members) {
+		if (isInactiveSymbolNode(activity, member)) {
+			continue;
+		}
 		const memberSymbol: VbaSymbol = {
 			name: member.name,
 			kind: 'enumMember',
@@ -496,14 +504,14 @@ export function buildModuleSymbols(
 				break;
 			}
 			case 'Type': {
-				const type = buildType(member, moduleName, flat);
+				const type = buildType(member, moduleName, flat, activity);
 				type.doc = extractLeadingDoc(source, member.span.start);
 				rootChildren.push(type);
 				flat.push(type);
 				break;
 			}
 			case 'Enum': {
-				const en = buildEnum(member, moduleName, flat);
+				const en = buildEnum(member, moduleName, flat, activity);
 				en.doc = extractLeadingDoc(source, member.span.start);
 				rootChildren.push(en);
 				flat.push(en);
@@ -546,7 +554,7 @@ export function buildModuleSymbols(
 		attributes: moduleAttributes,
 	};
 
-	const defTypes = moduleDefTypes(source);
+	const defTypes = moduleDefTypes(source, activity);
 	const implicitLocals = defTypes.size > 0 && !/^[ \t]*Option[ \t]+Explicit\b/im.test(source)
 		? moduleImplicitLocals(source, module, rootChildren)
 		: undefined;
@@ -609,18 +617,23 @@ const defTypesCache: { source: string; types: ReadonlyMap<string, string> }[] = 
  * module's DefType lines: `DefInt A-Z`, `DefStr S, T-U` (MS-VBAL 5.2.2;
  * issue #285, measured in Excel 16.0).
  */
-function moduleDefTypes(source: string): Map<string, string> {
-	const index = defTypesCache.findIndex(entry => entry.source === source);
-	if (index >= 0) {
-		const [entry] = defTypesCache.splice(index, 1);
-		entry.source = source;
-		defTypesCache.unshift(entry);
-		// Each symbol projection still owns its public map. Cached facts must
-		// not change if a consumer casts its ReadonlyMap and mutates it.
-		return new Map(entry.types);
+function moduleDefTypes(source: string, activity?: ConditionalActivityTracker): Map<string, string> {
+	if (!activity) {
+		const index = defTypesCache.findIndex(entry => entry.source === source);
+		if (index >= 0) {
+			const [entry] = defTypesCache.splice(index, 1);
+			entry.source = source;
+			defTypesCache.unshift(entry);
+			// Each symbol projection still owns its public map. Cached facts must
+			// not change if a consumer casts its ReadonlyMap and mutates it.
+			return new Map(entry.types);
+		}
 	}
 	const out = new Map<string, string>();
 	for (const match of source.matchAll(/^[ \t]*Def(Bool|Byte|Int|LngLng|LngPtr|Lng|Cur|Sng|Dbl|Dec|Date|Str|Obj|Var)[ \t]+([A-Za-z][A-Za-z \t,-]*)/gim)) {
+		if (activity && match.index !== undefined && activity.isInactive({ start: match.index, end: match.index + match[0].length })) {
+			continue;
+		}
 		const type = DEF_TYPE_NAMES[match[1].toLowerCase()];
 		for (const range of match[2].split(',')) {
 			const ends = /^\s*([A-Za-z])\s*(?:-\s*([A-Za-z]))?\s*$/.exec(range);
@@ -634,7 +647,9 @@ function moduleDefTypes(source: string): Map<string, string> {
 			}
 		}
 	}
-	defTypesCache.unshift({ source, types: out });
-	if (defTypesCache.length > DEF_TYPES_CACHE_MAX) { defTypesCache.pop(); }
+	if (!activity) {
+		defTypesCache.unshift({ source, types: out });
+		if (defTypesCache.length > DEF_TYPES_CACHE_MAX) { defTypesCache.pop(); }
+	}
 	return new Map(out);
 }
