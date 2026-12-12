@@ -1154,6 +1154,12 @@ export function expressionCalls(
 		if (close < 0) {
 			continue;
 		}
+		// `Two (1), 2` / `M2.Two (1), 2`: parenthesized first argument of a call
+		// statement, not a single-argument expression call; extractCall /
+		// extractQualifiedCall handles the full argument list.
+		if (argumentsParenthesized && toks[close + 1]?.rawText === ',') {
+			continue;
+		}
 		const inner = toks.slice(parenIndex + 1, close);
 		const split = inner.length === 0 ? emptyArgSplit() : splitArgSlots(inner, span.start);
 		out.push({

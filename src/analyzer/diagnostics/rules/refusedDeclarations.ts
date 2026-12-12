@@ -242,9 +242,10 @@ function checkPrivateTypesInPublicSignatures(
 	activity: ConditionalActivityTracker | undefined,
 	push: PushFn,
 ): void {
-	if (moduleKind !== 'standard' && moduleKind !== 'class') {
+	if (moduleKind !== 'standard' && moduleKind !== 'class' && moduleKind !== 'document' && moduleKind !== 'userform') {
 		return;
 	}
+	const isObjectModule = moduleKind !== 'standard';
 	const privateEnums = new Set<string>();
 	const privateTypes = new Set<string>();
 	for (const member of activeModuleMembers(mod, activity)) {
@@ -254,12 +255,13 @@ function checkPrivateTypesInPublicSignatures(
 			privateTypes.add(member.name.toLowerCase());
 		}
 	}
-	// A standard module may use its Private Types publicly; a class may not.
+	// A standard module may use its Private Types publicly; an object module
+	// (class, document, UserForm) may not.
 	const refused = (typeName: string | undefined): boolean => {
 		const key = typeName?.replace(/\(\s*\)$/, '').trim().toLowerCase();
-		return key !== undefined && (privateEnums.has(key) || (moduleKind === 'class' && privateTypes.has(key)));
+		return key !== undefined && (privateEnums.has(key) || (isObjectModule && privateTypes.has(key)));
 	};
-	if (privateEnums.size === 0 && (moduleKind !== 'class' || privateTypes.size === 0)) {
+	if (privateEnums.size === 0 && (!isObjectModule || privateTypes.size === 0)) {
 		return;
 	}
 	const report = (span: Span): void => push('privateTypeInPublicSignature', `${PRIVATE_TYPE_MESSAGE} This is a VBE compile error.`, span);

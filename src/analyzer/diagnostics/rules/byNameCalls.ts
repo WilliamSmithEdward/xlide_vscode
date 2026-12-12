@@ -80,8 +80,12 @@ export function checkByNameCalls(
 
 /** The arguments after `toks[name]`: in parentheses, or to the end of a call statement. */
 function argumentsAfter(toks: readonly VbaToken[], name: number): VbaToken[][] {
-	const paren = toks[name + 1]?.rawText === '(';
-	const close = paren ? matchParenFrom(toks, name + 1) : toks.length;
+	const startsWithParen = toks[name + 1]?.rawText === '(';
+	const matchClose = startsWithParen ? matchParenFrom(toks, name + 1) : -1;
+	// `Application.Run ("MyMacro"), 1` has a parenthesized first argument in a call
+	// statement, not a parenthesized argument list.
+	const paren = startsWithParen && matchClose >= 0 && toks[matchClose + 1]?.rawText !== ',';
+	const close = paren ? matchClose : toks.length;
 	const out: VbaToken[][] = [];
 	let current: VbaToken[] = [];
 	let depth = 0;
@@ -216,7 +220,10 @@ function checkApplicationRun(
 	push: PushFn,
 ): void {
 	const args = argumentsAfter(toks, at);
-	const macro = args[0];
+	let macro = args[0];
+	while (macro && macro.length >= 2 && macro[0].rawText === '(' && matchParenFrom(macro, 0) === macro.length - 1) {
+		macro = macro.slice(1, -1);
+	}
 	if (macro?.length !== 1 || macro[0].kind !== 'stringLiteral') {
 		return;
 	}

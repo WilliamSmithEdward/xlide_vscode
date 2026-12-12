@@ -4,6 +4,9 @@ import {sourceSetterAssignment, invalidSetterAssignmentArity} from '../setterAss
 // Extracted verbatim from analyzeModule.ts: declared-signature argument-type
 // validation for the same call surface the arity family walks.
 
+import { statementLabelDeclaration } from '../../flow/procedureLabels';
+import type { BodyNode, Span } from '../../parser/nodes';
+import { isLeafStatement } from '../../parser/nodes';
 import type { ConditionalActivityTracker } from '../../conditional/conditionalCompilation';
 import { heldObjectsAt } from '../heldObjects';
 import { elementKey, knownIndex, straightLineAssignments } from '../straightLineValues';
@@ -39,7 +42,7 @@ import {
 	validateArgumentTypes,
 	validateArgumentTypesForSignature,
 } from '../typeInference';
-import { forEachStatementWithHeaders, rawExpressionTokens, statementAndBranchSpans, statementTokens, tokenName, tokenText, type ProcedureStatementVisitor } from '../walker';
+import { blockHeaderLineSpan, rawExpressionTokens, statementAndBranchSpans, statementTokens, tokenName, tokenText, type ProcedureStatementVisitor } from '../walker';
 
 /**
  * Rule: when both a callable parameter type and an argument type are known, flag
@@ -94,14 +97,38 @@ export function checkArgumentTypes(
 			if (!firstNamed) {
 				const found = new Map<string, number>();
 				firstNamed = found;
-				forEachStatementWithHeaders(source, member.body, (node) => {
-					for (const tok of statementTokens(source, node.span)) {
+				let sawLabel = false;
+				const record = (span: Span, unsafe: boolean): void => {
+					for (const tok of statementTokens(source, span)) {
 						const name = tokenName(tok)?.toLowerCase();
 						if (name && !found.has(name)) {
-							found.set(name, node.span.start);
+							found.set(name, unsafe ? -1 : span.start);
 						}
 					}
-				}, activity);
+				};
+				const walk = (body: readonly BodyNode[], inLoop: boolean): void => {
+					for (const node of body) {
+						if (activity?.isInactive(node.span)) { continue; }
+						if (isLeafStatement(node)) {
+							if (statementLabelDeclaration(source, node.span)) { sawLabel = true; }
+							record(node.span, inLoop || sawLabel);
+							continue;
+						}
+						if (node.kind === 'VariableGroup') { continue; }
+						const loop = inLoop || node.kind === 'ForBlock' || node.kind === 'DoBlock' || node.kind === 'WhileBlock';
+						if (node.kind === 'IfBlock') {
+							for (const branch of node.branches) {
+								if (activity?.isInactive(branch.headerSpan)) { continue; }
+								record(branch.headerSpan, loop || sawLabel);
+								walk(branch.body, loop);
+							}
+						} else if ('body' in node && Array.isArray(node.body)) {
+							record(blockHeaderLineSpan(source, node.span), loop || sawLabel);
+							walk(node.body as readonly BodyNode[], loop);
+						}
+					}
+				};
+				walk(member.body, false);
 			}
 			return firstNamed.get(lower) === at;
 		};
@@ -194,28 +221,30 @@ export function checkArgumentTypes(
 					objectQueries,
 				);
 			}
-			for (const memberCall of memberStatementCalls(
-				source,
-				stmt.span,
-				memberCtx,
-			)) {
-				if (setterNames.has(memberCall.call.nameSpan.start)) { continue; }
-				validateArgumentTypesForSignature(
-					memberCall.signature,
-					memberCall.call,
-					env,
-					moduleSignatures,
-					sourceNames,
+			for (const span of statementAndBranchSpans(stmt)) {
+				for (const memberCall of memberStatementCalls(
 					source,
+					span,
 					memberCtx,
-					pushOnce,
-					resolveExpressionType,
-					resolveQualifiedExpressionType,
-					heldClassOf,
-					heldNull,
-					heldNumber,
-					objectQueries,
-				);
+				)) {
+					if (setterNames.has(memberCall.call.nameSpan.start)) { continue; }
+					validateArgumentTypesForSignature(
+						memberCall.signature,
+						memberCall.call,
+						env,
+						moduleSignatures,
+						sourceNames,
+						source,
+						memberCtx,
+						pushOnce,
+						resolveExpressionType,
+						resolveQualifiedExpressionType,
+						heldClassOf,
+						heldNull,
+						heldNumber,
+						objectQueries,
+					);
+				}
 			}
 			// A single-line If's branch is a statement call too: `If x Then Sl Nothing` (issue #254).
 			for (const span of statementAndBranchSpans(stmt)) {

@@ -417,10 +417,10 @@ export interface NewExpr extends ExprBase {
 	typeNameSpan: Span;
 }
 
-/** `AddressOf procedureName` expression. */
+/** `AddressOf procedureName` or `AddressOf ModuleName.procedureName` expression. */
 export interface AddressOfExpr extends ExprBase {
 	exprKind: 'AddressOfExpr';
-	target: IdentifierExpr;
+	target: IdentifierExpr | MemberAccessExpr;
 }
 
 /** `TypeOf expr Is TypeName` expression. */

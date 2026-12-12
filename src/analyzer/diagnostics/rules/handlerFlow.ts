@@ -197,11 +197,15 @@ function checkFallThroughIntoTargets(
 			continue;
 		}
 		const body = labelBody(entries, i);
+		const mayBranchOrLeave = (one: TopLevelEntry): boolean => !one.leaf
+			|| (one.leaf.kind === 'Statement' && one.leaf.singleLineIfBranches !== undefined)
+			|| leavesUnconditionally(source, one.leaf);
 		const handler = entry.labels.find((label) => handlerLabels.has(label.key));
 		if (handler) {
 			const reraise = body.find((one) => one.leaf && reraisesPendingError(source, one.leaf));
-			const exitsFirst = body.findIndex((one) => one.leaf && leavesUnconditionally(source, one.leaf) && !reraisesPendingError(source, one.leaf));
-			if (reraise && (exitsFirst < 0 || body.indexOf(reraise) < exitsFirst)) {
+			const reraiseIdx = reraise ? body.indexOf(reraise) : -1;
+			const guardedBefore = reraiseIdx >= 0 && body.slice(0, reraiseIdx).some((one) => mayBranchOrLeave(one) && !(one.leaf && reraisesPendingError(source, one.leaf)));
+			if (reraise && !guardedBefore) {
 				push(
 					'handlerFallThrough',
 					`Execution falls into error handler '${handler.text}' with no error pending, and 'Err.Raise Err.Number' then raises with Err.Number 0. This will raise Run-time error '5': Invalid procedure call or argument. Put an Exit ${procedureWord(proc)} before the label.`,
@@ -212,8 +216,9 @@ function checkFallThroughIntoTargets(
 		const target = entry.labels.find((label) => gosubLabels.has(label.key));
 		if (target) {
 			const returns = body.find((one) => one.leaf && tokenText(statementTokensAfterLeadingLabel(source, one.leaf.span)[0]) === 'return');
-			const exitsFirst = body.findIndex((one) => one.leaf && leavesUnconditionally(source, one.leaf));
-			if (returns && body.indexOf(returns) === exitsFirst) {
+			const returnsIdx = returns ? body.indexOf(returns) : -1;
+			const guardedBefore = returnsIdx >= 0 && body.slice(0, returnsIdx).some((one) => mayBranchOrLeave(one));
+			if (returns && !guardedBefore) {
 				push(
 					'returnWithoutGosub',
 					`Execution falls into GoSub target '${target.text}' from the statement above it, and its Return then has no GoSub to return to. This will raise Run-time error '3': Return without GoSub. Put an Exit ${procedureWord(proc)} before the label.`,
@@ -432,18 +437,42 @@ function checkRecursiveProperty(
 	const leaves: Array<{ leaf: LeafStatementNode; within: boolean }> = [];
 	for (const entry of entries) {
 		if (entry.leaf) {
+			if (entry.leaf.kind === 'Statement' && entry.leaf.singleLineIfBranches) {
+				break;
+			}
+			if (leavesUnconditionally(source, entry.leaf)) {
+				break;
+			}
 			leaves.push({ leaf: entry.leaf, within: false });
 			continue;
 		}
 		if (entry.node.kind === 'WithBlock') {
 			const header = statementTokensAfterLeadingLabel(source, blockHeaderLineSpan(source, entry.node.span));
 			if (header.length === 2 && selves.has(tokenText(header[1]))) {
+				let exited = false;
 				for (const child of entry.node.body) {
-					if (isLeafStatement(child) && !(child.kind === 'Statement' && child.singleLineIfBranches)) {
-						leaves.push({ leaf: child, within: true });
+					if (!isLeafStatement(child)) {
+						if (child.kind === 'IfBlock' || child.kind === 'SelectBlock') {
+							exited = true;
+							break;
+						}
+						continue;
 					}
+					if ((child.kind === 'Statement' && child.singleLineIfBranches) || leavesUnconditionally(source, child)) {
+						exited = true;
+						break;
+					}
+					leaves.push({ leaf: child, within: true });
+				}
+				if (exited) {
+					break;
 				}
 			}
+			continue;
+		}
+		if (entry.node.kind === 'IfBlock' || entry.node.kind === 'SelectBlock') {
+			// A conditional guard above a recursive call can terminate the recursion.
+			break;
 		}
 	}
 	for (const { leaf, within } of leaves) {

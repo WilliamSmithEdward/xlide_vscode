@@ -95,11 +95,20 @@ export function checkEmptyFilePaths(
 				const span: Span = { start: spanStart + path[0].start, end: spanStart + path[0].end };
 				push('emptyFilePath', `${errors.display} is given ${given}. This will raise Run-time error '${error}': ${ERROR_TEXT[error]}.`, span);
 			};
+			const seen = new Set<string>();
 			for (const span of statementAndBranchSpans(stmt)) {
 				const toks = statementTokensAfterLeadingLabel(source, span);
 				const head = tokenText(toks[0]);
-				for (const path of statementPaths(head, toks)) {
-					check(span.start, head, path);
+				const shadowed = SHADOWABLE_FILE_STATEMENTS.has(head)
+					&& runtimeCallableSourceShadowed(head, (sourceNames ??= sourceNameScopeFor(symbols, member, projectVisibleSymbols)));
+				if (!shadowed) {
+					for (const path of statementPaths(head, toks)) {
+						const key = path.length > 0 ? `${head}:${span.start + path[0].start}` : '';
+						if (key && !seen.has(key)) {
+							seen.add(key);
+							check(span.start, head, path);
+						}
+					}
 				}
 				for (let i = 0; i + 1 < toks.length; i++) {
 					const name = tokenText(toks[i]);
@@ -112,13 +121,22 @@ export function checkEmptyFilePaths(
 					const close = matchParenFrom(toks, i + 1);
 					const args = close > 0 ? splitTopLevelTokenGroups(toks.slice(i + 2, close), 0, ',') : [];
 					if (args.length >= 1 && (name === 'dir' || args.length === 1)) {
-						check(span.start, name, args[0]);
+						const key = args[0].length > 0 ? `${name}:${span.start + args[0][0].start}` : '';
+						if (key && !seen.has(key)) {
+							seen.add(key);
+							check(span.start, name, args[0]);
+						}
 					}
 				}
 			}
 		};
 	};
 }
+
+/** VBA.FileSystem statement procedures that a project Sub/Function can shadow. */
+const SHADOWABLE_FILE_STATEMENTS: ReadonlySet<string> = new Set([
+	'mkdir', 'chdir', 'rmdir', 'kill', 'setattr', 'filecopy',
+]);
 
 /** The path arguments a file statement names. */
 function statementPaths(head: string, toks: readonly VbaToken[]): VbaToken[][] {

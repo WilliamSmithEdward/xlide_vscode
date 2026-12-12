@@ -77,13 +77,24 @@ export function checkLongLongNarrowing(
 		}
 		const env = typeEnvironmentFor(symbols, member);
 		const sourceNames = sourceNameScopeFor(symbols, member, projectVisibleSymbols);
-		const arrays = new Set((procedureSymbolFor(symbols, member)?.children ?? []).filter((child) => child.isArray).map((child) => child.name.toLowerCase()));
+		const arrays = new Set([
+			...(symbols.root.children ?? []).filter((child) => child.isArray).map((child) => child.name.toLowerCase()),
+			...(procedureSymbolFor(symbols, member)?.children ?? []).filter((child) => child.isArray).map((child) => child.name.toLowerCase()),
+		]);
 		const wide = (toks: readonly VbaToken[]): boolean => wideExpression(toks.filter((tok) => tok.kind !== 'comment'), env, (name) => runtimeCallableSourceShadowed(name, sourceNames));
+		const reported = new Set<string>();
 		const report = (toks: readonly VbaToken[], base: number, where: string): void => {
 			const value = toks.filter((tok) => tok.kind !== 'comment');
+			const start = base + value[0].start;
+			const end = base + value[value.length - 1].end;
+			const key = `${start}:${end}`;
+			if (reported.has(key)) {
+				return;
+			}
+			reported.add(key);
 			push('longLongNarrowing', `${value.map((tok) => tok.rawText).join(' ')} is a LongLong in 64-bit VBA, and ${where} takes no LongLong without a conversion such as CLng. This is a VBE compile error: Type mismatch.`, {
-				start: base + value[0].start,
-				end: base + value[value.length - 1].end,
+				start,
+				end,
 			});
 		};
 		const checkSpan = (span: Span): void => {
@@ -175,7 +186,9 @@ export function checkLongLongNarrowing(
 				}
 				if (node.kind === 'ForBlock' && !node.each && node.controlVariable && NARROW.has(normalizeType(env.get(node.controlVariable.toLowerCase())) ?? '')) {
 					const header = blockHeaderLineSpan(source, node.span);
-					const toks = statementTokens(source, header);
+					const rawToks = statementTokens(source, header);
+					const colonAt = rawToks.findIndex((tok) => tok.kind === 'colon');
+					const toks = colonAt >= 0 ? rawToks.slice(0, colonAt) : rawToks;
 					const eq = toks.findIndex((tok) => tok.rawText === '=');
 					const to = toks.findIndex((tok) => tokenText(tok) === 'to');
 					const step = toks.findIndex((tok) => tokenText(tok) === 'step');

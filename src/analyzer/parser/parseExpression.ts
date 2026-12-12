@@ -682,6 +682,13 @@ class ExpressionParser {
 				memberSpan: { start: memberToken.start, end: memberToken.end },
 				span: { start: token.start, end: memberToken.end },
 			};
+			// `.Mid$(s, 1)` inside a With block: same adjacent suffix as `VBA.Mid$`.
+			const suffix = this.peek();
+			if (suffix && suffix.kind === 'unknown' && UNAMBIGUOUS_SUFFIXES.has(suffix.rawText) && suffix.start === memberToken.end) {
+				this.next();
+				node.typeSuffix = suffix.rawText;
+				node.span = { start: node.span.start, end: suffix.end };
+			}
 			return node;
 		}
 
@@ -703,6 +710,11 @@ class ExpressionParser {
 			}
 			if (word === 'typeof') {
 				return this.parseTypeOf(token);
+			}
+			// Value-bearing keywords that stand bare (without `(`): `Me`, `Date`, `Date$`, `DoEvents`.
+			if (word === 'me' || word === 'date' || word === 'doevents') {
+				this.next();
+				return this.identifierExpr(token);
 			}
 			// `CLng(1)`, `Len("a")`: VBA's functions whose names the lexer reads
 			// as keywords are calls, and the expression is still one (issue #1415).
@@ -820,7 +832,23 @@ class ExpressionParser {
 			return null;
 		}
 		this.next();
-		const target = this.identifierExpr(targetToken);
+		let target: IdentifierExpr | MemberAccessExpr = this.identifierExpr(targetToken);
+		// Qualified callback: `AddressOf Module1.MyCallback` or `AddressOf Project1.Module1.MyCallback`.
+		while (this.peek()?.kind === 'punctuation' && this.peek()!.rawText === '.') {
+			this.next();
+			const memberToken = this.peek();
+			if (!memberToken || !this.isMemberName(memberToken)) {
+				break;
+			}
+			this.next();
+			target = {
+				exprKind: 'MemberAccessExpr',
+				object: target,
+				member: tokenName(memberToken) ?? memberToken.rawText,
+				memberSpan: { start: memberToken.start, end: memberToken.end },
+				span: { start: target.span.start, end: memberToken.end },
+			};
+		}
 		return {
 			exprKind: 'AddressOfExpr',
 			target,
@@ -848,14 +876,25 @@ class ExpressionParser {
 			this.diag(typeToken ?? isToken, "Expected a type name after 'Is'.");
 			return null;
 		}
-		this.next();
-		const typeName = tokenName(typeToken) ?? typeToken.rawText;
+		// Qualified type names: `TypeOf obj Is Excel.Worksheet`.
+		let endToken = this.next()!;
+		let typeName = tokenName(endToken) ?? endToken.rawText;
+		while (this.peek()?.kind === 'punctuation' && this.peek()!.rawText === '.') {
+			this.next();
+			const part = this.peek();
+			if (!part || !this.isMemberName(part)) {
+				break;
+			}
+			this.next();
+			typeName += `.${tokenName(part) ?? part.rawText}`;
+			endToken = part;
+		}
 		return {
 			exprKind: 'TypeOfIsExpr',
 			operand,
 			typeName,
-			typeNameSpan: { start: typeToken.start, end: typeToken.end },
-			span: { start: keyword.start, end: typeToken.end },
+			typeNameSpan: { start: typeToken.start, end: endToken.end },
+			span: { start: keyword.start, end: endToken.end },
 		};
 	}
 }

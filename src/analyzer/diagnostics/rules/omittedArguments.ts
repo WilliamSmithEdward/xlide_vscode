@@ -18,6 +18,7 @@
 // Missing value cleanly. Calls into the same module only, where the body is
 // known.
 
+import { statementLabelDeclaration } from '../../flow/procedureLabels';
 import type { ConditionalActivityTracker } from '../../conditional/conditionalCompilation';
 import type { VbaToken } from '../../lexer/tokenKinds';
 import type { BodyNode, LeafStatementNode, ModuleNode, ParameterNode, ProcedureNode, Span } from '../../parser/nodes';
@@ -44,7 +45,6 @@ import {
 	activeModuleMembers,
 	blockFooterLineSpan,
 	blockHeaderLineSpan,
-	forEachStatementWithHeaders,
 	matchParenFrom,
 	rawExpressionTokens,
 	statementAndBranchSpans,
@@ -136,14 +136,38 @@ export function checkOmittedArgumentReads(
 			if (!firstNamed) {
 				const found = new Map<string, number>();
 				firstNamed = found;
-				forEachStatementWithHeaders(source, member.body, (node) => {
-					for (const tok of statementTokens(source, node.span)) {
+				let sawLabel = false;
+				const record = (span: Span, unsafe: boolean): void => {
+					for (const tok of statementTokens(source, span)) {
 						const name = tokenName(tok)?.toLowerCase();
 						if (name && !found.has(name)) {
-							found.set(name, node.span.start);
+							found.set(name, unsafe ? -1 : span.start);
 						}
 					}
-				}, activity);
+				};
+				const walk = (body: readonly BodyNode[], inLoop: boolean): void => {
+					for (const node of body) {
+						if (activity?.isInactive(node.span)) { continue; }
+						if (isLeafStatement(node)) {
+							if (statementLabelDeclaration(source, node.span)) { sawLabel = true; }
+							record(node.span, inLoop || sawLabel);
+							continue;
+						}
+						if (node.kind === 'VariableGroup') { continue; }
+						const loop = inLoop || node.kind === 'ForBlock' || node.kind === 'DoBlock' || node.kind === 'WhileBlock';
+						if (node.kind === 'IfBlock') {
+							for (const branch of node.branches) {
+								if (activity?.isInactive(branch.headerSpan)) { continue; }
+								record(branch.headerSpan, loop || sawLabel);
+								walk(branch.body, loop);
+							}
+						} else if ('body' in node && Array.isArray(node.body)) {
+							record(blockHeaderLineSpan(source, node.span), loop || sawLabel);
+							walk(node.body as readonly BodyNode[], loop);
+						}
+					}
+				};
+				walk(member.body, false);
 			}
 			return firstNamed.get(lower) === at;
 		};
@@ -601,7 +625,9 @@ class CalleeReader {
 				return undefined;
 			}
 			const bound = prev?.rawText === '(' && ['ubound', 'lbound'].includes(tokenText(toks[first - 2])) && toks[first - 3]?.rawText !== '.';
-			return nextText === '(' || bound
+			// `Alloc a()` passes the whole array, not an indexed element.
+			const indexed = nextText === '(' && toks[last + 2]?.rawText !== ')';
+			return indexed || bound
 				? { rule: 'unallocatedDynamicArrayAccess', does: `uses it in ${quote(this.operationText(toks, assignmentIndex(toks), spanStart))}`, error: "'9': Subscript out of range", span }
 				: undefined;
 		}
