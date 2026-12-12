@@ -160,7 +160,13 @@ function localDeclarations(source: string): LocalDeclarations {
 	for (const member of module.members) {
 		if (member.kind === 'Procedure') {
 			const key = member.name.toLowerCase();
-			if (!procedures.has(key)) { procedures.set(key, member); }
+			const existing = procedures.get(key);
+			// Prefer Function / PropertyGet over PropertyLet / PropertySet so a
+			// Property Let declared above Property Get does not hijack call tips.
+			if (!existing || ((existing.procKind === 'PropertyLet' || existing.procKind === 'PropertySet')
+				&& (member.procKind === 'PropertyGet' || member.procKind === 'Function'))) {
+				procedures.set(key, member);
+			}
 		} else if (member.kind === 'Declare') {
 			const key = member.name.toLowerCase();
 			if (!declares.has(key)) { declares.set(key, member); }
@@ -266,6 +272,13 @@ export function resolveSignatureHelp(
 		}
 		const parsed = parseSignature(sig);
 		let active = site.activeParameter;
+		if (site.activeParameterName && parsed.params.length > 0) {
+			const target = site.activeParameterName.toLowerCase();
+			const namedIdx = parsed.params.findIndex((p) => leadingIdentifier(p)?.toLowerCase() === target);
+			if (namedIdx >= 0) {
+				active = namedIdx;
+			}
+		}
 		if (parsed.params.length === 0) {
 			active = 0;
 		} else if (active > parsed.params.length - 1) {

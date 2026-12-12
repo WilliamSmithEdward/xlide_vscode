@@ -142,6 +142,9 @@ export function sourceMemberDefinitionsAt(
         get projectClassMembers() {
             return project.projectMemberSurfaces(currentModuleName, { includeClassValueFacts: false });
         },
+        get projectSymbols() {
+            return project.visibleIdentifierSymbols(currentModuleName, { excludeCurrentModule: true });
+        },
     });
 }
 
@@ -277,6 +280,7 @@ function memberAccessReferences(
             meType: meHostTypeForModule(mod.moduleName, mod.type, mod.documentType),
             meProjectType: meProjectTypeForModule(mod.moduleName, mod.type),
             projectClassMembers: project.projectMemberSurfaces(mod.moduleName, { includeClassValueFacts: false }),
+            projectSymbols: project.visibleIdentifierSymbols(mod.moduleName, { excludeCurrentModule: true }),
             // Let the resolver copy only the current logical statement's tokens.
             sourceTokens: tokenizeCached(mod.source).filter((t) => t.kind !== 'comment'),
         };
@@ -327,7 +331,7 @@ function bareReferences(
         const mod = byModule.get(moduleName.toLowerCase());
         if (!mod) { continue; }
         for (const occ of findIdentifierOccurrences(mod.source, word)) {
-            if (precededByMemberAccessDot(mod.source, occ.offset)) {
+            if (precededByMemberAccessDot(mod.source, occ.offset) || mod.source[occ.offset - 1] === '!') {
                 continue;
             }
             const resolved = project.resolveBareIdentifier(mod.moduleName, word, occ.offset, 'expression');
@@ -403,7 +407,7 @@ function collectProcedureLocalReferences(
     const declarationOffsets = new Set(scope.definitions.map((definition) => definition.nameSpan.start));
     for (const occurrence of findIdentifierOccurrences(localSource, word, undefined, { cacheStrippedSource: false })) {
         const offset = span.start + occurrence.offset;
-        if (precededByMemberAccessDot(source, offset)) { continue; }
+        if (precededByMemberAccessDot(source, offset) || source[offset - 1] === '!') { continue; }
         const resolved = project.resolveBareIdentifier(mod.moduleName, word, offset, 'expression');
         const reference: ReferenceSpan = {
             moduleName: mod.moduleName,

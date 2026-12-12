@@ -350,6 +350,10 @@ export class VbaDefinitionProvider implements vscode.DefinitionProvider {
         if (!wordRange) { return undefined; }
         const word = document.getText(wordRange);
         const line = document.lineAt(position.line).text;
+        // Bang dictionary access (`rs!x`) is a string-keyed lookup, not a bare variable.
+        if (wordRange.start.character > 0 && line[wordRange.start.character - 1] === '!') {
+            return undefined;
+        }
         const qualifier = detectQualifier(line, wordRange.start.character);
 
         const location = moduleLocationOfDocument(document);
