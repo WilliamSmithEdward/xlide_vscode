@@ -151,10 +151,9 @@ export function checkStatementForms(
 	const ownNeedsArgument = new Set<string>();
 	const ownPublicFunctionNames = new Set<string>();
 	const qualifiedNeedsArgument = new Set<string>();
-	const projectClasses = new Set(
-		(memberCtx.projectClassMembers ?? [])
-			.filter((type) => type.kind === 'class')
-			.map((type) => type.name.toLowerCase()),
+	let ownIsProjectClassCache: boolean | undefined;
+	const ownIsProjectClass = (): boolean => (
+		ownIsProjectClassCache ??= (memberCtx.projectClassMembers ?? []).some((type) => type.kind === 'class' && type.name.toLowerCase() === ownModuleLower)
 	);
 	const required = (params: readonly { optional: boolean; paramArray: boolean }[]): boolean => params.some((p) => !p.optional && !p.paramArray);
 	const ownSignatures = buildModuleTypeSignatures(symbols);
@@ -341,7 +340,7 @@ export function checkStatementForms(
 						continue;
 					}
 					const name = tokenName(toks[i]);
-					const inExpr = name !== undefined && isExpressionValueAt(toks, i, head, stmtAssignEq, callee, parenDepth, isLabel);
+					const inExpr = name !== undefined && isExpressionValueAt(toks, i, head, stmtAssignEq, callee, parenDepth);
 					// `x = c.DoIt()` or `MsgBox c.DoIt` with DoIt a Sub of c's class (issues #369, #1803).
 					// After AddressOf it is addressof-misuse's (issue #299); Set RHS is propertyUse's.
 					if (name && inExpr && !(setStatement && stmtAssignEq >= 0 && i > stmtAssignEq)
@@ -378,12 +377,13 @@ export function checkStatementForms(
 					const matchesMeNeedsArg = isDotted && !isChainedDot && qualifier === 'me' && bareLower !== undefined
 						&& symbols.moduleKind !== 'standard'
 						&& ownNeedsArgument.has(bareLower)
-						&& !(projectClasses.has(ownModuleLower) && ownPublicFunctionNames.has(bareLower));
+						&& !(ownPublicFunctionNames.has(bareLower) && ownIsProjectClass());
 					if (name && inExpr && (matchesBareNeedsArg || matchesQualifiedNeedsArg || matchesMeNeedsArg)
 						&& !suffixedCall && !['(', '.', '!', ':='].includes(toks[i + 1]?.rawText ?? '')
 						// `n = Twice 3` gives its argument outside parentheses, a Syntax
 						// error that expression-call-requires-parens reports (issue #1726).
-						&& !bareArgumentStart) {
+						&& !bareArgumentStart
+						&& !isLabel(i)) {
 						push('argumentCount', `'${name}' needs an argument, and is read here with none. This is a VBE compile error: Argument not optional.`, at(i));
 						continue;
 					}
@@ -462,7 +462,7 @@ export function checkStatementForms(
 							continue;
 						}
 					}
-					if (inExpr && !bareArgumentStart && subs.has(lower) && !notSubs.has(lower) && !locals.has(lower) && !env.has(lower)) {
+					if (inExpr && !bareArgumentStart && subs.has(lower) && !notSubs.has(lower) && !locals.has(lower) && !env.has(lower) && !isLabel(i)) {
 						push('subUsedAsValue', `'${name}' is a Sub, which returns nothing, so it cannot be used as a value. This is a VBE compile error: Expected Function or variable.`, at(i));
 					}
 				}
@@ -552,9 +552,8 @@ function isExpressionValueAt(
 	stmtAssignEq: number,
 	callee: number,
 	parenDepth: number,
-	isLabel: (index: number) => boolean,
 ): boolean {
-	if (NON_VALUE_STATEMENT_HEADS.has(head) || isLabel(i)) {
+	if (NON_VALUE_STATEMENT_HEADS.has(head)) {
 		return false;
 	}
 	if (stmtAssignEq >= 0 && i <= stmtAssignEq && parenDepth === 0) {
