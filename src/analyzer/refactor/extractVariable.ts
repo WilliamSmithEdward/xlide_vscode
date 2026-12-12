@@ -59,6 +59,14 @@ export function extractVariable(input: ExtractVariableInput): VbaRefactorResult 
 	if (statement.kind === 'VariableGroup') {
 		return refuse('A declaration has nothing to extract; VBA cannot initialise a Dim.');
 	}
+	// Extracting from a `Case` or `ElseIf` arm header would insert a Dim/assignment
+	// between `Select Case` and `Case` (compile error) or into the previous `If` arm.
+	if (statement.kind === 'Statement') {
+		const head = source.slice(statement.span.start, statement.span.end).trimStart();
+		if (/^(?:Case|ElseIf)\b/i.test(head)) {
+			return refuse('Cannot extract a variable from a Case or ElseIf header.');
+		}
+	}
 
 	const typed = resolveExpressionType(source, span, input.typeContext ?? {});
 	if (!typed) {

@@ -121,6 +121,11 @@ interface InterfaceMember {
  */
 function publicMembersOf(source: string): InterfaceMember[] {
 	const module = parseModule(source);
+	const localValueTypes = new Set(
+		module.members
+			.filter((member) => member.kind === 'Enum' || member.kind === 'Type')
+			.map((member) => member.name.toLowerCase()),
+	);
 	const out: InterfaceMember[] = [];
 	for (const member of module.members) {
 		if (member.kind === 'Procedure') {
@@ -138,9 +143,9 @@ function publicMembersOf(source: string): InterfaceMember[] {
 		if (member.kind === 'VariableGroup' && /^public$/i.test(member.modifier) && !member.isConst) {
 			for (const decl of member.declarations) {
 				const type = decl.asType ?? 'Variant';
-				const isObject = isRefactorObjectType(type);
+				const isVariant = type.trim().toLowerCase() === 'variant';
+				const isObject = isRefactorObjectType(type) && !localValueTypes.has(type.trim().toLowerCase());
 				const fieldName = decl.nameSpan && source[decl.nameSpan.start] === '[' ? `[${decl.name}]` : decl.name;
-				const writerPrefix = `Property ${isObject ? 'Set' : 'Let'} `;
 				out.push({
 					name: decl.name,
 					procKind: 'PropertyGet',
@@ -148,13 +153,26 @@ function publicMembersOf(source: string): InterfaceMember[] {
 					nameSpan: { start: 'Property Get '.length, end: 'Property Get '.length + fieldName.length },
 					closer: 'Property',
 				});
-				out.push({
-					name: decl.name,
-					procKind: isObject ? 'PropertySet' : 'PropertyLet',
-					signature: `${writerPrefix}${fieldName}(ByVal RHS As ${type})`,
-					nameSpan: { start: writerPrefix.length, end: writerPrefix.length + fieldName.length },
-					closer: 'Property',
-				});
+				if (!isObject || isVariant) {
+					const letPrefix = 'Property Let ';
+					out.push({
+						name: decl.name,
+						procKind: 'PropertyLet',
+						signature: `${letPrefix}${fieldName}(ByVal RHS As ${type})`,
+						nameSpan: { start: letPrefix.length, end: letPrefix.length + fieldName.length },
+						closer: 'Property',
+					});
+				}
+				if (isObject || isVariant) {
+					const setPrefix = 'Property Set ';
+					out.push({
+						name: decl.name,
+						procKind: 'PropertySet',
+						signature: `${setPrefix}${fieldName}(ByVal RHS As ${type})`,
+						nameSpan: { start: setPrefix.length, end: setPrefix.length + fieldName.length },
+						closer: 'Property',
+					});
+				}
 			}
 		}
 	}
@@ -169,12 +187,21 @@ function publicMembersOf(source: string): InterfaceMember[] {
 function headerText(source: string, member: ProcedureNode): Pick<InterfaceMember, 'signature' | 'nameSpan'> {
 	const header = blockHeaderLineSpan(source, member.span);
 	const line = source.slice(header.start, header.end);
-	const trimmed = line.trim();
-	const signature = trimmed.replace(/^\s*(?:Public|Private|Friend)\s+/i, '');
-	const removedPrefix = line.length - line.trimStart().length + trimmed.length - signature.length;
+	// Strip any single-line `: End Sub|Function|Property` suffix on an empty interface stub.
+	const withoutInlineEnd = line.replace(/\s*:\s*End\s+(?:Sub|Function|Property)\b.*$/i, '');
+	const leadTrim = withoutInlineEnd.length - withoutInlineEnd.trimStart().length;
+	const trimmed = withoutInlineEnd.trim();
+	// Handle both `Public Static Sub` and `Static Public Sub`.
+	const visibilityMatch = /^(Static\s+)?(?:Public|Private|Friend)\s+/i.exec(trimmed);
+	const signature = visibilityMatch
+		? `${visibilityMatch[1] ?? ''}${trimmed.slice(visibilityMatch[0].length)}`
+		: trimmed;
+	const removedBeforeName = visibilityMatch
+		? leadTrim + (visibilityMatch[0].length - (visibilityMatch[1]?.length ?? 0))
+		: leadTrim;
 	const nameSpan = member.nameSpan ? {
-		start: member.nameSpan.start - header.start - removedPrefix,
-		end: member.nameSpan.end - header.start - removedPrefix,
+		start: member.nameSpan.start - header.start - removedBeforeName,
+		end: member.nameSpan.end - header.start - removedBeforeName,
 	} : undefined;
 	return { signature, nameSpan };
 }

@@ -613,13 +613,13 @@ function rewriteLine(
 			continue;
 		}
 		prevEndCol = token.character + token.rawText.length;
-		const spacing = classifySpacing(prev, token, prevBinary, prevSuffix, prevAfterDot, statementHead);
+		const next = lineTokens[i + 1];
+		const spacing = classifySpacing(prev, token, next, prevBinary, prevSuffix, prevAfterDot, statementHead);
 		if (gap === '' && spacing.spaceBefore) {
 			gap = ' ';
 		}
 		const afterDot = !!prev && ((prev.kind === 'punctuation' && prev.rawText === '.')
 			|| (prev.kind === 'operator' && prev.rawText === '!'));
-		const next = lineTokens[i + 1];
 		const namedArgument = !!next && next.kind === 'operator' && next.rawText === ':=';
 		out += gap + tokenText(token, options, afterDot, namedArgument);
 		const isDot = (token.kind === 'punctuation' && token.rawText === '.')
@@ -680,6 +680,7 @@ interface Spacing {
 function classifySpacing(
 	prev: VbaToken | undefined,
 	cur: VbaToken,
+	next: VbaToken | undefined,
 	prevBinary: boolean,
 	prevSuffix: boolean,
 	prevAfterDot: boolean,
@@ -693,9 +694,11 @@ function classifySpacing(
 		// `Foo -1` / `Debug.Print -1`: the sign opens the call's first argument.
 		return { spaceBefore: true, binary: false, suffix: false };
 	}
-	if ((cur.kind === 'operator' || cur.kind === 'unknown') && NAME_SUFFIX_CHARS.has(curRaw) && isNameToken(prev)) {
-		// `x&`, `s$`, `rs!Field`: the character belongs to the name. Whether a
-		// glued `&` is a suffix or an operator is decided by VBA the same way,
+	if ((cur.kind === 'operator' || cur.kind === 'unknown')
+		&& (NAME_SUFFIX_CHARS.has(curRaw) || (curRaw === '^' && cur.start === prev.end && (!next || next.start > cur.end)))
+		&& isNameToken(prev)) {
+		// `x&`, `s$`, `x^`, `rs!Field`: the character belongs to the name. Whether a
+		// glued `&` or `^` is a suffix or an operator is decided by VBA the same way,
 		// so the gap is left exactly as written.
 		return { spaceBefore: false, binary: false, suffix: true };
 	}

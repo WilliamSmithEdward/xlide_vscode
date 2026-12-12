@@ -91,6 +91,15 @@ export function introduceParameter(input: IntroduceParameterInput): VbaRefactorR
 	if (decl.isArray) {
 		return refuse(`'${name}' is an array, which cannot be passed ByVal.`);
 	}
+	if (decl.asType) {
+		const lowerType = decl.asType.trim().toLowerCase();
+		const isLocalType = module.members.some(
+			(member) => member.kind === 'Type' && member.name.toLowerCase() === lowerType,
+		);
+		if (isLocalType) {
+			return refuse(`'${name}' is a user-defined Type, which cannot be passed ByVal or Optional.`);
+		}
+	}
 
 	const { writes } = localUsesIn(source, procedure, declaration.span, name);
 	if (writes.length === 0) {

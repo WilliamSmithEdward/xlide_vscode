@@ -198,6 +198,11 @@ function strandedNames(source: string, module: ModuleNode, procedure: ProcedureN
 		} else if (member.kind === 'Type' || member.kind === 'Enum' || member.kind === 'Declare') {
 			if (/(^|\s)Private\s/i.test(source.slice(member.span.start, member.span.end).split(/\r?\n/)[0])) {
 				keep(member.name);
+				if (member.kind === 'Enum') {
+					for (const item of member.members) {
+						keep(item.name);
+					}
+				}
 			}
 		}
 	}
