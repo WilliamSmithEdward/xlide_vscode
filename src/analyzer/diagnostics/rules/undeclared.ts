@@ -1111,7 +1111,8 @@ function redimTargetNamesIn(
 							depth--;
 						} else if (depth === 0 && (k === i || toks[k - 1].rawText === ',')) {
 							const name = tokenName(toks[k]);
-							if (name && toks[k + 1]?.rawText === '(') {
+							const afterName = toks[k + 1] && '$%&!#@^'.includes(toks[k + 1].rawText) && toks[k + 1].start === toks[k].end ? k + 2 : k + 1;
+							if (name && toks[afterName]?.rawText === '(') {
 								out.add(name.toLowerCase());
 							}
 						}

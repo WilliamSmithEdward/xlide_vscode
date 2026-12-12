@@ -1404,18 +1404,34 @@ function redimPreserveDimensionMismatch(
 	}
 	const comparableCount = Math.min(previous.dimensions.length, current.dimensions.length) - 1;
 	for (let i = 0; i < comparableCount; i++) {
-		const before = previous.dimensions[i]?.key;
-		const after = current.dimensions[i]?.key;
+		const prevDim = previous.dimensions[i];
+		const currDim = current.dimensions[i];
+		if (prevDim?.upperValue !== undefined && currDim?.upperValue !== undefined) {
+			if ((prevDim.lowerValue ?? base) !== (currDim.lowerValue ?? base) || prevDim.upperValue !== currDim.upperValue) {
+				return `Dimension ${i + 1} changes before the final dimension.`;
+			}
+			continue;
+		}
+		const before = prevDim?.key;
+		const after = currDim?.key;
 		if (before && after && before !== after) {
 			return `Dimension ${i + 1} changes before the final dimension.`;
 		}
 	}
 	const finalIndex = Math.min(previous.dimensions.length, current.dimensions.length) - 1;
 	if (finalIndex >= 0) {
-		const beforeLower = previous.dimensions[finalIndex]?.lowerKey;
-		const afterLower = current.dimensions[finalIndex]?.lowerKey;
-		if (beforeLower && afterLower && beforeLower !== afterLower) {
-			return `The lower bound of dimension ${finalIndex + 1} changes under Preserve.`;
+		const prevFinal = previous.dimensions[finalIndex];
+		const currFinal = current.dimensions[finalIndex];
+		if (prevFinal?.lowerValue !== undefined && currFinal?.lowerValue !== undefined) {
+			if (prevFinal.lowerValue !== currFinal.lowerValue) {
+				return `The lower bound of dimension ${finalIndex + 1} changes under Preserve.`;
+			}
+		} else {
+			const beforeLower = prevFinal?.lowerKey;
+			const afterLower = currFinal?.lowerKey;
+			if (beforeLower && afterLower && beforeLower !== afterLower) {
+				return `The lower bound of dimension ${finalIndex + 1} changes under Preserve.`;
+			}
 		}
 	}
 	return undefined;
@@ -2171,14 +2187,43 @@ function eraseScalarTargets(
 }
 
 function eraseTargetLooksVariableLike(toks: readonly VbaToken[]): boolean {
-	if (!tokenName(toks[0])) {
+	// An array element (`Erase .x(1)`, `Erase t.x(n + 1)`) ends in ')'; keep
+	// the stricter check for those so existing element diagnostics stay intact.
+	const endsInSubscript = toks[toks.length - 1]?.rawText === ')';
+	if (endsInSubscript) {
+		if (!tokenName(toks[0])) {
+			return false;
+		}
+		if (toks.some((tok) => ERASE_EXPRESSION_OPERATORS.has(tok.rawText))) {
+			return false;
+		}
+		return true;
+	}
+	const startsWithDot = toks[0]?.rawText === '.' && tokenName(toks[1]) !== undefined;
+	if (!startsWithDot && !tokenName(toks[0])) {
 		return false;
 	}
-	if (toks.some((tok) => ERASE_EXPRESSION_OPERATORS.has(tok.rawText))) {
-		return false;
-	}
-	if (toks[0]?.rawText === '(') {
-		return false;
+	let depth = 0;
+	for (let i = 0; i < toks.length; i++) {
+		const tok = toks[i];
+		if (tok.rawText === '(') {
+			depth++;
+			continue;
+		}
+		if (tok.rawText === ')') {
+			depth = Math.max(0, depth - 1);
+			continue;
+		}
+		if (depth > 0) {
+			continue;
+		}
+		// A glued type-declaration character (`Erase a&`, `Erase s$`) is part of the name.
+		if (i > 0 && '$%&!#@^'.includes(tok.rawText) && tok.start === toks[i - 1].end && tokenName(toks[i - 1]) !== undefined && i === toks.length - 1) {
+			continue;
+		}
+		if (ERASE_EXPRESSION_OPERATORS.has(tok.rawText)) {
+			return false;
+		}
 	}
 	return true;
 }

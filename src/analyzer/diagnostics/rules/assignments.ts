@@ -2297,9 +2297,9 @@ export function checkSetAssignments(
 				);
 				return;
 			}
-			const expected = targetDeclaredType.resolved
+			const expected = (targetDeclaredType.resolved
 				? targetDeclaredType.asType
-				: env.get(target.name.toLowerCase());
+				: env.get(target.name.toLowerCase())) ?? defTypeOf(symbols, target.name);
 			const targetType = normalizeType(expected);
 			// `Set t = Prompt` with t As MSForms.TextBox and Prompt a Label on
 			// this form (issue #315, measured in Excel 16.0: 13).
@@ -2325,6 +2325,18 @@ export function checkSetAssignments(
 					'setRequiresObject',
 					`Set assigns an object reference, but ${value[0].rawText} is a literal value. This is a VBE compile error: Object required.`,
 					{ start: span.start + value[0].start, end: span.start + value[0].end },
+				);
+				return;
+			}
+			const isNonObjectUserType = targetType !== undefined && (
+				(symbols.root.children ?? []).some((child) => (child.kind === 'enum' || child.kind === 'type') && child.name.toLowerCase() === targetType)
+				|| (projectVisibleSymbols ?? []).some((sym) => (sym.kind === 'enum' || sym.kind === 'type') && sym.name.toLowerCase() === targetType)
+			);
+			if (isNonObjectUserType) {
+				push(
+					'setRequiresObject',
+					`Set assigns an object reference, but '${target.name}' is declared As ${expected}. This is a VBE compile error: Object required.`,
+					target.span,
 				);
 				return;
 			}

@@ -66,6 +66,7 @@ import {
 	scanConditionalCompilationBranchOrder,
 } from '../rules/shared';
 import {
+	defTypeOf,
 	incompatibilityReason,
 	inferArgumentType,
 	isKnownScalarType,
@@ -73,6 +74,7 @@ import {
 	createObjectAssignmentTypeResolver,
 	spanForTokens,
 } from '../typeInference';
+import type { buildModuleSymbols } from '../../symbols/buildModuleSymbols';
 import {
 	absoluteSpan,
 	activeModuleMembers,
@@ -970,6 +972,7 @@ export function checkPropertyAccessorSignatures(
 	mod: ModuleNode,
 	activity: ConditionalActivityTracker | undefined,
 	push: PushFn,
+	symbols?: ReturnType<typeof buildModuleSymbols>,
 ): void {
 	const groups = new Map<string, PropertyAccessorGroup>();
 	for (const member of activeModuleMembers(mod, activity)) {
@@ -1025,6 +1028,7 @@ export function checkPropertyAccessorSignatures(
 			const reason = propertyIndexParameterMismatch(
 				getter.params,
 				setter.params.slice(0, -1),
+				symbols,
 			);
 			if (reason) {
 				push(
@@ -1045,13 +1049,18 @@ export function checkPropertyAccessorSignatures(
 				continue;
 			}
 			const valueParam = setter.params[setter.params.length - 1];
-			const getType = normalizeType(getter.returnType) ?? (getter.typeSuffix ? undefined : 'variant');
-			const valueType = normalizeType(valueParam.asType) ?? (valueParam.typeSuffix ? undefined : 'variant');
+			const getType = normalizeType(getter.returnType) ?? (getter.typeSuffix ? undefined : (symbols ? normalizeType(defTypeOf(symbols, getter.name)) : undefined) ?? 'variant');
+			const valueType = normalizeType(valueParam.asType) ?? (valueParam.typeSuffix ? undefined : (symbols ? normalizeType(defTypeOf(symbols, valueParam.name)) : undefined) ?? 'variant');
 			// An object Get beside a Variant Let compiles: `Get M() As Collection`
 			// with `Let M(ByVal v As Variant)` (issue #414, measured in Excel
 			// 16.0). A Collection Get with an Object Let does not.
 			const objectGetVariantLet = valueType === 'variant' && getType !== undefined && getType !== 'variant' && !isKnownScalarType(getType);
-			if (getType !== undefined && valueType !== undefined && getType !== valueType && !valueParam.isArray && !objectGetVariantLet) {
+			const sameQualifiedType = getType !== undefined && valueType !== undefined && (
+				getType === valueType
+				|| (getType.includes('.') !== valueType.includes('.')
+					&& getType.slice(getType.lastIndexOf('.') + 1) === valueType.slice(valueType.lastIndexOf('.') + 1))
+			);
+			if (getType !== undefined && valueType !== undefined && !sameQualifiedType && !valueParam.isArray && !objectGetVariantLet) {
 				push(
 					'propertyAccessorSignatureMismatch',
 					`${propertyProcedureLabel(setter.procKind)} '${setter.name}' takes its value As ${valueParam.asType ?? 'Variant'}, but Property Get '${getter.name}' returns ${getter.returnType ?? 'Variant'}; the definitions of a property's procedures must agree.`,
@@ -1065,6 +1074,7 @@ export function checkPropertyAccessorSignatures(
 function propertyIndexParameterMismatch(
 	getParams: readonly ParameterNode[],
 	setterIndexParams: readonly ParameterNode[],
+	symbols?: ReturnType<typeof buildModuleSymbols>,
 ): string | undefined {
 	if (getParams.length !== setterIndexParams.length) {
 		return `Expected ${pluralizeCount(getParams.length, 'index parameter')}, but found ${setterIndexParams.length}.`;
@@ -1081,7 +1091,7 @@ function propertyIndexParameterMismatch(
 		if (effectivePassingMode(expected) !== effectivePassingMode(actual)) {
 			return `Index parameter ${i + 1} passing mode must match.`;
 		}
-		const typeReason = propertyParameterTypeMismatch(expected, actual, i + 1);
+		const typeReason = propertyParameterTypeMismatch(expected, actual, i + 1, symbols);
 		if (typeReason) {
 			return typeReason;
 		}
@@ -1111,10 +1121,15 @@ function propertyParameterTypeMismatch(
 	expected: ParameterNode,
 	actual: ParameterNode,
 	index: number,
+	symbols?: ReturnType<typeof buildModuleSymbols>,
 ): string | undefined {
-	const expectedType = normalizeType(expected.asType) ?? 'variant';
-	const actualType = normalizeType(actual.asType) ?? 'variant';
-	if (expectedType === actualType) {
+	const expectedType = normalizeType(expected.asType) ?? (expected.typeSuffix ? undefined : (symbols ? normalizeType(defTypeOf(symbols, expected.name)) : undefined) ?? 'variant');
+	const actualType = normalizeType(actual.asType) ?? (actual.typeSuffix ? undefined : (symbols ? normalizeType(defTypeOf(symbols, actual.name)) : undefined) ?? 'variant');
+	if (!expectedType || !actualType || expectedType === actualType) {
+		return undefined;
+	}
+	if (expectedType.includes('.') !== actualType.includes('.')
+		&& expectedType.slice(expectedType.lastIndexOf('.') + 1) === actualType.slice(actualType.lastIndexOf('.') + 1)) {
 		return undefined;
 	}
 	const scalarOrVariant =
@@ -1191,11 +1206,7 @@ function declareNameHit(source: string, span: Span): NameTokenHit | undefined {
 }
 
 function firstLineSpan(source: string, span: Span): Span {
-	const nl = source.indexOf('\n', span.start);
-	return {
-		start: span.start,
-		end: nl === -1 ? span.end : Math.min(nl, span.end),
-	};
+	return blockHeaderLineSpan(source, span);
 }
 
 /**
@@ -1773,7 +1784,7 @@ export function checkInvalidAsTypeNames(
 ): void {
 	const withEventsNewDeclarationSpans = collectWithEventsDeclarationSpans(mod, activity, true);
 	let selfReportingDeclarationSpans: Span[] | undefined;
-	let variables: Set<string> | undefined;
+	let variables: { hasInScope: (name: string, offset: number) => boolean } | undefined;
 	let ownTypes: Set<string> | undefined;
 	let standardModules: Set<string> | undefined;
 	let qualifiedEnumTypes: Set<string> | undefined;
@@ -1920,7 +1931,7 @@ export function checkInvalidAsTypeNames(
 			push('invalidAsTypeName', `'${lookupName}' is Private to the module that declares it, so this module cannot use it as a type. This is a VBE compile error: User-defined type not defined.`, ref.span);
 			continue;
 		}
-		if (ref.qualifier && (variables ??= declaredVariableNames(mod, activity)).has(ref.qualifier.toLowerCase())) {
+		if (ref.qualifier && (variables ??= declaredVariableScopes(mod, activity)).hasInScope(ref.qualifier.toLowerCase(), ref.span.start)) {
 			push('invalidAsTypeName', `'${ref.qualifier}' is a variable, and a variable never qualifies a type. This is a VBE compile error: User-defined type not defined.`, ref.span);
 			continue;
 		}
@@ -2013,24 +2024,44 @@ function readProjectTypeNames(library: string, surfaces: readonly ReferencedProj
 	return project && new Set(referencedProjectNames(project).types.keys());
 }
 
-/** The variables the module declares, at module level or in a procedure, lowercased. */
-function declaredVariableNames(mod: ModuleNode, activity: ConditionalActivityTracker | undefined): Set<string> {
-	const out = new Set<string>();
-	const add = (group: VariableGroupNode): void => {
+/** The variables the module declares, scoped to module level or their enclosing procedure, lowercased. */
+function declaredVariableScopes(mod: ModuleNode, activity: ConditionalActivityTracker | undefined): { hasInScope: (name: string, offset: number) => boolean } {
+	const moduleVars = new Set<string>();
+	const procVars: Array<{ span: Span; names: Set<string> }> = [];
+	const addTo = (target: Set<string>, group: VariableGroupNode): void => {
 		if (!group.isConst) {
 			for (const decl of group.declarations) {
-				out.add(decl.name.toLowerCase());
+				target.add(decl.name.toLowerCase());
 			}
 		}
 	};
 	for (const member of activeModuleMembers(mod, activity)) {
 		if (member.kind === 'VariableGroup') {
-			add(member);
+			addTo(moduleVars, member);
 		} else if (member.kind === 'Procedure') {
-			forEachVariableGroup(member.body, add, activity);
+			const locals = new Set<string>();
+			for (const param of member.params) {
+				locals.add(param.name.toLowerCase());
+			}
+			forEachVariableGroup(member.body, (group) => addTo(locals, group), activity);
+			if (locals.size > 0) {
+				procVars.push({ span: member.span, names: locals });
+			}
 		}
 	}
-	return out;
+	return {
+		hasInScope(name: string, offset: number): boolean {
+			if (moduleVars.has(name)) {
+				return true;
+			}
+			for (const proc of procVars) {
+				if (offset >= proc.span.start && offset <= proc.span.end) {
+					return proc.names.has(name);
+				}
+			}
+			return false;
+		},
+	};
 }
 
 function collectWithEventsDeclarationSpans(

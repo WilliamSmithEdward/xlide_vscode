@@ -53,28 +53,40 @@ export function checkTypeMembers(
 		const statesAt = typeMemberStatesAt(source, symbols, member, types, activity, optionBase, isObjectType);
 		checkForEachFields(source, member.body, symbols, member, types, isObjectType, statesAt, activity, push);
 		walkWithSubjects(source, member.body, activity, symbols, member, types, undefined, (stmt, subject) => {
-			const toks = statementTokensAfterLeadingLabel(source, stmt.span);
-			const head = tokenText(toks[0]);
-			if (head === 'redim' || head === 'erase') {
-				checkResizes(stmt.span, toks, head, symbols, member, types, subject, isObjectType, push);
-				if (head === 'erase') {
-					checkEraseOfEmpty(stmt, toks, symbols, member, types, subject, statesAt, push);
+			const checkSlice = (span: Span, toks: readonly VbaToken[]): void => {
+				const head = tokenText(toks[0]);
+				if (head === 'redim' || head === 'erase') {
+					checkResizes(span, toks, head, symbols, member, types, subject, isObjectType, push);
+					if (head === 'erase') {
+						checkEraseOfEmpty(stmt, toks, symbols, member, types, subject, statesAt, push);
+					}
+					return;
 				}
-				return;
-			}
-			checkWithObject(stmt, toks, subject, statesAt, push);
-			for (let i = 0; i < toks.length; i++) {
-				const root = typeRootAt(toks, i, symbols, member, types, subject);
-				if (!root) {
-					continue;
+				checkWithObject(stmt, toks, subject, statesAt, push);
+				for (let i = 0; i < toks.length; i++) {
+					const root = typeRootAt(toks, i, symbols, member, types, subject);
+					if (!root) {
+						continue;
+					}
+					const steps = fieldChain(toks, root, types);
+					const hit = scalarQualifier(span, toks, i, steps) ?? nothingAccess(stmt, span, toks, i, steps, statesAt, isObjectType)
+						?? fieldUseMisuse(span, toks, i, steps, types, isObjectType, symbols, member)
+						?? heldValueMisuse(stmt, toks, i, steps, statesAt);
+					if (hit) {
+						push(hit.rule, hit.message, hit.span);
+					}
 				}
-				const steps = fieldChain(toks, root, types);
-				const hit = scalarQualifier(stmt.span, toks, i, steps) ?? nothingAccess(stmt, toks, i, steps, statesAt, isObjectType)
-					?? fieldUseMisuse(stmt.span, toks, i, steps, types, isObjectType, symbols, member)
-					?? heldValueMisuse(stmt, toks, i, steps, statesAt);
-				if (hit) {
-					push(hit.rule, hit.message, hit.span);
+			};
+			const branches = stmt.kind === 'Statement' ? stmt.singleLineIfBranches : undefined;
+			if (branches && branches.length > 0) {
+				const all = statementTokensAfterLeadingLabel(source, stmt.span);
+				const thenIndex = all.findIndex((tok) => tokenText(tok) === 'then');
+				checkSlice(stmt.span, thenIndex >= 0 ? all.slice(0, thenIndex + 1) : all);
+				for (const branch of branches) {
+					checkSlice(branch, statementTokensAfterLeadingLabel(source, branch));
 				}
+			} else {
+				checkSlice(stmt.span, statementTokensAfterLeadingLabel(source, stmt.span));
 			}
 		});
 	}
@@ -397,6 +409,7 @@ function scalarQualifier(
 /** `t.o.Add 1` and `t.o(1)` with t.o still Nothing. */
 function nothingAccess(
 	stmt: LeafStatementNode,
+	span: Span,
 	toks: readonly VbaToken[],
 	start: number,
 	steps: readonly FieldStep[],
@@ -408,11 +421,11 @@ function nothingAccess(
 		if (step.field.isArray || !step.path || !isObjectType(step.field.type ?? '') || (next !== '.' && next !== '!' && next !== '(')) {
 			continue;
 		}
-		if (statesAt(stmt, stmt.span.start + toks[start].start).get(step.path) === 'nothing') {
+		if (statesAt(stmt, span.start + toks[start].start).get(step.path) === 'nothing') {
 			return {
 				rule: 'objectVariableNotSet',
 				message: `'${step.display}' is an object member that nothing has Set here, so it is Nothing. ${NOT_SET}`,
-				span: { start: stmt.span.start + toks[start].start, end: stmt.span.start + toks[step.at].end },
+				span: { start: span.start + toks[start].start, end: span.start + toks[step.at].end },
 			};
 		}
 		return undefined;

@@ -179,7 +179,7 @@ export function checkDuplicateDeclarations(
 		}
 		for (const child of proc.children ?? []) {
 			if (
-				(child.kind === 'localVariable' || child.kind === 'constant')
+				(child.kind === 'localVariable' || child.kind === 'constant' || child.kind === 'parameter')
 				&& child.name.toLowerCase() === proc.name.toLowerCase()
 				&& !activity?.isInactive(child.nameSpan)
 			) {

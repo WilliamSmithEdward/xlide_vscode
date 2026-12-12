@@ -28,7 +28,7 @@ import {
 } from '../walker';
 
 /** Heads whose `=` compares; any other statement's first top-level `=` assigns. */
-const COMPARING_HEADS: ReadonlySet<string> = new Set(['if', 'elseif', 'do', 'loop', 'while', 'select', 'case', 'for']);
+const COMPARING_HEADS: ReadonlySet<string> = new Set(['if', 'elseif', 'do', 'loop', 'while', 'select', 'case', 'for', 'with']);
 
 export function checkInvalidPropertyUse(
 	source: string,
@@ -96,7 +96,8 @@ export function checkInvalidPropertyUse(
 			// an argument, a With member, and takes no member of M.
 			const argumentDot = headCall && after === '.' && close >= 0 && toks[close + 1].start > toks[close].end;
 			const misuse = close < 0 ? undefined : memberMisuse(member, {
-				indexed: close > i + 1,
+				indexed: close > i + 3,
+				hasParens: close > i + 1,
 				after: argumentDot ? undefined : after,
 				target: tokenText(toks[first]) !== '.' && toks.slice(first, i).every((tok, k) => (k % 2 === 0 ? tokenName(tok) !== undefined : tok.rawText === '.')) && assignAt === close + 1,
 				setTarget: head === 'set' && assignAt === close + 1,
@@ -158,6 +159,8 @@ interface MemberUse {
 	statementCall: boolean;
 	/** A With member assigned: `.M = 1`. */
 	withTarget: boolean;
+	/** Followed by a parenthesized list, empty or not (`c.M()` or `c.M(1)`). */
+	hasParens: boolean;
 }
 
 /**
@@ -219,7 +222,7 @@ function memberMisuse(member: MemberCompletion, use: MemberUse): { rule: Diagnos
 		return undefined;
 	}
 	// A plain read of a property is argument-count's (issue #224).
-	if (params.required > 0 && !use.indexed && !writes && !use.setTarget && !use.statementCall && (member.kind === 'method' || use.setRead || use.after === '.')) {
+	if (params.required > 0 && !use.hasParens && !writes && !use.setTarget && !use.statementCall && (member.kind === 'method' || use.setRead || use.after === '.')) {
 		return { rule: 'argumentCount', message: `needs ${params.required === 1 ? 'an argument' : `${params.required} arguments`}, and is read here with none. This is a VBE compile error: Argument not optional.` };
 	}
 	if (scalar && !use.indexed && use.after === '.') {

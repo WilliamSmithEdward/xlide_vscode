@@ -27,6 +27,7 @@ import {
 	firstExecutableTokenIndex,
 	forEachStatementWithHeaders,
 	matchParenFrom,
+	statementAndBranchSpans,
 	statementTokens,
 	tokenName,
 	tokenText,
@@ -62,7 +63,9 @@ export function checkParentheses(
 			return type && defaultQueries.needsIndex(type) ? type : undefined;
 		};
 		forEachStatementWithHeaders(source, member.body, (stmt) => {
-			checkStatement(source, stmt.span, needsIndex, push);
+			for (const span of statementAndBranchSpans(stmt)) {
+				checkStatement(source, span, needsIndex, push);
+			}
 		}, activity);
 	}
 }
@@ -135,8 +138,10 @@ function checkStatement(
 			if ((name === 'ubound' || name === 'lbound') && toks[i + 1]?.rawText === '(') {
 				syntax(`${toks[i - 1].rawText} takes an array by its name, not in parentheses`, at(toks[i + 1]));
 			}
-			// `Mid((s), 1, 1) = "x"`: the Mid statement writes into a variable.
-			if (i === 1 && MID_STATEMENTS.has(head) && toks[i + 1]?.rawText === '(') {
+			// `Mid((s), 1, 1) = "x"` / `Mid$((s), 1, 1) = "x"`: the Mid statement writes into a variable.
+			const midOpen = (i === 1 && MID_STATEMENTS.has(head))
+				|| (i === 2 && (head === 'mid' || head === 'midb') && toks[1]?.rawText === '$' && toks[1].start === toks[0].end);
+			if (midOpen && toks[i + 1]?.rawText === '(') {
 				syntax('The Mid statement writes into a variable, not a value in parentheses', at(toks[i + 1]));
 			}
 			continue;

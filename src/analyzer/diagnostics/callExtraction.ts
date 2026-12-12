@@ -569,6 +569,13 @@ export function validateArity(
 			);
 			return;
 		}
+		const firstNamed = call.slots.findIndex(isNamedSlot);
+		const positionalBound = new Set<string>();
+		for (let k = 0; k < firstNamed && k < params.length; k++) {
+			if (call.slots[k].length > 0 && !params[k].paramArray) {
+				positionalBound.add(stripHeaderBrackets(params[k].name).toLowerCase());
+			}
+		}
 		const seen = new Set<string>();
 		for (const slot of named) {
 			const raw = stripHeaderBrackets(slot[0].rawText);
@@ -596,7 +603,7 @@ export function validateArity(
 				);
 				continue;
 			}
-			if (seen.has(lower)) {
+			if (seen.has(lower) || positionalBound.has(lower)) {
 				push(
 					'argumentCount',
 					`Named argument already specified: '${raw}' is supplied more than once to '${displayName}'.`,
@@ -613,7 +620,6 @@ export function validateArity(
 		// an argument, by position or by name (issue #410, measured in Excel
 		// 16.0). The names were all good, or a report above stands instead.
 		if (!slotOrderReported && seen.size === named.length) {
-			const firstNamed = call.slots.findIndex(isNamedSlot);
 			const missing = params.find((p, k) => !p.optional && !p.paramArray
 				&& !(k < firstNamed && call.slots[k].length > 0)
 				&& !seen.has(stripHeaderBrackets(p.name).toLowerCase()));
