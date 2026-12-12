@@ -194,7 +194,13 @@ function projectEventsOf(
 	asType: string | undefined,
 	memberCtx: MemberCompletionContext,
 ): { owner: string; events: Map<string, ProjectEvent> } | undefined {
-	const bare = asType?.trim().slice(asType.trim().lastIndexOf('.') + 1).toLowerCase();
+	const trimmed = asType?.trim();
+	// A library-qualified type (`Excel.Application`, `Word.Document`) names
+	// that library's class, never a same-named class in this project.
+	if (!trimmed || trimmed.includes('.')) {
+		return undefined;
+	}
+	const bare = trimmed.toLowerCase();
 	const type = bare ? (memberCtx.projectClassMembers ?? []).find((candidate) => candidate.name.toLowerCase() === bare) : undefined;
 	if (!type) {
 		return undefined;

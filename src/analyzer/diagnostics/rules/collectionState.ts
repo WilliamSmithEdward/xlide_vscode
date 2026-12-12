@@ -91,11 +91,16 @@ function heldItemRead(value: readonly VbaToken[], states: ReadonlyMap<string, Co
 	return index !== undefined && index >= 1 && index <= contents.held.length ? { held: contents.held[index - 1] } : undefined;
 }
 
-/** Stops following a name; what it named may now change unseen, so an element sharing it is no longer read. */
+/** Stops following a name and any aliases sharing its contents; what it named may now change unseen. */
 function forgetCollection(states: Map<string, CollectionContents>, lower: string): void {
 	const contents = states.get(lower);
 	if (contents) {
 		contents.stale = true;
+		for (const [alias, held] of states) {
+			if (held === contents) {
+				states.delete(alias);
+			}
+		}
 	}
 	states.delete(lower);
 }
@@ -759,10 +764,11 @@ function collectionLocals(
 	proc: ProcedureNode,
 	activity: ConditionalActivityTracker | undefined,
 	staticProcedure = false,
-): { newLocals: Set<string>; plainLocals: Set<string>; variantLocals: Set<string> } {
+): { newLocals: Set<string>; plainLocals: Set<string>; variantLocals: Set<string>; typedCollectionLocals: Set<string> } {
 	const newLocals = new Set<string>();
 	const plainLocals = new Set<string>();
 	const variantLocals = new Set<string>();
+	const typedCollectionLocals = new Set<string>();
 	forEachVariableGroup(proc.body, (group) => {
 		if (group.isConst || group.modifier.toLowerCase() === 'static' || staticProcedure) {
 			return;
@@ -777,10 +783,14 @@ function collectionLocals(
 			if (decl.isArray || (type !== 'collection' && !(type === 'object' && !decl.isNew))) {
 				continue;
 			}
-			(decl.isNew ? newLocals : plainLocals).add(decl.name.toLowerCase());
+			const lower = decl.name.toLowerCase();
+			(decl.isNew ? newLocals : plainLocals).add(lower);
+			if (type === 'collection') {
+				typedCollectionLocals.add(lower);
+			}
 		}
 	}, activity);
-	return { newLocals, plainLocals, variantLocals };
+	return { newLocals, plainLocals, variantLocals, typedCollectionLocals };
 }
 
 /** Drops every tracked collection a statement names anywhere. */
@@ -1252,7 +1262,7 @@ export function checkCollectionLoopCounters(
 			continue;
 		}
 		const locals = collectionLocals(member, activity);
-		const collections = new Set([...locals.newLocals, ...locals.plainLocals]);
+		const collections = new Set(locals.typedCollectionLocals);
 		for (const param of member.params) {
 			if (!param.isArray && normalizeType(param.asType) === 'collection') {
 				collections.add(param.name.toLowerCase());

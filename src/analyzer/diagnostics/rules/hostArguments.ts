@@ -1523,6 +1523,32 @@ function checkSheetNameAssignment(
 	if (eq < 2 || eq === n - 1 || tokenText(toks[eq - 1]) !== 'name' || toks[eq - 2].rawText !== '.') {
 		return;
 	}
+	// Only assignments (`Worksheets(1).Name = ""`, `Let ws.Name = ""`), not
+	// comparisons in calls/Print (`Debug.Print Worksheets(1).Name = ""`, `MsgBox ActiveSheet.Name = "History"`).
+	let lhs = tokenText(toks[0]) === 'let' ? 1 : 0;
+	if (toks[lhs]?.rawText === '.') {
+		lhs++;
+	}
+	while (lhs < eq) {
+		if (!tokenName(toks[lhs])) {
+			return;
+		}
+		lhs++;
+		while (lhs < eq && toks[lhs]?.rawText === '(') {
+			const close = matchParenFrom(toks, lhs);
+			if (close < 0 || close >= eq) {
+				return;
+			}
+			lhs = close + 1;
+		}
+		if (lhs === eq) {
+			break;
+		}
+		if ((toks[lhs]?.rawText !== '.' && toks[lhs]?.rawText !== '!') || toks[lhs].start > toks[lhs - 1].end) {
+			return;
+		}
+		lhs++;
+	}
 	const name = spelledOutText(toks.slice(eq + 1), sourceNames);
 	if (name === undefined) {
 		return;

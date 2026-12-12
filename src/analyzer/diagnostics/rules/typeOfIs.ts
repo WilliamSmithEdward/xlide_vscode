@@ -58,7 +58,7 @@ import { tokenizeCached } from '../../lexer/tokenize';
 import type { VbaToken } from '../../lexer/tokenKinds';
 import { parseExpression } from '../../parser/parseExpression';
 import { forEachSubExpression } from '../exprWalk';
-import { activeModuleMembers, blockFooterLineSpan, blockHeaderLineSpan, isInactiveNode, statementTokens, tokenText } from '../walker';
+import { activeModuleMembers, blockFooterLineSpan, blockHeaderLineSpan, isInactiveNode, statementTokensAfterLeadingLabel, tokenText } from '../walker';
 import type { ProcedureExpressionVisitor } from '../exprWalk';
 
 /**
@@ -76,7 +76,7 @@ export function checkTypeOfMissingOperand(
 	const toks = tokenizeCached(source).filter((t) => t.kind !== 'comment' && t.kind !== 'newline');
 	for (let i = 0; i + 1 < toks.length; i++) {
 		const word = (toks[i].canonicalText ?? toks[i].rawText).toLowerCase();
-		if (word !== 'typeof') {
+		if (word !== 'typeof' || toks[i - 1]?.rawText === '.' || toks[i - 1]?.rawText === '!') {
 			continue;
 		}
 		const nextWord = (toks[i + 1].canonicalText ?? toks[i + 1].rawText).toLowerCase();
@@ -471,7 +471,7 @@ export function checkIsOperandsInConditions(
 		const checkExpression = checkOperands(member);
 		const check = (span: Span, from: number, to: (toks: readonly VbaToken[]) => number): void => {
 			// Absolute offsets, so the parsed nodes carry the source's spans.
-			const toks = statementTokens(source, span)
+			const toks = statementTokensAfterLeadingLabel(source, span)
 				.map((tok) => ({ ...tok, start: span.start + tok.start, end: span.start + tok.end }));
 			const end = to(toks);
 			if (end <= from) {
@@ -492,17 +492,23 @@ export function checkIsOperandsInConditions(
 					check(node.span, 1, (toks) => (tokenText(toks[0]) === 'if' ? toks.findIndex((tok) => tokenText(tok) === 'then') : -1));
 				} else if (node.kind === 'DoBlock' || node.kind === 'WhileBlock') {
 					const header = blockHeaderLineSpan(source, node.span);
-					const headToks = statementTokens(source, header);
+					const headToks = statementTokensAfterLeadingLabel(source, header);
 					const from = tokenText(headToks[0]) === 'do' && ['while', 'until'].includes(tokenText(headToks[1])) ? 2 : tokenText(headToks[0]) === 'while' ? 1 : -1;
 					if (from > 0) {
 						check(header, from, (toks) => toks.length);
 					}
 					if (node.kind === 'DoBlock') {
 						const footer = blockFooterLineSpan(source, node.span);
-						const footToks = statementTokens(source, footer);
+						const footToks = statementTokensAfterLeadingLabel(source, footer);
 						if (tokenText(footToks[0]) === 'loop' && ['while', 'until'].includes(tokenText(footToks[1]))) {
 							check(footer, 2, (toks) => toks.length);
 						}
+					}
+				} else if (node.kind === 'SelectBlock') {
+					const header = blockHeaderLineSpan(source, node.span);
+					const headToks = statementTokensAfterLeadingLabel(source, header);
+					if (tokenText(headToks[0]) === 'select' && tokenText(headToks[1]) === 'case') {
+						check(header, 2, (toks) => toks.length);
 					}
 				}
 				if ('body' in node && Array.isArray(node.body)) {

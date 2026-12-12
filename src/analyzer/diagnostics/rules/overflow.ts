@@ -124,7 +124,7 @@ const RANGES: Readonly<Record<NumericType, { min: number; max: number; label: st
 	long: { min: -2147483648, max: 2147483647, label: 'Long' },
 	// As doubles these are -2^63 and 2^63; inRange compares a LongLong exactly.
 	longlong: { min: -9223372036854775808, max: 9223372036854775807, label: 'LongLong' },
-	single: { min: -3.402823e38, max: 3.402823e38, label: 'Single' },
+	single: { min: -3.4028235e38, max: 3.4028235e38, label: 'Single' },
 	double: { min: -1.7976931348623157e308, max: 1.7976931348623157e308, label: 'Double' },
 	currency: { min: -922337203685477.5807, max: 922337203685477.5807, label: 'Currency' },
 	date: { min: -657434, max: 2958465, label: 'Date' },
@@ -1039,7 +1039,7 @@ class TypedFolder {
 				if (right.value === 0) {
 					return undefined; // division by zero is another rule's
 				}
-				type = left.type === 'currency' || right.type === 'currency' ? 'currency' : 'double';
+				type = 'double';
 				value = left.value / right.value;
 				break;
 			case '^':
@@ -1052,7 +1052,8 @@ class TypedFolder {
 				break;
 			case '\\':
 			case 'mod': {
-				type = arithmeticResultType(left.type, right.type, op);
+				const rawType = arithmeticResultType(left.type, right.type, op);
+				type = rawType === 'byte' || rawType === 'integer' || rawType === 'long' ? rawType : 'long';
 				const a = bankersRound(left.value);
 				const b = bankersRound(right.value);
 				if (b === 0) {

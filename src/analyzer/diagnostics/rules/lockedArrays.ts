@@ -23,6 +23,7 @@ import {
 	activeModuleMembers,
 	blockHeaderLineSpan,
 	forEachStatement,
+	matchParenFrom,
 	isInactiveNode,
 	statementTokensAfterLeadingLabel,
 	tokenName,
@@ -86,7 +87,7 @@ export function checkLockedArrays(
 				if (node.kind === 'WithBlock') {
 					const header = statementTokensAfterLeadingLabel(source, blockHeaderLineSpan(source, node.span));
 					const lower = tokenName(header[1])?.toLowerCase();
-					if (tokenText(header[0]) === 'with' && lower && dynamic.has(lower) && header[2]?.rawText === '(' && header[header.length - 1]?.rawText === ')') {
+					if (tokenText(header[0]) === 'with' && lower && dynamic.has(lower) && header[2]?.rawText === '(' && matchParenFrom(header, 2) === header.length - 1) {
 						reportUnlocks(source, node.body as BodyNode[], lower, false, 'the With on its element', activity, push);
 					}
 				}
@@ -118,9 +119,13 @@ function everyTime(source: string, body: readonly BodyNode[], activity: Conditio
 		if (LEAVING_HEADS.has(tokenText(toks[0]))) {
 			return out;
 		}
-		if (!(node.kind === 'Statement' && node.singleLineIfBranches)) {
-			out.push({ node, toks });
+		if (node.kind === 'Statement' && node.singleLineIfBranches) {
+			if (node.singleLineIfBranches.some((branch) => LEAVING_HEADS.has(tokenText(statementTokensAfterLeadingLabel(source, branch)[0])))) {
+				return out;
+			}
+			continue;
 		}
+		out.push({ node, toks });
 	}
 	return out;
 }
@@ -179,7 +184,7 @@ function checkElementPass(
 		}
 		// Another argument is an element of the same array, passed ByRef.
 		const element = slots.findIndex((other, j) => j !== k && tokenName(other[0])?.toLowerCase() === lower && other[1]?.rawText === '('
-			&& other[other.length - 1]?.rawText === ')' && callee.params[j] !== undefined && !callee.params[j].byVal && !callee.params[j].isArray);
+			&& matchParenFrom(other, 1) === other.length - 1 && callee.params[j] !== undefined && !callee.params[j].byVal && !callee.params[j].isArray);
 		if (element < 0) {
 			return;
 		}

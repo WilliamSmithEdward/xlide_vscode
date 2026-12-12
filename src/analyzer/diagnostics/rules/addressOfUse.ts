@@ -34,7 +34,7 @@ import { VALUE_WORD_ERRORS } from './malformedLines';
 import { callableTypeSignaturesFor, normalizeType } from '../typeInference';
 import {
 	activeModuleMembers,
-	forEachStatement,
+	forEachStatementWithHeaders,
 	statementAndBranchSpans,
 	statementTokens,
 	tokenName,
@@ -86,9 +86,12 @@ export function checkAddressOfUse(
 			...member.params.map((param) => param.name.toLowerCase()),
 			...(procedureSymbolFor(symbols, member)?.children ?? []).map((child) => child.name.toLowerCase()),
 		]);
-		forEachStatement(member.body, (stmt) => {
+		forEachStatementWithHeaders(source, member.body, (stmt) => {
+			const isSingleLineIf = stmt.kind === 'Statement' && (stmt.singleLineIfBranches?.length ?? 0) > 0;
 			for (const span of statementAndBranchSpans(stmt)) {
-				const toks = statementTokens(source, span);
+				const rawToks = statementTokens(source, span);
+				const thenIndex = isSingleLineIf && span === stmt.span ? rawToks.findIndex((tok) => tokenText(tok) === 'then') : -1;
+				const toks = thenIndex >= 0 ? rawToks.slice(0, thenIndex + 1) : rawToks;
 				toks.forEach((tok, i) => {
 					if (tokenText(tok) !== 'addressof') {
 						return;
@@ -102,6 +105,7 @@ export function checkAddressOfUse(
 						signatures,
 						is64,
 						explicit,
+						isStandardModule: symbols.moduleKind === 'standard',
 					});
 					if (problem) {
 						const end = toks[i + 1] && tokenName(toks[i + 1]) ? (toks[i + 2]?.rawText === '.' && toks[i + 3] ? i + 3 : i + 1) : i;
@@ -123,6 +127,7 @@ interface Scope {
 	signatures: ReturnType<typeof callableTypeSignaturesFor>;
 	is64: boolean;
 	explicit: boolean;
+	isStandardModule: boolean;
 }
 
 function addressOfProblem(toks: readonly VbaToken[], at: number, scope: Scope): { why: string; error: string } | undefined {
@@ -151,16 +156,42 @@ function addressOfProblem(toks: readonly VbaToken[], at: number, scope: Scope): 
 	}
 	const before = toks[at - 1];
 	const after = toks[last + 1];
-	// A call statement's argument: `Take AddressOf Cb`, `c.Add AddressOf Cb`.
-	const calleeEnd = toks.findIndex((tok, k) => k > 0 && (k % 2 === 1 ? tok.rawText !== '.' : tokenName(tok) === undefined));
-	const chainEnd = calleeEnd < 0 ? toks.length : calleeEnd;
-	const statementArgument = open < 0 && at >= 1 && tokenName(toks[0]) !== undefined && !toks.some((tok, k) => k < at && tok.rawText === '=')
-		&& (at === chainEnd || (before?.rawText === ',' && at > chainEnd));
+	// A call statement's argument: `Take AddressOf Cb`, `c.Add AddressOf Cb`,
+	// `.Add AddressOf Cb`, `Take fn:=AddressOf Cb`, `Take2 x = 1, AddressOf Cb`.
+	let chainEnd = 0;
+	if (toks[0]?.rawText === '.' && tokenName(toks[1]) !== undefined) {
+		chainEnd = 1;
+	}
+	if (tokenName(toks[chainEnd]) !== undefined) {
+		while (chainEnd < toks.length && tokenName(toks[chainEnd]) !== undefined) {
+			chainEnd++;
+			while (chainEnd < toks.length && toks[chainEnd]?.rawText === '(') {
+				let d = 1;
+				chainEnd++;
+				while (chainEnd < toks.length && d > 0) {
+					if (toks[chainEnd].rawText === '(') { d++; }
+					else if (toks[chainEnd].rawText === ')') { d--; }
+					chainEnd++;
+				}
+			}
+			if (toks[chainEnd]?.rawText === '.' && toks[chainEnd].start === toks[chainEnd - 1].end) {
+				chainEnd++;
+			} else {
+				break;
+			}
+		}
+	}
+	const isAssignHead = toks[chainEnd]?.rawText === '=' || tokenText(toks[0]) === 'set' || tokenText(toks[0]) === 'let';
+	const isNamedArg = before?.rawText === ':=' && tokenName(toks[at - 2]) !== undefined;
+	const slotStart = isNamedArg ? at - 2 : at;
+	const slotBefore = toks[slotStart - 1];
+	const statementArgument = open < 0 && chainEnd > 0 && !isAssignHead && slotStart >= chainEnd
+		&& (slotStart === chainEnd || slotBefore?.rawText === ',');
 	// `Debug.Print AddressOf Cb`: Print takes no AddressOf, whatever it names.
 	if (open < 0 && tokenText(toks[0]) === 'debug' && toks[1]?.rawText === '.' && tokenText(toks[2]) === 'print') {
 		return { why: `Debug.Print takes no 'AddressOf ${text}'.`, error: 'Syntax error' };
 	}
-	const startsSlot = before?.rawText === '(' || before?.rawText === ',' || statementArgument;
+	const startsSlot = slotBefore?.rawText === '(' || slotBefore?.rawText === ',' || statementArgument;
 	if (!startsSlot || (open < 0 && !statementArgument)) {
 		return { why: `AddressOf can stand only as an argument, and 'AddressOf ${text}' is not one.`, error: 'Syntax error' };
 	}
@@ -195,7 +226,11 @@ function addressOfProblem(toks: readonly VbaToken[], at: number, scope: Scope): 
 		if (kind === 'declare') {
 			return { why: `'${name}' is a Declare, whose address AddressOf cannot take.`, error: 'Invalid use of AddressOf operator' };
 		}
-		const procedure = kind === 'sub' || kind === 'function' || kind?.startsWith('property') || scope.projectProcedureNames.has(lower);
+		const ownProcedure = kind === 'sub' || kind === 'function' || kind?.startsWith('property');
+		if (ownProcedure && !scope.isStandardModule) {
+			return { why: `'${name}' is a procedure of a non-standard module, and AddressOf takes only standard-module procedures.`, error: 'Invalid use of AddressOf operator' };
+		}
+		const procedure = ownProcedure || scope.projectProcedureNames.has(lower);
 		if (!procedure) {
 			// Len, Array and the other reserved words are reserved-keyword-in-expression's.
 			if (VALUE_WORD_ERRORS.has(lower)) {
@@ -211,8 +246,13 @@ function addressOfProblem(toks: readonly VbaToken[], at: number, scope: Scope): 
 	const signature = calleeName && !member ? scope.signatures.get(calleeName) : undefined;
 	if (signature && scope.is64) {
 		let position = 0;
-		for (let k = (open >= 0 ? open + 1 : 1); k < at; k++) {
-			if (toks[k].rawText === ',') {
+		let parenDepth = 0;
+		for (let k = (open >= 0 ? open + 1 : chainEnd); k < slotStart; k++) {
+			if (toks[k].rawText === '(') {
+				parenDepth++;
+			} else if (toks[k].rawText === ')') {
+				parenDepth = Math.max(0, parenDepth - 1);
+			} else if (parenDepth === 0 && toks[k].rawText === ',') {
 				position++;
 			}
 		}
