@@ -78,7 +78,13 @@ export function encapsulateField(input: EncapsulateFieldInput): VbaRefactorResul
 
 	const eol = detectEol(input.source);
 	const declaredType = typeOf(decl);
-	const isObject = isRefactorObjectType(declaredType);
+	const localValueTypes = new Set(
+		module.members
+			.filter((member) => member.kind === 'Enum' || member.kind === 'Type')
+			.map((member) => member.name.toLowerCase()),
+	);
+	const isObject = isRefactorObjectType(declaredType)
+		&& (!declaredType || !localValueTypes.has(declaredType.trim().toLowerCase()));
 	const set = isObject ? 'Set ' : '';
 	// The variable's doc comment describes what callers read, and that is now
 	// the property: it moves above the Get, off the private field.
@@ -86,9 +92,7 @@ export function encapsulateField(input: EncapsulateFieldInput): VbaRefactorResul
 	const docEdits = doc.map((line) => ({ span: wholeLineSpan(input.source, at(line.start)), newText: '' }));
 	// `RHS` is the VBE's own name for a property's value parameter, which is
 	// what a reader of generated VBA expects to see.
-	const lines = [
-		`Private ${backing}${asClause(decl)}`,
-		'',
+	const propertyLines = [
 		...doc.map((line) => input.source.slice(line.start, line.textStart + line.text.length)),
 		`Public Property Get ${propertyName}()${returnClause(declaredType)}`,
 		`    ${set}${propertyName} = ${backing}`,
@@ -97,6 +101,39 @@ export function encapsulateField(input: EncapsulateFieldInput): VbaRefactorResul
 		`Public Property ${isObject ? 'Set' : 'Let'} ${propertyName}(ByVal RHS${returnClause(declaredType)})`,
 		`    ${set}${backing} = RHS`,
 		'End Property',
+	];
+
+	// Module-level declarations must precede all procedures (MS-VBAL 4.2).
+	// If other declarations follow this field, keep the Private backing field
+	// in place and insert the Property procedures after the last declaration.
+	let lastDeclAfter: Span | undefined;
+	for (const member of module.members) {
+		if (member.kind === 'Procedure') {
+			break;
+		}
+		if (member.span.start > group.span.end) {
+			lastDeclAfter = member.span;
+		}
+	}
+	if (lastDeclAfter) {
+		const insertAt = wholeLineSpan(input.source, at(lastDeclAfter.end)).end;
+		const prefix = insertAt > 0 && input.source[insertAt - 1] !== '\n' && input.source[insertAt - 1] !== '\r'
+			? `${eol}${eol}`
+			: eol;
+		return refactor(
+			`Encapsulate '${decl.name}' behind a property`,
+			[
+				...docEdits,
+				{ span: group.span, newText: `Private ${backing}${asClause(decl)}` },
+				{ span: at(insertAt), newText: `${prefix}${propertyLines.join(eol)}${eol}` },
+			],
+		);
+	}
+
+	const lines = [
+		`Private ${backing}${asClause(decl)}`,
+		'',
+		...propertyLines,
 	];
 
 	return refactor(

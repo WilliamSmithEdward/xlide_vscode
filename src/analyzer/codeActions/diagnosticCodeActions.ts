@@ -780,12 +780,29 @@ function tokenIndexAtAbsoluteStart(
 
 function optionExplicitInsertOffset(source: string): number {
 	let offset = source.charCodeAt(0) === 0xfeff ? 1 : 0;
+	let beginDepth = 0;
 	while (offset < source.length) {
 		const line = readPhysicalLine(source, offset);
-		if (!/^\s*Attribute\s+\w+\s*=/i.test(line.text)) {
-			break;
+		const trimmed = line.text.trim();
+		if (beginDepth > 0) {
+			if (/^Begin\b/i.test(trimmed)) {
+				beginDepth++;
+			} else if (/^End$/i.test(trimmed)) {
+				beginDepth--;
+			}
+			offset = line.next;
+			continue;
 		}
-		offset = line.next;
+		if (/^VERSION\s+\d/i.test(trimmed) || /^Attribute\s+\w+\s*=/i.test(trimmed)) {
+			offset = line.next;
+			continue;
+		}
+		if (/^Begin\b/i.test(trimmed)) {
+			beginDepth = 1;
+			offset = line.next;
+			continue;
+		}
+		break;
 	}
 	return offset;
 }

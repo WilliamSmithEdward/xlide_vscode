@@ -1,3 +1,4 @@
+import type { VbaToken } from '../lexer/tokenKinds';
 import { tokenize, tokenizeCached } from '../lexer/tokenize';
 import { firstTokenAtOrAfter, tokenName } from '../lexer/tokenHelpers';
 import { isRefactorObjectType } from './typeKinds';
@@ -107,6 +108,13 @@ export function extractMethod(input: ExtractMethodInput): VbaRefactorResult {
 		(member) => member.kind === 'Procedure' && member.name.toLowerCase() === name.toLowerCase(),
 	)) {
 		return refuse(`The module already has a procedure called '${name}'.`);
+	}
+
+	const tokens = tokenizeCached(source);
+	for (let i = firstTokenAtOrAfter(tokens, block.start); i < tokens.length && tokens[i].start < block.end; i++) {
+		if (/^Exit$/i.test(tokens[i].rawText) && /^(Sub|Function|Property)$/i.test(tokens[i + 1]?.rawText ?? '')) {
+			return refuse('The selection exits the original procedure. Extract Method cannot move that exit into a helper.');
+		}
 	}
 
 	const resultBinding = functionResultBinding(source, procedure, block, name);
@@ -344,7 +352,7 @@ function classifyLocals(source: string, procedure: ProcedureNode, block: Span): 
 			...(declaration ? { declaration } : {}),
 			...(parameter ? { parameter } : {}),
 			type: declaration?.decl.asType ?? parameter?.asType ?? 'Variant',
-			readBeforeWriteInside: readsBeforeAnyWrite(inside, kinds),
+			readBeforeWriteInside: readsBeforeAnyWrite(inside, kinds, tokens),
 			writtenInside: inside.some((occ) => kinds.get(occ.offset) !== 'read'),
 			usedBefore: occurrences.some((occ) => occ.offset < block.start),
 			readAfter: occurrences.some(
@@ -384,22 +392,31 @@ function classifyLocals(source: string, procedure: ProcedureNode, block: Span): 
 function readsBeforeAnyWrite(
 	inside: readonly { offset: number; line: number }[],
 	kinds: ReadonlyMap<number, string>,
+	tokens: readonly VbaToken[],
 ): boolean {
-	let writtenOnAnEarlierLine = false;
+	let writtenInEarlierStatement = false;
+	const sameLogicalStatement = (aOffset: number, bOffset: number): boolean => {
+		for (let k = firstTokenAtOrAfter(tokens, aOffset); k < tokens.length && tokens[k].start < bOffset; k++) {
+			if (tokens[k].kind === 'newline' || tokens[k].kind === 'colon') {
+				return false;
+			}
+		}
+		return true;
+	};
 	for (let i = 0; i < inside.length;) {
-		const line = inside[i].line;
+		const stmtStart = inside[i].offset;
 		let reads = false;
 		let writes = false;
-		while (i < inside.length && inside[i].line === line) {
+		while (i < inside.length && (inside[i].offset === stmtStart || sameLogicalStatement(stmtStart, inside[i].offset))) {
 			const kind = kinds.get(inside[i].offset) ?? 'read';
 			reads ||= kind !== 'write';
 			writes ||= kind !== 'read';
 			i += 1;
 		}
-		if (reads && !writtenOnAnEarlierLine) {
+		if (reads && !writtenInEarlierStatement) {
 			return true;
 		}
-		writtenOnAnEarlierLine ||= writes;
+		writtenInEarlierStatement ||= writes;
 	}
 	return false;
 }

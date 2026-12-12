@@ -94,10 +94,24 @@ export function inlineVariable(input: InlineVariableInput): VbaRefactorResult {
 	const edits: VbaTextEdit[] = [
 		{ span: statementRemovalSpan(source, group.span), newText: '' },
 		{ span: statementRemovalSpan(source, assignment.span), newText: '' },
-		...reads.map((occ) => ({
-			span: { start: occ.offset, end: occ.offset + name.length },
-			newText: value,
-		})),
+		...reads.map((occ) => {
+			// In VBA `^` binds tighter than unary `-`: `-1 ^ 2` is `-(1 ^ 2) = -1`,
+			// whereas `x ^ 2` with `x = -1` is `(-1) ^ 2 = 1`.
+			let replacement = value;
+			if (value.startsWith('-')) {
+				let after = occ.offset + name.length;
+				while (after < source.length && (source[after] === ' ' || source[after] === '\t')) {
+					after++;
+				}
+				if (source[after] === '^') {
+					replacement = `(${value})`;
+				}
+			}
+			return {
+				span: { start: occ.offset, end: occ.offset + name.length },
+				newText: replacement,
+			};
+		}),
 	];
 
 	return refactor(`Inline '${name}'`, mergeRemovals(edits));

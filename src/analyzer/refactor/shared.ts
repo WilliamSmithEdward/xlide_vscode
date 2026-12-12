@@ -97,9 +97,27 @@ export function localUsesIn(
 ): { uses: VbaIdentifierOccurrence[]; writes: VbaIdentifierOccurrence[] } {
 	const occurrences = findIdentifierOccurrences(source, name, procedure.span);
 	const kinds = classifyReferenceKinds(source, occurrences.map((occ) => occ.offset));
-	const uses = occurrences.filter(
-		(occ) => occ.offset < declarationSpan.start || occ.offset > declarationSpan.end,
-	);
+	const uses = occurrences.filter((occ) => {
+		if (occ.offset >= declarationSpan.start && occ.offset <= declarationSpan.end) {
+			return false;
+		}
+		// Exclude member accesses (`.Name`, `!Name`) and named arguments (`Name:=`).
+		let before = occ.offset - 1;
+		while (before >= procedure.span.start && (source[before] === ' ' || source[before] === '\t')) {
+			before--;
+		}
+		if (before >= procedure.span.start && (source[before] === '.' || source[before] === '!')) {
+			return false;
+		}
+		let after = occ.offset + name.length;
+		while (after < procedure.span.end && (source[after] === ' ' || source[after] === '\t')) {
+			after++;
+		}
+		if (source.slice(after, after + 2) === ':=') {
+			return false;
+		}
+		return true;
+	});
 	const writes = uses.filter((occ) => kinds.get(occ.offset) !== 'read');
 	return { uses, writes };
 }
