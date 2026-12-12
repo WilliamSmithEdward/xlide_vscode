@@ -166,6 +166,11 @@ export function resolveHover(
 		// Unknown member - do not guess.
 		return undefined;
 	}
+	// Bang dictionary access: `receiver!key` is a string-keyed default-member
+	// lookup (`receiver("key")`), never a bare local variable or runtime function.
+	if (idx > 0 && tokens[idx - 1].rawText === '!') {
+		return undefined;
+	}
 
 	// User symbol declared in the current module (live, no save required).
 	const userHover = resolveUserSymbol(source, offset, name, ctx, span);

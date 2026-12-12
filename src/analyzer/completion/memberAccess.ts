@@ -983,6 +983,21 @@ function receiverTypeFromTokens(
 	// With dot; resolving them as identifier roots scans all preceding statements.
 	const before = tokens[dotIndex - 1];
 	const leading = before?.kind === 'keyword' && /^(Then|Else|Call)$/i.test(before.rawText) && tokens[dotIndex - 2]?.rawText !== '.';
+	// Inside a With block, `Workbooks.Open .Value`, `MsgBox .Address`, or
+	// `Debug.Assert .Count` has horizontal whitespace (no `_` continuation)
+	// before `.`: the dot opens an implicit-With argument, not a member of the callee.
+	const gapBeforeDot = before ? source.slice(before.end, tokens[dotIndex].start) : '';
+	const beforeIsCallTail = before !== undefined
+		&& (!precedesLeadingMemberDot(before) || (before.kind === 'keyword' && tokens[dotIndex - 2]?.rawText === '.'));
+	const spacedWithArg = beforeIsCallTail
+		&& gapBeforeDot.length > 0
+		&& !gapBeforeDot.includes('_');
+	if (spacedWithArg) {
+		const activeWith = withReceiverTypeAt(source, tokens[dotIndex].end, ctx);
+		if (activeWith) {
+			return activeWith;
+		}
+	}
 	const chain = leading ? undefined : chainExtendedFromPreviousDot(tokens, dotIndex, ctx) ?? collectReceiverChainWithStart(tokens, dotIndex - 1);
 	if (chain && ctx.receiverChainCache) {
 		ctx.receiverChainCache.set(tokens[dotIndex].start, chain);
@@ -1139,13 +1154,25 @@ function receiverTypeFromChain(
 	}
 	if (resumeAt === 0) {
 		const root = chain[0];
-		const rootType = resolveRoot(root.name, source, offset, ctx);
-		if (!rootType) {
-			cache?.set(keyFor(1), undefined);
-			return undefined;
+		const declared = root.name.toLowerCase() === 'me' ? undefined : findDeclaredBinding(source, offset, root.name, ctx);
+		if (declared?.isArray) {
+			// An unindexed array (`wbs.`) has no members; an indexed array (`wbs(1).`)
+			// consumes the subscript to yield the element type without double-indexing
+			// through the element type's default member (e.g. Workbooks.Item).
+			currentType = root.hasArguments ? resolveRoot(root.name, source, offset, ctx) : undefined;
+			cache?.set(keyFor(1), currentType);
+			if (!currentType) {
+				return undefined;
+			}
+		} else {
+			const rootType = resolveRoot(root.name, source, offset, ctx);
+			if (!rootType) {
+				cache?.set(keyFor(1), undefined);
+				return undefined;
+			}
+			currentType = applyDefaultMemberReturnType(rootType, root.hasArguments, ctx);
+			cache?.set(keyFor(1), currentType);
 		}
-		currentType = applyDefaultMemberReturnType(rootType, root.hasArguments, ctx);
-		cache?.set(keyFor(1), currentType);
 		resumeAt = 1;
 	}
 	for (let s = resumeAt; s < chain.length && currentType; s += 1) {
@@ -2329,11 +2356,21 @@ function projectKeyForTypeName(
 	if (!typeName) {
 		return undefined;
 	}
-	const key = simpleTypeName(typeName)?.toLowerCase();
+	const surfaces = projectClassMembersByName(ctx);
+	let key = simpleTypeName(typeName)?.toLowerCase();
 	if (!key) {
+		// Module-qualified UDT: `Dim pt As ModTypes.TPoint`.
+		const names = declaredTypeNames(typeName);
+		if (names && names.length === 2) {
+			const modSurface = surfaces.get(names[0].toLowerCase());
+			const typeSurface = surfaces.get(names[1].toLowerCase());
+			if (modSurface?.kind === 'standardModule' && typeSurface?.kind === 'userType') {
+				return names[1].toLowerCase();
+			}
+		}
 		return undefined;
 	}
-	const projectType = projectClassMembersByName(ctx).get(key);
+	const projectType = surfaces.get(key);
 	// A standard module is not a type you can declare against, and an Enum is a
 	// VALUE type: `Dim c As Corner` is a Long, not an object. Both are member
 	// surfaces so `Module.Member` and `Corner.TopLeft` resolve, but neither may
@@ -2593,6 +2630,7 @@ function setAssignment(source: string, stmt: LeafStatementNode): SetAssignment |
  */
 interface DeclaredBinding {
 	asType?: string;
+	isArray?: boolean;
 }
 
 function findDeclaredBinding(
@@ -2612,7 +2650,7 @@ function findDeclaredBinding(
 			locals = new Map();
 			for (const param of enclosing.params) {
 				const key = param.name.toLowerCase();
-				if (!locals.has(key)) { locals.set(key, { asType: param.asType }); }
+				if (!locals.has(key)) { locals.set(key, { asType: param.asType, ...(param.isArray ? { isArray: true } : {}) }); }
 			}
 			addBodyBindings(enclosing.body, locals);
 			PROCEDURE_DECLARED_BINDINGS.set(enclosing, locals);
@@ -2642,7 +2680,7 @@ function exportedModuleBinding(ctx: MemberCompletionContext, lower: string): Dec
 	if (new Set(symbols.map(symbol => symbol.moduleName.toLowerCase())).size > 1) { return {}; }
 	const readable = symbols.find(symbol => ['function', 'propertyGet', 'moduleVariable', 'constant', 'enumMember'].includes(symbol.kind));
 	if (!readable) { return {}; } // A Sub or setter-only property still shadows host globals.
-	if (readable.asType) { return { asType: readable.asType }; }
+	if (readable.asType) { return { asType: readable.asType, ...(readable.isArray ? { isArray: true } : {}) }; }
 	// Untyped exports take defaults from their owning module, carried by its surface.
 	const surface = projectClassMembersByName(ctx).get(readable.moduleName.toLowerCase());
 	const member = surface ? projectMemberNamed(surface, readable.name, ctx) : undefined;
@@ -2715,6 +2753,6 @@ function addBodyBindings(body: BodyNode[], bindings: Map<string, DeclaredBinding
 function addGroupBindings(group: VariableGroupNode, bindings: Map<string, DeclaredBinding>): void {
 	for (const decl of group.declarations) {
 		const key = decl.name.toLowerCase();
-		if (!bindings.has(key)) { bindings.set(key, { asType: decl.asType }); }
+		if (!bindings.has(key)) { bindings.set(key, { asType: decl.asType, ...(decl.isArray ? { isArray: true } : {}) }); }
 	}
 }

@@ -55,6 +55,8 @@ export interface VbaCallSite {
 	calleeEndOffset: number;
 	/** Zero-based index of the argument the caret is in. */
 	activeParameter: number;
+	/** Explicit named-argument label (`Name:=`) for the current argument, if present. */
+	activeParameterName?: string;
 }
 
 export interface VbaTextSpan {
@@ -498,7 +500,7 @@ export function callableCompletionShouldInsertParens(
 	}
 
 	let boundary = last;
-	while (boundary >= 0 && !isStatementBoundary(tokens[boundary])) {
+	while (boundary >= 0 && !isStatementBoundaryAt(tokens, boundary)) {
 		boundary -= 1;
 	}
 	const statement = tokensWithoutLeadingLineNumber(tokens.slice(boundary + 1, last + 1));
@@ -524,7 +526,7 @@ export function isExplicitCallTargetCompletionContext(
 		return false;
 	}
 	let boundary = last;
-	while (boundary >= 0 && !isStatementBoundary(tokens[boundary])) {
+	while (boundary >= 0 && !isStatementBoundaryAt(tokens, boundary)) {
 		boundary -= 1;
 	}
 	const statement = tokensWithoutLeadingLineNumber(tokens.slice(boundary + 1, last + 1));
@@ -541,6 +543,7 @@ function findParenCall(tokens: readonly VbaToken[]): VbaCallSite | undefined {
 		openIndex: number;
 		calleeIndex?: number;
 		commaCount: number;
+		argStartIndex: number;
 	}
 	const stack: Frame[] = [];
 	for (let k = 0; k < tokens.length; k += 1) {
@@ -552,23 +555,26 @@ function findParenCall(tokens: readonly VbaToken[]): VbaCallSite | undefined {
 		const r = t.rawText;
 		if (r === '(') {
 			const calleeIndex = parenthesizedCallCalleeIndex(tokens, k);
-			stack.push({ isCall: calleeIndex !== undefined, openIndex: k, calleeIndex, commaCount: 0 });
+			stack.push({ isCall: calleeIndex !== undefined, openIndex: k, calleeIndex, commaCount: 0, argStartIndex: k + 1 });
 		} else if (r === ')') {
 			stack.pop();
 		} else if (r === ',' && stack.length > 0) {
 			stack[stack.length - 1].commaCount += 1;
+			stack[stack.length - 1].argStartIndex = k + 1;
 		}
 	}
 	for (let i = stack.length - 1; i >= 0; i -= 1) {
 		if (stack[i].isCall) {
 			const calleeIndex = stack[i].calleeIndex!;
 			const isMember = calleeIndex - 1 >= 0 && tokens[calleeIndex - 1].rawText === '.';
+			const activeParameterName = namedArgumentLabelAt(tokens, stack[i].argStartIndex);
 			return {
 				calleeName: parenthesizedCallCalleeName(tokens, calleeIndex),
 				isMember,
 				isExplicitCall: isExplicitCallTarget(tokens, calleeIndex),
 				calleeEndOffset: parenthesizedCallCalleeEnd(tokens, calleeIndex),
 				activeParameter: stack[i].commaCount,
+				...(activeParameterName ? { activeParameterName } : {}),
 			};
 		}
 	}
@@ -629,7 +635,7 @@ function findParenlessCall(
 ): VbaCallSite | undefined {
 	let start = 0;
 	for (let k = tokens.length - 1; k >= 0; k -= 1) {
-		if (tokens[k].kind === 'newline' || tokens[k].rawText === ':') {
+		if (isStatementBoundaryAt(tokens, k)) {
 			start = k + 1;
 			break;
 		}
@@ -657,30 +663,44 @@ function findParenlessCall(
 	if (!argsStarted) {
 		return undefined;
 	}
+	// An assignment (`x = 1` or `obj.Prop = 1`) has `=` immediately after the target;
+	// a comparison expression inside a call argument (`MsgBox x = 1, `) does not.
+	if (afterTokens[0]?.rawText === '=') {
+		return undefined;
+	}
 	let depth = 0;
 	let commaCount = 0;
-	for (const t of afterTokens) {
-		const r = t.rawText;
+	let argStartIndex = 0;
+	for (let j = 0; j < afterTokens.length; j += 1) {
+		const r = afterTokens[j].rawText;
 		if (r === '(' || r === '[') {
 			depth += 1;
 		} else if (r === ')' || r === ']') {
 			depth -= 1;
-		} else if (depth === 0) {
-			if (r === '=') {
-				return undefined;
-			}
-			if (r === ',') {
-				commaCount += 1;
-			}
+		} else if (depth === 0 && r === ',') {
+			commaCount += 1;
+			argStartIndex = j + 1;
 		}
 	}
+	const activeParameterName = namedArgumentLabelAt(afterTokens, argStartIndex);
 	return {
 		calleeName: callee.rawText,
 		isMember: calleeSite.isMember,
 		isExplicitCall,
 		calleeEndOffset: callee.end,
 		activeParameter: commaCount,
+		...(activeParameterName ? { activeParameterName } : {}),
 	};
+}
+
+/** Extracts `Name` from a leading `Name:=` in the current argument slot. */
+function namedArgumentLabelAt(tokens: readonly VbaToken[], argStartIndex: number): string | undefined {
+	const nameTok = tokens[argStartIndex];
+	const opTok = tokens[argStartIndex + 1];
+	if (nameTok && opTok?.rawText === ':=' && isIdentLike(nameTok)) {
+		return tokenName(nameTok) ?? nameTok.rawText;
+	}
+	return undefined;
 }
 
 function parenlessCalleeSite(
@@ -848,8 +868,7 @@ function topLevelTokenIndex(tokens: readonly VbaToken[], rawText: string): numbe
 function isExplicitCallTarget(tokens: readonly VbaToken[], calleeIndex: number): boolean {
 	let start = calleeIndex;
 	while (start > 0) {
-		const prev = tokens[start - 1];
-		if (prev.kind === 'newline' || prev.rawText === ':') {
+		if (isStatementBoundaryAt(tokens, start - 1)) {
 			break;
 		}
 		start--;
@@ -858,8 +877,22 @@ function isExplicitCallTarget(tokens: readonly VbaToken[], calleeIndex: number):
 	return tokenWord(statement[0]) === 'call';
 }
 
-function isStatementBoundary(token: VbaToken): boolean {
-	return token.kind === 'newline' || token.rawText === ':';
+function isStatementBoundaryAt(tokens: readonly VbaToken[], index: number): boolean {
+	const token = tokens[index];
+	if (token.kind === 'newline' || token.rawText === ':') {
+		return true;
+	}
+	// Single-line `If cond Then <stmt>` / `Else <stmt>` starts a fresh statement.
+	if (token.kind === 'keyword') {
+		const word = tokenWord(token);
+		if (word === 'then' || word === 'else') {
+			const prevRaw = tokens[index - 1]?.rawText;
+			if (prevRaw !== '.' && prevRaw !== '!') {
+				return true;
+			}
+		}
+	}
+	return false;
 }
 
 function statementContainsExpressionIntroducer(tokens: readonly VbaToken[]): boolean {
@@ -901,6 +934,7 @@ function isExpressionContinuationToken(lowerTokenText: string): boolean {
 	return (
 		lowerTokenText === '(' ||
 		lowerTokenText === ',' ||
+		lowerTokenText === ':=' ||
 		lowerTokenText === '=' ||
 		lowerTokenText === '+' ||
 		lowerTokenText === '-' ||
