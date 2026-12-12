@@ -9,6 +9,7 @@ import { parseArgs } from 'node:util';
 import { isMain, listedFiles, toSarif } from './scan-sarif.mjs';
 
 const SUMMARY_FIELDS = ['Known viruses', 'Engine version', 'Scanned files', 'Infected files', 'Total errors'];
+const SUMMED_FIELDS = new Set(['Scanned files', 'Infected files', 'Total errors']);
 
 /** The detections, the problems and the summary clamscan printed. */
 export function readClamscan(text) {
@@ -24,7 +25,10 @@ export function readClamscan(text) {
 		}
 		const field = /^([A-Za-z ]+): (.*)$/.exec(line);
 		if (field && SUMMARY_FIELDS.includes(field[1])) {
-			summary[field[1]] = field[2].trim();
+			const raw = field[2].trim();
+			summary[field[1]] = SUMMED_FIELDS.has(field[1])
+				? String(Number(summary[field[1]] ?? 0) + Number(raw))
+				: raw;
 			continue;
 		}
 		// A file clamscan could not read, or could not finish.

@@ -127,6 +127,26 @@ describe('the ClamAV converter', () => {
 		]);
 	});
 
+	it('sums scanned, infected and error counts across concatenated parallel shard outputs', () => {
+		const combined = [
+			clamscanOutput([], { scanned: 8000, infected: 0, errors: 0 }),
+			clamscanOutput([`${CANARY}: Win.Test.EICAR_HDB-1 FOUND`], { scanned: 7500, infected: 1, errors: 0 }),
+			clamscanOutput([], { scanned: 7800, infected: 0, errors: 0 }),
+			clamscanOutput([], { scanned: 7700, infected: 0, errors: 0 }),
+		].join('\n');
+		const scan = readClamscan(combined);
+		expect(scan.summary['Scanned files']).toBe('31000');
+		expect(scan.summary['Infected files']).toBe('1');
+		expect(scan.summary['Total errors']).toBeUndefined();
+		expect(judgeClamscan(scan, 1, CANARY)).toEqual({ findings: [], problems: [] });
+
+		const withErrors = readClamscan([
+			clamscanOutput([], { scanned: 100, errors: 1 }),
+			clamscanOutput([`${CANARY}: Win.Test.EICAR_HDB-1 FOUND`], { scanned: 200, errors: 2 }),
+		].join('\n'));
+		expect(withErrors.summary['Total errors']).toBe('3');
+	});
+
 	it('reads the engine and the daily signatures from the version line', () => {
 		expect(readVersion('ClamAV 1.5.4/27791/Sun Sep 28 07:35:12 2026\n')).toEqual({
 			engine: '1.5.4',

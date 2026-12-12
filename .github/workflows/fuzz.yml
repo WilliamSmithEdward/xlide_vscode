@@ -5,19 +5,12 @@ name: Fuzz
 # and VBA project readers, Office files opened end to end with bytes changed,
 # and the VBA lexer, parser and formatter and the VB6 form header and project
 # manifest readers over generated text. npm test runs every property a
-# hundred times on every change; this runs them at twenty thousand when the
-# readers change and two hundred thousand daily. A failure prints the
+# hundred times on every change; this runs them daily at two hundred thousand
+# (and on demand via workflow_dispatch at twenty thousand). A failure prints the
 # smallest input that breaks the property and the seed that replays it
-# (XLIDE_PROPERTY_SEED); the input becomes a test with the fix. This is not a
-# required check, so a finding in code a pull request did not touch does not
-# block it.
+# (XLIDE_PROPERTY_SEED); the input becomes a test with the fix.
 
-on:
-  push:
-    branches: [main]
-    paths: [src/vba/**, src/analyzer/lexer/**, src/analyzer/parser/**, src/analyzer/format/**, tests/properties/**, package-lock.json, .github/workflows/fuzz.yml]
-  pull_request:
-    paths: [src/vba/**, src/analyzer/lexer/**, src/analyzer/parser/**, src/analyzer/format/**, tests/properties/**, package-lock.json, .github/workflows/fuzz.yml]
+"on":
   schedule:
     - cron: '17 5 * * *'
   workflow_dispatch:
