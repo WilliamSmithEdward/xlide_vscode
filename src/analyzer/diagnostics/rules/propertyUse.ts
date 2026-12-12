@@ -189,7 +189,7 @@ function memberMisuse(member: MemberCompletion, use: MemberUse): { rule: Diagnos
 		return { rule: 'variantValueMisuse', message: "returns a Variant that holds no object to take a member of. This will raise Run-time error '424': Object required." };
 	}
 	// `c.M = 9` with M a Function returning Long (issue #423).
-	if (member.kind === 'method' && scalar && use.target && !use.indexed) {
+	if (member.kind === 'method' && scalar && use.target && !use.hasParens) {
 		return { rule: 'assignmentToProcedureName', message: `is a Function returning ${capitalized(type!)}, and a call cannot be assigned to. This is a VBE compile error: Function call on left-hand side of assignment must return Variant or Object.` };
 	}
 	// `c.M = 5` or `.M = 1` calls M and assigns to what it returns: a
@@ -198,7 +198,7 @@ function memberMisuse(member: MemberCompletion, use: MemberUse): { rule: Diagnos
 	// Known to return Empty or a value: one holding an object raises 438
 	// instead, and is left alone.
 	const holdsValue = member.knownValue === 'empty' || member.knownValue === 'scalar';
-	if (member.kind === 'method' && writes && !use.indexed && params.required === 0) {
+	if (member.kind === 'method' && writes && !use.hasParens && params.required === 0) {
 		if ((type === undefined || type === 'variant') && holdsValue) {
 			return { rule: 'variantValueMisuse', message: "is a Function, so the assignment calls it and assigns to the Variant it returns, which holds no object. This will raise Run-time error '424': Object required." };
 		}
