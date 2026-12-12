@@ -151,6 +151,18 @@ export function checkDeletedObjects(
 					ended.clear();
 					rangesOf.clear();
 				}
+				if (node.kind === 'Statement' && node.singleLineIfBranches?.length) {
+					for (const branch of node.singleLineIfBranches) {
+						for (const bTok of statementTokensAfterLeadingLabel(source, branch)) {
+							const bLower = tokenName(bTok)?.toLowerCase();
+							if (bLower) {
+								forget(bLower);
+								rangesOf.delete(bLower);
+							}
+						}
+					}
+					continue;
+				}
 				const toks = statementTokensAfterLeadingLabel(source, node.span);
 				const head = tokenText(toks[0]);
 				// `Set x = ...` gives x a new object.
@@ -187,11 +199,13 @@ export function checkDeletedObjects(
 					continue;
 				}
 				// Bare call arguments can be rebound ByRef, including the first
-				// argument (`Restore n`). Forget them before inspecting uses.
+				// argument (`Restore n`, `Me.Restore n`, `Restore target:=n`).
+				// Forget them before inspecting uses.
 				for (let i = 0; i < toks.length; i++) {
 					const lower = tokenName(toks[i])?.toLowerCase();
-					const firstArg = i === 1 || (i === 2 && head === 'call');
-					if (lower && (toks[i - 1]?.rawText === '(' || toks[i - 1]?.rawText === ',' || (firstArg && toks[i - 1]?.kind === 'identifier'))
+					const prev = toks[i - 1];
+					const afterCallee = prev !== undefined && (prev.kind === 'identifier' || prev.kind === 'bracketedIdentifier') && toks[i].start > prev.end;
+					if (lower && (prev?.rawText === '(' || prev?.rawText === ',' || prev?.rawText === ':=' || afterCallee)
 						&& (toks[i + 1]?.rawText === ')' || toks[i + 1]?.rawText === ',' || !toks[i + 1])) {
 						forget(lower);
 						rangesOf.delete(lower);

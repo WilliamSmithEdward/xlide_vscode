@@ -335,7 +335,14 @@ function walkList(
 				const mayJump = condition ? conditionValue(condition, factsFrom(current, source)) : true;
 				jumpCounts.set(target, (jumpCounts.get(target) ?? 0) + 1);
 				if (mayJump !== false) {
-					jumps.set(target, [...(jumps.get(target) ?? []), current]);
+					const condLine = node.kind === 'Statement' && node.singleLineIfBranches
+						? statementTokensAfterLeadingLabel(source, node.span)
+						: undefined;
+					const thenAt = condLine ? condLine.findIndex((tok) => tokenText(tok) === 'then') : -1;
+					const jumpState = condLine && thenAt > 0
+						? without(current, passedWhole(source, condLine.slice(0, thenAt + 1), node.span.start))
+						: current;
+					jumps.set(target, [...(jumps.get(target) ?? []), jumpState]);
 				}
 			}
 		}
@@ -872,7 +879,11 @@ function afterStatement(source: string, span: Span, before: ReachingAssignments)
 		const computed = copied === undefined && value.some((tok) => tokenName(tok) !== undefined)
 			? knownSum(value, before) ?? knownCall(source, value, before, bare.name.toLowerCase())
 			: undefined;
-		after = withReachingValue(after, bare.name.toLowerCase(), copied !== undefined && before.has(copied) ? before.get(copied)! : computed ?? value);
+		const copiedValue = copied !== undefined && before.has(copied) ? before.get(copied)! : undefined;
+		const targetType = walkDeclared?.type(bare.name.toLowerCase());
+		const copyAllowed = copiedValue !== undefined
+			&& !(copiedValue === VARIANT_EMPTY && targetType !== undefined && targetType !== 'variant');
+		after = withReachingValue(after, bare.name.toLowerCase(), copyAllowed ? copiedValue : computed ?? value);
 	}
 	const element = walkElements ? elementAssignment(toks, before) : undefined;
 	if (element) {
@@ -1186,13 +1197,27 @@ function passedWhole(source: string, toks: readonly VbaToken[], spanStart: numbe
 	const head = toks[0]?.rawText === '.' ? 0 : 1;
 	const collection = COLLECTION_METHODS.has(tokenText(toks[head + 1])) && toks[head]?.rawText === '.'
 		&& (head === 0 ? walkWithCollection : walkCollections.has(tokenName(toks[0])?.toLowerCase() ?? ''));
-	if (collection) {
-		return [];
-	}
 	const readOnly = printedArguments(toks);
 	for (const [lower, at] of hits) {
 		const index = toks.findIndex((tok) => spanStart + tok.start === at);
-		if (index >= 0 && (libraryFunctionArgument(toks, index) || readOnly(index))) {
+		if (index < 0) {
+			continue;
+		}
+		if (collection) {
+			// Top-level arguments of `k.Add a` / `k.Add(a)` are read-only, but
+			// arguments inside nested calls (`k.Add Mutate(d)`) can still be ByRef.
+			const outerParen = toks[head + 2]?.rawText === '(';
+			let depth = 0;
+			for (let k = head + 2; k < index; k++) {
+				if (toks[k].rawText === '(') { depth++; }
+				else if (toks[k].rawText === ')') { depth = Math.max(0, depth - 1); }
+			}
+			if (depth <= (outerParen ? 1 : 0)) {
+				hits.delete(lower);
+				continue;
+			}
+		}
+		if (libraryFunctionArgument(toks, index) || readOnly(index)) {
 			hits.delete(lower);
 		}
 	}
@@ -1203,9 +1228,11 @@ function passedWhole(source: string, toks: readonly VbaToken[], spanStart: numbe
  * The tokens Debug.Print, Debug.Assert, `Print #` and `Write #` read and
  * never write, up to the end of the statement or a one-line If's Else:
  * `Debug.Print a` leaves a as it was (issue #655, measured in Excel 16.0).
+ * Tokens inside nested call parentheses (`Debug.Print Mutate(d)`) are excluded
+ * so ByRef mutations inside printed expressions are not dropped.
  */
 function printedArguments(toks: readonly VbaToken[]): (index: number) => boolean {
-	const ranges: Array<[number, number]> = [];
+	const readOnlyIndices = new Set<number>();
 	for (let i = 0; i < toks.length; i++) {
 		const word = tokenText(toks[i]);
 		const debug = word === 'debug' && toks[i + 1]?.rawText === '.' && ['print', 'assert'].includes(tokenText(toks[i + 2]));
@@ -1215,13 +1242,20 @@ function printedArguments(toks: readonly VbaToken[]): (index: number) => boolean
 		}
 		const start = i + (debug ? 3 : 2);
 		let end = start;
-		while (end < toks.length && toks[end].rawText !== ':' && tokenText(toks[end]) !== 'else') {
+		let depth = 0;
+		while (end < toks.length && (depth > 0 || (toks[end].rawText !== ':' && tokenText(toks[end]) !== 'else'))) {
+			if (toks[end].rawText === '(') {
+				depth++;
+			} else if (toks[end].rawText === ')') {
+				depth = Math.max(0, depth - 1);
+			} else if (depth === 0) {
+				readOnlyIndices.add(end);
+			}
 			end++;
 		}
-		ranges.push([start, end]);
 		i = end;
 	}
-	return (index) => ranges.some(([start, end]) => index >= start && index < end);
+	return (index) => readOnlyIndices.has(index);
 }
 
 /**
@@ -1335,7 +1369,13 @@ function factsFrom(current: ReachingAssignments, source: string): ConditionFacts
 		},
 		typeOf: (lower) => declared?.type(lower),
 		bounds: (lower) => declared?.bounds(lower),
-		isEmpty: (lower) => (current.get(lower) === VARIANT_EMPTY ? true : heldValue(current, lower, declared) !== undefined ? false : undefined),
+		isEmpty: (lower) => {
+			const t = declared?.type(lower);
+			if (t !== undefined && t !== 'variant') {
+				return false;
+			}
+			return current.get(lower) === VARIANT_EMPTY ? true : heldValue(current, lower, declared) !== undefined ? false : undefined;
+		},
 		count: (lower) => (current.get(lower) === EMPTY_COLLECTION ? 0 : undefined),
 	};
 }

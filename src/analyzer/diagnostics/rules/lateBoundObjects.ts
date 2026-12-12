@@ -140,15 +140,20 @@ export function checkLateBoundObjects(
 			if (node.kind === 'Statement' && node.singleLineIfBranches) {
 				const then = toks.findIndex((tok) => tokenText(tok) === 'then');
 				checkMembers(node.span, toks.slice(1, then > 0 ? then : toks.length), states, push);
-				for (const branch of node.singleLineIfBranches) {
+				for (let b = 0; b < node.singleLineIfBranches.length; b++) {
+					const branch = node.singleLineIfBranches[b];
 					if (setAssignmentTarget(source, branch)) {
 						forget(namesIn(source, branch));
 						continue;
 					}
-					const armToks = statementTokensAfterLeadingLabel(source, branch).filter((tok) => tokenText(tok) !== 'else');
+					const rawArmToks = statementTokensAfterLeadingLabel(source, branch);
+					const isElseBranch = b > 0 || tokenText(rawArmToks[0]) === 'else';
+					const armToks = rawArmToks.filter((tok) => tokenText(tok) !== 'else');
 					// `If fso.FileExists(p) Then fso.DeleteFile p` deletes only what
-					// is there, and leaves no p either way.
-					const guarded = [...states].find(([lower, state]) => state.kind === 'fso' && deletesWhatItTests(toks.slice(1, then), armToks, lower) !== undefined);
+					// is there, and leaves no p either way. Never apply to an Else arm.
+					const guarded = !isElseBranch && node.singleLineIfBranches.length === 1
+						? [...states].find(([lower, state]) => state.kind === 'fso' && deletesWhatItTests(toks.slice(1, then), armToks, lower) !== undefined)
+						: undefined;
 					if (guarded && guarded[1].kind === 'fso') {
 						guarded[1].files[deletesWhatItTests(toks.slice(1, then), armToks, guarded[0])!] = 'absent';
 						continue;
@@ -176,8 +181,8 @@ export function checkLateBoundObjects(
 				const lower = set.name.toLowerCase();
 				const eq = toks.findIndex((tok) => tok.rawText === '=');
 				const value = toks.slice(eq + 1);
+				checkMembers(node.span, value, states, push);
 				const created = createdObject(value, states);
-				checkMembers(node.span, toks.slice(eq + 1), states, push);
 				// `Set ts = fso.CreateTextFile(p)` reads fso, which stays followed
 				// with what the call did to its files (issue #685).
 				const named = namesIn(source, node.span);
@@ -490,9 +495,16 @@ function fileOperation(
 		return;
 	}
 	if (member === 'opentextfile') {
-		const mode = ioMode(toks, i + 3);
-		const create = literal(2) === 'true';
-		if (fact === 'absent' && (mode === 'none' || mode === 1 || (mode === 8 && !create))) {
+		const modeArg = literal(1);
+		const mode = args.length < 2 ? 'none'
+			: modeArg === '1' || modeArg === 'forreading' ? 1
+				: modeArg === '2' || modeArg === 'forwriting' ? 2
+					: modeArg === '8' || modeArg === 'forappending' ? 8
+						: undefined;
+		const createArg = literal(2);
+		const create = createArg === 'true' || createArg === '-1' || createArg === '1';
+		const definitelyNoCreate = args.length < 3 || createArg === 'false' || createArg === '0';
+		if (fact === 'absent' && definitelyNoCreate && (mode === 'none' || mode === 1 || mode === 8)) {
 			push('runtimeArgumentValue', `${memberTok.rawText} finds no ${shown}, which this procedure deleted. This will raise Run-time error '53': File not found.`, at(memberTok));
 		}
 		if (mode === 2 && (create || fact !== 'absent')) {

@@ -27,7 +27,7 @@ import type { buildModuleSymbols } from '../../symbols/buildModuleSymbols';
 import type { VbaProjectClassMember, VbaProjectClassMembers, VbaSymbol } from '../../symbols/symbolModel';
 import { procedureSymbolFor, type PushFn } from '../analysisContext';
 import { normalizeType } from '../typeInference';
-import { activeModuleMembers, forEachStatement, matchParenFrom, statementAndBranchSpans, statementTokensAfterLeadingLabel, tokenName, tokenText } from '../walker';
+import { activeModuleMembers, forEachStatementWithHeaders, matchParenFrom, statementAndBranchSpans, statementTokensAfterLeadingLabel, tokenName, tokenText } from '../walker';
 
 /** Operators that read a value: beside one, an object member gives its default. */
 const VALUE_OPERATORS: ReadonlySet<string> = new Set(['&', '+', '-', '*', '/', '\\', '^', 'mod', '<', '>', '<=', '>=', '<>']);
@@ -86,7 +86,7 @@ export function checkClassInstanceValues(
 		}
 		// Every statement of the procedure, its single-line If arms apart.
 		const statements: Array<{ span: Span; toks: VbaToken[] }> = [];
-		forEachStatement(member.body, (stmt) => {
+		forEachStatementWithHeaders(source, member.body, (stmt) => {
 			for (const span of statementAndBranchSpans(stmt)) {
 				statements.push({ span, toks: statementTokensAfterLeadingLabel(source, span) });
 			}
@@ -166,11 +166,11 @@ function checkStatement(span: Span, toks: readonly VbaToken[], instances: Readon
 			continue;
 		}
 		const indexed = toks[i + 3]?.rawText === '(';
-		const indexesResult = indexed && !signatureDeclaresParameters(member.signature);
 		const close = indexed ? matchParenFrom(toks, i + 3) : i + 2;
 		if (close < 0) {
 			continue;
 		}
+		const indexesResult = indexed && close > i + 4 && !signatureDeclaresParameters(member.signature);
 		const after = toks[close + 1];
 		const before = toks[i - 1];
 		const first = head === 'set' || head === 'let' ? 1 : 0;

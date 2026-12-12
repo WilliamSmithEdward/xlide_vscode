@@ -167,7 +167,7 @@ function sqlProblem(kind: string, sql: string): string | undefined {
 	const first = /^[\s(]*([A-Za-z]+)/.exec(sql)?.[1]?.toLowerCase();
 	const quotes = openQuote(sql);
 	if (kind === 'runsql') {
-		if (first === 'select') {
+		if (first === 'select' && !/\binto\b/i.test(outsideStrings(sql))) {
 			return `RunSQL runs an action query, and "${sql}" is a SELECT. This will raise Run-time error '2342': A RunSQL action requires an argument consisting of an SQL statement`;
 		}
 		return quotes ? `The SQL leaves a quote open. This will raise Run-time error '2342': A RunSQL action requires an argument consisting of an SQL statement` : undefined;
@@ -185,7 +185,7 @@ function sqlProblem(kind: string, sql: string): string | undefined {
 	if (quotes) {
 		return `The SQL leaves a quote open. This will raise Run-time error '3075': Syntax error in string in query expression`;
 	}
-	if (kind === 'execute' && first === 'insert' && (openParenthesis(sql) || !/^\s*insert\s+into\s+(?:\[[^\]]*\]|[^\s(]+)\s*(?:\([^)]*\)\s*)?(?:values|select)\b/i.test(sql))) {
+	if (kind === 'execute' && first === 'insert' && (openParenthesis(sql) || !/^\s*insert\s+into\s+(?:\[[^\]]*\]|[^\s(]+)(?:\s+in\s+(?:'[^']*'|"[^"]*"))?\s*(?:\((?:\[[^\]]*\]|[^)\[])*\)\s*)?\(?\s*(?:values|select)\b/i.test(sql))) {
 		return `The INSERT ${openParenthesis(sql) ? 'leaves a parenthesis open' : 'has neither VALUES nor a SELECT'}. This will raise Run-time error '3134': Syntax error in INSERT INTO statement`;
 	}
 	if (openParenthesis(sql)) {
@@ -216,6 +216,14 @@ function scanStrings(sql: string): { outside: string; open: boolean } {
 			}
 			outside += ' ';
 			continue;
+		}
+		if (ch === '[') {
+			const close = sql.indexOf(']', i + 1);
+			if (close > i) {
+				outside += sql.slice(i, close + 1);
+				i = close;
+				continue;
+			}
 		}
 		if (ch === "'" || ch === '"') {
 			quote = ch;

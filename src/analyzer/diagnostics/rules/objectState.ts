@@ -145,7 +145,7 @@ function scalarMemberAccesses(
 		if (toks[i + 1].rawText !== '.') {
 			continue;
 		}
-		if (toks[i - 1]?.rawText === '.') {
+		if (toks[i - 1]?.rawText === '.' || toks[i - 1]?.rawText === '!') {
 			continue;
 		}
 		const name = tokenName(toks[i]);
@@ -1811,7 +1811,7 @@ function unsetObjectMemberAccesses(
 	const toks = statementTokens(source, span);
 	const out: Array<{ name: string; span: Span }> = [];
 	for (let i = 0; i < toks.length - 1; i++) {
-		if (toks[i + 1].rawText !== '.' || toks[i - 1]?.rawText === '.') {
+		if (toks[i + 1].rawText !== '.' || toks[i - 1]?.rawText === '.' || toks[i - 1]?.rawText === '!') {
 			continue;
 		}
 		const name = tokenName(toks[i]);

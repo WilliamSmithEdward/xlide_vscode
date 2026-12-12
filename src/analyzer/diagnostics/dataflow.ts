@@ -798,6 +798,15 @@ export function walkEnteringBlocks<S>(
 			if (isConditionalLeaf(node)) {
 				state.forget(loopTouched);
 			}
+			// `If cond Then a: b`: the tail statement `b` is conditional too, so
+			// it must not mutate the outer state unconditionally.
+			if (isLeafStatement(node) && node.singleLineIfTail) {
+				const beforeTail = state.snapshot();
+				visit(node);
+				state.restore(beforeTail);
+				state.forget(new Set(state.touches(node)));
+				continue;
+			}
 			visit(node);
 			continue;
 		}
@@ -950,7 +959,7 @@ export function trackedLocalsNamedWhole(
 				continue;
 			}
 		}
-		if (prev === '(' && readOnlyIntrinsics.has(tokenName(toks[i - 2])?.toLowerCase() ?? '')) {
+		if (prev === '(' && toks[i - 3]?.rawText !== '.' && readOnlyIntrinsics.has(tokenName(toks[i - 2])?.toLowerCase() ?? '')) {
 			continue;
 		}
 		// `SetN (n)` and `F a, (n)`: parentheses of their own pass a copy
