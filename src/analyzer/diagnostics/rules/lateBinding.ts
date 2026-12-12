@@ -139,8 +139,8 @@ function receiverBefore(
 	}
 
 	// A bare identifier, and not itself the tail of a longer chain: a chain like
-	// `a.b.c` would need b's return type, which is a different question.
-	if (toks[dotIndex - 2]?.rawText === '.') { return undefined; }
+	// `a.b.c` or `a!b.c` would need b's return type, which is a different question.
+	if (toks[dotIndex - 2]?.rawText === '.' || toks[dotIndex - 2]?.rawText === '!') { return undefined; }
 	const name = tokenName(prev);
 	if (!name) { return undefined; }
 	const normalized = normalizeType(declaredTypeOf(name));

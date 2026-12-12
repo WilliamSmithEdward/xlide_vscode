@@ -1634,11 +1634,16 @@ class Parser {
 		if (!name) {
 			return undefined;
 		}
+		// Optional adjacent type-declaration suffix: `For i% = 1 To 10`.
+		const maybeSuffix = tokens[index + 1];
+		const afterIndex = maybeSuffix && maybeSuffix.start === nameToken.end && /^[$%&!#@^]$/.test(maybeSuffix.rawText)
+			? index + 2
+			: index + 1;
 		if (opener === 'foreach') {
-			if (tokenWord(tokens[index + 1]) !== 'in') {
+			if (tokenWord(tokens[afterIndex]) !== 'in') {
 				return undefined;
 			}
-		} else if (tokens[index + 1]?.rawText !== '=') {
+		} else if (tokens[afterIndex]?.rawText !== '=') {
 			return undefined;
 		}
 		return { name, span: { start: nameToken.start, end: nameToken.end } };
@@ -1670,12 +1675,22 @@ class Parser {
 			return [];
 		}
 		const out: { name: string; span: Span }[] = [];
-		for (let i = 1; i < tokens.length; i += 2) {
-			const name = this.simpleNameFromToken(tokens[i]);
-			if (!name || (tokens[i + 1] && tokens[i + 1].rawText !== ',')) {
+		let i = 1;
+		while (i < tokens.length) {
+			const nameToken = tokens[i];
+			const name = this.simpleNameFromToken(nameToken);
+			if (!name) {
 				return [];
 			}
-			out.push({ name, span: { start: tokens[i].start, end: tokens[i].end } });
+			let next = i + 1;
+			if (tokens[next] && tokens[next].start === nameToken.end && /^[$%&!#@^]$/.test(tokens[next].rawText)) {
+				next++;
+			}
+			if (tokens[next] && tokens[next].rawText !== ',') {
+				return [];
+			}
+			out.push({ name, span: { start: nameToken.start, end: nameToken.end } });
+			i = next + 1;
 		}
 		return out;
 	}

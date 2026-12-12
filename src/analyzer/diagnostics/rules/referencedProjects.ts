@@ -161,8 +161,8 @@ export function checkReferencedProjectNames(
 					}
 					continue;
 				}
-				// Service.Nope(), Service being the referenced project's.
-				if (referenced && !hasMember(referenced.module, second)) {
+				// Service.Nope(), Service being the referenced project's (behind VBA and host globals).
+				if (referenced && !isVbaOrHostValue(lower, hostModel) && !hasMember(referenced.module, second)) {
 					report(`${head}.${second}`, absoluteSpan(stmt.span, toks[i + 2]));
 				}
 			}

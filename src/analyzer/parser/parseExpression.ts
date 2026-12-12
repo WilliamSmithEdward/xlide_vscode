@@ -692,6 +692,29 @@ class ExpressionParser {
 			return node;
 		}
 
+		// Leading-bang dictionary access inside a With block (`!FieldName` / `![First Name]`).
+		if (token.kind === 'operator' && token.rawText === '!') {
+			const memberToken = this.peekAt(1);
+			if (
+				memberToken &&
+				(memberToken.kind === 'identifier' || memberToken.kind === 'bracketedIdentifier') &&
+				memberToken.start === token.end
+			) {
+				this.next(); // consume !
+				this.next(); // consume member
+				const member = tokenName(memberToken) ?? memberToken.rawText;
+				const node: MemberAccessExpr = {
+					exprKind: 'MemberAccessExpr',
+					object: null,
+					member,
+					memberSpan: { start: memberToken.start, end: memberToken.end },
+					accessKind: 'bang',
+					span: { start: token.start, end: memberToken.end },
+				};
+				return node;
+			}
+		}
+
 		// Literals.
 		const literal = this.literalFor(token);
 		if (literal) {

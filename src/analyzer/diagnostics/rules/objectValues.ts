@@ -151,7 +151,7 @@ export function checkObjectDefaultValues(
 		const isCollection = (lower: string): boolean => lower !== proc.name.toLowerCase() && normalizeType(env.get(lower)) === 'collection';
 		const classOf = (lower: string): VbaProjectClassMembers | undefined =>
 			lower === proc.name.toLowerCase() || arrays.has(lower) ? undefined : classForType(env.get(lower));
-		checkForEachEnumerators(proc.body, classOf, enumeratorFor, push);
+		checkForEachEnumerators(proc.body, classOf, enumeratorFor, activity, push);
 		// An Object holding a Collection, `Set x = New Collection` with x As
 		// Object, is late bound: its value read raises 450 when it runs, and
 		// a Let to it 438 (issue #415, measured in Excel 16.0).
@@ -835,9 +835,13 @@ function checkForEachEnumerators(
 	body: readonly BodyNode[],
 	classOf: (lower: string) => VbaProjectClassMembers | undefined,
 	enumeratorFor: (cls: VbaProjectClassMembers) => VbaProjectClassMember | undefined,
+	activity: ConditionalActivityTracker | undefined,
 	push: PushFn,
 ): void {
 	for (const node of body) {
+		if (activity?.isInactive(node.span)) {
+			continue;
+		}
 		if (node.kind === 'ForBlock' && node.each && node.sourceExpressionSpan) {
 			const over = node.sourceExpression?.trim() ?? '';
 			const cls = /^[\p{L}_][\p{L}\p{N}_]*$/u.test(over) ? classOf(over.toLowerCase()) : undefined;
@@ -849,8 +853,14 @@ function checkForEachEnumerators(
 				push('objectDefaultValue', `'${over}' is ${article(cls.name)} ${cls.name}, whose enumerator ${enumerator.name} returns a Collection, not the enumerator object For Each needs. This will raise Run-time error '451': Property let procedure not defined and property get procedure did not return an object.`, node.sourceExpressionSpan);
 			}
 		}
-		if ('body' in node && Array.isArray(node.body)) {
-			checkForEachEnumerators(node.body as BodyNode[], classOf, enumeratorFor, push);
+		if (node.kind === 'IfBlock') {
+			for (const branch of node.branches) {
+				if (!activity?.isInactive(branch.headerSpan)) {
+					checkForEachEnumerators(branch.body, classOf, enumeratorFor, activity, push);
+				}
+			}
+		} else if ('body' in node && Array.isArray(node.body)) {
+			checkForEachEnumerators(node.body as BodyNode[], classOf, enumeratorFor, activity, push);
 		}
 	}
 }

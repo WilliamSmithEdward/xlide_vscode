@@ -47,15 +47,29 @@ export function numericStringVerdict(text: string): NumericStringVerdict {
 	let body = trimmed;
 	let negative = false;
 	let exact = true;
+	let sawSign = false;
+	let sawParens = false;
 	for (let pass = 0; pass < 6; pass++) {
 		const before = body;
 		if (body.startsWith('(') && body.endsWith(')')) {
+			if (sawParens || sawSign) {
+				return { kind: 'invalid' };
+			}
+			sawParens = true;
 			body = body.slice(1, -1).replace(BLANK_EDGES, '');
 			negative = !negative;
 		} else if (/^[+-]/.test(body)) {
+			if (sawSign || sawParens) {
+				return { kind: 'invalid' };
+			}
+			sawSign = true;
 			negative = body[0] === '-' ? !negative : negative;
 			body = body.slice(1).replace(BLANK_EDGES, '');
 		} else if (/[+-]$/.test(body)) {
+			if (sawSign || sawParens) {
+				return { kind: 'invalid' };
+			}
+			sawSign = true;
 			negative = body[body.length - 1] === '-' ? !negative : negative;
 			body = body.slice(0, -1).replace(BLANK_EDGES, '');
 		} else {
@@ -190,6 +204,9 @@ export function isInvalidDateString(text: string): boolean {
 	}
 	if (!isInvalidNumericString(trimmed)) {
 		return false;
+	}
+	if (isInvalidTimeString(trimmed)) {
+		return true;
 	}
 	// A year first, then a month and a day in either order, that names no
 	// day: "2020-02-30" (issue #239, measured in Excel 16.0).
