@@ -42,7 +42,7 @@ export function checkDeclarationForms(
 	activity: ConditionalActivityTracker | undefined,
 	push: PushFn,
 ): void {
-	const claimedLetters = new Map<string, string>();
+	const claimedLetters = new Map<string, Array<{ statement: string; span: Span }>>();
 	for (const member of activeModuleMembers(mod, activity)) {
 		switch (member.kind) {
 			case 'Procedure':
@@ -76,7 +76,7 @@ export function checkDeclarationForms(
 				}
 				break;
 			case 'Statement':
-				checkDeftype(source, member.span, claimedLetters, push);
+				checkDeftype(source, member.span, claimedLetters, activity, push);
 				break;
 			default:
 				break;
@@ -152,7 +152,13 @@ function checkBracketedName(source: string, name: string, nameSpan: Span | undef
  * `DefLng A-Z` then `DefStr S`: every letter a Deftype names must be new.
  * Letters are tracked across the module's Deftype statements in order.
  */
-function checkDeftype(source: string, span: Span, claimed: Map<string, string>, push: PushFn): void {
+function checkDeftype(
+	source: string,
+	span: Span,
+	claimed: Map<string, Array<{ statement: string; span: Span }>>,
+	activity: ConditionalActivityTracker | undefined,
+	push: PushFn,
+): void {
 	const toks = statementTokensAfterLeadingLabel(source, span);
 	const head = tokenText(toks[0]);
 	// DefDec gives no letter a type: it is no Def statement at all.
@@ -177,17 +183,22 @@ function checkDeftype(source: string, span: Span, claimed: Map<string, string>, 
 		letters.push(upper);
 	}
 	for (const letter of letters) {
-		const earlier = claimed.get(letter);
+		const earlier = claimed.get(letter)?.find((entry) => !activity?.mutuallyExclusive(entry.span, span));
 		if (earlier) {
 			push(
 				'duplicateDeftype',
-				`Letter '${letter}' already has a default type from '${earlier}' above; a letter takes one Deftype statement. This is a VBE compile error: Duplicate Deftype statement.`,
+				`Letter '${letter}' already has a default type from '${earlier.statement}' above; a letter takes one Deftype statement. This is a VBE compile error: Duplicate Deftype statement.`,
 				absoluteSpan(span, toks[0]),
 			);
 			return;
 		}
 	}
 	for (const letter of letters) {
-		claimed.set(letter, statement);
+		const entries = claimed.get(letter);
+		if (entries) {
+			entries.push({ statement, span });
+		} else {
+			claimed.set(letter, [{ statement, span }]);
+		}
 	}
 }

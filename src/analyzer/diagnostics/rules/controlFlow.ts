@@ -45,6 +45,7 @@ import {
 	forEachStatement,
 	isInactiveNode,
 	rawExpressionTokens,
+	statementAndBranchSpans,
 	statementTokens,
 	statementTokensAfterLeadingLabel,
 	tokenName,
@@ -78,13 +79,15 @@ export function checkExitStatements(
 		const expected = expectedExitWord(member.procKind);
 		const label = enclosingProcLabel(member.procKind);
 		return (stmt) => {
-			const hit = exitTarget(source, stmt.span);
-			if (hit && hit.word !== expected) {
-				push(
-					'exitWrongProcedure',
-					`'Exit ${hit.word}' is not valid inside a ${label}; use 'Exit ${expected}'.`,
-					hit.span,
-				);
+			for (const span of statementAndBranchSpans(stmt)) {
+				const hit = exitTarget(source, span);
+				if (hit && hit.word !== expected) {
+					push(
+						'exitWrongProcedure',
+						`'Exit ${hit.word}' is not valid inside a ${label}; use 'Exit ${expected}'.`,
+						hit.span,
+					);
+				}
 			}
 		};
 	};
@@ -1148,6 +1151,10 @@ function checkMalformedIfHeaders(source: string, node: IfBlockNode, push: PushFn
 		}
 		for (let i = startKw + 1; i < closeThen; i++) {
 			const tok = toks[i];
+			const previous = toks[i - 1];
+			if (previous && (previous.rawText === '.' || (previous.rawText === '!' && previous.end === tok.start))) {
+				continue;
+			}
 			if (tok.kind === 'keyword' && IF_CONDITION_RESERVED_KEYWORDS.has(tokenText(tok))) {
 				push(
 					'ifReservedKeywordInCondition',
@@ -1166,64 +1173,71 @@ function checkContextStatement(
 	ctx: StatementContext,
 	push: PushFn,
 ): void {
-	const toks = statementTokensAfterLeadingLabel(source, stmt.span);
-	const first = toks[0];
-	if (!first) {
-		return;
-	}
-	const w0 = tokenText(first);
-
-	// `If n = 1 GoTo Done` needs no Then, with an Else after it or without
-	// (issue #1732, measured in Excel, Word, PowerPoint and Access 16.0).
-	// `If n = 1 GoSub Done` and a GoTo with no label are Syntax errors.
-	const jumps = toks.some((t, i) => i > 1 && i < toks.length - 1 && t.kind === 'keyword' && tokenText(t) === 'goto' && tokenText(toks[i - 1]) !== 'error');
-	if (w0 === 'if' && !jumps && !toks.some((t) => tokenText(t) === 'then')) {
-		push(
-			'ifMissingThen',
-			"If statement is missing 'Then'.",
-			absoluteSpan(stmt.span, first),
-		);
-	}
-
-	if (w0 === 'case' && ctx.selectDepth === 0) {
-		push(
-			'caseOutsideSelect',
-			"'Case' can only appear inside a 'Select Case' block.",
-			absoluteSpan(stmt.span, first),
-		);
-	}
-
-	if (first.rawText === '.' && ctx.withDepth === 0) {
-		push(
-			'memberAccessOutsideWith',
-			"A statement that starts with '.' must be inside a With block.",
-			absoluteSpan(stmt.span, first),
-		);
-	}
-	const leadingMember = toks[1];
-	if (first.rawText === '.' && ctx.withDepth > 0 && (!leadingMember || !tokenName(leadingMember))) {
-		push(
-			'invalidExpressionSyntax',
-			"Incomplete member access: type a member name after '.'.",
-			absoluteSpan(stmt.span, first),
-		);
-	}
-
-	if (w0 === 'exit') {
-		const target = toks[1];
-		const targetWord = tokenText(target);
-		if (target && targetWord === 'for' && ctx.forDepth === 0) {
+	const outerToks = statementTokensAfterLeadingLabel(source, stmt.span);
+	const outerFirst = outerToks[0];
+	if (outerFirst) {
+		const w0 = tokenText(outerFirst);
+		// `If n = 1 GoTo Done` needs no Then, with an Else after it or without
+		// (issue #1732, measured in Excel, Word, PowerPoint and Access 16.0).
+		// `If n = 1 GoSub Done` and a GoTo with no label are Syntax errors.
+		const jumps = outerToks.some((t, i) => i > 1 && i < outerToks.length - 1 && t.kind === 'keyword' && tokenText(t) === 'goto' && tokenText(outerToks[i - 1]) !== 'error');
+		if (w0 === 'if' && !jumps && !outerToks.some((t) => tokenText(t) === 'then')) {
 			push(
-				'exitOutsideBlock',
-				"'Exit For' can only appear inside a For loop.",
-				exitPhraseSpan(stmt.span, first, target),
+				'ifMissingThen',
+				"If statement is missing 'Then'.",
+				absoluteSpan(stmt.span, outerFirst),
 			);
-		} else if (target && targetWord === 'do' && ctx.doDepth === 0) {
+		}
+	}
+
+	for (const span of statementAndBranchSpans(stmt)) {
+		const toks = span === stmt.span ? outerToks : statementTokensAfterLeadingLabel(source, span);
+		const first = toks[0];
+		if (!first) {
+			continue;
+		}
+		const w0 = tokenText(first);
+
+		if (w0 === 'case' && ctx.selectDepth === 0) {
 			push(
-				'exitOutsideBlock',
-				"'Exit Do' can only appear inside a Do loop.",
-				exitPhraseSpan(stmt.span, first, target),
+				'caseOutsideSelect',
+				"'Case' can only appear inside a 'Select Case' block.",
+				absoluteSpan(span, first),
 			);
+		}
+
+		if (first.rawText === '.' && ctx.withDepth === 0) {
+			push(
+				'memberAccessOutsideWith',
+				"A statement that starts with '.' must be inside a With block.",
+				absoluteSpan(span, first),
+			);
+		}
+		const leadingMember = toks[1];
+		if (first.rawText === '.' && ctx.withDepth > 0 && (!leadingMember || !tokenName(leadingMember))) {
+			push(
+				'invalidExpressionSyntax',
+				"Incomplete member access: type a member name after '.'.",
+				absoluteSpan(span, first),
+			);
+		}
+
+		if (w0 === 'exit') {
+			const target = toks[1];
+			const targetWord = tokenText(target);
+			if (target && targetWord === 'for' && ctx.forDepth === 0) {
+				push(
+					'exitOutsideBlock',
+					"'Exit For' can only appear inside a For loop.",
+					exitPhraseSpan(span, first, target),
+				);
+			} else if (target && targetWord === 'do' && ctx.doDepth === 0) {
+				push(
+					'exitOutsideBlock',
+					"'Exit Do' can only appear inside a Do loop.",
+					exitPhraseSpan(span, first, target),
+				);
+			}
 		}
 	}
 }

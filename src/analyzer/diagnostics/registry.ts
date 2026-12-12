@@ -642,7 +642,7 @@ export const DIAGNOSTIC_RULE_REGISTRY: readonly DiagnosticRuleEntry[] = [
 	},
 	{
 		name: 'propertyAccessorSignatures',
-		run: (ctx, push) => checkPropertyAccessorSignatures(ctx.source, ctx.mod, ctx.activity, push),
+		run: (ctx, push) => checkPropertyAccessorSignatures(ctx.source, ctx.mod, ctx.activity, push, ctx.symbols),
 	},
 	{
 		name: 'parameterOrder',
@@ -840,6 +840,7 @@ export const DIAGNOSTIC_RULE_REGISTRY: readonly DiagnosticRuleEntry[] = [
 	},
 	{
 		name: 'invalidPropertyUse',
+		blockHeaders: true,
 		procedureStatements: (ctx, push) => checkInvalidPropertyUse(ctx.source, ctx.memberCtx, push),
 	},
 	{
@@ -1090,6 +1091,7 @@ export const DIAGNOSTIC_RULE_REGISTRY: readonly DiagnosticRuleEntry[] = [
 	},
 	{
 		name: 'invalidParamArrayUse',
+		blockHeaders: true,
 		procedureStatements: (ctx, push) => checkParamArrayUse(ctx.source, callableTypeSignaturesFor(ctx.symbols, ctx.opts.projectProcedures), push, ctx.symbols, ctx.memberCtx),
 	},
 	{

@@ -849,11 +849,31 @@ function walkObjectState(
 				}
 			}
 			// A block If's own line and its ElseIf lines read their conditions
-			// as the block is entered (issue #424).
+			// as the block is entered (issue #424); if an earlier branch guards
+			// `If x Is Nothing Then`, later ElseIf conditions only run when x is
+			// not Nothing.
 			if (node.kind === 'IfBlock') {
-				for (const branch of node.branches) {
-					if (branch.branchKind !== 'else') {
-						checkObjectVariableNotSetStatement(source, { kind: 'Statement', span: branch.headerSpan, raw: source.slice(branch.headerSpan.start, branch.headerSpan.end) }, locals, state, setAnywhere, memberCtx, report, lets, facts, defaultQueries);
+				const headerState = new Map(state);
+				for (let b = 0; b < node.branches.length; b++) {
+					const branch = node.branches[b];
+					if (branch.branchKind === 'else') {
+						continue;
+					}
+					const targetState = b === 0 ? state : headerState;
+					const headerStmt = { kind: 'Statement' as const, span: branch.headerSpan, raw: source.slice(branch.headerSpan.start, branch.headerSpan.end) };
+					checkObjectVariableNotSetStatement(source, headerStmt, locals, targetState, setAnywhere, memberCtx, report, lets, facts, defaultQueries);
+					if (b === 0) {
+						for (const [k, v] of state) {
+							headerState.set(k, v);
+						}
+					}
+					const headerToks = statementTokensAfterLeadingLabel(source, branch.headerSpan);
+					if (headerToks.length >= 4 && tokenText(headerToks[2]) === 'is' && tokenText(headerToks[3]) === 'nothing'
+						&& (headerToks.length === 4 || tokenText(headerToks[4]) === 'then')) {
+						const guarded = tokenName(headerToks[1])?.toLowerCase();
+						if (guarded && headerState.get(guarded) === 'unset') {
+							headerState.set(guarded, 'set');
+						}
 					}
 				}
 			}

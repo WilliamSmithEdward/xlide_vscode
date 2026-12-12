@@ -74,8 +74,10 @@ export function checkParamArrayUse(
 				const named = (tok: VbaToken | undefined): boolean => tokenName(tok)?.toLowerCase() === lower;
 				if (head === 'redim') {
 					const target = tokenText(toks[1]) === 'preserve' ? 2 : 1;
-					if (named(toks[target])) {
-						push('invalidParamArrayUse', `ParamArray '${toks[target].rawText}' holds what the call passes, and ReDim cannot size it. This is a VBE compile error: Invalid ParamArray use.`, at(span, toks[target]));
+					for (const group of splitTopLevelTokenGroups(toks, target, ',', toks.length)) {
+						if (named(group[0])) {
+							push('invalidParamArrayUse', `ParamArray '${group[0].rawText}' holds what the call passes, and ReDim cannot size it. This is a VBE compile error: Invalid ParamArray use.`, at(span, group[0]));
+						}
 					}
 					continue;
 				}

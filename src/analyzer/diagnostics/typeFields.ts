@@ -279,6 +279,10 @@ export function walkWithSubjects(
 		if (!('body' in node) || !Array.isArray(node.body)) {
 			continue;
 		}
+		if (node.kind === 'IfBlock' && node.branches[0]?.headerSpan) {
+			const headerSpan = node.branches[0].headerSpan;
+			visit({ kind: 'Statement', span: headerSpan, raw: source.slice(headerSpan.start, headerSpan.end) }, subject);
+		}
 		const { before, after } = blockHeaderStatements(source, node);
 		if (before) {
 			visit(before, subject);

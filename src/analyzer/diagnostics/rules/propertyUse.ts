@@ -28,7 +28,7 @@ import {
 } from '../walker';
 
 /** Heads whose `=` compares; any other statement's first top-level `=` assigns. */
-const COMPARING_HEADS: ReadonlySet<string> = new Set(['if', 'elseif', 'do', 'loop', 'while', 'select', 'case', 'for']);
+const COMPARING_HEADS: ReadonlySet<string> = new Set(['if', 'elseif', 'do', 'loop', 'while', 'select', 'case', 'for', 'with']);
 
 export function checkInvalidPropertyUse(
 	source: string,
@@ -96,7 +96,8 @@ export function checkInvalidPropertyUse(
 			// an argument, a With member, and takes no member of M.
 			const argumentDot = headCall && after === '.' && close >= 0 && toks[close + 1].start > toks[close].end;
 			const misuse = close < 0 ? undefined : memberMisuse(member, {
-				indexed: close > i + 1,
+				indexed: close > i + 3,
+				hasParens: close > i + 1,
 				after: argumentDot ? undefined : after,
 				target: tokenText(toks[first]) !== '.' && toks.slice(first, i).every((tok, k) => (k % 2 === 0 ? tokenName(tok) !== undefined : tok.rawText === '.')) && assignAt === close + 1,
 				setTarget: head === 'set' && assignAt === close + 1,
@@ -158,6 +159,8 @@ interface MemberUse {
 	statementCall: boolean;
 	/** A With member assigned: `.M = 1`. */
 	withTarget: boolean;
+	/** Followed by a parenthesized list, empty or not (`c.M()` or `c.M(1)`). */
+	hasParens: boolean;
 }
 
 /**
@@ -186,7 +189,7 @@ function memberMisuse(member: MemberCompletion, use: MemberUse): { rule: Diagnos
 		return { rule: 'variantValueMisuse', message: "returns a Variant that holds no object to take a member of. This will raise Run-time error '424': Object required." };
 	}
 	// `c.M = 9` with M a Function returning Long (issue #423).
-	if (member.kind === 'method' && scalar && use.target && !use.indexed) {
+	if (member.kind === 'method' && scalar && use.target && !use.hasParens) {
 		return { rule: 'assignmentToProcedureName', message: `is a Function returning ${capitalized(type!)}, and a call cannot be assigned to. This is a VBE compile error: Function call on left-hand side of assignment must return Variant or Object.` };
 	}
 	// `c.M = 5` or `.M = 1` calls M and assigns to what it returns: a
@@ -195,7 +198,7 @@ function memberMisuse(member: MemberCompletion, use: MemberUse): { rule: Diagnos
 	// Known to return Empty or a value: one holding an object raises 438
 	// instead, and is left alone.
 	const holdsValue = member.knownValue === 'empty' || member.knownValue === 'scalar';
-	if (member.kind === 'method' && writes && !use.indexed && params.required === 0) {
+	if (member.kind === 'method' && writes && !use.hasParens && params.required === 0) {
 		if ((type === undefined || type === 'variant') && holdsValue) {
 			return { rule: 'variantValueMisuse', message: "is a Function, so the assignment calls it and assigns to the Variant it returns, which holds no object. This will raise Run-time error '424': Object required." };
 		}
@@ -219,7 +222,7 @@ function memberMisuse(member: MemberCompletion, use: MemberUse): { rule: Diagnos
 		return undefined;
 	}
 	// A plain read of a property is argument-count's (issue #224).
-	if (params.required > 0 && !use.indexed && !writes && !use.setTarget && !use.statementCall && (member.kind === 'method' || use.setRead || use.after === '.')) {
+	if (params.required > 0 && !use.hasParens && !writes && !use.setTarget && !use.statementCall && (member.kind === 'method' || use.setRead || use.after === '.')) {
 		return { rule: 'argumentCount', message: `needs ${params.required === 1 ? 'an argument' : `${params.required} arguments`}, and is read here with none. This is a VBE compile error: Argument not optional.` };
 	}
 	if (scalar && !use.indexed && use.after === '.') {

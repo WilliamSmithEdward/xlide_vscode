@@ -319,18 +319,73 @@ export function checkInvalidExpressionSyntax(
 		// A block's own line holds expressions too, and the statement walk does
 		// not reach it: `If n > Then`, `For i = 1 + To 3`, `Loop Until n >`
 		// (issue #1732). An ElseIf or Case line is a statement of the walk.
+		const checkHeader = (headerSpan: Span): void => {
+			const headerToks = statementTokens(source, headerSpan);
+			const incompleteMember = incompleteMemberAccess(source, headerSpan, {
+				scalarTypes: env,
+				resolveScalarType: (name) => declaredTypeForSourceBinding(
+					symbols,
+					procSym,
+					projectVisibleSymbols,
+					name,
+					'memberReceiver',
+				),
+			});
+			if (incompleteMember) {
+				push(
+					'invalidExpressionSyntax',
+					"Incomplete member access: type a member name after '.'.",
+					incompleteMember.span,
+				);
+				return;
+			}
+			const newArguments = newWithArgumentList(headerToks, headerSpan.start);
+			if (newArguments) {
+				push(
+					'invalidExpressionSyntax',
+					"New takes a class name and no argument list; remove the parentheses. This is a VBE compile error: Syntax error.",
+					newArguments,
+				);
+				return;
+			}
+			const typeOf = malformedTypeOf(headerToks, headerSpan.start);
+			if (typeOf) {
+				push('invalidExpressionSyntax', `${typeOf.why} This is a VBE compile error: Syntax error.`, typeOf.span);
+				return;
+			}
+			const unsupportedQuestion = unsupportedQuestionMarkOperator(source, headerSpan);
+			if (unsupportedQuestion) {
+				push(
+					'invalidExpressionSyntax',
+					"VBA does not support the '?' conditional operator in code modules; use If...Then...Else, or IIf(...) only when both branches are safe to evaluate.",
+					unsupportedQuestion.span,
+				);
+				return;
+			}
+			if (checkOperands(headerSpan)) {
+				return;
+			}
+			const hit = invalidOperatorSequence(source, headerSpan);
+			if (hit) {
+				push(
+					'invalidExpressionSyntax',
+					hit.message ?? `Invalid operator sequence '${hit.text}'; this will fail to compile as a syntax error.`,
+					hit.span,
+				);
+			}
+		};
 		const blockLines = (body: readonly BodyNode[]) => {
 			for (const node of body) {
 				if (isLeafStatement(node) || !('body' in node) || isInactiveNode(activity, node)) {
 					continue;
 				}
 				if (node.kind === 'IfBlock' && node.branches[0]) {
-					checkOperands(node.branches[0].headerSpan);
+					checkHeader(node.branches[0].headerSpan);
 				}
 				const { before, after } = blockHeaderStatements(source, node);
 				for (const line of [before, after]) {
 					if (line) {
-						checkOperands(line.span);
+						checkHeader(line.span);
 					}
 				}
 				blockLines(node.body);
@@ -1351,7 +1406,8 @@ export function checkStringArithmeticOperands(
 				}
 				const tok = toks[i];
 				const word = tokenText(tok);
-				const left = toks[i - 1];
+				const rawLeft = toks[i - 1];
+				const left = toks[i - 2]?.rawText === '.' || toks[i - 2]?.rawText === '!' ? undefined : rawLeft;
 				const right = toks[i + 1];
 				const report = (span: Span, what: string): void => {
 					push(
@@ -1364,7 +1420,7 @@ export function checkStringArithmeticOperands(
 					const leftString = i - 1 !== assignIndex && !branchAssigns.has(i - 1) && (i - 2 === assignIndex || branchAssigns.has(i - 2) || standsAlone(toks, i - 2)) ? nonnumericString(left) : undefined;
 					const rightString = standsAlone(toks, i + 2) ? nonnumericString(right) : undefined;
 					if (leftString) {
-						report(at(left), leftString);
+						report(at(rawLeft!), leftString);
 					} else if (rightString) {
 						report(at(right!), rightString);
 					}
@@ -1375,10 +1431,10 @@ export function checkStringArithmeticOperands(
 					: word === 'mod';
 				// A keyword ends an operand unless the statement's words start
 				// one there: `If Not s` (issue #268).
-				const leftEndsOperand = left !== undefined && (left.kind === 'identifier'
-					|| (left.kind === 'keyword' && !OPERAND_STARTING_KEYWORDS.has(tokenText(left)))
-					|| left.kind === 'integerLiteral' || left.kind === 'floatLiteral' || left.kind === 'stringLiteral'
-					|| left.kind === 'dateLiteral' || left.rawText === ')');
+				const leftEndsOperand = rawLeft !== undefined && (rawLeft.kind === 'identifier'
+					|| (rawLeft.kind === 'keyword' && !OPERAND_STARTING_KEYWORDS.has(tokenText(rawLeft)))
+					|| rawLeft.kind === 'integerLiteral' || rawLeft.kind === 'floatLiteral' || rawLeft.kind === 'stringLiteral'
+					|| rawLeft.kind === 'dateLiteral' || rawLeft.rawText === ')');
 				// An element operand: `v(1)` or `Split("1 b")(1)` (issue #260).
 				const rightElement = tokenName(right) !== undefined && toks[i + 2]?.rawText === '('
 					? elementOperandStartingAt(toks, i + 1, shapesHere(), optionBase)
@@ -1415,10 +1471,10 @@ export function checkStringArithmeticOperands(
 					}
 					continue;
 				}
-				const leftElement = left.rawText === ')' ? elementOperandEndingAt(toks, i - 1, shapesHere(), optionBase) : undefined;
+				const leftElement = rawLeft.rawText === ')' ? elementOperandEndingAt(toks, i - 1, shapesHere(), optionBase) : undefined;
 				const alwaysCoerces = ['-', '*', '/', '\\', '^'].includes(tok.rawText) || word === 'mod';
 				const leftWhat = nonnumericString(left) ?? elementString(spanStart, toks, leftElement);
-				const leftString = leftWhat ? { span: leftElement ? elementSpan(spanStart, toks, leftElement) : at(left), what: leftWhat } : undefined;
+				const leftString = leftWhat ? { span: leftElement ? elementSpan(spanStart, toks, leftElement) : at(rawLeft), what: leftWhat } : undefined;
 				const rightString = rightOperand();
 				if (alwaysCoerces) {
 					if (leftString) {
@@ -1438,7 +1494,7 @@ export function checkStringArithmeticOperands(
 						const fromLeft = unreadableAs(left, right);
 						const unreadable = fromLeft ?? unreadableAs(right, left);
 						if (unreadable) {
-							push('stringArithmeticCoercion', `Operator '${tok.rawText}' compares ${unreadable.what} with ${unreadable.as}, which cannot read it. This will raise Run-time error '13': Type mismatch.`, fromLeft ? at(right!) : at(left));
+							push('stringArithmeticCoercion', `Operator '${tok.rawText}' compares ${unreadable.what} with ${unreadable.as}, which cannot read it. This will raise Run-time error '13': Type mismatch.`, fromLeft ? at(right!) : at(rawLeft));
 						}
 					}
 					continue;
@@ -1457,7 +1513,7 @@ export function checkStringArithmeticOperands(
 					const fromLeft = unreadableAs(left, right);
 					const unreadable = fromLeft ?? unreadableAs(right, left);
 					if (unreadable) {
-						push('stringArithmeticCoercion', `Operator '+' adds ${unreadable.what} to ${unreadable.as}, which cannot read it. This will raise Run-time error '13': Type mismatch.`, fromLeft ? at(right!) : at(left));
+						push('stringArithmeticCoercion', `Operator '+' adds ${unreadable.what} to ${unreadable.as}, which cannot read it. This will raise Run-time error '13': Type mismatch.`, fromLeft ? at(right!) : at(rawLeft));
 					}
 				}
 			}
@@ -2168,7 +2224,7 @@ function isExpressionCallableAt(
 			? functions.qualified.has(qualifiedProcedureKey(qualifier, name))
 			: false;
 	}
-	if (index > 0 && toks[index - 1].rawText === '.') {
+	if (index > 0 && (toks[index - 1].rawText === '.' || toks[index - 1].rawText === '!')) {
 		return false;
 	}
 	if (bareCallableSourceShadowed(name, sourceNames)) {
@@ -2210,6 +2266,7 @@ function isInfixExpressionKeyword(text: string): boolean {
 		case 'eqv':
 		case 'imp':
 		case 'is':
+		case 'like':
 		case 'mod':
 			return true;
 		default:

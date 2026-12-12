@@ -194,6 +194,12 @@ function passingMismatch(required: VbaProjectClassMember, implementation: VbaSym
 	if (declared.function && implementation.kind === 'sub') {
 		return 'the interface member is a Function, and a Sub returns nothing';
 	}
+	if (declared.sub && implementation.kind === 'function') {
+		return 'the interface member is a Sub, not a Function';
+	}
+	if (declared.propertyGet && (implementation.kind === 'function' || implementation.kind === 'sub')) {
+		return `the interface member is a Property Get, not a ${implementation.kind === 'function' ? 'Function' : 'Sub'}`;
+	}
 	const kind = implementation.kind as keyof typeof declared;
 	const expected = declared[kind];
 	if (!expected) {

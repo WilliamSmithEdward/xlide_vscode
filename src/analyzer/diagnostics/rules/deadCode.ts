@@ -677,6 +677,16 @@ export function checkUnreachableCode(
 	}
 }
 
+function isNamedLabelLanding(source: string, node: LeafStatementNode, toks: readonly VbaToken[]): boolean {
+	if (node.kind !== 'Statement') {
+		return false;
+	}
+	const labelTokens = (toks.length === 1 && (toks[0].kind === 'identifier' || toks[0].kind === 'keyword'))
+		|| (toks.length === 2 && (toks[0].kind === 'identifier' || toks[0].kind === 'keyword')
+			&& '$%&!#@^'.includes(toks[1].rawText) && toks[1].start === toks[0].end);
+	return labelTokens && /^[ \t]*:/.test(source.slice(node.span.end, node.span.end + 40));
+}
+
 /** A label, a line number, or a `Case` arm: somewhere control can arrive. */
 function isLandingPoint(source: string, node: LeafStatementNode, toks: readonly VbaToken[]): boolean {
 	if (toks.length === 0) {
@@ -685,9 +695,7 @@ function isLandingPoint(source: string, node: LeafStatementNode, toks: readonly 
 	if (toks[0].kind === 'integerLiteral') {
 		return true;
 	}
-	if (node.kind === 'Statement' && toks.length === 1
-		&& (toks[0].kind === 'identifier' || toks[0].kind === 'keyword')
-		&& source[node.span.end] === ':') {
+	if (isNamedLabelLanding(source, node, toks)) {
 		return true;
 	}
 	const head = tokenText(toks[0]);
@@ -757,9 +765,7 @@ function blockHasLandingPoint(source: string, node: BodyNode): boolean {
 				if (toks.length > 0 && toks[0].kind === 'integerLiteral') {
 					return true;
 				}
-				if (child.kind === 'Statement' && toks.length === 1
-					&& (toks[0].kind === 'identifier' || toks[0].kind === 'keyword')
-					&& source[child.span.end] === ':') {
+				if (isNamedLabelLanding(source, child, toks)) {
 					return true;
 				}
 			} else if (child.kind === 'ConditionalDirective') {

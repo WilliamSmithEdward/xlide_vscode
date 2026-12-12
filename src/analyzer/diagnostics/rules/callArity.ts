@@ -319,7 +319,7 @@ function checkUnmodelledArity(
 			return;
 		}
 		// `Evaluate()`, `Union(r)`, `Cells(1, 1, 1)`: a bare Excel Global member.
-		if (!member && !bareCallableSourceShadowed(name, sourceNames) && !runtimeCallableSourceShadowed(name, sourceNames) && !env.has(lower)) {
+		if (!member && toks[i - 1]?.rawText !== '!' && !bareCallableSourceShadowed(name, sourceNames) && !runtimeCallableSourceShadowed(name, sourceNames) && !env.has(lower) && !moduleObjectBinds(lower, memberCtx)) {
 			const global = resolveHostGlobalMember(name, memberCtx.model);
 			const signature = global?.kind === 'method' ? global.signature : global ? INDEXED_GLOBALS.get(lower) : undefined;
 			const slots = signature ? argumentsAt(i + 1) : undefined;
