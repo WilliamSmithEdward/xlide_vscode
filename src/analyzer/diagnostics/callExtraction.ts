@@ -196,11 +196,15 @@ export function extractCall(source: string, span: Span): CallArguments | undefin
 	}
 
 	const explicitCall = tokenText(toks[startIndex]) === 'call';
-	const next = toks[calleeIdx + 1];
+	const suffixTok = toks[calleeIdx + 1];
+	const afterCalleeIdx = suffixTok && suffixTok.start === toks[calleeIdx].end && /^[$%&!#@^]$/.test(suffixTok.rawText)
+		? calleeIdx + 2
+		: calleeIdx + 1;
+	const next = toks[afterCalleeIdx];
 	let argToks: VbaToken[];
 	if (explicitCall) {
 		if (next && next.kind === 'punctuation' && next.rawText === '(') {
-			const inner = tokensInsideParens(toks, calleeIdx + 1);
+			const inner = tokensInsideParens(toks, afterCalleeIdx);
 			if (!inner) {
 				return undefined; // unbalanced - the parentheses rule reports this
 			}
@@ -209,7 +213,7 @@ export function extractCall(source: string, span: Span): CallArguments | undefin
 			argToks = []; // `Call Foo` with no parameter list
 		}
 	} else {
-		argToks = untilColonOrElse(toks.slice(calleeIdx + 1));
+		argToks = untilColonOrElse(toks.slice(afterCalleeIdx));
 	}
 
 	const split = argToks.length === 0 ? emptyArgSplit() : splitArgSlots(argToks, sliceStart);
@@ -335,11 +339,15 @@ export function extractQualifiedCall(
 		return undefined;
 	}
 
-	const next = toks[qualifierIdx + 3];
+	const suffixTok = toks[qualifierIdx + 3];
+	const afterCalleeIdx = suffixTok && suffixTok.start === callee.end && /^[$%&!#@^]$/.test(suffixTok.rawText)
+		? qualifierIdx + 4
+		: qualifierIdx + 3;
+	const next = toks[afterCalleeIdx];
 	let argToks: VbaToken[];
 	if (explicitCall) {
 		if (next && next.kind === 'punctuation' && next.rawText === '(') {
-			const inner = tokensInsideParens(toks, qualifierIdx + 3);
+			const inner = tokensInsideParens(toks, afterCalleeIdx);
 			if (!inner) {
 				return undefined;
 			}
@@ -349,15 +357,21 @@ export function extractQualifiedCall(
 		}
 	} else {
 		if (next?.rawText === '(') {
-			return undefined; // expressionCalls handles parenthesized forms.
+			const close = matchParenFrom(toks, afterCalleeIdx);
+			// `M2.Two (1), 2` is a call statement with a parenthesized first argument,
+			// not a single parenthesized call expression.
+			if (close < 0 || toks[close + 1]?.rawText !== ',') {
+				return undefined; // expressionCalls handles parenthesized forms.
+			}
 		}
 		if (next) {
-			const gap = source.slice(span.start + callee.end, span.start + next.start);
+			const prevEnd = afterCalleeIdx === qualifierIdx + 4 ? suffixTok.end : callee.end;
+			const gap = source.slice(span.start + prevEnd, span.start + next.start);
 			if (!/\s/.test(gap)) {
 				return undefined;
 			}
 		}
-		argToks = toks.slice(qualifierIdx + 3);
+		argToks = untilColonOrElse(toks.slice(afterCalleeIdx));
 	}
 
 	let depth = 0;

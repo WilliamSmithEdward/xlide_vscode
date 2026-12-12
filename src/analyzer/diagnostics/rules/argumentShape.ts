@@ -150,15 +150,22 @@ export function checkArgumentShape(
 			for (const call of expressionCalls(source, stmt.span, moduleSignatures, sourceNames)) {
 				checkCall(call);
 			}
-			const statementCall =
-				extractCall(source, stmt.span) ??
-				extractQualifiedCall(source, stmt.span, moduleSignatures, sourceNames);
-			if (statementCall) {
-				checkCall(statementCall);
+			for (const span of statementAndBranchSpans(stmt)) {
+				const statementCall =
+					extractCall(source, span) ??
+					extractQualifiedCall(source, span, moduleSignatures, sourceNames);
+				if (statementCall) {
+					checkCall(statementCall);
+				}
+				for (const bound of memberStatementCalls(source, span, memberCtx)) {
+					if (!bound.sourceParameters || setterNames.has(bound.call.nameSpan.start) || checkedTargets.has(bound.call.nameSpan.start)) { continue; }
+					checkedTargets.add(bound.call.nameSpan.start);
+					validateArgumentShapes(bound.signature, bound.call, udtNames, env, resolveType, resolveQualifiedType, resolveShape, pushOnce, memberType);
+				}
 			}
-			for (const bound of [...memberExpressionCalls(source,stmt.span,memberCtx),...memberStatementCalls(source,stmt.span,memberCtx)]) {
+			for (const bound of memberExpressionCalls(source, stmt.span, memberCtx)) {
 				if (!bound.sourceParameters || setterNames.has(bound.call.nameSpan.start) || checkedTargets.has(bound.call.nameSpan.start)) { continue; }
-				validateArgumentShapes(bound.signature,bound.call,udtNames,env,resolveType,resolveQualifiedType,resolveShape,pushOnce,memberType);
+				validateArgumentShapes(bound.signature, bound.call, udtNames, env, resolveType, resolveQualifiedType, resolveShape, pushOnce, memberType);
 			}
 		};
 	};

@@ -853,18 +853,23 @@ function checkDeclarationGroup(
 		if (group.isConst) {
 			const eq = toks.findIndex((tok) => tok.rawText === '=');
 			read = eq < 0 ? [] : toks.slice(eq + 1);
-		} else if (decl.fixedLength !== undefined) {
-			// `Dim s As String * L` (issue #451, measured in Excel 16.0).
-			const star = toks.findIndex((tok) => tok.rawText === '*');
-			read = star < 0 ? [] : toks.slice(star + 1);
-		} else if (decl.isArray && (decl.arrayBounds ?? '').trim() !== '') {
-			const open = toks.findIndex((tok) => tok.rawText === '(');
-			let depth = 0;
-			for (let i = open; open >= 0 && i < toks.length; i++) {
-				depth += toks[i].rawText === '(' ? 1 : toks[i].rawText === ')' ? -1 : 0;
-				if (depth === 0) {
-					read = toks.slice(open + 1, i);
-					break;
+		} else {
+			if (decl.fixedLength !== undefined) {
+				// `Dim s As String * L` (issue #451, measured in Excel 16.0).
+				const star = toks.findIndex((tok) => tok.rawText === '*');
+				if (star >= 0) {
+					read.push(...toks.slice(star + 1));
+				}
+			}
+			if (decl.isArray && (decl.arrayBounds ?? '').trim() !== '') {
+				const open = toks.findIndex((tok) => tok.rawText === '(');
+				let depth = 0;
+				for (let i = open; open >= 0 && i < toks.length; i++) {
+					depth += toks[i].rawText === '(' ? 1 : toks[i].rawText === ')' ? -1 : 0;
+					if (depth === 0) {
+						read.push(...toks.slice(open + 1, i));
+						break;
+					}
 				}
 			}
 		}

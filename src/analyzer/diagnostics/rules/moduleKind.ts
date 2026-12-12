@@ -779,6 +779,21 @@ export function checkEventHandlerModuleScope(
 		moduleKind,
 		documentType,
 	});
+	// A class, document or UserForm module can wire `Workbook_Open` etc. via
+	// a `WithEvents Workbook As Excel.Workbook` field of the same name.
+	const withEventsNames = new Set<string>();
+	if (moduleKind !== 'standard') {
+		for (const member of activeModuleMembers(mod, activity)) {
+			if (member.kind !== 'VariableGroup' || member.isConst || !member.withEvents) {
+				continue;
+			}
+			for (const decl of member.declarations) {
+				if (!activity?.isInactive(decl.span)) {
+					withEventsNames.add(decl.name.toLowerCase());
+				}
+			}
+		}
+	}
 	for (const member of activeModuleMembers(mod, activity)) {
 		if (member.kind !== 'Procedure' || member.procKind !== 'Sub') {
 			continue;
@@ -788,6 +803,10 @@ export function checkEventHandlerModuleScope(
 			continue;
 		}
 		if (actualDocumentType === event.documentType) {
+			continue;
+		}
+		const prefix = member.name.slice(0, member.name.indexOf('_')).toLowerCase();
+		if (withEventsNames.has(prefix)) {
 			continue;
 		}
 		const moduleDescription =

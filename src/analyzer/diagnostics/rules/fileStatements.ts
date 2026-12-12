@@ -180,8 +180,14 @@ export function checkFileStatements(
 				for (const span of node.singleLineIfBranches) {
 					const tokens = statementTokensAfterLeadingLabel(source, span);
 					const branch = tokenText(tokens[0]) === 'else' ? tokens.slice(1) : tokens;
-					if (branch.length > 0 && !refusedShapes.has(span.start + branch[0].start)) {
-						checkStatement(span, branch, new Map(states), push, resumeNext);
+					const branchStates = new Map(states);
+					// Split colon-separated statements inside a single-line If arm so
+					// `If ok Then Open p For Output As #1: Close #1` runs each statement in order.
+					const subStatements = splitTopLevelTokenGroups(branch, 0, ':');
+					for (const sub of subStatements) {
+						if (sub.length > 0 && !refusedShapes.has(span.start + sub[0].start)) {
+							checkStatement(span, sub, branchStates, push, resumeNext);
+						}
 					}
 				}
 				for (const key of fileNumberKeysIn(toks)) {

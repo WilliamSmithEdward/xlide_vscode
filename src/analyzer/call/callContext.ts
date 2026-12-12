@@ -756,11 +756,16 @@ function consumeCallableChain(
 		if (!t) {
 			return { nextIndex: i };
 		}
-		if (t.rawText === '.') {
+		if (t.rawText === '.' || t.rawText === '!') {
 			if (!tokenName(tokens[i + 1])) {
 				return { nextIndex: i };
 			}
 			i += 2;
+			continue;
+		}
+		// Adjacent type-declaration suffix on a callee: `Call Foo$(1)`, `Call M2.Foo$(1)`.
+		if (t.start === tokens[i - 1].end && /^[$%&!#@^]$/.test(t.rawText)) {
+			i += 1;
 			continue;
 		}
 		if (t.rawText === '(') {
