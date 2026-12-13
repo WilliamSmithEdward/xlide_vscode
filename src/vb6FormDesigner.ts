@@ -121,13 +121,23 @@ export function registerVb6FormDesigner(
 			let suppressEcho: string | null = null;
 			/** The document text the webview last rendered, to skip repeats. */
 			let lastRenderedText: string | null = null;
+			/** The form header slice last rendered, so code edits below the header skip reloading. */
+			let lastRenderedHeader: string | null = null;
 			/** The header text the pane placed last, which need not parse while it is being typed. */
 			let paneHeader: string | null = null;
 			/** All work runs through one lane: edits never interleave. */
 			let queue: Promise<void> = Promise.resolve();
 
+			const currentHeaderOf = (text: string): string | null => {
+				const end = vb6HeaderEndOf(text, paneHeader ?? undefined);
+				return end !== undefined ? text.slice(0, end) : null;
+			};
+
 			const enqueue = (work: () => Promise<void>): void => {
-				queue = queue.then(work).catch((err) => {
+				queue = queue.then(async () => {
+					if (disposed) { return; }
+					await work();
+				}).catch((err) => {
 					if (!disposed) {
 						void vscode.window.showErrorMessage(`XLIDE: ${errorMessage(err)}`);
 					}
@@ -148,10 +158,14 @@ export function registerVb6FormDesigner(
 						vbpPath: locate()?.projectPath,
 						pending: pending ? { file: pending.file, base: pending.base, records: pending.records } : undefined,
 					});
+					if (disposed) { return; }
 					panel.webview.html = html;
 					lastRenderedText = text;
+					lastRenderedHeader = currentHeaderOf(text);
 				} catch (err) {
 					lastRenderedText = null;
+					lastRenderedHeader = null;
+					if (disposed) { return; }
 					if (panel.webview.html) {
 						// The canvas keeps the last good form; the strip names the problem.
 						void panel.webview.postMessage({ type: 'markupError', message: errorMessage(err) });
@@ -276,7 +290,10 @@ export function registerVb6FormDesigner(
 				suppressEcho = null;
 				if (changeTimer) { clearTimeout(changeTimer); }
 				changeTimer = setTimeout(() => enqueue(async () => {
-					if (document.getText() === lastRenderedText) { return; }
+					const text = document.getText();
+					if (text === lastRenderedText) { return; }
+					const header = currentHeaderOf(text);
+					if (header !== null && header === lastRenderedHeader) { return; }
 					await render();
 				}), 250);
 			});

@@ -112,15 +112,22 @@
             const select = $('macro');
             select.textContent = '';
             option(select, '', '(none)');
-            const known = new Set();
+            const known = new Map();
             for (const macro of model.macros) {
-                known.add(macro.macro.toLowerCase());
+                const key = macro.macro.toLowerCase();
+                if (!known.has(key)) { known.set(key, macro.macro); }
                 option(select, macro.macro, macro.macro === macro.proc ? macro.proc + '  (' + macro.module + ')' : macro.macro);
             }
-            if (current && !known.has(current.toLowerCase())) {
-                option(select, current, current + '  (not a Public Sub in this project)');
+            let selected = current || '';
+            if (selected) {
+                const canonical = known.get(selected.toLowerCase());
+                if (canonical !== undefined) {
+                    selected = canonical;
+                } else {
+                    option(select, selected, selected + '  (not a Public Sub in this project)');
+                }
             }
-            select.value = current;
+            select.value = selected;
             $('macroHint').textContent = model.macros.length === 0
                 ? 'The project has no Public Sub without required parameters to run yet.'
                 : '';
@@ -263,8 +270,20 @@
             const target = event.target;
             if (target && target.getAttribute && target.getAttribute('aria-invalid') === 'true') {
                 target.removeAttribute('aria-invalid');
+                target.removeAttribute('aria-describedby');
                 const note = $(target.id + 'Error');
                 if (note) { note.remove(); }
+            }
+        });
+        window.addEventListener('keydown', (event) => {
+            if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 's') {
+                event.preventDefault();
+                if (!$('save').disabled) { form.requestSubmit(); }
+            } else if (event.key === 'Escape' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+                if (!$('cancel').disabled) {
+                    event.preventDefault();
+                    vscode.postMessage({ type: 'cancel' });
+                }
             }
         });
 

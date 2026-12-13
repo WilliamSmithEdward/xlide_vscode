@@ -154,14 +154,15 @@ export function registerMiscCommands(deps: CommandDeps): vscode.Disposable[] {
 
                         // Step 2: readModule (prefer a non-document module)
                         const target = modules.find(m => m.type !== 'document') ?? modules[0];
-                        const source = await bridge.call<string>(
+                        const read = await bridge.call<{ source: string }>(
                             'readModule', { path: projectPath, module: target.name, full: false },
                         );
-                        log(`[smoke] readModule "${target.name}" OK - ${source.length} chars`);
+                        const charCount = read.source.length;
+                        log(`[smoke] readModule "${target.name}" OK - ${charCount} chars`);
 
                         log('[smoke] All checks passed.');
                         void vscode.window.showInformationMessage(
-                            `XLIDE Smoke: OK - ${modules.length} modules, read "${target.name}" (${source.length} chars). See XLIDE Output for details.`,
+                            `XLIDE Smoke: OK - ${modules.length} modules, read "${target.name}" (${charCount} chars). See XLIDE Output for details.`,
                         );
                     } catch (err) {
                         const msg = errorMessage(err);

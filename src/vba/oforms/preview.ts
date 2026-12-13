@@ -76,7 +76,20 @@ export function esc(text: string): string {
 		.replace(/&/g, '&amp;')
 		.replace(/</g, '&lt;')
 		.replace(/>/g, '&gt;')
-		.replace(/"/g, '&quot;');
+		.replace(/"/g, '&quot;')
+		.replace(/'/g, '&#39;');
+}
+
+function previewNonce(): string {
+	const bytes = new Uint8Array(16);
+	if (typeof globalThis.crypto?.getRandomValues === 'function') {
+		globalThis.crypto.getRandomValues(bytes);
+	} else {
+		for (let i = 0; i < bytes.length; i++) {
+			bytes[i] = Math.floor(Math.random() * 256);
+		}
+	}
+	return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 /** HIMETRIC box, formatted to points at print time. */
@@ -646,10 +659,12 @@ export function renderFormSceneHtml(scene: FormScene, options: FormPreviewOption
 	const editorsJson = JSON.stringify({
 		...MSFORMS_PANE_EDITORS, ...(scene.paneEditors ?? {}),
 	}).replace(/</g, '\\u003c');
+	const nonce = previewNonce();
 	return `<!DOCTYPE html>
 <html>
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'nonce-${nonce}';">
 <style>
 	:root { color-scheme: light; }
 	html, body { height: 100%; }
@@ -957,7 +972,7 @@ ${interactive ? `	<aside class="props" id="props"><div class="props-sash" id="pr
 ${interactive ? `	<div class="split-grip" id="splitGrip"><button class="grip-btn" id="gripUp" title="Collapse the designer: the markup takes the space">&#9650;</button><div class="grip-dots" id="gripDots" title="Drag to resize the split between the designer and the markup"><span></span><span></span><span></span><span></span><span></span></div><button class="grip-btn" id="gripDown" title="Collapse the markup: the designer takes the space">&#9660;</button></div>
 	<div class="markup-pane" id="markupPane"><div class="markup-error" id="markupError"></div><div class="markup-editor"><pre id="markupColor" aria-hidden="true"></pre><textarea id="markupText" spellcheck="false" wrap="off">${esc(options.markup ?? '')}</textarea></div></div>` : ''}
 	<script type="application/json" id="cpicData">${picturesJson}</script>
-	<script>
+	<script nonce="${nonce}">
 		// Caption pictures, the way MSForms actually draws them (measured in
 		// xlide vbide off the running form, 2026-08-17): the top-left pixel
 		// is a COLOR KEY - exactly-matching pixels go transparent, and the
@@ -1033,7 +1048,7 @@ ${interactive ? `	<div class="split-grip" id="splitGrip"><button class="grip-btn
 			});
 		});
 	</script>
-${interactive ? `	<script>
+${interactive ? `	<script nonce="${nonce}">
 	(() => {
 		const vscode = typeof acquireVsCodeApi === 'function' ? acquireVsCodeApi() : undefined;
 		const post = (msg) => { if (vscode) { vscode.postMessage(msg); } };
@@ -1044,7 +1059,7 @@ ${interactive ? `	<script>
 			vscode.setState({ ...(vscode.getState?.() ?? {}), ...${JSON.stringify({
 				wb: options.identity?.project ?? '',
 				mod: options.identity?.module ?? '',
-			})} });
+			}).replace(/</g, '\\u003c')} });
 		}
 
 		// The Properties pane, following the selection the way the VBE's
@@ -1053,7 +1068,7 @@ ${interactive ? `	<script>
 		// edit posts ONE property write, and the canvas re-renders from the
 		// bytes. Escape in a row reverts it without touching the selection.
 		const PROPS = ${propsJson};
-		const FORM_NAME = ${JSON.stringify(options.formName)};
+		const FORM_NAME = ${JSON.stringify(options.formName).replace(/</g, '\\u003c')};
 		const propsPane = document.getElementById('props');
 		const propsBody = document.getElementById('propsBody');
 		const mergeState = (patch) => {
@@ -1366,7 +1381,7 @@ ${interactive ? `	<script>
 					...(vscode.getState?.() ?? {}),
 					grid: gridBox.checked,
 					neighbors: neighborsBox.checked,
-					zoom: ZOOM,
+					zoom: ZOOM / FORM_ZOOM,
 				});
 			}
 		};
@@ -1496,43 +1511,50 @@ ${interactive ? `	<script>
 			markupColor.scrollLeft = markupText.scrollLeft;
 		};
 		let markupTimer = 0;
-		// The DRAFT rides the state on every keystroke: a re-render arrives
-		// asynchronously, and any keys typed after the last flush would die
-		// with the replaced textarea - the draft is where they survive.
-		const rememberMarkupView = () => {
+		let markupScrollTimer = 0;
+		// The DRAFT rides the state only while an unflushed local edit is
+		// pending: a re-render arrives asynchronously, and any keys typed
+		// after the last flush survive without clobbering external edits or
+		// undo on focus/scroll.
+		const rememberMarkupView = (includeDraft = false) => {
 			if (!markupText) { return; }
-			mergeState({
+			const patch = {
 				markupCaret: markupText.selectionStart,
 				markupScroll: [markupText.scrollLeft, markupText.scrollTop],
 				markupFocus: document.activeElement === markupText,
-				markupDraft: markupText.value,
-			});
+			};
+			if (includeDraft) { patch.markupDraft = markupText.value; }
+			mergeState(patch);
 		};
 		const flushMarkup = () => {
 			if (!markupText) { return; }
 			if (markupTimer) { clearTimeout(markupTimer); markupTimer = 0; }
-			rememberMarkupView();
+			rememberMarkupView(false);
 			post({ type: 'markupEdit', text: markupText.value });
 			mergeState({ markupDraft: null });
 		};
 		markupText?.addEventListener('input', () => {
 			paintMarkup();
-			rememberMarkupView();
+			rememberMarkupView(true);
 			if (markupTimer) { clearTimeout(markupTimer); }
 			markupTimer = setTimeout(flushMarkup, 400);
 		});
 		markupText?.addEventListener('blur', () => {
 			if (markupTimer) { flushMarkup(); }
-			rememberMarkupView();
+			rememberMarkupView(false);
 		});
-		markupText?.addEventListener('focus', rememberMarkupView);
+		markupText?.addEventListener('focus', () => rememberMarkupView(false));
 		markupText?.addEventListener('scroll', () => {
 			// The paint must follow the text exactly, every frame it moves.
 			if (markupColor) {
 				markupColor.scrollTop = markupText.scrollTop;
 				markupColor.scrollLeft = markupText.scrollLeft;
 			}
-			rememberMarkupView();
+			if (markupScrollTimer) { clearTimeout(markupScrollTimer); }
+			markupScrollTimer = setTimeout(() => {
+				markupScrollTimer = 0;
+				rememberMarkupView(false);
+			}, 150);
 		});
 		markupText?.addEventListener('keydown', (e) => {
 			if (e.key === 'Tab') {
@@ -1577,18 +1599,20 @@ ${interactive ? `	<script>
 		// silent.
 		setTimeout(() => {
 			const missing = [];
-			for (const name of Object.keys(PROPS)) {
-				if (!name) { continue; }
-				const el = document.querySelector('[data-name="' + name.replace(/"/g, '\\"') + '"], [data-surface="' + name.replace(/"/g, '\\"') + '"]');
-				if (!el) { missing.push(name + ' (absent)'); continue; }
-				if (el.closest('[hidden]')) { continue; }
-				const r = el.getBoundingClientRect();
-				if (r.width <= 0 || r.height <= 0) { missing.push(name + ' (zero-sized)'); }
+			const byName = new Map();
+			for (const el of document.querySelectorAll('[data-name], [data-surface]')) {
+				const n = el.getAttribute('data-name');
+				if (n && !byName.has(n)) { byName.set(n, el); }
+				const s = el.getAttribute('data-surface');
+				if (s && !byName.has(s)) { byName.set(s, el); }
 			}
 			for (const name of Object.keys(PROPS)) {
 				if (!name) { continue; }
-				const el = document.querySelector('[data-name="' + name.replace(/"/g, '\\"') + '"], [data-surface="' + name.replace(/"/g, '\\"') + '"]');
-				if (!el || el.closest('[hidden]')) { continue; }
+				const el = byName.get(name);
+				if (!el) { missing.push(name + ' (absent)'); continue; }
+				if (el.closest('[hidden]')) { continue; }
+				const rect = el.getBoundingClientRect();
+				if (rect.width <= 0 || rect.height <= 0) { missing.push(name + ' (zero-sized)'); continue; }
 				// A Page matches by its surface and stores an inner offset
 				// that says nothing about where it draws; placement talk is
 				// for controls only.
@@ -1598,7 +1622,6 @@ ${interactive ? `	<script>
 				const expectedTop = Number(rows.find((r) => r.prop === 'Top')?.value);
 				if (!Number.isFinite(expectedLeft) || !Number.isFinite(expectedTop)) { continue; }
 				const surface = el.parentElement.closest('[data-surface]') || el.parentElement;
-				const rect = el.getBoundingClientRect();
 				const srect = surface.getBoundingClientRect();
 				const actualLeft = px2pt(rect.left - srect.left);
 				const actualTop = px2pt(rect.top - srect.top);
@@ -1943,10 +1966,19 @@ ${interactive ? `	<script>
 			dialog.style.transformOrigin = 'top left';
 			if (zoomShow) { zoomShow.textContent = Math.round(ui * 100) + '%'; }
 		};
-		if (typeof savedState.zoom === 'number' && [...zoomPick.options].some((o) => Number(o.value) === savedState.zoom)) {
-			zoomPick.value = String(savedState.zoom);
+		if (typeof savedState.zoom === 'number' && Number.isFinite(savedState.zoom) && savedState.zoom > 0) {
+			if ([...zoomPick.options].some((o) => Number(o.value) === savedState.zoom)) {
+				zoomPick.value = String(savedState.zoom);
+				paintZoom();
+			} else {
+				ZOOM = Math.min(4, Math.max(0.25, savedState.zoom * FORM_ZOOM));
+				dialog.style.transform = ZOOM === 1 ? '' : 'scale(' + ZOOM + ')';
+				dialog.style.transformOrigin = 'top left';
+				if (zoomShow) { zoomShow.textContent = Math.round((ZOOM / FORM_ZOOM) * 100) + '%'; }
+			}
+		} else {
+			paintZoom();
 		}
-		paintZoom();
 		zoomPick.addEventListener('change', () => { paintZoom(); saveToggles(); });
 		document.addEventListener('wheel', (e) => {
 			if (!e.ctrlKey || e.target.closest('.markup-pane')) { return; }
@@ -2148,13 +2180,29 @@ ${interactive ? `	<script>
 				const dir = drag.dir;
 				if (dir.includes('e')) { g.width = Math.max(6, drag.start.width + dx); }
 				if (dir.includes('s')) { g.height = Math.max(6, drag.start.height + dy); }
-				if (dir.includes('w')) { g.left = drag.start.left + dx; g.width = Math.max(6, drag.start.width - dx); }
-				if (dir.includes('n')) { g.top = drag.start.top + dy; g.height = Math.max(6, drag.start.height - dy); }
+				if (dir.includes('w')) {
+					const rightEdge = drag.start.left + drag.start.width;
+					g.left = Math.max(0, Math.min(rightEdge - 6, drag.start.left + dx));
+					g.width = Math.max(6, rightEdge - g.left);
+				}
+				if (dir.includes('n')) {
+					const bottomEdge = drag.start.top + drag.start.height;
+					g.top = Math.max(0, Math.min(bottomEdge - 6, drag.start.top + dy));
+					g.height = Math.max(6, bottomEdge - g.top);
+				}
 				if (gridOn()) {
-					if (dir.includes('e')) { g.width = Math.round((g.left + g.width) / GRID) * GRID - g.left; }
-					if (dir.includes('s')) { g.height = Math.round((g.top + g.height) / GRID) * GRID - g.top; }
-					if (dir.includes('w')) { const r = g.left + g.width; g.left = Math.round(g.left / GRID) * GRID; g.width = r - g.left; }
-					if (dir.includes('n')) { const b = g.top + g.height; g.top = Math.round(g.top / GRID) * GRID; g.height = b - g.top; }
+					if (dir.includes('e')) { g.width = Math.max(6, Math.round((g.left + g.width) / GRID) * GRID - g.left); }
+					if (dir.includes('s')) { g.height = Math.max(6, Math.round((g.top + g.height) / GRID) * GRID - g.top); }
+					if (dir.includes('w')) {
+						const r = g.left + g.width;
+						g.left = Math.max(0, Math.min(r - 6, Math.round(g.left / GRID) * GRID));
+						g.width = Math.max(6, r - g.left);
+					}
+					if (dir.includes('n')) {
+						const b = g.top + g.height;
+						g.top = Math.max(0, Math.min(b - 6, Math.round(g.top / GRID) * GRID));
+						g.height = Math.max(6, b - g.top);
+					}
 				}
 				const right = snapValue(g.left + g.width, lines.xs);
 				if (right !== null && dir.includes('e')) { g.width = right - g.left; drawGuide(drag.el.parentElement, 'v', right); }
@@ -2385,6 +2433,51 @@ ${interactive ? `	<script>
 			tool.classList.add('armed');
 			document.body.classList.add('placing');
 		});
+		const cancelActiveDrags = () => {
+			if (sashDrag) {
+				sashDrag = false;
+				mergeState({ propsWidth });
+			}
+			if (marquee) {
+				marquee.box?.remove();
+				marquee = null;
+			}
+			if (formDrag) {
+				if (formDrag.liveWidth !== undefined) {
+					client.style.width = formDrag.width + 'pt';
+					client.style.height = formDrag.height + 'pt';
+				}
+				formDrag = null;
+				client.classList.remove('gesture-resize');
+				client.style.cursor = '';
+			}
+			if (drag) {
+				clearGuides();
+				client.classList.remove('gesture-move', 'gesture-resize');
+				client.style.cursor = '';
+				document.querySelectorAll('.drop-target').forEach((s) => s.classList.remove('drop-target'));
+				if (drag.group) {
+					for (const m of drag.group) {
+						m.el.classList.remove('dragging');
+						setGeometry(m.el, m.start);
+					}
+				} else {
+					drag.el.classList.remove('dragging');
+					setGeometry(drag.el, drag.start);
+				}
+				drag = null;
+				delete document.body.dataset.dragging;
+				layHandles();
+			}
+			if (toolDrag) {
+				toolDrag.ghost?.remove();
+				toolDrag = null;
+				if (!armedKind) { document.body.classList.remove('placing'); }
+			}
+		};
+		document.addEventListener('pointercancel', cancelActiveDrags);
+		window.addEventListener('blur', cancelActiveDrags);
+
 		document.addEventListener('keyup', (e) => {
 			if (e.target.closest('.props') || e.target.closest('.markup-pane')) { return; }
 			if (e.key === 'Escape') { disarm(); select(null); deselectForm(); }

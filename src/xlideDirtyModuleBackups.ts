@@ -114,7 +114,7 @@ export class XlideDirtyModuleBackups implements vscode.Disposable {
             return;
         }
         const backup = await this.readBackup(document.uri);
-        if (!backup) {
+        if (!backup || document.isClosed || document.isDirty) {
             return;
         }
         const key = document.uri.toString();
@@ -166,9 +166,12 @@ export class XlideDirtyModuleBackups implements vscode.Disposable {
             if (choice === 'Save Now') {
                 void document.save();
             } else if (choice === 'Revert') {
-                void vscode.window.showTextDocument(document, { preserveFocus: true }).then(() =>
-                    vscode.commands.executeCommand('workbench.action.files.revert'),
-                );
+                void vscode.window.showTextDocument(document, { preserveFocus: false }).then(() => {
+                    if (vscode.window.activeTextEditor?.document.uri.toString() === document.uri.toString()) {
+                        return vscode.commands.executeCommand('workbench.action.files.revert');
+                    }
+                    return undefined;
+                });
             }
         });
     }

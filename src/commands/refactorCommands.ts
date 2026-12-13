@@ -51,11 +51,17 @@ export function registerRefactorCommands(deps: CommandDeps): vscode.Disposable[]
         )),
         registerXlideCommand('xlide.refactor.implementInterface', () => runProjectWide(
             deps,
-            async (source, _editor, project) => implementInterface({
-                source,
-                moduleSources: project.sources,
-                ...(await pickInterface(source) ?? {}),
-            }),
+            async (source, _editor, project) => {
+                const pick = await pickInterface(source);
+                if (!pick) {
+                    return undefined;
+                }
+                return implementInterface({
+                    source,
+                    moduleSources: project.sources,
+                    ...pick,
+                });
+            },
         )),
         registerXlideCommand('xlide.refactor.introduceParameter', () => runProjectWide(
             deps,
@@ -234,11 +240,11 @@ function selectionSpan(editor: vscode.TextEditor): { start: number; end: number 
     };
 }
 
-/** Which interface, when the class implements more than one. */
-async function pickInterface(source: string): Promise<{ interfaceName: string } | undefined> {
+/** Which interface, when the class implements more than one. Returns undefined if the user cancelled. */
+async function pickInterface(source: string): Promise<{ interfaceName?: string } | undefined> {
     const names = implementsNames(source);
     if (names.length <= 1) {
-        return undefined;
+        return {};
     }
     const picked = await vscode.window.showQuickPick(names, {
         title: 'Implement which interface?',

@@ -110,12 +110,16 @@ export function registerOfficeAppCommands(deps: CommandDeps): vscode.Disposable[
             // Opening the file shows no code, and the application keeps its own
             // VBA project protection, so no password is asked here (issue #1327).
             if (process.platform === 'win32' && officeHostForPath(filePath)) {
-                // Remember XLIDE opened this file so closeTracked coordination can
-                // later close it without touching files the user opened manually.
-                markFileOpenedByXlide(filePath);
                 const app = containerAppNameForPath(filePath);
                 void openFileInHost(filePath, { attachToRunning: shouldAttachToRunningApp(), readOnly }, log)
-                    .then((outcome) => reportReadOnlyOpen(filePath, app, outcome))
+                    .then((outcome) => {
+                        if (!outcome.keptEditing) {
+                            // Remember XLIDE opened this file so closeTracked coordination can
+                            // later close it without touching files the user opened manually.
+                            markFileOpenedByXlide(filePath);
+                        }
+                        return reportReadOnlyOpen(filePath, app, outcome);
+                    })
                     .catch((err: Error) => {
                         void vscode.window.showErrorMessage(
                             `XLIDE: Could not open ${path.basename(filePath)} in ${app}: ${err.message}`,
