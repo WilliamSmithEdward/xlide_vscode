@@ -3,6 +3,7 @@
 // child_process out of the web bundle.
 
 import * as cp from 'child_process';
+import { StringDecoder } from 'string_decoder';
 import type {
     PowerShellRun,
     RunPowerShellOptions,
@@ -76,32 +77,34 @@ export function runPowerShell(options: RunPowerShellOptions): PowerShellRun {
             resolve({ ...partial, timedOut, stdoutLines, stderrLines });
         };
 
-        const lineBuffer = (sink: string[], onLine?: (line: string) => void) => {
+        const lineBuffer = (sink: string[], retain: boolean, onLine?: (line: string) => void) => {
+            const decoder = new StringDecoder('utf8');
             let buffered = '';
             const push = (line: string) => {
                 const trimmed = line.trimEnd();
                 if (!trimmed) { return; }
-                sink.push(trimmed);
+                if (retain) { sink.push(trimmed); }
                 onLine?.(trimmed);
             };
             return {
                 append: (chunk: Buffer) => {
-                    buffered += chunk.toString();
+                    buffered += decoder.write(chunk);
                     const lines = buffered.split(/\r?\n/);
                     buffered = lines.pop() ?? '';
                     for (const line of lines) { push(line); }
                 },
                 flush: () => {
+                    buffered += decoder.end();
                     if (buffered) {
-                        push(buffered);
+                        for (const line of buffered.split(/\r?\n/)) { push(line); }
                         buffered = '';
                     }
                 },
             };
         };
 
-        const stdout = lineBuffer(stdoutLines, options.onStdoutLine);
-        const stderr = lineBuffer(stderrLines, options.onStderrLine);
+        const stdout = lineBuffer(stdoutLines, options.retainStdoutLines !== false, options.onStdoutLine);
+        const stderr = lineBuffer(stderrLines, true, options.onStderrLine);
 
         if (options.timeoutMs !== undefined && options.timeoutMs > 0) {
             timer = setTimeout(() => {
@@ -117,6 +120,7 @@ export function runPowerShell(options: RunPowerShellOptions): PowerShellRun {
         }
 
         child.on('spawn', () => options.onSpawn?.(child.pid ?? undefined));
+        child.stdin?.on('error', () => { /* handled via child close/error */ });
         child.stdout?.on('data', (chunk: Buffer) => stdout.append(chunk));
         child.stderr?.on('data', (chunk: Buffer) => stderr.append(chunk));
         child.on('error', (err) => {
@@ -139,7 +143,14 @@ export function runPowerShell(options: RunPowerShellOptions): PowerShellRun {
             if (!child.stdin || child.stdin.destroyed || !child.stdin.writable) {
                 return false;
             }
-            return child.stdin.write(`${line}\n`, 'utf8');
+            try {
+                // Node's stream.write returns false on normal highWaterMark backpressure (>16KB),
+                // NOT on failure. Return true as long as writing did not throw.
+                child.stdin.write(`${line}\n`, 'utf8');
+                return true;
+            } catch {
+                return false;
+            }
         },
         endInput: () => {
             if (child.stdin && !child.stdin.destroyed) {

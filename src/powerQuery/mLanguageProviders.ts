@@ -17,6 +17,7 @@ import {
 	extractAppliedSteps,
 	formatMIdentifier,
 	unquoteMIdentifier,
+	type PowerQueryStep,
 } from '../vba/powerQuery/sectionParser';
 import type { PowerQueryProjectListing } from '../vba/powerQuery/workbookPowerQuery';
 import {
@@ -35,6 +36,7 @@ import {
 	inferKnownColumns,
 	resolveMCallAtOffset,
 	tokenizeM,
+	type MToken,
 } from './mLanguage';
 import {
 	decodePowerQueryUri,
@@ -75,23 +77,39 @@ function entryHoverMarkdown(entry: MLibraryEntry): vscode.MarkdownString {
 	return md;
 }
 
-function isInsideCommentOrString(document: vscode.TextDocument, position: vscode.Position): boolean {
-	const offset = document.offsetAt(position);
-	const tokens = tokenizeM(document.getText());
-	for (const tok of tokens) {
-		if (tok.start > offset) { break; }
-		if (offset >= tok.start && offset <= tok.end) {
+interface ParsedMDocumentCache {
+	version: number;
+	tokens: MToken[];
+	steps?: PowerQueryStep[];
+	columns?: string[];
+}
+
+function isOffsetInsideCommentOrString(tokens: readonly MToken[], offset: number): boolean {
+	let lo = 0;
+	let hi = tokens.length - 1;
+	while (lo <= hi) {
+		const mid = (lo + hi) >>> 1;
+		const tok = tokens[mid];
+		if (offset < tok.start) {
+			hi = mid - 1;
+		} else if (offset >= tok.end) {
+			lo = mid + 1;
+		} else {
 			return tok.kind === 'comment' || tok.kind === 'string';
 		}
 	}
 	return false;
 }
 
-function wordAtPosition(document: vscode.TextDocument, position: vscode.Position): {
+function wordAtPosition(
+	document: vscode.TextDocument,
+	position: vscode.Position,
+	tokens: readonly MToken[],
+): {
 	word: string;
 	range: vscode.Range;
 } | undefined {
-	if (isInsideCommentOrString(document, position)) {
+	if (isOffsetInsideCommentOrString(tokens, document.offsetAt(position))) {
 		return undefined;
 	}
 	const line = document.lineAt(position.line).text;
@@ -209,6 +227,34 @@ export function registerPowerQueryLanguageProviders(
 	disposables.push(diagnostics);
 
 	const staticCatalog = buildStaticCompletionCatalog();
+	const parseCache = new Map<string, ParsedMDocumentCache>();
+	const getParsedDoc = (document: vscode.TextDocument): ParsedMDocumentCache => {
+		const key = document.uri.toString();
+		const cached = parseCache.get(key);
+		if (cached && cached.version === document.version) {
+			return cached;
+		}
+		const entry: ParsedMDocumentCache = {
+			version: document.version,
+			tokens: tokenizeM(document.getText()),
+		};
+		parseCache.set(key, entry);
+		return entry;
+	};
+	const getDocSteps = (document: vscode.TextDocument): PowerQueryStep[] => {
+		const entry = getParsedDoc(document);
+		if (!entry.steps) {
+			entry.steps = extractAppliedSteps(document.getText());
+		}
+		return entry.steps;
+	};
+	const getDocColumns = (document: vscode.TextDocument): string[] => {
+		const entry = getParsedDoc(document);
+		if (!entry.columns) {
+			entry.columns = inferKnownColumns(document.getText());
+		}
+		return entry.columns;
+	};
 
 	// Small cached lookup of sibling queries per workbook path with in-flight deduplication
 	const siblingCache = new Map<string, { at: number; listing: PowerQueryProjectListing }>();
@@ -292,6 +338,7 @@ export function registerPowerQueryLanguageProviders(
 		}),
 		vscode.workspace.onDidCloseTextDocument((doc) => {
 			const key = doc.uri.toString();
+			parseCache.delete(key);
 			const prev = diagTimers.get(key);
 			if (prev !== undefined) {
 				clearTimeout(prev);
@@ -302,6 +349,7 @@ export function registerPowerQueryLanguageProviders(
 		new vscode.Disposable(() => {
 			for (const timer of diagTimers.values()) { clearTimeout(timer); }
 			diagTimers.clear();
+			parseCache.clear();
 		}),
 	);
 
@@ -311,6 +359,11 @@ export function registerPowerQueryLanguageProviders(
 			PQ_DOCUMENT_SELECTOR,
 			{
 				provideCompletionItems(document, position) {
+					const parsed = getParsedDoc(document);
+					const offset = document.offsetAt(position);
+					if (isOffsetInsideCommentOrString(parsed.tokens, offset)) {
+						return undefined;
+					}
 					const linePrefix = document.lineAt(position.line).text.slice(0, position.character);
 
 					// Case A: Member completion after `Namespace.` (e.g. `Table.`)
@@ -325,7 +378,7 @@ export function registerPowerQueryLanguageProviders(
 					// Case B: Column completion inside `[...`
 					const colMatch = /\[([A-Za-z0-9_ ]*)$/.exec(linePrefix);
 					if (colMatch) {
-						const cols = inferKnownColumns(document.getText());
+						const cols = getDocColumns(document);
 						return cols.map((col) => {
 							const item = new vscode.CompletionItem(col, vscode.CompletionItemKind.Field);
 							item.detail = 'Table column';
@@ -340,11 +393,9 @@ export function registerPowerQueryLanguageProviders(
 					}
 
 					const items: vscode.CompletionItem[] = [];
-					const source = document.getText();
-					const offset = document.offsetAt(position);
 
 					// Local `let` steps defined before the caret (highest priority)
-					const steps = extractAppliedSteps(source);
+					const steps = getDocSteps(document);
 					for (const step of steps) {
 						if (step.startOffset >= offset) { continue; }
 						const insert = formatMIdentifier(step.name);
@@ -402,11 +453,12 @@ export function registerPowerQueryLanguageProviders(
 		),
 	);
 
-	// 2. Hover Provider
+	// 2. Hover Provider (non-blocking: uses cached document parse & cached sibling listing)
 	disposables.push(
 		vscode.languages.registerHoverProvider(PQ_DOCUMENT_SELECTOR, {
-			async provideHover(document, position) {
-				const hit = wordAtPosition(document, position);
+			provideHover(document, position) {
+				const parsed = getParsedDoc(document);
+				const hit = wordAtPosition(document, position, parsed.tokens);
 				if (!hit) { return undefined; }
 
 				// Standard library lookup
@@ -426,7 +478,7 @@ export function registerPowerQueryLanguageProviders(
 
 				// Local `let` step hover
 				const unquoted = unquoteMIdentifier(hit.word);
-				const steps = extractAppliedSteps(document.getText());
+				const steps = getDocSteps(document);
 				const step = steps.find((s) => s.name === unquoted);
 				if (step) {
 					const md = new vscode.MarkdownString();
@@ -435,10 +487,10 @@ export function registerPowerQueryLanguageProviders(
 					return new vscode.Hover(md, hit.range);
 				}
 
-				// Sibling workbook query hover
+				// Sibling workbook query hover (non-blocking: use cached listing immediately, refresh in background)
 				const decoded = decodePowerQueryUri(document.uri);
 				if (decoded) {
-					const listing = await getSiblingListing(decoded.projectPath);
+					const { listing } = getCachedSiblingListing(decoded.projectPath);
 					const sibling = listing?.queries.find((q) => q.name.toLowerCase() === unquoted.toLowerCase());
 					if (sibling) {
 						const md = new vscode.MarkdownString();
@@ -485,10 +537,10 @@ export function registerPowerQueryLanguageProviders(
 	disposables.push(
 		vscode.languages.registerDefinitionProvider(PQ_DOCUMENT_SELECTOR, {
 			async provideDefinition(document, position) {
-				const hit = wordAtPosition(document, position);
+				const hit = wordAtPosition(document, position, getParsedDoc(document).tokens);
 				if (!hit) { return undefined; }
 				const name = unquoteMIdentifier(hit.word);
-				const steps = extractAppliedSteps(document.getText());
+				const steps = getDocSteps(document);
 				const step = steps.find((s) => s.name === name);
 				if (step) {
 					const pos = document.positionAt(step.startOffset);
@@ -514,7 +566,7 @@ export function registerPowerQueryLanguageProviders(
 	disposables.push(
 		vscode.languages.registerReferenceProvider(PQ_DOCUMENT_SELECTOR, {
 			provideReferences(document, position) {
-				const hit = wordAtPosition(document, position);
+				const hit = wordAtPosition(document, position, getParsedDoc(document).tokens);
 				if (!hit) { return []; }
 				const name = unquoteMIdentifier(hit.word);
 				return findMIdentifierOccurrences(document.getText(), name).map(
@@ -524,18 +576,34 @@ export function registerPowerQueryLanguageProviders(
 		}),
 	);
 
-	// 6. Rename Provider (local step rename)
+	// 6. Rename Provider (local step rename with prepareRename)
 	disposables.push(
 		vscode.languages.registerRenameProvider(PQ_DOCUMENT_SELECTOR, {
+			prepareRename(document, position) {
+				const hit = wordAtPosition(document, position, getParsedDoc(document).tokens);
+				if (!hit) {
+					throw new Error('Cannot rename this symbol.');
+				}
+				const name = unquoteMIdentifier(hit.word);
+				const steps = getDocSteps(document);
+				if (!steps.some((s) => s.name === name)) {
+					throw new Error('Only local Applied Steps can be renamed here.');
+				}
+				return { range: hit.range, placeholder: name };
+			},
 			provideRenameEdits(document, position, newName) {
-				const hit = wordAtPosition(document, position);
+				const hit = wordAtPosition(document, position, getParsedDoc(document).tokens);
 				if (!hit) { return undefined; }
 				const oldName = unquoteMIdentifier(hit.word);
-				const steps = extractAppliedSteps(document.getText());
+				const steps = getDocSteps(document);
 				if (!steps.some((s) => s.name === oldName)) {
 					return undefined;
 				}
-				const replacement = formatMIdentifier(newName.trim());
+				const cleaned = unquoteMIdentifier(newName.trim()).trim();
+				if (!cleaned) {
+					return undefined;
+				}
+				const replacement = formatMIdentifier(cleaned);
 				const edit = new vscode.WorkspaceEdit();
 				for (const occ of findMIdentifierOccurrences(document.getText(), oldName)) {
 					edit.replace(
@@ -553,7 +621,7 @@ export function registerPowerQueryLanguageProviders(
 	disposables.push(
 		vscode.languages.registerDocumentSymbolProvider(PQ_DOCUMENT_SELECTOR, {
 			provideDocumentSymbols(document) {
-				const steps = extractAppliedSteps(document.getText());
+				const steps = getDocSteps(document);
 				return steps.map((step) => {
 					const start = document.positionAt(step.startOffset);
 					const end = document.positionAt(step.endOffset);
@@ -577,9 +645,9 @@ export function registerPowerQueryLanguageProviders(
 			{
 				provideDocumentSemanticTokens(document) {
 					const builder = new vscode.SemanticTokensBuilder(SEMANTIC_LEGEND);
-					const source = document.getText();
-					const tokens = tokenizeM(source);
-					const stepNames = new Set(extractAppliedSteps(source).map((s) => s.name));
+					const parsed = getParsedDoc(document);
+					const tokens = parsed.tokens;
+					const stepNames = new Set(getDocSteps(document).map((s) => s.name));
 					for (let i = 0; i < tokens.length; i++) {
 						const tok = tokens[i];
 						let typeIdx = -1;
@@ -590,7 +658,12 @@ export function registerPowerQueryLanguageProviders(
 						} else if (tok.kind === 'ident' && tokens[i - 1]?.text === '.' && tokens[i - 2]?.kind === 'ident' && M_STDLIB_BY_NAMESPACE.has(tokens[i - 2].text)) {
 							const entry = M_STDLIB_BY_NAME.get(`${tokens[i - 2].text}.${tok.text}`);
 							typeIdx = entry?.kind === 'type' ? 3 : 1; // type or function
-						} else if ((tok.kind === 'ident' || tok.kind === 'quotedIdent') && stepNames.has(unquoteMIdentifier(tok.text))) {
+						} else if (
+							(tok.kind === 'ident' || tok.kind === 'quotedIdent')
+							&& tokens[i - 1]?.text !== '.'
+							&& tokens[i - 1]?.text !== '['
+							&& stepNames.has(unquoteMIdentifier(tok.text))
+						) {
 							typeIdx = 2; // variable (applied step)
 						}
 						if (typeIdx >= 0) {
