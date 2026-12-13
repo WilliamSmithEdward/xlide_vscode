@@ -388,6 +388,7 @@ function buildType(
 			asType: field.asType,
 			fixedLength: field.fixedLength,
 			...(field.isArray ? { isArray: true } : {}),
+			...(field.arrayBounds ? { arrayBounds: field.arrayBounds } : {}),
 		};
 		children.push(fieldSymbol);
 		flat.push(fieldSymbol);

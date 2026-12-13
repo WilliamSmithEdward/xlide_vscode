@@ -391,7 +391,7 @@ function buildMemberHover(
 	// `Value As Variant` beats a bare `Value`.
 	const declared = member.declaredType ?? member.returns;
 	const ret = declared ? ` As ${bareTypeName(declared)}` : '';
-	const call = member.kind === 'method' ? '()' : '';
+	const call = member.kind === 'method' || member.isArray ? '()' : '';
 	const hostType = !!getHostType(member.owner, ctx.model);
 	const runtimeType = !!resolveRuntimeObject(member.owner);
 	const signature = member.signature
@@ -472,7 +472,7 @@ function resolveUserSymbol(
 	const moduleName = ctx.moduleName ?? 'Module';
 	const symbol = findUserSymbol(source, offset, name, ctx, moduleName);
 	if (!symbol) {
-		return undefined;
+		return findRedimArrayHover(source, offset, name, ctx, moduleName, span);
 	}
 	const info = buildSymbolHover(symbol, moduleName, span);
 	// Precedence: an inline `'''` doc-comment on the declaration wins; otherwise
@@ -671,6 +671,12 @@ function findUserSymbol(
 		}
 		const local = locals.get(lower);
 		if (local) { return local; }
+	} else {
+		const enclosingType = (mod.root.children ?? []).find(
+			(s) => s.kind === 'type' && contains(s.fullSpan, offset),
+		);
+		const field = enclosingType?.children?.find((f) => f.name.toLowerCase() === lower);
+		if (field) { return field; }
 	}
 	return index.top.get(lower) ?? index.enumMembers.get(lower);
 
@@ -735,16 +741,18 @@ function buildSymbolHover(
 		signature = symbol.name;
 		details.push(`Member of Enum ${symbol.containerName ?? ''}`.trimEnd());
 	} else if (symbol.kind === 'typeField') {
+		const arraySuffix = symbolArraySuffix(symbol);
 		const as = symbolAsClause(symbol);
-		signature = `${symbol.name}${as}`;
+		signature = `${symbol.name}${arraySuffix}${as}`;
 		details.push(`Field of Type ${symbol.containerName ?? ''}`.trimEnd());
 	} else {
 		// Variables, parameters, and constants.
 		const prefix = symbol.kind === 'constant' ? 'Const ' : '';
+		const arraySuffix = symbolArraySuffix(symbol);
 		const as = symbolAsClause(symbol);
 		const initializer =
 			symbol.kind === 'constant' && symbol.defaultRaw ? ` = ${symbol.defaultRaw}` : '';
-		signature = `${prefix}${symbol.name}${as}${initializer}`;
+		signature = `${prefix}${symbol.name}${arraySuffix}${as}${initializer}`;
 		if (symbol.kind === 'parameter' || symbol.kind === 'localVariable') {
 			if (symbol.containerName) {
 				const role = symbol.kind === 'parameter' ? 'Parameter' : 'Local';
@@ -759,6 +767,75 @@ function buildSymbolHover(
 	}
 
 	return { signature, details, span };
+}
+
+function symbolArraySuffix(symbol: VbaSymbol): string {
+	if (!symbol.isArray && !symbol.paramArray) {
+		return '';
+	}
+	return symbol.arrayBounds ? `(${symbol.arrayBounds})` : '()';
+}
+
+/**
+ * Resolves hover for a local array implicitly declared via `ReDim` (without a
+ * prior `Dim`, valid when `Option Explicit` is absent). Scans only the
+ * enclosing procedure so undeclared-variable diagnostics remain unaffected.
+ */
+function findRedimArrayHover(
+	source: string,
+	offset: number,
+	name: string,
+	ctx: HoverContext,
+	moduleName: string,
+	span: Span,
+): HoverInfo | undefined {
+	let mod;
+	try {
+		mod = editorModuleSymbols(moduleName, ctx.moduleKind ?? 'standard', source);
+	} catch {
+		return undefined;
+	}
+	const enclosing = enclosingHoverProcedure(hoverSymbolIndex(mod), offset);
+	if (!enclosing) {
+		return undefined;
+	}
+	const procText = source.slice(enclosing.fullSpan.start, enclosing.fullSpan.end);
+	const lower = name.toLowerCase();
+	// Match `ReDim [Preserve] <decl>, <decl>, ...` on logical lines.
+	const redimLineRe = /^[ \t]*(?:\d+[ \t]+)?ReDim\b(?:[ \t]+Preserve\b)?[ \t]+([^\r\n':]+)/gim;
+	for (const lineMatch of procText.matchAll(redimLineRe)) {
+		const clause = lineMatch[1];
+		// Split top-level comma-separated declarators (respecting parentheses in bounds).
+		const parts: string[] = [];
+		let depth = 0;
+		let start = 0;
+		for (let i = 0; i < clause.length; i++) {
+			const ch = clause[i];
+			if (ch === '(') { depth++; }
+			else if (ch === ')' && depth > 0) { depth--; }
+			else if (ch === ',' && depth === 0) {
+				parts.push(clause.slice(start, i));
+				start = i + 1;
+			}
+		}
+		parts.push(clause.slice(start));
+		for (const part of parts) {
+			const declMatch = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*\(([^)]*)\)(?:\s+As\s+(?:New\s+)?([A-Za-z_][A-Za-z0-9_.]*(?:\s*\*\s*\S+)?))?/i.exec(part);
+			if (!declMatch || declMatch[1].toLowerCase() !== lower) {
+				continue;
+			}
+			const declName = declMatch[1];
+			const bounds = declMatch[2].trim();
+			const asType = declMatch[3]?.trim();
+			const signature = `${declName}(${bounds})${asType ? ` As ${asType}` : ''}`;
+			return {
+				signature,
+				details: [`Local in ${enclosing.name}`],
+				span,
+			};
+		}
+	}
+	return undefined;
 }
 
 function symbolAsClause(symbol: VbaSymbol): string {

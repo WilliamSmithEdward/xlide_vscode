@@ -200,6 +200,7 @@ export interface TypeFieldNode extends NodeBase {
 	asType?: string;
 	fixedLength?: string;
 	isArray: boolean;
+	arrayBounds?: string;
 }
 
 /** Enum ... End Enum (MS-VBAL 5.2.3.4). */
