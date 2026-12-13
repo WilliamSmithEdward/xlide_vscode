@@ -156,10 +156,12 @@ export class AnalysisWorkerState {
 							lendsAsBefore &&= before !== undefined && before === after;
 							if (after === undefined) { lendingByModule!.delete(key); } else { lendingByModule!.set(key, after); }
 						});
-					} catch (err) {
-						// Part updated is no index: the next request seeds again.
+					} catch {
+						// Part updated is no index: drop the broken entry so the
+						// next analyze request returns needSeed instead of crashing
+						// the worker thread for the rest of the session.
 						this._workbooks.delete(request.projectKey);
-						throw err;
+						return undefined;
 					}
 				} else {
 					// A project built anew answers nothing the last one did. An
@@ -169,20 +171,26 @@ export class AnalysisWorkerState {
 					for (const [key, completed] of this._completedByDoc) {
 						if (completed.projectKey === request.projectKey) { this._completedByDoc.delete(key); }
 					}
-					project = buildVbaProjectIndex(request.modules.map(projectModuleInput), undefined, {
-						// Both halves must be built under the same constants: giving
-						// them to the rules alone would leave a branch dropped from
-						// the symbols still being analyzed (issues/63). The host's
-						// compiler constants go with them, so a 32-bit host's
-						// `Win64 = 0` reaches the rules too (#1712).
-						conditionalCompilation,
-					});
+					try {
+						project = buildVbaProjectIndex(request.modules.map(projectModuleInput), undefined, {
+							// Both halves must be built under the same constants: giving
+							// them to the rules alone would leave a branch dropped from
+							// the symbols still being analyzed (issues/63). The host's
+							// compiler constants go with them, so a 32-bit host's
+							// `Win64 = 0` reaches the rules too (#1712).
+							conditionalCompilation,
+						});
+					} catch {
+						this._workbooks.delete(request.projectKey);
+						return undefined;
+					}
 				}
 				// The changed modules' own options move with their text, so
 				// those are built again; every other module keeps its own.
 				const kept = <T>(map: Map<string, T>): Map<string, T> =>
 					new Map([...map].filter(([key]) => !changed.has(key)));
 				const carried = lendsAsBefore ? previous : undefined;
+				this._workbooks.delete(request.projectKey);
 				this._workbooks.set(request.projectKey, {
 					generation: request.generation,
 					modules: request.modules,
@@ -200,6 +208,12 @@ export class AnalysisWorkerState {
 							.map((m) => [m.moduleName.toLowerCase(), m.implicitMembers as WorkerImplicitMember[]]),
 					),
 				});
+				if (this._workbooks.size > 24) {
+					const oldest = this._workbooks.keys().next().value;
+					if (oldest !== undefined) {
+						this._workbooks.delete(oldest);
+					}
+				}
 				return undefined;
 			}
 			case 'forget': {

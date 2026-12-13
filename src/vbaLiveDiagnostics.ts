@@ -196,7 +196,17 @@ class DiagnosticScheduler {
     cancel(key: string): void {
         this._clearTimer(this._localTimers, key);
         this._clearTimer(this._fullTimers, key);
-        this._nextGeneration(key);
+        this._generations.delete(key);
+        this._completedFullGenerations.delete(key);
+    }
+
+    dispose(): void {
+        for (const timer of this._localTimers.values()) { clearTimeout(timer); }
+        for (const timer of this._fullTimers.values()) { clearTimeout(timer); }
+        this._localTimers.clear();
+        this._fullTimers.clear();
+        this._generations.clear();
+        this._completedFullGenerations.clear();
     }
 
     isCurrentRun(
@@ -351,6 +361,7 @@ export function registerVbaDiagnostics(
     // What the referenced VBA projects XLIDE could read offer each project.
     const referencedProjectSurfacesByProject = new Map<string, readonly ReferencedProjectSurface[] | undefined>();
     const fullPassMetadataRetries = new Map<string, number>();
+    const fullPassMetadataRetryTimers = new Map<string, ReturnType<typeof setTimeout>>();
     const settingsWatchers = new ProjectSettingsWatcherRegistry((projectPath) => {
         invalidateAnalysisSettingsForProject(projectPath);
         rerunProjectDocuments(projectPath);
@@ -700,8 +711,14 @@ export function registerVbaDiagnostics(
                 const retries = fullPassMetadataRetries.get(key) ?? 0;
                 if (retries < FULL_PASS_METADATA_RETRY_MAX) {
                     fullPassMetadataRetries.set(key, retries + 1);
-                    const timer = setTimeout(() => { run(document); }, FULL_PASS_METADATA_RETRY_MS);
+                    const prev = fullPassMetadataRetryTimers.get(key);
+                    if (prev) { clearTimeout(prev); }
+                    const timer = setTimeout(() => {
+                        fullPassMetadataRetryTimers.delete(key);
+                        run(document);
+                    }, FULL_PASS_METADATA_RETRY_MS);
                     (timer as unknown as { unref?: () => void }).unref?.();
+                    fullPassMetadataRetryTimers.set(key, timer);
                 }
             }
             return;
@@ -898,6 +915,13 @@ export function registerVbaDiagnostics(
 
     context.subscriptions.push(
         collection,
+        scheduler,
+        {
+            dispose: () => {
+                for (const timer of fullPassMetadataRetryTimers.values()) { clearTimeout(timer); }
+                fullPassMetadataRetryTimers.clear();
+            },
+        },
         // Another module was written, created, renamed or removed, or saved
         // from its editor. What it defines is what the other modules' calls
         // resolve against, so they are analyzed again: a module an agent just
@@ -933,7 +957,12 @@ export function registerVbaDiagnostics(
             localDelayMs: DIAGNOSTIC_OPEN_LOCAL_DELAY_MS,
             fullDelayMs: DIAGNOSTIC_OPEN_FULL_DELAY_MS,
         })),
-        vscode.workspace.onDidChangeTextDocument((e) => scheduler.schedule(e.document)),
+        vscode.workspace.onDidChangeTextDocument((e) => {
+            if (e.contentChanges.length === 0) {
+                return;
+            }
+            scheduler.schedule(e.document);
+        }),
         vscode.window.onDidChangeActiveTextEditor(() => {
             const editor = vscode.window.activeTextEditor;
             // Re-apply current-line suppression for every cached document: the doc
@@ -952,10 +981,13 @@ export function registerVbaDiagnostics(
                 refreshPublished(entry.uri);
             }
             if (editor) {
-                scheduler.schedule(editor.document, {
-                    localDelayMs: DIAGNOSTIC_OPEN_LOCAL_DELAY_MS,
-                    fullDelayMs: DIAGNOSTIC_OPEN_FULL_DELAY_MS,
-                });
+                const activeKey = editor.document.uri.toString();
+                if (lastDiagnostics.get(activeKey)?.version !== editor.document.version) {
+                    scheduler.schedule(editor.document, {
+                        localDelayMs: DIAGNOSTIC_OPEN_LOCAL_DELAY_MS,
+                        fullDelayMs: DIAGNOSTIC_OPEN_FULL_DELAY_MS,
+                    });
+                }
             }
         }),
         vscode.window.onDidChangeTextEditorSelection((e) => {
@@ -983,6 +1015,11 @@ export function registerVbaDiagnostics(
             lastSuppressedLine.delete(doc.uri.toString());
             moduleMetaByDoc.delete(doc.uri.toString());
             fullPassMetadataRetries.delete(doc.uri.toString());
+            const retryTimer = fullPassMetadataRetryTimers.get(doc.uri.toString());
+            if (retryTimer) {
+                clearTimeout(retryTimer);
+                fullPassMetadataRetryTimers.delete(doc.uri.toString());
+            }
             workerClient?.forget(doc.uri.toString());
             errorWorker?.forget(doc.uri.toString());
             settingsWatchers.prune();

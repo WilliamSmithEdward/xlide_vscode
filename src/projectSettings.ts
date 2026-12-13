@@ -311,10 +311,10 @@ function codecExportMode(
     if (value === undefined) {
         return undefined;
     }
-    if (reject && value !== 'exportAll' && value !== 'trueUp') {
-        reject(`Expected "${fieldPath}" to be "exportAll" or "trueUp".`);
+    if (value === 'exportAll' || value === 'trueUp') {
+        return value;
     }
-    return normalizeExportMode(value);
+    return reject?.(`Expected "${fieldPath}" to be "exportAll" or "trueUp".`);
 }
 
 function codecImportMode(

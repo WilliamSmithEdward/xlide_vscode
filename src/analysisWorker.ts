@@ -10,8 +10,18 @@ import type { AnalysisWorkerRequest } from './analysisWorkerProtocol';
 const state = new AnalysisWorkerState();
 
 parentPort?.on('message', (request: AnalysisWorkerRequest) => {
-	const response = state.handle(request);
-	if (response) {
-		parentPort?.postMessage(response);
+	try {
+		const response = state.handle(request);
+		if (response) {
+			parentPort?.postMessage(response);
+		}
+	} catch (err) {
+		if (request && 'id' in request && typeof request.id === 'number') {
+			parentPort?.postMessage({
+				kind: 'error',
+				id: request.id,
+				message: err instanceof Error ? err.message : String(err),
+			});
+		}
 	}
 });

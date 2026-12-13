@@ -843,7 +843,7 @@ export class VbaMemberCompletionProvider implements vscode.CompletionItemProvide
 		if (last?.kind === 'bracketedIdentifier' && last.end === offset) {
 			const start = position.character - (offset - last.start);
 			const close = line.indexOf(']', start + 1);
-			return new vscode.Range(position.line, start, position.line, close < 0 ? line.length : close + 1);
+			return new vscode.Range(position.line, start, position.line, close < 0 ? position.character : close + 1);
 		}
 		let start = position.character;
 		if (line[start - 1] === '$' && /[\p{L}\p{M}0-9_]/u.test(line[start - 2] ?? '')) {

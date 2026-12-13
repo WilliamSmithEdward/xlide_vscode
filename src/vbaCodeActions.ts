@@ -25,7 +25,7 @@ import {
     type XlideDiagnosticWithData,
 } from './xlideDiagnosticData';
 import { workspaceEditFor } from './vbaWorkspaceEdit';
-import { moduleLocationOfDocument } from './vbaDocumentLocation';
+import { analysisSourceForDocument, moduleLocationOfDocument } from './vbaDocumentLocation';
 import { HOST_LIBRARY_NAMES } from './analyzer/host/hostLibraries';
 import type { VbaHostToken } from './analyzer/host/hostRegistry';
 
@@ -48,15 +48,16 @@ export class VbaCodeActionProvider implements vscode.CodeActionProvider {
         context: vscode.CodeActionContext,
         _token: vscode.CancellationToken,
     ): vscode.ProviderResult<vscode.CodeAction[]> {
-        if (!isVbaDocument(document)) { return []; }
+        if (!isVbaDocument(document) || _token.isCancellationRequested) { return []; }
         const wantsQuickFix = codeActionKindRequested(context.only, vscode.CodeActionKind.QuickFix);
+        const wantsRefactor = codeActionKindRequested(context.only, vscode.CodeActionKind.Refactor);
         const wantsAnalyzeCurrentModule = codeActionKindRequested(context.only, XLIDE_ANALYZE_CURRENT_MODULE_ACTION_KIND);
         const wantsExportCurrentModule = codeActionKindRequested(context.only, XLIDE_EXPORT_CURRENT_MODULE_ACTION_KIND);
-        if (!wantsQuickFix && !wantsAnalyzeCurrentModule && !wantsExportCurrentModule) {
+        if (!wantsQuickFix && !wantsRefactor && !wantsAnalyzeCurrentModule && !wantsExportCurrentModule) {
             return [];
         }
 
-        const source = document.getText();
+        const source = analysisSourceForDocument(document);
         const actions: vscode.CodeAction[] = [];
         if (wantsAnalyzeCurrentModule && document.uri.scheme === XLIDE_SCHEME) {
             const action = new vscode.CodeAction(
@@ -80,11 +81,11 @@ export class VbaCodeActionProvider implements vscode.CodeActionProvider {
             };
             actions.push(action);
         }
-        if (codeActionKindRequested(context.only, vscode.CodeActionKind.Refactor)) {
+        if (wantsRefactor) {
             // Extract Variable needs a selection; a bare caret, which every
             // cursor move asks about, reads no project facts.
             const typeContext = _range.isEmpty ? undefined : extractVariableTypeContext(document, this._projects);
-            actions.push(...refactorActions(document, _range, source, typeContext));
+            actions.push(...refactorActions(document, _range, source, typeContext, context.only));
         }
         if (!wantsQuickFix) {
             return actions;
@@ -181,17 +182,25 @@ function refactorActions(
     range: vscode.Range,
     source: string,
     typeContext: ExpressionTypeContext | undefined,
+    only?: vscode.CodeActionKind,
 ): vscode.CodeAction[] {
     const out: vscode.CodeAction[] = [];
     const offset = document.offsetAt(range.start);
     const span = { start: offset, end: document.offsetAt(range.end) };
 
-    const local: Array<[VbaRefactorResult, vscode.CodeActionKind]> = [
-        [extractMethod({ source, span }), vscode.CodeActionKind.RefactorExtract],
-        [extractVariable({ source, span, typeContext }), vscode.CodeActionKind.RefactorExtract],
-        [inlineVariable({ source, offset }), vscode.CodeActionKind.RefactorInline],
-        [encapsulateField({ source, offset }), vscode.CodeActionKind.RefactorRewrite],
-    ];
+    const local: Array<[VbaRefactorResult, vscode.CodeActionKind]> = [];
+    if (!range.isEmpty && codeActionKindRequested(only, vscode.CodeActionKind.RefactorExtract)) {
+        local.push(
+            [extractMethod({ source, span }), vscode.CodeActionKind.RefactorExtract],
+            [extractVariable({ source, span, typeContext }), vscode.CodeActionKind.RefactorExtract],
+        );
+    }
+    if (codeActionKindRequested(only, vscode.CodeActionKind.RefactorInline)) {
+        local.push([inlineVariable({ source, offset }), vscode.CodeActionKind.RefactorInline]);
+    }
+    if (codeActionKindRequested(only, vscode.CodeActionKind.RefactorRewrite)) {
+        local.push([encapsulateField({ source, offset }), vscode.CodeActionKind.RefactorRewrite]);
+    }
     for (const [result, kind] of local) {
         if (!result.ok) { continue; }
         const action = new vscode.CodeAction(result.title, kind);
@@ -204,6 +213,7 @@ function refactorActions(
         ['xlide.refactor.introduceParameter', 'Introduce Parameter', vscode.CodeActionKind.RefactorRewrite],
         ['xlide.refactor.moveToModule', 'Move to Module', vscode.CodeActionKind.RefactorMove],
     ] as const) {
+        if (!codeActionKindRequested(only, kind)) { continue; }
         const action = new vscode.CodeAction(title, kind);
         action.command = { command, title };
         out.push(action);

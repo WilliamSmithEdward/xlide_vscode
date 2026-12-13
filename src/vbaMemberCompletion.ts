@@ -68,6 +68,9 @@ export function registerVbaMemberCompletion(
 			'=',
 		),
 		vscode.workspace.onDidChangeTextDocument((event) => {
+			if (event.contentChanges.length === 0) {
+				return;
+			}
 			keywordSnippets.handleTextDocumentChange(event);
 			canonicalCase.handleTextDocumentChange(event);
 			provider.handleTextDocumentChange(event);

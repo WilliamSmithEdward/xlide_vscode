@@ -30,6 +30,7 @@ export interface WithAutoDot {
 export interface LineChange {
 	startLine: number;
 	endLine: number;
+	startCharacter?: number;
 	text: string;
 }
 
@@ -39,7 +40,11 @@ export interface LineChange {
  */
 export function shiftWithAutoDot(dot: WithAutoDot, change: LineChange): WithAutoDot | undefined {
 	const delta = (change.text.match(/\r\n|\r|\n/g)?.length ?? 0) - (change.endLine - change.startLine);
-	const shifted = (line: number): number => (change.endLine < line ? line + delta : line);
+	const shifted = (line: number): number => (
+		change.endLine < line || (delta > 0 && change.startLine === line && change.endLine === line && change.startCharacter === 0)
+			? line + delta
+			: line
+	);
 	if (change.startLine <= dot.line && change.endLine >= dot.line && change.startLine !== change.endLine) {
 		return undefined;
 	}
@@ -107,30 +112,54 @@ async function clearUnused(editor: vscode.TextEditor): Promise<void> {
 		if (withAutoDotUnused(dot, lineText, caretLine)) { stale.push(dot); }
 	}
 	const unused = stale.filter((dot) => dot.line < document.lineCount && document.lineAt(dot.line).text === dot.text);
-	dots.set(document, list.filter((dot) => !stale.includes(dot)));
+	const remaining = list.filter((dot) => !stale.includes(dot));
+	if (remaining.length === 0) {
+		dots.delete(document);
+	} else {
+		dots.set(document, remaining);
+	}
 	if (unused.length === 0) { return; }
-	await editor.edit((edit) => {
-		for (const dot of unused) {
-			edit.delete(new vscode.Range(dot.line, dot.text.length - 1, dot.line, dot.text.length));
-		}
-	});
+	try {
+		await editor.edit((edit) => {
+			for (const dot of unused) {
+				edit.delete(new vscode.Range(dot.line, dot.text.length - 1, dot.line, dot.text.length));
+			}
+		}, { undoStopBefore: false, undoStopAfter: false });
+	} catch {
+		// Editor may have closed before the deferred cleanup ran.
+	}
 }
 
 /** Follows the dots through edits and removes each one once its line is left unused. */
 export function registerWithAutoDotCleanup(context: vscode.ExtensionContext): void {
+	const pendingTimers = new Set<ReturnType<typeof setTimeout>>();
 	const later = (editor: vscode.TextEditor): void => {
-		setTimeout(() => {
+		const timer = setTimeout(() => {
+			pendingTimers.delete(timer);
 			if (vscode.window.activeTextEditor === editor) { void clearUnused(editor); }
 		}, 0);
+		pendingTimers.add(timer);
 	};
 	context.subscriptions.push(
+		{
+			dispose: () => {
+				for (const timer of pendingTimers) { clearTimeout(timer); }
+				pendingTimers.clear();
+				dots.clear();
+			},
+		},
 		vscode.workspace.onDidChangeTextDocument((event) => {
 			const document = event.document;
 			if (!isVbaDocument(document)) { return; }
 			let list = dots.get(document) ?? [];
 			let lineBreak = false;
 			for (const change of event.contentChanges) {
-				const lineChange = { startLine: change.range.start.line, endLine: change.range.end.line, text: change.text };
+				const lineChange = {
+					startLine: change.range.start.line,
+					endLine: change.range.end.line,
+					startCharacter: change.range.start.character,
+					text: change.text,
+				};
 				list = list.flatMap((dot) => shiftWithAutoDot(dot, lineChange) ?? []);
 				lineBreak ||= /\r|\n/.test(change.text);
 				if (event.contentChanges.length === 1 && event.reason === undefined) {

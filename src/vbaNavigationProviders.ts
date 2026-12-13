@@ -5,7 +5,6 @@
 
 import * as vscode from 'vscode';
 import {
-    XLIDE_SCHEME,
     isVbaDocument,
     moduleIdentityKey,
 } from './xlideFileSystem';
@@ -240,12 +239,13 @@ export class VbaFoldingRangeProvider implements vscode.FoldingRangeProvider {
 }
 
 export class VbaDocumentSymbolProvider implements vscode.DocumentSymbolProvider {
-    provideDocumentSymbols(
+    async provideDocumentSymbols(
         document: vscode.TextDocument,
         token: vscode.CancellationToken,
-    ): vscode.DocumentSymbol[] {
-        if (!isVbaDocument(document)) { return []; }
-        if (token.isCancellationRequested) { return []; }
+    ): Promise<vscode.DocumentSymbol[]> {
+        if (!isVbaDocument(document) || token.isCancellationRequested || document.isClosed) { return []; }
+        await yieldToExtensionHost();
+        if (token.isCancellationRequested || document.isClosed || !isVbaDocument(document)) { return []; }
         const source = analysisSourceForDocument(document);
         const moduleName = moduleNameFromDocument(document);
         const toPosition = createOffsetToPositionConverter(source);
@@ -422,13 +422,12 @@ export class VbaReferenceProvider implements vscode.ReferenceProvider {
         context: vscode.ReferenceContext,
         token?: vscode.CancellationToken,
     ): Promise<vscode.Location[] | undefined> {
-        if (document.uri.scheme !== XLIDE_SCHEME) { return undefined; }
         if (token?.isCancellationRequested) { return undefined; }
+        const location = moduleLocationOfDocument(document);
+        if (!location) { return undefined; }
         const documentVersion = document.version;
         const wordRange = document.getWordRangeAtPosition(position, VBA_IDENTIFIER_RE);
         const source = analysisSourceForDocument(document);
-        const location = moduleLocationOfDocument(document);
-        if (!location) { return undefined; }
         const { projectPath, moduleName } = location;
         const navigation = await this._projectIndexService.contextForProject(projectPath, 'live');
         if (token?.isCancellationRequested || document.version !== documentVersion) { return undefined; }
@@ -532,17 +531,17 @@ export class VbaDocumentHighlightProvider implements vscode.DocumentHighlightPro
         position: vscode.Position,
         token?: vscode.CancellationToken,
     ): Promise<vscode.DocumentHighlight[] | undefined> {
-        if (document.uri.scheme !== XLIDE_SCHEME) { return undefined; }
         if (token?.isCancellationRequested) { return undefined; }
+        const location = moduleLocationOfDocument(document);
+        if (!location) { return undefined; }
         const documentVersion = document.version;
         const wordRange = document.getWordRangeAtPosition(position, VBA_IDENTIFIER_RE);
         if (!wordRange) { return undefined; }
         const word = document.getText(wordRange);
         const source = analysisSourceForDocument(document);
-        const location = moduleLocationOfDocument(document);
-        if (!location) { return undefined; }
         const { projectPath, moduleName } = location;
-        const navigation = await this._projectIndexService.contextForProject(projectPath, 'live');
+        const navigation = this._projectIndexService.cachedContextForProject?.(projectPath)
+            ?? await this._projectIndexService.contextForProject(projectPath, 'live');
         if (token?.isCancellationRequested || document.version !== documentVersion) { return undefined; }
         const { modules, project, byModule } = navigation;
         const current = byModule.get(moduleIdentityKey(moduleName));
@@ -585,11 +584,12 @@ export class VbaRenameProvider implements vscode.RenameProvider {
         position: vscode.Position,
         token?: vscode.CancellationToken,
     ): Promise<vscode.Range | { range: vscode.Range; placeholder: string }> {
-        if (document.uri.scheme !== XLIDE_SCHEME) {
-            throw new Error('Rename is only supported in XLIDE VBA modules.');
-        }
         if (token?.isCancellationRequested) {
             throw new vscode.CancellationError();
+        }
+        const location = moduleLocationOfDocument(document);
+        if (!location) {
+            throw new Error('XLIDE cannot rename here: this is not a project VBA module.');
         }
         const documentVersion = document.version;
         const wordRange = document.getWordRangeAtPosition(position, VBA_IDENTIFIER_RE);
@@ -597,10 +597,6 @@ export class VbaRenameProvider implements vscode.RenameProvider {
         const word = document.getText(wordRange);
 
         const source = analysisSourceForDocument(document);
-        const location = moduleLocationOfDocument(document);
-        if (!location) {
-            throw new Error('XLIDE cannot rename here: this is not a project VBA module.');
-        }
         const { projectPath, moduleName } = location;
         const navigation = await this._projectIndexService.contextForProject(projectPath, 'strict');
         if (token?.isCancellationRequested || document.version !== documentVersion) {
@@ -637,6 +633,19 @@ export class VbaRenameProvider implements vscode.RenameProvider {
             document.offsetAt(position),
         );
         if (scope.definitions.length === 0) {
+            const asModule = moduleNamePositionKind(
+                source,
+                document.offsetAt(wordRange.start),
+                document.offsetAt(wordRange.end),
+            );
+            if (asModule) {
+                throw new Error(
+                    `'${word}' is a module name here, and a module's name belongs to the `
+                    + 'component rather than to the text of any module. Use Rename Module in the '
+                    + 'XLIDE Explorer: it renames the component and updates every reference, '
+                    + 'including Implements and Interface_Member prefixes.',
+                );
+            }
             throw new Error(`'${word}' is not a renameable VBA symbol in this project.`);
         }
         return { range: wordRange, placeholder: word };
@@ -648,10 +657,10 @@ export class VbaRenameProvider implements vscode.RenameProvider {
         newName: string,
         token?: vscode.CancellationToken,
     ): Promise<vscode.WorkspaceEdit | undefined> {
-        if (document.uri.scheme !== XLIDE_SCHEME) { return undefined; }
         if (token?.isCancellationRequested) {
             return undefined;
         }
+        if (!moduleLocationOfDocument(document)) { return undefined; }
         const documentVersion = document.version;
         const nameProblem = checkRenameName(newName);
         if (nameProblem) {
