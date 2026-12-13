@@ -135,5 +135,16 @@ export function runPowerShell(options: RunPowerShellOptions): PowerShellRun {
     return {
         result,
         kill: () => { killProcessTree(child); },
+        writeLine: (line: string): boolean => {
+            if (!child.stdin || child.stdin.destroyed || !child.stdin.writable) {
+                return false;
+            }
+            return child.stdin.write(`${line}\n`, 'utf8');
+        },
+        endInput: () => {
+            if (child.stdin && !child.stdin.destroyed) {
+                child.stdin.end();
+            }
+        },
     };
 }

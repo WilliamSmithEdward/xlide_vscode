@@ -45,6 +45,10 @@ export interface PowerShellRun {
     result: Promise<RunPowerShellResult>;
     /** Kills the process early; the result still resolves via the close handler. */
     kill(): void;
+    /** Writes a UTF-8 line to stdin (for persistent worker scripts). */
+    writeLine?(line: string): boolean;
+    /** Closes stdin so a persistent worker exits cleanly. */
+    endInput?(): void;
 }
 
 export { runPowerShell } from './powershellNode';
