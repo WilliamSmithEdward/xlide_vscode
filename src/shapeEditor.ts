@@ -29,6 +29,7 @@ import { errorMessage } from './util/errors';
 import { isProjectLockedError, projectIdentityKey, reportProjectLocked } from './xlideFileSystem';
 import { formatChangeSummary, withWriteAudit } from './xlideWriteAudit';
 import type { ShapeEdit, ShapeInfo } from './vba/shapes';
+import { canRunMacro } from './vba/shapeCapabilities';
 
 export interface ShapeEditorDeps {
 	bridge: ProjectEngine;
@@ -146,7 +147,19 @@ async function createShapeEditor(
 		}
 		fresh = { ...fresh, shape: found, stackCount: shapes.filter((s) => s.zOrder !== undefined).length };
 	}
-	const model = shapeEditorModel(fresh, await shapeMacros(deps, filePath), fresh.shape ? shapeKindLabel(fresh.shape.kind) : undefined);
+	const needsMacros = fresh.host !== 'word' && (!fresh.shape || canRunMacro(fresh.host, fresh.shape.kind));
+	const macros = needsMacros ? await shapeMacros(deps, filePath) : [];
+	const model = shapeEditorModel(fresh, macros, fresh.shape ? shapeKindLabel(fresh.shape.kind) : undefined);
+	openShapeEditorPanel(deps, context, filePath, model, key);
+}
+
+function openShapeEditorPanel(
+	deps: ShapeEditorDeps,
+	context: vscode.ExtensionContext,
+	filePath: string,
+	model: ShapeEditorModel,
+	key: string,
+): void {
 	const panel = vscode.window.createWebviewPanel(
 		'xlide.shapeEditor',
 		model.mode === 'add' ? `New Shape - ${model.surface}` : `${model.shape!.name} - Shape`,
@@ -186,7 +199,9 @@ async function createShapeEditor(
 			if (isProjectLockedError(errorMessage(err))) {
 				reportProjectLocked(filePath, 'write', err);
 			}
-			await panel.webview.postMessage({ type: 'error', error: errorMessage(err) });
+			if (!disposed) {
+				await panel.webview.postMessage({ type: 'error', error: errorMessage(err) });
+			}
 		} finally {
 			if (writing) { writePending = false; }
 		}

@@ -624,13 +624,13 @@ export function registerProjectCrudCommands(deps: CommandDeps): vscode.Disposabl
                 ? target
                 : target?.kind === 'project' ? target.filePath : undefined;
             if (!filePath) { return; }
-            const chosen = library ?? await pickDeclaredReference(bridge, filePath);
-            if (!chosen) { return; }
-            // The VBE takes a reference away without a word about the code
-            // that needs it. XLIDE knows which modules name it, so it says so
-            // while the project still compiles.
-            if (!await confirmReferenceRemoval(() => vbaIndex.getAllModules(filePath), filePath, chosen)) { return; }
             try {
+                const chosen = library ?? await pickDeclaredReference(bridge, filePath);
+                if (!chosen) { return; }
+                // The VBE takes a reference away without a word about the code
+                // that needs it. XLIDE knows which modules name it, so it says so
+                // while the project still compiles.
+                if (!await confirmReferenceRemoval(() => vbaIndex.getAllModules(filePath), filePath, chosen)) { return; }
                 const result = await runWriteWithHostCoordination(filePath, () =>
                     bridge.call<{ removed: boolean; name: string }>('removeReference', {
                         path: filePath,

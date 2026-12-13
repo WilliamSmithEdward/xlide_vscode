@@ -158,11 +158,17 @@ export function registerLinkedExportFolderLocator(
 	context: vscode.ExtensionContext,
 	log?: (line: string) => void,
 ): void {
+	let reloadRequested = false;
 	loader = async (): Promise<void> => {
 		if (loading) {
-			return loading;
+			reloadRequested = true;
+			await loading;
+			if (reloadRequested && !loading) {
+				return loader!();
+			}
+			return;
 		}
-		const load = (async () => {
+		const runOnce = async (): Promise<void> => {
 			const uris = (await findMacroContainerFiles()).filter((uri) => !isVb6ProjectPath(uri.fsPath));
 			const next: LinkedExportFolderEntry[] = [];
 			for (const uri of uris) {
@@ -182,6 +188,12 @@ export function registerLinkedExportFolderLocator(
 			}
 			linkedEntries = next;
 			changeEmitter.fire();
+		};
+		const load = (async () => {
+			do {
+				reloadRequested = false;
+				await runOnce();
+			} while (reloadRequested);
 		})().finally(() => {
 			if (loading === load) {
 				loading = undefined;

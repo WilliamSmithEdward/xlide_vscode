@@ -44,6 +44,10 @@ export class LinkedExportDriftTracker {
 		return `${projectIdentityKey(projectPath)}::${moduleIdentityKey(moduleName)}`;
 	}
 
+	hasBaseline(projectPath: string, moduleName: string): boolean {
+		return this._baselines.has(this._key(projectPath, moduleName));
+	}
+
 	recordBaseline(projectPath: string, moduleName: string, liveSource: string): void {
 		this._baselines.set(this._key(projectPath, moduleName), normalizeEol(liveSource));
 	}
@@ -111,12 +115,15 @@ export function registerLinkedExportSync(deps: CommandDeps): vscode.Disposable[]
 		statusBar.show();
 	};
 
+	const suppressedSavePaths = new Set<string>();
+	const saveQueues = new Map<string, Promise<void>>();
+
 	const seedBaseline = async (document: vscode.TextDocument): Promise<void> => {
 		if (document.uri.scheme !== 'file') {
 			return;
 		}
 		const owner = linkedExportModuleOwnerOf(document.uri.fsPath);
-		if (!owner) {
+		if (!owner || drift.hasBaseline(owner.projectPath, owner.moduleName)) {
 			return;
 		}
 		try {
@@ -125,7 +132,9 @@ export function registerLinkedExportSync(deps: CommandDeps): vscode.Disposable[]
 				module: owner.moduleName,
 				full: true,
 			});
-			drift.recordBaseline(owner.projectPath, owner.moduleName, read.source);
+			if (!drift.hasBaseline(owner.projectPath, owner.moduleName)) {
+				drift.recordBaseline(owner.projectPath, owner.moduleName, read.source);
+			}
 		} catch {
 			// New module not yet in project, or project not currently accessible.
 		}
@@ -166,45 +175,65 @@ export function registerLinkedExportSync(deps: CommandDeps): vscode.Disposable[]
 		if (document.uri.scheme !== 'file') {
 			return;
 		}
+		const saveKey = projectIdentityKey(document.uri.fsPath);
+		if (suppressedSavePaths.has(saveKey)) {
+			return;
+		}
 		const owner = linkedExportModuleOwnerOf(document.uri.fsPath);
 		if (!owner || !owner.autoImportOnSave) {
 			return;
 		}
-		if (await isPathXlideIgnored(document.uri.fsPath) || await isPathXlideIgnored(owner.projectPath)) {
-			log(`[linkedImport] Skipping auto-import for ignored path: ${document.uri.fsPath}`);
-			return;
-		}
-		const diskSource = document.getText();
-		try {
-			const live = await bridge.call<{ source: string }>('readModule', {
-				path: owner.projectPath,
-				module: owner.moduleName,
-				full: true,
-			});
-			if (drift.hasExternalDrift(owner.projectPath, owner.moduleName, live.source, diskSource)) {
-				const projectName = path.basename(owner.projectPath);
-				const choice = await vscode.window.showWarningMessage(
-					`XLIDE: "${owner.moduleName}" in ${projectName} was modified outside this file since your last sync. Auto-import paused for this save.`,
-					'Overwrite Office File',
-					'Open Import Preview',
-				);
-				if (choice === 'Overwrite Office File') {
-					await runSingleImport(owner, document.uri.fsPath, 'xlide.autoImportOnSave', false);
-				} else if (choice === 'Open Import Preview') {
-					await vscode.commands.executeCommand('xlide.importModulesFromFolder', { filePath: owner.projectPath });
-				}
+		const prev = saveQueues.get(saveKey) ?? Promise.resolve();
+		const run = prev.then(async () => {
+			if (suppressedSavePaths.has(saveKey)) {
 				return;
 			}
-		} catch {
-			// Module may be brand new in the export folder; proceed to create/import.
-		}
-
+			if (await isPathXlideIgnored(document.uri.fsPath) || await isPathXlideIgnored(owner.projectPath)) {
+				log(`[linkedImport] Skipping auto-import for ignored path: ${document.uri.fsPath}`);
+				return;
+			}
+			const diskSource = document.getText();
+			let liveSource: string | undefined;
+			try {
+				const live = await bridge.call<{ source: string }>('readModule', {
+					path: owner.projectPath,
+					module: owner.moduleName,
+					full: true,
+				});
+				liveSource = live.source;
+			} catch {
+				// Module may be brand new in the export folder; proceed to create/import.
+			}
+			try {
+				if (liveSource !== undefined && drift.hasExternalDrift(owner.projectPath, owner.moduleName, liveSource, diskSource)) {
+					const projectName = path.basename(owner.projectPath);
+					const choice = await vscode.window.showWarningMessage(
+						`XLIDE: "${owner.moduleName}" in ${projectName} was modified outside this file since your last sync. Auto-import paused for this save.`,
+						'Overwrite Office File',
+						'Open Import Preview',
+					);
+					if (choice === 'Overwrite Office File') {
+						await runSingleImport(owner, document.uri.fsPath, 'xlide.autoImportOnSave', false);
+					} else if (choice === 'Open Import Preview') {
+						await vscode.commands.executeCommand('xlide.importModulesFromFolder', { filePath: owner.projectPath });
+					}
+					return;
+				}
+				await runSingleImport(owner, document.uri.fsPath, 'xlide.autoImportOnSave', false);
+			} catch (err) {
+				const msg = errorMessage(err);
+				log(`[linkedImport] Auto-import failed for ${owner.moduleName}: ${msg}`);
+				vscode.window.showWarningMessage(`XLIDE: Auto-import failed for ${owner.moduleName}: ${msg}`);
+			}
+		});
+		const settled = run.catch(() => undefined);
+		saveQueues.set(saveKey, settled);
 		try {
-			await runSingleImport(owner, document.uri.fsPath, 'xlide.autoImportOnSave', false);
-		} catch (err) {
-			const msg = errorMessage(err);
-			log(`[linkedImport] Auto-import failed for ${owner.moduleName}: ${msg}`);
-			vscode.window.showWarningMessage(`XLIDE: Auto-import failed for ${owner.moduleName}: ${msg}`);
+			await run;
+		} finally {
+			if (saveQueues.get(saveKey) === settled) {
+				saveQueues.delete(saveKey);
+			}
 		}
 	};
 
@@ -259,7 +288,14 @@ export function registerLinkedExportSync(deps: CommandDeps): vscode.Disposable[]
 				return;
 			}
 			if (editor.document.isDirty) {
-				const saved = await editor.document.save();
+				const saveKey = projectIdentityKey(editor.document.uri.fsPath);
+				suppressedSavePaths.add(saveKey);
+				let saved = false;
+				try {
+					saved = await editor.document.save();
+				} finally {
+					suppressedSavePaths.delete(saveKey);
+				}
 				if (!saved) {
 					vscode.window.showWarningMessage('XLIDE: Save the current file before importing it.');
 					return;

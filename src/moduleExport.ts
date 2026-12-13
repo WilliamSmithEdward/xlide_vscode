@@ -207,14 +207,17 @@ async function computeStaleExportFiles(
 
 async function pruneEmptyParentDirs(rootFolder: string, removedFilePath: string): Promise<void> {
     const resolvedRoot = path.resolve(rootFolder);
+    const sameDir = (a: string, b: string): boolean => (
+        process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b
+    );
     let current = path.resolve(path.dirname(removedFilePath));
-    while (current !== resolvedRoot && isPathInside(resolvedRoot, current)) {
+    while (!sameDir(current, resolvedRoot) && isPathInside(resolvedRoot, current)) {
         const removed = await workspaceFiles.removeEmptyDirectory(current);
         if (!removed) {
             break;
         }
         const parent = path.dirname(current);
-        if (parent === current) {
+        if (sameDir(parent, current)) {
             break;
         }
         current = parent;
@@ -396,7 +399,9 @@ async function exportProjectModule(
         folderLayout,
         relativeName: exported.relativeName,
         written: exported.written,
-        writtenFiles: exported.written ? [exported.relativeName] : [],
+        writtenFiles: exported.written
+            ? [exported.relativeName, ...(exported.sidecarRelativeName ? [exported.sidecarRelativeName] : [])]
+            : [],
         configPath: updatedSettings.settingsPath,
     };
     });

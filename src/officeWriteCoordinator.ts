@@ -581,6 +581,9 @@ export async function refreshReadOnlyViewAfterSave(
     try {
         do {
             readOnlyRefreshPending.delete(key);
+            if (isFileReopenSuppressed(filePath)) {
+                break;
+            }
             log(`[hostCoord] refresh read-only view: ${filePath}`);
             try {
                 const result = await runCoordinationScript(script, log);
@@ -617,7 +620,8 @@ export async function runWriteWithHostCoordination<T>(
     write: () => Promise<T>,
     log: (message: string) => void = sharedLog,
 ): Promise<T> {
-    if (!officeHostForPath(filePath)) {
+    const host = officeHostForPath(filePath);
+    if (!host) {
         // A VB6 project's modules are plain files no application holds open.
         return write();
     }
@@ -625,6 +629,7 @@ export async function runWriteWithHostCoordination<T>(
     try {
         const result = await attempt();
         if (osPlatform() === 'win32'
+            && !OFFICE_HOST_APPS[host].readOnlyOpenLocks
             && !isFileReopenSuppressed(filePath)
             && resolveHostCoordinationSettings().reopenReadOnlyAfterSave) {
             // Fire-and-forget: refresh the stale read-only view without

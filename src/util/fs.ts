@@ -1,5 +1,6 @@
 import * as path from 'path';
 import { fileExists as platformFileExists } from './fsNode';
+import { osPlatform } from './osPlatform';
 
 /**
  * Whether a path exists.
@@ -14,7 +15,12 @@ export async function fileExists(filePath: string): Promise<boolean> {
 }
 
 export function isPathInside(baseDir: string, targetPath: string): boolean {
-    const base = path.resolve(baseDir);
-    const target = path.resolve(targetPath);
-    return target === base || target.startsWith(base + path.sep);
+    const normalize = (p: string): string => {
+        const resolved = path.resolve(p);
+        return osPlatform() === 'win32' ? resolved.toLowerCase() : resolved;
+    };
+    const base = normalize(baseDir);
+    const target = normalize(targetPath);
+    const prefix = base.endsWith(path.sep) ? base : base + path.sep;
+    return target === base || target.startsWith(prefix);
 }

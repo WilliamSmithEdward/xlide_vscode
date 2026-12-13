@@ -161,7 +161,10 @@ export function registerFormPreview(
 			let disposed = false;
 
 			const enqueue = (work: () => Promise<void>): void => {
-				queue = queue.then(work).catch((err) => {
+				queue = queue.then(async () => {
+					if (disposed) { return; }
+					await work();
+				}).catch((err) => {
 					if (!disposed) {
 						void vscode.window.showErrorMessage(`XLIDE: ${errorMessage(err)}`);
 					}
@@ -170,15 +173,24 @@ export function registerFormPreview(
 
 			/** A fresh copy of the project, which a protected project's unlock covers. */
 			const copyScratch = async (): Promise<void> => {
-				fs.copyFileSync(projectPath, scratchPath);
+				if (disposed) { return; }
+				await fs.promises.copyFile(projectPath, scratchPath);
 				appliedText = null;
+				if (disposed) { return; }
 				await bridge.call('shareProjectAccess', { path: projectPath, copy: scratchPath });
 			};
 
 			/** Copies the real project under the scratch when it moved. */
 			const ensureScratch = async (): Promise<void> => {
-				const mtime = Math.floor(fs.statSync(projectPath).mtimeMs);
-				if (mtime !== baselineMtime || !fs.existsSync(scratchPath)) {
+				if (disposed) { return; }
+				const mtime = Math.floor((await fs.promises.stat(projectPath)).mtimeMs);
+				let scratchExists = true;
+				try {
+					await fs.promises.access(scratchPath);
+				} catch {
+					scratchExists = false;
+				}
+				if (mtime !== baselineMtime || !scratchExists) {
 					await copyScratch();
 					baselineMtime = mtime;
 				}
@@ -213,10 +225,12 @@ export function registerFormPreview(
 						markup,
 						identityPath: projectPath,
 					});
+					if (disposed) { return; }
 					panel.webview.html = html;
 					lastRenderedText = markup;
 				} catch (err) {
 					lastRenderedText = null;
+					if (disposed) { return; }
 					panel.webview.html = `<!DOCTYPE html><html><body style="font-family:sans-serif;padding:16px">`
 						+ `<p>XLIDE could not render this form.</p><pre>${errorMessage(err)
 							.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</pre></body></html>`;
@@ -229,9 +243,12 @@ export function registerFormPreview(
 				try {
 					await syncScratchToText(document.getText());
 				} catch (err) {
-					void panel.webview.postMessage({ type: 'markupError', message: errorMessage(err) });
+					if (!disposed) {
+						void panel.webview.postMessage({ type: 'markupError', message: errorMessage(err) });
+					}
 					return;
 				}
+				if (disposed) { return; }
 				void panel.webview.postMessage({ type: 'markupOk' });
 				// A pending typing debounce can fire right after a gesture
 				// already rendered this very text; repeating the render only
@@ -413,6 +430,7 @@ export function registerFormPreview(
 				messageListener.dispose();
 				setActiveFormDesigner(panelOwner, undefined);
 				try { fs.unlinkSync(scratchPath); } catch { /* already gone */ }
+				void queue.finally(() => fs.promises.unlink(scratchPath).catch(() => undefined));
 			});
 
 			// First light: the document may already be dirty (a restored
