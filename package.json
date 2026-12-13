@@ -856,7 +856,7 @@
     "viewsWelcome": [
       {
         "view": "xlide.explorer",
-        "contents": "No macro-enabled Office files (.xlsm, .xlsb, .xlam, .xltm, .xls, .docm, .dotm, .doc, .pptm, .potm, .ppsm, .ppt, .accdb, .mdb, and their template/add-in variants) were found in the current workspace.\n[Refresh](command:xlide.refreshExplorer)"
+        "contents": "No macro-enabled Office files (.xlsm, .xlsb, .xlam, .xltm, .xls, .docm, .dotm, .doc, .pptm, .potm, .ppsm, .ppt, .accdb, .mdb, and their template/add-in variants) or Excel workbooks with Power Query (.xlsx) were found in the current workspace.\n[Refresh](command:xlide.refreshExplorer)"
       }
     ],
     "menus": {
@@ -1095,12 +1095,12 @@
         },
         {
           "command": "xlide.openInOfficeApp",
-          "when": "view == xlide.explorer && viewItem =~ /^(xlsm|macroDocument|accessDatabase)$/ && !xlide.isWeb",
+          "when": "view == xlide.explorer && viewItem =~ /^(xlsm|xlsx|macroDocument|accessDatabase)$/ && !xlide.isWeb",
           "group": "3_project@1"
         },
         {
           "command": "xlide.openInOfficeAppReadOnly",
-          "when": "view == xlide.explorer && viewItem =~ /^(xlsm|macroDocument)$/ && !xlide.isWeb",
+          "when": "view == xlide.explorer && viewItem =~ /^(xlsm|xlsx|macroDocument)$/ && !xlide.isWeb",
           "group": "3_project@2"
         },
         {
@@ -1135,12 +1135,22 @@
         },
         {
           "command": "xlide.pq.openEditor",
-          "when": "view == xlide.explorer && viewItem == xlsm",
+          "when": "view == xlide.explorer && viewItem =~ /^(pqFolder|pqGroup)$/",
+          "group": "1_pq@1"
+        },
+        {
+          "command": "xlide.pq.newQuery",
+          "when": "view == xlide.explorer && viewItem =~ /^(pqFolder|pqGroup)$/",
+          "group": "1_pq@2"
+        },
+        {
+          "command": "xlide.pq.openEditor",
+          "when": "view == xlide.explorer && viewItem =~ /^(xlsm|xlsx)$/",
           "group": "3_pq@1"
         },
         {
           "command": "xlide.pq.newQuery",
-          "when": "view == xlide.explorer && viewItem == xlsm",
+          "when": "view == xlide.explorer && viewItem =~ /^(xlsm|xlsx)$/",
           "group": "3_pq@2"
         },
         {
@@ -1434,6 +1444,11 @@
           "command": "xlide.pq.openEditor",
           "when": "resourceScheme == xlide-pq",
           "group": "navigation@1"
+        },
+        {
+          "command": "xlide.pq.previewQuery",
+          "when": "resourceScheme == xlide-pq",
+          "group": "navigation@2"
         }
       ]
     },

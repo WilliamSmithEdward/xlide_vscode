@@ -39,8 +39,9 @@ import {
 	resolveMCallAtOffset,
 	tryExtractLiteralTablePreview,
 } from '../../src/powerQuery/mLanguage';
-import { decodePowerQueryUri, encodePowerQueryUri } from '../../src/powerQuery/pqFileSystem';
+import { decodePowerQueryUri, encodePowerQueryUri, XlidePowerQueryFileSystemProvider } from '../../src/powerQuery/pqFileSystem';
 import { buildExcelPowerQueryPreviewScript } from '../../src/powerQuery/pqLivePreview';
+import { containerContextValue } from '../../src/macroContainerUi';
 import { READ_ONLY_AGENT_TOOLS } from '../../src/agentMcpServer';
 
 describe('Power Query M language intelligence & Excel surface', () => {
@@ -155,5 +156,75 @@ describe('Power Query M language intelligence & Excel surface', () => {
 		expect(READ_ONLY_AGENT_TOOLS.has('xlide_readQuery')).toBe(true);
 		expect(READ_ONLY_AGENT_TOOLS.has('xlide_previewQuery')).toBe(true);
 		expect(READ_ONLY_AGENT_TOOLS.has('xlide_writeQuery')).toBe(false);
+	});
+
+	it('handles [in]/[let] fields, nested let inside calls and in-clauses, record keys, comments, and complex #table cells', () => {
+		// [in] and [let] inside brackets + nested let inside Table.AddColumn must produce 0 diagnostics
+		const complex = [
+			'// Leading comment',
+			'let',
+			'    // Step comment',
+			'    Source = #table({"in", "let"}, {{1, 2}}),',
+			'    Added = Table.AddColumn(Source, "T", each let a = [in], b = [let] in a + b)',
+			'in',
+			'    let x = Added in x',
+		].join('\n');
+		expect(analyzeMFormula(complex)).toEqual([]);
+
+		// SignatureHelp activeParameter inside nested `let a = 1, b = 2 in ...` stays at parameter 2
+		const nestedCall = 'Table.AddColumn(Source, "T", each let a = 1, b = 2 in a + ';
+		const callCtx = resolveMCallAtOffset(nestedCall, nestedCall.length);
+		expect(callCtx?.calleeName).toBe('Table.AddColumn');
+		expect(callCtx?.activeParameter).toBe(2);
+
+		// findMIdentifierOccurrences skips record literal keys and lambda-shadowed parameters
+		const occs = findMIdentifierOccurrences(
+			'let Source = 1, R = [A = 1, Source = 2, V = Source], F = (Source) => Source + 1 in R',
+			'Source',
+		);
+		expect(occs).toHaveLength(2); // step declaration + `V = Source`
+
+		// Literal #table preview preserves commas, braces, and escaped quotes inside string cells
+		const litPreview = tryExtractLiteralTablePreview(
+			'#table({"Name", "Meta", "Note"}, {{"Smith, John", "{a, b}", "He said ""hi"""}, {"Jane", "ok", 42}})',
+		);
+		expect(litPreview).toEqual({
+			columns: ['Name', 'Meta', 'Note'],
+			rows: [
+				['Smith, John', '{a, b}', 'He said "hi"'],
+				['Jane', 'ok', '42'],
+			],
+		});
+
+		// formatMFormula preserves comments and nested let in the `in` clause
+		const formatted = formatMFormula(complex);
+		expect(formatted).toContain('// Leading comment');
+		expect(formatted).toContain('// Step comment');
+		expect(formatted).toContain('in\r\n    let x = Added in x');
+	});
+
+	it('escapes special characters in Excel COM preview scripts, distinguishes xlsx contextValue, and caches PQ FS reads', async () => {
+		const script = buildExcelPowerQueryPreviewScript('C:\\Work\\Book.xlsx', 'Q1] "Sales"', 25);
+		expect(script).toContain('$oledbLoc = $found.Name -replace \'"\', \'""\'');
+		expect(script).toContain('$sqlIdent = $found.Name -replace \']\', \']]\'');
+		expect(containerContextValue('C:\\Work\\Book.xlsx')).toBe('xlsx');
+		expect(containerContextValue('C:\\Work\\Book.xlsm')).toBe('xlsm');
+
+		let readCalls = 0;
+		const fakeBridge = {
+			call: async () => {
+				readCalls++;
+				return { formula: 'let Source = 1 in Source' };
+			},
+		};
+		const provider = new XlidePowerQueryFileSystemProvider(fakeBridge as never);
+		const uri = encodePowerQueryUri('C:\\Work\\Book.xlsx', 'SalesData');
+		const st1 = await provider.stat(uri);
+		const st2 = await provider.stat(uri);
+		const bytes = await provider.readFile(uri);
+		expect(st1.mtime).toBe(st2.mtime);
+		expect(Buffer.from(bytes).toString('utf8')).toBe('let Source = 1 in Source');
+		expect(readCalls).toBe(1);
+		provider.dispose();
 	});
 });

@@ -11,6 +11,11 @@ import {
 	writePowerQueryToBuffer,
 } from '../../src/vba/powerQuery/workbookPowerQuery';
 import {
+	createEmptyDataMashup,
+	parseDataMashup,
+	serializeDataMashup,
+} from '../../src/vba/powerQuery/dataMashup';
+import {
 	buildLetFormula,
 	extractAppliedSteps,
 	extractQueryDependencies,
@@ -124,5 +129,96 @@ describe('Power Query binary DataMashup engine', () => {
 		expect(parsed.queries[0].name).toBe('Q1');
 		expect(parsed.queries[0].description).toBe('Test "desc"');
 		expect(extractQueryDependencies('let A = Q1, B = Q2 in B', 'Q3', ['Q1', 'Q2', 'Q3'])).toEqual(['Q1', 'Q2']);
+	});
+
+	it('preserves section metadata, extra member metadata fields, and handles [in]/[let], record keys, and lambda shadowing', () => {
+		const rawSection = [
+			'[ Description = "Workbook section" ]',
+			'section Section1;',
+			'',
+			'[ Description = "Old", CustomFlag = true ]',
+			'shared Q1 = let',
+			'    Source = #table({"in", "let"}, {{1, 2}}),',
+			'    Filtered = Table.SelectRows(Source, each [in] > 0 and [let] > 0)',
+			'in',
+			'    Filtered;',
+		].join('\r\n');
+		const parsed = parseSection1(rawSection);
+		expect(parsed.sectionMetadataRaw).toBe('[ Description = "Workbook section" ]');
+		expect(parsed.queries[0].description).toBe('Old');
+		expect(parsed.queries[0].metadataRaw).toContain('CustomFlag = true');
+
+		// Update description and re-serialize: both section metadata and CustomFlag survive
+		parsed.queries[0].description = 'Updated';
+		const roundTripped = serializeSection1(parsed.queries, parsed.sectionName, parsed.sectionMetadataRaw);
+		expect(roundTripped).toContain('[ Description = "Workbook section" ]');
+		expect(roundTripped).toContain('Description = "Updated"');
+		expect(roundTripped).toContain('CustomFlag = true');
+
+		// [in] and [let] inside brackets do not break extractAppliedSteps
+		const steps = extractAppliedSteps(parsed.queries[0].formula);
+		expect(steps.map((s) => s.name)).toEqual(['Source', 'Filtered']);
+
+		// Record literal keys and lambda-shadowed params are not rewritten or treated as dependencies
+		const expr = '[A = 1, Source = 2, Val = Source] & ((Source) => Source + 1)(Source)';
+		const renamed = renameIdentifierInMExpression(expr, 'Source', 'Raw');
+		expect(renamed).toBe('[A = 1, Source = 2, Val = Raw] & ((Source) => Source + 1)(Raw)');
+
+		const deps = extractQueryDependencies(
+			'let R = [A = 1, Other = 2], F = (Other) => Other + 1 in R',
+			'Curr',
+			['Curr', 'Other'],
+		);
+		expect(deps).toEqual([]);
+	});
+
+	it('preserves extra DataMashup StableEntries, reversed Entry attributes, and step-level metadata items', () => {
+		const mashup = createEmptyDataMashup();
+		const customXml = [
+			'<?xml version="1.0" encoding="utf-8"?>',
+			'<LocalPackageMetadataFile xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">',
+			'<Items>',
+			'<Item><ItemLocation><ItemType>AllFormulas</ItemType><ItemPath /></ItemLocation><StableEntries><Entry Value="sCustom" Type="HostHint" /></StableEntries></Item>',
+			'<Item><ItemLocation><ItemType>Formula</ItemType><ItemPath>Section1/Q1</ItemPath></ItemLocation><StableEntries><Entry Value="l1" Type="FillEnabled" /><Entry Value="sMyTag" Type="CustomEntry" /></StableEntries></Item>',
+			'<Item><ItemLocation><ItemType>Formula</ItemType><ItemPath>Section1/Q1/Source</ItemPath></ItemLocation><StableEntries><Entry Type="StepHint" Value="sKeepMe" /></StableEntries></Item>',
+			'</Items>',
+			'</LocalPackageMetadataFile>',
+		].join('');
+		mashup.queries = [{
+			name: 'Q1',
+			rawName: 'Q1',
+			shared: true,
+			formula: 'let\r\n    Source = 1\r\nin\r\n    Source',
+			isParameter: false,
+			isFunction: false,
+		}];
+		mashup.packageZip.write('Formulas/Section1.m', Buffer.from(serializeSection1(mashup.queries), 'utf8'));
+		const metaXmlBytes = Buffer.from(customXml, 'utf8');
+		const metaHeader = Buffer.alloc(8);
+		metaHeader.writeUInt32LE(0, 0);
+		metaHeader.writeUInt32LE(metaXmlBytes.length, 4);
+		const pkgBytes = mashup.packageZip.toBytes();
+		const u32 = (n: number): Buffer => { const b = Buffer.alloc(4); b.writeUInt32LE(n >>> 0, 0); return b; };
+		const rawBin = Buffer.concat([
+			u32(0),
+			u32(pkgBytes.length),
+			pkgBytes,
+			u32(0),
+			u32(metaHeader.length + metaXmlBytes.length),
+			metaHeader,
+			metaXmlBytes,
+		]);
+
+		const parsed = parseDataMashup(rawBin);
+		expect(parsed.queryMetadata.get('Q1')?.fillEnabled).toBe(true);
+		expect(parsed.allFormulasExtraEntries?.get('HostHint')).toBe('sCustom');
+		expect(parsed.queryMetadata.get('Q1')?.extraEntries?.get('CustomEntry')).toBe('sMyTag');
+		expect(parsed.preservedMetadataItems?.length).toBe(1);
+
+		const reserialized = serializeDataMashup(parsed);
+		const reparsed = parseDataMashup(reserialized);
+		expect(reparsed.allFormulasExtraEntries?.get('HostHint')).toBe('sCustom');
+		expect(reparsed.queryMetadata.get('Q1')?.extraEntries?.get('CustomEntry')).toBe('sMyTag');
+		expect(reparsed.preservedMetadataItems?.some((item) => item.xml.includes('StepHint'))).toBe(true);
 	});
 });

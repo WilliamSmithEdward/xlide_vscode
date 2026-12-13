@@ -55,6 +55,7 @@ export interface ParsedSectionQuery {
 
 export interface ParsedSectionDocument {
 	sectionName: string;
+	sectionMetadataRaw?: string;
 	queries: ParsedSectionQuery[];
 }
 
@@ -252,10 +253,15 @@ export function parseSection1(source: string): ParsedSectionDocument {
 	const tokens = scanMTokens(cleaned).filter((t) => t.kind !== 'comment');
 	let idx = 0;
 	let sectionName = 'Section1';
+	let sectionMetadataRaw: string | undefined;
 
 	// Optional leading section metadata `[ ... ]`
 	if (tokens[idx]?.text === '[') {
-		idx = skipBalanced(tokens, idx, '[', ']');
+		const metaStart = tokens[idx].start;
+		const afterMeta = skipBalanced(tokens, idx, '[', ']');
+		const metaEnd = tokens[afterMeta - 1]?.end ?? metaStart;
+		sectionMetadataRaw = cleaned.slice(metaStart, metaEnd);
+		idx = afterMeta;
 	}
 	if (tokens[idx]?.kind === 'ident' && tokens[idx].text === 'section') {
 		idx++;
@@ -329,7 +335,11 @@ export function parseSection1(source: string): ParsedSectionDocument {
 		});
 	}
 
-	return { sectionName, queries };
+	return {
+		sectionName,
+		...(sectionMetadataRaw !== undefined ? { sectionMetadataRaw } : {}),
+		queries,
+	};
 }
 
 function skipBalanced(tokens: readonly ScanToken[], startIdx: number, open: string, close: string): number {
@@ -346,17 +356,52 @@ function skipBalanced(tokens: readonly ScanToken[], startIdx: number, open: stri
 	return i;
 }
 
+function mergeDescriptionIntoMetadata(metadataRaw: string | undefined, description: string | undefined): string | undefined {
+	const hasDesc = description !== undefined && description.length > 0;
+	if (!metadataRaw) {
+		return hasDesc ? `[ Description = ${formatMString(description)} ]` : undefined;
+	}
+	const descPattern = /(\bDescription\s*=\s*"(?:""|[^"])*")/i;
+	if (hasDesc) {
+		if (descPattern.test(metadataRaw)) {
+			return metadataRaw.replace(descPattern, `Description = ${formatMString(description)}`);
+		}
+		const trimmed = metadataRaw.trim();
+		if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+			const inner = trimmed.slice(1, -1).trim();
+			return inner ? `[ Description = ${formatMString(description)}, ${inner} ]` : `[ Description = ${formatMString(description)} ]`;
+		}
+		return `[ Description = ${formatMString(description)} ]`;
+	}
+	// Clearing description while keeping any other metadata fields intact.
+	const trimmed = metadataRaw.trim();
+	if (!trimmed.startsWith('[') || !trimmed.endsWith(']')) {
+		return undefined;
+	}
+	const inner = trimmed.slice(1, -1)
+		.replace(/\bDescription\s*=\s*"(?:""|[^"])*"\s*,?/i, '')
+		.replace(/,\s*$/, '')
+		.trim();
+	return inner ? `[ ${inner} ]` : undefined;
+}
+
 /**
  * Serializes a list of queries back to a valid `Formulas/Section1.m` document.
  */
-export function serializeSection1(queries: readonly ParsedSectionQuery[], sectionName = 'Section1'): string {
-	const blocks: string[] = [`section ${formatMIdentifier(sectionName)};`];
+export function serializeSection1(
+	queries: readonly ParsedSectionQuery[],
+	sectionName = 'Section1',
+	sectionMetadataRaw?: string,
+): string {
+	const header = sectionMetadataRaw
+		? `${sectionMetadataRaw}\r\nsection ${formatMIdentifier(sectionName)};`
+		: `section ${formatMIdentifier(sectionName)};`;
+	const blocks: string[] = [header];
 	for (const q of queries) {
 		const parts: string[] = [];
-		if (q.description !== undefined && q.description.length > 0) {
-			parts.push(`[ Description = ${formatMString(q.description)} ]`);
-		} else if (q.metadataRaw && !/\bDescription\s*=/i.test(q.metadataRaw)) {
-			parts.push(q.metadataRaw);
+		const metaLine = mergeDescriptionIntoMetadata(q.metadataRaw, q.description);
+		if (metaLine) {
+			parts.push(metaLine);
 		}
 		const prefix = q.shared ? 'shared ' : '';
 		const ident = formatMIdentifier(q.name);
@@ -457,11 +502,11 @@ export function extractAppliedSteps(formula: string): PowerQueryStep[] {
 			else if (t.text === ']') { if (bracketDepth > 0) { bracketDepth--; } }
 			else if (t.text === '{') { braceDepth++; }
 			else if (t.text === '}') { if (braceDepth > 0) { braceDepth--; } }
-			else if (t.kind === 'ident' && t.text === 'let') { letDepth++; }
-			else if (t.kind === 'ident' && t.text === 'in') {
+			else if (t.kind === 'ident' && t.text === 'let' && bracketDepth === 0 && tokens[i - 1]?.text !== '.') { letDepth++; }
+			else if (t.kind === 'ident' && t.text === 'in' && bracketDepth === 0 && tokens[i - 1]?.text !== '.') {
 				if (letDepth > 0) {
 					letDepth--;
-				} else if (parenDepth === 0 && bracketDepth === 0 && braceDepth === 0) {
+				} else if (parenDepth === 0 && braceDepth === 0) {
 					exprEnd = t.start;
 					inIndex = i;
 					break;
@@ -520,11 +565,145 @@ export function buildLetFormula(
 }
 
 /**
+ * Collects token indices of identifiers that are NOT value references:
+ * - member accesses after `.`
+ * - field accesses `[Field]` or record literal keys `[A = 1, B = 2]`
+ * - lambda parameter declarations `(x, optional y as number) => ...`
+ */
+function nonReferenceTokenIndices(tokens: readonly ScanToken[]): Set<number> {
+	const skip = new Set<number>();
+	const nonComment: Array<{ tok: ScanToken; origIdx: number }> = [];
+	for (let i = 0; i < tokens.length; i++) {
+		if (tokens[i].kind !== 'comment') {
+			nonComment.push({ tok: tokens[i], origIdx: i });
+		}
+	}
+
+	let parenDepth = 0;
+	let bracketDepth = 0;
+	let braceDepth = 0;
+	const lambdaScopes: Array<{ names: Set<string>; parenDepth: number; bracketDepth: number; braceDepth: number }> = [];
+
+	for (let i = 0; i < nonComment.length; i++) {
+		const { tok, origIdx } = nonComment[i];
+		const prev = nonComment[i - 1]?.tok;
+		const next = nonComment[i + 1]?.tok;
+
+		if (tok.text === '(') {
+			let depth = 0;
+			let closeIdx = -1;
+			for (let j = i; j < nonComment.length; j++) {
+				if (nonComment[j].tok.text === '(') { depth++; }
+				else if (nonComment[j].tok.text === ')') {
+					depth--;
+					if (depth === 0) { closeIdx = j; break; }
+				}
+			}
+			if (closeIdx > i) {
+				let isLambda = false;
+				for (let j = closeIdx + 1; j < Math.min(nonComment.length, closeIdx + 8); j++) {
+					const t = nonComment[j].tok.text;
+					if (t === '=>') { isLambda = true; break; }
+					if (t === '=' || t === ';' || t === ',' || t === ')') { break; }
+				}
+				if (isLambda) {
+					const paramNames = new Set<string>();
+					let pDepth = 0;
+					let expectParamName = true;
+					for (let j = i + 1; j < closeIdx; j++) {
+						const pt = nonComment[j].tok;
+						if (pt.text === '(' || pt.text === '[' || pt.text === '{') { pDepth++; expectParamName = false; }
+						else if (pt.text === ')' || pt.text === ']' || pt.text === '}') { pDepth--; }
+						else if (pDepth === 0 && pt.text === ',') { expectParamName = true; }
+						else if (pDepth === 0 && expectParamName) {
+							if (pt.kind === 'ident' && pt.text === 'optional') { continue; }
+							if (pt.kind === 'ident' || pt.kind === 'quotedIdent') {
+								skip.add(nonComment[j].origIdx);
+								paramNames.add(unquoteMIdentifier(pt.text));
+								expectParamName = false;
+							}
+						}
+					}
+					if (paramNames.size > 0) {
+						lambdaScopes.push({ names: paramNames, parenDepth, bracketDepth, braceDepth });
+					}
+				}
+			}
+			parenDepth++;
+			continue;
+		}
+		if (tok.text === ')') {
+			parenDepth = Math.max(0, parenDepth - 1);
+			while (lambdaScopes.length > 0 && parenDepth < lambdaScopes[lambdaScopes.length - 1].parenDepth) {
+				lambdaScopes.pop();
+			}
+			continue;
+		}
+		if (tok.text === '[') {
+			bracketDepth++;
+			continue;
+		}
+		if (tok.text === ']') {
+			bracketDepth = Math.max(0, bracketDepth - 1);
+			while (lambdaScopes.length > 0 && bracketDepth < lambdaScopes[lambdaScopes.length - 1].bracketDepth) {
+				lambdaScopes.pop();
+			}
+			continue;
+		}
+		if (tok.text === '{') {
+			braceDepth++;
+			continue;
+		}
+		if (tok.text === '}') {
+			braceDepth = Math.max(0, braceDepth - 1);
+			while (lambdaScopes.length > 0 && braceDepth < lambdaScopes[lambdaScopes.length - 1].braceDepth) {
+				lambdaScopes.pop();
+			}
+			continue;
+		}
+		if (tok.text === ',' || tok.text === ';') {
+			while (lambdaScopes.length > 0) {
+				const top = lambdaScopes[lambdaScopes.length - 1];
+				if (parenDepth === top.parenDepth && bracketDepth === top.bracketDepth && braceDepth === top.braceDepth) {
+					lambdaScopes.pop();
+				} else {
+					break;
+				}
+			}
+			continue;
+		}
+
+		if (tok.kind === 'ident' || tok.kind === 'quotedIdent') {
+			// Member access `.Member` or bracketed field `[Field]`
+			if (prev?.text === '.' || prev?.text === '[') {
+				skip.add(origIdx);
+				continue;
+			}
+			// Record literal field key `[A = 1, B = 2]` (inside `[...]` and followed by `=`)
+			if (bracketDepth > 0 && next?.text === '=') {
+				skip.add(origIdx);
+				continue;
+			}
+			const name = unquoteMIdentifier(tok.text);
+			for (let s = lambdaScopes.length - 1; s >= 0; s--) {
+				if (lambdaScopes[s].names.has(name)) {
+					skip.add(origIdx);
+					break;
+				}
+			}
+		}
+	}
+	return skip;
+}
+
+/**
  * Replaces references to `oldName` with `newName` in an M expression, skipping
- * strings, comments, member accesses after `.`, and record field brackets `[...]`.
+ * strings, comments, member accesses after `.`, bracketed field accesses `[...]`,
+ * record literal keys `[A = 1, B = 2]`, and shadowed lambda parameters.
  */
 export function renameIdentifierInMExpression(expression: string, oldName: string, newName: string): string {
 	const tokens = scanMTokens(expression);
+	const skip = nonReferenceTokenIndices(tokens);
 	const replacement = formatMIdentifier(newName);
 	const edits: Array<{ start: number; end: number; text: string }> = [];
 
@@ -533,16 +712,7 @@ export function renameIdentifierInMExpression(expression: string, oldName: strin
 		if (tok.kind !== 'ident' && tok.kind !== 'quotedIdent') {
 			continue;
 		}
-		if (unquoteMIdentifier(tok.text) !== oldName) {
-			continue;
-		}
-		// Find previous non-comment token
-		let prev: ScanToken | undefined;
-		for (let j = i - 1; j >= 0; j--) {
-			if (tokens[j].kind !== 'comment') { prev = tokens[j]; break; }
-		}
-		// Do not rename `.Member` or `[Field]`
-		if (prev?.text === '.' || prev?.text === '[') {
+		if (skip.has(i) || unquoteMIdentifier(tok.text) !== oldName) {
 			continue;
 		}
 		edits.push({ start: tok.start, end: tok.end, text: replacement });
@@ -561,7 +731,8 @@ export function renameIdentifierInMExpression(expression: string, oldName: strin
 
 /**
  * Finds which sibling queries in `allQueryNames` are referenced by `formula`,
- * ignoring local `let` step names that shadow a query name.
+ * ignoring local `let` step names, record keys, member accesses, and lambda
+ * parameters that shadow a query name.
  */
 export function extractQueryDependencies(
 	formula: string,
@@ -569,6 +740,8 @@ export function extractQueryDependencies(
 	allQueryNames: readonly string[],
 ): string[] {
 	const localSteps = new Set(extractAppliedSteps(formula).map((s) => s.name));
+	const tokens = scanMTokens(formula);
+	const skip = nonReferenceTokenIndices(tokens);
 	const candidates = new Map<string, string>();
 	for (const q of allQueryNames) {
 		if (q !== selfName && !localSteps.has(q)) {
@@ -578,25 +751,19 @@ export function extractQueryDependencies(
 	if (candidates.size === 0) {
 		return [];
 	}
-	const tokens = scanMTokens(formula);
 	const found = new Set<string>();
 	for (let i = 0; i < tokens.length; i++) {
 		const tok = tokens[i];
 		if (tok.kind !== 'ident' && tok.kind !== 'quotedIdent') {
 			continue;
 		}
+		if (skip.has(i)) {
+			continue;
+		}
 		const name = unquoteMIdentifier(tok.text);
-		if (!candidates.has(name)) {
-			continue;
+		if (candidates.has(name)) {
+			found.add(name);
 		}
-		let prev: ScanToken | undefined;
-		for (let j = i - 1; j >= 0; j--) {
-			if (tokens[j].kind !== 'comment') { prev = tokens[j]; break; }
-		}
-		if (prev?.text === '.' || prev?.text === '[') {
-			continue;
-		}
-		found.add(name);
 	}
 	return [...found];
 }

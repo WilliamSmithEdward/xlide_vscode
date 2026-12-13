@@ -233,6 +233,10 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
         this._projectRenderLoads.clear();
         this._subsListLoads.clear();
         this._protectionLoads.clear();
+        this._pqListingCache.clear();
+        this._pqListingLoads.clear();
+        this._pqFolderNodes.clear();
+        this._pqGroupNodes.clear();
         this._shapes.dispose();
         this._unlockSubscription?.dispose();
         this._clearProtectionTimers();
@@ -400,16 +404,22 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
         return false;
     }
 
-    private readonly _pqListingCache = new Map<string, PowerQueryProjectListing>();
+    private readonly _pqListingCache = new Map<string, PowerQueryProjectListing | null>();
+    private readonly _pqListingLoads = new Map<string, Promise<PowerQueryProjectListing | undefined>>();
     private readonly _pqFolderNodes = new Map<string, XlideNode>();
     private readonly _pqGroupNodes = new Map<string, XlideNode>();
 
     private _invalidatePqCache(filePath?: string): void {
         if (filePath) {
-            this._pqListingCache.delete(projectNodeKey(filePath));
+            const key = projectNodeKey(filePath);
+            this._pqListingCache.delete(key);
+            this._pqListingLoads.delete(key);
             return;
         }
         this._pqListingCache.clear();
+        this._pqListingLoads.clear();
+        this._pqFolderNodes.clear();
+        this._pqGroupNodes.clear();
     }
 
     private async _getPowerQueryListing(filePath: string): Promise<PowerQueryProjectListing | undefined> {
@@ -418,22 +428,38 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
         }
         const key = projectNodeKey(filePath);
         const cached = this._pqListingCache.get(key);
-        if (cached) {
-            return cached;
+        if (cached !== undefined) {
+            return cached ?? undefined;
+        }
+        const inFlight = this._pqListingLoads.get(key);
+        if (inFlight) {
+            return inFlight;
         }
         if (!hasPowerQuery(filePath)) {
+            this._pqListingCache.set(key, null);
             return undefined;
         }
-        try {
-            const listing = await this._bridge.call<PowerQueryProjectListing>('listPowerQueries', { path: filePath });
-            if (listing && Array.isArray(listing.queries)) {
-                this._pqListingCache.set(key, listing);
-                return listing;
-            }
-        } catch {
-            // Non-OOXML or locked workbooks simply omit Power Queries rather than breaking the VBA tree.
-        }
-        return undefined;
+        const generation = this._generation;
+        const load = this._bridge.call<PowerQueryProjectListing>('listPowerQueries', { path: filePath })
+            .then((listing) => {
+                if (this._disposed || this._generation !== generation) {
+                    return undefined;
+                }
+                if (listing && Array.isArray(listing.queries) && (listing.hasDataMashup || listing.queries.length > 0)) {
+                    this._pqListingCache.set(key, listing);
+                    return listing;
+                }
+                this._pqListingCache.set(key, null);
+                return undefined;
+            })
+            .catch(() => undefined)
+            .finally(() => {
+                if (this._pqListingLoads.get(key) === load) {
+                    this._pqListingLoads.delete(key);
+                }
+            });
+        this._pqListingLoads.set(key, load);
+        return load;
     }
 
     /** Required by treeView.reveal() - walks xlsm -> (folder) -> module -> sub. */
@@ -919,6 +945,7 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
             node.kind === 'sub' || node.kind === 'designer'
                 || node.kind === 'loadError' || node.kind === 'empty'
                 || node.kind === 'pqQuery'
+                || (node.kind === 'pqGroup' && (node.itemCount ?? 0) === 0)
                 ? vscode.TreeItemCollapsibleState.None
                 : isActiveModule || isActiveProject || isOpenFolder
                     ? vscode.TreeItemCollapsibleState.Expanded

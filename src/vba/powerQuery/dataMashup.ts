@@ -46,12 +46,15 @@ export interface PowerQueryMetadataEntry {
 	fillObjectType?: string;
 	fillToDataModelEnabled?: boolean;
 	resultType?: string;
+	/** Additional StableEntries (load target, RelationshipInfoContainer, etc.) preserved verbatim. */
+	extraEntries?: Map<string, string>;
 }
 
 export interface ParsedDataMashup {
 	version: number;
 	packageZip: ZipArchive;
 	sectionName: string;
+	sectionMetadataRaw?: string;
 	queries: ParsedSectionQuery[];
 	permissions: Buffer;
 	metadataVersion: number;
@@ -61,6 +64,10 @@ export interface ParsedDataMashup {
 	permissionBindings: Buffer;
 	groups: PowerQueryGroup[];
 	queryMetadata: Map<string, PowerQueryMetadataEntry>;
+	/** Extra StableEntries on `AllFormulas` (e.g. FastCombine) preserved verbatim. */
+	allFormulasExtraEntries?: Map<string, string>;
+	/** Preserved non-query `<Item>` blocks (step-level items, etc.) keyed by query name or `''`. */
+	preservedMetadataItems?: Array<{ queryName?: string; xml: string }>;
 }
 
 const UTF8_BOM = Buffer.from([0xef, 0xbb, 0xbf]);
@@ -106,10 +113,15 @@ function xmlUnescape(value: string): string {
 
 function parseStableEntries(xml: string): Map<string, string> {
 	const map = new Map<string, string>();
-	const entryRe = /<Entry\s+[^>]*Type="([^"]*)"[^>]*Value="([^"]*)"[^>]*\/?>/g;
+	const tagRe = /<Entry\b([^>]*)\/?>/g;
 	let m: RegExpExecArray | null;
-	while ((m = entryRe.exec(xml)) !== null) {
-		map.set(xmlUnescape(m[1]), xmlUnescape(m[2]));
+	while ((m = tagRe.exec(xml)) !== null) {
+		const attrs = m[1];
+		const typeMatch = /\bType="([^"]*)"/.exec(attrs);
+		const valMatch = /\bValue="([^"]*)"/.exec(attrs);
+		if (typeMatch && valMatch) {
+			map.set(xmlUnescape(typeMatch[1]), xmlUnescape(valMatch[1]));
+		}
 	}
 	return map;
 }
@@ -119,16 +131,26 @@ function decodeMashupTypedValue(raw: string): string {
 	return raw.length > 0 ? raw.slice(1) : '';
 }
 
+const KNOWN_QUERY_META_KEYS = new Set([
+	'IsPrivate', 'FillEnabled', 'FillObjectType', 'FillToDataModelEnabled',
+	'QueryID', 'QueryGroupId', 'ResultType',
+]);
+
 function parseMetadataXml(xml: string, sectionName: string): {
 	groups: PowerQueryGroup[];
 	queryMetadata: Map<string, PowerQueryMetadataEntry>;
+	allFormulasExtraEntries: Map<string, string>;
+	preservedMetadataItems: Array<{ queryName?: string; xml: string }>;
 } {
 	const groups: PowerQueryGroup[] = [];
 	const queryMetadata = new Map<string, PowerQueryMetadataEntry>();
+	const allFormulasExtraEntries = new Map<string, string>();
+	const preservedMetadataItems: Array<{ queryName?: string; xml: string }> = [];
 
 	const itemRe = /<Item>([\s\S]*?)<\/Item>/g;
 	let m: RegExpExecArray | null;
 	while ((m = itemRe.exec(xml)) !== null) {
+		const fullItem = m[0];
 		const block = m[1];
 		const typeMatch = /<ItemType>([^<]*)<\/ItemType>/.exec(block);
 		const pathMatch = /<ItemPath>([^<]*)<\/ItemPath>/.exec(block);
@@ -137,6 +159,11 @@ function parseMetadataXml(xml: string, sectionName: string): {
 		const entries = parseStableEntries(block);
 
 		if (itemType === 'AllFormulas') {
+			for (const [k, v] of entries) {
+				if (k !== 'QueryGroups') {
+					allFormulasExtraEntries.set(k, v);
+				}
+			}
 			const groupsRaw = entries.get('QueryGroups');
 			if (groupsRaw && groupsRaw.startsWith('s')) {
 				try {
@@ -162,8 +189,17 @@ function parseMetadataXml(xml: string, sectionName: string): {
 
 		if (itemType === 'Formula' && itemPath.startsWith(`${sectionName}/`)) {
 			const rest = itemPath.slice(sectionName.length + 1);
-			// Ignore step-level items like `Section1/SalesData/Source`
-			if (!rest || rest.includes('/')) {
+			if (!rest) {
+				preservedMetadataItems.push({ xml: fullItem });
+				continue;
+			}
+			const slashIdx = rest.indexOf('/');
+			if (slashIdx >= 0) {
+				// Step-level metadata item (e.g. `Section1/SalesData/Source`): preserve verbatim while query exists.
+				preservedMetadataItems.push({
+					queryName: decodeURIComponentSafe(rest.slice(0, slashIdx)),
+					xml: fullItem,
+				});
 				continue;
 			}
 			const queryName = decodeURIComponentSafe(rest);
@@ -182,10 +218,20 @@ function parseMetadataXml(xml: string, sectionName: string): {
 			if (model) { meta.fillToDataModelEnabled = decodeMashupTypedValue(model) === '1'; }
 			const resType = entries.get('ResultType');
 			if (resType) { meta.resultType = decodeMashupTypedValue(resType); }
+			const extra = new Map<string, string>();
+			for (const [k, v] of entries) {
+				if (!KNOWN_QUERY_META_KEYS.has(k)) {
+					extra.set(k, v);
+				}
+			}
+			if (extra.size > 0) { meta.extraEntries = extra; }
 			queryMetadata.set(queryName, meta);
+			continue;
 		}
+
+		preservedMetadataItems.push({ xml: fullItem });
 	}
-	return { groups, queryMetadata };
+	return { groups, queryMetadata, allFormulasExtraEntries, preservedMetadataItems };
 }
 
 function decodeURIComponentSafe(value: string): string {
@@ -227,9 +273,16 @@ function buildMetadataXml(
 	queries: readonly ParsedSectionQuery[],
 	groups: readonly PowerQueryGroup[],
 	queryMetadata: ReadonlyMap<string, PowerQueryMetadataEntry>,
+	allFormulasExtraEntries?: ReadonlyMap<string, string>,
+	preservedMetadataItems?: ReadonlyArray<{ queryName?: string; xml: string }>,
 ): string {
 	const items: string[] = [];
 	const allEntries: string[] = [];
+	if (allFormulasExtraEntries) {
+		for (const [k, v] of allFormulasExtraEntries) {
+			allEntries.push(`<Entry Type="${xmlEscapeAttr(k)}" Value="${xmlEscapeAttr(v)}" />`);
+		}
+	}
 	if (groups.length > 0) {
 		const json = JSON.stringify(groups.map((g, idx) => ({
 			Id: g.id,
@@ -245,6 +298,7 @@ function buildMetadataXml(
 		+ '</Item>',
 	);
 
+	const activeQueryNames = new Set(queries.map((q) => q.name.toLowerCase()));
 	for (const q of queries) {
 		const meta = queryMetadata.get(q.name) ?? {};
 		const queryId = meta.queryId || makeUuid();
@@ -261,11 +315,24 @@ function buildMetadataXml(
 		if (meta.resultType) {
 			stable.push(`<Entry Type="ResultType" Value="${xmlEscapeAttr('s' + meta.resultType)}" />`);
 		}
+		if (meta.extraEntries) {
+			for (const [k, v] of meta.extraEntries) {
+				stable.push(`<Entry Type="${xmlEscapeAttr(k)}" Value="${xmlEscapeAttr(v)}" />`);
+			}
+		}
 		const itemPath = `${sectionName}/${encodeItemPathSegment(q.name)}`;
 		items.push(
 			`<Item><ItemLocation><ItemType>Formula</ItemType><ItemPath>${xmlEscapeAttr(itemPath)}</ItemPath></ItemLocation>`
 			+ `<StableEntries>${stable.join('')}</StableEntries></Item>`,
 		);
+	}
+
+	if (preservedMetadataItems) {
+		for (const kept of preservedMetadataItems) {
+			if (!kept.queryName || activeQueryNames.has(kept.queryName.toLowerCase())) {
+				items.push(kept.xml);
+			}
+		}
 	}
 
 	return '<?xml version="1.0" encoding="utf-8"?>'
@@ -350,12 +417,13 @@ export function parseDataMashup(bytes: Buffer): ParsedDataMashup {
 		}
 	}
 
-	const { groups, queryMetadata } = parseMetadataXml(metadataXml, parsedSection.sectionName);
+	const { groups, queryMetadata, allFormulasExtraEntries, preservedMetadataItems } = parseMetadataXml(metadataXml, parsedSection.sectionName);
 
 	return {
 		version,
 		packageZip,
 		sectionName: parsedSection.sectionName,
+		...(parsedSection.sectionMetadataRaw !== undefined ? { sectionMetadataRaw: parsedSection.sectionMetadataRaw } : {}),
 		queries: parsedSection.queries,
 		permissions,
 		metadataVersion,
@@ -365,12 +433,14 @@ export function parseDataMashup(bytes: Buffer): ParsedDataMashup {
 		permissionBindings,
 		groups,
 		queryMetadata,
+		allFormulasExtraEntries,
+		preservedMetadataItems,
 	};
 }
 
 /** Serializes a `ParsedDataMashup` back into a binary DataMashup buffer. */
 export function serializeDataMashup(mashup: ParsedDataMashup): Buffer {
-	const sectionText = serializeSection1(mashup.queries, mashup.sectionName);
+	const sectionText = serializeSection1(mashup.queries, mashup.sectionName, mashup.sectionMetadataRaw);
 	const sectionEntry = mashup.packageZip.names().find((n) => /^Formulas\/[^/]+\.m$/i.test(n)) ?? 'Formulas/Section1.m';
 	mashup.packageZip.write(sectionEntry, Buffer.from(sectionText, 'utf8'));
 	if (!mashup.packageZip.has('Config/Package.xml')) {
@@ -386,6 +456,8 @@ export function serializeDataMashup(mashup: ParsedDataMashup): Buffer {
 		mashup.queries,
 		mashup.groups,
 		mashup.queryMetadata,
+		mashup.allFormulasExtraEntries,
+		mashup.preservedMetadataItems,
 	);
 	const metaXmlBytes = mashup.metadataHasBom
 		? Buffer.concat([UTF8_BOM, Buffer.from(updatedMetaXml, 'utf8')])
