@@ -60,11 +60,24 @@ export function openModuleSyncPreview(
         let disposed = false;
         let watchedFolderPath: string | undefined;
         let folderWatcherDisposables: vscode.Disposable[] = [];
+        let suppressFolderWatcherUntil = 0;
+        let suppressSettingsWatcherUntil = 0;
         const done = (result: ModuleSyncApplyResult | undefined): void => {
             if (!resolved) {
                 resolved = true;
                 resolve(result);
             }
+        };
+        const safePostMessage = async (payload: unknown): Promise<void> => {
+            if (disposed) {
+                return;
+            }
+            await panel.webview.postMessage(payload);
+        };
+        const sameFsPath = (left: string, right: string): boolean => {
+            const a = path.resolve(left);
+            const b = path.resolve(right);
+            return process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b;
         };
 
         let currentPlan = plan;
@@ -76,7 +89,7 @@ export function openModuleSyncPreview(
             watchedFolderPath = undefined;
         };
         const postRefreshError = (err: unknown): void => {
-            void panel.webview.postMessage({ type: 'error', error: errorMessage(err) });
+            void safePostMessage({ type: 'error', error: errorMessage(err) });
         };
         const gate = new RefreshGate();
         const folderRefresher = new DebouncedRefresher({
@@ -101,6 +114,9 @@ export function openModuleSyncPreview(
                 new vscode.RelativePattern(currentPlan.folderPath, '**/*'),
             );
             const refreshIfRelevant = (uri: vscode.Uri): void => {
+                if (Date.now() < suppressFolderWatcherUntil) {
+                    return;
+                }
                 if (isModuleSyncWatchedPath(uri.fsPath)) {
                     folderRefresher.schedule();
                 }
@@ -119,13 +135,15 @@ export function openModuleSyncPreview(
         };
         async function refreshPlanFromDisk(): Promise<void> {
             const refresh = options.onRefresh;
-            if (!refresh || disposed) {
+            if (!refresh || disposed || Date.now() < suppressFolderWatcherUntil) {
                 return;
             }
             await measurePerformance('moduleSync.refreshFromDisk', currentPlan.direction, async () => {
-                await panel.webview.postMessage({ type: 'refreshing', message: 'Disk changes detected. Refreshing preview...' });
-                updateCurrentPlan(await refresh(settingsFromPlan(currentPlan)));
-                await panel.webview.postMessage({
+                await safePostMessage({ type: 'refreshing', message: 'Disk changes detected. Refreshing preview...' });
+                const nextPlan = await refresh(settingsFromPlan(currentPlan));
+                if (disposed) { return; }
+                updateCurrentPlan(nextPlan);
+                await safePostMessage({
                     type: 'plan',
                     plan: currentPlan,
                     message: 'Disk changes detected. Preview refreshed.',
@@ -134,21 +152,22 @@ export function openModuleSyncPreview(
         }
         async function refreshPlanFromProjectSettings(): Promise<void> {
             const reload = options.onReloadProjectSettings;
-            if (!reload || disposed) {
+            if (!reload || disposed || Date.now() < suppressSettingsWatcherUntil) {
                 return;
             }
             await measurePerformance('moduleSync.refreshProjectSettings', currentPlan.direction, async () => {
-                await panel.webview.postMessage({ type: 'refreshing', message: 'File settings changed. Refreshing preview...' });
+                await safePostMessage({ type: 'refreshing', message: 'File settings changed. Refreshing preview...' });
                 const nextPlan = await reload();
+                if (disposed) { return; }
                 if (nextPlan) {
                     updateCurrentPlan(nextPlan);
-                    await panel.webview.postMessage({
+                    await safePostMessage({
                         type: 'plan',
                         plan: currentPlan,
                         message: 'File settings changed. Preview refreshed.',
                     });
                 } else {
-                    await panel.webview.postMessage({ type: 'ready' });
+                    await safePostMessage({ type: 'ready' });
                 }
             });
         }
@@ -156,12 +175,20 @@ export function openModuleSyncPreview(
         const projectSettingsPath = settingsPathForProject(currentPlan.projectPath);
         const projectSettingsWatcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(
             path.dirname(projectSettingsPath),
-            path.basename(projectSettingsPath),
+            '*',
         ));
+        const scheduleSettingsRefresh = (uri: vscode.Uri): void => {
+            if (Date.now() < suppressSettingsWatcherUntil) {
+                return;
+            }
+            if (sameFsPath(uri.fsPath, projectSettingsPath)) {
+                settingsRefresher.schedule();
+            }
+        };
         const projectSettingsWatcherDisposables = [
-            projectSettingsWatcher.onDidCreate(() => settingsRefresher.schedule()),
-            projectSettingsWatcher.onDidChange(() => settingsRefresher.schedule()),
-            projectSettingsWatcher.onDidDelete(() => settingsRefresher.schedule()),
+            projectSettingsWatcher.onDidCreate(scheduleSettingsRefresh),
+            projectSettingsWatcher.onDidChange(scheduleSettingsRefresh),
+            projectSettingsWatcher.onDidDelete(scheduleSettingsRefresh),
             projectSettingsWatcher,
         ];
         panel.webview.html = measurePerformanceSync(
@@ -190,14 +217,14 @@ export function openModuleSyncPreview(
             if (message.type === 'copy-code') {
                 const item = currentPlan.items.find((candidate) => candidate.id === message.itemId);
                 if (!item || (message.side !== 'left' && message.side !== 'right')) {
-                    await panel.webview.postMessage({ type: 'error', error: 'No code selected to copy.' });
+                    await safePostMessage({ type: 'error', error: 'No code selected to copy.' });
                     return;
                 }
                 const code = message.side === 'left'
                     ? (message.showHeaders ? item.leftRawCode : item.leftCode)
                     : (message.showHeaders ? item.rightRawCode : item.rightCode);
                 await vscode.env.clipboard.writeText(code);
-                await panel.webview.postMessage({ type: 'copied', side: message.side });
+                await safePostMessage({ type: 'copied', side: message.side });
                 return;
             }
             if (message.type === 'choose-folder') {
@@ -205,27 +232,28 @@ export function openModuleSyncPreview(
                 if (!chooseFolder) {
                     return;
                 }
-                await panel.webview.postMessage({ type: 'refreshing' });
+                await safePostMessage({ type: 'refreshing' });
                 try {
                     await measurePerformance('moduleSync.chooseFolder', currentPlan.direction, async () => {
                         await runExclusive(async () => {
                             const nextPlan = await chooseFolder(settingsFromMessage(currentPlan, message));
+                            if (disposed) { return; }
                             if (nextPlan) {
                                 updateCurrentPlan(nextPlan);
-                                await panel.webview.postMessage({
+                                await safePostMessage({
                                     type: 'plan',
                                     plan: currentPlan,
                                     message: 'Settings updated. Review the refreshed diff before applying.',
                                     autoSaveSettings: true,
                                 });
                             } else {
-                                await panel.webview.postMessage({ type: 'ready' });
+                                await safePostMessage({ type: 'ready' });
                             }
                         });
                     });
                 } catch (err) {
                     const error = errorMessage(err);
-                    await panel.webview.postMessage({ type: 'error', error });
+                    await safePostMessage({ type: 'error', error });
                 }
                 return;
             }
@@ -234,12 +262,14 @@ export function openModuleSyncPreview(
                 if (!refresh) {
                     return;
                 }
-                await panel.webview.postMessage({ type: 'refreshing' });
+                await safePostMessage({ type: 'refreshing' });
                 try {
                     await measurePerformance('moduleSync.refreshSettings', currentPlan.direction, async () => {
                         await runExclusive(async () => {
-                            updateCurrentPlan(await refresh(settingsFromMessage(currentPlan, message)));
-                            await panel.webview.postMessage({
+                            const nextPlan = await refresh(settingsFromMessage(currentPlan, message));
+                            if (disposed) { return; }
+                            updateCurrentPlan(nextPlan);
+                            await safePostMessage({
                                 type: 'plan',
                                 plan: currentPlan,
                                 message: 'Settings updated. Review the refreshed diff before applying.',
@@ -249,7 +279,7 @@ export function openModuleSyncPreview(
                     });
                 } catch (err) {
                     const error = errorMessage(err);
-                    await panel.webview.postMessage({ type: 'error', error });
+                    await safePostMessage({ type: 'error', error });
                 }
                 return;
             }
@@ -259,16 +289,21 @@ export function openModuleSyncPreview(
                     return;
                 }
                 if (!message.quiet) {
-                    await panel.webview.postMessage({ type: 'saving-settings' });
+                    await safePostMessage({ type: 'saving-settings' });
                 }
                 try {
                     await runExclusive(async () => {
-                        const result = await saveSettings(settingsFromMessage(currentPlan, message));
-                        await panel.webview.postMessage({ type: 'settings-saved', result, quiet: message.quiet === true });
+                        suppressSettingsWatcherUntil = Date.now() + 2000;
+                        try {
+                            const result = await saveSettings(settingsFromMessage(currentPlan, message));
+                            await safePostMessage({ type: 'settings-saved', result, quiet: message.quiet === true });
+                        } finally {
+                            suppressSettingsWatcherUntil = Date.now() + 1000;
+                        }
                     });
                 } catch (err) {
                     const error = errorMessage(err);
-                    await panel.webview.postMessage({ type: 'error', error });
+                    await safePostMessage({ type: 'error', error });
                 }
                 return;
             }
@@ -276,18 +311,25 @@ export function openModuleSyncPreview(
                 return;
             }
             const selectedIds = message.selectedIds ?? [];
-            await panel.webview.postMessage({ type: 'applying' });
+            await safePostMessage({ type: 'applying' });
             try {
                 await measurePerformance('moduleSync.apply', currentPlan.direction, async () => {
                     await runExclusive(async () => {
-                        const result = await onApply(currentPlan, selectedIds);
-                        await panel.webview.postMessage({ type: 'applied', result });
-                        done(result);
+                        suppressFolderWatcherUntil = Date.now() + 2000;
+                        suppressSettingsWatcherUntil = Date.now() + 2000;
+                        try {
+                            const result = await onApply(currentPlan, selectedIds);
+                            await safePostMessage({ type: 'applied', result });
+                            done(result);
+                        } finally {
+                            suppressFolderWatcherUntil = Date.now() + 1000;
+                            suppressSettingsWatcherUntil = Date.now() + 1000;
+                        }
                     });
                 });
             } catch (err) {
                 const error = errorMessage(err);
-                await panel.webview.postMessage({ type: 'error', error });
+                await safePostMessage({ type: 'error', error });
             }
         });
         panel.onDidDispose(() => {

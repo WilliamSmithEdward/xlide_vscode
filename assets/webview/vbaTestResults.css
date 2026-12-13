@@ -115,9 +115,15 @@
             text-underline-offset: 2px;
         }
         .testNameLink:hover,
-        .testNameLink:focus {
+        .testNameLink:focus-visible {
             color: var(--vscode-textLink-activeForeground, var(--vscode-textLink-foreground));
+        }
+        .testNameLink:focus:not(:focus-visible) {
             outline: none;
+        }
+        .testNameLink:focus-visible {
+            outline: 1px solid var(--vscode-focusBorder);
+            outline-offset: 2px;
         }
         th:nth-child(1),
         td:nth-child(1) {

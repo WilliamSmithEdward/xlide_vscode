@@ -422,7 +422,7 @@ export class VbaProjectIndexService implements vscode.Disposable {
             // a call to it still resolved. Exception: a newly created linked
             // export file on disk is folded in so cross-module IntelliSense
             // works before its first import.
-            if (!record.byModule.has(moduleIdentityKey(location.moduleName)) && !location.linkedExport) {
+            if (!record.moduleMetadata.has(moduleIdentityKey(location.moduleName)) && !location.linkedExport) {
                 continue;
             }
             const documentKey = openDocument.uri.toString();
@@ -458,6 +458,13 @@ export class VbaProjectIndexService implements vscode.Disposable {
             implicitMembers: mod.implicitMembers,
             predeclaredId: mod.predeclaredId,
         });
+        const modKey = moduleIdentityKey(mod.moduleName);
+        for (const openDocument of vscode.workspace.textDocuments) {
+            const loc = moduleLocationOfDocument(openDocument);
+            if (loc && projectKey(loc.projectPath) === key && moduleIdentityKey(loc.moduleName) === modKey) {
+                record.appliedDocumentVersions.delete(openDocument.uri.toString());
+            }
+        }
         return true;
     }
 
@@ -476,7 +483,7 @@ export class VbaProjectIndexService implements vscode.Disposable {
         const record = this._records.get(key);
         // Nothing cached, or an editor on a module the project no longer has
         // (renamed or deleted), which was never folded in: nothing to revert.
-        if (!record || !record.byModule.has(moduleKey)) {
+        if (!record || !record.moduleMetadata.has(moduleKey)) {
             return true;
         }
         // An editor closed without edits leaves nothing to reparse, unless its

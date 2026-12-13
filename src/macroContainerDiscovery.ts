@@ -106,9 +106,19 @@ function candidateIgnoreDirsFor(targetPath: string, includeSelfDir: boolean): st
         return [];
     }
     const driveMatch = /^[a-zA-Z]:\//.exec(leafDir);
-    const root = driveMatch ? driveMatch[0] : leafDir.startsWith('//') ? '//' : leafDir.startsWith('/') ? '/' : '';
+    const uncMatch = !driveMatch ? /^\/\/[^/]+\/[^/]+/.exec(leafDir) : null;
+    const root = driveMatch
+        ? driveMatch[0]
+        : uncMatch
+            ? uncMatch[0]
+            : leafDir.startsWith('/')
+                ? '/'
+                : '';
     const rest = root ? leafDir.slice(root.length) : leafDir;
     let current = root;
+    if (root) {
+        dirs.push(root);
+    }
     for (const seg of rest.split('/').filter((s) => s.length > 0)) {
         current = current && !current.endsWith('/') ? `${current}/${seg}` : `${current}${seg}`;
         dirs.push(current);
@@ -135,6 +145,12 @@ function getIgnoreFileInDir(dir: string): Promise<string | null> {
         const key = dirCacheKey(dir);
         let pending = ignoreFileCache.get(key);
         if (!pending) {
+            if (ignoreFileCache.size >= 512) {
+                const oldest = ignoreFileCache.keys().next().value;
+                if (oldest !== undefined) {
+                    ignoreFileCache.delete(oldest);
+                }
+            }
             pending = readIgnoreFileInDir(dir);
             ignoreFileCache.set(key, pending);
         }
@@ -202,7 +218,12 @@ export function registerXlideIgnoreWatcher(): vscode.Disposable {
         watcher.onDidDelete(invalidateAndFire),
         vscode.workspace.onDidChangeWorkspaceFolders(invalidateAndFire),
     ];
+    let disposed = false;
     return new vscode.Disposable(() => {
+        if (disposed) {
+            return;
+        }
+        disposed = true;
         watcherCount = Math.max(0, watcherCount - 1);
         ignoreFileCache.clear();
         subscriptions.forEach((subscription) => subscription.dispose());

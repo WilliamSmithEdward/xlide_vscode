@@ -187,6 +187,9 @@ function emptyResultsMessage(report: VbaTestRunReport, selectionDescription: str
     if (selectionDescription && report.discovery.unfilteredTestCount > 0) {
         return 'No VBA tests matched the selected filters.';
     }
+    if (report.discovery.selection?.moduleName) {
+        return `No VBA tests were discovered in module ${report.discovery.selection.moduleName}.`;
+    }
     return 'No VBA tests were discovered.';
 }
 

@@ -95,12 +95,12 @@ export interface VbaTestsRunModeRequest {
 export interface VbaTestsPanelOptions {
     getModel: () => Promise<VbaTestsPanelModel>;
     onInstallSupport?: () => Promise<void>;
-    onRunAll?: () => Promise<void>;
+    onRunAll?: (request: VbaTestsRunModeRequest) => Promise<void>;
     onRunWithFilters?: (request: VbaTestsRunFilterRequest) => Promise<void>;
     onRunSelected?: (request: VbaTestsRunSelectedRequest) => Promise<void>;
     onRunCurrentModule?: (request: VbaTestsRunModeRequest) => Promise<void>;
     onRunCurrentTest?: (request: VbaTestsRunModeRequest) => Promise<void>;
-    onRerunFailed?: () => Promise<void>;
+    onRerunFailed?: (request: VbaTestsRunModeRequest) => Promise<void>;
     onDidChangeProjectTree?: vscode.Event<unknown>;
 }
 
@@ -137,6 +137,8 @@ export function openVbaTestsPanel(
     }
 
     let disposed = false;
+    let renderVersion = 0;
+    let actionBusy = false;
     const panel = vscode.window.createWebviewPanel(
         'xlideVbaTests',
         `XLIDE Tests: ${path.basename(filePath)}`,
@@ -147,6 +149,7 @@ export function openVbaTestsPanel(
             enableScripts: true,
         },
     );
+    panel.webview.html = renderVbaTestsLoadingHtml(path.basename(filePath));
     const entry: OpenVbaTestsPanelEntry = {
         panel,
         options,
@@ -154,9 +157,10 @@ export function openVbaTestsPanel(
     };
 
     const renderPanel = async (): Promise<void> => {
+        const version = ++renderVersion;
         await measurePerformance('vbaTests.renderPanel', path.basename(filePath), async () => {
         const model = await entry.options.getModel();
-        if (disposed) {
+        if (disposed || version !== renderVersion) {
             return;
         }
         panel.title = `XLIDE Tests: ${model.projectName}`;
@@ -169,6 +173,7 @@ export function openVbaTestsPanel(
     const refresher = new DebouncedRefresher({
         refresh: renderPanel,
         onError: (err) => {
+            if (disposed) { return; }
             const error = errorMessage(err);
             void panel.webview.postMessage({ type: 'error', error });
         },
@@ -179,17 +184,30 @@ export function openVbaTestsPanel(
         operation: (() => Promise<void>) | undefined,
         missingMessage: string,
     ): Promise<void> => {
-        if (!operation) {
-            await panel.webview.postMessage({ type: 'error', error: missingMessage });
+        if (actionBusy) {
             return;
         }
-        await refresher.runExclusive(async () => {
-            await operation();
-            await renderPanel();
-        });
+        if (!operation) {
+            if (!disposed) {
+                await panel.webview.postMessage({ type: 'error', error: missingMessage });
+            }
+            return;
+        }
+        actionBusy = true;
+        try {
+            await refresher.runExclusive(async () => {
+                await operation();
+                await renderPanel();
+            });
+        } finally {
+            actionBusy = false;
+        }
     };
 
     void renderPanel().catch((err) => {
+        if (disposed) {
+            return;
+        }
         const error = errorMessage(err);
         panel.webview.html = renderVbaTestsErrorHtml(path.basename(filePath), error);
     });
@@ -206,7 +224,13 @@ export function openVbaTestsPanel(
                 return;
             }
             if (message.type === 'runAll') {
-                await runAndRefresh(entry.options.onRunAll, 'XLIDE test execution is not available.');
+                const request = runModeRequestFromMessage(message);
+                await runAndRefresh(
+                    entry.options.onRunAll
+                        ? () => entry.options.onRunAll?.(request) ?? Promise.resolve()
+                        : undefined,
+                    'XLIDE test execution is not available.',
+                );
                 return;
             }
             if (message.type === 'runWithFilters') {
@@ -250,10 +274,15 @@ export function openVbaTestsPanel(
                 return;
             }
             if (message.type === 'rerunFailed') {
-                await runAndRefresh(entry.options.onRerunFailed, 'XLIDE rerun failed is not available.');
+                const request = runModeRequestFromMessage(message);
+                await runAndRefresh(
+                    entry.options.onRerunFailed
+                        ? () => entry.options.onRerunFailed?.(request) ?? Promise.resolve()
+                        : undefined,
+                    'XLIDE rerun failed is not available.',
+                );
             }
         },
-        () => renderPanel().catch(() => { /* keep existing error visible */ }),
     );
 
     const treeSub = entry.options.onDidChangeProjectTree?.(() => refresher.schedule());
@@ -385,6 +414,24 @@ export function renderVbaTestsHtml(model: VbaTestsPanelModel): string {
 }
 
 
+function renderVbaTestsLoadingHtml(projectName: string): string {
+    return /* html */`<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline';">
+<style>
+body { font-family: var(--vscode-font-family, sans-serif); color: var(--vscode-foreground); padding: 20px; }
+.loading { color: var(--vscode-descriptionForeground); font-size: 13px; }
+</style>
+</head>
+<body>
+<h2>XLIDE Tests: ${escapeHtml(projectName)}</h2>
+<p class="loading">Discovering VBA tests and checking Office runtime...</p>
+</body>
+</html>`;
+}
+
 function renderVbaTestsErrorHtml(projectName: string, error: string): string {
     return renderWebviewErrorPageHtml({
         title: 'XLIDE Tests Error',
@@ -403,7 +450,7 @@ function renderTestSelection(model: VbaTestsPanelModel): string {
         <div class="testListHeader">
             <div>
                 <div class="filterTitle">Tests</div>
-                <div class="filterSummary" id="selectedTestSummary">${testSummary}</div>
+                <div class="filterSummary" id="selectedTestSummary" data-has-error="${discovery.error ? 'true' : 'false'}">${testSummary}</div>
             </div>
             <span class="filterTools">
                 <button class="secondary compact" type="button" data-test-action="selectAll">Select All</button>

@@ -532,7 +532,7 @@ interface TestDirectiveCandidate {
 }
 
 function parseXlideTestDirective(line: string): ParsedTestDirective | undefined {
-    const match = /^\s*'\s*@(xlide-test(?:-(skip|xfail))?)\b(.*)$/i.exec(line);
+    const match = /^\s*'\s*@(xlide-test(?:-(skip|xfail))?)(?=$|\s)(.*)$/i.exec(line);
     if (!match) {
         return undefined;
     }
@@ -627,8 +627,24 @@ function consumeStandaloneMetadata(
 }
 
 function stripInlineMetadataComment(text: string): string {
-    const commentStart = text.search(/\s--/);
-    return commentStart >= 0 ? text.slice(0, commentStart) : text;
+    let quote: '"' | "'" | undefined;
+    for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (quote) {
+            if (ch === quote) {
+                quote = undefined;
+            }
+            continue;
+        }
+        if (ch === '"' || ch === "'") {
+            quote = ch;
+            continue;
+        }
+        if (/\s/.test(ch) && text.startsWith('--', i + 1)) {
+            return text.slice(0, i);
+        }
+    }
+    return text;
 }
 
 function testDirectiveCandidatesByLine(

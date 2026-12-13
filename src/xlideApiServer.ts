@@ -416,19 +416,44 @@ function readBody(request: http.IncomingMessage): Promise<string> {
     return new Promise((resolve, reject) => {
         const chunks: Buffer[] = [];
         let size = 0;
+        let settled = false;
+        const fail = (err: unknown): void => {
+            if (settled) {
+                return;
+            }
+            settled = true;
+            chunks.length = 0;
+            reject(err);
+        };
         request.on('data', (chunk: Buffer) => {
+            if (settled) {
+                return;
+            }
             size += chunk.length;
             if (size > MAX_REPORT_BYTES) {
                 // Stop taking it in; the refusal closes the connection.
                 request.removeAllListeners('data');
                 request.pause();
-                reject(new RefusedRequest(413, 'The report is too large.'));
+                fail(new RefusedRequest(413, 'The report is too large.'));
                 return;
             }
             chunks.push(chunk);
         });
-        request.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
-        request.on('error', reject);
+        request.on('end', () => {
+            if (settled) {
+                return;
+            }
+            settled = true;
+            const body = Buffer.concat(chunks).toString('utf8');
+            chunks.length = 0;
+            resolve(body);
+        });
+        request.on('close', () => {
+            if (!settled && !request.complete) {
+                fail(new RefusedRequest(400, 'Request body closed before completion.'));
+            }
+        });
+        request.on('error', fail);
     });
 }
 
