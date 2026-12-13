@@ -282,10 +282,15 @@
                 if (note) { note.remove(); }
                 const key = noteId.endsWith('Error') ? noteId.slice(0, -5) : target.id;
                 const list = $('errorList');
-                const item = list && list.querySelector('li[data-error-key="' + key + '"]');
-                if (item) { item.remove(); }
-                if (list && list.children.length === 0) {
-                    $('errorSummary').hidden = true;
+                if (list) {
+                    for (const child of Array.from(list.children)) {
+                        if (child.dataset && child.dataset.errorKey === key) {
+                            child.remove();
+                        }
+                    }
+                    if (list.children.length === 0) {
+                        $('errorSummary').hidden = true;
+                    }
                 }
             }
         });
