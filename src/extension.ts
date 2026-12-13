@@ -13,6 +13,7 @@ import { VbaOutlineProvider, revealOutlineSymbolInEditor } from './vbaOutlineVie
 import { XLIDE_PQ_SCHEME, XlidePowerQueryFileSystemProvider } from './powerQuery/pqFileSystem';
 import { registerPowerQueryLanguageProviders } from './powerQuery/mLanguageProviders';
 import { registerPowerQueryCommands } from './powerQuery/pqEditorWebview';
+import { disposeExcelPreviewSession } from './powerQuery/pqLivePreview';
 import {
     isVbaDocument,
     XlideFileSystemProvider,
@@ -592,7 +593,9 @@ export function activate(context: vscode.ExtensionContext): void {
     }
 }
 
-export function deactivate(): void { /* nothing async needed */ }
+export function deactivate(): void {
+    disposeExcelPreviewSession();
+}
 
 interface ConfigurationLanguageInspect<T> {
     globalLanguageValue?: T;

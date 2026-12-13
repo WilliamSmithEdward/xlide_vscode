@@ -30,8 +30,19 @@ import {
 	type PowerQueryDetail,
 	type PowerQueryProjectListing,
 } from '../vba/powerQuery/workbookPowerQuery';
-import { analyzeMFormula, formatMFormula, tryExtractLiteralTablePreview } from './mLanguage';
-import { previewPowerQuery, type PowerQueryPreviewResult } from './pqLivePreview';
+import {
+	analyzeMFormula,
+	analyzePowerQueryGraph,
+	formatMFormula,
+	tryExtractLiteralTablePreview,
+	type PowerQueryGraphCycle,
+} from './mLanguage';
+import {
+	cancelActivePowerQueryPreview,
+	computeColumnProfiles,
+	previewPowerQuery,
+	type PowerQueryPreviewResult,
+} from './pqLivePreview';
 import {
 	decodePowerQueryUri,
 	encodePowerQueryUri,
@@ -46,9 +57,34 @@ interface WebviewStatePayload {
 	listing: PowerQueryProjectListing;
 	selectedQuery?: PowerQueryDetail;
 	preview?: PowerQueryPreviewResult;
+	diagnosticCount?: number;
+	graphCycles?: PowerQueryGraphCycle[];
 	statusMessage?: string;
 	focusStepIndex?: number;
 	activateTab?: 'preview' | 'deps' | 'code';
+}
+
+function escapeMStringLiteral(value: string): string {
+	return `"${value.replace(/"/g, '""')}"`;
+}
+
+function formatMFilterValue(raw: string): string {
+	const trimmed = raw.trim();
+	if (trimmed === '' || trimmed.toLowerCase() === 'null') {
+		return 'null';
+	}
+	if (trimmed.toLowerCase() === 'true' || trimmed.toLowerCase() === 'false') {
+		return trimmed.toLowerCase();
+	}
+	if (/^-?(?:\d+\.?\d*|\.\d+)$/.test(trimmed)) {
+		return trimmed;
+	}
+	return escapeMStringLiteral(raw);
+}
+
+function formatMFieldRef(columnName: string): string {
+	const escaped = columnName.replace(/\]/g, ']]');
+	return `[${escaped}]`;
 }
 
 class PowerQueryEditorPanel implements vscode.Disposable {
@@ -130,15 +166,20 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 						columns: lit.columns,
 						rows: lit.rows,
 						totalRowCount: lit.rows.length,
+						profiles: computeColumnProfiles(lit.columns, lit.rows),
 					};
 				}
 			}
+			const diagnosticCount = selectedQuery ? analyzeMFormula(selectedQuery.formula).length : 0;
+			const graphCycles = analyzePowerQueryGraph(listing.queries);
 			const payload: WebviewStatePayload = {
 				filePath: this._projectPath,
 				fileName: path.basename(this._projectPath),
 				listing,
 				selectedQuery,
 				preview,
+				diagnosticCount,
+				graphCycles,
 				statusMessage,
 				...(opts?.focusStepIndex !== undefined ? { focusStepIndex: opts.focusStepIndex } : {}),
 				...(opts?.activateTab !== undefined ? { activateTab: opts.activateTab } : {}),
@@ -152,11 +193,18 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 		}
 	}
 
-	private async _runLivePreview(queryName: string, draftFormula?: string): Promise<void> {
+	private async _runLivePreview(
+		queryName: string,
+		opts: { draftFormula?: string; stepName?: string; maxRows?: number } = {},
+	): Promise<void> {
 		if (this._disposed) { return; }
-		void this._panel.webview.postMessage({ type: 'previewLoading', queryName });
+		void this._panel.webview.postMessage({
+			type: 'previewLoading',
+			queryName,
+			stepName: opts.stepName,
+		});
 		try {
-			let formula = draftFormula;
+			let formula = opts.draftFormula;
 			if (formula === undefined) {
 				const detail = await this._bridge.call<PowerQueryDetail>('readPowerQuery', {
 					path: this._projectPath,
@@ -164,10 +212,18 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 				});
 				formula = detail.formula;
 			}
-			this._lastPreview = await previewPowerQuery(this._projectPath, queryName, formula);
+			this._lastPreview = await previewPowerQuery(this._projectPath, queryName, formula, {
+				maxRows: opts.maxRows ?? 100,
+				stepName: opts.stepName,
+				useDraftFormula: opts.draftFormula !== undefined,
+			});
+			const stepSuffix = opts.stepName ? ` @ step "${opts.stepName}"` : '';
+			const timing = this._lastPreview.elapsedMs !== undefined
+				? ` in ${this._lastPreview.elapsedMs}ms${this._lastPreview.sessionReused ? ' (warm)' : ''}`
+				: '';
 			await this.refreshState(
 				this._lastPreview.source === 'excel-com'
-					? `Previewed "${queryName}" in Excel (${this._lastPreview.totalRowCount ?? this._lastPreview.rows.length} rows).`
+					? `Previewed "${queryName}"${stepSuffix} (${this._lastPreview.totalRowCount ?? this._lastPreview.rows.length} rows${timing}).`
 					: this._lastPreview.message ?? 'Preview complete.',
 				{ activateTab: 'preview' },
 			);
@@ -305,8 +361,24 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 				case 'previewInExcel': {
 					const queryName = String(msg.queryName ?? this._selectedQueryName ?? '');
 					if (!queryName) { return; }
-					const draft = typeof msg.draftFormula === 'string' ? msg.draftFormula : undefined;
-					await this._runLivePreview(queryName, draft);
+					const draftFormula = typeof msg.draftFormula === 'string' ? msg.draftFormula : undefined;
+					const stepName = typeof msg.stepName === 'string' && msg.stepName.trim() ? msg.stepName.trim() : undefined;
+					const maxRows = typeof msg.maxRows === 'number' && msg.maxRows > 0 ? msg.maxRows : 100;
+					await this._runLivePreview(queryName, { draftFormula, stepName, maxRows });
+					return;
+				}
+
+				case 'cancelPreview': {
+					cancelActivePowerQueryPreview();
+					void this._panel.webview.postMessage({ type: 'previewDone', statusMessage: 'Preview cancelled.' });
+					return;
+				}
+
+				case 'copyPreviewText': {
+					const text = String(msg.text ?? '');
+					const label = String(msg.label ?? 'data');
+					await vscode.env.clipboard.writeText(text);
+					void this._panel.webview.postMessage({ type: 'status', message: `Copied ${label} to clipboard.` });
 					return;
 				}
 
@@ -501,6 +573,61 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 						const chosen = stepDefs[template] ?? stepDefs.custom;
 						steps.push({ name: chosen.name, expression: chosen.expr });
 						focusStepIndex = steps.length - 1;
+					} else if (op === 'gridAction') {
+						if (steps.length === 0) {
+							steps.push({ name: 'Source', expression: detail.formula.trim() || '#table({}, {})' });
+						}
+						const action = String(msg.action ?? '');
+						const col = String(msg.column ?? '');
+						if (!col) { return; }
+						const prevIdent = formatMIdentifier(steps[steps.length - 1].name);
+						const uniqueName = (base: string): string => {
+							let candidate = base;
+							let n = 1;
+							while (steps.some((s) => s.name.toLowerCase() === candidate.toLowerCase())) {
+								candidate = `${base}${n++}`;
+							}
+							return candidate;
+						};
+						const colLit = escapeMStringLiteral(col);
+						const fieldRef = formatMFieldRef(col);
+						if (action === 'removeColumn') {
+							steps.push({ name: uniqueName('Removed Columns'), expression: `Table.RemoveColumns(${prevIdent}, {${colLit}})` });
+						} else if (action === 'renameColumn') {
+							const nextName = (await vscode.window.showInputBox({ prompt: `Rename column "${col}" to`, value: col }))?.trim();
+							if (!nextName || nextName === col) { return; }
+							steps.push({
+								name: uniqueName('Renamed Columns'),
+								expression: `Table.RenameColumns(${prevIdent}, {{${colLit}, ${escapeMStringLiteral(nextName)}}})`,
+							});
+						} else if (action === 'sortAsc') {
+							steps.push({ name: uniqueName('Sorted Rows'), expression: `Table.Sort(${prevIdent}, {{${colLit}, Order.Ascending}})` });
+						} else if (action === 'sortDesc') {
+							steps.push({ name: uniqueName('Sorted Rows'), expression: `Table.Sort(${prevIdent}, {{${colLit}, Order.Descending}})` });
+						} else if (action === 'removeDuplicates') {
+							steps.push({ name: uniqueName('Removed Duplicates'), expression: `Table.Distinct(${prevIdent}, {${colLit}})` });
+						} else if (action === 'filterNonEmpty') {
+							steps.push({
+								name: uniqueName('Filtered Rows'),
+								expression: `Table.SelectRows(${prevIdent}, each ${fieldRef} <> null and ${fieldRef} <> "")`,
+							});
+						} else if (action === 'changeType') {
+							const mType = String(msg.mType ?? 'type text');
+							steps.push({
+								name: uniqueName('Changed Type'),
+								expression: `Table.TransformColumnTypes(${prevIdent}, {{${colLit}, ${mType}}})`,
+							});
+						} else if (action === 'filterEquals' || action === 'filterNotEquals') {
+							const opSym = action === 'filterEquals' ? '=' : '<>';
+							const valExpr = formatMFilterValue(String(msg.value ?? ''));
+							steps.push({
+								name: uniqueName('Filtered Rows'),
+								expression: `Table.SelectRows(${prevIdent}, each ${fieldRef} ${opSym} ${valExpr})`,
+							});
+						} else {
+							return;
+						}
+						focusStepIndex = steps.length - 1;
 					} else {
 						return;
 					}
@@ -594,15 +721,35 @@ class PowerQueryEditorPanel implements vscode.Disposable {
   .tab { padding: 7px 12px; cursor: pointer; font-size: 12px; border: none; background: transparent; color: var(--fg); border-bottom: 2px solid transparent; border-radius: 0; opacity: 0.8; }
   .tab.active { border-bottom-color: var(--accent); opacity: 1; font-weight: 600; }
   .center-content { flex: 1; overflow: auto; padding: 10px; display: flex; flex-direction: column; }
-  .preview-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; font-size: 11px; color: var(--muted); }
+  .preview-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px; font-size: 11px; color: var(--muted); }
+  .preview-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 6px; }
+  .preview-tools input, .preview-tools select { background: var(--input-bg); color: var(--input-fg); border: 1px solid var(--border); border-radius: 3px; padding: 3px 6px; font-size: 11px; }
+  .preview-tools input { min-width: 140px; flex: 1; max-width: 240px; }
+  .preview-tools button { font-size: 11px; padding: 3px 6px; }
   .badge { display: inline-block; padding: 1px 6px; border-radius: 10px; font-size: 10px; font-weight: 600; background: var(--side); border: 1px solid var(--border); color: var(--fg); }
   .badge.excel { border-color: var(--accent); color: #3fb950; }
+  .badge.warn { border-color: var(--warn-fg); color: var(--warn-fg); }
   .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--border); border-top-color: var(--focus); border-radius: 50%; animation: spin 0.8s linear infinite; vertical-align: middle; margin-right: 6px; }
   @keyframes spin { to { transform: rotate(360deg); } }
   table.grid { border-collapse: collapse; width: 100%; font-size: 12px; }
   table.grid th, table.grid td { border: 1px solid var(--border); padding: 4px 8px; text-align: left; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
-  table.grid th { background: var(--side); position: sticky; top: 0; font-weight: 600; }
-  table.grid td.rn { color: var(--muted); width: 36px; text-align: right; background: var(--side); }
+  table.grid th { background: var(--side); position: sticky; top: 0; font-weight: 600; cursor: pointer; user-select: none; z-index: 2; }
+  table.grid th:hover { background: var(--hover); }
+  table.grid th.rn, table.grid td.rn { color: var(--muted); width: 36px; text-align: right; background: var(--side); cursor: default; }
+  .th-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+  .type-pill { font-size: 9px; font-weight: 700; padding: 0 4px; border-radius: 2px; border: 1px solid var(--border); color: var(--muted); font-family: monospace; }
+  .qual-bar { display: flex; height: 3px; width: 100%; margin-top: 3px; border-radius: 2px; overflow: hidden; background: var(--border); }
+  .qual-ok { background: #3fb950; }
+  .qual-empty { background: #8b949e; }
+  .qual-err { background: var(--err-fg); }
+  .qual-meta { font-size: 9px; font-weight: 400; color: var(--muted); margin-top: 2px; }
+  .ctx-menu { position: fixed; z-index: 9999; min-width: 190px; background: var(--vscode-menu-background, var(--side)); color: var(--vscode-menu-foreground, var(--fg)); border: 1px solid var(--vscode-menu-border, var(--border)); border-radius: 4px; box-shadow: 0 4px 14px rgba(0,0,0,0.35); padding: 4px 0; display: none; font-size: 12px; }
+  .ctx-menu.visible { display: block; }
+  .ctx-item { padding: 5px 12px; cursor: pointer; display: flex; justify-content: space-between; gap: 10px; }
+  .ctx-item:hover { background: var(--active); color: var(--active-fg); }
+  .ctx-sep { height: 1px; background: var(--border); margin: 4px 0; }
+  .ctx-hdr { padding: 3px 12px; font-size: 10px; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+  .cycle-warn { padding: 6px 10px; margin-bottom: 8px; border-radius: 3px; background: var(--err-bg); border: 1px solid var(--err-border); font-size: 11px; }
   .code-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px; flex-wrap: wrap; }
   .code-area { width: 100%; flex: 1; min-height: 220px; font-family: var(--vscode-editor-font-family, Consolas, monospace); font-size: 13px; background: var(--input-bg); color: var(--input-fg); border: 1px solid var(--border); border-radius: 3px; padding: 10px; resize: none; tab-size: 4; }
   .diag-list { margin-top: 6px; max-height: 110px; overflow: auto; border: 1px solid var(--border); border-radius: 3px; background: var(--side); font-size: 11px; }
@@ -674,7 +821,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
       <div class="tabs" role="tablist" aria-label="Query views">
         <button class="tab active" role="tab" aria-selected="true" data-tab="preview">Data Preview</button>
         <button class="tab" role="tab" aria-selected="false" data-tab="deps">Dependencies</button>
-        <button class="tab" role="tab" aria-selected="false" data-tab="code">M Formula</button>
+        <button class="tab" id="tabCode" role="tab" aria-selected="false" data-tab="code">M Formula</button>
       </div>
       <div id="centerContent" class="center-content"></div>
     </div>
@@ -684,6 +831,8 @@ class PowerQueryEditorPanel implements vscode.Disposable {
       <div class="pane-body" id="settingsPane"></div>
     </div>
   </div>
+
+  <div id="ctxMenu" class="ctx-menu" role="menu"></div>
 
   <div class="status-bar">
     <span id="statusText">Loading Power Queries...</span>
@@ -700,6 +849,12 @@ class PowerQueryEditorPanel implements vscode.Disposable {
   let draftFormula = '';
   let dirty = false;
   let previewLoading = false;
+  let previewLoadingStep = '';
+  let previewMaxRows = 100;
+  let previewRowFilter = '';
+  let showColumnQuality = true;
+  let sortColIdx = -1;
+  let sortDir = 1;
   let lastDiagnostics = [];
   let diagTimer = null;
   let nextConfirmId = 1;
@@ -891,7 +1046,13 @@ class PowerQueryEditorPanel implements vscode.Disposable {
     const q = state.selectedQuery;
     if (activeTab === 'preview') {
       if (previewLoading) {
-        el.innerHTML = '<div class="empty-state"><span class="spinner"></span>Evaluating <strong>' + esc(q.name) + '</strong> in Excel...</div>';
+        const stepTag = previewLoadingStep ? (' @ step <strong>' + esc(previewLoadingStep) + '</strong>') : '';
+        el.innerHTML = '<div class="empty-state">'
+          + '<p><span class="spinner"></span>Evaluating <strong>' + esc(q.name) + '</strong>' + stepTag + ' in Excel...</p>'
+          + '<button id="btnCancelPreview">Cancel</button>'
+          + '</div>';
+        const cb = $('btnCancelPreview');
+        if (cb) cb.addEventListener('click', () => vscode.postMessage({ type: 'cancelPreview' }));
         return;
       }
       const p = state.preview;
@@ -904,27 +1065,161 @@ class PowerQueryEditorPanel implements vscode.Disposable {
       }
       const sourceLabel = p.source === 'excel-com' ? 'Excel COM' : 'Offline literal';
       const badgeClass = p.source === 'excel-com' ? 'badge excel' : 'badge';
-      let html = '<div class="preview-bar">'
-        + '<span>' + esc(p.columns.length + ' columns, ' + (p.totalRowCount ?? p.rows.length) + ' rows' + (p.truncated ? ' (showing top ' + p.rows.length + ')' : ''))
+      const timingInfo = typeof p.elapsedMs === 'number' ? (' | ' + p.elapsedMs + 'ms' + (p.sessionReused ? ' warm' : '')) : '';
+      const stepInfo = p.stepName ? (' | Step: ' + p.stepName) : '';
+
+      // Apply client-side filter & sort
+      const filterLower = previewRowFilter.trim().toLowerCase();
+      let displayRows = p.rows.map((row, origIdx) => ({ row, origIdx }));
+      if (filterLower) {
+        displayRows = displayRows.filter(({ row }) => row.some(cell => String(cell ?? '').toLowerCase().includes(filterLower)));
+      }
+      if (sortColIdx >= 0 && sortColIdx < p.columns.length) {
+        displayRows = [...displayRows].sort((a, b) => {
+          const av = String(a.row[sortColIdx] ?? '');
+          const bv = String(b.row[sortColIdx] ?? '');
+          const an = Number(av.replace(/[$,%\s,]/g, ''));
+          const bn = Number(bv.replace(/[$,%\s,]/g, ''));
+          if (av.trim() !== '' && bv.trim() !== '' && !Number.isNaN(an) && !Number.isNaN(bn)) {
+            return (an - bn) * sortDir;
+          }
+          return av.localeCompare(bv) * sortDir;
+        });
+      }
+
+      const typeBadge = (t) => t === 'number' ? '123' : t === 'logical' ? 'T/F' : t === 'date' ? 'Date' : t === 'text' ? 'ABC' : t === 'mixed' ? 'Any' : 'Null';
+      const profiles = p.profiles || [];
+
+      let html = '<div class="preview-tools">'
+        + '<input id="previewFilterInput" placeholder="Filter preview rows..." value="' + esc(previewRowFilter) + '" aria-label="Filter preview rows" />'
+        + '<select id="previewMaxRowsSel" aria-label="Max preview rows">'
+        + [50, 100, 200, 500, 1000].map(n => '<option value="' + n + '"' + (previewMaxRows === n ? ' selected' : '') + '>' + n + ' rows</option>').join('')
+        + '</select>'
+        + '<button id="btnToggleQuality" title="Toggle column type & quality profiling">' + (showColumnQuality ? 'Hide Quality' : 'Column Quality') + '</button>'
+        + '<button id="btnCopyTsv" title="Copy visible grid as TSV">Copy TSV</button>'
+        + '<button id="btnCopyCsv" title="Copy visible grid as CSV">Copy CSV</button>'
+        + '<button id="btnCopyMd" title="Copy visible grid as Markdown table">Copy MD</button>'
+        + '</div>'
+        + '<div class="preview-bar">'
+        + '<span>' + esc(p.columns.length + ' columns, ' + displayRows.length + (filterLower ? (' / ' + p.rows.length + ' matched') : '') + ' of ' + (p.totalRowCount ?? p.rows.length) + ' rows' + (p.truncated ? ' (capped)' : '') + stepInfo + timingInfo)
         + (p.message ? ' | ' + esc(p.message) : '') + '</span>'
         + '<span class="' + badgeClass + '">' + esc(sourceLabel) + '</span>'
         + '</div><table class="grid"><thead><tr><th class="rn">#</th>'
-        + p.columns.map(c => '<th title="' + esc(c) + '">' + esc(c) + '</th>').join('')
+        + p.columns.map((c, ci) => {
+          const prof = profiles[ci];
+          const arrow = sortColIdx === ci ? (sortDir === 1 ? ' ▲' : ' ▼') : '';
+          let qualHtml = '';
+          let tip = c + ' (click to sort, right-click for M step actions)';
+          if (showColumnQuality && prof) {
+            const total = Math.max(1, prof.nonNullCount + prof.emptyCount + prof.errorCount);
+            const okPct = Math.round((prof.nonNullCount / total) * 100);
+            const empPct = Math.round((prof.emptyCount / total) * 100);
+            const errPct = Math.max(0, 100 - okPct - empPct);
+            tip = c + ' | Type: ' + prof.inferredType + ' | Valid: ' + prof.nonNullCount + ', Empty: ' + prof.emptyCount + ', Errors: ' + prof.errorCount + ', Distinct: ' + prof.distinctCount + (prof.min !== undefined ? (' | Range: ' + prof.min + ' .. ' + prof.max) : '');
+            qualHtml = '<div class="qual-bar"><div class="qual-ok" style="width:' + okPct + '%"></div><div class="qual-empty" style="width:' + empPct + '%"></div><div class="qual-err" style="width:' + errPct + '%"></div></div>'
+              + '<div class="qual-meta">' + prof.distinctCount + ' distinct' + (prof.emptyCount > 0 ? (', ' + prof.emptyCount + ' empty') : '') + (prof.errorCount > 0 ? (', ' + prof.errorCount + ' err') : '') + '</div>';
+          }
+          const pill = prof ? '<span class="type-pill">' + typeBadge(prof.inferredType) + '</span>' : '';
+          return '<th data-ci="' + ci + '" title="' + esc(tip) + '"><div class="th-top"><span>' + esc(c) + arrow + '</span>' + pill + '</div>' + qualHtml + '</th>';
+        }).join('')
         + '</tr></thead><tbody>';
-      p.rows.forEach((row, idx) => {
-        html += '<tr><td class="rn">' + (idx + 1) + '</td>' + p.columns.map((_, ci) => {
+      displayRows.forEach(({ row, origIdx }) => {
+        html += '<tr><td class="rn">' + (origIdx + 1) + '</td>' + p.columns.map((colName, ci) => {
           const val = row[ci] ?? '';
-          return '<td title="' + esc(val) + '">' + esc(val) + '</td>';
+          return '<td data-ci="' + ci + '" data-val="' + esc(val) + '" title="' + esc(val) + ' (right-click for actions)">' + esc(val) + '</td>';
         }).join('') + '</tr>';
       });
       html += '</tbody></table>';
       el.innerHTML = html;
       el.scrollTop = prevScrollTop;
       el.scrollLeft = prevScrollLeft;
+
+      const fInput = $('previewFilterInput');
+      if (fInput) {
+        fInput.addEventListener('input', (ev) => {
+          previewRowFilter = ev.target.value;
+          renderCenter();
+          const again = $('previewFilterInput');
+          if (again) { again.focus(); again.setSelectionRange(previewRowFilter.length, previewRowFilter.length); }
+        });
+      }
+      const maxSel = $('previewMaxRowsSel');
+      if (maxSel) {
+        maxSel.addEventListener('change', (ev) => {
+          previewMaxRows = Number(ev.target.value) || 100;
+          triggerPreview(p.stepName);
+        });
+      }
+      $('btnToggleQuality').addEventListener('click', () => { showColumnQuality = !showColumnQuality; renderCenter(); });
+      const serializeGrid = (fmt) => {
+        const rowsOnly = displayRows.map(d => d.row);
+        if (fmt === 'tsv') {
+          return [p.columns.join('\\t'), ...rowsOnly.map(r => p.columns.map((_, i) => String(r[i] ?? '').replace(/[\\t\\r\\n]+/g, ' ')).join('\\t'))].join('\\r\\n');
+        }
+        if (fmt === 'csv') {
+          const csvCell = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+          return [p.columns.map(csvCell).join(','), ...rowsOnly.map(r => p.columns.map((_, i) => csvCell(r[i] ?? '')).join(','))].join('\\r\\n');
+        }
+        const mdCell = (v) => String(v ?? '').replace(/\\|/g, '\\\\|').replace(/[\\r\\n]+/g, ' ');
+        return [
+          '| ' + p.columns.map(mdCell).join(' | ') + ' |',
+          '| ' + p.columns.map(() => '---').join(' | ') + ' |',
+          ...rowsOnly.map(r => '| ' + p.columns.map((_, i) => mdCell(r[i] ?? '')).join(' | ') + ' |'),
+        ].join('\\r\\n');
+      };
+      $('btnCopyTsv').addEventListener('click', () => vscode.postMessage({ type: 'copyPreviewText', label: 'TSV', text: serializeGrid('tsv') }));
+      $('btnCopyCsv').addEventListener('click', () => vscode.postMessage({ type: 'copyPreviewText', label: 'CSV', text: serializeGrid('csv') }));
+      $('btnCopyMd').addEventListener('click', () => vscode.postMessage({ type: 'copyPreviewText', label: 'Markdown table', text: serializeGrid('md') }));
+
+      el.querySelectorAll('table.grid th[data-ci]').forEach(th => {
+        const ci = Number(th.getAttribute('data-ci'));
+        const colName = p.columns[ci];
+        th.addEventListener('click', () => {
+          if (sortColIdx === ci) { sortDir = -sortDir; } else { sortColIdx = ci; sortDir = 1; }
+          renderCenter();
+        });
+        th.addEventListener('contextmenu', (ev) => {
+          ev.preventDefault();
+          showContextMenu(ev.clientX, ev.clientY, 'Column: ' + colName, [
+            { label: 'Sort Ascending (M step)', run: () => runGridAction('sortAsc', colName) },
+            { label: 'Sort Descending (M step)', run: () => runGridAction('sortDesc', colName) },
+            { label: 'Filter Non-Empty (M step)', run: () => runGridAction('filterNonEmpty', colName) },
+            { sep: true },
+            { label: 'Change Type -> Text', run: () => runGridAction('changeType', colName, { mType: 'type text' }) },
+            { label: 'Change Type -> Whole Number', run: () => runGridAction('changeType', colName, { mType: 'Int64.Type' }) },
+            { label: 'Change Type -> Decimal Number', run: () => runGridAction('changeType', colName, { mType: 'type number' }) },
+            { label: 'Change Type -> Date', run: () => runGridAction('changeType', colName, { mType: 'type date' }) },
+            { label: 'Change Type -> Logical', run: () => runGridAction('changeType', colName, { mType: 'type logical' }) },
+            { sep: true },
+            { label: 'Rename Column...', run: () => runGridAction('renameColumn', colName) },
+            { label: 'Remove Duplicates', run: () => runGridAction('removeDuplicates', colName) },
+            { label: 'Remove Column', run: () => runGridAction('removeColumn', colName) },
+          ]);
+        });
+      });
+      el.querySelectorAll('table.grid td[data-ci]').forEach(td => {
+        td.addEventListener('contextmenu', (ev) => {
+          ev.preventDefault();
+          const ci = Number(td.getAttribute('data-ci'));
+          const colName = p.columns[ci];
+          const val = td.getAttribute('data-val') ?? '';
+          const shortVal = val.length > 24 ? (val.slice(0, 23) + '…') : val;
+          showContextMenu(ev.clientX, ev.clientY, colName, [
+            { label: 'Copy Value', run: () => vscode.postMessage({ type: 'copyPreviewText', label: 'cell value', text: val }) },
+            { sep: true },
+            { label: 'Filter Equals "' + shortVal + '"', run: () => runGridAction('filterEquals', colName, { value: val }) },
+            { label: 'Filter Does Not Equal "' + shortVal + '"', run: () => runGridAction('filterNotEquals', colName, { value: val }) },
+          ]);
+        });
+      });
       return;
     }
 
     if (activeTab === 'deps') {
+      const cycles = state.graphCycles || [];
+      const cycleBanner = cycles.length > 0
+        ? '<div class="cycle-warn"><strong>Static Analysis:</strong> ' + cycles.map(c => esc(c.message)).join(' | ') + '</div>'
+        : '';
       const all = state.listing.queries;
       const qLower = q.name.toLowerCase();
       const upstream = [...new Set((q.dependencies || []).filter(n => n.toLowerCase() !== qLower))];
@@ -955,7 +1250,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
           + '</g>';
       }
       svg += '</svg></div>';
-      el.innerHTML = '<div style="margin-bottom:8px;font-size:11px;color:var(--muted);">Upstream (' + upstream.length + ') -> <strong>' + esc(q.name) + '</strong> -> Downstream (' + downstream.length + '). Click any node to open it.</div>' + svg;
+      el.innerHTML = cycleBanner + '<div style="margin-bottom:8px;font-size:11px;color:var(--muted);">Upstream (' + upstream.length + ') -> <strong>' + esc(q.name) + '</strong> -> Downstream (' + downstream.length + '). Click any node to open it.</div>' + svg;
       el.querySelectorAll('.dep-node').forEach(g => {
         const go = () => {
           const targetQ = g.getAttribute('data-q');
@@ -1047,6 +1342,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
         html += '<div class="step-item ' + (sel ? 'selected' : '') + '" role="option" tabindex="0" aria-selected="' + (sel ? 'true' : 'false') + '" data-idx="' + idx + '" title="Double-click to rename">'
           + '<span>' + esc(step.name) + ' <span class="q-meta">(' + esc(step.category) + ')</span></span>'
           + '<span class="step-actions">'
+          + '<button data-op="previewStep" data-idx="' + idx + '" aria-label="Preview data at this step" title="Preview data at this step in Excel">▶</button>'
           + '<button data-op="moveUp" data-idx="' + idx + '" aria-label="Move step up" title="Move Up"' + (canUp ? '' : ' disabled') + '>↑</button>'
           + '<button data-op="moveDown" data-idx="' + idx + '" aria-label="Move step down" title="Move Down"' + (canDown ? '' : ' disabled') + '>↓</button>'
           + '<button data-op="renameStep" data-idx="' + idx + '" aria-label="Rename step" title="Rename">✎</button>'
@@ -1094,11 +1390,20 @@ class PowerQueryEditorPanel implements vscode.Disposable {
       btn.addEventListener('click', (ev) => {
         ev.stopPropagation();
         if (btn.disabled) return;
+        const op = btn.getAttribute('data-op');
+        const idx = Number(btn.getAttribute('data-idx'));
+        if (op === 'previewStep') {
+          selectedStepIndex = idx;
+          syncFormulaBar();
+          renderSettings();
+          triggerPreview(q.steps[idx]?.name);
+          return;
+        }
         confirmDiscardIfDirty(() => vscode.postMessage({
           type: 'applyStepMutation',
           queryName: q.name,
-          op: btn.getAttribute('data-op'),
-          index: Number(btn.getAttribute('data-idx')),
+          op,
+          index: idx,
         }));
       });
     });
@@ -1152,12 +1457,62 @@ class PowerQueryEditorPanel implements vscode.Disposable {
     setDirty(false);
   }
 
-  function triggerPreview() {
+  function hideContextMenu() {
+    const m = $('ctxMenu');
+    if (m) { m.classList.remove('visible'); m.innerHTML = ''; }
+  }
+
+  function showContextMenu(x, y, header, items) {
+    const m = $('ctxMenu');
+    if (!m) return;
+    let html = '<div class="ctx-hdr">' + esc(header) + '</div>';
+    items.forEach((it, idx) => {
+      if (it.sep) { html += '<div class="ctx-sep"></div>'; }
+      else { html += '<div class="ctx-item" role="menuitem" data-midx="' + idx + '">' + esc(it.label) + '</div>'; }
+    });
+    m.innerHTML = html;
+    m.classList.add('visible');
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const rect = m.getBoundingClientRect();
+    m.style.left = Math.max(4, Math.min(x, vw - rect.width - 6)) + 'px';
+    m.style.top = Math.max(4, Math.min(y, vh - rect.height - 6)) + 'px';
+    m.querySelectorAll('.ctx-item').forEach(el => {
+      el.addEventListener('click', () => {
+        const it = items[Number(el.getAttribute('data-midx'))];
+        hideContextMenu();
+        if (it && it.run) it.run();
+      });
+    });
+  }
+
+  function runGridAction(action, column, extra) {
+    if (!state?.selectedQuery) return;
+    confirmDiscardIfDirty(() => vscode.postMessage({
+      type: 'applyStepMutation',
+      queryName: state.selectedQuery.name,
+      op: 'gridAction',
+      action,
+      column,
+      ...(extra || {}),
+    }));
+  }
+
+  document.addEventListener('click', hideContextMenu);
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') hideContextMenu(); });
+
+  function triggerPreview(explicitStepName) {
     if (!state?.selectedQuery || previewLoading) return;
     clearError();
+    const steps = state.selectedQuery.steps || [];
+    const stepName = explicitStepName !== undefined
+      ? explicitStepName
+      : (selectedStepIndex >= 0 && selectedStepIndex < steps.length - 1 ? steps[selectedStepIndex].name : undefined);
     vscode.postMessage({
       type: 'previewInExcel',
       queryName: state.selectedQuery.name,
+      maxRows: previewMaxRows,
+      ...(stepName ? { stepName } : {}),
       ...(dirty ? { draftFormula } : {}),
     });
   }
@@ -1223,7 +1578,17 @@ class PowerQueryEditorPanel implements vscode.Disposable {
       previewLoading = false;
       clearError();
       const currName = state.selectedQuery ? state.selectedQuery.name : null;
+      if (currName !== prevName) {
+        previewRowFilter = '';
+        sortColIdx = -1;
+        sortDir = 1;
+      }
       lastQueryName = currName;
+      const tabCode = $('tabCode');
+      if (tabCode) {
+        const dc = state.diagnosticCount || 0;
+        tabCode.textContent = dc > 0 ? ('M Formula (' + dc + ')') : 'M Formula';
+      }
       draftFormula = state.selectedQuery ? state.selectedQuery.formula : '';
       setDirty(false);
       if (typeof state.focusStepIndex === 'number') {
@@ -1251,15 +1616,24 @@ class PowerQueryEditorPanel implements vscode.Disposable {
       renderSettings();
     } else if (msg.type === 'previewLoading') {
       previewLoading = true;
+      previewLoadingStep = msg.stepName || '';
       updateRibbonState();
-      setStatus('Evaluating "' + msg.queryName + '" in Excel...');
+      setStatus('Evaluating "' + msg.queryName + '"' + (previewLoadingStep ? (' @ step "' + previewLoadingStep + '"') : '') + ' in Excel...');
       if (activeTab === 'preview') renderCenter();
     } else if (msg.type === 'previewDone') {
       previewLoading = false;
+      previewLoadingStep = '';
       updateRibbonState();
+      if (msg.statusMessage) setStatus(msg.statusMessage);
       if (activeTab === 'preview') renderCenter();
+    } else if (msg.type === 'status') {
+      if (msg.message) setStatus(msg.message);
     } else if (msg.type === 'diagnostics') {
       lastDiagnostics = msg.diagnostics || [];
+      const tabCode = $('tabCode');
+      if (tabCode) {
+        tabCode.textContent = lastDiagnostics.length > 0 ? ('M Formula (' + lastDiagnostics.length + ')') : 'M Formula';
+      }
       renderDiagnosticsPanel();
     } else if (msg.type === 'confirmDiscardResult') {
       const cb = pendingConfirms.get(msg.requestId);

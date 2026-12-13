@@ -33,6 +33,7 @@ import {
 } from '../../src/powerQuery/mStdLib';
 import {
 	analyzeMFormula,
+	analyzePowerQueryGraph,
 	findMIdentifierOccurrences,
 	formatMFormula,
 	inferKnownColumns,
@@ -40,7 +41,14 @@ import {
 	tryExtractLiteralTablePreview,
 } from '../../src/powerQuery/mLanguage';
 import { decodePowerQueryUri, encodePowerQueryUri, XlidePowerQueryFileSystemProvider } from '../../src/powerQuery/pqFileSystem';
-import { buildExcelPowerQueryPreviewScript } from '../../src/powerQuery/pqLivePreview';
+import {
+	buildExcelPowerQueryPreviewScript,
+	buildExcelPreviewWorkerScript,
+	computeColumnProfiles,
+	formatExcelComPreviewError,
+	sliceFormulaToStep,
+	wrapFormulaForTablePreview,
+} from '../../src/powerQuery/pqLivePreview';
 import { containerContextValue } from '../../src/macroContainerUi';
 import { READ_ONLY_AGENT_TOOLS } from '../../src/agentMcpServer';
 
@@ -226,5 +234,83 @@ describe('Power Query M language intelligence & Excel surface', () => {
 		expect(Buffer.from(bytes).toString('utf8')).toBe('let Source = 1 in Source');
 		expect(readCalls).toBe(1);
 		provider.dispose();
+	});
+
+	it('slices formulas to intermediate steps, wraps non-table expressions, computes column profiles, and formats COM errors', () => {
+		const multiStep = [
+			'let',
+			'    Source = #table({"Name", "Amount"}, {{"A", 10}, {"B", 20}}),',
+			'    Filtered = Table.SelectRows(Source, each [Amount] > 15),',
+			'    Sorted = Table.Sort(Filtered, {{"Amount", Order.Descending}})',
+			'in',
+			'    Sorted',
+		].join('\r\n');
+		const sliced = sliceFormulaToStep(multiStep, 'Filtered');
+		expect(sliced).toContain('Source = #table');
+		expect(sliced).toContain('Filtered = Table.SelectRows');
+		expect(sliced).not.toContain('Sorted =');
+		expect(sliced.trim().endsWith('in\r\n    Filtered')).toBe(true);
+
+		const wrapped = wrapFormulaForTablePreview('42');
+		expect(wrapped).toContain('Value.Is(__xlide_res, type table)');
+		expect(wrapped).toContain('Table.FromList');
+		expect(wrapped).toContain('Record.ToTable');
+
+		const profiles = computeColumnProfiles(
+			['Amount', 'Active', 'When', 'Note'],
+			[
+				['10', 'true', '2026-01-01', 'alpha'],
+				['25', 'false', '2026-02-01', ''],
+				['#DIV/0!', 'true', '2026-01-01', 'beta'],
+			],
+		);
+		expect(profiles[0]).toMatchObject({ inferredType: 'number', nonNullCount: 2, errorCount: 1, min: '10', max: '25' });
+		expect(profiles[1]).toMatchObject({ inferredType: 'logical', nonNullCount: 3, distinctCount: 2 });
+		expect(profiles[2]).toMatchObject({ inferredType: 'date', nonNullCount: 3, distinctCount: 2 });
+		expect(profiles[3]).toMatchObject({ inferredType: 'text', nonNullCount: 2, emptyCount: 1 });
+
+		expect(formatExcelComPreviewError('Formula.Firewall: Query references other queries')).toContain('Privacy Levels');
+		expect(formatExcelComPreviewError('80040154 Class not registered')).toContain('Microsoft Excel desktop');
+		expect(buildExcelPreviewWorkerScript()).toContain('XLIDE_PQ_WORKER_READY');
+		expect(buildExcelPowerQueryPreviewScript('C:\\Work\\Book.xlsx', 'Q1', 50, '42')).toContain('$overrideFormula = \'42\'');
+	});
+
+	it('reports static analysis diagnostics for empty let, step cycles, duplicate keys/columns, folding, O(N^2) counts, dynamic URLs, and query graph cycles', () => {
+		expect(analyzeMFormula('let in 1').some((d) => d.code === 'pq-empty-let')).toBe(true);
+		expect(analyzeMFormula('let A = B + 1, B = A + 1 in A').some((d) => d.code === 'pq-cyclic-step')).toBe(true);
+		expect(analyzeMFormula('let A = A + 1 in A').some((d) => d.code === 'pq-cyclic-step')).toBe(true);
+		// Explicit `@Fact` recursion is valid M and must NOT trigger pq-cyclic-step
+		expect(analyzeMFormula('let Fact = (n) => if n <= 1 then 1 else n * @Fact(n - 1) in Fact').some((d) => d.code === 'pq-cyclic-step')).toBe(false);
+
+		expect(analyzeMFormula('[A = 1, A = 2]').some((d) => d.code === 'pq-duplicate-record-key')).toBe(true);
+		expect(analyzeMFormula('#table({"X", "X"}, {{1, 2}})').some((d) => d.code === 'pq-duplicate-table-column')).toBe(true);
+		expect(analyzeMFormula('Table.RenameColumns(S, {{"A", "Z"}, {"B", "Z"}})').some((d) => d.code === 'pq-duplicate-table-column')).toBe(true);
+		expect(analyzeMFormula('let X = 10 / 0 in X').some((d) => d.code === 'pq-division-by-zero')).toBe(true);
+
+		const earlyBuf = [
+			'let',
+			'    Source = Excel.CurrentWorkbook(),',
+			'    Buf = Table.Buffer(Source),',
+			'    Filtered = Table.SelectRows(Buf, each [Name] <> null)',
+			'in',
+			'    Filtered',
+		].join('\n');
+		expect(analyzeMFormula(earlyBuf).some((d) => d.code === 'pq-table-buffer-early')).toBe(true);
+
+		expect(analyzeMFormula('Table.AddColumn(S, "N", each Table.RowCount(S))').some((d) => d.code === 'pq-count-in-each')).toBe(true);
+		expect(analyzeMFormula('Web.Contents("https://api.example.com/" & id)').some((d) => d.code === 'pq-web-contents-dynamic-url')).toBe(true);
+		expect(analyzeMFormula('File.Contents("C:\\Users\\Alice\\Desktop\\data.csv")').some((d) => d.code === 'pq-hardcoded-local-path')).toBe(true);
+
+		const cycles = analyzePowerQueryGraph([
+			{ name: 'QueryA', dependencies: ['QueryB'] },
+			{ name: 'QueryB', dependencies: ['QueryA'] },
+			{ name: 'QueryC', dependencies: ['QueryA'] },
+		]);
+		expect(cycles.length).toBeGreaterThanOrEqual(1);
+		expect(cycles[0].message).toContain('Cyclic query dependency');
+		expect(analyzePowerQueryGraph([
+			{ name: 'Raw', dependencies: [] },
+			{ name: 'Clean', dependencies: ['Raw'] },
+		])).toEqual([]);
 	});
 });

@@ -303,11 +303,42 @@ export function analyzeMFormula(source: string): MDiagnostic[] {
 		});
 	}
 
-	// 3. Duplicate step names & unused intermediate steps in top-level `let ... in ...`
+	// 2b. Empty `let in ...` check & duplicate record literal keys `[A = 1, A = 2]`
+	for (let i = 0; i < tokens.length; i++) {
+		const tok = tokens[i];
+		if (tok.kind === 'keyword' && tok.text === 'let' && tokens[i + 1]?.kind === 'keyword' && tokens[i + 1].text === 'in') {
+			diagnostics.push({
+				code: 'pq-empty-let',
+				severity: 'error',
+				message: `'let' expression must contain at least one variable binding before 'in'.`,
+				start: tok.start,
+				end: tokens[i + 1].end,
+			});
+		}
+		if (tok.text === '[') {
+			checkDuplicateRecordKeys(tokens, i, diagnostics);
+		}
+		if (tok.kind === 'operator' && tok.text === '/' && tokens[i + 1]?.kind === 'number') {
+			const numVal = Number(tokens[i + 1].text);
+			if (numVal === 0) {
+				diagnostics.push({
+					code: 'pq-division-by-zero',
+					severity: 'warning',
+					message: `Division by literal zero produces Infinity or NaN in Power Query M.`,
+					start: tok.start,
+					end: tokens[i + 1].end,
+				});
+			}
+		}
+	}
+
+	// 3. Duplicate step names, cyclic step references, query-folding hints, and unused steps
 	const steps = extractAppliedSteps(source);
 	if (steps.length > 0) {
 		const seen = new Map<string, PowerQueryStep>();
+		const stepNameSet = new Set<string>();
 		for (const step of steps) {
+			stepNameSet.add(step.name);
 			const prev = seen.get(step.name);
 			if (prev) {
 				diagnostics.push({
@@ -321,6 +352,39 @@ export function analyzeMFormula(source: string): MDiagnostic[] {
 				seen.set(step.name, step);
 			}
 		}
+
+		// Build per-step local dependency map (excluding `@Name` explicit recursion) for cycle detection
+		const stepDeps = new Map<string, Set<string>>();
+		let bufferStepIndex = -1;
+		for (let s = 0; s < steps.length; s++) {
+			const step = steps[s];
+			const refs = new Set<string>();
+			collectReferencedIdentifiers(step.expression, refs, /* skipAtRecursive */ true);
+			const localDeps = new Set<string>();
+			for (const r of refs) {
+				if (stepNameSet.has(r)) { localDeps.add(r); }
+			}
+			stepDeps.set(step.name, localDeps);
+
+			// Query-folding check: Table.Buffer followed later by Filter/Sort/Group/FirstN
+			if (bufferStepIndex < 0 && /\bTable\.Buffer\s*\(/i.test(step.expression)) {
+				bufferStepIndex = s;
+			} else if (
+				bufferStepIndex >= 0
+				&& /\bTable\.(?:SelectRows|Sort|Group|FuzzyGroup|FirstN|Skip|Distinct)\s*\(/i.test(step.expression)
+			) {
+				const bufStep = steps[bufferStepIndex];
+				diagnostics.push({
+					code: 'pq-table-buffer-early',
+					severity: 'warning',
+					message: `Step '${bufStep.name}' calls Table.Buffer before '${step.name}', which breaks query folding and forces full table materialization.`,
+					start: bufStep.startOffset,
+					end: bufStep.startOffset + bufStep.rawName.length,
+				});
+				bufferStepIndex = -1; // report once per buffer
+			}
+		}
+		detectCyclicSteps(steps, stepDeps, diagnostics);
 
 		// Check if each non-result step is referenced anywhere in subsequent steps or in `in` (single backwards O(N) pass)
 		const inTok = findTopLevelMatchingIn(tokens);
@@ -346,7 +410,7 @@ export function analyzeMFormula(source: string): MDiagnostic[] {
 		}
 	}
 
-	// 4. Known standard-library namespace member & argument count checks
+	// 4. Known standard-library namespace member, argument count, and semantic static analysis checks
 	for (let i = 0; i < tokens.length; i++) {
 		const tok = tokens[i];
 		if (tok.kind === 'ident' && tokens[i + 1]?.text === '.' && tokens[i + 2]?.kind === 'ident') {
@@ -368,17 +432,307 @@ export function analyzeMFormula(source: string): MDiagnostic[] {
 					});
 				} else if (entry.kind === 'function' && tokens[i + 3]?.text === '(') {
 					checkCallArgCount(tokens, i + 3, entry, diagnostics);
+					checkCallSemantics(tokens, i, i + 3, fullName, diagnostics);
 				}
 			}
 		} else if (tok.kind === 'intrinsic' && tokens[i + 1]?.text === '(') {
 			const entry = M_STDLIB_BY_NAME.get(tok.text);
 			if (entry && entry.kind === 'intrinsic') {
 				checkCallArgCount(tokens, i + 1, entry, diagnostics);
+				if (tok.text.toLowerCase() === '#table') {
+					checkHashTableDuplicateColumns(tokens, i + 1, diagnostics);
+				}
 			}
+		} else if (tok.kind === 'keyword' && tok.text === 'each') {
+			checkExpensiveCountInEach(tokens, i, diagnostics);
 		}
 	}
 
 	return diagnostics;
+}
+
+export interface PowerQueryGraphCycle {
+	queryName: string;
+	cycle: string[];
+	message: string;
+}
+
+/**
+ * Detects cyclic query dependencies across a workbook's Power Queries
+ * (for example `A -> B -> A`).
+ */
+export function analyzePowerQueryGraph(
+	queries: ReadonlyArray<{ name: string; dependencies: readonly string[] }>,
+): PowerQueryGraphCycle[] {
+	const adj = new Map<string, string[]>();
+	const canonical = new Map<string, string>();
+	for (const q of queries) {
+		canonical.set(q.name.toLowerCase(), q.name);
+		adj.set(q.name.toLowerCase(), [...q.dependencies]);
+	}
+	const reported = new Set<string>();
+	const cycles: PowerQueryGraphCycle[] = [];
+
+	for (const q of queries) {
+		const startKey = q.name.toLowerCase();
+		const stack: string[] = [q.name];
+		const visited = new Set<string>();
+		const dfs = (currKey: string): boolean => {
+			for (const dep of adj.get(currKey) ?? []) {
+				const depKey = dep.toLowerCase();
+				if (depKey === startKey) {
+					const cyclePath = [...stack, q.name];
+					if (!reported.has(startKey)) {
+						reported.add(startKey);
+						cycles.push({
+							queryName: q.name,
+							cycle: cyclePath,
+							message: `Cyclic query dependency detected: ${cyclePath.join(' -> ')}.`,
+						});
+					}
+					return true;
+				}
+				if (!visited.has(depKey) && adj.has(depKey)) {
+					visited.add(depKey);
+					stack.push(canonical.get(depKey) ?? dep);
+					if (dfs(depKey)) { return true; }
+					stack.pop();
+				}
+			}
+			return false;
+		};
+		dfs(startKey);
+	}
+	return cycles;
+}
+
+function checkDuplicateRecordKeys(
+	tokens: readonly MToken[],
+	openBracketIdx: number,
+	diagnostics: MDiagnostic[],
+): void {
+	const seen = new Set<string>();
+	let depth = 0;
+	for (let i = openBracketIdx; i < tokens.length; i++) {
+		const tok = tokens[i];
+		if (tok.text === '[' || tok.text === '(' || tok.text === '{') {
+			depth++;
+			continue;
+		}
+		if (tok.text === ']' || tok.text === ')' || tok.text === '}') {
+			depth--;
+			if (depth === 0) { break; }
+			continue;
+		}
+		if (depth === 1 && (tok.kind === 'ident' || tok.kind === 'quotedIdent') && tokens[i + 1]?.text === '=') {
+			const prev = tokens[i - 1]?.text;
+			if (prev === '[' || prev === ',') {
+				const key = unquoteMIdentifier(tok.text);
+				if (seen.has(key)) {
+					diagnostics.push({
+						code: 'pq-duplicate-record-key',
+						severity: 'error',
+						message: `Duplicate record field '${key}' in record literal.`,
+						start: tok.start,
+						end: tok.end,
+					});
+				} else {
+					seen.add(key);
+				}
+			}
+		}
+	}
+}
+
+function detectCyclicSteps(
+	steps: readonly PowerQueryStep[],
+	stepDeps: ReadonlyMap<string, ReadonlySet<string>>,
+	diagnostics: MDiagnostic[],
+): void {
+	const stepByName = new Map(steps.map((s) => [s.name, s]));
+	const reported = new Set<string>();
+	for (const step of steps) {
+		if (reported.has(step.name)) { continue; }
+		const visited = new Set<string>();
+		const path: string[] = [step.name];
+		const dfs = (curr: string): boolean => {
+			for (const next of stepDeps.get(curr) ?? []) {
+				if (next === step.name) {
+					const cycle = [...path, step.name];
+					reported.add(step.name);
+					diagnostics.push({
+						code: 'pq-cyclic-step',
+						severity: 'error',
+						message: next === curr
+							? `Step '${step.name}' references itself without '@${step.name}', causing a cyclic reference error at runtime.`
+							: `Cyclic step dependency detected: ${cycle.join(' -> ')}.`,
+						start: step.startOffset,
+						end: step.startOffset + step.rawName.length,
+					});
+					return true;
+				}
+				if (!visited.has(next) && stepByName.has(next)) {
+					visited.add(next);
+					path.push(next);
+					if (dfs(next)) { return true; }
+					path.pop();
+				}
+			}
+			return false;
+		};
+		dfs(step.name);
+	}
+}
+
+function checkHashTableDuplicateColumns(
+	tokens: readonly MToken[],
+	openParenIdx: number,
+	diagnostics: MDiagnostic[],
+): void {
+	if (tokens[openParenIdx + 1]?.text !== '{') { return; }
+	const colsClose = findMatchingBrace(tokens, openParenIdx + 1);
+	if (colsClose < 0) { return; }
+	const seen = new Set<string>();
+	for (let i = openParenIdx + 2; i < colsClose; i++) {
+		const tok = tokens[i];
+		if (tok.kind !== 'string') { continue; }
+		const col = unquoteMString(tok.text);
+		const key = col.toLowerCase();
+		if (seen.has(key)) {
+			diagnostics.push({
+				code: 'pq-duplicate-table-column',
+				severity: 'error',
+				message: `Duplicate column name '${col}' in #table literal.`,
+				start: tok.start,
+				end: tok.end,
+			});
+		} else {
+			seen.add(key);
+		}
+	}
+}
+
+function checkCallSemantics(
+	tokens: readonly MToken[],
+	calleeStartIdx: number,
+	openParenIdx: number,
+	fullName: string,
+	diagnostics: MDiagnostic[],
+): void {
+	// Find matching ')' for the call
+	let depth = 0;
+	let closeIdx = -1;
+	for (let i = openParenIdx; i < tokens.length; i++) {
+		const t = tokens[i].text;
+		if (t === '(' || t === '[' || t === '{') { depth++; }
+		else if (t === ')' || t === ']' || t === '}') {
+			depth--;
+			if (depth === 0) { closeIdx = i; break; }
+		}
+	}
+	if (closeIdx < 0) { return; }
+
+	// 1. Web.Contents("https://..." & ...) dynamic URL concatenation warning
+	if (fullName === 'Web.Contents') {
+		let d = 0;
+		for (let i = openParenIdx + 1; i < closeIdx; i++) {
+			const t = tokens[i].text;
+			if (t === '(' || t === '[' || t === '{') { d++; }
+			else if (t === ')' || t === ']' || t === '}') { d--; }
+			else if (d === 0 && t === ',') { break; } // end of 1st arg
+			else if (d === 0 && t === '&') {
+				diagnostics.push({
+					code: 'pq-web-contents-dynamic-url',
+					severity: 'warning',
+					message: `Web.Contents uses dynamic URL concatenation ('&'). Prefer a static base URL with [RelativePath = ..., Query = ...] options for refresh compatibility.`,
+					start: tokens[calleeStartIdx].start,
+					end: tokens[closeIdx].end,
+				});
+				break;
+			}
+		}
+		return;
+	}
+
+	// 2. Hardcoded local user path in File.Contents / Folder.Files
+	if (fullName === 'File.Contents' || fullName === 'Folder.Files' || fullName === 'Folder.Contents') {
+		const firstArg = tokens[openParenIdx + 1];
+		if (firstArg?.kind === 'string' && /^[A-Za-z]:\\Users\\/i.test(unquoteMString(firstArg.text))) {
+			diagnostics.push({
+				code: 'pq-hardcoded-local-path',
+				severity: 'info',
+				message: `Hardcoded user-profile path in ${fullName}. Consider using a Power Query Parameter so the workbook stays portable across machines.`,
+				start: firstArg.start,
+				end: firstArg.end,
+			});
+		}
+		return;
+	}
+
+	// 3. Duplicate target column names in Table.RenameColumns(src, {{"Old1", "New"}, {"Old2", "New"}})
+	if (fullName === 'Table.RenameColumns') {
+		const seenTargets = new Set<string>();
+		for (let i = openParenIdx + 1; i < closeIdx - 3; i++) {
+			if (
+				tokens[i].text === '{'
+				&& tokens[i + 1]?.kind === 'string'
+				&& tokens[i + 2]?.text === ','
+				&& tokens[i + 3]?.kind === 'string'
+			) {
+				const target = unquoteMString(tokens[i + 3].text);
+				const key = target.toLowerCase();
+				if (seenTargets.has(key)) {
+					diagnostics.push({
+						code: 'pq-duplicate-table-column',
+						severity: 'error',
+						message: `Duplicate target column name '${target}' in Table.RenameColumns.`,
+						start: tokens[i + 3].start,
+						end: tokens[i + 3].end,
+					});
+				} else {
+					seenTargets.add(key);
+				}
+			}
+		}
+	}
+}
+
+function checkExpensiveCountInEach(
+	tokens: readonly MToken[],
+	eachIdx: number,
+	diagnostics: MDiagnostic[],
+): void {
+	let depth = 0;
+	for (let i = eachIdx + 1; i < tokens.length; i++) {
+		const tok = tokens[i];
+		if (tok.text === '(' || tok.text === '[' || tok.text === '{') { depth++; continue; }
+		if (tok.text === ')' || tok.text === ']' || tok.text === '}') {
+			if (depth === 0) { break; }
+			depth--;
+			continue;
+		}
+		if (depth === 0 && (tok.text === ',' || (tok.kind === 'keyword' && tok.text === 'in'))) {
+			break;
+		}
+		if (
+			tok.kind === 'ident'
+			&& (tok.text === 'Table' || tok.text === 'List')
+			&& tokens[i + 1]?.text === '.'
+			&& tokens[i + 2]?.kind === 'ident'
+			&& (tokens[i + 2].text === 'RowCount' || tokens[i + 2].text === 'Count')
+			&& tokens[i + 3]?.text === '('
+		) {
+			const fullName = `${tok.text}.${tokens[i + 2].text}`;
+			diagnostics.push({
+				code: 'pq-count-in-each',
+				severity: 'warning',
+				message: `Calling '${fullName}' inside an 'each' row expression can cause O(N^2) evaluation. Precompute counts in a prior step when possible.`,
+				start: tok.start,
+				end: tokens[i + 2].end,
+			});
+			return;
+		}
+	}
 }
 
 function findTopLevelMatchingIn(tokens: readonly MToken[]): MToken | undefined {
@@ -525,11 +879,16 @@ function computeNonReferenceIndices(tokens: readonly MToken[]): Set<number> {
 	return skip;
 }
 
-function collectReferencedIdentifiers(expression: string, out: Set<string>): void {
+function collectReferencedIdentifiers(
+	expression: string,
+	out: Set<string>,
+	skipAtRecursive = false,
+): void {
 	const tokens = tokenizeM(expression).filter((t) => t.kind !== 'comment');
 	const skip = computeNonReferenceIndices(tokens);
 	for (let i = 0; i < tokens.length; i++) {
 		if (skip.has(i)) { continue; }
+		if (skipAtRecursive && tokens[i - 1]?.text === '@') { continue; }
 		const tok = tokens[i];
 		if (tok.kind !== 'ident' && tok.kind !== 'quotedIdent') { continue; }
 		out.add(unquoteMIdentifier(tok.text));
