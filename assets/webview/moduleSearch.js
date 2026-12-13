@@ -2,7 +2,7 @@
     const vscode = acquireVsCodeApi();
     const el = id => document.getElementById(id);
     const projects = new Map(), groups = new Map(), rows = new Map();
-    let worker, url, count = 0, complete = false, busy = false, incomplete = false;
+    let worker, url, activeMatchId, count = 0, complete = false, busy = false, incomplete = false;
     const send = data => vscode.postMessage(data);
     function resetWorker() {
         if (worker) { worker.terminate(); worker = undefined; }
@@ -22,6 +22,7 @@
         count = 0; complete = false; clearPreview(); controls();
     }
     function invalidate() {
+        if (!busy && count === 0 && !complete) { return; }
         send({ type: 'invalidate' }); busy = false; clearResults();
         el('status').textContent = 'Search again to update results.';
     }
@@ -35,6 +36,19 @@
             matchCase: el('matchCase').checked, wholeWord: el('wholeWord').checked, regex: el('regex').checked });
     };
     el('pattern').onkeydown = event => { if (event.key === 'Enter') { el('search').click(); } };
+    el('replacement').onkeydown = event => {
+        if (event.key === 'Enter' && !busy && complete && count > 0) {
+            const checked = [...rows].filter(([, row]) => row.check.checked).map(([id]) => id);
+            if (checked.length > 0) { preview(checked); }
+            else if (!incomplete) { preview([], true); }
+        }
+    };
+    window.addEventListener('keydown', event => {
+        if (event.key === 'Escape') {
+            if (busy) { send({ type: 'stop' }); }
+            else if (!el('apply').hidden) { clearPreview(); send({ type: 'replacementChanged' }); }
+        }
+    });
     for (const id of ['pattern', 'scope', 'matchCase', 'wholeWord', 'regex']) { el(id).addEventListener('input', invalidate); }
     el('replacement').oninput = () => { clearPreview(); send({ type: 'replacementChanged' }); };
     el('stop').onclick = () => { send({ type: 'stop' }); };
@@ -51,8 +65,9 @@
                 url = URL.createObjectURL(new Blob([searchWorkerSource], { type: 'application/javascript' }));
                 worker = new Worker(url);
                 worker.onmessage = ({ data }) => send({ type: 'matched', ...data });
-                worker.onerror = () => { send({ type: 'matched', id: data.id, error: 'Search worker failed.' }); resetWorker(); };
+                worker.onerror = () => { send({ type: 'matched', id: activeMatchId, error: 'Search worker failed.' }); resetWorker(); };
             }
+            activeMatchId = data.id;
             worker.postMessage(data);
         }
         if (data.type === 'scope') {

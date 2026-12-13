@@ -1,33 +1,45 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
 import type { VbaCaretPosition, VbaCaretProcedureTracker } from './vbaCaretProcedure';
+import { decodePowerQueryUri } from './powerQuery/pqFileSystem';
 
 /**
  * One status bar item: shows "XLIDE: <project> | <module> | <procedure>" when
- * the focused editor is a xlide-vba:// document, the way the VBE names where
- * the caret is. Click to refresh the XLIDE explorer.
+ * the focused editor is a xlide-vba:// document, or "<workbook> | <query>" when
+ * editing an xlide-pq:// Power Query document. Click to refresh the XLIDE explorer.
  */
 export class XlideStatusBar implements vscode.Disposable {
     private readonly _activeItem: vscode.StatusBarItem;
     private readonly _disposables: vscode.Disposable[] = [];
 
-    constructor(caret: VbaCaretProcedureTracker) {
+    constructor(private readonly _caret: VbaCaretProcedureTracker) {
         this._activeItem = vscode.window.createStatusBarItem(
+            'xlide.activeSymbol',
             vscode.StatusBarAlignment.Left,
             100,
         );
+        this._activeItem.name = 'XLIDE: Active Module or Power Query';
         this._activeItem.command = 'xlide.refreshExplorer';
         this._activeItem.tooltip = 'XLIDE: refresh sidebar';
 
         this._disposables.push(
             this._activeItem,
-            caret.onDidChange((position) => this._render(position)),
+            _caret.onDidChange((position) => this._render(position)),
+            vscode.window.onDidChangeActiveTextEditor(() => this._render(this._caret.current)),
         );
 
-        this._render(caret.current);
+        this._render(_caret.current);
     }
 
     private _render(position: VbaCaretPosition | undefined): void {
+        const activeUri = vscode.window.activeTextEditor?.document.uri;
+        const pq = activeUri ? decodePowerQueryUri(activeUri) : undefined;
+        if (pq) {
+            this._activeItem.text = `$(database) ${path.basename(pq.projectPath)} | ${pq.queryName}`;
+            this._activeItem.tooltip = `${pq.projectPath} (click to refresh XLIDE explorer)`;
+            this._activeItem.show();
+            return;
+        }
         // A VB6 module is a file the editor already names in its own tab; the
         // item speaks for the modules that have no file of their own.
         if (!position || position.native) {
@@ -36,7 +48,7 @@ export class XlideStatusBar implements vscode.Disposable {
         }
         this._activeItem.text = '$(file-code) '
             + `${path.basename(position.projectPath)} | ${position.moduleName} | ${position.label}`;
-        this._activeItem.tooltip = position.projectPath;
+        this._activeItem.tooltip = `${position.projectPath} (click to refresh XLIDE explorer)`;
         this._activeItem.show();
     }
 

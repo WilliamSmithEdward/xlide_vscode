@@ -63,11 +63,13 @@ const SETTING_SECTIONS: ReadonlyArray<{ id: XlideGlobalSettingSection; title: st
 
 function registerXlideGlobalSettingsWebview(out: vscode.OutputChannel): vscode.Disposable {
     let panel: vscode.WebviewPanel | undefined;
+    let renderDirty = false;
 
     const render = () => {
         if (!panel) {
             return;
         }
+        renderDirty = false;
         panel.webview.html = renderXlideGlobalSettingsHtml(
             panel.webview,
             buildXlideGlobalSettingsModel(vscode.workspace.getConfiguration('xlide')),
@@ -110,11 +112,15 @@ function registerXlideGlobalSettingsWebview(out: vscode.OutputChannel): vscode.D
                 } catch (err) {
                     const error = errorMessage(err);
                     out.appendLine(`[globalSettings] Settings update failed: ${error}`);
-                    await panel?.webview.postMessage({
-                        type: 'error',
-                        error: `XLIDE: Settings update failed: ${error}`,
-                    });
                     render();
+                    try {
+                        await panel?.webview.postMessage({
+                            type: 'error',
+                            error: `XLIDE: Settings update failed: ${error}`,
+                        });
+                    } catch {
+                        // Panel may have been disposed before error delivery.
+                    }
                 }
             });
             // Keep the queue chained even if a handler rejects, and return the
@@ -122,18 +128,28 @@ function registerXlideGlobalSettingsWebview(out: vscode.OutputChannel): vscode.D
             messageQueue = run.catch(() => undefined);
             return run;
         }, undefined, panelDisposables);
+        panel.onDidChangeViewState?.((event) => {
+            if (event.webviewPanel.visible && renderDirty) {
+                render();
+            }
+        }, undefined, panelDisposables);
         panel.onDidDispose(() => {
             for (const disposable of panelDisposables) {
                 disposable.dispose();
             }
             panel = undefined;
+            renderDirty = false;
         });
         render();
     });
 
     const configWatcher = vscode.workspace.onDidChangeConfiguration((event) => {
         if (event.affectsConfiguration('xlide')) {
-            render();
+            if (panel && panel.visible !== false) {
+                render();
+            } else if (panel) {
+                renderDirty = true;
+            }
         }
     });
 

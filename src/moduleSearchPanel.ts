@@ -95,8 +95,8 @@ export class ModuleSearchPanel implements vscode.Disposable {
 
     dispose(): void {
         if (this.disposed) { return; }
-        this.invalidate();
         this.disposed = true;
+        this.invalidate();
         for (const disposable of this.disposables.splice(0)) { disposable.dispose(); }
         this.panel.dispose();
     }
@@ -116,7 +116,9 @@ export class ModuleSearchPanel implements vscode.Disposable {
             this.send({ type: 'scope', project: this.origin?.filePath ?? '', module: this.origin?.moduleName ?? '',
                 projectAvailable: !!this.origin?.filePath, moduleAvailable: !!this.origin?.moduleName,
                 selected: this.origin?.moduleName ? 'module' : this.origin?.filePath ? 'project' : 'all' });
-        } else if (m.type === 'invalidate' || m.type === 'stop') {
+        } else if (m.type === 'invalidate') {
+            this.invalidate();
+        } else if (m.type === 'stop') {
             this.invalidate();
             this.send({ type: 'stopped' });
         } else if (m.type === 'replacementChanged') {
@@ -174,6 +176,10 @@ export class ModuleSearchPanel implements vscode.Disposable {
         this.send({ type: 'busy' });
         const errors: string[] = [];
         let length = 0;
+        const openDocsByKey = new Map<string, vscode.TextDocument>();
+        for (const doc of vscode.workspace.textDocuments) {
+            try { openDocsByKey.set(documentKey(doc.uri), doc); } catch { /* ignore non-module URIs */ }
+        }
         try {
             for (const project of targets) {
                 if (!current() || this.hits.length >= MAX_MATCHES) { break; }
@@ -183,10 +189,7 @@ export class ModuleSearchPanel implements vscode.Disposable {
                         if (!current()) { return; }
                         if (scope === 'module' && module.name !== this.origin?.moduleName) { continue; }
                         let uri = module.filePath ? workspaceUriFor(module.filePath) : encodeModuleUri(project.filePath, module.name);
-                        const key = documentKey(uri);
-                        const open = vscode.workspace.textDocuments.find(doc => {
-                            try { return documentKey(doc.uri) === key; } catch { return false; }
-                        });
+                        const open = openDocsByKey.get(documentKey(uri));
                         if (open) { uri = open.uri; }
                         const source = open ? open.getText() : Buffer.from(module.filePath
                             ? await vscode.workspace.fs.readFile(uri) : await this.deps.fsProvider.readFile(uri)).toString('utf8');

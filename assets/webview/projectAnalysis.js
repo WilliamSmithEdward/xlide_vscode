@@ -133,9 +133,11 @@
                 table.appendChild(element('div', 'empty', 'No analysis findings.'));
                 return;
             }
+            const frag = document.createDocumentFragment();
             for (const row of rows) {
-                table.appendChild(row);
+                frag.appendChild(row);
             }
+            table.appendChild(frag);
         }
 
         function buildProblemRow(row) {
@@ -411,9 +413,11 @@
                 trackingDivider.hidden = visibleTrackingActions === 0;
             }
             contextMenu.hidden = false;
+            contextMenu.style.left = '0px';
+            contextMenu.style.top = '0px';
             const rect = contextMenu.getBoundingClientRect();
-            contextMenu.style.left = Math.min(x, window.innerWidth - rect.width - 8) + 'px';
-            contextMenu.style.top = Math.min(y, window.innerHeight - rect.height - 8) + 'px';
+            contextMenu.style.left = Math.max(8, Math.min(x, window.innerWidth - rect.width - 8)) + 'px';
+            contextMenu.style.top = Math.max(8, Math.min(y, window.innerHeight - rect.height - 8)) + 'px';
         }
 
         function contextProblemIndex() {

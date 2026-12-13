@@ -77,6 +77,7 @@ export class OpenTargetStatusBar implements vscode.Disposable {
     private readonly disposables: vscode.Disposable[] = [];
     private projects: Promise<vscode.Uri[]> | undefined;
     private renderVersion = 0;
+    private disposed = false;
 
     constructor(private readonly workspaceState: vscode.Memento) {
         this.item = vscode.window.createStatusBarItem('xlide.openTarget', vscode.StatusBarAlignment.Left, 99);
@@ -101,12 +102,23 @@ export class OpenTargetStatusBar implements vscode.Disposable {
 
     /** Resolves the target again; a render that is overtaken draws nothing. */
     private render(): void {
+        if (this.disposed) {
+            return;
+        }
         const version = ++this.renderVersion;
         void (async () => {
-            this.projects ??= findMacroContainerFiles();
+            if (!this.projects) {
+                const req = findMacroContainerFiles();
+                this.projects = req;
+                req.catch(() => {
+                    if (this.projects === req) {
+                        this.projects = undefined;
+                    }
+                });
+            }
             const projects = await this.projects;
             const target = await resolveProjectTarget({ projects, workspaceState: this.workspaceState });
-            if (version !== this.renderVersion) {
+            if (this.disposed || version !== this.renderVersion) {
                 return;
             }
             const hint = openTargetHint(projects.length, target);
@@ -124,6 +136,8 @@ export class OpenTargetStatusBar implements vscode.Disposable {
     }
 
     dispose(): void {
+        this.disposed = true;
+        this.renderVersion++;
         for (const disposable of this.disposables) {
             disposable.dispose();
         }
