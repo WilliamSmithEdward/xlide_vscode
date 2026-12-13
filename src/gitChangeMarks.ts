@@ -69,6 +69,8 @@ export class GitChangeMarks implements GitChangeMarksSource, vscode.Disposable {
 	private readonly _cache = new Map<string, CacheEntry>();
 	private readonly _inFlight = new Map<string, Promise<void>>();
 	private readonly _pending = new Set<string>();
+	/** Per-microtask stat memo so rendering N module rows of one workbook stats the file once. */
+	private readonly _statMemo = new Map<string, { mtimeMs: number; size: number } | undefined>();
 	/** Projects whose marks the tree has asked for; only these are recomputed on a git change. */
 	private readonly _wanted = new Map<string, string>();
 	private _disposed = false;
@@ -123,12 +125,20 @@ export class GitChangeMarks implements GitChangeMarksSource, vscode.Disposable {
 		if (this._deps.stat) {
 			return this._deps.stat(projectPath);
 		}
+		const key = projectIdentityKey(projectPath);
+		if (this._statMemo.has(key)) {
+			return this._statMemo.get(key);
+		}
+		let stamp: { mtimeMs: number; size: number } | undefined;
 		try {
 			const stat = fs.statSync(projectPath);
-			return { mtimeMs: stat.mtimeMs, size: stat.size };
+			stamp = { mtimeMs: stat.mtimeMs, size: stat.size };
 		} catch {
-			return undefined;
+			stamp = undefined;
 		}
+		this._statMemo.set(key, stamp);
+		queueMicrotask(() => { this._statMemo.delete(key); });
+		return stamp;
 	}
 
 	private _schedule(projectPath: string, queueIfInFlight = false): void {

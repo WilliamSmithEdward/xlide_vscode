@@ -341,7 +341,8 @@ export function supportDiagnosticsText(bundle: SupportBundle): string {
 }
 
 export function redactPath(value: string): string {
-    const ext = path.extname(value);
+    const normalized = value.replace(/\\/g, '/');
+    const ext = path.posix.extname(normalized);
     return ext ? `<redacted>${ext}` : '<redacted>';
 }
 

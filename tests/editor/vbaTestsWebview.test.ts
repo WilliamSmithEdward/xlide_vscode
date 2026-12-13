@@ -90,7 +90,7 @@ describe('VBA tests webview', () => {
         }));
 
         expect(html).toContain('data-action="rerunFailed" title="Rerun 2 failed, timed out, host-error, or unexpected-pass tests from the last run." >Rerun Failed (2)</button>');
-        expect(html).toContain('vscode.postMessage({ type: \'rerunFailed\' });');
+        expect(html).toContain('vscode.postMessage({ type: \'rerunFailed\', failFast: filterState.failFast });');
     });
 
     it('disables filtered runs when the workbook has no tag filters', () => {

@@ -33,6 +33,7 @@ import {
 	gitFileRef,
 	gitRevisionLabel,
 	gitRunner,
+	isSafeGitRevision,
 	type GitCommit,
 	type GitFileRef,
 	type GitRunner,
@@ -450,7 +451,13 @@ export async function restoreModule(
 		);
 		return;
 	}
-	const current = (await deps.currentModules(projectPath)).find((module) => module.name.toLowerCase() === moduleName.toLowerCase());
+	let current: ModuleSnapshot | undefined;
+	try {
+		current = (await deps.currentModules(projectPath)).find((module) => module.name.toLowerCase() === moduleName.toLowerCase());
+	} catch (err) {
+		void vscode.window.showErrorMessage(`XLIDE: Could not read "${name}": ${errorMessage(err)}`);
+		return;
+	}
 	const uri = current?.filePath ? vscode.Uri.file(current.filePath) : encodeModuleUri(projectPath, moduleName);
 	const document = await vscode.workspace.openTextDocument(uri);
 	if (normalize(document.getText()) === normalize(before.source)) {
@@ -498,8 +505,16 @@ function moduleTarget(node?: Partial<XlideNode>): { projectPath: string; moduleN
 	}
 	const document = vscode.window.activeTextEditor?.document;
 	if (document?.uri.scheme === XLIDE_SCHEME) {
-		const decoded = decodeModuleUri(document.uri);
-		return { projectPath: decoded.projectPath, moduleName: decoded.moduleName };
+		try {
+			const decoded = decodeModuleUri(document.uri);
+			if (decoded.face === 'form') {
+				void vscode.window.showInformationMessage('XLIDE: Git module compare and restore apply to VBA code modules, not form markup views.');
+				return undefined;
+			}
+			return { projectPath: decoded.projectPath, moduleName: decoded.moduleName };
+		} catch {
+			// Fall through to generic guidance.
+		}
 	}
 	void vscode.window.showInformationMessage('XLIDE: Select a module in the XLIDE tree, or open one, to compare it with git.');
 	return undefined;
@@ -591,7 +606,13 @@ export async function compareModule(
 		return;
 	}
 	const before = committed.get(moduleName.toLowerCase());
-	const current = (await deps.currentModules(projectPath)).find((module) => module.name.toLowerCase() === moduleName.toLowerCase());
+	let current: ModuleSnapshot | undefined;
+	try {
+		current = (await deps.currentModules(projectPath)).find((module) => module.name.toLowerCase() === moduleName.toLowerCase());
+	} catch (err) {
+		void vscode.window.showErrorMessage(`XLIDE: Could not read "${path.basename(projectPath)}": ${errorMessage(err)}`);
+		return;
+	}
 	await openDiff(projectPath, moduleName, label, before, current);
 }
 
@@ -676,7 +697,15 @@ export async function gitChangesReport(
 ): Promise<GitChangesReport> {
 	const name = path.basename(projectPath);
 	const refuse = (reason: string): GitChangesReport => ({ filePath: projectPath, revision, tracked: false, reason, changes: [] });
-	const ref = await gitFileRef(projectPath, deps.git);
+	if (!isSafeGitRevision(revision)) {
+		return refuse(`Invalid git revision "${revision}".`);
+	}
+	let ref: GitFileRef | undefined;
+	try {
+		ref = await gitFileRef(projectPath, deps.git);
+	} catch (err) {
+		return refuse(err instanceof GitUnavailableError ? err.message : `git failed for "${name}": ${errorMessage(err)}`);
+	}
 	if (!ref) {
 		return refuse(`${name} is not inside a git repository.`);
 	}

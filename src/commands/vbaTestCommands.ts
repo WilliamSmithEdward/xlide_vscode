@@ -94,7 +94,7 @@ export function registerVbaTestCommands(deps: CommandDeps): vscode.Disposable[] 
         return lastFailedVbaTestRuns.get(projectIdentityKey(filePath));
     }
 
-    async function rerunFailedVbaTestsForProject(filePath: string): Promise<void> {
+    async function rerunFailedVbaTestsForProject(filePath: string, failFast?: boolean): Promise<void> {
         const failed = lastFailedRunForProject(filePath);
         if (!failed || failed.testIds.length === 0) {
             void vscode.window.showInformationMessage(
@@ -106,6 +106,7 @@ export function registerVbaTestCommands(deps: CommandDeps): vscode.Disposable[] 
             selection: {
                 testIds: failed.testIds,
             },
+            ...(failFast !== undefined ? { failFast } : {}),
         });
     }
 
@@ -196,8 +197,8 @@ export function registerVbaTestCommands(deps: CommandDeps): vscode.Disposable[] 
             onInstallSupport: async () => {
                 await installVbaTestSupportModule(filePath);
             },
-            onRunAll: async () => {
-                await runVbaTestsForProject(filePath);
+            onRunAll: async (request) => {
+                await runVbaTestsForProject(filePath, { failFast: request.failFast });
             },
             onRunWithFilters: async (filters) => {
                 await runVbaTestsForProject(filePath, vbaTestRunOptionsFromFilters(filters));
@@ -211,8 +212,8 @@ export function registerVbaTestCommands(deps: CommandDeps): vscode.Disposable[] 
             onRunCurrentTest: async (request) => {
                 await runCurrentTestForProject(filePath, request.failFast);
             },
-            onRerunFailed: async () => {
-                await rerunFailedVbaTestsForProject(filePath);
+            onRerunFailed: async (request) => {
+                await rerunFailedVbaTestsForProject(filePath, request.failFast);
             },
             onDidChangeProjectTree: explorer.onDidChangeTreeData,
         });

@@ -496,7 +496,7 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
             }
             return this._projectNodes.get(projectNodeKey(node.filePath));
         }
-        if (node.kind === 'sub') {
+        if (node.kind === 'sub' || node.kind === 'designer') {
             return this._moduleNodes.get(moduleNodeKey(node.filePath, node.moduleName ?? ''));
         }
         if (node.kind === 'loadError' || node.kind === 'empty') {
@@ -961,9 +961,9 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
             // id is a new row to VS Code, and the selection on the old one,
             // the caret's procedure, went with it on each save.
             const memberKey = node.memberKind ? `${node.memberKind} ${node.label}` : node.label;
-            item.id = `s::${node.filePath}::${node.moduleName}::${memberKey}::${node.occurrence ?? 0}`;
+            item.id = `s::${moduleNodeKey(node.filePath, node.moduleName ?? '')}::${memberKey}::${node.occurrence ?? 0}`;
         } else if (node.kind === 'designer') {
-            item.id = `d::${node.filePath}::${node.moduleName}`;
+            item.id = `d::${moduleNodeKey(node.filePath, node.moduleName ?? '')}`;
         } else if (node.kind === 'project') {
             const key = projectNodeKey(node.filePath);
             const version = this._projectRenderVersions.get(key) ?? 0;
@@ -989,8 +989,10 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
                 // Always carried, so the row can light up the moment an agent
                 // edit lands in it without redrawing a tree the user has open.
                 item.resourceUri = projectDecorationUri(node.filePath);
+                const projectFolder = vscode.workspace.getWorkspaceFolder?.(vscode.Uri.file(node.filePath))
+                    ?? vscode.workspace.workspaceFolders?.[0];
                 item.description = path.relative(
-                    vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? '',
+                    projectFolder?.uri.fsPath ?? '',
                     path.dirname(node.filePath),
                 ) || '';
                 item.contextValue = containerContextValue(node.filePath);
@@ -1011,7 +1013,12 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
                 if (badges.length > 0) {
                     const tag = `[${badges.join(', ')}]`;
                     item.description = item.description ? `${item.description}  ${tag}` : tag;
-                    const tip = new vscode.MarkdownString(node.filePath);
+                    const tip = new vscode.MarkdownString();
+                    if (typeof tip.appendText === 'function') {
+                        tip.appendText(node.filePath);
+                    } else {
+                        tip.appendMarkdown(node.filePath);
+                    }
                     if (node.isPasswordProtected) {
                         tip.appendMarkdown(accessLocked ? '\n\n$(lock) VBA project locked' : '\n\n$(unlock) VBA project unlocked for this session');
                     }

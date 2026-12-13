@@ -45,6 +45,19 @@ export class GitUnavailableError extends Error {
 
 /** A workbook's git object can be tens of megabytes; give `git show` room. */
 const MAX_OUTPUT_BYTES = 512 * 1024 * 1024;
+/** Guard against hung credential prompts or stalled network mounts. */
+const GIT_TIMEOUT_MS = 30_000;
+
+/**
+ * Rejects revision strings that could be interpreted by git as option flags
+ * (for example `--output=...`) or contain whitespace/control characters.
+ */
+export function isSafeGitRevision(revision: string): boolean {
+	if (!revision || revision.startsWith('-')) {
+		return false;
+	}
+	return !/[\x00-\x1f\x7f\s]/.test(revision);
+}
 
 /** Runs the given git executable (or the one on PATH). */
 export function gitRunner(executable = 'git'): GitRunner {
@@ -54,7 +67,14 @@ export function gitRunner(executable = 'git'): GitRunner {
 				execFile(
 					executable,
 					[...args],
-					{ cwd, encoding: 'buffer', maxBuffer: MAX_OUTPUT_BYTES, windowsHide: true },
+					{
+						cwd,
+						encoding: 'buffer',
+						maxBuffer: MAX_OUTPUT_BYTES,
+						timeout: GIT_TIMEOUT_MS,
+						windowsHide: true,
+						env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+					},
 					(error, stdout, stderr) => {
 						const failure = error as (NodeJS.ErrnoException & { code?: number | string }) | null;
 						if (failure && typeof failure.code === 'string') {
@@ -89,7 +109,7 @@ export async function gitFileRef(filePath: string, git: GitRunner): Promise<GitF
 		return undefined;
 	}
 	const relativePath = path.relative(root, filePath).split(path.sep).join('/');
-	if (relativePath.startsWith('..')) {
+	if (!relativePath || relativePath === '..' || relativePath.startsWith('../') || path.isAbsolute(relativePath)) {
 		return undefined;
 	}
 	return { root, relativePath };
@@ -137,7 +157,10 @@ export async function gitFileAtRevision(
 	revision: string,
 	git: GitRunner,
 ): Promise<Buffer | undefined> {
-	const result = await git.run(['show', `${revision}:${ref.relativePath}`], ref.root);
+	if (!isSafeGitRevision(revision)) {
+		return undefined;
+	}
+	const result = await git.run(['show', '--end-of-options', `${revision}:${ref.relativePath}`], ref.root);
 	if (result.code !== 0) {
 		return undefined;
 	}
@@ -146,7 +169,10 @@ export async function gitFileAtRevision(
 
 /** The full hash a revision names in the file's repository, or undefined when it names nothing. */
 export async function gitRevisionHash(ref: GitFileRef, revision: string, git: GitRunner): Promise<string | undefined> {
-	const result = await git.run(['rev-parse', '--verify', `${revision}^{commit}`], ref.root);
+	if (!isSafeGitRevision(revision)) {
+		return undefined;
+	}
+	const result = await git.run(['rev-parse', '--verify', '--end-of-options', `${revision}^{commit}`], ref.root);
 	if (result.code !== 0) {
 		return undefined;
 	}

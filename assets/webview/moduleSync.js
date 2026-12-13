@@ -63,6 +63,13 @@
             }
             splitter.addEventListener('pointerup', stopDrag);
             splitter.addEventListener('pointercancel', stopDrag);
+            splitter.addEventListener('keydown', event => {
+                if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+                event.preventDefault();
+                const current = parseFloat(getComputedStyle(layout).getPropertyValue('--list-width')) || 320;
+                const delta = event.key === 'ArrowLeft' ? -16 : 16;
+                setListWidth(current + delta);
+            });
         }
 
         function selectedFromPlan() {
@@ -302,9 +309,12 @@
         }
 
         function setPlan(nextPlan, message, autoSaveSettings) {
+            const prevActiveId = activeId;
             plan = nextPlan;
             selected = selectedFromPlan();
-            activeId = plan.items[0]?.id;
+            activeId = prevActiveId && plan.items.some(item => item.id === prevActiveId)
+                ? prevActiveId
+                : plan.items[0]?.id;
             applying = false;
             applied = false;
             el('apply').textContent = 'Apply Selected';
@@ -328,11 +338,13 @@
                 const row = document.createElement('div');
                 row.className = `item status-${tone}`;
                 row.dataset.id = item.id;
+                row.setAttribute('role', 'option');
                 const checkHit = document.createElement('div');
                 checkHit.className = 'checkHit' + (!item.selectable ? ' disabled' : '');
                 const checkbox = document.createElement('input');
                 checkbox.type = 'checkbox';
                 checkbox.disabled = !item.selectable;
+                checkbox.setAttribute('aria-label', `Select ${item.moduleName}`);
                 checkHit.addEventListener('click', event => {
                     event.stopPropagation();
                     if (!item.selectable) return;
@@ -381,6 +393,7 @@
                 const isActive = item.id === activeId;
                 node.row.classList.toggle('active', isActive);
                 node.row.setAttribute('aria-selected', isActive ? 'true' : 'false');
+                node.row.tabIndex = isActive ? 0 : -1;
                 node.checkbox.checked = selected.has(item.id);
             }
             renderCounts();
@@ -630,7 +643,38 @@
             event.stopPropagation();
             vscode.postMessage({ type: 'copy-code', itemId: activeId, side: 'right', showHeaders });
         });
+        el('list').addEventListener('keydown', event => {
+            if (plan.items.length === 0) return;
+            const currentIndex = Math.max(0, plan.items.findIndex(item => item.id === activeId));
+            let nextIndex = -1;
+            if (event.key === 'ArrowDown') nextIndex = Math.min(plan.items.length - 1, currentIndex + 1);
+            else if (event.key === 'ArrowUp') nextIndex = Math.max(0, currentIndex - 1);
+            else if (event.key === 'Home') nextIndex = 0;
+            else if (event.key === 'End') nextIndex = plan.items.length - 1;
+            else if (event.key === ' ' || event.key === 'Enter') {
+                const item = plan.items[currentIndex];
+                if (item && item.selectable && event.target.tagName !== 'INPUT') {
+                    event.preventDefault();
+                    if (selected.has(item.id)) selected.delete(item.id);
+                    else selected.add(item.id);
+                    syncListState();
+                }
+                return;
+            }
+            if (nextIndex >= 0 && nextIndex !== currentIndex) {
+                event.preventDefault();
+                activeId = plan.items[nextIndex].id;
+                syncListState();
+                renderDiff();
+                const node = listNodes.get(activeId);
+                if (node) {
+                    node.row.focus();
+                    node.row.scrollIntoView({ block: 'nearest' });
+                }
+            }
+        });
         document.addEventListener('contextmenu', event => {
+            if (event.target?.closest?.('#diff, .folderValue')) return;
             event.preventDefault();
         });
         el('toggleHeaders').addEventListener('click', () => {

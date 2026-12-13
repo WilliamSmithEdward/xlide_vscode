@@ -369,10 +369,16 @@ export class XlideFileSystemProvider
                 moduleName,
                 summary: `Apply form markup failed: ${errorMessage(err)}`,
             });
-            // Surface the engine's own message (line-numbered for markup
-            // errors) instead of a generic save failure.
-            void vscode.window.showErrorMessage(`XLIDE: ${errorMessage(err)}`);
-            throw vscode.FileSystemError.Unavailable(errorMessage(err));
+            const message = errorMessage(err);
+            if (isProjectLockedError(message)) {
+                const holder = await lockedFileHolderText(projectPath, err);
+                throw vscode.FileSystemError.Unavailable(
+                    `XLIDE: "${path.basename(projectPath)}" is open in ${holder.text}. Close it and save again.`,
+                );
+            }
+            // VS Code shows its own "Failed to save" notification from the thrown
+            // FileSystemError, so include the XLIDE prefix without double-popping.
+            throw vscode.FileSystemError.Unavailable(`XLIDE: ${message}`);
         }
     }
 
@@ -387,11 +393,6 @@ export class XlideFileSystemProvider
             await this.applyFormMarkupDocument(uri, projectPath, moduleName, source);
             return;
         }
-        // A rename's own edits and a developer pressing Save arrive here alike.
-        // The rename registers the writes it is about to cause; anything else
-        // means its before-images are stale and must not be restored over the
-        // change that just happened.
-        noteModuleWrite(projectPath, moduleName);
         const trace = startPerformanceTrace('filesystem.writeFile', moduleName);
         try {
             const result = await runWriteWithHostCoordination(projectPath, () =>
@@ -404,6 +405,10 @@ export class XlideFileSystemProvider
                     },
                 ),
             );
+            // A rename's own edits and a developer pressing Save arrive here alike.
+            // Record the write only once it succeeds so a failed/locked save does
+            // not invalidate rename undo history.
+            noteModuleWrite(projectPath, moduleName);
             notifySignatureDropped(projectPath, result.signatureDropped);
             // A save over a pending agent review keeps the review tracking the
             // live content - editor edits an agent makes arrive here too - so
@@ -698,6 +703,14 @@ export class XlideFileSystemProvider
     }
 
     private statKey(uri: vscode.Uri): string {
+        if (uri.scheme === XLIDE_SCHEME) {
+            try {
+                const { projectPath, moduleName, face } = decodeModuleUri(uri);
+                return `${projectIdentityKey(projectPath)}::${moduleName.toLowerCase()}::${face}`;
+            } catch {
+                // Fall through to raw URI string.
+            }
+        }
         return uri.toString();
     }
 }

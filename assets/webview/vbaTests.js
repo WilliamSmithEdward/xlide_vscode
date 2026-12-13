@@ -9,6 +9,7 @@
         const hasLastFailed = {{hasLastFailedJson}};
         let filterState = initialFilterState();
         let running = false;
+        const installInitiallyDisabled = Boolean(document.querySelector('button[data-action="installSupport"]')?.disabled);
 
         function initialFilterState() {
             const saved = vscode.getState?.();
@@ -76,13 +77,17 @@
                 summary.textContent = includeCount + ' include, ' + excludeCount + ' exclude';
             }
             const selectedSummary = document.getElementById('selectedTestSummary');
-            if (selectedSummary) {
+            if (selectedSummary && selectedSummary.dataset.hasError !== 'true') {
                 const count = filterState.selectedTestIds.length;
                 selectedSummary.textContent = count + ' selected, ' + testIds.length + ' discovered';
             }
             document.querySelectorAll('[data-filter-action], [data-test-action], input[data-filter-kind], input[data-test-id], #failFast').forEach((control) => {
                 control.disabled = running;
             });
+            const installSupport = document.querySelector('button[data-action="installSupport"]');
+            if (installSupport) {
+                installSupport.disabled = running || installInitiallyDisabled;
+            }
             const runAll = document.querySelector('button[data-action="runAll"]');
             if (runAll && canRun) {
                 runAll.disabled = running;
@@ -183,9 +188,14 @@
             if (!button || button.disabled) {
                 return;
             }
+            if (button.dataset.action === 'installSupport') {
+                setRunning(true);
+                vscode.postMessage({ type: 'installSupport' });
+                return;
+            }
             if (button.dataset.action === 'runAll') {
                 setRunning(true);
-                vscode.postMessage({ type: 'runAll' });
+                vscode.postMessage({ type: 'runAll', failFast: filterState.failFast });
                 return;
             }
             if (button.dataset.action === 'runSelected') {
@@ -225,7 +235,7 @@
             }
             if (button.dataset.action === 'rerunFailed') {
                 setRunning(true);
-                vscode.postMessage({ type: 'rerunFailed' });
+                vscode.postMessage({ type: 'rerunFailed', failFast: filterState.failFast });
                 return;
             }
             vscode.postMessage({ type: button.dataset.action });
