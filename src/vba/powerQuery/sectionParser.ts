@@ -90,9 +90,15 @@ export function unquoteMIdentifier(raw: string): string {
 	return trimmed;
 }
 
-/** Formats an M string literal with double-quote escaping. */
+/** Formats an M string literal, escaping `#(`, quotes, and control characters. */
 export function formatMString(value: string): string {
-	return `"${value.replace(/"/g, '""')}"`;
+	const escaped = value
+		.replace(/#\(/g, '#(#)(')
+		.replace(/"/g, '""')
+		.replace(/\r/g, '#(cr)')
+		.replace(/\n/g, '#(lf)')
+		.replace(/\t/g, '#(tab)');
+	return `"${escaped}"`;
 }
 
 interface ScanToken {
@@ -364,7 +370,7 @@ function mergeDescriptionIntoMetadata(metadataRaw: string | undefined, descripti
 	const descPattern = /(\bDescription\s*=\s*"(?:""|[^"])*")/i;
 	if (hasDesc) {
 		if (descPattern.test(metadataRaw)) {
-			return metadataRaw.replace(descPattern, `Description = ${formatMString(description)}`);
+			return metadataRaw.replace(descPattern, () => `Description = ${formatMString(description)}`);
 		}
 		const trimmed = metadataRaw.trim();
 		if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
@@ -679,8 +685,8 @@ function nonReferenceTokenIndices(tokens: readonly ScanToken[]): Set<number> {
 				skip.add(origIdx);
 				continue;
 			}
-			// Record literal field key `[A = 1, B = 2]` (inside `[...]` and followed by `=`)
-			if (bracketDepth > 0 && next?.text === '=') {
+			// Record literal field key `[A = 1, B = 2]` (immediately after `[` or `,` inside `[...]` and followed by `=`)
+			if (bracketDepth > 0 && next?.text === '=' && (prev?.text === '[' || prev?.text === ',')) {
 				skip.add(origIdx);
 				continue;
 			}

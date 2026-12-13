@@ -6,6 +6,7 @@ import {
 	hasPowerQueryInBuffer,
 	listPowerQueriesFromBuffer,
 	managePowerQueryGroupInBuffer,
+	readAllPowerQueriesFromBuffer,
 	readPowerQueryFromBuffer,
 	renamePowerQueryInBuffer,
 	writePowerQueryToBuffer,
@@ -20,6 +21,7 @@ import {
 	extractAppliedSteps,
 	extractQueryDependencies,
 	formatMIdentifier,
+	formatMString,
 	parseSection1,
 	renameIdentifierInMExpression,
 	serializeSection1,
@@ -220,5 +222,34 @@ describe('Power Query binary DataMashup engine', () => {
 		expect(reparsed.allFormulasExtraEntries?.get('HostHint')).toBe('sCustom');
 		expect(reparsed.queryMetadata.get('Q1')?.extraEntries?.get('CustomEntry')).toBe('sMyTag');
 		expect(reparsed.preservedMetadataItems?.some((item) => item.xml.includes('StepHint'))).toBe(true);
+	});
+
+	it('reads all formulas in one pass, safely escapes metadata descriptions, and renames identifiers in record comparisons', () => {
+		const buf = fs.readFileSync(path.join(FIXTURES, 'PqFixture.xlsx'));
+		const batch = readAllPowerQueriesFromBuffer(buf);
+		expect(batch.hasDataMashup).toBe(true);
+		expect(batch.queries.length).toBeGreaterThan(0);
+		for (const q of batch.queries) {
+			expect(typeof batch.formulas[q.name]).toBe('string');
+			expect(batch.formulas[q.name].length).toBeGreaterThan(0);
+		}
+
+		// P1 #8: formatMString escapes `#(` and control chars; `$1` / `$&` in description updates do not corrupt metadata
+		expect(formatMString('Line1\nLine2 #(1)\t"q"')).toBe('"Line1#(lf)Line2 #(#)(1)#(tab)""q"""');
+		const firstQuery = batch.queries[0].name;
+		const withDesc1 = writePowerQueryToBuffer(buf, firstQuery, batch.formulas[firstQuery], {
+			description: 'Initial desc',
+		});
+		const withDesc2 = writePowerQueryToBuffer(withDesc1, firstQuery, batch.formulas[firstQuery], {
+			description: 'Revenue ($1M) & $& #(1)\nLine2',
+		});
+		const detail = readPowerQueryFromBuffer(withDesc2, firstQuery);
+		expect(detail.description).toContain('Revenue ($1M)');
+		expect(detail.description).toContain('$&');
+
+		// P1 #7: renameIdentifierInMExpression rewrites value refs on left of `=` inside `[...]` records
+		const expr = '[Flag = if Source = null then 0 else 1, Source = 42]';
+		const renamed = renameIdentifierInMExpression(expr, 'Source', 'RawData');
+		expect(renamed).toBe('[Flag = if RawData = null then 0 else 1, Source = 42]');
 	});
 });

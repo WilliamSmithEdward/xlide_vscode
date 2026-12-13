@@ -293,6 +293,8 @@ export function buildExcelPowerQueryPreviewScript(
 		'$wb = $null',
 		'try {',
 		'  $excel = New-Object -ComObject Excel.Application',
+		'  $excel.AutomationSecurity = 3',
+		'  $excel.EnableEvents = $false',
 		'  $excel.Visible = $false',
 		'  $excel.DisplayAlerts = $false',
 		'  $wb = $excel.Workbooks.Open($targetPath, 0, $true)',
@@ -343,6 +345,8 @@ export function buildExcelPreviewWorkerScript(): string {
 		'$wbStamp = ""',
 		'try {',
 		'  $excel = New-Object -ComObject Excel.Application',
+		'  $excel.AutomationSecurity = 3',
+		'  $excel.EnableEvents = $false',
 		'  $excel.Visible = $false',
 		'  $excel.DisplayAlerts = $false',
 		'  $excelPid = 0',
@@ -494,6 +498,20 @@ class WarmExcelPreviewWorker {
 				retainStdoutLines: false,
 				onStdoutLine: (line) => {
 					if (this._proc !== proc) {
+						// Worker was cancelled/disposed while Excel was starting; kill any late-reported PID.
+						if (line.startsWith(`${WORKER_READY_SENTINEL}|`) && osPlatform() === 'win32') {
+							const latePid = Number(line.split('|')[1]);
+							if (Number.isInteger(latePid) && latePid > 0) {
+								try {
+									runPowerShell({
+										script: `Stop-Process -Id ${latePid} -Force -ErrorAction SilentlyContinue`,
+										timeoutMs: 5_000,
+									});
+								} catch {
+									// Best-effort cleanup
+								}
+							}
+						}
 						return;
 					}
 					if (!ready && (line === WORKER_READY_SENTINEL || line.startsWith(`${WORKER_READY_SENTINEL}|`))) {
@@ -549,6 +567,8 @@ class WarmExcelPreviewWorker {
 		return this._readyPromise;
 	}
 
+	private _cancelGen = 0;
+
 	request(payload: {
 		filePath: string;
 		fileStamp: string;
@@ -557,11 +577,18 @@ class WarmExcelPreviewWorker {
 		maxRows: number;
 		timeoutMs: number;
 	}): Promise<WorkerResponse> {
+		const gen = this._cancelGen;
 		this._activeCount++;
 		this._clearIdle();
 		const run = async (): Promise<WorkerResponse> => {
+			if (gen !== this._cancelGen) {
+				throw new Error('Preview cancelled.');
+			}
 			this._clearIdle();
 			await this._ensureStarted();
+			if (gen !== this._cancelGen) {
+				throw new Error('Preview cancelled.');
+			}
 			const proc = this._proc;
 			if (!proc || !proc.writeLine) {
 				throw new Error('Excel COM preview worker stdin is unavailable.');
@@ -594,6 +621,7 @@ class WarmExcelPreviewWorker {
 	}
 
 	cancelActive(): void {
+		this._cancelGen++;
 		if (this._pending) {
 			const p = this._pending;
 			this._pending = undefined;
@@ -605,6 +633,12 @@ class WarmExcelPreviewWorker {
 
 	dispose(force = false): void {
 		this._clearIdle();
+		if (this._pending) {
+			const p = this._pending;
+			this._pending = undefined;
+			clearTimeout(p.timer);
+			p.reject(new Error('Excel COM preview worker disposed.'));
+		}
 		const proc = this._proc;
 		const excelPid = this._excelPid;
 		this._proc = undefined;

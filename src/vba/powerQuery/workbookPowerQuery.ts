@@ -267,6 +267,38 @@ export function listPowerQueries(filePath: string): PowerQueryProjectListing {
 	return listPowerQueriesFromBuffer(hostPlatform().readFile(filePath));
 }
 
+export interface PowerQueryProjectBatch extends PowerQueryProjectListing {
+	formulas: Record<string, string>;
+}
+
+export function readAllPowerQueriesFromBuffer(bytes: Buffer): PowerQueryProjectBatch {
+	const zip = ZipArchive.read(bytes);
+	const part = findDataMashupPart(zip);
+	if (!part) {
+		return { hasDataMashup: false, sectionName: 'Section1', queries: [], groups: [], formulas: {} };
+	}
+	const mashup = parseDataMashup(Buffer.from(part.base64, 'base64'));
+	const allNames = mashup.queries.map((q) => q.name);
+	const formulas: Record<string, string> = {};
+	for (const q of mashup.queries) {
+		formulas[q.name] = q.formula;
+	}
+	return {
+		hasDataMashup: true,
+		sectionName: mashup.sectionName,
+		queries: mashup.queries.map((q) => buildSummary(q, mashup, allNames)),
+		groups: mashup.groups,
+		formulas,
+	};
+}
+
+export function readAllPowerQueries(filePath: string): PowerQueryProjectBatch {
+	if (!isPowerQueryExcelPath(filePath)) {
+		return { hasDataMashup: false, sectionName: 'Section1', queries: [], groups: [], formulas: {} };
+	}
+	return readAllPowerQueriesFromBuffer(hostPlatform().readFile(filePath));
+}
+
 export function readPowerQueryFromBuffer(bytes: Buffer, queryName: string): PowerQueryDetail {
 	const zip = ZipArchive.read(bytes);
 	const part = findDataMashupPart(zip);
@@ -397,6 +429,31 @@ export function renamePowerQueryInBuffer(
 	if (oldMeta) {
 		mashup.queryMetadata.delete(actualOld);
 		mashup.queryMetadata.set(trimmedNew, oldMeta);
+	}
+
+	const encodedOld = encodeURIComponent(actualOld);
+	const encodedNew = encodeURIComponent(trimmedNew);
+	const sectionPrefix = `${mashup.sectionName}/`;
+	for (const item of mashup.preservedMetadataItems ?? []) {
+		if (item.queryName && item.queryName.toLowerCase() === actualOld.toLowerCase()) {
+			item.queryName = trimmedNew;
+			item.xml = item.xml.replace(
+				/(<ItemPath>)([\s\S]*?)(<\/ItemPath>)/i,
+				(full, open: string, pathVal: string, close: string) => {
+					if (pathVal.startsWith(sectionPrefix)) {
+						const rest = pathVal.slice(sectionPrefix.length);
+						const slashIdx = rest.indexOf('/');
+						if (slashIdx >= 0) {
+							const seg = rest.slice(0, slashIdx);
+							if (seg === encodedOld || seg.toLowerCase() === actualOld.toLowerCase()) {
+								return `${open}${sectionPrefix}${encodedNew}${rest.slice(slashIdx)}${close}`;
+							}
+						}
+					}
+					return full;
+				},
+			);
+		}
 	}
 
 	if (updateReferences && actualOld !== trimmedNew) {
