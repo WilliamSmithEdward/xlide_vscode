@@ -658,7 +658,11 @@ export class Cfb {
 			return stream;
 		}
 		const parts = this.chain(entry.startSector).map((s) => this.sector(s));
-		return Buffer.concat(parts).subarray(0, entry.size);
+		const stream = Buffer.concat(parts).subarray(0, entry.size);
+		if (stream.length < entry.size) {
+			throw new CfbError(`Stream ${entry.name} runs past the end of the file.`);
+		}
+		return stream;
 	}
 
 	private findStreamIndex(name: string): number | undefined {
@@ -1036,7 +1040,7 @@ export class Cfb {
 function parseDirEntry(raw: Buffer, index: number): DirEntry {
 	const offset = index * DIR_ENTRY_SIZE;
 	const entryRaw = Buffer.from(raw.subarray(offset, offset + DIR_ENTRY_SIZE));
-	const nameLen = entryRaw.readUInt16LE(64);
+	const nameLen = Math.min(entryRaw.readUInt16LE(64), 64);
 	const name = entryRaw.subarray(0, Math.max(0, nameLen - 2)).toString('utf16le');
 	return {
 		name,

@@ -369,6 +369,9 @@ export function composeStdFont(
 	w.i16(options.bold ? 700 : 400);
 	w.u32(heightTenThousandthsPt >>> 0);
 	const faceBytes = Buffer.from(face, 'latin1');
+	if (faceBytes.length > 255) {
+		throw new RangeError(`StdFont face name exceeds 255 bytes (${faceBytes.length}).`);
+	}
 	w.u8(faceBytes.length);
 	w.bytes(faceBytes);
 	return w.toBuffer();

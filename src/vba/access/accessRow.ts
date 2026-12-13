@@ -138,7 +138,7 @@ export function encodeRow(
 			? template.variableOffsets[0] - 2
 			: template.raw.length - 2 - oldMaskLength;
 		fixedBlock = Buffer.alloc(Math.max(fixedSize, oldFixedLength));
-		template.raw.subarray(2, 2 + fixedBlock.length).copy(fixedBlock);
+		template.raw.subarray(2, 2 + Math.max(0, oldFixedLength)).copy(fixedBlock);
 		const taken = new Set(columns.filter((c) => !c.fixed).map((c) => c.variableIndex));
 		for (let index = 0; index < oldVariableCount; index += 1) {
 			if (!taken.has(index)) {

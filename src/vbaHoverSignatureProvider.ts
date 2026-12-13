@@ -123,6 +123,13 @@ export class VbaHoverSignatureProvider
 		if (token?.isCancellationRequested || document.isClosed) {
 			return undefined;
 		}
+		// Fast single-line pre-gate: avoid copying the full module text on
+		// blank lines or comment-only lines when Space triggers signature help.
+		const linePrefix = document.lineAt(position.line).text.slice(0, position.character).trimStart();
+		const prevContinued = position.line > 0 && document.lineAt(position.line - 1).text.trimEnd().endsWith('_');
+		if (!prevContinued && (!linePrefix || linePrefix.startsWith("'") || /^Rem(?:\s|$)/i.test(linePrefix))) {
+			return undefined;
+		}
 		const source = analysisSourceForDocument(document);
 		const offset = document.offsetAt(position);
 		// Spaces trigger this provider throughout ordinary code. No project
