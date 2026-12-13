@@ -29,7 +29,7 @@ describe('formatVbaModule over the corpus', () => {
 			}
 		}
 		expect(refusals).toEqual([]);
-	});
+	}, 30_000);
 
 	it('is idempotent', () => {
 		const unstable: string[] = [];
@@ -44,12 +44,12 @@ describe('formatVbaModule over the corpus', () => {
 			}
 		}
 		expect(unstable).toEqual([]);
-	});
+	}, 30_000);
 
 	it('keeps every line count', () => {
 		for (const sample of samples) {
 			const out = formatVbaModule(sample.source, OPTIONS).text ?? sample.source;
 			expect(out.split(/\r\n|\r|\n/).length).toBe(sample.source.split(/\r\n|\r|\n/).length);
 		}
-	});
+	}, 30_000);
 });

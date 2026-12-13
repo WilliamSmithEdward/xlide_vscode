@@ -11,10 +11,11 @@ import { runWriteWithHostCoordination } from '../officeWriteCoordinator';
 import { recordXlideWriteAuditEvent } from '../xlideWriteAudit';
 import { errorMessage } from '../util/errors';
 import { isProjectLockedError, reportProjectLocked } from '../xlideFileSystem';
+import { POWER_QUERY_LANGUAGE_ID } from '../languageIds';
 import type { PowerQueryDetail } from '../vba/powerQuery/workbookPowerQuery';
 
 export const XLIDE_PQ_SCHEME = 'xlide-pq';
-export const POWER_QUERY_LANGUAGE_ID = 'powerquery';
+export { POWER_QUERY_LANGUAGE_ID };
 
 const PQ_URI_RE = /^(.*\.(?:xlsx|xlsm|xlsb|xlam|xltm))\/([^/]+)\.pq$/i;
 

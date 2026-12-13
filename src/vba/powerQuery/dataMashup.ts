@@ -197,7 +197,7 @@ function decodeURIComponentSafe(value: string): string {
 }
 
 function encodeItemPathSegment(name: string): string {
-	return encodeURIComponent(name).replace(/%20/g, '%20');
+	return encodeURIComponent(name);
 }
 
 function makeUuid(): string {
