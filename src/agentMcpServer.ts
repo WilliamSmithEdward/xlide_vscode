@@ -89,7 +89,6 @@ export const READ_ONLY_AGENT_TOOLS: ReadonlySet<string> = new Set([
 const NON_DESTRUCTIVE_MUTATING_TOOLS: ReadonlySet<string> = new Set([
     'xlide_createProject',
     'xlide_addReference',
-    'xlide_runVbaTests',
 ]);
 
 export function buildAgentMcpToolAnnotations(
@@ -102,7 +101,7 @@ export function buildAgentMcpToolAnnotations(
         readOnlyHint: readOnly,
         destructiveHint: !readOnly && !NON_DESTRUCTIVE_MUTATING_TOOLS.has(name),
         idempotentHint: readOnly,
-        openWorldHint: false,
+        openWorldHint: name === 'xlide_runVbaTests',
     };
 }
 
@@ -173,6 +172,7 @@ function readJsonBody(req: http.IncomingMessage): Promise<string> {
                 return;
             }
             settled = true;
+            chunks.length = 0;
             reject(err);
         };
         req.on('data', (chunk: Buffer | string) => {
@@ -195,7 +195,16 @@ function readJsonBody(req: http.IncomingMessage): Promise<string> {
                 return;
             }
             settled = true;
-            resolve(Buffer.concat(chunks).toString('utf8'));
+            const body = Buffer.concat(chunks).toString('utf8');
+            chunks.length = 0;
+            resolve(body);
+        });
+        req.on('close', () => {
+            if (!settled && !req.complete) {
+                const err = new Error('Request body closed before completion') as Error & { statusCode?: number };
+                err.statusCode = 400;
+                fail(err);
+            }
         });
         req.on('error', fail);
     });
@@ -248,7 +257,14 @@ export class AgentMcpServer {
                 res.end();
                 return;
             }
-            void instance.handleHttp(req, res);
+            void instance.handleHttp(req, res).catch((err) => {
+                options.log?.(`[mcp] Unhandled HTTP error: ${errorMessage(err)}`);
+                if (!res.writableEnded) {
+                    res.statusCode = 500;
+                    res.setHeader('Content-Type', 'application/json');
+                    res.end(JSON.stringify(rpcError(null, -32603, 'Internal error')));
+                }
+            });
         });
         server.headersTimeout = HEADERS_TIMEOUT_MS;
         await new Promise<void>((resolve, reject) => {
@@ -257,6 +273,9 @@ export class AgentMcpServer {
                 server.removeListener('error', reject);
                 resolve();
             });
+        });
+        server.on('error', (err) => {
+            options.log?.(`[mcp] Server error: ${errorMessage(err)}`);
         });
         const address = server.address() as AddressInfo;
         instance = new AgentMcpServer(server, address.port, token, options);
@@ -379,7 +398,7 @@ export class AgentMcpServer {
         const incomingSessionId = typeof req.headers['mcp-session-id'] === 'string'
             ? req.headers['mcp-session-id']
             : undefined;
-        const isInitialize = messages.some((m) => m.method === 'initialize');
+        const isInitialize = messages.some((m) => m && typeof m === 'object' && m.method === 'initialize');
         if (incomingSessionId && !isInitialize && !this.sessions.has(incomingSessionId)) {
             res.statusCode = 404;
             res.setHeader('Content-Type', 'application/json');
@@ -432,6 +451,9 @@ export class AgentMcpServer {
         msg: JsonRpcRequest,
         signal: AbortSignal,
     ): Promise<{ response?: JsonRpcResponse; sessionId?: string }> {
+        if (!msg || typeof msg !== 'object' || Array.isArray(msg)) {
+            return { response: rpcError(null, -32600, 'Invalid Request') };
+        }
         const hasId = msg.id !== undefined;
         const id = hasId ? (msg.id ?? null) : null;
 
@@ -458,6 +480,12 @@ export class AgentMcpServer {
                     ? requested
                     : DEFAULT_PROTOCOL_VERSION;
                 const sessionId = randomBytes(16).toString('hex');
+                if (this.sessions.size >= 128) {
+                    const oldest = this.sessions.values().next().value;
+                    if (oldest !== undefined) {
+                        this.sessions.delete(oldest);
+                    }
+                }
                 this.sessions.add(sessionId);
                 return {
                     sessionId,

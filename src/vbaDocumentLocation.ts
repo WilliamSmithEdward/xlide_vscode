@@ -69,7 +69,7 @@ export function moduleLocationOfUri(uri: vscode.Uri): ModuleLocation | undefined
  */
 export function analysisSourceForDocument(document: vscode.TextDocument): string {
 	const text = document.getText();
-	if (document.uri.scheme === XLIDE_SCHEME) {
+	if (!document.uri || document.uri.scheme === XLIDE_SCHEME) {
 		return text;
 	}
 	return blankDesignerHeader(text);

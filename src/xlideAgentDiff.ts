@@ -136,11 +136,20 @@ function closeAgentReviewDiffs(filePath: string, moduleName: string): boolean {
 
 /** Serves the frozen before-images the diff view's left side reads. */
 export function registerAgentDiffProvider(): vscode.Disposable {
-    return vscode.workspace.registerTextDocumentContentProvider(XLIDE_AGENT_BEFORE_SCHEME, {
+    const provider = vscode.workspace.registerTextDocumentContentProvider(XLIDE_AGENT_BEFORE_SCHEME, {
         provideTextDocumentContent(uri: vscode.Uri): string {
             return beforeImages.get(uri.toString()) ?? '';
         },
     });
+    return {
+        dispose(): void {
+            if (presenterTimer !== undefined) {
+                clearTimeout(presenterTimer);
+                presenterTimer = undefined;
+            }
+            provider.dispose();
+        },
+    };
 }
 
 export function agentWriteDiffsEnabled(): boolean {
@@ -318,6 +327,8 @@ export function keepAgentChange(filePath: string, moduleName: string): void {
     resolvePendingAgentReview(filePath, moduleName);
 }
 
+const revertingKeys = new Set<string>();
+
 /**
  * The tree's Revert action: restores the pre-agent state - the before-image
  * for an edited module, deletion for a module the agent created - unless the
@@ -328,12 +339,20 @@ export async function revertAgentChange(
     filePath: string,
     moduleName: string,
 ): Promise<void> {
-    const record = pendingReviews.get(pendingKey(filePath, moduleName));
+    const key = pendingKey(filePath, moduleName);
+    if (revertingKeys.has(key)) {
+        return;
+    }
+    const record = pendingReviews.get(key);
     if (!record) {
         return;
     }
+    revertingKeys.add(key);
     try {
         const current = await deps.readModuleSource(filePath, moduleName);
+        if (pendingReviews.get(key) !== record) {
+            return;
+        }
         if (normalizeForCompare(current) !== normalizeForCompare(record.after)) {
             void vscode.window.showWarningMessage(
                 `XLIDE: "${moduleName}" changed again after the agent's write, so reverting would ` +
@@ -346,12 +365,16 @@ export async function revertAgentChange(
         } else {
             await deps.deleteModule(filePath, moduleName);
         }
-        resolvePendingAgentReview(filePath, moduleName);
-        closeAgentReviewDiffs(filePath, moduleName);
+        if (pendingReviews.get(key) === record) {
+            resolvePendingAgentReview(filePath, moduleName);
+            closeAgentReviewDiffs(filePath, moduleName);
+        }
     } catch (err) {
         void vscode.window.showErrorMessage(
             `XLIDE: Could not revert "${moduleName}": ${errorMessage(err)}`,
         );
+    } finally {
+        revertingKeys.delete(key);
     }
 }
 

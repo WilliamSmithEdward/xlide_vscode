@@ -36,6 +36,7 @@ vi.mock('vscode', async () => ({
 vi.mock('../../src/vbaDocumentLocation', () => ({
 	moduleLocationOfDocument: (document: { uri: { path: string } }) => ({ projectPath: document.uri.path.split('/')[1], moduleName: 'Caller', native: false }),
 	moduleDocumentUri: vi.fn(),
+	analysisSourceForDocument: (document: { getText(): string }) => document.getText(),
 }));
 vi.mock('../../src/vbaDocumentIdentity', () => ({
 	analysisSourceForDocument: (document: { getText(): string }) => document.getText(),

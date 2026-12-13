@@ -27,7 +27,7 @@ import type { VbaProjectReference } from './vba/vbaProjectReferences';
 import { analysisSourceForDocument, moduleLocationOfDocument } from './vbaDocumentLocation';
 import { moduleKindFromDocument, moduleNameFromDocument } from './vbaDocumentIdentity';
 import { designerHeaderEnd } from './vba/moduleSource';
-import { isVbaDocument, XLIDE_SCHEME } from './xlideFileSystem';
+import { isVbaDocument } from './xlideFileSystem';
 import { moduleIdentityKey } from './projectIdentity';
 import type { VbaProjectIndexService } from './vbaProjectIndexService';
 
@@ -83,9 +83,10 @@ export class VbaFormattingProvider implements
         range: vscode.Range | undefined,
         token: vscode.CancellationToken,
     ): Promise<vscode.TextEdit[]> {
-        if (!isVbaDocument(document)) {
+        if (!isVbaDocument(document) || document.isClosed) {
             return [];
         }
+        const requestVersion = document.version;
         const text = document.getText();
         // A file on disk may open with a designer block that is not VBA; the
         // analysis text blanks it and the lines it covered are left alone.
@@ -94,7 +95,7 @@ export class VbaFormattingProvider implements
             ? 0
             : document.positionAt(designerHeaderEnd(text)).line;
         const identifierCase = await this._identifierCase(document, source);
-        if (token.isCancellationRequested) {
+        if (token.isCancellationRequested || document.isClosed || document.version !== requestVersion) {
             return [];
         }
         const result = formatVbaModule(source, {
@@ -114,7 +115,10 @@ export class VbaFormattingProvider implements
         }
         const edits: vscode.TextEdit[] = [];
         const fromLine = Math.max(firstFormattableLine, range?.start.line ?? 0);
-        const toLine = Math.min(before.length - 1, range?.end.line ?? before.length - 1);
+        const rawEndLine = range
+            ? (range.end.character === 0 && range.end.line > range.start.line ? range.end.line - 1 : range.end.line)
+            : before.length - 1;
+        const toLine = Math.min(before.length - 1, rawEndLine);
         for (let line = fromLine; line <= toLine; line++) {
             if (before[line] === after[line]) {
                 continue;
@@ -160,7 +164,7 @@ export class VbaFormattingProvider implements
             const projectLevel = new Map<string, string>();
             let references: readonly VbaProjectReference[] = [];
             let conditionalNames = conditionalNameSpellings(undefined, [this._constNames(undefined, source)]);
-            if (location && document.uri.scheme === XLIDE_SCHEME) {
+            if (location) {
                 const context = await this._projects.contextForProject(location.projectPath);
                 references = context.references;
                 for (const symbol of context.project.visibleIdentifierSymbols(moduleName)) {

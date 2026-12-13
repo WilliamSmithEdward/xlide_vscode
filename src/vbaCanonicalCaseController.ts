@@ -449,6 +449,7 @@ export class VbaCanonicalCaseController implements vscode.Disposable {
 		if (!this._canonicalLineWasTouched(document, lineNumber) || this._onlyReloaded(document, lineNumber)) {
 			return;
 		}
+		this._userTouchedCanonicalLines.delete(this._canonicalLineKey(document, lineNumber));
 		void this.applyCanonicalCaseForLine(document, lineNumber, editorHint, options);
 	}
 

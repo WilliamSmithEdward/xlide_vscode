@@ -549,9 +549,14 @@ export function registerAgentTools(
             prepareInvocation: (options) => confirmReadOutsideWorkspace(options.input.filePath),
             async invoke(options, token) {
                 const { filePath, query, isRegex, matchCase, maxResults } = options.input;
-                const cap = Math.max(1, maxResults ?? 200);
+                const cap = typeof maxResults === 'number' && Number.isFinite(maxResults)
+                    ? Math.min(2000, Math.max(1, Math.floor(maxResults)))
+                    : 200;
                 let matcher: (line: string) => boolean;
                 if (isRegex) {
+                    if (query.length > 500) {
+                        return textResult('Invalid regular expression: pattern exceeds 500 characters.');
+                    }
                     let re: RegExp;
                     try {
                         re = new RegExp(query, matchCase ? 'u' : 'iu');
@@ -564,17 +569,18 @@ export function registerAgentTools(
                     matcher = (line) => (matchCase ? line : line.toLowerCase()).includes(needle);
                 }
 
-                const modules = await bridge.call<Array<{ name: string }>>(
-                    'listModules', { path: filePath }, token,
+                const modules = await bridge.call<Array<{ name: string; source?: string }>>(
+                    'readModules', { path: filePath }, token,
                 );
                 const hits: Array<{ moduleName: string; line: number; text: string }> = [];
                 let capped = false;
                 for (const module of modules) {
+                    if (token.isCancellationRequested) {
+                        throw new vscode.CancellationError();
+                    }
                     if (capped) { break; }
-                    const read = await bridge.call<{ source: string }>(
-                        'readModule', { path: filePath, module: module.name }, token,
-                    );
-                    const lines = read.source.split(/\r?\n/);
+                    if (typeof module.source !== 'string') { continue; }
+                    const lines = module.source.split(/\r?\n/);
                     for (let i = 0; i < lines.length; i += 1) {
                         if (!matcher(lines[i])) { continue; }
                         if (hits.length >= cap) { capped = true; break; }
@@ -640,44 +646,47 @@ export function registerAgentTools(
         registerTool<WriteModuleInput>('xlide_writeModule', {
             async invoke(options, _token) {
                 const { filePath, moduleName, source, expectedContentToken } = options.input;
+                if (typeof source !== 'string') {
+                    return textResult('source must be a string.');
+                }
                 // What a create makes. The description offered kind='class'
                 // and the tool never read it, so every new module was standard.
                 const kind = options.input.kind?.toLowerCase();
                 if (kind !== undefined && kind !== 'standard' && kind !== 'class') {
                     return textResult(`kind must be 'standard' or 'class', not '${options.input.kind}'.`);
                 }
-                if (kind !== undefined) {
-                    // Given for a module of the other kind, the code went into that
-                    // module as it was: class code in a standard module, where `Me`
-                    // does not compile.
-                    const existing = (await bridge.call<Array<{ name: string; type: string }>>(
-                        'listModules', { path: filePath },
-                    )).find((module) => module.name.toLowerCase() === moduleName.toLowerCase());
-                    if (existing && existing.type !== kind) {
-                        return textResult(
-                            `"${existing.name}" is already a ${existing.type} module, and kind only chooses what a new `
-                            + 'module is. Write it without kind, or use a name no module has.',
-                        );
-                    }
-                }
                 // Only chat-driven invocations carry a toolInvocationToken;
                 // programmatic calls get no review surface.
                 const wantsReview = options.toolInvocationToken !== undefined
                     && agentWriteDiffsEnabled();
+                let existingModule: { name: string; type: string } | undefined;
+                if (kind !== undefined || expectedContentToken || wantsReview) {
+                    existingModule = (await bridge.call<Array<{ name: string; type: string }>>(
+                        'listModules', { path: filePath },
+                    )).find((module) => module.name.toLowerCase() === moduleName.toLowerCase());
+                }
+                if (kind !== undefined && existingModule && existingModule.type !== kind) {
+                    // Given for a module of the other kind, the code went into that
+                    // module as it was: class code in a standard module, where `Me`
+                    // does not compile.
+                    return textResult(
+                        `"${existingModule.name}" is already a ${existingModule.type} module, and kind only chooses what a new `
+                        + 'module is. Write it without kind, or use a name no module has.',
+                    );
+                }
                 // The before-image feeds both the stale-token check and the
                 // keep/revert review; a missing module (a create) reads as ''.
+                // Only treat a module as newly created when listModules confirmed
+                // it does not exist, so a transient readModule failure cannot
+                // record beforeExisted=false and cause Revert to delete it.
                 let beforeSource = '';
                 let beforeExisted = false;
-                if (expectedContentToken || wantsReview) {
-                    try {
-                        const current = await bridge.call<{ source: string }>(
-                            'readModule', { path: filePath, module: moduleName },
-                        );
-                        beforeSource = current.source;
-                        beforeExisted = true;
-                    } catch {
-                        // A create: the module does not exist yet.
-                    }
+                if ((expectedContentToken || wantsReview) && existingModule) {
+                    const current = await bridge.call<{ source: string }>(
+                        'readModule', { path: filePath, module: existingModule.name },
+                    );
+                    beforeSource = current.source;
+                    beforeExisted = true;
                 }
                 if (expectedContentToken) {
                     const stale = checkModuleContentToken(beforeSource, expectedContentToken, moduleName);
@@ -1337,6 +1346,12 @@ export function registerAgentTools(
         registerTool<ExportModulesInput>('xlide_exportModules', {
             async invoke(options, _token) {
                 const { filePath, exportFolder, exportMode, folderLayout } = options.input;
+                if (exportFolder !== undefined && !path.isAbsolute(exportFolder)) {
+                    return textResult('exportFolder must be an absolute path.');
+                }
+                if (exportMode !== undefined && exportMode !== 'exportAll' && exportMode !== 'trueUp') {
+                    return textResult(`exportMode must be 'exportAll' or 'trueUp', not '${String(exportMode)}'.`);
+                }
                 if (folderLayout !== undefined && folderLayout !== 'flat' && folderLayout !== 'folders') {
                     return textResult(`folderLayout must be 'flat' or 'folders', not '${String(folderLayout)}'.`);
                 }
@@ -1468,7 +1483,25 @@ export function registerAgentTools(
         registerTool<ConfigureExportModeInput>('xlide_configureExportMode', {
             async invoke(options, _token) {
                 const { filePath, exportMode } = options.input;
-                const updated = await setProjectModuleSyncExportMode(filePath, exportMode);
+                if (!path.isAbsolute(filePath)) {
+                    return textResult('filePath must be an absolute path.');
+                }
+                if (exportMode !== 'exportAll' && exportMode !== 'trueUp') {
+                    return textResult(`exportMode must be 'exportAll' or 'trueUp', not '${String(exportMode)}'.`);
+                }
+                const { result: updated } = await withWriteAudit({
+                    command: 'xlide_configureExportMode',
+                    operation: 'configure-export-mode',
+                    projectPath: filePath,
+                    failedSummary: 'Configure export mode: 0 changed, 1 failed',
+                }, async () => {
+                    const saved = await setProjectModuleSyncExportMode(filePath, exportMode);
+                    return {
+                        result: saved,
+                        targetPath: saved.settingsPath,
+                        summary: `Configure export mode: set to ${exportMode}`,
+                    };
+                });
                 return textResult(JSON.stringify({ filePath, ...updated }, null, 2));
             },
             async prepareInvocation(options, _token) {
@@ -1478,7 +1511,7 @@ export function registerAgentTools(
                     confirmationMessages: {
                         title: 'Configure Export Mode',
                         message: new vscode.MarkdownString(
-                            `Set export mode for \`${filePath}\` to **${exportMode}**?\n\n` +
+                            `Set export mode for ${codeSpan(filePath)} to ${codeSpan(String(exportMode))}?\n\n` +
                             `This updates <project>.xlide_settings.json beside the project.`,
                         ),
                     },

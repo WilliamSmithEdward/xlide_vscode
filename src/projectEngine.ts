@@ -249,6 +249,7 @@ export class ProjectEngine implements vscode.Disposable {
 			);
 		}
 		const templates: Record<string, string> = {
+			xlsm: 'blank.xlsm',
 			xlsb: 'blank.xlsb',
 			xlam: 'blank.xlam',
 			xltm: 'blank.xltm',
@@ -264,11 +265,20 @@ export class ProjectEngine implements vscode.Disposable {
 			mdb: 'blank.mdb',
 			mda: 'blank.mdb',
 		};
-		const template = templates[extension] ?? 'blank.xlsm';
+		const template = templates[extension];
+		if (!template) {
+			throw new ProjectEngineError(
+				`Unsupported macro project extension "${extension ? `.${extension}` : '(none)'}".`,
+				-32602,
+			);
+		}
 		return vscode.Uri.joinPath(
 			this._context.extensionUri, 'assets', 'templates', template,
 		).fsPath;
 	}
+
+	/** Serializes engine priming + dispatch + flush/discard so concurrent calls cannot clobber buffered writes. */
+	private _dispatchQueue: Promise<void> = Promise.resolve();
 
 	async call<T = unknown>(
 		method: string,
@@ -279,34 +289,50 @@ export class ProjectEngine implements vscode.Disposable {
 			throw new vscode.CancellationError();
 		}
 		const p = (params ?? {}) as Params;
-		// The engine is synchronous and, in a browser, cannot reach a file on
-		// its own: the container is loaded before dispatch and whatever the
-		// call wrote is sent back after. Both are no-ops on a desktop, where
-		// the engine uses node:fs directly. See src/enginePriming.ts.
-		await enginePriming.prime(ProjectEngine.enginePathsOf(p));
-		let result: T;
-		try {
-			if (method !== 'getProtectionInfo' && method !== 'hasVbaProject' && typeof p.path === 'string') {
-				await ensureProjectPassword(p.path, method === 'createProject');
-				if (token?.isCancellationRequested) { throw new vscode.CancellationError(); }
-				// Refresh files that may have changed while the prompt was open.
-				await enginePriming.prime(ProjectEngine.enginePathsOf(p));
-				if (method !== 'createProject') { svc.assertProjectAccess(p.path); }
-			}
-			result = this.dispatch(method, p) as T;
-		} catch (err) {
-			// A failed call leaves no finished container behind, so its
-			// writes go no further.
-			enginePriming.discard();
-			if (err instanceof ProjectEngineError || err instanceof vscode.CancellationError) {
-				throw err;
-			}
-			const message = err instanceof Error ? err.message : String(err);
-			this._out?.appendLine(`[project] ${method} failed: ${message}`);
-			throw new ProjectEngineError(message, -32000);
+		const paths = ProjectEngine.enginePathsOf(p);
+		if (method !== 'getProtectionInfo' && method !== 'hasVbaProject' && typeof p.path === 'string') {
+			await enginePriming.prime(paths);
+			await ensureProjectPassword(p.path, method === 'createProject');
+			if (token?.isCancellationRequested) { throw new vscode.CancellationError(); }
 		}
-		await enginePriming.flush();
-		return result;
+		const run = async (): Promise<T> => {
+			if (token?.isCancellationRequested) {
+				throw new vscode.CancellationError();
+			}
+			// The engine is synchronous and, in a browser, cannot reach a file on
+			// its own: the container is loaded before dispatch and whatever the
+			// call wrote is sent back after. Both are no-ops on a desktop, where
+			// the engine uses node:fs directly. See src/enginePriming.ts.
+			await enginePriming.prime(paths);
+			let result: T;
+			try {
+				if (method !== 'getProtectionInfo' && method !== 'hasVbaProject' && method !== 'createProject' && typeof p.path === 'string') {
+					svc.assertProjectAccess(p.path);
+				}
+				result = this.dispatch(method, p) as T;
+			} catch (err) {
+				// A failed call leaves no finished container behind, so its
+				// writes go no further.
+				enginePriming.discard();
+				if (err instanceof ProjectEngineError || err instanceof vscode.CancellationError) {
+					throw err;
+				}
+				const message = err instanceof Error ? err.message : String(err);
+				this._out?.appendLine(`[project] ${method} failed: ${message}`);
+				throw new ProjectEngineError(message, -32000);
+			}
+			await enginePriming.flush();
+			return result;
+		};
+		const prev = this._dispatchQueue;
+		let release!: () => void;
+		this._dispatchQueue = new Promise<void>((resolve) => { release = resolve; });
+		await prev;
+		try {
+			return await run();
+		} finally {
+			release();
+		}
 	}
 
 	/**
@@ -341,7 +367,7 @@ export class ProjectEngine implements vscode.Disposable {
 				return svc.writeModule(
 					str(p, 'path'),
 					str(p, 'module'),
-					typeof p.source === 'string' ? p.source : '',
+					text(p, 'source'),
 					p.kind === 'class' ? 'class' : 'standard',
 				);
 			case 'renameModule':

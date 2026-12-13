@@ -6,7 +6,7 @@
 import * as vscode from 'vscode';
 import { XLIDE_SCHEME } from './xlideFileSystem';
 import { VBA_LANGUAGE_ID } from './languageIds';
-import { moduleLocationOfDocument } from './vbaDocumentLocation';
+import { analysisSourceForDocument, moduleLocationOfDocument } from './vbaDocumentLocation';
 import {
 	DocRegistry,
 	HoverContext,
@@ -83,7 +83,7 @@ export class VbaHoverSignatureProvider
 				return undefined;
 			}
 		}
-		const source = document.getText();
+		const source = analysisSourceForDocument(document);
 		const offset = document.offsetAt(position);
 		if (!hoverMayResolveAt(source, offset)) { return undefined; }
 		const info = await this._resolveWithProjectContext(
@@ -123,7 +123,7 @@ export class VbaHoverSignatureProvider
 		if (token?.isCancellationRequested || document.isClosed) {
 			return undefined;
 		}
-		const source = document.getText();
+		const source = analysisSourceForDocument(document);
 		const offset = document.offsetAt(position);
 		// Spaces trigger this provider throughout ordinary code. No project
 		// context can produce a call tip when the syntax has no active call.
@@ -202,7 +202,20 @@ export class VbaHoverSignatureProvider
 			info = resolve(this._projectContext.localEditorProjectContext(document, source));
 		}
 		if (!info && !cached && hasProject) {
-			const projectCtx = await this._projectContext.buildEditorProjectContextWithin(document, source, budgetMs);
+			const build = this._projectContext.buildEditorProjectContextWithin(document, source, budgetMs);
+			let cancelSub: vscode.Disposable | undefined;
+			const projectCtx = token && typeof token.onCancellationRequested === 'function'
+				? await Promise.race([
+					build,
+					new Promise<undefined>((resolve) => {
+						if (token.isCancellationRequested) {
+							resolve(undefined);
+							return;
+						}
+						cancelSub = token.onCancellationRequested(() => resolve(undefined));
+					}),
+				]).finally(() => cancelSub?.dispose())
+				: await build;
 			if (token?.isCancellationRequested || document.isClosed || document.version !== requestVersion) {
 				return undefined;
 			}
