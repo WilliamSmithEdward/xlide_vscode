@@ -166,9 +166,14 @@ export class ModuleSearchPanel implements vscode.Disposable {
             matchCase: message.matchCase === true, wholeWord: message.wholeWord === true };
         const scope = message.scope;
         if (!['all', 'project', 'module'].includes(String(scope))) { throw new Error('Choose a search scope.'); }
-        const projects = (await this.deps.explorer.getChildren()).filter(node => node.kind === 'project');
+        const projects = (await this.deps.explorer.getChildren()).filter(
+            node => node.kind === 'project' && !/\.xlsx$/i.test(node.filePath),
+        );
         if (!current()) { return; }
-        const targets = scope === 'all' ? projects : projects.filter(p => p.filePath === this.origin?.filePath);
+        const originProjectKey = this.origin?.filePath ? projectIdentityKey(this.origin.filePath) : undefined;
+        const targets = scope === 'all'
+            ? projects
+            : projects.filter(p => originProjectKey !== undefined && projectIdentityKey(p.filePath) === originProjectKey);
         if (!targets.length || (scope === 'module' && !this.origin?.moduleName)) { throw new Error('No matching project or module in the XLIDE tree.'); }
         this.query = query;
         this.busy = true;
@@ -187,7 +192,7 @@ export class ModuleSearchPanel implements vscode.Disposable {
                     const modules = await this.deps.bridge.call<Array<{ name: string; filePath?: string }>>('listModules', { path: project.filePath });
                     for (const module of modules) {
                         if (!current()) { return; }
-                        if (scope === 'module' && module.name !== this.origin?.moduleName) { continue; }
+                        if (scope === 'module' && (!this.origin?.moduleName || moduleIdentityKey(module.name) !== moduleIdentityKey(this.origin.moduleName))) { continue; }
                         let uri = module.filePath ? workspaceUriFor(module.filePath) : encodeModuleUri(project.filePath, module.name);
                         const open = openDocsByKey.get(documentKey(uri));
                         if (open) { uri = open.uri; }

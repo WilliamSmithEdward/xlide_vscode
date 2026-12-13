@@ -34,6 +34,7 @@ import {
 } from './mStdLib';
 import {
 	analyzeMFormula,
+	computeMFoldingRanges,
 	findMIdentifierOccurrences,
 	formatMFormula,
 	inferKnownColumns,
@@ -900,6 +901,73 @@ export function registerPowerQueryLanguageProviders(
 				const lastLine = Math.max(0, document.lineCount - 1);
 				const fullRange = new vscode.Range(0, 0, lastLine, document.lineAt(lastLine).text.length);
 				return [vscode.TextEdit.replace(fullRange, formatted)];
+			},
+		}),
+	);
+
+	// 10. Quick-Fix Code Actions Provider for XLIDE/PowerQuery diagnostics
+	disposables.push(
+		vscode.languages.registerCodeActionsProvider(
+			PQ_DOCUMENT_SELECTOR,
+			{
+				provideCodeActions(document, _range, context) {
+					const actions: vscode.CodeAction[] = [];
+					for (const diag of context.diagnostics) {
+						if (diag.source !== 'XLIDE/PowerQuery') { continue; }
+						const code = typeof diag.code === 'string' ? diag.code : '';
+						if (code === 'pq-unknown-stdlib-member') {
+							const match = /Did you mean '([^']+)'\?/.exec(diag.message);
+							if (match) {
+								const suggestion = match[1];
+								const fix = new vscode.CodeAction(
+									`Replace with '${suggestion}'`,
+									vscode.CodeActionKind.QuickFix,
+								);
+								fix.diagnostics = [diag];
+								fix.isPreferred = true;
+								fix.edit = new vscode.WorkspaceEdit();
+								fix.edit.replace(document.uri, diag.range, suggestion);
+								actions.push(fix);
+							}
+						} else if (code === 'pq-trailing-comma') {
+							const fix = new vscode.CodeAction(
+								'Remove trailing comma',
+								vscode.CodeActionKind.QuickFix,
+							);
+							fix.diagnostics = [diag];
+							fix.isPreferred = true;
+							fix.edit = new vscode.WorkspaceEdit();
+							fix.edit.delete(document.uri, diag.range);
+							actions.push(fix);
+						} else if (code === 'pq-cyclic-step') {
+							const fix = new vscode.CodeAction(
+								"Prefix recursive step reference with '@'",
+								vscode.CodeActionKind.QuickFix,
+							);
+							fix.diagnostics = [diag];
+							fix.edit = new vscode.WorkspaceEdit();
+							fix.edit.insert(document.uri, diag.range.start, '@');
+							actions.push(fix);
+						}
+					}
+					return actions;
+				},
+			},
+			{ providedCodeActionKinds: [vscode.CodeActionKind.QuickFix] },
+		),
+	);
+
+	// 11. Folding Ranges Provider (`let...in`, `[...]`, `{...}`, `(...)`, `/*...*/`)
+	disposables.push(
+		vscode.languages.registerFoldingRangeProvider(PQ_DOCUMENT_SELECTOR, {
+			provideFoldingRanges(document) {
+				return computeMFoldingRanges(document.getText(), getParsedDoc(document).tokens).map(
+					(r) => new vscode.FoldingRange(
+						r.startLine,
+						r.endLine,
+						r.kind === 'comment' ? vscode.FoldingRangeKind.Comment : undefined,
+					),
+				);
 			},
 		}),
 	);

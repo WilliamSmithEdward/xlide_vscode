@@ -55,7 +55,9 @@ describe('resolved module readiness', () => {
         const old = new Promise(yes => { resolve = yes; });
         const call = vi.fn((method: string) => method === 'listModules'
             ? Promise.resolve([{ name: 'Sheet1', type: 'document' }])
-            : ++catalogCalls === 1 ? old : Promise.resolve({ sheets: [{ name: 'New', codeName: 'Sheet1', kind: 'worksheet' }] }));
+            : method === 'listPowerQueries'
+                ? Promise.resolve({ hasDataMashup: false, sectionName: 'Section1', queries: [], groups: [] })
+                : ++catalogCalls === 1 ? old : Promise.resolve({ sheets: [{ name: 'New', codeName: 'Sheet1', kind: 'worksheet' }] }));
         const explorer = create(call), [project] = await explorer.getChildren();
         const drawing = explorer.getChildren(project);
         await flush();

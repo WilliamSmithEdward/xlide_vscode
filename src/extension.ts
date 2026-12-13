@@ -150,7 +150,7 @@ export function activate(context: vscode.ExtensionContext): void {
     context.subscriptions.push(
         pqFsProvider,
         vscode.workspace.registerFileSystemProvider(XLIDE_PQ_SCHEME, pqFsProvider, { isCaseSensitive: false }),
-        pqFsProvider.onDidSaveQuery(() => explorer.refresh()),
+        pqFsProvider.onDidSaveQuery(({ projectPath }) => explorer.refreshPowerQueries(projectPath)),
         ...registerPowerQueryLanguageProviders(bridge, {
             onDidSaveQuery: pqFsProvider.onDidSaveQuery,
             onDidNotifyQueryChanged: pqFsProvider.onDidNotifyQueryChanged,

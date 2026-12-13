@@ -117,13 +117,23 @@ export function reportProjectLocked(projectPath: string, op: 'read' | 'write', e
     });
 }
 
+const UNC_PATH_PREFIX = '/__unc__/';
+
+function encodeProjectUriPath(projectPath: string): string {
+    const forward = projectPath.replace(/\\/g, '/');
+    // RFC 3986 forbids a `//`-prefixed path with an empty authority in `vscode.Uri.from`.
+    if (forward.startsWith('//')) {
+        return `${UNC_PATH_PREFIX}${forward.slice(2)}`;
+    }
+    return forward.startsWith('/') ? forward : `/${forward}`;
+}
+
 /**
  * Encodes a (projectPath, moduleName) pair into a virtual URI.
  * URI form: xlide-vba:///C:/path/to/workbook.xlsm/ModuleName.bas
  */
 export function encodeModuleUri(projectPath: string, moduleName: string): vscode.Uri {
-    const forward = projectPath.replace(/\\/g, '/');
-    const base = forward.startsWith('/') ? forward : `/${forward}`;
+    const base = encodeProjectUriPath(projectPath);
     // Build from a structured path rather than interpolating into a URI string.
     // vscode.Uri.from percent-encodes the path on serialization while keeping
     // uri.path literal, so project paths containing reserved characters like
@@ -142,8 +152,7 @@ export function encodeModuleUri(projectPath: string, moduleName: string): vscode
  * rather than the code-behind.
  */
 export function encodeFormMarkupUri(projectPath: string, moduleName: string): vscode.Uri {
-    const forward = projectPath.replace(/\\/g, '/');
-    const base = forward.startsWith('/') ? forward : `/${forward}`;
+    const base = encodeProjectUriPath(projectPath);
     return vscode.Uri.from({
         scheme: XLIDE_SCHEME,
         path: `${base}/${moduleName}.form`,
@@ -166,8 +175,10 @@ export function decodeModuleUri(uri: vscode.Uri): { projectPath: string; moduleN
     const moduleName = decodeURIComponent(match[2]);
     const face = match[3]?.toLowerCase() === 'form' ? 'form' as const : 'code' as const;
 
-    // On Windows, the leading slash before the drive letter is artificial
-    if (osPlatform() === 'win32' && /^\/[A-Za-z]:/.test(rawPath)) {
+    if (rawPath.startsWith(UNC_PATH_PREFIX)) {
+        rawPath = `//${rawPath.slice(UNC_PATH_PREFIX.length)}`;
+    } else if (osPlatform() === 'win32' && /^\/[A-Za-z]:/.test(rawPath)) {
+        // On Windows, the leading slash before the drive letter is artificial
         rawPath = rawPath.slice(1);
     }
     const projectPath = rawPath.replace(/\//g, path.sep);
@@ -629,6 +640,9 @@ export class XlideFileSystemProvider
         }
         const changed: vscode.FileChangeEvent[] = [];
         for (const document of documents) {
+            if (document.isClosed) {
+                continue;
+            }
             const entry = this.ensureStat(document.uri);
             let current: string | undefined;
             try {

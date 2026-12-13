@@ -19,7 +19,6 @@ import type { XlideExplorerMemberSort, XlideExplorerView } from './globalSetting
 import { canAddVbaProjectTo, containerAppNameForPath, containerContextValue, isVb6ProjectPath } from './macroContainerUi';
 import { findMacroContainerFiles, findPowerQueryXlsxFiles } from './macroContainerDiscovery';
 import {
-    hasPowerQuery,
     isPowerQueryExcelPath,
     type PowerQueryProjectListing,
     type PowerQuerySummary,
@@ -306,6 +305,24 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
     }
 
     /**
+     * Targeted refresh for a single workbook's Power Query nodes: invalidates
+     * only that workbook's PQ listing cache without wiping workspace-wide VBA
+     * caches or re-crawling all `.xlsx` files.
+     */
+    refreshPowerQueries(filePath: string): void {
+        const key = projectNodeKey(filePath);
+        this._pqListingCache.delete(key);
+        this._pqListingLoads.delete(key);
+        const pqFolder = this._pqFolderNodes.get(key);
+        const projectNode = this._projectNodes.get(key);
+        if (projectNode) {
+            this._emitter.fire(pqFolder ?? projectNode);
+        } else {
+            this.refresh();
+        }
+    }
+
+    /**
      * A file changed, by a shape edit or a save from outside: its shapes are
      * read again when next shown, and the shape rows someone opened are
      * redrawn. A workbook's Sheets folder is redrawn when its sheets or shape
@@ -434,10 +451,6 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
         const inFlight = this._pqListingLoads.get(key);
         if (inFlight) {
             return inFlight;
-        }
-        if (!hasPowerQuery(filePath)) {
-            this._pqListingCache.set(key, null);
-            return undefined;
         }
         const generation = this._generation;
         const load = this._bridge.call<PowerQueryProjectListing>('listPowerQueries', { path: filePath })
@@ -985,7 +998,9 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
                 // A VB6 project is a manifest over files, and its icon says so.
                 item.iconPath = new vscode.ThemeIcon(isVb6ProjectPath(node.filePath) ? 'project' : 'file-code');
                 item.tooltip = node.filePath;
-                if (!isVb6ProjectPath(node.filePath)) { this._scheduleProtectionLoad(node.filePath); }
+                if (!isVb6ProjectPath(node.filePath) && !/\.xlsx$/i.test(node.filePath)) {
+                    this._scheduleProtectionLoad(node.filePath);
+                }
                 // Always carried, so the row can light up the moment an agent
                 // edit lands in it without redrawing a tree the user has open.
                 item.resourceUri = projectDecorationUri(node.filePath);

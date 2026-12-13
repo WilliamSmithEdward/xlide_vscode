@@ -34,6 +34,7 @@ import {
 import {
 	analyzeMFormula,
 	analyzePowerQueryGraph,
+	computeMFoldingRanges,
 	findMIdentifierOccurrences,
 	formatMFormula,
 	inferKnownColumns,
@@ -534,5 +535,48 @@ describe('Power Query M language intelligence & Excel surface', () => {
 		// P2 #15: Chained record access like `Config.File.Path` does not trigger pq-unknown-stdlib-member
 		const chainedFormula = 'let\r\n    Config = [File = [Path = "a.csv"]],\r\n    Out = Config.File.Path\r\nin\r\n    Out';
 		expect(analyzeMFormula(chainedFormula).filter((d) => d.code === 'pq-unknown-stdlib-member')).toHaveLength(0);
+	});
+
+	it('computes M folding ranges, maps Excel CVErr/InvariantCulture in preview scripts, and upgrades PQ editor UX', () => {
+		const multiLine = [
+			'/* Header',
+			'   block comment */',
+			'let',
+			'    Source = #table(',
+			'        {"A", "B"},',
+			'        {',
+			'            {1, 2}',
+			'        }',
+			'    ),',
+			'    Rec = [',
+			'        X = 1',
+			'    ]',
+			'in',
+			'    Source',
+		].join('\n');
+		const folds = computeMFoldingRanges(multiLine);
+		expect(folds.some((f) => f.kind === 'comment' && f.startLine === 0 && f.endLine === 1)).toBe(true);
+		expect(folds.some((f) => f.startLine === 2 && f.endLine === 11)).toBe(true);
+		expect(folds.some((f) => f.startLine === 9 && f.endLine === 10)).toBe(true);
+
+		// CVErr mapping + InvariantCulture DateTime formatting in COM preview scripts
+		const script = buildExcelPowerQueryPreviewScript('C:\\work\\Book.xlsm', 'Q1', 50);
+		expect(script).toContain('$cvErrMap');
+		expect(script).toContain('#DIV/0!');
+		expect(script).toContain('#N/A');
+		expect(script).toContain('[System.Globalization.CultureInfo]::InvariantCulture');
+
+		// Webview UX & perf upgrades: expandable textarea fx bar, collapsible groups, delegated grid menu, unique name prompt
+		const webviewSrc = fs.readFileSync(
+			path.resolve(__dirname, '..', '..', 'src', 'powerQuery', 'pqEditorWebview.ts'),
+			'utf8',
+		);
+		expect(webviewSrc).toContain('<textarea id="fxInput"');
+		expect(webviewSrc).toContain('id="btnExpandFx"');
+		expect(webviewSrc).toContain("case 'renameGroup':");
+		expect(webviewSrc).toContain("case 'deleteGroup':");
+		expect(webviewSrc).toContain('collapsedGroups');
+		expect(webviewSrc).toContain('_promptUniqueQueryName');
+		expect(webviewSrc).not.toContain('data-val="');
 	});
 });

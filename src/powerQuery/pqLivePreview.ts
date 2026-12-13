@@ -256,12 +256,14 @@ const PS_READ_USED_RANGE_BULK = [
 	'        $hv = $vals[1, $c]',
 	'        $cols.Add($(if ($null -eq $hv) { "" } else { [string]$hv }))',
 	'      }',
+	'      $cvErrMap = @{ -2146826288 = "#NULL!"; -2146826281 = "#DIV/0!"; -2146826273 = "#VALUE!"; -2146826265 = "#REF!"; -2146826259 = "#NAME?"; -2146826252 = "#NUM!"; -2146826246 = "#N/A" }',
 	'      for ($r = 2; $r -le $limit; $r++) {',
 	'        $row = [string[]]::new($colCount)',
 	'        for ($c = 1; $c -le $colCount; $c++) {',
 	'          $cv = $vals[$r, $c]',
 	'          if ($null -eq $cv) { $row[$c - 1] = "" }',
-	'          elseif ($cv -is [DateTime]) { $row[$c - 1] = $cv.ToString("yyyy-MM-dd HH:mm:ss").Replace(" 00:00:00", "") }',
+	'          elseif ($cv -is [int] -and $cvErrMap.ContainsKey($cv)) { $row[$c - 1] = $cvErrMap[$cv] }',
+	'          elseif ($cv -is [DateTime]) { $row[$c - 1] = $cv.ToString("yyyy-MM-dd HH:mm:ss", [System.Globalization.CultureInfo]::InvariantCulture).Replace(" 00:00:00", "") }',
 	'          else { $row[$c - 1] = [string]$cv }',
 	'        }',
 	'        $dataRows.Add($row)',
@@ -621,6 +623,10 @@ class WarmExcelPreviewWorker {
 	}
 
 	cancelActive(): void {
+		if (!this._pending && this._activeCount === 0) {
+			// Keep an idle warm Excel session alive across query switches.
+			return;
+		}
 		this._cancelGen++;
 		if (this._pending) {
 			const p = this._pending;
