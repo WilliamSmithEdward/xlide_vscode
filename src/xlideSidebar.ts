@@ -85,17 +85,31 @@ class XlideSidebarProvider implements vscode.WebviewViewProvider {
             this._lastSelectionSource === 'activeEditor';
     }
 
+    private _renderDirty = false;
+
     resolveWebviewView(view: vscode.WebviewView): void {
         this._view = view;
         this._lastRenderedModelJson = undefined;
+        this._renderDirty = false;
         view.webview.options = { enableScripts: true };
         const msgSub = view.webview.onDidReceiveMessage((message: unknown) => {
             void this._handleMessage(message).catch(() => { /* prevent unhandled rejection */ });
         });
+        const visSub = view.onDidChangeVisibility?.(() => {
+            if (this._view === view && view.visible) {
+                this._options.onDidBecomeVisible?.();
+                if (this._renderDirty) {
+                    this._renderDirty = false;
+                    this.refresh();
+                }
+            }
+        });
         view.onDidDispose?.(() => {
             msgSub?.dispose?.();
+            visSub?.dispose?.();
             if (this._view === view) {
                 this._view = undefined;
+                this._renderDirty = false;
             }
         });
         this._options.onDidBecomeVisible?.();
@@ -120,10 +134,12 @@ class XlideSidebarProvider implements vscode.WebviewViewProvider {
 
     private async _render(): Promise<void> {
         const trace = startPerformanceTrace('sidebar.render');
-        if (!this._view) {
+        if (!this._view || this._view.visible === false) {
+            this._renderDirty = Boolean(this._view);
             trace.end('ok', 'hidden');
             return;
         }
+        this._renderDirty = false;
         const version = ++this._refreshVersion;
         try {
             const model = await this._model();
@@ -272,11 +288,12 @@ function registerXlideSidebar(options: XlideSidebarOptions = {}): XlideSidebarRe
         view,
         scheduleRefresh,
         vscode.workspace.onDidChangeConfiguration((event) => {
-            if (event.affectsConfiguration('xlide')) {
-                scheduleRefresh();
-            }
-            if (event.affectsConfiguration('xlide.agent.mirrorMcpEdits')) {
+            const mirrorChanged = event.affectsConfiguration('xlide.agent.mirrorMcpEdits');
+            if (mirrorChanged) {
                 void provider.postMcpEditMirror();
+            }
+            if (event.affectsConfiguration('xlide') && !mirrorChanged) {
+                scheduleRefresh();
             }
         }),
         vscode.workspace.onDidChangeWorkspaceFolders(projectFilesChanged),

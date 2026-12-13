@@ -174,7 +174,7 @@ function openShapeEditorPanel(
 	openEditors.set(key, panel);
 	panel.webview.html = renderShapeEditorHtml(model);
 	let writePending = false, disposed = false;
-	const messages = panel.webview.onDidReceiveMessage(async (message: { type?: string; values?: ShapeFormValues; macro?: string }) => {
+	const messages = panel.webview.onDidReceiveMessage(async (message: { type?: string; values?: ShapeFormValues; macro?: string; dirty?: boolean }) => {
 		if (disposed) { return; }
 		const writing = message.type === 'save' || message.type === 'delete';
 		if (writing && writePending) { return; }
@@ -182,6 +182,14 @@ function openShapeEditorPanel(
 		try {
 			switch (message.type) {
 				case 'cancel':
+					if (message.dirty) {
+						const choice = await vscode.window.showWarningMessage(
+							'Discard unsaved shape edits?',
+							{ modal: true },
+							'Discard',
+						);
+						if (disposed || choice !== 'Discard') { return; }
+					}
 					panel.dispose();
 					return;
 				case 'goToMacro':
@@ -240,7 +248,10 @@ async function saveFromEditor(
 
 async function deleteFromEditor(deps: ShapeEditorDeps, panel: vscode.WebviewPanel, filePath: string, model: ShapeEditorModel, isOpen: () => boolean): Promise<void> {
 	const name = model.shape?.name;
-	if (!name) { return; }
+	if (!name) {
+		await panel.webview.postMessage({ type: 'idle' });
+		return;
+	}
 	const choice = await vscode.window.showWarningMessage(
 		`Delete shape "${name}" from ${model.surface} in "${path.basename(filePath)}"?`,
 		{ modal: true },

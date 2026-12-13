@@ -576,7 +576,7 @@ function addReturnVariableSymbol(symbol: VbaSymbol, add: AddFn): void {
 		? renderDocMarkdown(symbol.doc)
 		: undefined;
 	const base = symbol.kind === 'propertyGet' ? 'Property Get return' : 'Function return';
-	add(symbol.name, 'variable', detailWithType(base, symbol.asType), documentation);
+	add(symbol.name, 'variable', detailWithType(base, symbol.asType, symbol.isArray, symbol.arrayBounds), documentation);
 }
 
 function addSymbol(symbol: VbaSymbol, add: AddFn): void {
@@ -585,13 +585,13 @@ function addSymbol(symbol: VbaSymbol, add: AddFn): void {
 		: undefined;
 	switch (symbol.kind) {
 		case 'parameter':
-			add(symbol.name, 'parameter', detailWithType('parameter', symbol.asType), documentation);
+			add(symbol.name, 'parameter', detailWithType('parameter', symbol.asType, symbol.isArray || symbol.paramArray, symbol.arrayBounds), documentation);
 			return;
 		case 'localVariable':
-			add(symbol.name, 'variable', detailWithType('local variable', symbol.asType), documentation);
+			add(symbol.name, 'variable', detailWithType('local variable', symbol.asType, symbol.isArray, symbol.arrayBounds), documentation);
 			return;
 		case 'moduleVariable':
-			add(symbol.name, 'variable', detailWithType('module variable', symbol.asType), documentation);
+			add(symbol.name, 'variable', detailWithType('module variable', symbol.asType, symbol.isArray, symbol.arrayBounds), documentation);
 			return;
 		case 'constant':
 			add(symbol.name, 'constant', detailWithType('constant', symbol.asType), documentation);
@@ -611,9 +611,13 @@ function addSymbol(symbol: VbaSymbol, add: AddFn): void {
 			return;
 		}
 		case 'propertyGet':
+			add(symbol.name, 'procedure', detailWithType('Property Get', symbol.asType, symbol.isArray), documentation);
+			return;
 		case 'propertyLet':
+			add(symbol.name, 'procedure', 'Property Let', documentation);
+			return;
 		case 'propertySet':
-			add(symbol.name, 'procedure', 'Property', documentation);
+			add(symbol.name, 'procedure', 'Property Set', documentation);
 			return;
 		case 'enum':
 			add(symbol.name, 'enum', 'Enum', documentation, undefined, `${symbol.moduleName}.${symbol.name}`);
@@ -636,8 +640,14 @@ function addSymbol(symbol: VbaSymbol, add: AddFn): void {
 	}
 }
 
-function detailWithType(base: string, asType?: string): string {
-	return asType ? `${base} As ${asType}` : base;
+function detailWithType(base: string, asType?: string, isArray?: boolean, arrayBounds?: string): string {
+	const arraySuffix = isArray ? (arrayBounds ? `(${arrayBounds})` : '()') : '';
+	if (asType) {
+		// Avoid duplicating `()` if `asType` already ends with `()` (e.g. `Function F() As String()`).
+		const hasTrailingParens = /\(\s*\)\s*$/.test(asType);
+		return `${base} As ${hasTrailingParens ? asType : `${asType}${arraySuffix}`}`;
+	}
+	return arraySuffix ? `${base}${arraySuffix}` : base;
 }
 
 function runtimeDocumentation(fn: VbaRuntimeFunction): string {

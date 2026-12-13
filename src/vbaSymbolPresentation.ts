@@ -6,6 +6,7 @@ import {
 	type VbaSymbol,
 	type VbaSymbolKind,
 } from './analyzer';
+import { editorModuleSymbols } from './analyzer/symbols/editorModuleSymbols';
 
 export interface VbaPresentedSymbol {
 	name: string;
@@ -72,11 +73,17 @@ function normalizeOutlineVisibility(
 	return fallback;
 }
 
-function formatTypeClause(asType: string | undefined, isArray: boolean | undefined): string | undefined {
+function formatTypeClause(
+	asType: string | undefined,
+	isArray: boolean | undefined,
+	arrayBounds?: string,
+): string | undefined {
+	const arraySuffix = isArray ? (arrayBounds ? `(${arrayBounds})` : '()') : '';
 	if (asType) {
-		return isArray ? `As ${asType}()` : `As ${asType}`;
+		const hasTrailingParens = /\(\s*\)\s*$/.test(asType);
+		return hasTrailingParens ? `As ${asType}` : `As ${asType}${arraySuffix}`;
 	}
-	return isArray ? '()' : undefined;
+	return arraySuffix || undefined;
 }
 
 function formatParameterDetail(
@@ -118,12 +125,13 @@ export function symbolDetail(
 		| 'byVal'
 		| 'byRef'
 		| 'isArray'
+		| 'arrayBounds'
 		| 'defaultRaw'
 	>,
 ): string {
 	const vis = effectiveOutlineVisibility(symbol);
 	const prefix = vis ? `${vis} ` : '';
-	const typeClause = formatTypeClause(symbol.asType, symbol.isArray);
+	const typeClause = formatTypeClause(symbol.asType, symbol.isArray, symbol.arrayBounds);
 	switch (symbol.kind) {
 		case 'module':
 			return 'Module';
@@ -176,9 +184,8 @@ export function documentOutlineSymbolsForSource(
 	moduleKind: ModuleSymbolKind,
 	source: string,
 ): VbaPresentedSymbol[] {
-	const project = new ProjectIndex();
-	project.setModule({ moduleName, moduleKind, source });
-	return documentOutlineSymbols(project, moduleName);
+	const mod = editorModuleSymbols(moduleName, moduleKind, source);
+	return (mod.root.children ?? []).map(presentDocumentSymbol);
 }
 
 export function workspaceSymbols(

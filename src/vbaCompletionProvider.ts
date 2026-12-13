@@ -19,6 +19,7 @@ import { macroNameStringMayResolveAt } from './analyzer/completion/macroNames';
 import { isIdentLike, isTypeSuffixOf } from './analyzer/lexer/tokenHelpers';
 import { hasDocContent, renderDocMarkdown } from './analyzer/docs/docModel';
 import { isVbaDocument } from './xlideFileSystem';
+import { analysisSourceForDocument } from './vbaDocumentLocation';
 import { VBA_LANGUAGE_ID } from './languageIds';
 import { leadingWhitespace } from './vbaSourceScan';
 import { xlideEditorBlockLayoutFromConfig } from './globalSettings';
@@ -222,7 +223,7 @@ export class VbaMemberCompletionProvider implements vscode.CompletionItemProvide
 		};
 		const recover = async (): Promise<void> => {
 			if (!isCurrent()) { return; }
-			const source = document.getText();
+			const source = analysisSourceForDocument(document);
 			const offset = document.offsetAt(expectedCaret);
 			const cursor = completionLineCursorContext(source, offset);
 			if (cursor.inComment || cursor.inString) { return; }
@@ -330,7 +331,7 @@ export class VbaMemberCompletionProvider implements vscode.CompletionItemProvide
 		// statement from the row above cannot hold one. A row carrying on a
 		// comment is still comment text, and test discovery reads it.
 		if (directiveItems.length > 0 && position.line > 0 && rowEndsInContinuation(document.lineAt(position.line - 1).text)) {
-			const cursor = completionLineCursorContext(document.getText(), document.offsetAt(position));
+			const cursor = completionLineCursorContext(analysisSourceForDocument(document), document.offsetAt(position));
 			if (!cursor.inComment && cursor.statementStart < document.offsetAt(new vscode.Position(position.line, 0))) {
 				directiveItems = [];
 			}
@@ -352,17 +353,18 @@ export class VbaMemberCompletionProvider implements vscode.CompletionItemProvide
 				position.line > 0 && rowEndsInContinuation(document.lineAt(position.line - 1).text))) {
 			return new vscode.CompletionList([], false);
 		}
-		const source = document.getText();
+		const source = analysisSourceForDocument(document);
 		const offset = document.offsetAt(position);
-		if (completionLineCursorContext(source, offset).inComment) {
+		const cursor = completionLineCursorContext(source, offset);
+		if (cursor.inComment) {
 			return new vscode.CompletionList(directiveItems, false);
 		}
-		if (completionLineCursorContext(source, offset).inString && !macroNameStringMayResolveAt(source, offset)) {
+		if (cursor.inString && !macroNameStringMayResolveAt(source, offset)) {
 			return new vscode.CompletionList([], false);
 		}
 		const range = this._completionRange(document, position, source, offset);
 		const bracketedMember = document.lineAt(range.start.line).text[range.start.character] === '['
-			&& completionLineCursorContext(source, offset).significantTokens.at(-2)?.rawText === '.';
+			&& cursor.significantTokens.at(-2)?.rawText === '.';
 		let insertParens: boolean | undefined;
 		const shouldInsertParens = (): boolean =>
 			insertParens ??= !/^[ \t]*\(/.test(document.lineAt(range.end.line).text.slice(range.end.character))
@@ -478,37 +480,37 @@ export class VbaMemberCompletionProvider implements vscode.CompletionItemProvide
 			(context?.triggerCharacter === ' ' && assignmentTargetAt(source, offset)))) { return list([]); }
 		// A typed space after a word (`Call `, `If `) opens no general list;
 		// Ctrl+Space still offers it there.
-		const cursor = completionLineCursorContext(source, offset);
 		const lastToken = cursor.significantTokens.at(-1);
 		const afterWord = lastToken && !cursor.partialToken
 			&& (isIdentLike(lastToken) || isTypeSuffixOf(lastToken, cursor.significantTokens.at(-2)));
 		const idents = context?.triggerCharacter === ' ' && afterWord
 			? [] : resolveIdentifierCompletions(source, offset, identCtx);
 		if (argumentValues?.enumName === 'ColorConstants') {
-		const identifiersByName = new Map((argumentValues ? idents : []).map(id => [id.name.toLowerCase(), id]));
-		const prioritizedNames = new Set((argumentValues?.constants ?? []).map(c => c.name.toLowerCase()));
-		const colorValues = argumentValues?.enumName === 'ColorConstants';
-		const shadowedColors = new Set(colorValues ? argumentValues.constants
-			.filter(c => vbaColorNameShadowedAt(source, c.name, offset)).map(c => c.name.toLowerCase()) : []);
-		const rgbShadowed = colorValues && vbaColorNameShadowedAt(source, 'rgb', offset);
+		const identifiersByName = new Map(idents.map(id => [id.name.toLowerCase(), id]));
+		const prioritizedNames = new Set(argumentValues.constants.map(c => c.name.toLowerCase()));
+		const shadowedColors = new Set(argumentValues.constants
+			.filter(c => vbaColorNameShadowedAt(source, c.name, offset)).map(c => c.name.toLowerCase()));
+		const colorConstantsShadowed = vbaColorNameShadowedAt(source, 'colorconstants', offset);
+		const rgbShadowed = vbaColorNameShadowedAt(source, 'rgb', offset);
 		const rgbInsertion = rgbShadowed
 			? (vbaColorNameShadowedAt(source, 'vba', offset) ? '&H000000&' : 'VBA.RGB(0, 0, 0)') : 'RGB(0, 0, 0)';
 		return list([
 			...directiveItems,
-			...(colorValues ? [this._toRgbItem(range, rgbInsertion)] : []),
-			...(argumentValues?.constants ?? []).map(
+			...classEvents,
+			this._toRgbItem(range, rgbInsertion),
+			...argumentValues.constants.map(
 				(constant) => {
-					const item = this._toArgumentValueItem(constant, argumentValues!, range);
+					const item = this._toArgumentValueItem(constant, argumentValues, range);
 					const binding = identifiersByName.get(constant.name.toLowerCase());
 					if ((binding && binding.kind !== 'constant' && binding.kind !== 'enumMember')
 						|| shadowedColors.has(constant.name.toLowerCase())) {
-						item.insertText = colorValues && vbaColorNameShadowedAt(source, 'colorconstants', offset)
-							? String(constant.value) : `${argumentValues!.enumName}.${constant.name}`;
+						item.insertText = colorConstantsShadowed
+							? String(constant.value) : `${argumentValues.enumName}.${constant.name}`;
 					}
 					return item;
 				},
 			),
-			...idents.filter(id => !(colorValues && id.name.toLowerCase() === 'rgb' && !rgbShadowed)
+			...idents.filter(id => !(id.name.toLowerCase() === 'rgb' && !rgbShadowed)
 				&& (!prioritizedNames.has(id.name.toLowerCase()) || shadowedColors.has(id.name.toLowerCase())
 					|| (id.kind !== 'constant' && id.kind !== 'enumMember')))
 				.map((id) => this._toIdentItem(id, range, shouldInsertParens)),
@@ -846,7 +848,7 @@ export class VbaMemberCompletionProvider implements vscode.CompletionItemProvide
 			return new vscode.Range(position.line, start, position.line, close < 0 ? position.character : close + 1);
 		}
 		let start = position.character;
-		if (line[start - 1] === '$' && /[\p{L}\p{M}0-9_]/u.test(line[start - 2] ?? '')) {
+		if (/[$%&!#@^]/.test(line[start - 1] ?? '') && /[\p{L}\p{M}0-9_]/u.test(line[start - 2] ?? '')) {
 			start -= 1;
 		}
 		while (start > 0 && /[\p{L}\p{M}0-9_]/u.test(line[start - 1])) {
@@ -859,7 +861,7 @@ export class VbaMemberCompletionProvider implements vscode.CompletionItemProvide
 		while (end < line.length && /[\p{L}\p{M}0-9_]/u.test(line[end])) {
 			end += 1;
 		}
-		if (end > start && line[end] === '$') { end += 1; }
+		if (end > start && /[$%&!#@^]/.test(line[end] ?? '')) { end += 1; }
 		return new vscode.Range(position.line, start, position.line, end);
 	}
 
