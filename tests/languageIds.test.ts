@@ -6,6 +6,7 @@ import { readFileSync } from 'fs';
 import { describe, expect, it } from 'vitest';
 import {
 	FORM_MARKUP_LANGUAGE_ID,
+	POWER_QUERY_LANGUAGE_ID,
 	VBA_CODE_FENCE,
 	VBA_LANGUAGE_ID,
 	XLIDE_VBA_LANGUAGE_ID,
@@ -24,19 +25,20 @@ describe('language ids', () => {
 
 	it('name every language package.json contributes, and no other', () => {
 		expect(languages.map((language) => language.id).sort())
-			.toEqual([FORM_MARKUP_LANGUAGE_ID, VBA_LANGUAGE_ID, XLIDE_VBA_LANGUAGE_ID].sort());
+			.toEqual([FORM_MARKUP_LANGUAGE_ID, POWER_QUERY_LANGUAGE_ID, VBA_LANGUAGE_ID, XLIDE_VBA_LANGUAGE_ID].sort());
 	});
 
 	it('belong to the files they are named for', () => {
 		expect(extensionsOf(VBA_LANGUAGE_ID)).toEqual(expect.arrayContaining(['.bas', '.cls', '.frm']));
 		expect(extensionsOf(FORM_MARKUP_LANGUAGE_ID)).toEqual(['.form']);
+		expect(extensionsOf(POWER_QUERY_LANGUAGE_ID)).toEqual(expect.arrayContaining(['.pq', '.m']));
 		// A module inside an Office file has no extension of its own.
 		expect(extensionsOf(XLIDE_VBA_LANGUAGE_ID)).toEqual([]);
 	});
 
-	it('have the VBA grammar for both kinds of VBA document', () => {
+	it('have grammars for VBA documents and Power Query M', () => {
 		expect(grammars.map((grammar) => grammar.language).sort())
-			.toEqual([VBA_LANGUAGE_ID, XLIDE_VBA_LANGUAGE_ID].sort());
+			.toEqual([POWER_QUERY_LANGUAGE_ID, VBA_LANGUAGE_ID, XLIDE_VBA_LANGUAGE_ID].sort());
 	});
 
 	it('open a Markdown code block with the VBA language', () => {

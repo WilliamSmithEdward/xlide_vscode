@@ -15,5 +15,8 @@ export const XLIDE_VBA_LANGUAGE_ID = 'xlide-vba';
 /** A form's markup (`.form`), which XLIDE shows as XML. */
 export const FORM_MARKUP_LANGUAGE_ID = 'xml';
 
+/** A Power Query M formula (`.pq`, `.m`, or `xlide-pq://` workbook query). */
+export const POWER_QUERY_LANGUAGE_ID = 'powerquery';
+
 /** The line that opens a Markdown code block highlighted as VBA. */
 export const VBA_CODE_FENCE = `\`\`\`${VBA_LANGUAGE_ID}`;

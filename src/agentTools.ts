@@ -52,6 +52,9 @@ import { registerXlideCommand } from './xlideCommandRegistration';
 import { gitChangesReport, gitModuleCompareDeps, type GitModuleCompareDeps } from './gitModuleCompare';
 import { registerAgentMcpProvider } from './agentMcpProvider';
 import type { AgentMcpToolManifestEntry } from './agentMcpServer';
+import type { PowerQueryDetail, PowerQueryProjectListing } from './vba/powerQuery/workbookPowerQuery';
+import { previewPowerQuery } from './powerQuery/pqLivePreview';
+import { encodePowerQueryUri } from './powerQuery/pqFileSystem';
 
 // --------------------------------------------------------------------------
 // Input types matching the inputSchema in package.json
@@ -117,6 +120,12 @@ interface ExportModulesInput { filePath: string; exportFolder?: string; exportMo
 interface ImportModulesInput { filePath: string; importFolder?: string; importMode?: ImportMode; folderLayout?: FolderLayout; adjustFolderAnnotations?: boolean; modules?: string[]; }
 interface ConfigureExportModeInput { filePath: string; exportMode: ExportMode; }
 interface GitChangesInput { filePath: string; revision?: string; moduleName?: string; }
+interface ListQueriesInput { filePath: string; }
+interface ReadQueryInput { filePath: string; queryName: string; }
+interface WriteQueryInput { filePath: string; queryName: string; formula: string; description?: string; groupId?: string; isPrivate?: boolean; expectedContentToken?: string; }
+interface RenameQueryInput { filePath: string; queryName: string; newName: string; updateReferences?: boolean; }
+interface DeleteQueryInput { filePath: string; queryName: string; }
+interface PreviewQueryInput { filePath: string; queryName: string; maxRows?: number; }
 
 function shapeActionTitle(action: string): string {
     return action === 'add' ? 'Add shape' : action === 'delete' ? 'Delete shape' : 'Change shape';
@@ -1490,6 +1499,185 @@ export function registerAgentTools(
                 const { filePath, revision, moduleName } = options.input;
                 const report = await gitChangesReport(gitDeps, filePath, revision || 'HEAD', moduleName);
                 return textResult(JSON.stringify(report, null, 2));
+            },
+        }),
+
+        // ----------------------------------------------------------------
+        // Power Query tools (list, read, write, rename, delete, preview)
+        // ----------------------------------------------------------------
+        registerTool<ListQueriesInput>('xlide_listQueries', {
+            prepareInvocation: (options) => confirmReadOutsideWorkspace(options.input.filePath),
+            async invoke(options, _token) {
+                const { filePath } = options.input;
+                const listing = await bridge.call<PowerQueryProjectListing>('listPowerQueries', { path: filePath });
+                return textResult(JSON.stringify(listing, null, 2));
+            },
+        }),
+
+        registerTool<ReadQueryInput>('xlide_readQuery', {
+            prepareInvocation: (options) => confirmReadOutsideWorkspace(options.input.filePath),
+            async invoke(options, _token) {
+                const { filePath, queryName } = options.input;
+                const detail = await bridge.call<PowerQueryDetail>('readPowerQuery', { path: filePath, query: queryName });
+                const contentToken = moduleContentToken(detail.formula);
+                return textResult(JSON.stringify({ ...detail, contentToken }, null, 2));
+            },
+        }),
+
+        registerTool<WriteQueryInput>('xlide_writeQuery', {
+            async invoke(options, _token) {
+                const { filePath, queryName, formula, description, groupId, isPrivate, expectedContentToken } = options.input;
+                let beforeFormula = '';
+                let beforeExisted = false;
+                const wantsReview = options.toolInvocationToken !== undefined && agentWriteDiffsEnabled();
+                if (expectedContentToken || wantsReview) {
+                    try {
+                        const current = await bridge.call<PowerQueryDetail>('readPowerQuery', { path: filePath, query: queryName });
+                        beforeFormula = current.formula;
+                        beforeExisted = true;
+                    } catch {
+                        // Creating a new query
+                    }
+                }
+                if (expectedContentToken) {
+                    const stale = checkModuleContentToken(beforeFormula, expectedContentToken, queryName);
+                    if (stale) {
+                        return textResult(stale.message);
+                    }
+                }
+                const { summary } = await withWriteAudit(
+                    {
+                        command: 'xlide_writeQuery',
+                        operation: 'writePowerQuery',
+                        projectPath: filePath,
+                        moduleName: queryName,
+                        failedSummary: `Failed to write Power Query "${queryName}".`,
+                    },
+                    async () => {
+                        await runWriteWithHostCoordination(filePath, () => bridge.call('writePowerQuery', {
+                            path: filePath,
+                            query: queryName,
+                            formula,
+                            ...(description !== undefined ? { description } : {}),
+                            ...(groupId !== undefined ? { groupId } : {}),
+                            ...(isPrivate !== undefined ? { isPrivate } : {}),
+                        }));
+                        return { result: true, summary: `Wrote Power Query "${queryName}" in "${filePath}".` };
+                    },
+                );
+                explorer.refresh();
+                if (wantsReview && beforeFormula !== formula) {
+                    try {
+                        const afterUri = encodePowerQueryUri(filePath, queryName);
+                        const beforeDoc = await vscode.workspace.openTextDocument({
+                            content: beforeExisted ? beforeFormula : '',
+                            language: 'powerquery',
+                        });
+                        void vscode.commands.executeCommand(
+                            'vscode.diff',
+                            beforeDoc.uri,
+                            afterUri,
+                            `${queryName}.pq (Agent ${beforeExisted ? 'Edit' : 'Created'})`,
+                            { preview: true },
+                        );
+                    } catch {
+                        // Best-effort diff review
+                    }
+                }
+                return textResult(`${summary}\nPower Query "${queryName}" written successfully. contentToken: ${moduleContentToken(formula)}`);
+            },
+            async prepareInvocation(options, _token) {
+                const { filePath, queryName } = options.input;
+                return {
+                    invocationMessage: `Writing Power Query "${queryName}"`,
+                    confirmationMessages: {
+                        title: 'Write Power Query',
+                        message: new vscode.MarkdownString(
+                            `Write Power Query **${queryName}** in \`${filePath}\`?\n\n`
+                            + 'This updates the workbook DataMashup and saves the file.',
+                        ),
+                    },
+                };
+            },
+        }),
+
+        registerTool<RenameQueryInput>('xlide_renameQuery', {
+            async invoke(options, _token) {
+                const { filePath, queryName, newName, updateReferences } = options.input;
+                await withWriteAudit(
+                    {
+                        command: 'xlide_renameQuery',
+                        operation: 'renamePowerQuery',
+                        projectPath: filePath,
+                        moduleName: `${queryName} -> ${newName}`,
+                        failedSummary: `Failed to rename Power Query "${queryName}".`,
+                    },
+                    async () => {
+                        await runWriteWithHostCoordination(filePath, () => bridge.call('renamePowerQuery', {
+                            path: filePath,
+                            query: queryName,
+                            newName,
+                            updateReferences: updateReferences !== false,
+                        }));
+                        return { result: true, summary: `Renamed Power Query "${queryName}" to "${newName}".` };
+                    },
+                );
+                explorer.refresh();
+                return textResult(`Renamed Power Query "${queryName}" to "${newName}" in "${filePath}".`);
+            },
+            async prepareInvocation(options, _token) {
+                const { filePath, queryName, newName } = options.input;
+                return {
+                    invocationMessage: `Renaming Power Query "${queryName}" to "${newName}"`,
+                    confirmationMessages: {
+                        title: 'Rename Power Query',
+                        message: new vscode.MarkdownString(`Rename Power Query **${queryName}** to **${newName}** in \`${filePath}\`?`),
+                    },
+                };
+            },
+        }),
+
+        registerTool<DeleteQueryInput>('xlide_deleteQuery', {
+            async invoke(options, _token) {
+                const { filePath, queryName } = options.input;
+                await withWriteAudit(
+                    {
+                        command: 'xlide_deleteQuery',
+                        operation: 'deletePowerQuery',
+                        projectPath: filePath,
+                        moduleName: queryName,
+                        failedSummary: `Failed to delete Power Query "${queryName}".`,
+                    },
+                    async () => {
+                        await runWriteWithHostCoordination(filePath, () => bridge.call('deletePowerQuery', {
+                            path: filePath,
+                            query: queryName,
+                        }));
+                        return { result: true, summary: `Deleted Power Query "${queryName}".` };
+                    },
+                );
+                explorer.refresh();
+                return textResult(`Deleted Power Query "${queryName}" from "${filePath}".`);
+            },
+            async prepareInvocation(options, _token) {
+                const { filePath, queryName } = options.input;
+                return {
+                    invocationMessage: `Deleting Power Query "${queryName}"`,
+                    confirmationMessages: {
+                        title: 'Delete Power Query',
+                        message: new vscode.MarkdownString(`Delete Power Query **${queryName}** from \`${filePath}\`?`),
+                    },
+                };
+            },
+        }),
+
+        registerTool<PreviewQueryInput>('xlide_previewQuery', {
+            prepareInvocation: (options) => confirmReadOutsideWorkspace(options.input.filePath),
+            async invoke(options, _token) {
+                const { filePath, queryName, maxRows } = options.input;
+                const detail = await bridge.call<PowerQueryDetail>('readPowerQuery', { path: filePath, query: queryName });
+                const preview = await previewPowerQuery(filePath, queryName, detail.formula, maxRows ?? 50);
+                return textResult(JSON.stringify(preview, null, 2));
             },
         }),
     ];

@@ -17,7 +17,14 @@ import {
 import { buildFolderTree, folderPathChain, type FolderTree, type FolderTreeFolder } from './folderTree';
 import type { XlideExplorerMemberSort, XlideExplorerView } from './globalSettings';
 import { canAddVbaProjectTo, containerAppNameForPath, containerContextValue, isVb6ProjectPath } from './macroContainerUi';
-import { findMacroContainerFiles } from './macroContainerDiscovery';
+import { findMacroContainerFiles, findPowerQueryXlsxFiles } from './macroContainerDiscovery';
+import {
+    hasPowerQuery,
+    isPowerQueryExcelPath,
+    type PowerQueryProjectListing,
+    type PowerQuerySummary,
+} from './vba/powerQuery/workbookPowerQuery';
+import type { PowerQueryGroup } from './vba/powerQuery/dataMashup';
 import { hasPendingAgentReview, pendingAgentReviewModules } from './xlideAgentDiff';
 import type { GitChangeMarksSource } from './gitChangeMarks';
 import {
@@ -34,7 +41,9 @@ import { onDidUnlockVbaProject } from './projectPasswordPrompt';
 export type XlideNodeKind = 'project' | 'folder' | 'module' | 'designer' | 'sub' | 'loadError' | 'empty'
     // The shape rows, drawn by ShapeRows (shapeRows.ts): a Shapes or Slides
     // folder, a slide or story, a shape, and the row an empty one shows.
-    | 'shapes' | 'surface' | 'shape' | 'noShapes';
+    | 'shapes' | 'surface' | 'shape' | 'noShapes'
+    // Power Query rows under Excel workbooks (.xlsx with DataMashup, .xlsm, .xlsb, .xlam, .xltm).
+    | 'pqFolder' | 'pqGroup' | 'pqQuery';
 
 export type { XlideExplorerView } from './globalSettings';
 
@@ -107,6 +116,14 @@ export interface XlideNode {
     shapePath?: string[];
     /** surface and the sheets folder: how many rows are under it. */
     itemCount?: number;
+    /** Power Query group id (for 'pqGroup' nodes). */
+    pqGroupId?: string;
+    /** Power Query query name (for 'pqQuery' nodes). */
+    pqQueryName?: string;
+    /** Power Query summary metadata (for 'pqQuery' nodes). */
+    pqSummary?: PowerQuerySummary;
+    /** Power Query group metadata (for 'pqGroup' nodes). */
+    pqGroup?: PowerQueryGroup;
 }
 
 export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vscode.Disposable {
@@ -268,6 +285,7 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
         this._projectFilesCache = undefined;
         this._projectFilesLoad = undefined;
         this._modulesListCache.clear();
+        this._invalidatePqCache();
         this._modulesListLoads.clear();
         this._moduleListVersions.clear();
         this._projectRenderLoads.clear();
@@ -382,8 +400,58 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
         return false;
     }
 
+    private readonly _pqListingCache = new Map<string, PowerQueryProjectListing>();
+    private readonly _pqFolderNodes = new Map<string, XlideNode>();
+    private readonly _pqGroupNodes = new Map<string, XlideNode>();
+
+    private _invalidatePqCache(filePath?: string): void {
+        if (filePath) {
+            this._pqListingCache.delete(projectNodeKey(filePath));
+            return;
+        }
+        this._pqListingCache.clear();
+    }
+
+    private async _getPowerQueryListing(filePath: string): Promise<PowerQueryProjectListing | undefined> {
+        if (!isPowerQueryExcelPath(filePath)) {
+            return undefined;
+        }
+        const key = projectNodeKey(filePath);
+        const cached = this._pqListingCache.get(key);
+        if (cached) {
+            return cached;
+        }
+        if (!hasPowerQuery(filePath)) {
+            return undefined;
+        }
+        try {
+            const listing = await this._bridge.call<PowerQueryProjectListing>('listPowerQueries', { path: filePath });
+            if (listing && Array.isArray(listing.queries)) {
+                this._pqListingCache.set(key, listing);
+                return listing;
+            }
+        } catch {
+            // Non-OOXML or locked workbooks simply omit Power Queries rather than breaking the VBA tree.
+        }
+        return undefined;
+    }
+
     /** Required by treeView.reveal() - walks xlsm -> (folder) -> module -> sub. */
     getParent(node: XlideNode): XlideNode | undefined {
+        if (node.kind === 'pqFolder') {
+            return this._projectNodes.get(projectNodeKey(node.filePath));
+        }
+        if (node.kind === 'pqGroup') {
+            return this._pqFolderNodes.get(projectNodeKey(node.filePath));
+        }
+        if (node.kind === 'pqQuery') {
+            const gid = node.pqSummary?.groupId;
+            if (gid) {
+                const groupNode = this._pqGroupNodes.get(`${projectNodeKey(node.filePath)}::${gid}`);
+                if (groupNode) { return groupNode; }
+            }
+            return this._pqFolderNodes.get(projectNodeKey(node.filePath));
+        }
         if (node.kind === 'folder') {
             const parent = parentFolderPath(node.folder ?? '');
             return parent
@@ -850,6 +918,7 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
             node.label,
             node.kind === 'sub' || node.kind === 'designer'
                 || node.kind === 'loadError' || node.kind === 'empty'
+                || node.kind === 'pqQuery'
                 ? vscode.TreeItemCollapsibleState.None
                 : isActiveModule || isActiveProject || isOpenFolder
                     ? vscode.TreeItemCollapsibleState.Expanded
@@ -876,6 +945,12 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
             const key = folderNodeKey(node.filePath, node.folder ?? '');
             const version = this._folderRenderVersions.get(key) ?? 0;
             item.id = `f::${key}::${version}`;
+        } else if (node.kind === 'pqFolder') {
+            item.id = `pqf::${projectNodeKey(node.filePath)}`;
+        } else if (node.kind === 'pqGroup') {
+            item.id = `pqg::${projectNodeKey(node.filePath)}::${node.pqGroupId ?? node.label}`;
+        } else if (node.kind === 'pqQuery') {
+            item.id = `pqq::${projectNodeKey(node.filePath)}::${(node.pqQueryName ?? node.label).toLowerCase()}`;
         }
 
         switch (node.kind) {
@@ -1021,6 +1096,51 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
                 break;
             }
 
+            case 'pqFolder': {
+                item.iconPath = new vscode.ThemeIcon('database');
+                item.contextValue = 'pqFolder';
+                const count = node.itemCount ?? 0;
+                item.description = count === 1 ? '1 query' : `${count} queries`;
+                item.tooltip = `Power Queries in ${path.basename(node.filePath)}`;
+                break;
+            }
+
+            case 'pqGroup': {
+                item.iconPath = new vscode.ThemeIcon('folder');
+                item.contextValue = 'pqGroup';
+                const count = node.itemCount ?? 0;
+                item.description = count === 1 ? '1 query' : `${count} queries`;
+                item.tooltip = node.pqGroup?.description
+                    ? `${node.label}: ${node.pqGroup.description}`
+                    : `Power Query group "${node.label}"`;
+                break;
+            }
+
+            case 'pqQuery': {
+                const s = node.pqSummary;
+                item.iconPath = new vscode.ThemeIcon(
+                    s?.isFunction ? 'symbol-function' : s?.isParameter ? 'symbol-constant' : 'table',
+                );
+                item.contextValue = 'pqQuery';
+                const tags: string[] = [];
+                if (s?.isParameter) { tags.push('parameter'); }
+                else if (s?.isFunction) { tags.push('function'); }
+                else if (s) { tags.push(s.stepCount === 1 ? '1 step' : `${s.stepCount} steps`); }
+                if (s?.isPrivate) { tags.push('private'); }
+                item.description = tags.join(', ');
+                const tipLines = [`Power Query: ${node.label}`];
+                if (s?.description) { tipLines.push(s.description); }
+                if (s?.dependencies.length) { tipLines.push(`Depends on: ${s.dependencies.join(', ')}`); }
+                tipLines.push('Click to open M code view, or use the inline icon for the Power Query Editor.');
+                item.tooltip = tipLines.join('\n');
+                item.command = {
+                    command: 'xlide.pq.openCode',
+                    title: 'Open Power Query M Code',
+                    arguments: [node],
+                };
+                break;
+            }
+
             case 'loadError':
                 item.iconPath = new vscode.ThemeIcon('warning', new vscode.ThemeColor('problemsWarningIcon.foreground'));
                 item.contextValue = 'loadError';
@@ -1119,6 +1239,48 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
             const shapes = await this._shapes.moduleFolder(current);
             return shapes ? [shapes, ...subs] : subs;
         }
+        if (node.kind === 'pqFolder') {
+            const listing = await this._getPowerQueryListing(node.filePath);
+            if (!listing) { return []; }
+            const pKey = projectNodeKey(node.filePath);
+            const groupIds = new Set(listing.groups.map((g) => g.id));
+            const groupNodes: XlideNode[] = listing.groups.map((g) => {
+                const count = listing.queries.filter((q) => q.groupId === g.id).length;
+                const gNode: XlideNode = {
+                    kind: 'pqGroup',
+                    label: g.name,
+                    filePath: node.filePath,
+                    pqGroupId: g.id,
+                    pqGroup: g,
+                    itemCount: count,
+                };
+                this._pqGroupNodes.set(`${pKey}::${g.id}`, gNode);
+                return gNode;
+            });
+            const ungrouped: XlideNode[] = listing.queries
+                .filter((q) => !q.groupId || !groupIds.has(q.groupId))
+                .map((q) => ({
+                    kind: 'pqQuery',
+                    label: q.name,
+                    filePath: node.filePath,
+                    pqQueryName: q.name,
+                    pqSummary: q,
+                }));
+            return [...groupNodes, ...ungrouped];
+        }
+        if (node.kind === 'pqGroup') {
+            const listing = await this._getPowerQueryListing(node.filePath);
+            if (!listing) { return []; }
+            return listing.queries
+                .filter((q) => q.groupId === node.pqGroupId)
+                .map((q) => ({
+                    kind: 'pqQuery',
+                    label: q.name,
+                    filePath: node.filePath,
+                    pqQueryName: q.name,
+                    pqSummary: q,
+                }));
+        }
         if (isShapeRow(node)) {
             return this._shapes.children(node, async () => (await this._getModules(node.filePath))
                 .filter((m) => m.kind === 'module'));
@@ -1132,6 +1294,21 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
         const version = this._moduleListVersions.get(projectKey) ?? 0;
         const stale = (): boolean => generation !== this._generation
             || version !== (this._moduleListVersions.get(projectKey) ?? 0);
+
+        // .xlsx files hold Power Query only (no VBA project).
+        if (/\.xlsx$/i.test(node.filePath)) {
+            const pqListing = await this._getPowerQueryListing(node.filePath);
+            if (this._disposed) { return []; }
+            const pqFolder: XlideNode = {
+                kind: 'pqFolder',
+                label: 'Power Queries',
+                filePath: node.filePath,
+                itemCount: pqListing?.queries.length ?? 0,
+            };
+            this._pqFolderNodes.set(projectKey, pqFolder);
+            return [pqFolder];
+        }
+
         const modules = await this._getModules(node.filePath);
         if (this._disposed) { return []; }
         const failed = modules.some((m) => m.kind === 'loadError');
@@ -1140,16 +1317,33 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
         const rows = failed ? { folders: [], modules } : await this._shapes.projectRows(node, modules);
         // Older renders join the current load before registering derived rows.
         if (stale()) { return this._getChildren(node); }
+
+        const pqNodes: XlideNode[] = [];
+        if (!failed && isPowerQueryExcelPath(node.filePath)) {
+            const pqListing = await this._getPowerQueryListing(node.filePath);
+            if (stale()) { return this._getChildren(node); }
+            if (pqListing && pqListing.queries.length > 0) {
+                const pqFolder: XlideNode = {
+                    kind: 'pqFolder',
+                    label: 'Power Queries',
+                    filePath: node.filePath,
+                    itemCount: pqListing.queries.length,
+                };
+                this._pqFolderNodes.set(projectKey, pqFolder);
+                pqNodes.push(pqFolder);
+            }
+        }
+
         if (modules.length === 0) {
             const hasVbaProject = await this._hasVbaProject(node.filePath);
             if (stale()) { return this._getChildren(node); }
-            return [...rows.folders, this._emptyNode(node.filePath, hasVbaProject)];
+            return [...pqNodes, ...rows.folders, this._emptyNode(node.filePath, hasVbaProject)];
         }
         if (this._view !== 'folders' || failed) {
-            return [...rows.folders, ...rows.modules];
+            return [...pqNodes, ...rows.folders, ...rows.modules];
         }
         const tree = this._folderTreeOf(node.filePath, rows.modules);
-        return [...rows.folders, ...this._folderNodesOf(node.filePath, tree.folders), ...tree.modules];
+        return [...pqNodes, ...rows.folders, ...this._folderNodesOf(node.filePath, tree.folders), ...tree.modules];
     }
 
     /**
@@ -1271,6 +1465,7 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
     /** Invalidates one project's modules without discarding unrelated loads. */
     private _invalidateModuleListing(filePath: string): void {
         const projectKey = projectNodeKey(filePath);
+        this._invalidatePqCache(filePath);
         this._moduleListVersions.set(projectKey, (this._moduleListVersions.get(projectKey) ?? 0) + 1);
         this._modulesListCache.delete(projectKey);
         this._modulesListLoads.delete(projectKey);
@@ -1340,6 +1535,23 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
             throw err;
         }
         if (this._disposed) { return []; }
+        if (!isCurrent()) { return this._getProjectFiles(); }
+        if (typeof findPowerQueryXlsxFiles === 'function') {
+            try {
+                const pqXlsxUris = await findPowerQueryXlsxFiles();
+                if (this._disposed) { return []; }
+                if (!isCurrent()) { return this._getProjectFiles(); }
+                if (pqXlsxUris.length > 0) {
+                    const seen = new Set(uris.map((u) => projectNodeKey(u.fsPath)));
+                    uris = [
+                        ...uris,
+                        ...pqXlsxUris.filter((u) => !seen.has(projectNodeKey(u.fsPath))),
+                    ].sort((left, right) => left.fsPath.localeCompare(right.fsPath));
+                }
+            } catch {
+                // Best-effort .xlsx Power Query discovery
+            }
+        }
         // Root discovery has its own lifetime: forgetting a module's folder
         // changes module data, but does not invalidate this pending root load.
         if (!isCurrent()) {

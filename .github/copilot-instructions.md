@@ -128,6 +128,9 @@ affects tested behavior.
 | `xlide_readFormulas` | Read raw formula strings, such as `=SUM(A1:A10)`. |
 | `xlide_listShapes` | List the shapes on a worksheet, slide or Word surface, with the macro each one runs. |
 | `xlide_listReferences` | List the type libraries the project references, which say what other applications its code can name. |
+| `xlide_listQueries` | List Power Query M queries and query groups in an Excel workbook (`.xlsx`, `.xlsm`, `.xlsb`, `.xlam`, `.xltm`). |
+| `xlide_readQuery` | Read a Power Query's M formula, applied steps, dependencies, metadata and `contentToken`. |
+| `xlide_previewQuery` | Evaluate a Power Query via Excel COM on Windows (or offline `#table` literal) and return preview rows. |
 
 ### Write / Mutate
 
@@ -147,6 +150,9 @@ These tools require user confirmation.
 | `xlide_exportModules` | Export/sync project modules to files on disk when explicitly requested. |
 | `xlide_importModules` | Apply a folder's `.bas`, `.cls` and `.frm` files to the project when explicitly requested; the confirmation says what would change. |
 | `xlide_configureExportMode` | Set the persistent export mode for a project. |
+| `xlide_writeQuery` | Create or update a Power Query M formula in an Excel workbook. |
+| `xlide_renameQuery` | Rename a Power Query and update references in dependent queries. |
+| `xlide_deleteQuery` | Delete a Power Query from an Excel workbook. |
 
 ### Execute / Test
 
