@@ -116,11 +116,11 @@ function smartBlockSnippets(
             smartEnterExample: 'Property Set Name(ByVal value As Object)',
             smartEnterCloser: 'End Property',
         }),
-        smartBlockSnippet('Type', block('Type ${1:Name}', [B + '${2:Field} As ${3:Variant}'], 'End Type'), 'User-defined type block', {
+        smartBlockSnippet('Type', block('Type ${1:Name}', [B + '${2:Field} As ${3:Variant}$0'], 'End Type'), 'User-defined type block', {
             smartEnterExample: 'Type TPoint',
             smartEnterCloser: 'End Type',
         }),
-        smartBlockSnippet('Enum', block('Enum ${1:Name}', [B + '${2:Value1} = ${3:0}'], 'End Enum'), 'Enum block', {
+        smartBlockSnippet('Enum', block('Enum ${1:Name}', [B + '${2:Value1} = ${3:0}$0'], 'End Enum'), 'Enum block', {
             smartEnterExample: 'Enum Color',
             smartEnterCloser: 'End Enum',
         }),

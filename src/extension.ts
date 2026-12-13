@@ -658,9 +658,6 @@ function registerXlideVbaLanguageSync(context: vscode.ExtensionContext, out: vsc
     for (const document of vscode.workspace.textDocuments) {
         syncDocument(document);
     }
-    for (const editor of vscode.window.visibleTextEditors) {
-        syncDocument(editor.document);
-    }
 
     context.subscriptions.push(
         vscode.workspace.onDidOpenTextDocument(syncDocument),

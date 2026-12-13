@@ -12,7 +12,7 @@
 // owned.
 
 import * as vscode from 'vscode';
-import { tokenize, type ProjectIndex, type Span } from './analyzer';
+import { parseModule, tokenize, type ProjectIndex, type Span } from './analyzer';
 import { tokenName } from './analyzer/lexer/tokenHelpers';
 import { moduleDocumentUri } from './vbaDocumentLocation';
 import {
@@ -27,6 +27,7 @@ import { shadowScopesFor } from './vbaStandardModuleRename';
 const DECLARING_KEYWORDS = new Set(['sub', 'function', 'event', 'const', 'type', 'enum']);
 /** These declare only after `Property`: `Set UserForm1 = Nothing` is a use. */
 const PROPERTY_KINDS = new Set(['get', 'let', 'set']);
+const JUMP_KEYWORDS = new Set(['goto', 'gosub', 'resume']);
 const PROPERTY = new Set(['property']);
 
 function isKeyword(token: { kind: string; rawText: string } | undefined, words: ReadonlySet<string>): boolean {
@@ -34,17 +35,27 @@ function isKeyword(token: { kind: string; rawText: string } | undefined, words: 
 }
 
 /** The spans in `source` where the bare name is the form's default instance. */
-function defaultInstanceSpans(source: string, formName: string): Span[] {
+export function defaultInstanceSpans(source: string, formName: string): Span[] {
     const lower = formName.toLowerCase();
     const shadows = shadowScopesFor(source, lower);
     if (shadows.moduleLevel) {
         return [];
+    }
+    const parsed = parseModule(source);
+    const nonInstanceRanges: Array<{ start: number; end: number }> = [];
+    for (const member of parsed.members) {
+        if (member.kind === 'Type' || member.kind === 'Enum' || member.kind === 'Attribute') {
+            nonInstanceRanges.push({ start: member.span.start, end: member.span.end });
+        }
     }
     const tokens = tokenize(source);
     const spans: Span[] = [];
     for (let i = 0; i < tokens.length; i++) {
         const token = tokens[i];
         if (tokenName(token)?.toLowerCase() !== lower) {
+            continue;
+        }
+        if (nonInstanceRanges.some((range) => token.start >= range.start && token.start < range.end)) {
             continue;
         }
         const prev = tokens[i - 1];
@@ -56,6 +67,7 @@ function defaultInstanceSpans(source: string, formName: string): Span[] {
             continue;
         }
         if (isKeyword(prev, DECLARING_KEYWORDS)
+            || isKeyword(prev, JUMP_KEYWORDS)
             || (isKeyword(prev, PROPERTY_KINDS) && isKeyword(tokens[i - 2], PROPERTY))) {
             continue;
         }

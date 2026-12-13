@@ -94,9 +94,17 @@ export function registerVbaAutoBlock(context: vscode.ExtensionContext): void {
             new vscode.Position(bodyLineIndex, bodyLine.length),
         );
 
-        const caretOwnership = enterCaretOwnership(editor,
+        const replacementLines = smartBlock.replacementText.split(/\r\n|\r|\n/);
+        const replacementEnd = new vscode.Position(
+            bodyLineIndex + replacementLines.length - 1,
+            replacementLines[replacementLines.length - 1].length,
+        );
+        const caretOwnership = enterCaretOwnership(
+            editor,
             new vscode.Position(bodyLineIndex, bodyLine.length),
-            new vscode.Position(bodyLineIndex + smartBlock.bodyLineOffset, smartBlock.bodyText.length));
+            new vscode.Position(bodyLineIndex + smartBlock.bodyLineOffset, smartBlock.bodyText.length),
+            replacementEnd,
+        );
         applying.add(doc);
         let applied = false;
         try {
@@ -149,7 +157,12 @@ export function registerVbaAutoBlock(context: vscode.ExtensionContext): void {
 }
 
 /** Tracks native navigation until the editor's pending edit has settled. */
-function enterCaretOwnership(editor: vscode.TextEditor, before: vscode.Position, after: vscode.Position) {
+function enterCaretOwnership(
+    editor: vscode.TextEditor,
+    before: vscode.Position,
+    after: vscode.Position,
+    replacementEnd?: vscode.Position,
+) {
     const document = editor.document;
     const version = document.version;
     const initial = editor.selection;
@@ -172,8 +185,12 @@ function enterCaretOwnership(editor: vscode.TextEditor, before: vscode.Position,
                     const current = editor.selection;
                     const unchanged = current.active.line === initial.active.line && current.active.character === initial.active.character &&
                         current.anchor.line === initial.anchor.line && current.anchor.character === initial.anchor.character;
+                    const expectedPosition = unchanged
+                        || at(current, before)
+                        || at(current, after)
+                        || (replacementEnd !== undefined && at(current, replacementEnd));
                     if (navigated || vscode.window.activeTextEditor !== editor || editor.document !== document || document.isClosed ||
-                        document.version !== version + 1 || (!unchanged && !at(current, before) && !at(current, after))) { return; }
+                        document.version !== version + 1 || !expectedPosition) { return; }
                     placeCaret();
                 } finally { subscription.dispose(); }
             }, 0);
@@ -310,22 +327,16 @@ async function replaceBodyLine(
  */
 export function registerVbaLoopIteratorSync(context: vscode.ExtensionContext): void {
     const applying = new WeakSet<vscode.TextDocument>();
+    const pendingFollowup = new WeakMap<vscode.TextDocument, { lineIndex: number; character: number }>();
 
-    const sub = vscode.workspace.onDidChangeTextDocument(async (e) => {
-        const doc = e.document;
-        if (applying.has(doc)) { return; }
-        const change = soleVbaChange(e);
-        if (!change) { return; }
-        if (/[\r\n]/.test(change.text)) { return; }
-
+    const syncDocumentAt = async (doc: vscode.TextDocument, lineIndex: number, character: number): Promise<void> => {
         const editor = vscode.window.activeTextEditor;
-        if (!editor || editor.document !== doc) { return; }
+        if (!editor || editor.document !== doc || doc.isClosed || lineIndex >= doc.lineCount) { return; }
 
-        const lineIndex = Math.min(change.range.start.line, doc.lineCount - 1);
         const lineText = doc.lineAt(lineIndex).text;
-        const character = Math.min(lineText.length, change.range.start.character + change.text.length);
-        if (!loopIteratorSyncMayApply(lineText, character)) { return; }
-        const offset = doc.offsetAt(new vscode.Position(lineIndex, character));
+        const clampedChar = Math.min(lineText.length, character);
+        if (!loopIteratorSyncMayApply(lineText, clampedChar)) { return; }
+        const offset = doc.offsetAt(new vscode.Position(lineIndex, clampedChar));
         const syncEdit = resolveLoopIteratorSyncEdit(doc.getText(), offset);
         if (!syncEdit) { return; }
 
@@ -341,9 +352,32 @@ export function registerVbaLoopIteratorSync(context: vscode.ExtensionContext): v
                 ),
                 { undoStopBefore: false, undoStopAfter: false },
             );
+        } catch {
+            // Editor may have closed while applying.
         } finally {
             applying.delete(doc);
+            const followup = pendingFollowup.get(doc);
+            if (followup) {
+                pendingFollowup.delete(doc);
+                void syncDocumentAt(doc, followup.lineIndex, followup.character);
+            }
         }
+    };
+
+    const sub = vscode.workspace.onDidChangeTextDocument((e) => {
+        const doc = e.document;
+        const change = soleVbaChange(e);
+        if (!change) { return; }
+        if (/[\r\n]/.test(change.text)) { return; }
+
+        const lineIndex = Math.min(change.range.start.line, doc.lineCount - 1);
+        const lineText = doc.lineAt(lineIndex).text;
+        const character = Math.min(lineText.length, change.range.start.character + change.text.length);
+        if (applying.has(doc)) {
+            pendingFollowup.set(doc, { lineIndex, character });
+            return;
+        }
+        void syncDocumentAt(doc, lineIndex, character);
     });
 
     context.subscriptions.push(sub);

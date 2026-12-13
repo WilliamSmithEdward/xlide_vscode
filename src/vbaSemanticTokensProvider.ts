@@ -180,6 +180,9 @@ export class VbaTypeSemanticTokensProvider implements vscode.DocumentSemanticTok
             ];
             const items: ReturnType<typeof resolveTypeSemanticTokens> = [];
             for (const pass of passes) {
+                if (token.isCancellationRequested || !this._isCurrentDocument(document, documentVersion)) {
+                    return builder.build();
+                }
                 // Do not chain all whole-module collectors into one uninterrupted
                 // host task. Let input and cancellation run between large passes.
                 if (document.lineCount >= 8000) {
@@ -271,6 +274,13 @@ export class VbaTypeSemanticTokensProvider implements vscode.DocumentSemanticTok
         void this._projectTypesForDocument(document, source, moduleName)
             .then((updated) => {
                 if (!this._isCurrentDocument(document, documentVersion) || !updated || updated === previous) { return; }
+                if (previous && sameSemanticProjectTypes(previous, updated)) {
+                    const cached = this._semanticTokensCache.get(key);
+                    if (cached) {
+                        cached.projectTypesLoadedAt = updated.at;
+                    }
+                    return;
+                }
                 this._semanticTokensCache.delete(key);
                 this._onDidChangeSemanticTokens.fire();
             })
@@ -365,6 +375,34 @@ export class VbaTypeSemanticTokensProvider implements vscode.DocumentSemanticTok
         }
     }
 
+}
+
+/** Compares the semantic payload of two cached project-type snapshots (ignoring timestamps). */
+function sameSemanticProjectTypes(
+    a: CachedTypeSemanticProjectTypes,
+    b: CachedTypeSemanticProjectTypes,
+): boolean {
+    const aTypes = a.projectTypes ?? [];
+    const bTypes = b.projectTypes ?? [];
+    if (
+        a.meType !== b.meType ||
+        a.meHostType !== b.meHostType ||
+        a.meProjectType !== b.meProjectType ||
+        a.hostModel !== b.hostModel ||
+        aTypes.length !== bTypes.length
+    ) {
+        return false;
+    }
+    for (let i = 0; i < aTypes.length; i++) {
+        if (aTypes[i] !== bTypes[i]) { return false; }
+    }
+    if (JSON.stringify(a.codeNames) !== JSON.stringify(b.codeNames)) {
+        return false;
+    }
+    if (JSON.stringify(a.implicitMembers) !== JSON.stringify(b.implicitMembers)) {
+        return false;
+    }
+    return true;
 }
 
 /** The host model for the document's container; undefined keeps Excel defaults. */

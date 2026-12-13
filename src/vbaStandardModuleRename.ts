@@ -95,9 +95,21 @@ export function shadowScopesFor(source: string, lowerOld: string): ModuleNameSha
                 moduleLevel = true;
             }
         } else if (member.kind === 'Procedure') {
+            if (member.name.toLowerCase() === lowerOld) {
+                moduleLevel = true;
+            }
             const shadows = member.params.some((param) => param.name.toLowerCase() === lowerOld)
                 || bodyDeclares(member.body);
             procedures.push({ start: member.span.start, end: member.span.end, shadows });
+        } else if (member.kind === 'Declare' || member.kind === 'Event' || member.kind === 'Type') {
+            if (member.name.toLowerCase() === lowerOld) {
+                moduleLevel = true;
+            }
+        } else if (member.kind === 'Enum') {
+            if (member.name.toLowerCase() === lowerOld
+                || member.members.some((item) => item.name.toLowerCase() === lowerOld)) {
+                moduleLevel = true;
+            }
         }
     }
     return { moduleLevel, procedures };

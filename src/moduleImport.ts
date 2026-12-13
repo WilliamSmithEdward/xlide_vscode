@@ -157,10 +157,17 @@ export async function applyImportModuleSyncPlan(
                 throw new Error(`Missing source path for ${item.moduleName}.`);
             }
             const sourcePath = item.sourcePath;
-            // Read under the folder lock so a concurrent export cannot have a
-            // half-written file in flight when we read it.
-            const rawSource = await withExportFolderLock(plan.folderPath, () =>
-                fs.promises.readFile(sourcePath, 'utf8'));
+            const isFrm = /\.frm$/i.test(item.relativeName);
+            const frxPath = isFrm ? sourcePath.replace(/\.frm$/i, '.frx') : undefined;
+            // Read both .frm and sibling .frx under a single folder lock so a
+            // concurrent export cannot tear the pair between reads.
+            const { rawSource, frx } = await withExportFolderLock(plan.folderPath, async () => {
+                const text = await fs.promises.readFile(sourcePath, 'utf8');
+                const sidecar = frxPath && item.existsInProject
+                    ? await fs.promises.readFile(frxPath).catch(() => undefined)
+                    : undefined;
+                return { rawSource: text, frx: sidecar };
+            });
             const source = plan.adjustFolderAnnotations && item.folderMismatch
                 ? setFolderAnnotation(rawSource, item.diskFolder)
                 : rawSource;
@@ -174,24 +181,22 @@ export async function applyImportModuleSyncPlan(
                 source,
                 kind: item.moduleType,
             }, { refreshProjectState: false, agentReviewHandled: options.agentReviewHandled });
+            // Record the completed code write before designer import so a
+            // designer failure still refreshes project state and preserves
+            // pending agent review for the code that was already written.
+            written.push({ moduleName: item.moduleName, relativeName: item.relativeName, ...before });
             // A .frm carries the form's designer in a sibling .frx; when the
             // pair is present and the form exists, the designer travels too.
-            if (/\.frm$/i.test(item.relativeName) && item.existsInProject) {
-                const frxPath = sourcePath.replace(/\.frm$/i, '.frx');
-                const frx = await withExportFolderLock(plan.folderPath, () =>
-                    fs.promises.readFile(frxPath).catch(() => undefined));
+            if (frx && frxPath) {
                 const designerBlock = splitFrmSource(source)?.designerBlock;
-                if (frx) {
-                    log(`[${tag}] Importing designer for ${item.moduleName} from ${path.basename(frxPath)}`);
-                    await writeProjectFormDesigner(deps, {
-                        filePath: plan.projectPath,
-                        moduleName: item.moduleName,
-                        frx,
-                        frmDesignerBlock: designerBlock,
-                    }, { refreshProjectState: false });
-                }
+                log(`[${tag}] Importing designer for ${item.moduleName} from ${path.basename(frxPath)}`);
+                await writeProjectFormDesigner(deps, {
+                    filePath: plan.projectPath,
+                    moduleName: item.moduleName,
+                    frx,
+                    frmDesignerBlock: designerBlock,
+                }, { refreshProjectState: false });
             }
-            written.push({ moduleName: item.moduleName, relativeName: item.relativeName, ...before });
             recordWriteAudit({
                 command,
                 operation: 'import-module',
@@ -351,7 +356,8 @@ export async function importSingleModuleFile(
                 module: moduleName,
                 full: true,
             });
-            if (normalizeEol(current.source) === normalizeEol(source)) {
+            const comparableSource = ext === '.frm' ? (splitFrmSource(source)?.moduleText ?? source) : source;
+            if (normalizeEol(current.source) === normalizeEol(comparableSource)) {
                 return {
                     status: 'unchanged',
                     moduleName,
@@ -365,6 +371,12 @@ export async function importSingleModuleFile(
         }
     }
 
+    const frxPath = ext === '.frm' && existsInProject ? params.sourcePath.replace(/\.frm$/i, '.frx') : undefined;
+    const frx = frxPath
+        ? await withExportFolderLock(params.folderPath, () =>
+            fs.promises.readFile(frxPath).catch(() => undefined))
+        : undefined;
+
     params.log(`[${tag}] Importing ${moduleName} from ${params.relativeName}`);
     await writeProjectModule(deps, {
         filePath: params.projectPath,
@@ -373,12 +385,9 @@ export async function importSingleModuleFile(
         kind: moduleType,
     }, { refreshProjectState: false });
 
-    if (ext === '.frm' && existsInProject) {
-        const frxPath = params.sourcePath.replace(/\.frm$/i, '.frx');
-        const frx = await withExportFolderLock(params.folderPath, () =>
-            fs.promises.readFile(frxPath).catch(() => undefined));
-        const designerBlock = splitFrmSource(source)?.designerBlock;
-        if (frx) {
+    try {
+        if (frx && frxPath) {
+            const designerBlock = splitFrmSource(source)?.designerBlock;
             params.log(`[${tag}] Importing designer for ${moduleName} from ${path.basename(frxPath)}`);
             await writeProjectFormDesigner(deps, {
                 filePath: params.projectPath,
@@ -387,9 +396,9 @@ export async function importSingleModuleFile(
                 frmDesignerBlock: designerBlock,
             }, { refreshProjectState: false });
         }
+    } finally {
+        refreshProjectState(deps, params.projectPath);
     }
-
-    refreshProjectState(deps, params.projectPath);
     recordWriteAudit({
         command: params.command,
         operation: 'import-module',
