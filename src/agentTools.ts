@@ -261,6 +261,7 @@ export function registerAgentTools(
     vbaIndex: VbaSymbolIndex,
     gitDeps: GitModuleCompareDeps = gitModuleCompareDeps(bridge),
     log?: (line: string) => void,
+    pqFsProvider?: { notifyQueryChanged(projectPath: string, queryName: string): void },
 ): vscode.Disposable[] {
     const registeredTools = new Map<string, vscode.LanguageModelTool<Record<string, unknown>>>();
     const registerTool = <T>(
@@ -1565,8 +1566,10 @@ export function registerAgentTools(
                         return { result: true, summary: `Wrote Power Query "${queryName}" in "${filePath}".` };
                     },
                 );
+                pqFsProvider?.notifyQueryChanged(filePath, queryName);
                 explorer.refresh();
-                if (wantsReview && beforeFormula !== formula) {
+                const storedFormula = formula.trim();
+                if (wantsReview && beforeFormula !== storedFormula) {
                     try {
                         const afterUri = encodePowerQueryUri(filePath, queryName);
                         const beforeDoc = await vscode.workspace.openTextDocument({
@@ -1584,7 +1587,7 @@ export function registerAgentTools(
                         // Best-effort diff review
                     }
                 }
-                return textResult(`${summary}\nPower Query "${queryName}" written successfully. contentToken: ${moduleContentToken(formula)}`);
+                return textResult(`${summary}\nPower Query "${queryName}" written successfully. contentToken: ${moduleContentToken(storedFormula)}`);
             },
             async prepareInvocation(options, _token) {
                 const { filePath, queryName } = options.input;
@@ -1622,6 +1625,8 @@ export function registerAgentTools(
                         return { result: true, summary: `Renamed Power Query "${queryName}" to "${newName}".` };
                     },
                 );
+                pqFsProvider?.notifyQueryChanged(filePath, queryName);
+                pqFsProvider?.notifyQueryChanged(filePath, newName);
                 explorer.refresh();
                 return textResult(`Renamed Power Query "${queryName}" to "${newName}" in "${filePath}".`);
             },
@@ -1656,6 +1661,7 @@ export function registerAgentTools(
                         return { result: true, summary: `Deleted Power Query "${queryName}".` };
                     },
                 );
+                pqFsProvider?.notifyQueryChanged(filePath, queryName);
                 explorer.refresh();
                 return textResult(`Deleted Power Query "${queryName}" from "${filePath}".`);
             },

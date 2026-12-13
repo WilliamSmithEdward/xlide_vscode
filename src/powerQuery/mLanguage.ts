@@ -226,12 +226,15 @@ export function analyzeMFormula(source: string): MDiagnostic[] {
 	const pairs: Record<string, string> = { '(': ')', '[': ']', '{': '}' };
 	const closers = new Set([')', ']', '}']);
 	const letStack: MToken[] = [];
+	let bracketDepth = 0;
 
 	for (let i = 0; i < tokens.length; i++) {
 		const tok = tokens[i];
 		if (tok.text in pairs) {
+			if (tok.text === '[') { bracketDepth++; }
 			delimStack.push({ open: tok.text, expected: pairs[tok.text], start: tok.start, end: tok.end });
 		} else if (closers.has(tok.text)) {
+			if (tok.text === ']' && bracketDepth > 0) { bracketDepth--; }
 			const top = delimStack[delimStack.length - 1];
 			if (!top) {
 				diagnostics.push({
@@ -253,9 +256,9 @@ export function analyzeMFormula(source: string): MDiagnostic[] {
 			} else {
 				delimStack.pop();
 			}
-		} else if (tok.kind === 'keyword' && tok.text === 'let') {
+		} else if (tok.kind === 'keyword' && tok.text === 'let' && bracketDepth === 0 && tokens[i - 1]?.text !== '.') {
 			letStack.push(tok);
-		} else if (tok.kind === 'keyword' && tok.text === 'in') {
+		} else if (tok.kind === 'keyword' && tok.text === 'in' && bracketDepth === 0 && tokens[i - 1]?.text !== '.') {
 			if (letStack.length === 0) {
 				diagnostics.push({
 					code: 'pq-stray-in',
@@ -319,17 +322,16 @@ export function analyzeMFormula(source: string): MDiagnostic[] {
 			}
 		}
 
-		// Check if each non-result step is referenced anywhere in subsequent steps or in `in`
-		const inTok = findLastToken(tokens, (t) => t.kind === 'keyword' && t.text === 'in');
+		// Check if each non-result step is referenced anywhere in subsequent steps or in `in` (single backwards O(N) pass)
+		const inTok = findTopLevelMatchingIn(tokens);
 		const afterIn = inTok ? source.slice(inTok.end) : '';
-		for (let s = 0; s < steps.length; s++) {
+		const referencedLater = new Set<string>();
+		collectReferencedIdentifiers(afterIn, referencedLater);
+		const unusedDiags: MDiagnostic[] = [];
+		for (let s = steps.length - 1; s >= 0; s--) {
 			const step = steps[s];
-			if (step.isResult) { continue; }
-			const referencedLater =
-				steps.slice(s + 1).some((later) => hasIdentifierReference(later.expression, step.name))
-				|| hasIdentifierReference(afterIn, step.name);
-			if (!referencedLater) {
-				diagnostics.push({
+			if (!step.isResult && !referencedLater.has(step.name)) {
+				unusedDiags.push({
 					code: 'pq-unused-step',
 					severity: 'info',
 					message: `Step '${step.name}' is never referenced by a later step or the 'in' result.`,
@@ -337,6 +339,10 @@ export function analyzeMFormula(source: string): MDiagnostic[] {
 					end: step.startOffset + step.rawName.length,
 				});
 			}
+			collectReferencedIdentifiers(step.expression, referencedLater);
+		}
+		for (let i = unusedDiags.length - 1; i >= 0; i--) {
+			diagnostics.push(unusedDiags[i]);
 		}
 	}
 
@@ -375,23 +381,159 @@ export function analyzeMFormula(source: string): MDiagnostic[] {
 	return diagnostics;
 }
 
-function findLastToken(tokens: readonly MToken[], predicate: (tok: MToken) => boolean): MToken | undefined {
-	for (let i = tokens.length - 1; i >= 0; i--) {
-		if (predicate(tokens[i])) { return tokens[i]; }
+function findTopLevelMatchingIn(tokens: readonly MToken[]): MToken | undefined {
+	if (tokens.length === 0 || tokens[0].kind !== 'keyword' || tokens[0].text !== 'let') {
+		return undefined;
+	}
+	let parenDepth = 0;
+	let bracketDepth = 0;
+	let braceDepth = 0;
+	let letDepth = 1;
+	for (let i = 1; i < tokens.length; i++) {
+		const tok = tokens[i];
+		if (tok.text === '(') { parenDepth++; }
+		else if (tok.text === ')') { parenDepth = Math.max(0, parenDepth - 1); }
+		else if (tok.text === '[') { bracketDepth++; }
+		else if (tok.text === ']') { bracketDepth = Math.max(0, bracketDepth - 1); }
+		else if (tok.text === '{') { braceDepth++; }
+		else if (tok.text === '}') { braceDepth = Math.max(0, braceDepth - 1); }
+		else if (tok.kind === 'keyword' && tok.text === 'let' && bracketDepth === 0 && tokens[i - 1]?.text !== '.') {
+			letDepth++;
+		} else if (tok.kind === 'keyword' && tok.text === 'in' && bracketDepth === 0 && tokens[i - 1]?.text !== '.') {
+			letDepth--;
+			if (letDepth === 0 && parenDepth === 0 && bracketDepth === 0 && braceDepth === 0) {
+				return tok;
+			}
+		}
 	}
 	return undefined;
 }
 
-function hasIdentifierReference(expression: string, name: string): boolean {
-	const tokens = tokenizeM(expression).filter((t) => t.kind !== 'comment');
+function computeNonReferenceIndices(tokens: readonly MToken[]): Set<number> {
+	const skip = new Set<number>();
+	const bracketStack: boolean[] = [];
+	const lambdaScopes: Array<{ names: Set<string>; parenDepth: number; bracketDepth: number; braceDepth: number }> = [];
+	let parenDepth = 0;
+	let bracketDepth = 0;
+	let braceDepth = 0;
+
 	for (let i = 0; i < tokens.length; i++) {
 		const tok = tokens[i];
-		if (tok.kind !== 'ident' && tok.kind !== 'quotedIdent') { continue; }
-		if (unquoteMIdentifier(tok.text) !== name) { continue; }
-		if (tokens[i - 1]?.text === '.' || tokens[i - 1]?.text === '[') { continue; }
-		return true;
+		if (tok.text === '(') {
+			// Detect lambda parameter list `(a, b as number) => ...`
+			let depth = 1;
+			let j = i + 1;
+			while (j < tokens.length && depth > 0) {
+				if (tokens[j].text === '(') { depth++; }
+				else if (tokens[j].text === ')') { depth--; }
+				j++;
+			}
+			let arrowIdx = j;
+			if (tokens[arrowIdx]?.kind === 'keyword' && tokens[arrowIdx].text === 'as') {
+				arrowIdx++;
+				while (arrowIdx < tokens.length && tokens[arrowIdx].text !== '=>' && tokens[arrowIdx].text !== ',' && tokens[arrowIdx].text !== ')') {
+					arrowIdx++;
+				}
+			}
+			if (tokens[arrowIdx]?.text === '=>') {
+				const paramNames = new Set<string>();
+				let expectParam = true;
+				for (let k = i + 1; k < j - 1; k++) {
+					const pt = tokens[k];
+					if (pt.text === ',') {
+						expectParam = true;
+						continue;
+					}
+					if (!expectParam) { continue; }
+					if (pt.kind === 'keyword' && pt.text === 'optional') { continue; }
+					if (pt.kind === 'ident' || pt.kind === 'quotedIdent') {
+						paramNames.add(unquoteMIdentifier(pt.text));
+						skip.add(k);
+						expectParam = false;
+					}
+				}
+				if (paramNames.size > 0) {
+					lambdaScopes.push({ names: paramNames, parenDepth, bracketDepth, braceDepth });
+				}
+			}
+			parenDepth++;
+			continue;
+		}
+		if (tok.text === ')') {
+			parenDepth = Math.max(0, parenDepth - 1);
+			while (lambdaScopes.length > 0) {
+				const top = lambdaScopes[lambdaScopes.length - 1];
+				if (parenDepth < top.parenDepth) { lambdaScopes.pop(); } else { break; }
+			}
+			continue;
+		}
+		if (tok.text === '[') {
+			bracketDepth++;
+			bracketStack.push(true);
+			continue;
+		}
+		if (tok.text === ']') {
+			bracketDepth = Math.max(0, bracketDepth - 1);
+			bracketStack.pop();
+			while (lambdaScopes.length > 0) {
+				const top = lambdaScopes[lambdaScopes.length - 1];
+				if (bracketDepth < top.bracketDepth) { lambdaScopes.pop(); } else { break; }
+			}
+			continue;
+		}
+		if (tok.text === '{') {
+			braceDepth++;
+			continue;
+		}
+		if (tok.text === '}') {
+			braceDepth = Math.max(0, braceDepth - 1);
+			while (lambdaScopes.length > 0) {
+				const top = lambdaScopes[lambdaScopes.length - 1];
+				if (braceDepth < top.braceDepth) { lambdaScopes.pop(); } else { break; }
+			}
+			continue;
+		}
+		if (tok.text === ',' || tok.text === ';') {
+			while (lambdaScopes.length > 0) {
+				const top = lambdaScopes[lambdaScopes.length - 1];
+				if (parenDepth === top.parenDepth && bracketDepth === top.bracketDepth && braceDepth === top.braceDepth) {
+					lambdaScopes.pop();
+				} else {
+					break;
+				}
+			}
+			continue;
+		}
+		if (tok.kind !== 'ident' && tok.kind !== 'quotedIdent') {
+			continue;
+		}
+		const prev = tokens[i - 1]?.text;
+		const next = tokens[i + 1]?.text;
+		// Member access `.Member`, field access `[Field]`, or record literal key `[A = 1, Source = 2]`
+		if (prev === '.' || prev === '[' || (bracketStack.length > 0 && next === '=')) {
+			skip.add(i);
+			continue;
+		}
+		const name = unquoteMIdentifier(tok.text);
+		for (let s = lambdaScopes.length - 1; s >= 0; s--) {
+			if (lambdaScopes[s].names.has(name)) {
+				skip.add(i);
+				break;
+			}
+		}
 	}
-	return false;
+	return skip;
+}
+
+function collectReferencedIdentifiers(expression: string, out: Set<string>): void {
+	const tokens = tokenizeM(expression).filter((t) => t.kind !== 'comment');
+	const skip = computeNonReferenceIndices(tokens);
+	for (let i = 0; i < tokens.length; i++) {
+		if (skip.has(i)) { continue; }
+		const tok = tokens[i];
+		if (tok.kind !== 'ident' && tok.kind !== 'quotedIdent') { continue; }
+		out.add(unquoteMIdentifier(tok.text));
+	}
 }
 
 function checkCallArgCount(
@@ -401,15 +543,20 @@ function checkCallArgCount(
 	diagnostics: MDiagnostic[],
 ): void {
 	let depth = 0;
+	let bracketDepth = 0;
+	let letDepth = 0;
 	let argCount = 0;
 	let hasTokenInArg = false;
 	let closeIdx = -1;
 	for (let i = openParenIdx; i < tokens.length; i++) {
-		const t = tokens[i].text;
+		const tok = tokens[i];
+		const t = tok.text;
 		if (t === '(' || t === '[' || t === '{') {
+			if (t === '[') { bracketDepth++; }
 			depth++;
 			if (depth > 1) { hasTokenInArg = true; }
 		} else if (t === ')' || t === ']' || t === '}') {
+			if (t === ']' && bracketDepth > 0) { bracketDepth--; }
 			depth--;
 			if (depth === 0) {
 				if (hasTokenInArg) { argCount++; }
@@ -417,7 +564,13 @@ function checkCallArgCount(
 				break;
 			}
 			hasTokenInArg = true;
-		} else if (t === ',' && depth === 1) {
+		} else if (tok.kind === 'keyword' && t === 'let' && bracketDepth === 0 && tokens[i - 1]?.text !== '.') {
+			letDepth++;
+			hasTokenInArg = true;
+		} else if (tok.kind === 'keyword' && t === 'in' && bracketDepth === 0 && tokens[i - 1]?.text !== '.') {
+			if (letDepth > 0) { letDepth--; }
+			hasTokenInArg = true;
+		} else if (t === ',' && depth === 1 && letDepth === 0) {
 			argCount++;
 			hasTokenInArg = false;
 		} else if (depth >= 1) {
@@ -446,20 +599,33 @@ function checkCallArgCount(
  */
 export function resolveMCallAtOffset(source: string, offset: number): MCallContext | undefined {
 	const tokens = tokenizeM(source.slice(0, offset)).filter((t) => t.kind !== 'comment');
-	const stack: Array<{ openIdx: number; commaCount: number }> = [];
+	const stack: Array<{ openIdx: number; kind: 'delim' | 'let'; commaCount: number }> = [];
+	let bracketDepth = 0;
 	for (let i = 0; i < tokens.length; i++) {
-		const t = tokens[i].text;
+		const tok = tokens[i];
+		const t = tok.text;
 		if (t === '(' || t === '[' || t === '{') {
-			stack.push({ openIdx: i, commaCount: 0 });
+			if (t === '[') { bracketDepth++; }
+			stack.push({ openIdx: i, kind: 'delim', commaCount: 0 });
 		} else if (t === ')' || t === ']' || t === '}') {
+			if (t === ']' && bracketDepth > 0) { bracketDepth--; }
+			while (stack.length > 0 && stack[stack.length - 1].kind === 'let') {
+				stack.pop();
+			}
 			stack.pop();
+		} else if (tok.kind === 'keyword' && t === 'let' && bracketDepth === 0 && tokens[i - 1]?.text !== '.') {
+			stack.push({ openIdx: i, kind: 'let', commaCount: 0 });
+		} else if (tok.kind === 'keyword' && t === 'in' && bracketDepth === 0 && tokens[i - 1]?.text !== '.') {
+			if (stack.length > 0 && stack[stack.length - 1].kind === 'let') {
+				stack.pop();
+			}
 		} else if (t === ',' && stack.length > 0) {
 			stack[stack.length - 1].commaCount++;
 		}
 	}
 	for (let s = stack.length - 1; s >= 0; s--) {
 		const frame = stack[s];
-		if (tokens[frame.openIdx].text !== '(') { continue; }
+		if (frame.kind !== 'delim' || tokens[frame.openIdx].text !== '(') { continue; }
 		const before = tokens[frame.openIdx - 1];
 		if (!before) { continue; }
 		let calleeName: string | undefined;
@@ -532,15 +698,36 @@ export function findMIdentifierOccurrences(
 	targetName: string,
 ): Array<{ start: number; end: number }> {
 	const tokens = tokenizeM(source).filter((t) => t.kind !== 'comment');
+	const skip = computeNonReferenceIndices(tokens);
 	const out: Array<{ start: number; end: number }> = [];
 	for (let i = 0; i < tokens.length; i++) {
+		if (skip.has(i)) { continue; }
 		const tok = tokens[i];
 		if (tok.kind !== 'ident' && tok.kind !== 'quotedIdent') { continue; }
 		if (unquoteMIdentifier(tok.text) !== targetName) { continue; }
-		if (tokens[i - 1]?.text === '.' || tokens[i - 1]?.text === '[') { continue; }
 		out.push({ start: tok.start, end: tok.end });
 	}
 	return out;
+}
+
+function unquoteMString(raw: string): string {
+	const t = raw.trim();
+	if (t.length >= 2 && t.startsWith('"') && t.endsWith('"')) {
+		return t.slice(1, -1).replace(/""/g, '"');
+	}
+	return t;
+}
+
+function findMatchingBrace(tokens: readonly MToken[], openIdx: number): number {
+	let depth = 0;
+	for (let i = openIdx; i < tokens.length; i++) {
+		if (tokens[i].text === '{') { depth++; }
+		else if (tokens[i].text === '}') {
+			depth--;
+			if (depth === 0) { return i; }
+		}
+	}
+	return -1;
 }
 
 /**
@@ -551,26 +738,62 @@ export function tryExtractLiteralTablePreview(formula: string): {
 	columns: string[];
 	rows: string[][];
 } | undefined {
-	const m = /#table\s*\(\s*\{([^}]*)\}\s*,\s*\{([\s\S]*?)\}\s*\)/i.exec(formula);
-	if (!m) {
-		return undefined;
-	}
-	const columns = [...m[1].matchAll(/"((?:""|[^"])*)"/g)].map((c) => c[1].replace(/""/g, '"'));
-	if (columns.length === 0) {
-		return undefined;
-	}
-	const rows: string[][] = [];
-	for (const rowMatch of m[2].matchAll(/\{([^}]*)\}/g)) {
-		const cells = rowMatch[1].split(',').map((c) => {
-			const t = c.trim();
-			if (t.startsWith('"') && t.endsWith('"')) {
-				return t.slice(1, -1).replace(/""/g, '"');
+	const tokens = tokenizeM(formula).filter((t) => t.kind !== 'comment');
+	for (let i = 0; i < tokens.length; i++) {
+		if (tokens[i].kind !== 'intrinsic' || tokens[i].text.toLowerCase() !== '#table') { continue; }
+		if (tokens[i + 1]?.text !== '(' || tokens[i + 2]?.text !== '{') { continue; }
+		const colsClose = findMatchingBrace(tokens, i + 2);
+		if (colsClose < 0) { continue; }
+		const columns: string[] = [];
+		for (let c = i + 3; c < colsClose; c++) {
+			if (tokens[c].kind === 'string') {
+				columns.push(unquoteMString(tokens[c].text));
 			}
-			return t;
-		});
-		rows.push(cells);
+		}
+		if (columns.length === 0) { continue; }
+		if (tokens[colsClose + 1]?.text !== ',' || tokens[colsClose + 2]?.text !== '{') { continue; }
+		const rowsOpen = colsClose + 2;
+		const rowsClose = findMatchingBrace(tokens, rowsOpen);
+		if (rowsClose < 0) { continue; }
+
+		const rows: string[][] = [];
+		let r = rowsOpen + 1;
+		while (r < rowsClose) {
+			if (tokens[r].text !== '{') {
+				r++;
+				continue;
+			}
+			const rowEnd = findMatchingBrace(tokens, r);
+			if (rowEnd < 0 || rowEnd >= rowsClose) { break; }
+			const cells: string[] = [];
+			let cellStart = tokens[r].end;
+			let nested = 0;
+			let hasTokens = false;
+			for (let k = r + 1; k < rowEnd; k++) {
+				const tk = tokens[k];
+				if (tk.text === '(' || tk.text === '[' || tk.text === '{') {
+					nested++;
+					hasTokens = true;
+				} else if (tk.text === ')' || tk.text === ']' || tk.text === '}') {
+					nested = Math.max(0, nested - 1);
+					hasTokens = true;
+				} else if (tk.text === ',' && nested === 0) {
+					cells.push(unquoteMString(formula.slice(cellStart, tk.start)));
+					cellStart = tk.end;
+					hasTokens = false;
+				} else {
+					hasTokens = true;
+				}
+			}
+			if (hasTokens || cells.length > 0) {
+				cells.push(unquoteMString(formula.slice(cellStart, tokens[rowEnd].start)));
+			}
+			rows.push(cells);
+			r = rowEnd + 1;
+		}
+		return { columns, rows };
 	}
-	return { columns, rows };
+	return undefined;
 }
 
 /**
@@ -582,12 +805,42 @@ export function formatMFormula(source: string): string {
 	if (steps.length === 0) {
 		return source.trim() + '\r\n';
 	}
-	const tokens = tokenizeM(source).filter((t) => t.kind !== 'comment');
-	const inTok = findLastToken(tokens, (t) => t.kind === 'keyword' && t.text === 'in');
-	const resultExpr = inTok ? source.slice(inTok.end).trim() : formatMIdentifier(steps[steps.length - 1].name);
-	const lines = steps.map((s, idx) => {
+	const allTokens = tokenizeM(source);
+	const tokens = allTokens.filter((t) => t.kind !== 'comment');
+	const inTok = findTopLevelMatchingIn(tokens);
+	if (!inTok) {
+		return source.trim() + '\r\n';
+	}
+	const resultExpr = source.slice(inTok.end).trim() || formatMIdentifier(steps[steps.length - 1].name);
+	const comments = allTokens.filter((t) => t.kind === 'comment');
+
+	// Helper to collect standalone comments within [rangeStart, rangeEnd)
+	const commentsInRange = (rangeStart: number, rangeEnd: number): string[] =>
+		comments
+			.filter((c) => c.start >= rangeStart && c.end <= rangeEnd)
+			.map((c) => c.text.trim());
+
+	const lines: string[] = [];
+	const leading = commentsInRange(0, tokens[0].start);
+	for (const c of leading) {
+		lines.push(c);
+	}
+	lines.push('let');
+
+	let prevBoundary = tokens[0].end;
+	for (let idx = 0; idx < steps.length; idx++) {
+		const s = steps[idx];
+		for (const c of commentsInRange(prevBoundary, s.startOffset)) {
+			lines.push(`    ${c}`);
+		}
 		const comma = idx < steps.length - 1 ? ',' : '';
-		return `    ${formatMIdentifier(s.name)} = ${s.expression.trim()}${comma}`;
-	});
-	return `let\r\n${lines.join('\r\n')}\r\nin\r\n    ${resultExpr}\r\n`;
+		lines.push(`    ${formatMIdentifier(s.name)} = ${s.expression.trim()}${comma}`);
+		prevBoundary = s.endOffset;
+	}
+	for (const c of commentsInRange(prevBoundary, inTok.start)) {
+		lines.push(`    ${c}`);
+	}
+	lines.push('in');
+	lines.push(`    ${resultExpr}`);
+	return lines.join('\r\n') + '\r\n';
 }

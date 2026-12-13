@@ -63,11 +63,26 @@ export class XlidePowerQueryFileSystemProvider implements vscode.FileSystemProvi
 	readonly onDidSaveQuery: vscode.Event<{ projectPath: string; queryName: string }> = this._onDidSaveQuery.event;
 
 	private readonly _mtimes = new Map<string, number>();
+	private readonly _readCache = new Map<string, { at: number; formula: string }>();
 
 	constructor(
 		private readonly _bridge: ProjectEngine,
 		private readonly _log: (line: string) => void = () => undefined,
 	) {}
+
+	private async _readFormulaCached(uri: vscode.Uri, projectPath: string, queryName: string): Promise<string> {
+		const key = uri.toString();
+		const cached = this._readCache.get(key);
+		if (cached && Date.now() - cached.at < 1500) {
+			return cached.formula;
+		}
+		const detail = await this._bridge.call<PowerQueryDetail>('readPowerQuery', {
+			path: projectPath,
+			query: queryName,
+		});
+		this._readCache.set(key, { at: Date.now(), formula: detail.formula });
+		return detail.formula;
+	}
 
 	watch(): vscode.Disposable {
 		return new vscode.Disposable(() => undefined);
@@ -79,12 +94,14 @@ export class XlidePowerQueryFileSystemProvider implements vscode.FileSystemProvi
 			throw vscode.FileSystemError.FileNotFound(uri);
 		}
 		try {
-			const detail = await this._bridge.call<PowerQueryDetail>('readPowerQuery', {
-				path: decoded.projectPath,
-				query: decoded.queryName,
-			});
-			const size = Buffer.byteLength(detail.formula, 'utf8');
-			const mtime = this._mtimes.get(uri.toString()) ?? Date.now();
+			const formula = await this._readFormulaCached(uri, decoded.projectPath, decoded.queryName);
+			const size = Buffer.byteLength(formula, 'utf8');
+			const key = uri.toString();
+			let mtime = this._mtimes.get(key);
+			if (mtime === undefined) {
+				mtime = Date.now();
+				this._mtimes.set(key, mtime);
+			}
 			return { type: vscode.FileType.File, ctime: 0, mtime, size };
 		} catch {
 			throw vscode.FileSystemError.FileNotFound(uri);
@@ -105,11 +122,8 @@ export class XlidePowerQueryFileSystemProvider implements vscode.FileSystemProvi
 			throw vscode.FileSystemError.FileNotFound(uri);
 		}
 		try {
-			const detail = await this._bridge.call<PowerQueryDetail>('readPowerQuery', {
-				path: decoded.projectPath,
-				query: decoded.queryName,
-			});
-			return Buffer.from(detail.formula, 'utf8');
+			const formula = await this._readFormulaCached(uri, decoded.projectPath, decoded.queryName);
+			return Buffer.from(formula, 'utf8');
 		} catch (err) {
 			const msg = errorMessage(err);
 			if (isProjectLockedError(msg)) {
@@ -136,6 +150,7 @@ export class XlidePowerQueryFileSystemProvider implements vscode.FileSystemProvi
 				this._log,
 			);
 			this._mtimes.set(uri.toString(), Date.now());
+			this._readCache.set(uri.toString(), { at: Date.now(), formula });
 			recordXlideWriteAuditEvent({
 				command: 'xlide.pq.saveQuery',
 				operation: 'writePowerQuery',
@@ -174,7 +189,9 @@ export class XlidePowerQueryFileSystemProvider implements vscode.FileSystemProvi
 
 	notifyQueryChanged(projectPath: string, queryName: string): void {
 		const uri = encodePowerQueryUri(projectPath, queryName);
-		this._mtimes.set(uri.toString(), Date.now());
+		const key = uri.toString();
+		this._readCache.delete(key);
+		this._mtimes.set(key, Date.now());
 		this._onDidChangeFile.fire([{ type: vscode.FileChangeType.Changed, uri }]);
 	}
 

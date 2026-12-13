@@ -161,7 +161,7 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
                     return;
                 }
                 const target = editor
-                    ? (isVbaDocument(editor.document) ? editor : undefined)
+                    ? (this._isSupportedOutlineDocument(editor.document) ? editor : undefined)
                     : this._findStillVisibleTrackedEditor();
                 this._refreshForEditor(target, true);
             }),

@@ -24,6 +24,7 @@ import { registerVb6FormDesigner } from './vb6FormDesigner';
 import { cleanupStaleVbaTestHostTempDirsAsync } from './vbaTestTempFiles';
 import type { VbaSymbolIndex } from './vbaSymbolIndex';
 import type { XlideFileSystemProvider } from './xlideFileSystem';
+import type { XlidePowerQueryFileSystemProvider } from './powerQuery/pqFileSystem';
 import type { ChangeMarks, PlatformFeatures, TempDirCleanup } from './platformFeatures';
 
 export const platformFeatures: PlatformFeatures = {
@@ -53,8 +54,9 @@ export const platformFeatures: PlatformFeatures = {
 		fsProvider: XlideFileSystemProvider,
 		vbaIndex: VbaSymbolIndex,
 		log?: (line: string) => void,
+		pqFsProvider?: XlidePowerQueryFileSystemProvider,
 	): vscode.Disposable[] {
-		return registerAgentTools(context, bridge, explorer, fsProvider, vbaIndex, undefined, log);
+		return registerAgentTools(context, bridge, explorer, fsProvider, vbaIndex, undefined, log, pqFsProvider);
 	},
 
 	mirrorMcpEdits(

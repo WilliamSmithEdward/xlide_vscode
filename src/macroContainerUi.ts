@@ -69,9 +69,12 @@ export function canAddVbaProjectTo(fsPath: string): boolean {
  */
 export function containerContextValue(
 	fsPath: string,
-): 'xlsm' | 'macroDocument' | 'accessDatabase' | 'vb6Project' {
+): 'xlsm' | 'xlsx' | 'macroDocument' | 'accessDatabase' | 'vb6Project' {
 	if (isVb6ProjectPath(fsPath)) {
 		return 'vb6Project';
+	}
+	if (/\.xlsx$/i.test(fsPath)) {
+		return 'xlsx';
 	}
 	if (containerHostForPath(fsPath) === 'access') {
 		return 'accessDatabase';

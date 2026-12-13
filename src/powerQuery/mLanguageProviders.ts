@@ -75,10 +75,25 @@ function entryHoverMarkdown(entry: MLibraryEntry): vscode.MarkdownString {
 	return md;
 }
 
+function isInsideCommentOrString(document: vscode.TextDocument, position: vscode.Position): boolean {
+	const offset = document.offsetAt(position);
+	const tokens = tokenizeM(document.getText());
+	for (const tok of tokens) {
+		if (tok.start > offset) { break; }
+		if (offset >= tok.start && offset <= tok.end) {
+			return tok.kind === 'comment' || tok.kind === 'string';
+		}
+	}
+	return false;
+}
+
 function wordAtPosition(document: vscode.TextDocument, position: vscode.Position): {
 	word: string;
 	range: vscode.Range;
 } | undefined {
+	if (isInsideCommentOrString(document, position)) {
+		return undefined;
+	}
 	const line = document.lineAt(position.line).text;
 	const col = position.character;
 
@@ -108,6 +123,84 @@ function wordAtPosition(document: vscode.TextDocument, position: vscode.Position
 	return undefined;
 }
 
+function buildStaticCompletionCatalog(): {
+	nsItems: vscode.CompletionItem[];
+	nsMemberItems: Map<string, vscode.CompletionItem[]>;
+	intrinsicItems: vscode.CompletionItem[];
+	stdlibItems: vscode.CompletionItem[];
+	keywordItems: vscode.CompletionItem[];
+	typeItems: vscode.CompletionItem[];
+} {
+	const nsItems: vscode.CompletionItem[] = M_STDLIB_NAMESPACES.map((ns) => {
+		const count = M_STDLIB_BY_NAMESPACE.get(ns)?.length ?? 0;
+		const item = new vscode.CompletionItem(ns, vscode.CompletionItemKind.Module);
+		item.detail = `Power Query namespace (${count} members)`;
+		item.sortText = `2_${ns}`;
+		return item;
+	});
+
+	const nsMemberItems = new Map<string, vscode.CompletionItem[]>();
+	for (const [ns, members] of M_STDLIB_BY_NAMESPACE) {
+		nsMemberItems.set(
+			ns,
+			members.map((entry) => {
+				const item = new vscode.CompletionItem(
+					entry.member,
+					entry.kind === 'function'
+						? vscode.CompletionItemKind.Method
+						: entry.kind === 'type'
+							? vscode.CompletionItemKind.TypeParameter
+							: vscode.CompletionItemKind.EnumMember,
+				);
+				item.detail = entry.signature;
+				item.documentation = entryHoverMarkdown(entry);
+				item.sortText = `0_${entry.member}`;
+				return item;
+			}),
+		);
+	}
+
+	const intrinsicItems = M_STDLIB_ENTRIES
+		.filter((e) => e.name.startsWith('#'))
+		.map((entry) => {
+			const item = new vscode.CompletionItem(entry.name, vscode.CompletionItemKind.Keyword);
+			item.detail = entry.signature;
+			item.documentation = entryHoverMarkdown(entry);
+			item.insertText = entry.name.slice(1);
+			return item;
+		});
+
+	const stdlibItems = M_STDLIB_ENTRIES.map((entry) => {
+		const item = new vscode.CompletionItem(
+			entry.name,
+			entry.kind === 'function'
+				? vscode.CompletionItemKind.Function
+				: entry.kind === 'type'
+					? vscode.CompletionItemKind.TypeParameter
+					: vscode.CompletionItemKind.Constant,
+		);
+		item.detail = entry.signature;
+		item.documentation = entryHoverMarkdown(entry);
+		item.sortText = `3_${entry.name}`;
+		return item;
+	});
+
+	const keywordItems = M_KEYWORDS_LIST.map((kw) => {
+		const item = new vscode.CompletionItem(kw, vscode.CompletionItemKind.Keyword);
+		item.sortText = `4_${kw}`;
+		return item;
+	});
+
+	const typeItems = M_PRIMITIVE_TYPES.map((ty) => {
+		const item = new vscode.CompletionItem(ty, vscode.CompletionItemKind.TypeParameter);
+		item.detail = 'Power Query primitive type';
+		item.sortText = `4_${ty}`;
+		return item;
+	});
+
+	return { nsItems, nsMemberItems, intrinsicItems, stdlibItems, keywordItems, typeItems };
+}
+
 export function registerPowerQueryLanguageProviders(
 	bridge: ProjectEngine,
 ): vscode.Disposable[] {
@@ -115,22 +208,47 @@ export function registerPowerQueryLanguageProviders(
 	const diagnostics = vscode.languages.createDiagnosticCollection('xlide-powerquery');
 	disposables.push(diagnostics);
 
-	// Small cached lookup of sibling queries per workbook path
+	const staticCatalog = buildStaticCompletionCatalog();
+
+	// Small cached lookup of sibling queries per workbook path with in-flight deduplication
 	const siblingCache = new Map<string, { at: number; listing: PowerQueryProjectListing }>();
+	const siblingInFlight = new Map<string, Promise<PowerQueryProjectListing | undefined>>();
+	const refreshSiblingListing = (projectPath: string): Promise<PowerQueryProjectListing | undefined> => {
+		const pending = siblingInFlight.get(projectPath);
+		if (pending) { return pending; }
+		const req = bridge.call<PowerQueryProjectListing>('listPowerQueries', { path: projectPath })
+			.then((listing) => {
+				siblingCache.set(projectPath, { at: Date.now(), listing });
+				return listing;
+			})
+			.catch(() => undefined)
+			.finally(() => {
+				siblingInFlight.delete(projectPath);
+			});
+		siblingInFlight.set(projectPath, req);
+		return req;
+	};
 	const getSiblingListing = async (projectPath: string): Promise<PowerQueryProjectListing | undefined> => {
 		const cached = siblingCache.get(projectPath);
 		if (cached && Date.now() - cached.at < 3000) {
 			return cached.listing;
 		}
-		try {
-			const listing = await bridge.call<PowerQueryProjectListing>('listPowerQueries', { path: projectPath });
-			siblingCache.set(projectPath, { at: Date.now(), listing });
-			return listing;
-		} catch {
-			return undefined;
+		return refreshSiblingListing(projectPath);
+	};
+	const getCachedSiblingListing = (projectPath: string): { listing?: PowerQueryProjectListing; isStale: boolean } => {
+		const cached = siblingCache.get(projectPath);
+		if (!cached) {
+			void refreshSiblingListing(projectPath);
+			return { listing: undefined, isStale: true };
 		}
+		if (Date.now() - cached.at >= 3000) {
+			void refreshSiblingListing(projectPath);
+			return { listing: cached.listing, isStale: true };
+		}
+		return { listing: cached.listing, isStale: false };
 	};
 
+	const diagTimers = new Map<string, ReturnType<typeof setTimeout>>();
 	const refreshDiagnostics = (doc: vscode.TextDocument): void => {
 		if (!isPowerQueryDocument(doc)) {
 			return;
@@ -151,6 +269,16 @@ export function registerPowerQueryLanguageProviders(
 		});
 		diagnostics.set(doc.uri, vsDiags);
 	};
+	const scheduleDiagnostics = (doc: vscode.TextDocument): void => {
+		if (!isPowerQueryDocument(doc)) { return; }
+		const key = doc.uri.toString();
+		const prev = diagTimers.get(key);
+		if (prev !== undefined) { clearTimeout(prev); }
+		diagTimers.set(key, setTimeout(() => {
+			diagTimers.delete(key);
+			refreshDiagnostics(doc);
+		}, 120));
+	};
 
 	// Live diagnostics on open/edit/close
 	for (const doc of vscode.workspace.textDocuments) {
@@ -158,38 +286,39 @@ export function registerPowerQueryLanguageProviders(
 	}
 	disposables.push(
 		vscode.workspace.onDidOpenTextDocument(refreshDiagnostics),
-		vscode.workspace.onDidChangeTextDocument((e) => refreshDiagnostics(e.document)),
-		vscode.workspace.onDidCloseTextDocument((doc) => diagnostics.delete(doc.uri)),
+		vscode.workspace.onDidChangeTextDocument((e) => {
+			if (e.contentChanges.length === 0) { return; }
+			scheduleDiagnostics(e.document);
+		}),
+		vscode.workspace.onDidCloseTextDocument((doc) => {
+			const key = doc.uri.toString();
+			const prev = diagTimers.get(key);
+			if (prev !== undefined) {
+				clearTimeout(prev);
+				diagTimers.delete(key);
+			}
+			diagnostics.delete(doc.uri);
+		}),
+		new vscode.Disposable(() => {
+			for (const timer of diagTimers.values()) { clearTimeout(timer); }
+			diagTimers.clear();
+		}),
 	);
 
-	// 1. Completion Provider
+	// 1. Completion Provider (never blocks on workbook loading; returns cached/local items immediately)
 	disposables.push(
 		vscode.languages.registerCompletionItemProvider(
 			PQ_DOCUMENT_SELECTOR,
 			{
-				async provideCompletionItems(document, position) {
+				provideCompletionItems(document, position) {
 					const linePrefix = document.lineAt(position.line).text.slice(0, position.character);
 
 					// Case A: Member completion after `Namespace.` (e.g. `Table.`)
 					const dotMatch = /\b([A-Z][A-Za-z0-9]*)\.([A-Za-z0-9_]*)$/.exec(linePrefix);
 					if (dotMatch) {
-						const ns = dotMatch[1];
-						const members = M_STDLIB_BY_NAMESPACE.get(ns);
-						if (members) {
-							return members.map((entry) => {
-								const item = new vscode.CompletionItem(
-									entry.member,
-									entry.kind === 'function'
-										? vscode.CompletionItemKind.Method
-										: entry.kind === 'type'
-											? vscode.CompletionItemKind.TypeParameter
-											: vscode.CompletionItemKind.EnumMember,
-								);
-								item.detail = entry.signature;
-								item.documentation = entryHoverMarkdown(entry);
-								item.sortText = `0_${entry.member}`;
-								return item;
-							});
+						const memberItems = staticCatalog.nsMemberItems.get(dotMatch[1]);
+						if (memberItems) {
+							return memberItems;
 						}
 					}
 
@@ -207,15 +336,7 @@ export function registerPowerQueryLanguageProviders(
 
 					// Case C: `#` intrinsics (`#table`, `#date`, `#shared`, ...)
 					if (/#[A-Za-z]*$/.test(linePrefix)) {
-						return M_STDLIB_ENTRIES
-							.filter((e) => e.name.startsWith('#'))
-							.map((entry) => {
-								const item = new vscode.CompletionItem(entry.name, vscode.CompletionItemKind.Keyword);
-								item.detail = entry.signature;
-								item.documentation = entryHoverMarkdown(entry);
-								item.insertText = entry.name.slice(1); // `#` is already typed
-								return item;
-							});
+						return staticCatalog.intrinsicItems;
 					}
 
 					const items: vscode.CompletionItem[] = [];
@@ -235,10 +356,14 @@ export function registerPowerQueryLanguageProviders(
 						items.push(item);
 					}
 
-					// Sibling Power Queries in the same workbook
+					// Sibling Power Queries in the same workbook (non-blocking: use cached immediately, refresh in background)
+					let isIncomplete = false;
 					const decoded = decodePowerQueryUri(document.uri);
 					if (decoded) {
-						const listing = await getSiblingListing(decoded.projectPath);
+						const { listing, isStale } = getCachedSiblingListing(decoded.projectPath);
+						if (!listing && isStale) {
+							isIncomplete = true;
+						}
 						if (listing) {
 							for (const q of listing.queries) {
 								if (q.name.toLowerCase() === decoded.queryName.toLowerCase()) { continue; }
@@ -254,7 +379,7 @@ export function registerPowerQueryLanguageProviders(
 								item.insertText = insert;
 								item.filterText = `${q.name} ${insert}`;
 								item.detail = q.description
-									? `Workbook Query — ${q.description}`
+									? `Workbook Query - ${q.description}`
 									: `Workbook Query (${q.stepCount} steps)`;
 								item.sortText = `1_${q.name}`;
 								items.push(item);
@@ -262,45 +387,15 @@ export function registerPowerQueryLanguageProviders(
 						}
 					}
 
-					// Standard library namespaces (e.g. `Table`, `List`, `Excel`, ...)
-					for (const ns of M_STDLIB_NAMESPACES) {
-						const count = M_STDLIB_BY_NAMESPACE.get(ns)?.length ?? 0;
-						const item = new vscode.CompletionItem(ns, vscode.CompletionItemKind.Module);
-						item.detail = `Power Query namespace (${count} members)`;
-						item.sortText = `2_${ns}`;
-						items.push(item);
-					}
+					// Prebuilt static stdlib, namespaces, keywords, and primitive types
+					items.push(
+						...staticCatalog.nsItems,
+						...staticCatalog.stdlibItems,
+						...staticCatalog.keywordItems,
+						...staticCatalog.typeItems,
+					);
 
-					// Full qualified standard library functions (so typing `SelectRows` also matches `Table.SelectRows`!)
-					for (const entry of M_STDLIB_ENTRIES) {
-						const item = new vscode.CompletionItem(
-							entry.name,
-							entry.kind === 'function'
-								? vscode.CompletionItemKind.Function
-								: entry.kind === 'type'
-									? vscode.CompletionItemKind.TypeParameter
-									: vscode.CompletionItemKind.Constant,
-						);
-						item.detail = entry.signature;
-						item.documentation = entryHoverMarkdown(entry);
-						item.sortText = `3_${entry.name}`;
-						items.push(item);
-					}
-
-					// Keywords and primitive types
-					for (const kw of M_KEYWORDS_LIST) {
-						const item = new vscode.CompletionItem(kw, vscode.CompletionItemKind.Keyword);
-						item.sortText = `4_${kw}`;
-						items.push(item);
-					}
-					for (const ty of M_PRIMITIVE_TYPES) {
-						const item = new vscode.CompletionItem(ty, vscode.CompletionItemKind.TypeParameter);
-						item.detail = 'Power Query primitive type';
-						item.sortText = `4_${ty}`;
-						items.push(item);
-					}
-
-					return items;
+					return isIncomplete ? new vscode.CompletionList(items, true) : items;
 				},
 			},
 			'.', '[', '#',

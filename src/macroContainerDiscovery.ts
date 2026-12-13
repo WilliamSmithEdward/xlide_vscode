@@ -5,7 +5,7 @@
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { MACRO_CONTAINER_GLOB } from './macroContainerUi';
-import { hasPowerQuery } from './vba/powerQuery/workbookPowerQuery';
+import { hasPowerQueryInBuffer } from './vba/powerQuery/workbookPowerQuery';
 import { hostPlatform } from './vba/hostPlatform';
 import { workspaceUriFor } from './util/workspaceUris';
 import {
@@ -241,18 +241,48 @@ export async function findMacroContainerFiles(): Promise<vscode.Uri[]> {
         .sort((left, right) => left.fsPath.localeCompare(right.fsPath));
 }
 
+const MAX_XLSX_PQ_PROBE_CACHE = 500;
 const xlsxPqProbeCache = new Map<string, { mtimeMs: number; size: number; hasPq: boolean }>();
 
-function probeXlsxHasPowerQuery(fsPath: string): boolean {
+function setXlsxPqProbeCache(key: string, entry: { mtimeMs: number; size: number; hasPq: boolean }): void {
+    if (xlsxPqProbeCache.has(key)) {
+        xlsxPqProbeCache.delete(key);
+    } else if (xlsxPqProbeCache.size >= MAX_XLSX_PQ_PROBE_CACHE) {
+        const oldest = xlsxPqProbeCache.keys().next().value;
+        if (oldest !== undefined) {
+            xlsxPqProbeCache.delete(oldest);
+        }
+    }
+    xlsxPqProbeCache.set(key, entry);
+}
+
+async function probeXlsxHasPowerQuery(uri: vscode.Uri): Promise<boolean> {
+    const fsPath = uriPathForIgnore(uri);
+    const key = dirCacheKey(normalizeIgnorePath(fsPath));
     try {
-        const stat = hostPlatform().stat(fsPath);
-        const key = dirCacheKey(normalizeIgnorePath(fsPath));
+        let mtimeMs = 0;
+        let size = 0;
+        if (typeof vscode.workspace.fs?.stat === 'function') {
+            const st = await vscode.workspace.fs.stat(uri);
+            mtimeMs = st.mtime;
+            size = st.size;
+        } else {
+            const st = hostPlatform().stat(fsPath);
+            mtimeMs = st.mtimeMs;
+            size = st.size;
+        }
         const cached = xlsxPqProbeCache.get(key);
-        if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) {
+        if (cached && cached.mtimeMs === mtimeMs && cached.size === size) {
             return cached.hasPq;
         }
-        const hasPq = hasPowerQuery(fsPath);
-        xlsxPqProbeCache.set(key, { mtimeMs: stat.mtimeMs, size: stat.size, hasPq });
+        let bytes: Buffer;
+        if (typeof vscode.workspace.fs?.readFile === 'function') {
+            bytes = Buffer.from(await vscode.workspace.fs.readFile(uri));
+        } else {
+            bytes = hostPlatform().readFile(fsPath);
+        }
+        const hasPq = hasPowerQueryInBuffer(bytes);
+        setXlsxPqProbeCache(key, { mtimeMs, size, hasPq });
         return hasPq;
     } catch {
         return false;
@@ -274,7 +304,11 @@ async function walkXlsxUris(dirUri: vscode.Uri, out: vscode.Uri[], depth = 0): P
     for (const [name, type] of entries) {
         if (type === vscode.FileType.Directory) {
             if (!SKIP_WALK_DIRS.has(name.toLowerCase())) {
-                await walkXlsxUris(vscode.Uri.joinPath(dirUri, name), out, depth + 1);
+                const childDir = vscode.Uri.joinPath(dirUri, name);
+                if (await isPathXlideIgnored(uriPathForIgnore(childDir), { isDirectory: true })) {
+                    continue;
+                }
+                await walkXlsxUris(childDir, out, depth + 1);
             }
         } else if (type === vscode.FileType.File && /\.xlsx$/i.test(name) && !name.startsWith('~$')) {
             out.push(vscode.Uri.joinPath(dirUri, name));
@@ -300,7 +334,12 @@ export async function findPowerQueryXlsxFiles(): Promise<vscode.Uri[]> {
         return [];
     }
     const matcher = await getXlideIgnoreMatcherForPaths(visible.map(uriPathForIgnore));
-    return visible
-        .filter((uri) => !matcher.isIgnored(uriPathForIgnore(uri)) && probeXlsxHasPowerQuery(uri.fsPath))
+    const candidates = visible.filter((uri) => !matcher.isIgnored(uriPathForIgnore(uri)));
+    const probed = await Promise.all(
+        candidates.map(async (uri) => ({ uri, hasPq: await probeXlsxHasPowerQuery(uri) })),
+    );
+    return probed
+        .filter((entry) => entry.hasPq)
+        .map((entry) => entry.uri)
         .sort((left, right) => left.fsPath.localeCompare(right.fsPath));
 }

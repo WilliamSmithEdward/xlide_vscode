@@ -26,6 +26,7 @@ import type { ProjectExplorer } from './projectExplorer';
 import type { AnalysisWorker } from './vbaProjectWideAnalysis';
 import type { VbaSymbolIndex } from './vbaSymbolIndex';
 import type { XlideFileSystemProvider } from './xlideFileSystem';
+import type { XlidePowerQueryFileSystemProvider } from './powerQuery/pqFileSystem';
 import { platformFeatures as leaf } from './platformFeaturesNode';
 
 /** Modules that differ from the last commit, for the tree's M/A marks. */
@@ -76,6 +77,7 @@ export interface PlatformFeatures {
 		fsProvider: XlideFileSystemProvider,
 		vbaIndex: VbaSymbolIndex,
 		log?: (line: string) => void,
+		pqFsProvider?: XlidePowerQueryFileSystemProvider,
 	): vscode.Disposable[];
 
 	/**
