@@ -98,6 +98,14 @@ describe('decodeModuleUri', () => {
             expect(decoded.projectPath.replace(/\\/g, '/')).toBe(projectPath);
         }
     });
+
+    it('encodes Windows UNC paths without a leading double slash and round-trips cleanly', () => {
+        const uri = encodeModuleUri('\\\\fileserver\\share\\Book.xlsm', 'Module1');
+        expect(uri.path.startsWith('//')).toBe(false);
+        const decoded = decodeModuleUri(uri);
+        expect(decoded.moduleName).toBe('Module1');
+        expect(decoded.projectPath.replace(/\\/g, '/')).toBe('//fileserver/share/Book.xlsm');
+    });
 });
 
 describe('project identity helpers', () => {

@@ -166,6 +166,9 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
                     if (this._activeExpandedNodeId === event.element.id) {
                         this._activeExpandedNodeId = undefined;
                     }
+                    if (this._lastRevealedNodeId === event.element.id) {
+                        this._lastRevealedNodeId = undefined;
+                    }
                 }
             }),
             vscode.window.onDidChangeActiveTextEditor((editor) => {
@@ -517,7 +520,11 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
         }
         const activeLine = editor.selection.active.line;
         const match = findActiveOutlineNodeByLine(this._roots, activeLine);
-        if (!match || match.id === this._lastRevealedNodeId) {
+        if (!match) {
+            this._lastRevealedNodeId = undefined;
+            return;
+        }
+        if (match.id === this._lastRevealedNodeId) {
             return;
         }
         this._lastRevealedNodeId = match.id;

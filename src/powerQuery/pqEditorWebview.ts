@@ -554,6 +554,52 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 		}
 	}
 
+	private async _promptUniqueQueryName(
+		prompt: string,
+		base: string,
+		options?: { title?: string; numericSuffix?: boolean },
+	): Promise<string | undefined> {
+		const existingLower = new Set<string>();
+		try {
+			const listing = await this._bridge.call<PowerQueryProjectListing>('listPowerQueries', {
+				path: this._projectPath,
+			});
+			for (const q of listing.queries) {
+				existingLower.add(q.name.toLowerCase());
+			}
+		} catch {
+			// Best-effort uniqueness lookup
+		}
+		let suggested = base;
+		if (options?.numericSuffix) {
+			let n = 1;
+			while (existingLower.has(`${base}${n}`.toLowerCase())) {
+				n++;
+			}
+			suggested = `${base}${n}`;
+		} else if (existingLower.has(suggested.toLowerCase())) {
+			let n = 2;
+			while (existingLower.has(`${base} (${n})`.toLowerCase())) {
+				n++;
+			}
+			suggested = `${base} (${n})`;
+		}
+		const name = await vscode.window.showInputBox({
+			...(options?.title ? { title: options.title } : {}),
+			prompt,
+			value: suggested,
+			validateInput: (val) => {
+				const trimmed = val.trim();
+				if (!trimmed) { return 'Query name cannot be empty.'; }
+				if (existingLower.has(trimmed.toLowerCase())) {
+					return `A Power Query named "${trimmed}" already exists.`;
+				}
+				return undefined;
+			},
+		});
+		return name?.trim() || undefined;
+	}
+
 	private async _writeQuery(
 		queryName: string,
 		formula: string,
@@ -583,7 +629,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 		} finally {
 			this._selfWriting = false;
 		}
-		this._explorer.refresh();
+		this._explorer.refreshPowerQueries(this._projectPath);
 	}
 
 	private async _handleMessage(msg: Record<string, unknown>): Promise<void> {
@@ -717,18 +763,19 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 
 				case 'newQuery': {
 					const kind = msg.kind === 'parameter' ? 'parameter' : 'query';
-					const name = await vscode.window.showInputBox({
-						prompt: kind === 'parameter' ? 'New Power Query parameter name' : 'New Power Query name',
-						value: kind === 'parameter' ? 'Param1' : 'Query1',
-					});
-					if (!name?.trim()) { return; }
+					const name = await this._promptUniqueQueryName(
+						kind === 'parameter' ? 'New Power Query parameter name' : 'New Power Query name',
+						kind === 'parameter' ? 'Param' : 'Query',
+						{ numericSuffix: true },
+					);
+					if (!name) { return; }
 					const formula = kind === 'parameter'
 						? '"Value" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]'
 						: 'let\r\n    Source = #table({"Column1", "Column2"}, {{"A", 1}, {"B", 2}})\r\nin\r\n    Source';
-					await this._writeQuery(name.trim(), formula);
-					this._selectedQueryName = name.trim();
+					await this._writeQuery(name, formula);
+					this._selectedQueryName = name;
 					this._lastPreview = undefined;
-					await this.refreshState(`Created "${name.trim()}".`);
+					await this.refreshState(`Created "${name}".`);
 					return;
 				}
 
@@ -879,18 +926,18 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 						if (sqlQuery.trim()) { spec.sqlQuery = sqlQuery.trim(); }
 					}
 
-					const name = await vscode.window.showInputBox({
-						title: 'New Database Power Query',
-						prompt: 'Power Query name',
-						value: suggestedName,
-					});
-					if (!name?.trim()) { return; }
+					const name = await this._promptUniqueQueryName(
+						'Power Query name',
+						suggestedName,
+						{ title: 'New Database Power Query' },
+					);
+					if (!name) { return; }
 
 					const formula = buildDatabaseQueryFormula(spec);
-					await this._writeQuery(name.trim(), formula);
-					this._selectedQueryName = name.trim();
+					await this._writeQuery(name, formula);
+					this._selectedQueryName = name;
 					this._lastPreview = undefined;
-					await this.refreshState(`Created database query "${name.trim()}".`);
+					await this.refreshState(`Created database query "${name}".`);
 					return;
 				}
 
@@ -901,19 +948,19 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 						path: this._projectPath,
 						query: queryName,
 					});
-					const copyName = await vscode.window.showInputBox({
-						prompt: `Duplicate "${queryName}" as`,
-						value: `${queryName} (2)`,
-					});
-					if (!copyName?.trim()) { return; }
-					await this._writeQuery(copyName.trim(), detail.formula, {
+					const copyName = await this._promptUniqueQueryName(
+						`Duplicate "${queryName}" as`,
+						queryName,
+					);
+					if (!copyName) { return; }
+					await this._writeQuery(copyName, detail.formula, {
 						description: detail.description,
 						groupId: detail.groupId,
 						isPrivate: detail.isPrivate,
 					});
-					this._selectedQueryName = copyName.trim();
+					this._selectedQueryName = copyName;
 					this._lastPreview = undefined;
-					await this.refreshState(`Duplicated "${queryName}" as "${copyName.trim()}".`);
+					await this.refreshState(`Duplicated "${queryName}" as "${copyName}".`);
 					return;
 				}
 
@@ -943,7 +990,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 					} finally {
 						this._selfWriting = false;
 					}
-					this._explorer.refresh();
+					this._explorer.refreshPowerQueries(this._projectPath);
 					await this.refreshState(`Renamed "${oldName}" to "${newName}".`);
 					return;
 				}
@@ -973,7 +1020,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 					} finally {
 						this._selfWriting = false;
 					}
-					this._explorer.refresh();
+					this._explorer.refreshPowerQueries(this._projectPath);
 					await this.refreshState(`Deleted "${queryName}".`);
 					return;
 				}
@@ -990,8 +1037,56 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 						}),
 						this._log,
 					);
-					this._explorer.refresh();
+					this._explorer.refreshPowerQueries(this._projectPath);
 					await this.refreshState(`Created group "${name.trim()}".`);
+					return;
+				}
+
+				case 'renameGroup': {
+					const groupId = String(msg.groupId ?? '').trim();
+					const currentName = String(msg.currentName ?? '').trim();
+					if (!groupId) { return; }
+					const nextName = (await vscode.window.showInputBox({
+						prompt: `Rename group "${currentName || groupId}" to`,
+						value: currentName,
+					}))?.trim();
+					if (!nextName || nextName === currentName) { return; }
+					await runWriteWithHostCoordination(
+						this._projectPath,
+						() => this._bridge.call('managePowerQueryGroup', {
+							path: this._projectPath,
+							action: 'upsert',
+							id: groupId,
+							name: nextName,
+						}),
+						this._log,
+					);
+					this._explorer.refreshPowerQueries(this._projectPath);
+					await this.refreshState(`Renamed group to "${nextName}".`);
+					return;
+				}
+
+				case 'deleteGroup': {
+					const groupId = String(msg.groupId ?? '').trim();
+					const groupName = String(msg.groupName ?? groupId).trim();
+					if (!groupId) { return; }
+					const confirm = await vscode.window.showWarningMessage(
+						`Delete Power Query group "${groupName}"? Queries in this group will become ungrouped.`,
+						{ modal: true },
+						'Delete Group',
+					);
+					if (confirm !== 'Delete Group') { return; }
+					await runWriteWithHostCoordination(
+						this._projectPath,
+						() => this._bridge.call('managePowerQueryGroup', {
+							path: this._projectPath,
+							action: 'delete',
+							id: groupId,
+						}),
+						this._log,
+					);
+					this._explorer.refreshPowerQueries(this._projectPath);
+					await this.refreshState(`Deleted group "${groupName}".`);
 					return;
 				}
 
@@ -1036,6 +1131,19 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 						if (idx < 0 || idx >= steps.length || steps.length <= 1) { return; }
 						const removed = steps[idx].name;
 						const fallback = idx > 0 ? steps[idx - 1].name : undefined;
+						if (!fallback) {
+							const refProbe = '__XLIDE_REF_PROBE__';
+							const referencedBy = steps.find(
+								(s, j) => j !== idx && renameIdentifierInMExpression(s.expression, removed, refProbe) !== s.expression,
+							);
+							if (referencedBy) {
+								this._post({
+									type: 'error',
+									message: `Cannot delete first step "${removed}" because "${referencedBy.name}" references it.`,
+								});
+								return;
+							}
+						}
 						steps.splice(idx, 1);
 						if (fallback) {
 							for (let j = idx; j < steps.length; j++) {
@@ -1230,9 +1338,10 @@ class PowerQueryEditorPanel implements vscode.Disposable {
   .error-banner { display: none; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px; background: var(--err-bg); border-bottom: 1px solid var(--err-border); color: var(--fg); font-size: 12px; }
   .error-banner.visible { display: flex; }
   .error-banner button { background: transparent; color: var(--fg); border: none; padding: 2px 6px; font-size: 14px; }
-  .formula-bar { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-bottom: 1px solid var(--border); background: var(--bg); }
-  .fx-badge { font-style: italic; font-weight: 700; color: var(--muted); font-family: Georgia, serif; font-size: 14px; }
-  .formula-input { flex: 1; font-family: var(--vscode-editor-font-family, Consolas, monospace); font-size: 12px; background: var(--input-bg); color: var(--input-fg); border: 1px solid var(--border); border-radius: 3px; padding: 4px 8px; }
+  .formula-bar { display: flex; align-items: flex-start; gap: 8px; padding: 6px 12px; border-bottom: 1px solid var(--border); background: var(--bg); }
+  .fx-badge { font-style: italic; font-weight: 700; color: var(--muted); font-family: Georgia, serif; font-size: 14px; padding-top: 3px; }
+  .formula-input { flex: 1; font-family: var(--vscode-editor-font-family, Consolas, monospace); font-size: 12px; line-height: 1.4; background: var(--input-bg); color: var(--input-fg); border: 1px solid var(--border); border-radius: 3px; padding: 4px 8px; resize: none; overflow-y: hidden; min-height: 26px; }
+  .formula-input.expanded { min-height: 84px; max-height: 220px; overflow-y: auto; resize: vertical; }
   .formula-input:disabled { opacity: 0.55; }
   .workspace { flex: 1; display: grid; grid-template-columns: 230px 1fr 330px; min-height: 0; }
   @media (max-width: 860px) {
@@ -1250,7 +1359,14 @@ class PowerQueryEditorPanel implements vscode.Disposable {
   .q-item:hover, .step-item:hover { background: var(--hover); }
   .q-item.selected, .step-item.selected { background: var(--active); color: var(--active-fg); }
   .q-meta { font-size: 11px; opacity: 0.75; }
-  .group-hdr { font-size: 11px; font-weight: 600; color: var(--muted); padding: 6px 6px 2px; text-transform: uppercase; }
+  .group-hdr { display: flex; align-items: center; justify-content: space-between; gap: 4px; font-size: 11px; font-weight: 600; color: var(--muted); padding: 6px 6px 2px; text-transform: uppercase; user-select: none; }
+  .group-hdr.collapsible { cursor: pointer; border-radius: 3px; }
+  .group-hdr.collapsible:hover { background: var(--hover); color: var(--fg); }
+  .group-hdr-label { display: flex; align-items: center; gap: 4px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .group-actions { display: flex; gap: 2px; flex-shrink: 0; opacity: 0.7; }
+  .group-hdr:hover .group-actions { opacity: 1; }
+  .group-actions button { padding: 0 4px; font-size: 10px; line-height: 1.3; }
+  td.cell-empty { color: var(--muted); font-style: italic; }
   .tabs { display: flex; gap: 2px; padding: 0 8px; background: var(--side); border-bottom: 1px solid var(--border); }
   .tab { padding: 7px 12px; cursor: pointer; font-size: 12px; border: none; background: transparent; color: var(--fg); border-bottom: 2px solid transparent; border-radius: 0; opacity: 0.8; }
   .tab.active { border-bottom-color: var(--accent); opacity: 1; font-weight: 600; }
@@ -1353,7 +1469,8 @@ class PowerQueryEditorPanel implements vscode.Disposable {
   <div class="formula-bar">
     <span class="fx-badge" aria-hidden="true">fx</span>
     <span id="fxStepLabel" class="q-meta"></span>
-    <input id="fxInput" class="formula-input" aria-label="Step M expression" placeholder="Select an Applied Step to edit its M expression (Enter to apply, Esc to revert)..." />
+    <textarea id="fxInput" rows="1" class="formula-input" aria-label="Step M expression" spellcheck="false" placeholder="Select an Applied Step to edit its M expression (Enter to apply, Shift+Enter for newline, Esc to revert)..."></textarea>
+    <button id="btnExpandFx" title="Expand or collapse multi-line formula bar" aria-label="Toggle multi-line formula bar">▾</button>
     <button id="btnApplyFx">Apply Step</button>
   </div>
 
@@ -1406,6 +1523,8 @@ class PowerQueryEditorPanel implements vscode.Disposable {
   let autoRefreshPreview = true;
   let sortColIdx = -1;
   let sortDir = 1;
+  let fxExpanded = false;
+  const collapsedGroups = new Set();
   let lastDiagnostics = [];
   let diagTimer = null;
   let nextConfirmId = 1;
@@ -1508,8 +1627,17 @@ class PowerQueryEditorPanel implements vscode.Disposable {
     for (const g of groups) {
       const members = filtered.filter(q => q.groupId === g.id);
       if (members.length === 0 && term) continue;
-      html += '<div class="group-hdr">' + esc(g.name) + ' (' + members.length + ')</div>';
-      html += members.map(renderRow).join('');
+      const isCollapsed = !term && collapsedGroups.has(g.id);
+      const chevron = isCollapsed ? '▸' : '▾';
+      html += '<div class="group-hdr collapsible" data-gid="' + esc(g.id) + '" data-gname="' + esc(g.name) + '" role="button" tabindex="0" aria-expanded="' + (isCollapsed ? 'false' : 'true') + '">'
+        + '<span class="group-hdr-label"><span>' + chevron + '</span><span>' + esc(g.name) + ' (' + members.length + ')</span></span>'
+        + '<span class="group-actions">'
+        + '<button data-gop="rename" data-gid="' + esc(g.id) + '" data-gname="' + esc(g.name) + '" title="Rename group" aria-label="Rename group">✎</button>'
+        + '<button data-gop="delete" data-gid="' + esc(g.id) + '" data-gname="' + esc(g.name) + '" title="Delete group" aria-label="Delete group">×</button>'
+        + '</span></div>';
+      if (!isCollapsed) {
+        html += members.map(renderRow).join('');
+      }
     }
     const ungrouped = filtered.filter(q => !q.groupId || !groupIds.has(q.groupId));
     if (groups.length > 0 && ungrouped.length > 0) {
@@ -1517,6 +1645,42 @@ class PowerQueryEditorPanel implements vscode.Disposable {
     }
     html += ungrouped.map(renderRow).join('');
     container.innerHTML = html;
+
+    container.querySelectorAll('.group-hdr.collapsible').forEach(hdr => {
+      const gid = hdr.getAttribute('data-gid');
+      const gname = hdr.getAttribute('data-gname') || '';
+      const toggle = () => {
+        if (!gid) return;
+        if (collapsedGroups.has(gid)) collapsedGroups.delete(gid);
+        else collapsedGroups.add(gid);
+        renderQueries();
+      };
+      hdr.addEventListener('click', (ev) => {
+        if (ev.target.tagName === 'BUTTON') return;
+        toggle();
+      });
+      hdr.addEventListener('keydown', (ev) => {
+        if (ev.target !== hdr) return;
+        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); toggle(); }
+      });
+      hdr.addEventListener('contextmenu', (ev) => {
+        ev.preventDefault();
+        showContextMenu(ev.clientX, ev.clientY, 'Group: ' + gname, [
+          { label: 'Rename Group...', run: () => vscode.postMessage({ type: 'renameGroup', groupId: gid, currentName: gname }) },
+          { label: 'Delete Group', run: () => vscode.postMessage({ type: 'deleteGroup', groupId: gid, groupName: gname }) },
+        ]);
+      });
+    });
+    container.querySelectorAll('.group-actions button').forEach(btn => {
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const op = btn.getAttribute('data-gop');
+        const gid = btn.getAttribute('data-gid');
+        const gname = btn.getAttribute('data-gname') || '';
+        if (op === 'rename') vscode.postMessage({ type: 'renameGroup', groupId: gid, currentName: gname });
+        else if (op === 'delete') vscode.postMessage({ type: 'deleteGroup', groupId: gid, groupName: gname });
+      });
+    });
 
     const rows = Array.from(container.querySelectorAll('.q-item'));
     rows.forEach((el, i) => {
@@ -1633,9 +1797,14 @@ class PowerQueryEditorPanel implements vscode.Disposable {
           rows = [...rows].sort((a, b) => {
             const av = String(a.row[sortColIdx] ?? '');
             const bv = String(b.row[sortColIdx] ?? '');
+            const aEmpty = av.trim() === '';
+            const bEmpty = bv.trim() === '';
+            if (aEmpty && bEmpty) return 0;
+            if (aEmpty) return 1;
+            if (bEmpty) return -1;
             const an = Number(av.replace(/[$,%\s,]/g, ''));
             const bn = Number(bv.replace(/[$,%\s,]/g, ''));
-            if (av.trim() !== '' && bv.trim() !== '' && !Number.isNaN(an) && !Number.isNaN(bn)) {
+            if (!Number.isNaN(an) && !Number.isNaN(bn)) {
               return (an - bn) * sortDir;
             }
             return av.localeCompare(bv) * sortDir;
@@ -1657,10 +1826,11 @@ class PowerQueryEditorPanel implements vscode.Disposable {
           })()
         : '';
 
-      const renderTbodyHtml = (rowsList) => rowsList.map(({ row, origIdx }) =>
-        '<tr><td class="rn">' + (origIdx + 1) + '</td>' + p.columns.map((_, ci) => {
+      const renderTbodyHtml = (rowsList) => rowsList.map(({ row, origIdx }, dispIdx) =>
+        '<tr data-di="' + dispIdx + '"><td class="rn">' + (origIdx + 1) + '</td>' + p.columns.map((_, ci) => {
           const val = row[ci] ?? '';
-          return '<td data-ci="' + ci + '" data-val="' + esc(val) + '" title="' + esc(val) + ' (right-click for actions)">' + esc(val) + '</td>';
+          const isEmpty = String(val) === '';
+          return '<td data-ci="' + ci + '"' + (isEmpty ? ' class="cell-empty"' : '') + ' title="' + esc(val) + ' (right-click for actions)">' + (isEmpty ? '(empty)' : esc(val)) + '</td>';
         }).join('') + '</tr>'
       ).join('');
 
@@ -1717,25 +1887,28 @@ class PowerQueryEditorPanel implements vscode.Disposable {
       el.scrollTop = prevScrollTop;
       el.scrollLeft = prevScrollLeft;
 
-      const bindCellContextMenus = () => {
-        el.querySelectorAll('#previewTbody td[data-ci]').forEach(td => {
-          td.addEventListener('contextmenu', (ev) => {
-            ev.preventDefault();
-            const ci = Number(td.getAttribute('data-ci'));
-            const colName = p.columns[ci];
-            const inferredType = profiles[ci]?.inferredType;
-            const val = td.getAttribute('data-val') ?? '';
-            const shortVal = val.length > 24 ? (val.slice(0, 23) + '…') : val;
-            showContextMenu(ev.clientX, ev.clientY, colName, [
-              { label: 'Copy Value', run: () => vscode.postMessage({ type: 'copyPreviewText', label: 'cell value', text: val }) },
-              { sep: true },
-              { label: 'Filter Equals "' + shortVal + '"', run: () => runGridAction('filterEquals', colName, { value: val, inferredType }) },
-              { label: 'Filter Does Not Equal "' + shortVal + '"', run: () => runGridAction('filterNotEquals', colName, { value: val, inferredType }) },
-            ]);
-          });
+      const previewTbody = $('previewTbody');
+      if (previewTbody) {
+        previewTbody.addEventListener('contextmenu', (ev) => {
+          const td = ev.target && ev.target.closest ? ev.target.closest('td[data-ci]') : null;
+          if (!td) return;
+          const tr = td.parentElement;
+          const dispIdx = tr ? Number(tr.getAttribute('data-di')) : -1;
+          const ci = Number(td.getAttribute('data-ci'));
+          if (dispIdx < 0 || dispIdx >= displayRows.length || Number.isNaN(ci)) return;
+          ev.preventDefault();
+          const colName = p.columns[ci];
+          const inferredType = profiles[ci]?.inferredType;
+          const val = String(displayRows[dispIdx].row[ci] ?? '');
+          const shortVal = val.length > 24 ? (val.slice(0, 23) + '…') : val;
+          showContextMenu(ev.clientX, ev.clientY, colName, [
+            { label: 'Copy Value', run: () => vscode.postMessage({ type: 'copyPreviewText', label: 'cell value', text: val }) },
+            { sep: true },
+            { label: 'Filter Equals "' + shortVal + '"', run: () => runGridAction('filterEquals', colName, { value: val, inferredType }) },
+            { label: 'Filter Does Not Equal "' + shortVal + '"', run: () => runGridAction('filterNotEquals', colName, { value: val, inferredType }) },
+          ]);
         });
-      };
-      bindCellContextMenus();
+      }
 
       const btnFinal = $('btnPreviewFinal');
       if (btnFinal) {
@@ -1752,7 +1925,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
           displayRows = computeDisplayRows();
           const tb = $('previewTbody');
           const ct = $('previewCountText');
-          if (tb) { tb.innerHTML = renderTbodyHtml(displayRows); bindCellContextMenus(); }
+          if (tb) { tb.innerHTML = renderTbodyHtml(displayRows); }
           if (ct) { ct.textContent = countSummary(displayRows); }
         });
       }
@@ -1791,7 +1964,13 @@ class PowerQueryEditorPanel implements vscode.Disposable {
         const ci = Number(th.getAttribute('data-ci'));
         const colName = p.columns[ci];
         th.addEventListener('click', () => {
-          if (sortColIdx === ci) { sortDir = -sortDir; } else { sortColIdx = ci; sortDir = 1; }
+          if (sortColIdx === ci) {
+            if (sortDir === 1) { sortDir = -1; }
+            else { sortColIdx = -1; sortDir = 1; }
+          } else {
+            sortColIdx = ci;
+            sortDir = 1;
+          }
           renderCenter();
         });
         th.addEventListener('contextmenu', (ev) => {
@@ -2176,12 +2355,25 @@ class PowerQueryEditorPanel implements vscode.Disposable {
   $('btnSave').addEventListener('click', () => saveCurrent());
   $('btnRefresh').addEventListener('click', () => confirmDiscardIfDirty(() => vscode.postMessage({ type: 'refresh' })));
   $('querySearch').addEventListener('input', (e) => { searchFilter = e.target.value; renderQueries(); });
+  function setFxExpanded(expanded) {
+    fxExpanded = expanded;
+    const fx = $('fxInput');
+    const btn = $('btnExpandFx');
+    if (fx) {
+      fx.classList.toggle('expanded', fxExpanded);
+      fx.rows = fxExpanded ? 4 : 1;
+    }
+    if (btn) btn.textContent = fxExpanded ? '▴' : '▾';
+  }
+  $('btnExpandFx').addEventListener('click', () => setFxExpanded(!fxExpanded));
   $('btnApplyFx').addEventListener('click', () => applyFormulaBar());
   $('fxInput').addEventListener('input', () => setDirty(true));
   $('fxInput').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey || (!fxExpanded && !e.shiftKey))) {
       e.preventDefault();
       applyFormulaBar();
+    } else if (e.key === 'Enter' && !fxExpanded && e.shiftKey) {
+      setFxExpanded(true);
     } else if (e.key === 'Escape') {
       e.preventDefault();
       syncFormulaBar();

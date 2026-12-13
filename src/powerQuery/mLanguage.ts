@@ -1304,3 +1304,72 @@ export function formatMFormula(source: string): string {
 	lines.push(`    ${resultExpr}`);
 	return lines.join('\r\n') + '\r\n';
 }
+
+export interface MFoldingRangeSpec {
+	startLine: number;
+	endLine: number;
+	kind?: 'comment';
+}
+
+export function computeMFoldingRanges(source: string, precomputedTokens?: MToken[]): MFoldingRangeSpec[] {
+	const tokens = precomputedTokens ?? tokenizeM(source);
+	const lineStarts: number[] = [0];
+	for (let i = 0; i < source.length; i++) {
+		if (source.charCodeAt(i) === 10) {
+			lineStarts.push(i + 1);
+		}
+	}
+	const lineOf = (offset: number): number => {
+		let lo = 0;
+		let hi = lineStarts.length - 1;
+		while (lo <= hi) {
+			const mid = (lo + hi) >> 1;
+			if (lineStarts[mid] <= offset) { lo = mid + 1; } else { hi = mid - 1; }
+		}
+		return Math.max(0, hi);
+	};
+
+	const ranges: MFoldingRangeSpec[] = [];
+	const letStack: number[] = [];
+	const openStack: Array<{ close: string; line: number }> = [];
+	const closeMap: Record<string, string> = { '(': ')', '[': ']', '{': '}' };
+
+	for (const tok of tokens) {
+		if (tok.kind === 'comment') {
+			if (tok.text.startsWith('/*')) {
+				const sLine = lineOf(tok.start);
+				const eLine = lineOf(Math.max(tok.start, tok.end - 1));
+				if (eLine > sLine) {
+					ranges.push({ startLine: sLine, endLine: eLine, kind: 'comment' });
+				}
+			}
+			continue;
+		}
+		if (tok.kind === 'keyword' && tok.text === 'let') {
+			letStack.push(lineOf(tok.start));
+		} else if (tok.kind === 'keyword' && tok.text === 'in') {
+			const startLine = letStack.pop();
+			if (startLine !== undefined) {
+				const endLine = lineOf(tok.start) - 1;
+				if (endLine > startLine) {
+					ranges.push({ startLine, endLine });
+				}
+			}
+		} else if (tok.kind === 'punct' && closeMap[tok.text]) {
+			openStack.push({ close: closeMap[tok.text], line: lineOf(tok.start) });
+		} else if (tok.kind === 'punct' && (tok.text === ')' || tok.text === ']' || tok.text === '}')) {
+			for (let i = openStack.length - 1; i >= 0; i--) {
+				if (openStack[i].close === tok.text) {
+					const startLine = openStack[i].line;
+					openStack.splice(i);
+					const endLine = lineOf(tok.start) - 1;
+					if (endLine > startLine) {
+						ranges.push({ startLine, endLine });
+					}
+					break;
+				}
+			}
+		}
+	}
+	return ranges;
+}
