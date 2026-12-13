@@ -37,8 +37,10 @@ let lastRename: RenameSnapshot | undefined;
  */
 let expectedWrites = new Set<string>();
 
+import { projectIdentityKey } from './projectIdentity';
+
 function writeKey(projectPath: string, moduleName: string): string {
-    return `${projectPath.toLowerCase()}::${moduleName.toLowerCase()}`;
+    return `${projectIdentityKey(projectPath)}::${moduleName.toLowerCase()}`;
 }
 
 /** Records the before-images of a rename that is about to be written. */
@@ -93,7 +95,7 @@ export function invalidateRenameHistory(projectPath?: string): void {
         expectedWrites = new Set();
         return;
     }
-    if (lastRename.projectPath.toLowerCase() === projectPath.toLowerCase()) {
+    if (projectIdentityKey(lastRename.projectPath) === projectIdentityKey(projectPath)) {
         lastRename = undefined;
         expectedWrites = new Set();
     }

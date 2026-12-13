@@ -17,7 +17,11 @@ export async function ensureProjectPassword(filePath: string, allowMissing = fal
     if (!isProjectAccessLocked(filePath)) { return; }
     const key = projectIdentityKey(filePath);
     const existing = pending.get(key);
-    if (existing) { return existing; }
+    if (existing) {
+        await existing;
+        assertProjectAccess(filePath);
+        return;
+    }
     const request = promptForPassword(filePath);
     pending.set(key, request);
     try { await request; }

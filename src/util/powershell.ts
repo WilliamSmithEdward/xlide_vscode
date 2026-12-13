@@ -6,7 +6,9 @@
 
 /** Quotes a value for safe interpolation into a single-quoted PowerShell string. */
 export function psSingleQuoted(value: string): string {
-    return `'${value.replace(/'/g, "''")}'`;
+    // Windows PowerShell treats ASCII ' and Unicode curly single quotes
+    // (U+2018..U+201B) alike as single-quoted string delimiters.
+    return `'${value.replace(/['\u2018\u2019\u201a\u201b]/g, '$&$&')}'`;
 }
 
 export interface RunPowerShellOptions {

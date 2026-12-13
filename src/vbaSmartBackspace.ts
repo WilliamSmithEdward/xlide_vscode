@@ -39,7 +39,7 @@ export function emptyContinuedCommentMarkerStart(
     lineText: string, character: number, previousLine: string | undefined,
 ): number | undefined {
     if (previousLine === undefined || lineText.slice(character).trim().length > 0) { return undefined; }
-    const match = /^(\s*)('+) ?$/.exec(lineText.slice(0, character));
+    const match = /^(\s*)('+)[ \t]*$/.exec(lineText.slice(0, character));
     return match && previousLine.trimStart().startsWith(match[2]) ? match[1].length : undefined;
 }
 

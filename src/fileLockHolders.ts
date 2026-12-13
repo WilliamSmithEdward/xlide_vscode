@@ -215,14 +215,17 @@ const holdersByError = new WeakMap<Error, FileLockHolder[]>();
  * as it is, so the name reaches the agent too. Anything that is not a lock
  * error, or a lock nothing is found holding any more, comes back unchanged.
  */
+const checkedLockErrors = new WeakSet<Error>();
+
 export async function annotateLockError(
     err: unknown,
     filePath: string,
     log?: (message: string) => void,
 ): Promise<unknown> {
-    if (!(err instanceof Error) || !PROJECT_LOCKED_ERROR_RE.test(err.message) || holdersByError.has(err)) {
+    if (!(err instanceof Error) || !PROJECT_LOCKED_ERROR_RE.test(err.message) || checkedLockErrors.has(err)) {
         return err;
     }
+    checkedLockErrors.add(err);
     const holders = await findFileLockHolders(filePath, log);
     if (holders && holders.length > 0) {
         holdersByError.set(err, holders);
@@ -247,7 +250,10 @@ export async function lockedFileHolderText(
     filePath: string,
     err?: unknown,
 ): Promise<{ text: string; known: boolean }> {
-    const holders = lockHoldersOf(err) ?? await findFileLockHolders(filePath);
+    const alreadyChecked = err instanceof Error && checkedLockErrors.has(err);
+    const holders = alreadyChecked
+        ? lockHoldersOf(err)
+        : (lockHoldersOf(err) ?? await findFileLockHolders(filePath));
     return holders && holders.length > 0
         ? { text: describeLockHolders(holders), known: true }
         : { text: containerAppNameForPath(filePath), known: false };

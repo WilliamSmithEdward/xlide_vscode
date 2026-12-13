@@ -134,7 +134,7 @@ export function registerVbaEditorCommands(context: vscode.ExtensionContext): voi
 				await vscode.commands.executeCommand('deleteLeft');
 				return;
 			}
-			const clearing = clearEmptyContinuedComment(editor);
+			const clearing = clearEmptyContinuedComment(editor, false);
 			const handled = typeof clearing === 'boolean' || clearing === undefined ? clearing : await clearing;
 			if (handled === undefined || handled) {
 				return;
@@ -162,7 +162,7 @@ export function registerVbaEditorCommands(context: vscode.ExtensionContext): voi
 				await vscode.commands.executeCommand('tab');
 				return;
 			}
-			const clearing = clearEmptyContinuedComment(editor);
+			const clearing = clearEmptyContinuedComment(editor, false);
 			const cleared = typeof clearing === 'boolean' || clearing === undefined ? clearing : await clearing;
 			if (cleared === undefined) { return; }
 			const selection = editor.selection;
@@ -225,7 +225,7 @@ function emptyContinuedCommentStart(editor: vscode.TextEditor): number | undefin
         editor.document.lineAt(line - 1).text);
 }
 
-function clearEmptyContinuedComment(editor: vscode.TextEditor): boolean | undefined | Thenable<boolean | undefined> {
+function clearEmptyContinuedComment(editor: vscode.TextEditor, undoStopAfter = true): boolean | undefined | Thenable<boolean | undefined> {
 	if (editor.document.isClosed) { return undefined; }
 	const markerStart = emptyContinuedCommentStart(editor);
 	if (markerStart === undefined) { return false; }
@@ -238,7 +238,7 @@ function clearEmptyContinuedComment(editor: vscode.TextEditor): boolean | undefi
 			new vscode.Position(position.line, markerStart),
 			position,
 		));
-	}).then(applied => {
+	}, { undoStopBefore: true, undoStopAfter }).then(applied => {
 		// A rejected edit must not turn into a deletion/tab at a newer caret
 		// or in an editor selected while the original edit was pending.
 		if (vscode.window.activeTextEditor !== editor || editor.document !== document || document.isClosed ||
@@ -249,5 +249,5 @@ function clearEmptyContinuedComment(editor: vscode.TextEditor): boolean | undefi
 			return undefined;
 		}
 		return applied;
-	});
+	}, () => undefined);
 }

@@ -16,6 +16,7 @@ import {
     lineStartAt,
     lineStartOffsets,
     logicalLinesFromStripped,
+    splitColonStatements,
     VBA_IDENTIFIER_PATTERN,
 } from './vbaSourceScan';
 import { CLOSE_PHRASE, matchCloser, matchOpener, type BlockKind } from './vbaStructuralDiagnostics';
@@ -160,7 +161,7 @@ export function procedureHeaderParensEdit(line: string): VbaProcedureHeaderParen
  */
 export function detectSmartBlockOpener(strippedLine: string): VbaSmartBlockOpener | undefined {
     const t = strippedLine.trim();
-    if (!t || t.includes(':')) {
+    if (!t || /\s_$/.test(t) || splitColonStatements(t).length > 1 || /(?<!:):$/.test(t)) {
         return undefined;
     }
     // A Type field named like a block word, `Sub As Long` or `Next(1 To 2) As Long`
@@ -372,7 +373,8 @@ export function withMemberContinuationText(
     if (previousLine === undefined) {
         return undefined;
     }
-    if (!WITH_MEMBER_LINE_RE.test(lexerStrippedLine(previousLine))) {
+    const strippedPrev = lexerStrippedLine(previousLine);
+    if (!WITH_MEMBER_LINE_RE.test(strippedPrev) || /\s_[ \t]*$/.test(strippedPrev)) {
         return undefined;
     }
 
@@ -476,17 +478,22 @@ function physicalLineAt(source: string, offset: number): PhysicalLine {
     return { text: source.slice(lastStart), start: lastStart, end: source.length };
 }
 
+const LOOP_PROC_BOUNDARY_RE = /^\s*(?:(?:(?:Public|Private|Friend)\s+)?(?:Static\s+)?(?:Sub|Function|Property\s+(?:Get|Let|Set))\b|End\s+(?:Sub|Function|Property)\b)/i;
+
 function parseLoopLine(line: PhysicalLine): LoopLineInfo | undefined {
+    if (!/^\s*(?:For|Next)\b/i.test(line.text)) {
+        return undefined;
+    }
     const stripped = lexerStrippedLine(line.text);
 
-    let m = /^(\s*)For\s+Each\s+([\p{L}_][\p{L}\p{M}\p{N}_]*)\s+In\b/iu.exec(stripped);
+    let m = /^(\s*For\s+Each\s+)([\p{L}_][\p{L}\p{M}\p{N}_]*)\s+In\b/iu.exec(stripped);
     if (m) {
-        return { kind: 'opener', iterator: tokenFromMatch(line.start, m, 2) };
+        return { kind: 'opener', iterator: tokenFromMatch(line.start, m) };
     }
 
-    m = /^(\s*)For\s+([\p{L}_][\p{L}\p{M}\p{N}_]*)\s*=/iu.exec(stripped);
+    m = /^(\s*For\s+)([\p{L}_][\p{L}\p{M}\p{N}_]*)\s*=/iu.exec(stripped);
     if (m) {
-        return { kind: 'opener', iterator: tokenFromMatch(line.start, m, 2) };
+        return { kind: 'opener', iterator: tokenFromMatch(line.start, m) };
     }
 
     const next = /^(\s*)Next\b(.*)$/i.exec(stripped);
@@ -495,17 +502,17 @@ function parseLoopLine(line: PhysicalLine): LoopLineInfo | undefined {
     }
 
     const closeCount = nextCloseCount(next[2].trim());
-    m = /^(\s*)Next\s+([\p{L}_][\p{L}\p{M}\p{N}_]*)\s*$/iu.exec(stripped);
+    m = /^(\s*Next\s+)([\p{L}_][\p{L}\p{M}\p{N}_]*)\s*$/iu.exec(stripped);
     return {
         kind: 'next',
         closeCount,
-        iterator: m ? tokenFromMatch(line.start, m, 2) : undefined,
+        iterator: m ? tokenFromMatch(line.start, m) : undefined,
     };
 }
 
-function tokenFromMatch(lineStart: number, match: RegExpExecArray, groupIndex: number): LoopIteratorToken {
-    const name = match[groupIndex];
-    const col = match[0].indexOf(name);
+function tokenFromMatch(lineStart: number, match: RegExpExecArray): LoopIteratorToken {
+    const name = match[2];
+    const col = match[1].length;
     return {
         name,
         span: { start: lineStart + col, end: lineStart + col + name.length },
@@ -520,6 +527,9 @@ function nextCloseCount(rest: string): number {
 function findMatchingNextLine(lines: PhysicalLine[], openerIndex: number): LoopNextLine | undefined {
     let depth = 0;
     for (let i = openerIndex + 1; i < lines.length; i++) {
+        if (LOOP_PROC_BOUNDARY_RE.test(lines[i].text)) {
+            return undefined;
+        }
         const info = parseLoopLine(lines[i]);
         if (!info) { continue; }
         if (info.kind === 'opener') {
@@ -542,6 +552,9 @@ function findMatchingNextLine(lines: PhysicalLine[], openerIndex: number): LoopN
 function findMatchingOpenerLine(lines: PhysicalLine[], nextIndex: number): LoopOpenerLine | undefined {
     let depth = 0;
     for (let i = nextIndex - 1; i >= 0; i--) {
+        if (LOOP_PROC_BOUNDARY_RE.test(lines[i].text)) {
+            return undefined;
+        }
         const info = parseLoopLine(lines[i]);
         if (!info) { continue; }
         if (info.kind === 'next') {

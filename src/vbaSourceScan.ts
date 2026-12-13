@@ -492,7 +492,7 @@ function dateLiteralOffsets(text: string): ReadonlySet<number> {
     return inside;
 }
 
-function splitColonStatements(text: string): string[] {
+export function splitColonStatements(text: string): string[] {
     const out: string[] = [];
     const inDateLiteral = dateLiteralOffsets(text);
     let start = 0;
