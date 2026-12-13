@@ -589,4 +589,45 @@ describe('hover - host labels follow the module host (issue #28)', () => {
 		expect(info?.signature).toContain('Union');
 		expect(info?.details).toContain('Excel host method');
 	});
+
+	it('indicates array bounds and () on array variables, parameters, UDT fields, and ReDim arrays (issue #1829)', () => {
+		const src = [
+			'Private gBuf(1 To 4) As Byte',
+			'Private Type Packet',
+			'    Values(1 To 5) As Long',
+			'    Items() As String',
+			'End Type',
+			'Sub Demo(ByRef arr() As Long, ParamArray args() As Variant)',
+			'    Dim nums(1 To 10) As Long',
+			'    Dim items() As Variant',
+			'    Dim grid(0 To 3, 1 To 5) As Double',
+			'    Dim raw()',
+			'    ReDim scratch(1 To 5) As String',
+			'    nums(1) = 42',
+			'    items = Array(1, 2, 3)',
+			'    grid(0, 1) = 1.5',
+			'    raw(0) = 1',
+			'    gBuf(1) = 255',
+			'    arr(0) = 1',
+			'    args(0) = 1',
+			'    scratch(1) = "ok"',
+			'End Sub',
+		].join('\n');
+
+		const atLast = (needle: string) => src.lastIndexOf(needle) + 1;
+		expect(resolveHover(src, atLast('nums(1)'), { moduleName: 'Mod1' })?.signature).toBe('nums(1 To 10) As Long');
+		expect(resolveHover(src, atLast('items ='), { moduleName: 'Mod1' })?.signature).toBe('items() As Variant');
+		expect(resolveHover(src, atLast('grid(0'), { moduleName: 'Mod1' })?.signature).toBe('grid(0 To 3, 1 To 5) As Double');
+		expect(resolveHover(src, atLast('raw(0)'), { moduleName: 'Mod1' })?.signature).toBe('raw()');
+		expect(resolveHover(src, atLast('gBuf(1)'), { moduleName: 'Mod1' })?.signature).toBe('gBuf(1 To 4) As Byte');
+		expect(resolveHover(src, atLast('arr(0)'), { moduleName: 'Mod1' })?.signature).toBe('arr() As Long');
+		expect(resolveHover(src, atLast('args(0)'), { moduleName: 'Mod1' })?.signature).toBe('args() As Variant');
+		expect(resolveHover(src, atLast('scratch(1)'), { moduleName: 'Mod1' })?.signature).toBe('scratch(1 To 5) As String');
+
+		// UDT array fields on declaration
+		const udtValues = resolveHover(src, src.indexOf('Values(1 To 5)') + 2, { moduleName: 'Mod1' });
+		expect(udtValues?.signature).toBe('Values(1 To 5) As Long');
+		const udtItems = resolveHover(src, src.indexOf('Items() As String') + 2, { moduleName: 'Mod1' });
+		expect(udtItems?.signature).toBe('Items() As String');
+	});
 });

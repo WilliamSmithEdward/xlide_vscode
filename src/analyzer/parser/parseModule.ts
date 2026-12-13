@@ -812,9 +812,15 @@ class Parser {
 		const name = declaredName.name;
 		let i = declaredName.nextIndex;
 		let isArray = false;
+		let arrayBounds: string | undefined;
 		if (tokens[i] && tokens[i].rawText === '(') {
 			isArray = true;
-			i = this.skipParens(tokens, i);
+			const close = this.matchParen(tokens, i);
+			if (tokens[close]?.rawText === ')') {
+				const bounds = this.source.slice(tokens[i].end, tokens[close].start).trim();
+				arrayBounds = bounds || undefined;
+			}
+			i = close + 1;
 		}
 		let asType: string | undefined;
 		let fixedLength: string | undefined;
@@ -837,6 +843,7 @@ class Parser {
 			asType,
 			fixedLength,
 			isArray,
+			...(arrayBounds ? { arrayBounds } : {}),
 			span: { start: stmt.start, end: stmt.end },
 		};
 	}
