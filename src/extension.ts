@@ -221,13 +221,15 @@ export function activate(context: vscode.ExtensionContext): void {
     };
     applyOutlineSort();
     const applyOutlineFollowCursor = (): void => {
-        outlineProvider.setFollowCursor(xlideOutlineFollowCursorFromConfig(vscode.workspace.getConfiguration('xlide')).value);
+        const enabled = xlideOutlineFollowCursorFromConfig(vscode.workspace.getConfiguration('xlide')).value;
+        outlineProvider.setFollowCursor(enabled);
+        void vscode.commands.executeCommand('setContext', 'xlide.outlineFollowCursor', enabled);
     };
     applyOutlineFollowCursor();
     const applyOutlineAutoExpandCollapse = (): void => {
-        outlineProvider.setAutoExpandCollapse(
-            xlideOutlineAutoExpandCollapseFromConfig(vscode.workspace.getConfiguration('xlide')).value,
-        );
+        const enabled = xlideOutlineAutoExpandCollapseFromConfig(vscode.workspace.getConfiguration('xlide')).value;
+        outlineProvider.setAutoExpandCollapse(enabled);
+        void vscode.commands.executeCommand('setContext', 'xlide.outlineAutoExpandCollapse', enabled);
     };
     applyOutlineAutoExpandCollapse();
 
@@ -410,6 +412,7 @@ export function activate(context: vscode.ExtensionContext): void {
         registerXlideCommand('xlide.outline.toggleFollowCursor', async () => {
             const next = !outlineProvider.followCursor;
             outlineProvider.setFollowCursor(next);
+            void vscode.commands.executeCommand('setContext', 'xlide.outlineFollowCursor', next);
             try {
                 await setXlideGlobalSettingValue(vscode.workspace.getConfiguration('xlide'), 'outline.followCursor', next);
             } catch (err) {
@@ -419,6 +422,7 @@ export function activate(context: vscode.ExtensionContext): void {
         registerXlideCommand('xlide.outline.toggleAutoExpandCollapse', async () => {
             const next = !outlineProvider.autoExpandCollapse;
             outlineProvider.setAutoExpandCollapse(next);
+            void vscode.commands.executeCommand('setContext', 'xlide.outlineAutoExpandCollapse', next);
             try {
                 await setXlideGlobalSettingValue(
                     vscode.workspace.getConfiguration('xlide'),
@@ -457,8 +461,14 @@ export function activate(context: vscode.ExtensionContext): void {
         (() => {
             const debouncedRefresh = debounce(() => explorer.refresh(), 200);
             const watcher = vscode.workspace.createFileSystemWatcher(MACRO_CONTAINER_GLOB);
+            const xlsxWatcher = vscode.workspace.createFileSystemWatcher('**/*.xlsx');
             const createSubscription = watcher.onDidCreate(debouncedRefresh);
             const deleteSubscription = watcher.onDidDelete(debouncedRefresh);
+            const xlsxCreateSub = xlsxWatcher.onDidCreate(debouncedRefresh);
+            const xlsxDeleteSub = xlsxWatcher.onDidDelete(debouncedRefresh);
+            const xlsxChangeSub = xlsxWatcher.onDidChange((uri) => {
+                explorer.refreshPowerQueries(uri.fsPath);
+            });
             // A save from Excel or another window changes what differs from
             // HEAD, and can move its shapes; the marks and the shape rows
             // follow the file, not only XLIDE's own writes.
@@ -472,6 +482,10 @@ export function activate(context: vscode.ExtensionContext): void {
                 deleteSubscription.dispose();
                 changeSubscription.dispose();
                 watcher.dispose();
+                xlsxCreateSub.dispose();
+                xlsxDeleteSub.dispose();
+                xlsxChangeSub.dispose();
+                xlsxWatcher.dispose();
             });
         })(),
 

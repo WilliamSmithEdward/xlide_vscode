@@ -10,6 +10,7 @@ import {
     decodeModuleUri,
     encodeModuleUri,
 } from '../xlideFileSystem';
+import { XLIDE_PQ_SCHEME, decodePowerQueryUri } from '../powerQuery/pqFileSystem';
 import { XLIDE_VBA_LANGUAGE_ID } from '../languageIds';
 import {
     formatChangeSummaryDetails,
@@ -77,6 +78,8 @@ export function resolveProjectPath(node?: Partial<XlideNode>): string | undefine
         const active = vscode.window.activeTextEditor;
         if (active && active.document.uri.scheme === XLIDE_SCHEME) {
             filePath = decodeModuleUri(active.document.uri).projectPath;
+        } else if (active && active.document.uri.scheme === XLIDE_PQ_SCHEME) {
+            filePath = decodePowerQueryUri(active.document.uri)?.projectPath;
         }
     }
     return filePath;

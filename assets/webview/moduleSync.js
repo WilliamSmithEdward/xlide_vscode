@@ -701,7 +701,11 @@
         });
         el('apply').addEventListener('click', () => {
             if (applied) return;
+            const hadPendingSettings = settingsSaveTimer !== undefined;
             clearSettingsAutosave();
+            if (hadPendingSettings) {
+                vscode.postMessage({ type: 'save-settings', quiet: true, ...currentSettings() });
+            }
             applying = true;
             el('result').textContent = 'Applying...';
             renderCounts();

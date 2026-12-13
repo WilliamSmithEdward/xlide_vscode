@@ -13,7 +13,8 @@ import { ProjectEngine } from './projectEngine';
 import { ProjectExplorer } from './projectExplorer';
 import { XlideFileSystemProvider } from './xlideFileSystem';
 import { VbaSymbolIndex } from './vbaSymbolIndex';
-import { findMacroContainerFiles, isPathXlideIgnored } from './macroContainerDiscovery';
+import { findMacroContainerFiles, findPowerQueryXlsxFiles, isPathXlideIgnored } from './macroContainerDiscovery';
+import { projectIdentityKey } from './projectIdentity';
 import { normalizeIgnorePath } from './xlideIgnore';
 import { canAddVbaProjectTo, containerAppNameForPath } from './macroContainerUi';
 import {
@@ -505,8 +506,19 @@ export function registerAgentTools(
         // ----------------------------------------------------------------
         registerTool<Record<string, never>>('xlide_listProjects', {
             async invoke(_options, _token) {
-                const uris = await findMacroContainerFiles();
-                const files = uris.map((u) => u.fsPath);
+                const [macroUris, pqXlsxUris] = await Promise.all([
+                    findMacroContainerFiles(),
+                    findPowerQueryXlsxFiles(),
+                ]);
+                const seen = new Set<string>();
+                const files: string[] = [];
+                for (const u of [...macroUris, ...pqXlsxUris]) {
+                    const key = projectIdentityKey(u.fsPath);
+                    if (seen.has(key)) { continue; }
+                    seen.add(key);
+                    files.push(u.fsPath);
+                }
+                files.sort((a, b) => a.localeCompare(b));
                 return textResult(JSON.stringify(files, null, 2));
             },
         }),
@@ -1561,6 +1573,9 @@ export function registerAgentTools(
         registerTool<WriteQueryInput>('xlide_writeQuery', {
             async invoke(options, _token) {
                 const { filePath, queryName, formula, description, groupId, isPrivate, expectedContentToken } = options.input;
+                if (typeof formula !== 'string') {
+                    throw new Error('formula must be a string containing Power Query M code.');
+                }
                 let beforeFormula = '';
                 let beforeExisted = false;
                 const wantsReview = options.toolInvocationToken !== undefined && agentWriteDiffsEnabled();
@@ -1604,7 +1619,7 @@ export function registerAgentTools(
                     },
                 );
                 pqFsProvider?.notifyQueryChanged(filePath, queryName);
-                explorer.refresh();
+                explorer.refreshPowerQueries(filePath);
                 const storedFormula = formula.trim();
                 if (wantsReview && beforeFormula !== storedFormula) {
                     try {
@@ -1618,7 +1633,7 @@ export function registerAgentTools(
                             beforeDoc.uri,
                             afterUri,
                             `${queryName}.pq (Agent ${beforeExisted ? 'Edit' : 'Created'})`,
-                            { preview: true },
+                            { preview: true, preserveFocus: true },
                         );
                     } catch {
                         // Best-effort diff review

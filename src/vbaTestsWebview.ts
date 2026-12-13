@@ -415,16 +415,14 @@ export function renderVbaTestsHtml(model: VbaTestsPanelModel): string {
 
 
 function renderVbaTestsLoadingHtml(projectName: string): string {
+    const nonce = randomNonce();
     return /* html */`<!DOCTYPE html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline';">
-<style>
+${webviewHeadHtml(nonce, `XLIDE Tests: ${projectName}`, { allowScripts: false })}
+<style nonce="${nonce}">
 body { font-family: var(--vscode-font-family, sans-serif); color: var(--vscode-foreground); padding: 20px; }
 .loading { color: var(--vscode-descriptionForeground); font-size: 13px; }
 </style>
-</head>
 <body>
 <h2>XLIDE Tests: ${escapeHtml(projectName)}</h2>
 <p class="loading">Discovering VBA tests and checking Office runtime...</p>

@@ -675,12 +675,14 @@
       {
         "command": "xlide.outline.toggleFollowCursor",
         "title": "Toggle Outline Follow Cursor",
-        "category": "XLIDE"
+        "category": "XLIDE",
+        "toggled": "xlide.outlineFollowCursor"
       },
       {
         "command": "xlide.outline.toggleAutoExpandCollapse",
         "title": "Toggle Outline Auto-Expand on Cursor",
-        "category": "XLIDE"
+        "category": "XLIDE",
+        "toggled": "xlide.outlineAutoExpandCollapse"
       },
       {
         "command": "xlide.outline.revealSymbol",

@@ -35,14 +35,14 @@ let watcherCount = 0;
  */
 const ignoreFileCache = new Map<string, Promise<string | null>>();
 
-const WINDOWS_DRIVE_PREFIX = /^[a-zA-Z]:\//;
+const WINDOWS_CASE_INSENSITIVE_PREFIX = /^(?:[a-zA-Z]:\/|\/\/)/;
 
 function dirCacheKey(dir: string): string {
-    return WINDOWS_DRIVE_PREFIX.test(dir) ? dir.toLowerCase() : dir;
+    return WINDOWS_CASE_INSENSITIVE_PREFIX.test(dir) ? dir.toLowerCase() : dir;
 }
 
 function sameDir(left: string, right: string): boolean {
-    if (WINDOWS_DRIVE_PREFIX.test(left) && WINDOWS_DRIVE_PREFIX.test(right)) {
+    if (WINDOWS_CASE_INSENSITIVE_PREFIX.test(left) && WINDOWS_CASE_INSENSITIVE_PREFIX.test(right)) {
         return left.toLowerCase() === right.toLowerCase();
     }
     return left === right;
@@ -331,7 +331,7 @@ async function walkXlsxUris(dirUri: vscode.Uri, out: vscode.Uri[], depth = 0): P
                 }
                 await walkXlsxUris(childDir, out, depth + 1);
             }
-        } else if (type === vscode.FileType.File && /\.xlsx$/i.test(name) && !name.startsWith('~$')) {
+        } else if ((type & vscode.FileType.File) !== 0 && /\.xlsx$/i.test(name) && !name.startsWith('~$')) {
             out.push(vscode.Uri.joinPath(dirUri, name));
         }
     }
@@ -356,11 +356,19 @@ export async function findPowerQueryXlsxFiles(): Promise<vscode.Uri[]> {
     }
     const matcher = await getXlideIgnoreMatcherForPaths(visible.map(uriPathForIgnore));
     const candidates = visible.filter((uri) => !matcher.isIgnored(uriPathForIgnore(uri)));
-    const probed = await Promise.all(
-        candidates.map(async (uri) => ({ uri, hasPq: await probeXlsxHasPowerQuery(uri) })),
+    const PROBE_CONCURRENCY = 6;
+    const matched: vscode.Uri[] = [];
+    let nextIdx = 0;
+    const worker = async (): Promise<void> => {
+        while (nextIdx < candidates.length) {
+            const uri = candidates[nextIdx++];
+            if (await probeXlsxHasPowerQuery(uri)) {
+                matched.push(uri);
+            }
+        }
+    };
+    await Promise.all(
+        Array.from({ length: Math.min(PROBE_CONCURRENCY, candidates.length) }, () => worker()),
     );
-    return probed
-        .filter((entry) => entry.hasPq)
-        .map((entry) => entry.uri)
-        .sort((left, right) => left.fsPath.localeCompare(right.fsPath));
+    return matched.sort((left, right) => left.fsPath.localeCompare(right.fsPath));
 }

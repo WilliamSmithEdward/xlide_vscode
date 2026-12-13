@@ -24,6 +24,7 @@ import {
 import { HostMacroError, runHostMacro, showAccessDesign } from './officeHostLauncher';
 import { officeHostForPath } from './officeHostApps';
 import { containerAppNameForPath } from './macroContainerUi';
+import { renderWebviewErrorPageHtml } from './webview/page';
 import { accessDesignOfModuleName } from './vba/access/accessVbaWriter';
 import {
 	composeLauncherSource,
@@ -231,9 +232,17 @@ export function registerFormPreview(
 				} catch (err) {
 					lastRenderedText = null;
 					if (disposed) { return; }
-					panel.webview.html = `<!DOCTYPE html><html><body style="font-family:sans-serif;padding:16px">`
-						+ `<p>XLIDE could not render this form.</p><pre>${errorMessage(err)
-							.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</pre></body></html>`;
+					if (panel.webview.html) {
+						// Keep the live designer canvas intact and surface the error on the status strip.
+						void panel.webview.postMessage({ type: 'markupError', message: errorMessage(err) });
+						return;
+					}
+					panel.webview.html = renderWebviewErrorPageHtml({
+						title: 'XLIDE Form Designer Error',
+						heading: 'XLIDE Could Not Render This Form',
+						subtitle: moduleName,
+						error: errorMessage(err),
+					});
 				}
 			};
 

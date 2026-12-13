@@ -12,9 +12,11 @@ import {
 } from '../analyzer';
 import { registerXlideCommand } from '../xlideCommandRegistration';
 import { moduleLocationOfDocument } from '../vbaDocumentLocation';
+import { applyOpenDocumentSources } from '../vbaOpenDocuments';
 import { moduleKindFromType } from '../vbaProjectAnalysis';
 import type { ModuleSymbolKind } from '../analyzer/symbols/symbolModel';
 import { isVbaDocument } from '../xlideFileSystem';
+import { moduleIdentityKey, sameProjectPath } from '../projectIdentity';
 import { workspaceEditFor } from '../vbaWorkspaceEdit';
 import { extractVariableTypeContext } from '../vbaRefactorTypeContext';
 import { statusMessage, type CommandDeps } from './shared';
@@ -130,16 +132,32 @@ async function runProjectWide(
     const sources: Record<string, string> = {};
     const moduleKinds: Record<string, ModuleSymbolKind> = {};
     try {
-        const modules = await deps.bridge.call<Array<{ name: string; type?: string }>>(
-            'listModules', { path: location.projectPath },
-        );
-        for (const module of modules) {
-            moduleKinds[module.name] = moduleKindFromType(module.type);
-            if (module.name.toLowerCase() === location.moduleName.toLowerCase()) { continue; }
-            const read = await deps.bridge.call<{ source: string }>(
-                'readModule', { path: location.projectPath, module: module.name },
+        if (typeof deps.vbaIndex?.getAllModules === 'function') {
+            const allModules = applyOpenDocumentSources(
+                await deps.vbaIndex.getAllModules(location.projectPath),
+                location.projectPath,
             );
-            sources[module.name] = read.source;
+            for (const module of allModules) {
+                moduleKinds[module.moduleName] = moduleKindFromType(module.type);
+                if (moduleIdentityKey(module.moduleName) === moduleIdentityKey(location.moduleName)) { continue; }
+                sources[module.moduleName] = module.source;
+            }
+        } else {
+            const modules = await deps.bridge.call<Array<{ name: string; type?: string }>>(
+                'listModules', { path: location.projectPath },
+            );
+            const loaded: Array<{ moduleName: string; source: string; type?: string }> = [];
+            for (const module of modules) {
+                moduleKinds[module.name] = moduleKindFromType(module.type);
+                if (moduleIdentityKey(module.name) === moduleIdentityKey(location.moduleName)) { continue; }
+                const read = await deps.bridge.call<{ source: string }>(
+                    'readModule', { path: location.projectPath, module: module.name },
+                );
+                loaded.push({ moduleName: module.name, source: read.source, type: module.type });
+            }
+            for (const module of applyOpenDocumentSources(loaded, location.projectPath)) {
+                sources[module.moduleName] = module.source;
+            }
         }
     } catch (err) {
         vscode.window.showErrorMessage(
@@ -184,8 +202,23 @@ async function applyResult(
         // reported rather than swallowed. Each write takes the shared path, so
         // Office coordination applies and an open copy of the module reloads.
         try {
+            let wroteDiskModule = false;
             for (const module of result.otherModules) {
                 try {
+                    const openDoc = vscode.workspace.textDocuments.find((doc) => {
+                        if (doc.isClosed) { return false; }
+                        const loc = moduleLocationOfDocument(doc);
+                        return loc !== undefined
+                            && sameProjectPath(loc.projectPath, projectPath)
+                            && moduleIdentityKey(loc.moduleName) === moduleIdentityKey(module.moduleName);
+                    });
+                    if (openDoc?.isDirty) {
+                        const applied = await vscode.workspace.applyEdit(workspaceEditFor(openDoc, module.edits));
+                        if (!applied) {
+                            throw new Error('VS Code declined to apply the workspace edit to the open document.');
+                        }
+                        continue;
+                    }
                     const read = await deps.bridge.call<{ source: string }>(
                         'readModule', { path: projectPath, module: module.moduleName },
                     );
@@ -195,6 +228,7 @@ async function applyResult(
                         { filePath: projectPath, moduleName: module.moduleName, source: updated },
                         { refreshProjectState: false },
                     );
+                    wroteDiskModule = true;
                 } catch (err) {
                     vscode.window.showErrorMessage(
                         `XLIDE: '${module.moduleName}' was not updated: `
@@ -204,7 +238,10 @@ async function applyResult(
                     return;
                 }
             }
-        } finally {
+            if (wroteDiskModule) {
+                refreshProjectState(deps, projectPath);
+            }
+        } catch {
             refreshProjectState(deps, projectPath);
         }
     }
