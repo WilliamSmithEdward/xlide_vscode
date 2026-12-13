@@ -92,9 +92,10 @@ export function isInWorkspaceFolder(filePath: string): boolean {
 }
 
 const WINDOWS_DRIVE = /^[a-zA-Z]:\//;
+const WINDOWS_CASE_INSENSITIVE = /^(?:[a-zA-Z]:\/|\/\/)/;
 
 function containsPath(root: string, target: string): boolean {
-    const fold = WINDOWS_DRIVE.test(root) && WINDOWS_DRIVE.test(target);
+    const fold = WINDOWS_CASE_INSENSITIVE.test(root) && WINDOWS_CASE_INSENSITIVE.test(target);
     const [r, t] = fold ? [root.toLowerCase(), target.toLowerCase()] : [root, target];
     if (t === r) {
         return true;

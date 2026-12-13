@@ -2515,7 +2515,11 @@ ${interactive ? `	<script nonce="${nonce}">
 			}
 			if (key === 's') {
 				e.preventDefault();
-				if (inField && e.target === markupText && markupTimer) { flushMarkup(); }
+				if (inField && e.target === markupText && markupTimer) {
+					flushMarkup();
+				} else if (inField && e.target !== markupText && e.target instanceof HTMLInputElement) {
+					e.target.blur();
+				}
 				post({ type: 'docSave' });
 				return;
 			}

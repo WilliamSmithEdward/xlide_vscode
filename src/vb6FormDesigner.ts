@@ -18,6 +18,7 @@ import type { DesignerMessage, GestureMessage } from './vba/oforms/designerMessa
 import { openOrCreateEventHandler } from './vbaEventHandlerNavigation';
 import { setActiveFormDesigner } from './vbaFormLaunchTarget';
 import { errorMessage } from './util/errors';
+import { renderWebviewErrorPageHtml } from './webview/page';
 
 export const VB6_FORM_DESIGNER_VIEW_TYPE = 'xlideVb6FormDesigner';
 
@@ -171,9 +172,12 @@ export function registerVb6FormDesigner(
 						void panel.webview.postMessage({ type: 'markupError', message: errorMessage(err) });
 						return;
 					}
-					panel.webview.html = `<!DOCTYPE html><html><body style="font-family:sans-serif;padding:16px">`
-						+ `<p>XLIDE could not render this form.</p><pre>${errorMessage(err)
-							.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</pre></body></html>`;
+					panel.webview.html = renderWebviewErrorPageHtml({
+						title: 'XLIDE Form Designer Error',
+						heading: 'XLIDE Could Not Render This Form',
+						subtitle: document.fileName,
+						error: errorMessage(err),
+					});
 				}
 			};
 

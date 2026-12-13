@@ -265,13 +265,34 @@
             visibleCount.textContent = details.length > 0
                 ? `${count} shown, ${details.join(', ')}`
                 : `${count} shown`;
+
+            let filterEmpty = table.querySelector('.filterEmpty');
+            const allFilteredOut = rows.length > 0 && count === 0 && shownHidden === 0;
+            if (allFilteredOut) {
+                if (!filterEmpty) {
+                    filterEmpty = document.createElement('div');
+                    filterEmpty.className = 'empty filterEmpty';
+                    filterEmpty.textContent = 'No findings match the current filters.';
+                    table.appendChild(filterEmpty);
+                }
+                filterEmpty.hidden = false;
+            } else if (filterEmpty) {
+                filterEmpty.hidden = true;
+            }
         }
 
         function sortRows() {
             const direction = sortDirection === 'asc' ? 1 : -1;
             rows.sort((left, right) => direction * compareRows(left, right, sortKey));
+            const frag = document.createDocumentFragment();
             for (const row of rows) {
-                table.appendChild(row);
+                frag.appendChild(row);
+            }
+            const filterEmpty = table.querySelector('.filterEmpty');
+            if (filterEmpty) {
+                table.insertBefore(frag, filterEmpty);
+            } else {
+                table.appendChild(frag);
             }
         }
 
@@ -309,8 +330,9 @@
             return left === right ? 0 : left < right ? -1 : 1;
         }
 
+        const textCollator = new Intl.Collator();
         function compareText(left, right) {
-            return String(left ?? '').localeCompare(String(right ?? ''));
+            return textCollator.compare(String(left ?? ''), String(right ?? ''));
         }
 
         function setActive(buttons, activeButton) {

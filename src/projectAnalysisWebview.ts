@@ -22,7 +22,8 @@ import {
 } from './projectAnalysisSettings';
 import { sanitizeFileName } from './moduleExport';
 import { settingsPathForProject } from './projectSettings';
-import { decodeModuleUri, sameProjectPath, XLIDE_SCHEME } from './xlideFileSystem';
+import { sameProjectPath } from './xlideFileSystem';
+import { moduleLocationOfDocument } from './vbaDocumentLocation';
 import { measurePerformance } from './performanceTrace';
 import { escapeAttr, escapeHtml, randomNonce, scriptJson } from './webview/html';
 import {
@@ -432,14 +433,8 @@ export function openProjectAnalysisResults(
 }
 
 function isProjectDocument(document: vscode.TextDocument, filePath: string): boolean {
-    if (document.uri.scheme !== XLIDE_SCHEME) {
-        return false;
-    }
-    try {
-        return sameProjectPath(decodeModuleUri(document.uri).projectPath, filePath);
-    } catch {
-        return false;
-    }
+    const location = moduleLocationOfDocument(document);
+    return location !== undefined && sameProjectPath(location.projectPath, filePath);
 }
 
 interface ProjectAnalysisClientRow {
