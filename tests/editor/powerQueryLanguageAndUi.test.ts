@@ -42,6 +42,13 @@ import {
 } from '../../src/powerQuery/mLanguage';
 import { decodePowerQueryUri, encodePowerQueryUri, XlidePowerQueryFileSystemProvider } from '../../src/powerQuery/pqFileSystem';
 import {
+	escapeMStringLiteral,
+	formatMFieldRef,
+	formatMFilterValue,
+	insertStepAfter,
+	swapAdjacentSteps,
+} from '../../src/powerQuery/pqEditorWebview';
+import {
 	buildExcelPowerQueryPreviewScript,
 	buildExcelPreviewWorkerScript,
 	computeColumnProfiles,
@@ -312,5 +319,93 @@ describe('Power Query M language intelligence & Excel surface', () => {
 			{ name: 'Raw', dependencies: [] },
 			{ name: 'Clean', dependencies: ['Raw'] },
 		])).toEqual([]);
+	});
+
+	it('avoids analyzer false positives on Table.Group RowCount(_), unrelated Table.Buffer, nested let in records, case-sensitive columns, and record value comparisons', () => {
+		// Table.Group with `each Table.RowCount(_)` and `each List.Count([Items])` are idiomatic, NOT O(N^2)
+		expect(analyzeMFormula('Table.Group(S, {"K"}, {{"N", each Table.RowCount(_), Int64.Type}})').some((d) => d.code === 'pq-count-in-each')).toBe(false);
+		expect(analyzeMFormula('Table.AddColumn(S, "Len", each List.Count([Items]))').some((d) => d.code === 'pq-count-in-each')).toBe(false);
+
+		// Table.Buffer on an unrelated lookup table must NOT warn when filtering a different table
+		const unrelatedBuf = [
+			'let',
+			'    Lookup = Table.Buffer(OtherTable),',
+			'    Facts = Excel.CurrentWorkbook(),',
+			'    Filtered = Table.SelectRows(Facts, each [Name] <> null),',
+			'    Joined = Table.NestedJoin(Filtered, {"K"}, Lookup, {"K"}, "L")',
+			'in',
+			'    Joined',
+		].join('\n');
+		expect(analyzeMFormula(unrelatedBuf).some((d) => d.code === 'pq-table-buffer-early')).toBe(false);
+
+		// Standard deduplication idiom: Table.Buffer(Table.Sort(...)) followed by Table.Distinct
+		const dedupIdiom = [
+			'let',
+			'    Source = Excel.CurrentWorkbook(),',
+			'    Sorted = Table.Buffer(Table.Sort(Source, {{"Name", Order.Ascending}})),',
+			'    Dedup = Table.Distinct(Sorted, {"Name"})',
+			'in',
+			'    Dedup',
+		].join('\n');
+		expect(analyzeMFormula(dedupIdiom).some((d) => d.code === 'pq-table-buffer-early')).toBe(false);
+
+		// Nested `let` inside record literal must NOT trigger pq-duplicate-record-key
+		expect(analyzeMFormula('[A = let X = 1, A = 2 in X + A]').some((d) => d.code === 'pq-duplicate-record-key')).toBe(false);
+
+		// M table columns are case-sensitive (`id` vs `ID` is valid); Table.RenameColumns ignores 1st arg
+		expect(analyzeMFormula('#table({"id", "ID"}, {{1, 2}})').some((d) => d.code === 'pq-duplicate-table-column')).toBe(false);
+		expect(analyzeMFormula('Table.RenameColumns(#table({"A", "B"}, {}), {{"A", "B"}})').some((d) => d.code === 'pq-duplicate-table-column')).toBe(false);
+
+		// Parenthesized dynamic URL in Web.Contents is caught
+		expect(analyzeMFormula('Web.Contents(("https://api.example.com/" & id))').some((d) => d.code === 'pq-web-contents-dynamic-url')).toBe(true);
+
+		// `[Flag = if Source = null then 0 else 1]` keeps `Source` as a real reference (not unused)
+		const recValCmp = 'let\n    Source = 1,\n    Out = [Flag = if Source = null then 0 else 1]\nin\n    Out';
+		expect(analyzeMFormula(recValCmp).some((d) => d.code === 'pq-unused-step')).toBe(false);
+	});
+
+	it('formats M field refs, filter values, string escapes, step swaps, intermediate step inserts, and UNC PQ URIs safely', () => {
+		expect(formatMFieldRef('Amount')).toBe('[Amount]');
+		expect(formatMFieldRef('Price ($)')).toBe('[#"Price ($)"]');
+		expect(formatMFieldRef('Rate [%]')).toBe('[#"Rate [%]"]');
+
+		expect(formatMFilterValue('00123')).toBe('"00123"');
+		expect(formatMFilterValue(' 42 ')).toBe('" 42 "');
+		expect(formatMFilterValue('12.')).toBe('"12."');
+		expect(formatMFilterValue('.5')).toBe('".5"');
+		expect(formatMFilterValue('42', 'text')).toBe('"42"');
+		expect(formatMFilterValue('42', 'number')).toBe('42');
+		expect(formatMFilterValue('true', 'logical')).toBe('true');
+		expect(escapeMStringLiteral('Item #(1)\n"ok"')).toBe('"Item #(#)(1)#(lf)""ok"""');
+
+		// swapAdjacentSteps rewires the pipeline cleanly
+		const steps = [
+			{ name: 'Source', expression: '#table({"A"}, {{1}})' },
+			{ name: 'Filtered', expression: 'Table.SelectRows(Source, each [A] > 0)' },
+			{ name: 'Sorted', expression: 'Table.Sort(Filtered, {{"A", Order.Ascending}})' },
+			{ name: 'Final', expression: 'Table.FirstN(Sorted, 5)' },
+		];
+		swapAdjacentSteps(steps, 1);
+		expect(steps.map((s) => s.name)).toEqual(['Source', 'Sorted', 'Filtered', 'Final']);
+		expect(steps[1].expression).toContain('Table.Sort(Source,');
+		expect(steps[2].expression).toContain('Table.SelectRows(Sorted,');
+		expect(steps[3].expression).toContain('Table.FirstN(Filtered,');
+
+		// insertStepAfter splices at intermediate index and rewires downstream
+		const insertedAt = insertStepAfter(steps, 1, { name: 'Added', expression: 'Table.AddColumn(Sorted, "X", each 1)' });
+		expect(insertedAt).toBe(2);
+		expect(steps.map((s) => s.name)).toEqual(['Source', 'Sorted', 'Added', 'Filtered', 'Final']);
+		expect(steps[3].expression).toContain('Table.SelectRows(Added,');
+
+		// sliceFormulaToStep slices even when last step is not the `in` result
+		const nonResultLast = 'let\r\n    A = 1,\r\n    B = A + 1\r\nin\r\n    A';
+		expect(sliceFormulaToStep(nonResultLast, 'B').trim().endsWith('in\r\n    B')).toBe(true);
+
+		// UNC path round-trip in xlide-pq URI
+		const uncUri = encodePowerQueryUri('\\\\fileserver\\share\\Book.xlsx', 'Sales');
+		expect(decodePowerQueryUri(uncUri)).toEqual({
+			projectPath: '\\\\fileserver\\share\\Book.xlsx',
+			queryName: 'Sales',
+		});
 	});
 });

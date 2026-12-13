@@ -1,7 +1,8 @@
 // Windows Excel COM live preview for Power Query queries (with a warm
 // idle-timeout Excel COM worker, step-by-step & unsaved draft evaluation,
-// non-table scalar/list/record wrapping, column profiling, and cancellation),
-// plus instant offline literal `#table(...)` preview on all platforms.
+// non-table scalar/list/record/function/binary wrapping, single-call bulk
+// range reading, column profiling, and clean cancellation), plus instant
+// offline literal `#table(...)` preview on all platforms.
 
 import { osPlatform } from '../util/osPlatform';
 import { hostPlatform } from '../vba/hostPlatform';
@@ -9,7 +10,6 @@ import { psSingleQuoted, runPowerShell, type PowerShellRun } from '../util/power
 import {
 	buildLetFormula,
 	extractAppliedSteps,
-	formatMIdentifier,
 } from '../vba/powerQuery/sectionParser';
 import { tryExtractLiteralTablePreview } from './mLanguage';
 
@@ -52,6 +52,7 @@ export interface PowerQueryPreviewOptions {
 const WORKER_READY_SENTINEL = 'XLIDE_PQ_WORKER_READY';
 const WORKER_RES_SENTINEL = 'XLIDE_PQ_WORKER_RES|';
 const WORKER_IDLE_TIMEOUT_MS = 90_000;
+const WORKER_GRACEFUL_QUIT_MS = 2_500;
 
 const EXCEL_ERROR_CELLS = new Set([
 	'#VALUE!', '#REF!', '#NAME?', '#N/A', '#DIV/0!', '#NUM!', '#NULL!', '#SPILL!', '#CALC!', 'Error',
@@ -71,20 +72,21 @@ export function sliceFormulaToStep(formula: string, stepName?: string): string {
 		return formula;
 	}
 	const idx = steps.findIndex((s) => s.name.toLowerCase() === stepName.toLowerCase());
-	if (idx < 0 || idx === steps.length - 1) {
+	if (idx < 0 || (idx === steps.length - 1 && steps[idx].isResult)) {
 		return formula;
 	}
 	const sliced = steps.slice(0, idx + 1).map((s) => ({
 		name: s.name,
 		expression: s.expression,
 	}));
-	return buildLetFormula(sliced, formatMIdentifier(steps[idx].name));
+	return buildLetFormula(sliced, steps[idx].name);
 }
 
 /**
  * Wraps an arbitrary M expression so that non-table results (scalars,
- * parameters, lists, records) are safely coerced into a 1- or 2-column table
- * that Excel's `QueryTable` can render without failing.
+ * parameters, lists, records, functions, binaries, types, and 0-column empty
+ * tables) are safely coerced into a table that Excel's `QueryTable` can render
+ * without failing.
  */
 export function wrapFormulaForTablePreview(formula: string): string {
 	const trimmed = formula.trim();
@@ -97,9 +99,13 @@ export function wrapFormulaForTablePreview(formula: string): string {
 		trimmed,
 		'    ),',
 		'    __xlide_tbl =',
-		'        if Value.Is(__xlide_res, type table) then __xlide_res',
+		'        if Value.Is(__xlide_res, type table) then',
+		'            (if Table.ColumnCount(__xlide_res) = 0 then #table({"(Empty Table)"}, {}) else __xlide_res)',
 		'        else if Value.Is(__xlide_res, type list) then Table.FromList(__xlide_res, Splitter.SplitByNothing(), {"Value"})',
 		'        else if Value.Is(__xlide_res, type record) then Record.ToTable(__xlide_res)',
+		'        else if Value.Is(__xlide_res, type function) then #table({"Function"}, {{"<function>"}})',
+		'        else if Value.Is(__xlide_res, type binary) then #table({"Binary", "Bytes"}, {{"<binary>", Binary.Length(__xlide_res)}})',
+		'        else if Value.Is(__xlide_res, type type) then #table({"Type"}, {{"<type>"}})',
 		'        else #table({"Value"}, {{__xlide_res}})',
 		'in',
 		'    __xlide_tbl',
@@ -230,10 +236,45 @@ export function formatExcelComPreviewError(raw: string): string {
 }
 
 /**
+ * Shared PowerShell snippet that reads the preview slice from `$ws.UsedRange`
+ * in a SINGLE COM call via `.Resize($limit, $colCount).Value()` (avoiding
+ * O(rows * cols) COM round-trips and narrow-column `"###"` truncation).
+ */
+const PS_READ_USED_RANGE_BULK = [
+	'  $used = $ws.UsedRange',
+	'  $rowCount = [int]$used.Rows.Count',
+	'  $colCount = [int]$used.Columns.Count',
+	'  $limit = [Math]::Min($rowCount, $maxRows + 1)',
+	'  $cols = New-Object System.Collections.Generic.List[string]',
+	'  $dataRows = New-Object System.Collections.Generic.List[object]',
+	'  if ($colCount -gt 0 -and $limit -gt 0) {',
+	'    $vals = $used.Resize($limit, $colCount).Value()',
+	'    if ($limit -eq 1 -and $colCount -eq 1) {',
+	'      $cols.Add($(if ($null -eq $vals) { "" } else { [string]$vals }))',
+	'    } else {',
+	'      for ($c = 1; $c -le $colCount; $c++) {',
+	'        $hv = $vals[1, $c]',
+	'        $cols.Add($(if ($null -eq $hv) { "" } else { [string]$hv }))',
+	'      }',
+	'      for ($r = 2; $r -le $limit; $r++) {',
+	'        $row = [string[]]::new($colCount)',
+	'        for ($c = 1; $c -le $colCount; $c++) {',
+	'          $cv = $vals[$r, $c]',
+	'          if ($null -eq $cv) { $row[$c - 1] = "" }',
+	'          elseif ($cv -is [DateTime]) { $row[$c - 1] = $cv.ToString("yyyy-MM-dd HH:mm:ss").Replace(" 00:00:00", "") }',
+	'          else { $row[$c - 1] = [string]$cv }',
+	'        }',
+	'        $dataRows.Add($row)',
+	'      }',
+	'    }',
+	'  }',
+];
+
+/**
  * Builds a one-shot PowerShell script that opens a read-only copy of `filePath`
  * in a hidden Excel instance, refreshes a temporary QueryTable bound to
  * `queryName` (optionally overriding its in-memory formula without saving),
- * reads up to `maxRows` rows as JSON, and closes without saving.
+ * reads up to `maxRows` rows in a single bulk COM call, and closes without saving.
  */
 export function buildExcelPowerQueryPreviewScript(
 	filePath: string,
@@ -273,19 +314,8 @@ export function buildExcelPowerQueryPreviewScript(
 		'  $qt.CommandText = @($sql)',
 		'  $qt.BackgroundQuery = $false',
 		'  [void]$qt.Refresh($false)',
-		'  $used = $ws.UsedRange',
-		'  $rowCount = [int]$used.Rows.Count',
-		'  $colCount = [int]$used.Columns.Count',
-		'  $cols = @()',
-		'  for ($c = 1; $c -le $colCount; $c++) { $cols += [string]$used.Cells.Item(1, $c).Text }',
-		'  $dataRows = @()',
-		'  $limit = [Math]::Min($rowCount, $maxRows + 1)',
-		'  for ($r = 2; $r -le $limit; $r++) {',
-		'    $row = @()',
-		'    for ($c = 1; $c -le $colCount; $c++) { $row += [string]$used.Cells.Item($r, $c).Text }',
-		'    $dataRows += ,$row',
-		'  }',
-		'  $payload = @{ columns = $cols; rows = $dataRows; totalRowCount = [Math]::Max(0, $rowCount - 1); truncated = ($rowCount - 1 -gt $maxRows) }',
+		...PS_READ_USED_RANGE_BULK,
+		'  $payload = @{ columns = $cols.ToArray(); rows = $dataRows.ToArray(); totalRowCount = [Math]::Max(0, $rowCount - 1); truncated = ($rowCount - 1 -gt $maxRows) }',
 		'  [Console]::Out.WriteLine("XLIDE_PQ_PREVIEW|" + ($payload | ConvertTo-Json -Depth 6 -Compress))',
 		'} finally {',
 		'  if ($wb) { try { $wb.Close($false) } catch { } }',
@@ -298,21 +328,26 @@ export function buildExcelPowerQueryPreviewScript(
  * Builds the persistent warm Excel COM worker script. It reads single-line
  * JSON requests from stdin and writes `XLIDE_PQ_WORKER_RES|<json>` responses
  * to stdout, reusing the hidden Excel instance and open read-only workbook
- * across step-by-step and draft previews.
+ * across step-by-step and draft previews, cleaning up temporary worksheets and
+ * connections after every refresh, and reporting Excel's PID on READY so hard
+ * cancel/timeout never leaves an orphaned EXCEL.EXE behind.
  */
 export function buildExcelPreviewWorkerScript(): string {
 	return [
 		'[Console]::InputEncoding = [System.Text.Encoding]::UTF8',
 		'$ErrorActionPreference = "Stop"',
+		'Add-Type -TypeDefinition \'using System; using System.Runtime.InteropServices; public static class XlideWin32 { [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId); }\' -ErrorAction SilentlyContinue',
 		'$excel = $null',
 		'$wb = $null',
 		'$wbPath = ""',
-		'$wbMtime = -1',
+		'$wbStamp = ""',
 		'try {',
 		'  $excel = New-Object -ComObject Excel.Application',
 		'  $excel.Visible = $false',
 		'  $excel.DisplayAlerts = $false',
-		`  [Console]::Out.WriteLine("${WORKER_READY_SENTINEL}")`,
+		'  $excelPid = 0',
+		'  try { [uint32]$p = 0; [void][XlideWin32]::GetWindowThreadProcessId([IntPtr]$excel.Hwnd, [ref]$p); $excelPid = [int]$p } catch { }',
+		`  [Console]::Out.WriteLine("${WORKER_READY_SENTINEL}|" + $excelPid)`,
 		'  [Console]::Out.Flush()',
 		'  while ($true) {',
 		'    $line = [Console]::In.ReadLine()',
@@ -324,23 +359,25 @@ export function buildExcelPreviewWorkerScript(): string {
 		'      if ($req.cmd -eq "quit") { break }',
 		'      $id = [string]$req.id',
 		'      $targetPath = [string]$req.filePath',
-		'      $mtime = [double]$req.mtimeMs',
+		'      $stamp = [string]$req.fileStamp',
 		'      $queryName = [string]$req.queryName',
 		'      $maxRows = [Math]::Max(1, [Math]::Min(2000, [int]$req.maxRows))',
 		'      $overrideFormula = $req.overrideFormula',
 		'      $reused = $false',
-		'      if ($wb -and ($wbPath -ieq $targetPath) -and ($wbMtime -eq $mtime)) {',
-		'        $reused = $true',
-		'      } else {',
+		'      if ($wb -and $stamp -ne "" -and ($wbPath -ieq $targetPath) -and ($wbStamp -eq $stamp)) {',
+		'        try { [void]$wb.Name; $reused = $true } catch { $wb = $null; $wbPath = ""; $wbStamp = "" }',
+		'      }',
+		'      if (-not $reused) {',
 		'        if ($wb) { try { $wb.Close($false) } catch { }; $wb = $null }',
 		'        $wb = $excel.Workbooks.Open($targetPath, 0, $true)',
 		'        $wbPath = $targetPath',
-		'        $wbMtime = $mtime',
+		'        $wbStamp = $stamp',
 		'      }',
 		'      $found = $null',
 		'      $createdTemp = $false',
 		'      $origFormula = $null',
 		'      $ws = $null',
+		'      $wbConn = $null',
 		'      try {',
 		'        foreach ($q in $wb.Queries) { if ($q.Name -ieq $queryName) { $found = $q; break } }',
 		'        if (-not $found) {',
@@ -360,35 +397,32 @@ export function buildExcelPreviewWorkerScript(): string {
 		'        $conn = "OLEDB;Provider=Microsoft.Mashup.OleDb.1;Data Source=`$Workbook`$;Location=""" + $oledbLoc + """;Extended Properties="""""',
 		'        $sql = "SELECT * FROM [" + $sqlIdent + "]"',
 		'        $qt = $ws.ListObjects.Add(0, $conn, $null, 1, $ws.Range("A1")).QueryTable',
+		'        try { $wbConn = $qt.WorkbookConnection } catch { }',
 		'        $qt.CommandType = 2',
 		'        $qt.CommandText = @($sql)',
 		'        $qt.BackgroundQuery = $false',
 		'        [void]$qt.Refresh($false)',
-		'        $used = $ws.UsedRange',
-		'        $rowCount = [int]$used.Rows.Count',
-		'        $colCount = [int]$used.Columns.Count',
-		'        $cols = @()',
-		'        for ($c = 1; $c -le $colCount; $c++) { $cols += [string]$used.Cells.Item(1, $c).Text }',
-		'        $dataRows = @()',
-		'        $limit = [Math]::Min($rowCount, $maxRows + 1)',
-		'        for ($r = 2; $r -le $limit; $r++) {',
-		'          $row = @()',
-		'          for ($c = 1; $c -le $colCount; $c++) { $row += [string]$used.Cells.Item($r, $c).Text }',
-		'          $dataRows += ,$row',
-		'        }',
-		'        $resp = @{ id = $id; ok = $true; reused = $reused; columns = $cols; rows = $dataRows; totalRowCount = [Math]::Max(0, $rowCount - 1); truncated = ($rowCount - 1 -gt $maxRows) }',
+		...PS_READ_USED_RANGE_BULK.map((l) => '      ' + l),
+		'        $resp = @{ id = $id; ok = $true; reused = $reused; columns = $cols.ToArray(); rows = $dataRows.ToArray(); totalRowCount = [Math]::Max(0, $rowCount - 1); truncated = ($rowCount - 1 -gt $maxRows) }',
 		`        [Console]::Out.WriteLine("${WORKER_RES_SENTINEL}" + ($resp | ConvertTo-Json -Depth 6 -Compress))`,
 		'        [Console]::Out.Flush()',
 		'      } finally {',
 		'        if ($ws) { try { $ws.Delete() } catch { } }',
+		'        if ($wbConn) { try { $wbConn.Delete() } catch { } }',
 		'        if ($createdTemp -and $found) { try { $found.Delete() } catch { } }',
 		'        elseif ($null -ne $origFormula -and $found) { try { $found.Formula = $origFormula } catch { } }',
 		'      }',
 		'    } catch {',
 		'      $errId = if ($req -and $req.id) { [string]$req.id } else { "" }',
-		'      $errResp = @{ id = $errId; ok = $false; error = $_.Exception.Message }',
+		'      $errMsg = $_.Exception.Message',
+		'      $errResp = @{ id = $errId; ok = $false; error = $errMsg }',
 		`      [Console]::Out.WriteLine("${WORKER_RES_SENTINEL}" + ($errResp | ConvertTo-Json -Depth 4 -Compress))`,
 		'      [Console]::Out.Flush()',
+		'      # Invalidate workbook handle on unexpected COM disconnect so next request reopens cleanly',
+		'      $excelAlive = $false',
+		'      try { [void]$excel.Version; $excelAlive = $true } catch { }',
+		'      if (-not $excelAlive) { $wb = $null; break }',
+		'      try { if ($wb) { [void]$wb.Name } } catch { $wb = $null; $wbPath = ""; $wbStamp = "" }',
 		'    }',
 		'  }',
 		'} finally {',
@@ -411,9 +445,11 @@ interface WorkerResponse {
 
 class WarmExcelPreviewWorker {
 	private _proc: PowerShellRun | undefined;
+	private _excelPid: number | undefined;
 	private _readyPromise: Promise<void> | undefined;
 	private _idleTimer: ReturnType<typeof setTimeout> | undefined;
 	private _nextId = 1;
+	private _activeCount = 0;
 	private _pending: {
 		id: string;
 		resolve: (res: WorkerResponse) => void;
@@ -422,12 +458,20 @@ class WarmExcelPreviewWorker {
 	} | undefined;
 	private _queue: Promise<void> = Promise.resolve();
 
-	private _touchIdle(): void {
+	private _clearIdle(): void {
 		if (this._idleTimer !== undefined) {
 			clearTimeout(this._idleTimer);
+			this._idleTimer = undefined;
+		}
+	}
+
+	private _touchIdle(): void {
+		this._clearIdle();
+		if (this._activeCount > 0 || !this._proc) {
+			return;
 		}
 		this._idleTimer = setTimeout(() => {
-			this.dispose();
+			this.dispose(/* force */ false);
 		}, WORKER_IDLE_TIMEOUT_MS);
 	}
 
@@ -437,18 +481,28 @@ class WarmExcelPreviewWorker {
 		}
 		this._readyPromise = new Promise<void>((resolve, reject) => {
 			let ready = false;
+			let proc: PowerShellRun | undefined;
 			const startTimer = setTimeout(() => {
-				if (!ready) {
-					this.dispose();
+				if (!ready && this._proc === proc) {
+					this.dispose(/* force */ true);
 					reject(new Error('Excel COM preview worker timed out during startup.'));
 				}
 			}, 30_000);
 
-			const proc = runPowerShell({
+			proc = runPowerShell({
 				script: buildExcelPreviewWorkerScript(),
+				retainStdoutLines: false,
 				onStdoutLine: (line) => {
-					if (!ready && line === WORKER_READY_SENTINEL) {
+					if (this._proc !== proc) {
+						return;
+					}
+					if (!ready && (line === WORKER_READY_SENTINEL || line.startsWith(`${WORKER_READY_SENTINEL}|`))) {
 						ready = true;
+						const parts = line.split('|');
+						const parsedPid = parts.length > 1 ? Number(parts[1]) : 0;
+						if (Number.isInteger(parsedPid) && parsedPid > 0) {
+							this._excelPid = parsedPid;
+						}
 						clearTimeout(startTimer);
 						resolve();
 						return;
@@ -469,16 +523,21 @@ class WarmExcelPreviewWorker {
 				},
 			});
 			this._proc = proc;
+			this._excelPid = undefined;
 			void proc.result.then((res) => {
-				if (this._proc === proc) {
-					this._proc = undefined;
-					this._readyPromise = undefined;
-				}
+				const isCurrent = this._proc === proc;
 				clearTimeout(startTimer);
 				const reason = res.stderrLines.join(' ').trim() || res.spawnError?.message || 'Excel COM worker exited unexpectedly.';
 				if (!ready) {
 					reject(new Error(reason));
 				}
+				if (!isCurrent) {
+					return;
+				}
+				this._proc = undefined;
+				this._excelPid = undefined;
+				this._readyPromise = undefined;
+				this._clearIdle();
 				if (this._pending) {
 					const p = this._pending;
 					this._pending = undefined;
@@ -492,13 +551,16 @@ class WarmExcelPreviewWorker {
 
 	request(payload: {
 		filePath: string;
-		mtimeMs: number;
+		fileStamp: string;
 		queryName: string;
 		overrideFormula: string;
 		maxRows: number;
 		timeoutMs: number;
 	}): Promise<WorkerResponse> {
+		this._activeCount++;
+		this._clearIdle();
 		const run = async (): Promise<WorkerResponse> => {
+			this._clearIdle();
 			await this._ensureStarted();
 			const proc = this._proc;
 			if (!proc || !proc.writeLine) {
@@ -510,7 +572,7 @@ class WarmExcelPreviewWorker {
 					if (this._pending?.id === id) {
 						this._pending = undefined;
 					}
-					this.dispose();
+					this.dispose(/* force */ true);
 					reject(new Error(`Excel preview timed out after ${Math.round(payload.timeoutMs / 1000)}s.`));
 				}, payload.timeoutMs);
 				this._pending = { id, resolve, reject, timer };
@@ -518,14 +580,15 @@ class WarmExcelPreviewWorker {
 				if (!ok) {
 					this._pending = undefined;
 					clearTimeout(timer);
-					this.dispose();
+					this.dispose(/* force */ true);
 					reject(new Error('Failed to send request to Excel COM preview worker.'));
 				}
-			}).finally(() => {
-				this._touchIdle();
 			});
 		};
-		const chained = this._queue.then(run, run);
+		const chained = this._queue.then(run, run).finally(() => {
+			this._activeCount = Math.max(0, this._activeCount - 1);
+			this._touchIdle();
+		});
 		this._queue = chained.then(() => undefined, () => undefined);
 		return chained;
 	}
@@ -537,22 +600,50 @@ class WarmExcelPreviewWorker {
 			clearTimeout(p.timer);
 			p.reject(new Error('Preview cancelled.'));
 		}
-		this.dispose();
+		this.dispose(/* force */ true);
 	}
 
-	dispose(): void {
-		if (this._idleTimer !== undefined) {
-			clearTimeout(this._idleTimer);
-			this._idleTimer = undefined;
-		}
+	dispose(force = false): void {
+		this._clearIdle();
 		const proc = this._proc;
+		const excelPid = this._excelPid;
 		this._proc = undefined;
+		this._excelPid = undefined;
 		this._readyPromise = undefined;
-		if (proc) {
-			try { proc.writeLine?.('{"cmd":"quit"}'); } catch { /* ignore */ }
-			try { proc.endInput?.(); } catch { /* ignore */ }
-			proc.kill();
+		if (!proc) {
+			return;
 		}
+		if (force) {
+			proc.kill();
+			if (excelPid && osPlatform() === 'win32') {
+				try {
+					runPowerShell({
+						script: `Stop-Process -Id ${excelPid} -Force -ErrorAction SilentlyContinue`,
+						timeoutMs: 5_000,
+					});
+				} catch {
+					// Best-effort cleanup of orphaned DCOM Excel instance
+				}
+			}
+			return;
+		}
+		// Graceful shutdown: let PowerShell execute finally { $wb.Close($false); $excel.Quit() }
+		try { proc.writeLine?.('{"cmd":"quit"}'); } catch { /* ignore */ }
+		try { proc.endInput?.(); } catch { /* ignore */ }
+		const fallbackTimer = setTimeout(() => {
+			proc.kill();
+			if (excelPid && osPlatform() === 'win32') {
+				try {
+					runPowerShell({
+						script: `Stop-Process -Id ${excelPid} -Force -ErrorAction SilentlyContinue`,
+						timeoutMs: 5_000,
+					});
+				} catch {
+					// Best-effort cleanup
+				}
+			}
+		}, WORKER_GRACEFUL_QUIT_MS);
+		void proc.result.finally(() => clearTimeout(fallbackTimer));
 	}
 }
 
@@ -565,23 +656,24 @@ export function cancelActivePowerQueryPreview(): void {
 
 /** Disposes the idle warm Excel COM preview worker (called on extension deactivate). */
 export function disposeExcelPreviewSession(): void {
-	warmWorker.dispose();
+	warmWorker.dispose(/* force */ false);
 }
 
-function fileMtimeMs(filePath: string): number {
+function fileCacheStamp(filePath: string): string {
 	try {
-		return hostPlatform().stat(filePath).mtimeMs;
+		const st = hostPlatform().stat(filePath);
+		return `${st.mtimeMs}:${st.size}`;
 	} catch {
-		return 0;
+		return '';
 	}
 }
 
 /**
  * Evaluates a Power Query query for live data preview. On Windows, uses a warm
  * hidden Excel COM session against a read-only copy of the workbook (supporting
- * step-by-step slicing, unsaved draft evaluation, and scalar/list/record
- * wrapping); falls back to offline `#table(...)` literal preview when Excel is
- * unavailable or on non-Windows/web platforms.
+ * step-by-step slicing, unsaved draft evaluation, and non-table wrapping);
+ * falls back to offline `#table(...)` literal preview when Excel is unavailable
+ * or on non-Windows/web platforms.
  */
 export async function previewPowerQuery(
 	filePath: string,
@@ -602,7 +694,7 @@ export async function previewPowerQuery(
 		try {
 			const res = await warmWorker.request({
 				filePath,
-				mtimeMs: fileMtimeMs(filePath),
+				fileStamp: fileCacheStamp(filePath),
 				queryName,
 				overrideFormula: wrapped,
 				maxRows,

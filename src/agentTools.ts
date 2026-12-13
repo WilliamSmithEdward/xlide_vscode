@@ -125,7 +125,7 @@ interface ReadQueryInput { filePath: string; queryName: string; }
 interface WriteQueryInput { filePath: string; queryName: string; formula: string; description?: string; groupId?: string; isPrivate?: boolean; expectedContentToken?: string; }
 interface RenameQueryInput { filePath: string; queryName: string; newName: string; updateReferences?: boolean; }
 interface DeleteQueryInput { filePath: string; queryName: string; }
-interface PreviewQueryInput { filePath: string; queryName: string; maxRows?: number; }
+interface PreviewQueryInput { filePath: string; queryName: string; maxRows?: number; stepName?: string; formula?: string; }
 
 function shapeActionTitle(action: string): string {
     return action === 'add' ? 'Add shape' : action === 'delete' ? 'Delete shape' : 'Change shape';
@@ -1536,7 +1536,11 @@ export function registerAgentTools(
                         const current = await bridge.call<PowerQueryDetail>('readPowerQuery', { path: filePath, query: queryName });
                         beforeFormula = current.formula;
                         beforeExisted = true;
-                    } catch {
+                    } catch (err) {
+                        const msg = errorMessage(err);
+                        if (!/not found|no Power Query DataMashup/i.test(msg)) {
+                            throw err;
+                        }
                         // Creating a new query
                     }
                 }
@@ -1680,9 +1684,15 @@ export function registerAgentTools(
         registerTool<PreviewQueryInput>('xlide_previewQuery', {
             prepareInvocation: (options) => confirmReadOutsideWorkspace(options.input.filePath),
             async invoke(options, _token) {
-                const { filePath, queryName, maxRows } = options.input;
-                const detail = await bridge.call<PowerQueryDetail>('readPowerQuery', { path: filePath, query: queryName });
-                const preview = await previewPowerQuery(filePath, queryName, detail.formula, maxRows ?? 50);
+                const { filePath, queryName, maxRows, stepName, formula } = options.input;
+                const evalFormula = typeof formula === 'string' && formula.trim().length > 0
+                    ? formula
+                    : (await bridge.call<PowerQueryDetail>('readPowerQuery', { path: filePath, query: queryName })).formula;
+                const preview = await previewPowerQuery(filePath, queryName, evalFormula, {
+                    maxRows: maxRows ?? 50,
+                    ...(stepName ? { stepName } : {}),
+                    useDraftFormula: typeof formula === 'string' && formula.trim().length > 0,
+                });
                 return textResult(JSON.stringify(preview, null, 2));
             },
         }),

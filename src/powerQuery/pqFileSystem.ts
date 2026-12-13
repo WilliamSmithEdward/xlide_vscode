@@ -11,6 +11,7 @@ import { runWriteWithHostCoordination } from '../officeWriteCoordinator';
 import { recordXlideWriteAuditEvent } from '../xlideWriteAudit';
 import { errorMessage } from '../util/errors';
 import { isProjectLockedError, reportProjectLocked } from '../xlideFileSystem';
+import { projectIdentityKey } from '../projectIdentity';
 import { POWER_QUERY_LANGUAGE_ID } from '../languageIds';
 import type { PowerQueryDetail } from '../vba/powerQuery/workbookPowerQuery';
 
@@ -37,8 +38,11 @@ export function decodePowerQueryUri(uri: vscode.Uri): { projectPath: string; que
 		return undefined;
 	}
 	let rawPath = match[1];
-	// Strip leading `/` before Windows drive letter (`/C:/...` -> `C:\...`)
-	if (/^\/[A-Za-z]:\//.test(rawPath)) {
+	// Restore Windows UNC paths (`//server/share/...` -> `\\server\share\...`)
+	if (rawPath.startsWith('//')) {
+		rawPath = '\\\\' + rawPath.slice(2).replace(/\//g, '\\');
+	} else if (/^\/[A-Za-z]:\//.test(rawPath)) {
+		// Strip leading `/` before Windows drive letter (`/C:/...` -> `C:\...`)
 		rawPath = rawPath.slice(1).replace(/\//g, '\\');
 	}
 	let queryName: string;
@@ -62,6 +66,9 @@ export class XlidePowerQueryFileSystemProvider implements vscode.FileSystemProvi
 	private readonly _onDidSaveQuery = new vscode.EventEmitter<{ projectPath: string; queryName: string }>();
 	readonly onDidSaveQuery: vscode.Event<{ projectPath: string; queryName: string }> = this._onDidSaveQuery.event;
 
+	private readonly _onDidNotifyQueryChanged = new vscode.EventEmitter<{ projectPath: string; queryName: string }>();
+	readonly onDidNotifyQueryChanged: vscode.Event<{ projectPath: string; queryName: string }> = this._onDidNotifyQueryChanged.event;
+
 	private readonly _mtimes = new Map<string, number>();
 	private readonly _readCache = new Map<string, { at: number; formula: string }>();
 
@@ -70,8 +77,19 @@ export class XlidePowerQueryFileSystemProvider implements vscode.FileSystemProvi
 		private readonly _log: (line: string) => void = () => undefined,
 	) {}
 
-	private async _readFormulaCached(uri: vscode.Uri, projectPath: string, queryName: string): Promise<string> {
-		const key = uri.toString();
+	private _cacheKey(projectPath: string, queryName: string): string {
+		return `${projectIdentityKey(projectPath)}::${queryName.toLowerCase()}`;
+	}
+
+	private _bumpMtime(key: string): number {
+		const prev = this._mtimes.get(key) ?? 0;
+		const next = Math.max(Date.now(), prev + 1);
+		this._mtimes.set(key, next);
+		return next;
+	}
+
+	private async _readFormulaCached(projectPath: string, queryName: string): Promise<string> {
+		const key = this._cacheKey(projectPath, queryName);
 		const cached = this._readCache.get(key);
 		if (cached && Date.now() - cached.at < 1500) {
 			return cached.formula;
@@ -94,16 +112,21 @@ export class XlidePowerQueryFileSystemProvider implements vscode.FileSystemProvi
 			throw vscode.FileSystemError.FileNotFound(uri);
 		}
 		try {
-			const formula = await this._readFormulaCached(uri, decoded.projectPath, decoded.queryName);
+			const formula = await this._readFormulaCached(decoded.projectPath, decoded.queryName);
 			const size = Buffer.byteLength(formula, 'utf8');
-			const key = uri.toString();
+			const key = this._cacheKey(decoded.projectPath, decoded.queryName);
 			let mtime = this._mtimes.get(key);
 			if (mtime === undefined) {
 				mtime = Date.now();
 				this._mtimes.set(key, mtime);
 			}
 			return { type: vscode.FileType.File, ctime: 0, mtime, size };
-		} catch {
+		} catch (err) {
+			const msg = errorMessage(err);
+			if (isProjectLockedError(msg)) {
+				reportProjectLocked(decoded.projectPath, 'read', err);
+				throw vscode.FileSystemError.Unavailable(`Workbook is locked: ${msg}`);
+			}
 			throw vscode.FileSystemError.FileNotFound(uri);
 		}
 	}
@@ -122,12 +145,13 @@ export class XlidePowerQueryFileSystemProvider implements vscode.FileSystemProvi
 			throw vscode.FileSystemError.FileNotFound(uri);
 		}
 		try {
-			const formula = await this._readFormulaCached(uri, decoded.projectPath, decoded.queryName);
+			const formula = await this._readFormulaCached(decoded.projectPath, decoded.queryName);
 			return Buffer.from(formula, 'utf8');
 		} catch (err) {
 			const msg = errorMessage(err);
 			if (isProjectLockedError(msg)) {
 				reportProjectLocked(decoded.projectPath, 'read', err);
+				throw vscode.FileSystemError.Unavailable(`Workbook is locked: ${msg}`);
 			}
 			throw vscode.FileSystemError.FileNotFound(uri);
 		}
@@ -149,8 +173,9 @@ export class XlidePowerQueryFileSystemProvider implements vscode.FileSystemProvi
 				}),
 				this._log,
 			);
-			this._mtimes.set(uri.toString(), Date.now());
-			this._readCache.set(uri.toString(), { at: Date.now(), formula });
+			const key = this._cacheKey(decoded.projectPath, decoded.queryName);
+			this._bumpMtime(key);
+			this._readCache.set(key, { at: Date.now(), formula });
 			recordXlideWriteAuditEvent({
 				command: 'xlide.pq.saveQuery',
 				operation: 'writePowerQuery',
@@ -189,14 +214,16 @@ export class XlidePowerQueryFileSystemProvider implements vscode.FileSystemProvi
 
 	notifyQueryChanged(projectPath: string, queryName: string): void {
 		const uri = encodePowerQueryUri(projectPath, queryName);
-		const key = uri.toString();
+		const key = this._cacheKey(projectPath, queryName);
 		this._readCache.delete(key);
-		this._mtimes.set(key, Date.now());
+		this._bumpMtime(key);
 		this._onDidChangeFile.fire([{ type: vscode.FileChangeType.Changed, uri }]);
+		this._onDidNotifyQueryChanged.fire({ projectPath, queryName });
 	}
 
 	dispose(): void {
 		this._onDidChangeFile.dispose();
 		this._onDidSaveQuery.dispose();
+		this._onDidNotifyQueryChanged.dispose();
 	}
 }

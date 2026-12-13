@@ -2839,6 +2839,14 @@
             "maxRows": {
               "type": "number",
               "description": "Maximum preview rows to return (default 50)."
+            },
+            "stepName": {
+              "type": "string",
+              "description": "Optional Applied Step name to preview intermediate data at that step."
+            },
+            "formula": {
+              "type": "string",
+              "description": "Optional unsaved draft M formula to evaluate in memory without modifying the workbook."
             }
           },
           "required": [

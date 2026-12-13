@@ -26,6 +26,8 @@ export interface RunPowerShellOptions {
     timeoutMs?: number;
     /** Hide the console window; defaults to true. */
     windowsHide?: boolean;
+    /** When false, stdout lines are delivered only to onStdoutLine and not retained in stdoutLines. Defaults to true. */
+    retainStdoutLines?: boolean;
     onSpawn?: (pid: number | undefined) => void;
     onStdoutLine?: (line: string) => void;
     onStderrLine?: (line: string) => void;

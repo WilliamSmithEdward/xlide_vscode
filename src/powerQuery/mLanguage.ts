@@ -353,35 +353,75 @@ export function analyzeMFormula(source: string): MDiagnostic[] {
 			}
 		}
 
-		// Build per-step local dependency map (excluding `@Name` explicit recursion) for cycle detection
+		// Build per-step local dependency map (excluding `@Name` explicit recursion) for cycle & folding checks
 		const stepDeps = new Map<string, Set<string>>();
-		let bufferStepIndex = -1;
+		const bufferedSteps: Array<{ index: number; step: PowerQueryStep; wrapsSort: boolean }> = [];
+		const reportedBuffers = new Set<string>();
+		const dependsOn = (fromName: string, targetName: string): boolean => {
+			const visited = new Set<string>();
+			const stack = [...(stepDeps.get(fromName) ?? [])];
+			while (stack.length > 0) {
+				const curr = stack.pop()!;
+				if (curr === targetName) { return true; }
+				if (visited.has(curr)) { continue; }
+				visited.add(curr);
+				for (const d of stepDeps.get(curr) ?? []) { stack.push(d); }
+			}
+			return false;
+		};
 		for (let s = 0; s < steps.length; s++) {
 			const step = steps[s];
+			const stepTokens = tokenizeM(step.expression).filter((t) => t.kind !== 'comment');
 			const refs = new Set<string>();
-			collectReferencedIdentifiers(step.expression, refs, /* skipAtRecursive */ true);
+			collectReferencedIdentifiersFromTokens(stepTokens, refs, /* skipAtRecursive */ true);
 			const localDeps = new Set<string>();
 			for (const r of refs) {
 				if (stepNameSet.has(r)) { localDeps.add(r); }
 			}
 			stepDeps.set(step.name, localDeps);
 
-			// Query-folding check: Table.Buffer followed later by Filter/Sort/Group/FirstN
-			if (bufferStepIndex < 0 && /\bTable\.Buffer\s*\(/i.test(step.expression)) {
-				bufferStepIndex = s;
-			} else if (
-				bufferStepIndex >= 0
-				&& /\bTable\.(?:SelectRows|Sort|Group|FuzzyGroup|FirstN|Skip|Distinct)\s*\(/i.test(step.expression)
-			) {
-				const bufStep = steps[bufferStepIndex];
-				diagnostics.push({
-					code: 'pq-table-buffer-early',
-					severity: 'warning',
-					message: `Step '${bufStep.name}' calls Table.Buffer before '${step.name}', which breaks query folding and forces full table materialization.`,
-					start: bufStep.startOffset,
-					end: bufStep.startOffset + bufStep.rawName.length,
+			const hasCall = (ns: string, members: readonly string[]): boolean => {
+				for (let ti = 0; ti < stepTokens.length - 3; ti++) {
+					if (
+						stepTokens[ti].kind === 'ident'
+						&& stepTokens[ti].text === ns
+						&& stepTokens[ti + 1].text === '.'
+						&& stepTokens[ti + 2].kind === 'ident'
+						&& members.includes(stepTokens[ti + 2].text)
+						&& stepTokens[ti + 3].text === '('
+					) {
+						return true;
+					}
+				}
+				return false;
+			};
+
+			if (hasCall('Table', ['Buffer'])) {
+				bufferedSteps.push({
+					index: s,
+					step,
+					wrapsSort: hasCall('Table', ['Sort']),
 				});
-				bufferStepIndex = -1; // report once per buffer
+			} else if (bufferedSteps.length > 0) {
+				const isFoldableOp = hasCall('Table', ['SelectRows', 'Sort', 'Group', 'FuzzyGroup', 'FirstN', 'Skip']);
+				const isDistinct = hasCall('Table', ['Distinct']);
+				if (isFoldableOp || isDistinct) {
+					for (const buf of bufferedSteps) {
+						if (reportedBuffers.has(buf.step.name)) { continue; }
+						// Allow the standard Microsoft deduplication idiom `Table.Buffer(Table.Sort(...))` before `Table.Distinct`
+						if (isDistinct && !isFoldableOp && buf.wrapsSort) { continue; }
+						if (dependsOn(step.name, buf.step.name)) {
+							reportedBuffers.add(buf.step.name);
+							diagnostics.push({
+								code: 'pq-table-buffer-early',
+								severity: 'warning',
+								message: `Step '${buf.step.name}' calls Table.Buffer before '${step.name}', which breaks query folding and forces full table materialization.`,
+								start: buf.step.startOffset,
+								end: buf.step.startOffset + buf.step.rawName.length,
+							});
+						}
+					}
+				}
 			}
 		}
 		detectCyclicSteps(steps, stepDeps, diagnostics);
@@ -443,7 +483,7 @@ export function analyzeMFormula(source: string): MDiagnostic[] {
 					checkHashTableDuplicateColumns(tokens, i + 1, diagnostics);
 				}
 			}
-		} else if (tok.kind === 'keyword' && tok.text === 'each') {
+		} else if (tok.kind === 'keyword' && tok.text === 'each' && tokens[i - 1]?.text !== '.' && tokens[i - 1]?.text !== '[') {
 			checkExpensiveCountInEach(tokens, i, diagnostics);
 		}
 	}
@@ -513,6 +553,7 @@ function checkDuplicateRecordKeys(
 ): void {
 	const seen = new Set<string>();
 	let depth = 0;
+	let letDepth = 0;
 	for (let i = openBracketIdx; i < tokens.length; i++) {
 		const tok = tokens[i];
 		if (tok.text === '[' || tok.text === '(' || tok.text === '{') {
@@ -524,7 +565,15 @@ function checkDuplicateRecordKeys(
 			if (depth === 0) { break; }
 			continue;
 		}
-		if (depth === 1 && (tok.kind === 'ident' || tok.kind === 'quotedIdent') && tokens[i + 1]?.text === '=') {
+		if (depth === 1 && tok.kind === 'keyword' && tok.text === 'let' && tokens[i - 1]?.text !== '.') {
+			letDepth++;
+			continue;
+		}
+		if (depth === 1 && tok.kind === 'keyword' && tok.text === 'in' && tokens[i - 1]?.text !== '.') {
+			if (letDepth > 0) { letDepth--; }
+			continue;
+		}
+		if (depth === 1 && letDepth === 0 && (tok.kind === 'ident' || tok.kind === 'quotedIdent') && tokens[i + 1]?.text === '=') {
 			const prev = tokens[i - 1]?.text;
 			if (prev === '[' || prev === ',') {
 				const key = unquoteMIdentifier(tok.text);
@@ -592,13 +641,12 @@ function checkHashTableDuplicateColumns(
 	if (tokens[openParenIdx + 1]?.text !== '{') { return; }
 	const colsClose = findMatchingBrace(tokens, openParenIdx + 1);
 	if (colsClose < 0) { return; }
-	const seen = new Set<string>();
+	const seenExact = new Set<string>();
 	for (let i = openParenIdx + 2; i < colsClose; i++) {
 		const tok = tokens[i];
 		if (tok.kind !== 'string') { continue; }
 		const col = unquoteMString(tok.text);
-		const key = col.toLowerCase();
-		if (seen.has(key)) {
+		if (seenExact.has(col)) {
 			diagnostics.push({
 				code: 'pq-duplicate-table-column',
 				severity: 'error',
@@ -607,7 +655,7 @@ function checkHashTableDuplicateColumns(
 				end: tok.end,
 			});
 		} else {
-			seen.add(key);
+			seenExact.add(col);
 		}
 	}
 }
@@ -632,7 +680,7 @@ function checkCallSemantics(
 	}
 	if (closeIdx < 0) { return; }
 
-	// 1. Web.Contents("https://..." & ...) dynamic URL concatenation warning
+	// 1. Web.Contents("https://..." & ...) dynamic URL concatenation warning (at any paren nesting in 1st arg)
 	if (fullName === 'Web.Contents') {
 		let d = 0;
 		for (let i = openParenIdx + 1; i < closeIdx; i++) {
@@ -640,7 +688,7 @@ function checkCallSemantics(
 			if (t === '(' || t === '[' || t === '{') { d++; }
 			else if (t === ')' || t === ']' || t === '}') { d--; }
 			else if (d === 0 && t === ',') { break; } // end of 1st arg
-			else if (d === 0 && t === '&') {
+			else if (t === '&') {
 				diagnostics.push({
 					code: 'pq-web-contents-dynamic-url',
 					severity: 'warning',
@@ -671,8 +719,23 @@ function checkCallSemantics(
 
 	// 3. Duplicate target column names in Table.RenameColumns(src, {{"Old1", "New"}, {"Old2", "New"}})
 	if (fullName === 'Table.RenameColumns') {
+		// Advance past the 1st top-level comma so we only inspect the 2nd argument (the rename pairs)
+		let d = 0;
+		let secondArgStart = -1;
+		for (let i = openParenIdx + 1; i < closeIdx; i++) {
+			const t = tokens[i].text;
+			if (t === '(' || t === '[' || t === '{') { d++; }
+			else if (t === ')' || t === ']' || t === '}') { d--; }
+			else if (d === 0 && t === ',') { secondArgStart = i + 1; break; }
+		}
+		if (secondArgStart < 0) { return; }
 		const seenTargets = new Set<string>();
-		for (let i = openParenIdx + 1; i < closeIdx - 3; i++) {
+		let d2 = 0;
+		for (let i = secondArgStart; i < closeIdx - 3; i++) {
+			const t = tokens[i].text;
+			if (t === '(' || t === '[' || t === '{') { d2++; }
+			else if (t === ')' || t === ']' || t === '}') { d2--; }
+			else if (d2 === 0 && t === ',') { break; } // end of 2nd arg
 			if (
 				tokens[i].text === '{'
 				&& tokens[i + 1]?.kind === 'string'
@@ -680,8 +743,7 @@ function checkCallSemantics(
 				&& tokens[i + 3]?.kind === 'string'
 			) {
 				const target = unquoteMString(tokens[i + 3].text);
-				const key = target.toLowerCase();
-				if (seenTargets.has(key)) {
+				if (seenTargets.has(target)) {
 					diagnostics.push({
 						code: 'pq-duplicate-table-column',
 						severity: 'error',
@@ -690,7 +752,7 @@ function checkCallSemantics(
 						end: tokens[i + 3].end,
 					});
 				} else {
-					seenTargets.add(key);
+					seenTargets.add(target);
 				}
 			}
 		}
@@ -703,6 +765,7 @@ function checkExpensiveCountInEach(
 	diagnostics: MDiagnostic[],
 ): void {
 	let depth = 0;
+	let letDepth = 0;
 	for (let i = eachIdx + 1; i < tokens.length; i++) {
 		const tok = tokens[i];
 		if (tok.text === '(' || tok.text === '[' || tok.text === '{') { depth++; continue; }
@@ -711,7 +774,18 @@ function checkExpensiveCountInEach(
 			depth--;
 			continue;
 		}
-		if (depth === 0 && (tok.text === ',' || (tok.kind === 'keyword' && tok.text === 'in'))) {
+		if (tok.kind === 'keyword' && tok.text === 'let' && tokens[i - 1]?.text !== '.') {
+			letDepth++;
+			continue;
+		}
+		if (tok.kind === 'keyword' && tok.text === 'in' && tokens[i - 1]?.text !== '.') {
+			if (letDepth > 0) {
+				letDepth--;
+				continue;
+			}
+			if (depth === 0) { break; }
+		}
+		if (depth === 0 && letDepth === 0 && tok.text === ',') {
 			break;
 		}
 		if (
@@ -722,6 +796,15 @@ function checkExpensiveCountInEach(
 			&& (tokens[i + 2].text === 'RowCount' || tokens[i + 2].text === 'Count')
 			&& tokens[i + 3]?.text === '('
 		) {
+			// Suppress idiomatic per-group / per-row counts: `Table.RowCount(_)`, `List.Count([Col])`, `List.Count(_[Col])`
+			const arg0 = tokens[i + 4];
+			const arg1 = tokens[i + 5];
+			const isRowScopedArg =
+				(arg0?.text === '_' && (arg1?.text === ')' || arg1?.text === '['))
+				|| arg0?.text === '[';
+			if (isRowScopedArg) {
+				continue;
+			}
 			const fullName = `${tok.text}.${tokens[i + 2].text}`;
 			diagnostics.push({
 				code: 'pq-count-in-each',
@@ -864,7 +947,8 @@ function computeNonReferenceIndices(tokens: readonly MToken[]): Set<number> {
 		const prev = tokens[i - 1]?.text;
 		const next = tokens[i + 1]?.text;
 		// Member access `.Member`, field access `[Field]`, or record literal key `[A = 1, Source = 2]`
-		if (prev === '.' || prev === '[' || (bracketStack.length > 0 && next === '=')) {
+		// Note: only skip `ident =` when immediately preceded by `[` or `,` so `[Flag = if Source = null then 0 else 1]` keeps `Source`!
+		if (prev === '.' || prev === '[' || (bracketStack.length > 0 && prev === ',' && next === '=')) {
 			skip.add(i);
 			continue;
 		}
@@ -879,12 +963,11 @@ function computeNonReferenceIndices(tokens: readonly MToken[]): Set<number> {
 	return skip;
 }
 
-function collectReferencedIdentifiers(
-	expression: string,
+function collectReferencedIdentifiersFromTokens(
+	tokens: readonly MToken[],
 	out: Set<string>,
 	skipAtRecursive = false,
 ): void {
-	const tokens = tokenizeM(expression).filter((t) => t.kind !== 'comment');
 	const skip = computeNonReferenceIndices(tokens);
 	for (let i = 0; i < tokens.length; i++) {
 		if (skip.has(i)) { continue; }
@@ -893,6 +976,15 @@ function collectReferencedIdentifiers(
 		if (tok.kind !== 'ident' && tok.kind !== 'quotedIdent') { continue; }
 		out.add(unquoteMIdentifier(tok.text));
 	}
+}
+
+function collectReferencedIdentifiers(
+	expression: string,
+	out: Set<string>,
+	skipAtRecursive = false,
+): void {
+	const tokens = tokenizeM(expression).filter((t) => t.kind !== 'comment');
+	collectReferencedIdentifiersFromTokens(tokens, out, skipAtRecursive);
 }
 
 function checkCallArgCount(

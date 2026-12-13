@@ -64,27 +64,90 @@ interface WebviewStatePayload {
 	activateTab?: 'preview' | 'deps' | 'code';
 }
 
-function escapeMStringLiteral(value: string): string {
-	return `"${value.replace(/"/g, '""')}"`;
+export function escapeMStringLiteral(value: string): string {
+	const escaped = value
+		.replace(/#\(/g, '#(#)(')
+		.replace(/"/g, '""')
+		.replace(/\r/g, '#(cr)')
+		.replace(/\n/g, '#(lf)')
+		.replace(/\t/g, '#(tab)');
+	return `"${escaped}"`;
 }
 
-function formatMFilterValue(raw: string): string {
-	const trimmed = raw.trim();
-	if (trimmed === '' || trimmed.toLowerCase() === 'null') {
+export function formatMFilterValue(raw: string, inferredType?: string): string {
+	if (inferredType === 'text') {
+		return escapeMStringLiteral(raw);
+	}
+	if (raw !== raw.trim()) {
+		return escapeMStringLiteral(raw);
+	}
+	const lower = raw.toLowerCase();
+	if (raw === '' || lower === 'null') {
 		return 'null';
 	}
-	if (trimmed.toLowerCase() === 'true' || trimmed.toLowerCase() === 'false') {
-		return trimmed.toLowerCase();
+	if (lower === 'true' || lower === 'false') {
+		return lower;
 	}
-	if (/^-?(?:\d+\.?\d*|\.\d+)$/.test(trimmed)) {
-		return trimmed;
+	// Strict M numeric literal: no leading zeros (keeps ZIP/ID codes like "00123" as text), digits on both sides of `.`
+	if (/^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(raw)) {
+		return raw;
 	}
 	return escapeMStringLiteral(raw);
 }
 
-function formatMFieldRef(columnName: string): string {
-	const escaped = columnName.replace(/\]/g, ']]');
-	return `[${escaped}]`;
+export function formatMFieldRef(columnName: string): string {
+	if (/^[A-Za-z_][A-Za-z0-9_ ]*$/.test(columnName) && columnName.trim() === columnName) {
+		return `[${columnName}]`;
+	}
+	return `[${formatMIdentifier(columnName)}]`;
+}
+
+/**
+ * Rewires adjacent steps when swapping `steps[i]` (`A`) and `steps[i + 1]` (`B`),
+ * so reordering steps in an M `let` expression updates the dataflow chain.
+ */
+export function swapAdjacentSteps(
+	steps: Array<{ name: string; expression: string }>,
+	firstIdx: number,
+): void {
+	if (firstIdx < 0 || firstIdx >= steps.length - 1) {
+		return;
+	}
+	const a = steps[firstIdx];
+	const b = steps[firstIdx + 1];
+	const predName = firstIdx > 0 ? steps[firstIdx - 1].name : undefined;
+	if (predName) {
+		const placeholder = '__XLIDE_SWAP_TMP__';
+		b.expression = renameIdentifierInMExpression(b.expression, a.name, predName);
+		a.expression = renameIdentifierInMExpression(a.expression, predName, placeholder);
+		a.expression = renameIdentifierInMExpression(a.expression, placeholder, b.name);
+	}
+	for (let j = firstIdx + 2; j < steps.length; j++) {
+		steps[j].expression = renameIdentifierInMExpression(steps[j].expression, b.name, a.name);
+	}
+	steps[firstIdx] = b;
+	steps[firstIdx + 1] = a;
+}
+
+/**
+ * Inserts a new step immediately after `afterIndex` (default: end of list) and
+ * rewires any subsequent steps referencing `steps[afterIndex].name` to the new step.
+ */
+export function insertStepAfter(
+	steps: Array<{ name: string; expression: string }>,
+	afterIndex: number,
+	newStep: { name: string; expression: string },
+): number {
+	const clamped = Math.max(0, Math.min(afterIndex, steps.length - 1));
+	const prevName = steps[clamped]?.name;
+	const insertAt = clamped + 1;
+	steps.splice(insertAt, 0, newStep);
+	if (prevName && insertAt < steps.length - 1) {
+		for (let j = insertAt + 1; j < steps.length; j++) {
+			steps[j].expression = renameIdentifierInMExpression(steps[j].expression, prevName, newStep.name);
+		}
+	}
+	return insertAt;
 }
 
 class PowerQueryEditorPanel implements vscode.Disposable {
@@ -92,6 +155,11 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 	private _selectedQueryName: string | undefined;
 	private _lastPreview: PowerQueryPreviewResult | undefined;
 	private _pendingAutoPreview = false;
+	private _isDirty = false;
+	private _selfWriting = false;
+	private _stateSeq = 0;
+	private _previewSeq = 0;
+	private _msgQueue: Promise<void> = Promise.resolve();
 	private _disposed = false;
 	private readonly _disposables: vscode.Disposable[] = [];
 
@@ -115,14 +183,36 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 		this._panel.webview.html = this._renderShellHtml();
 		this._panel.onDidDispose(() => this.dispose(), null, this._disposables);
 		this._panel.webview.onDidReceiveMessage((msg) => {
-			void this._handleMessage(msg as Record<string, unknown>);
-		}, null, this._disposables);
-		this._pqFs.onDidSaveQuery((ev) => {
-			if (projectIdentityKey(ev.projectPath) === projectIdentityKey(this._projectPath)) {
-				void this.refreshState(`Synced changes from M Code Editor (${ev.queryName}).`);
+			const record = msg as Record<string, unknown>;
+			const t = String(record.type ?? '');
+			// Allow cancelPreview, dirtyChanged, and analyzeFormula immediately without waiting on queued mutations
+			if (t === 'cancelPreview' || t === 'dirtyChanged' || t === 'analyzeFormula') {
+				void this._handleMessage(record);
+				return;
 			}
+			this._msgQueue = this._msgQueue.then(
+				() => this._handleMessage(record),
+				() => this._handleMessage(record),
+			);
 		}, null, this._disposables);
+		const onExternalChange = (ev: { projectPath: string; queryName: string }, sourceLabel: string) => {
+			if (this._selfWriting || projectIdentityKey(ev.projectPath) !== projectIdentityKey(this._projectPath)) {
+				return;
+			}
+			if (this._isDirty && this._selectedQueryName?.toLowerCase() === ev.queryName.toLowerCase()) {
+				this._post({ type: 'status', message: `"${ev.queryName}" changed externally (${sourceLabel}); click Refresh to reload or Save to overwrite.` });
+				return;
+			}
+			void this.refreshState(`Synced changes from ${sourceLabel} (${ev.queryName}).`);
+		};
+		this._pqFs.onDidSaveQuery((ev) => onExternalChange(ev, 'M Code Editor'), null, this._disposables);
+		this._pqFs.onDidNotifyQueryChanged((ev) => onExternalChange(ev, 'workbook update'), null, this._disposables);
 		void this.refreshState();
+	}
+
+	private _post(message: Record<string, unknown>): void {
+		if (this._disposed) { return; }
+		void this._panel.webview.postMessage(message);
 	}
 
 	reveal(queryName?: string, autoPreview = false): void {
@@ -143,10 +233,12 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 		opts?: { focusStepIndex?: number; activateTab?: 'preview' | 'deps' | 'code' },
 	): Promise<void> {
 		if (this._disposed) { return; }
+		const seq = ++this._stateSeq;
 		try {
 			const listing = await this._bridge.call<PowerQueryProjectListing>('listPowerQueries', {
 				path: this._projectPath,
 			});
+			if (this._disposed || seq !== this._stateSeq) { return; }
 			if (!this._selectedQueryName || !listing.queries.some((q) => q.name.toLowerCase() === this._selectedQueryName!.toLowerCase())) {
 				this._selectedQueryName = listing.queries[0]?.name;
 			}
@@ -157,6 +249,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 					query: this._selectedQueryName,
 				});
 			}
+			if (this._disposed || seq !== this._stateSeq) { return; }
 			let preview = this._lastPreview;
 			if (!preview && selectedQuery) {
 				const lit = tryExtractLiteralTablePreview(selectedQuery.formula);
@@ -184,9 +277,10 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 				...(opts?.focusStepIndex !== undefined ? { focusStepIndex: opts.focusStepIndex } : {}),
 				...(opts?.activateTab !== undefined ? { activateTab: opts.activateTab } : {}),
 			};
-			void this._panel.webview.postMessage({ type: 'state', payload });
+			this._post({ type: 'state', payload });
 		} catch (err) {
-			void this._panel.webview.postMessage({
+			if (this._disposed || seq !== this._stateSeq) { return; }
+			this._post({
 				type: 'error',
 				message: errorMessage(err),
 			});
@@ -198,7 +292,8 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 		opts: { draftFormula?: string; stepName?: string; maxRows?: number } = {},
 	): Promise<void> {
 		if (this._disposed) { return; }
-		void this._panel.webview.postMessage({
+		const pSeq = ++this._previewSeq;
+		this._post({
 			type: 'previewLoading',
 			queryName,
 			stepName: opts.stepName,
@@ -212,24 +307,29 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 				});
 				formula = detail.formula;
 			}
-			this._lastPreview = await previewPowerQuery(this._projectPath, queryName, formula, {
+			const result = await previewPowerQuery(this._projectPath, queryName, formula, {
 				maxRows: opts.maxRows ?? 100,
 				stepName: opts.stepName,
 				useDraftFormula: opts.draftFormula !== undefined,
 			});
+			if (this._disposed || pSeq !== this._previewSeq || this._selectedQueryName?.toLowerCase() !== queryName.toLowerCase()) {
+				return;
+			}
+			this._lastPreview = result;
 			const stepSuffix = opts.stepName ? ` @ step "${opts.stepName}"` : '';
-			const timing = this._lastPreview.elapsedMs !== undefined
-				? ` in ${this._lastPreview.elapsedMs}ms${this._lastPreview.sessionReused ? ' (warm)' : ''}`
+			const timing = result.elapsedMs !== undefined
+				? ` in ${result.elapsedMs}ms${result.sessionReused ? ' (warm)' : ''}`
 				: '';
 			await this.refreshState(
-				this._lastPreview.source === 'excel-com'
-					? `Previewed "${queryName}"${stepSuffix} (${this._lastPreview.totalRowCount ?? this._lastPreview.rows.length} rows${timing}).`
-					: this._lastPreview.message ?? 'Preview complete.',
+				result.source === 'excel-com'
+					? `Previewed "${queryName}"${stepSuffix} (${result.totalRowCount ?? result.rows.length} rows${timing}).`
+					: result.message ?? 'Preview complete.',
 				{ activateTab: 'preview' },
 			);
 		} catch (err) {
-			void this._panel.webview.postMessage({ type: 'previewDone' });
-			void this._panel.webview.postMessage({ type: 'error', message: errorMessage(err) });
+			if (this._disposed || pSeq !== this._previewSeq) { return; }
+			this._post({ type: 'previewDone' });
+			this._post({ type: 'error', message: errorMessage(err) });
 		}
 	}
 
@@ -256,7 +356,12 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 			moduleName: queryName,
 			summary: `Saved Power Query "${queryName}".`,
 		});
-		this._pqFs.notifyQueryChanged(this._projectPath, queryName);
+		this._selfWriting = true;
+		try {
+			this._pqFs.notifyQueryChanged(this._projectPath, queryName);
+		} finally {
+			this._selfWriting = false;
+		}
 		this._explorer.refresh();
 	}
 
@@ -281,8 +386,8 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 					return;
 
 				case 'dirtyChanged': {
-					const isDirty = msg.dirty === true;
-					this._panel.title = `${isDirty ? '• ' : ''}Power Query: ${path.basename(this._projectPath)}`;
+					this._isDirty = msg.dirty === true;
+					this._panel.title = `${this._isDirty ? '• ' : ''}Power Query: ${path.basename(this._projectPath)}`;
 					return;
 				}
 
@@ -323,6 +428,8 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 				}
 
 				case 'selectQuery':
+					this._previewSeq++;
+					cancelActivePowerQueryPreview();
 					this._selectedQueryName = String(msg.queryName ?? '');
 					this._lastPreview = undefined;
 					await this.refreshState();
@@ -525,7 +632,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 					} else if (op === 'deleteStep') {
 						if (idx < 0 || idx >= steps.length || steps.length <= 1) { return; }
 						const removed = steps[idx].name;
-						const fallback = idx > 0 ? steps[idx - 1].name : steps[1]?.name;
+						const fallback = idx > 0 ? steps[idx - 1].name : undefined;
 						steps.splice(idx, 1);
 						if (fallback) {
 							for (let j = idx; j < steps.length; j++) {
@@ -535,22 +642,21 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 						focusStepIndex = Math.max(0, Math.min(idx, steps.length - 1));
 					} else if (op === 'moveUp') {
 						if (idx <= 0 || idx >= steps.length) { return; }
-						const tmp = steps[idx - 1];
-						steps[idx - 1] = steps[idx];
-						steps[idx] = tmp;
+						swapAdjacentSteps(steps, idx - 1);
 						focusStepIndex = idx - 1;
 					} else if (op === 'moveDown') {
 						if (idx < 0 || idx >= steps.length - 1) { return; }
-						const tmp = steps[idx + 1];
-						steps[idx + 1] = steps[idx];
-						steps[idx] = tmp;
+						swapAdjacentSteps(steps, idx);
 						focusStepIndex = idx + 1;
 					} else if (op === 'addQuickStep') {
 						if (steps.length === 0) {
 							steps.push({ name: 'Source', expression: detail.formula.trim() || '#table({}, {})' });
 						}
+						const afterIdx = typeof msg.afterStepIndex === 'number' && msg.afterStepIndex >= 0 && msg.afterStepIndex < steps.length
+							? msg.afterStepIndex
+							: steps.length - 1;
 						const template = String(msg.template ?? 'custom');
-						const prevIdent = formatMIdentifier(steps[steps.length - 1].name);
+						const prevIdent = formatMIdentifier(steps[afterIdx].name);
 						const uniqueName = (base: string): string => {
 							let candidate = base;
 							let n = 1;
@@ -571,16 +677,18 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 							custom: { name: uniqueName('Custom1'), expr: prevIdent },
 						};
 						const chosen = stepDefs[template] ?? stepDefs.custom;
-						steps.push({ name: chosen.name, expression: chosen.expr });
-						focusStepIndex = steps.length - 1;
+						focusStepIndex = insertStepAfter(steps, afterIdx, { name: chosen.name, expression: chosen.expr });
 					} else if (op === 'gridAction') {
 						if (steps.length === 0) {
 							steps.push({ name: 'Source', expression: detail.formula.trim() || '#table({}, {})' });
 						}
+						const afterIdx = typeof msg.afterStepIndex === 'number' && msg.afterStepIndex >= 0 && msg.afterStepIndex < steps.length
+							? msg.afterStepIndex
+							: steps.length - 1;
 						const action = String(msg.action ?? '');
 						const col = String(msg.column ?? '');
 						if (!col) { return; }
-						const prevIdent = formatMIdentifier(steps[steps.length - 1].name);
+						const prevIdent = formatMIdentifier(steps[afterIdx].name);
 						const uniqueName = (base: string): string => {
 							let candidate = base;
 							let n = 1;
@@ -591,56 +699,67 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 						};
 						const colLit = escapeMStringLiteral(col);
 						const fieldRef = formatMFieldRef(col);
+						let newStep: { name: string; expression: string } | undefined;
 						if (action === 'removeColumn') {
-							steps.push({ name: uniqueName('Removed Columns'), expression: `Table.RemoveColumns(${prevIdent}, {${colLit}})` });
+							newStep = { name: uniqueName('Removed Columns'), expression: `Table.RemoveColumns(${prevIdent}, {${colLit}})` };
 						} else if (action === 'renameColumn') {
 							const nextName = (await vscode.window.showInputBox({ prompt: `Rename column "${col}" to`, value: col }))?.trim();
 							if (!nextName || nextName === col) { return; }
-							steps.push({
+							newStep = {
 								name: uniqueName('Renamed Columns'),
 								expression: `Table.RenameColumns(${prevIdent}, {{${colLit}, ${escapeMStringLiteral(nextName)}}})`,
-							});
+							};
 						} else if (action === 'sortAsc') {
-							steps.push({ name: uniqueName('Sorted Rows'), expression: `Table.Sort(${prevIdent}, {{${colLit}, Order.Ascending}})` });
+							newStep = { name: uniqueName('Sorted Rows'), expression: `Table.Sort(${prevIdent}, {{${colLit}, Order.Ascending}})` };
 						} else if (action === 'sortDesc') {
-							steps.push({ name: uniqueName('Sorted Rows'), expression: `Table.Sort(${prevIdent}, {{${colLit}, Order.Descending}})` });
+							newStep = { name: uniqueName('Sorted Rows'), expression: `Table.Sort(${prevIdent}, {{${colLit}, Order.Descending}})` };
 						} else if (action === 'removeDuplicates') {
-							steps.push({ name: uniqueName('Removed Duplicates'), expression: `Table.Distinct(${prevIdent}, {${colLit}})` });
+							newStep = { name: uniqueName('Removed Duplicates'), expression: `Table.Distinct(${prevIdent}, {${colLit}})` };
 						} else if (action === 'filterNonEmpty') {
-							steps.push({
+							newStep = {
 								name: uniqueName('Filtered Rows'),
 								expression: `Table.SelectRows(${prevIdent}, each ${fieldRef} <> null and ${fieldRef} <> "")`,
-							});
+							};
 						} else if (action === 'changeType') {
 							const mType = String(msg.mType ?? 'type text');
-							steps.push({
+							newStep = {
 								name: uniqueName('Changed Type'),
 								expression: `Table.TransformColumnTypes(${prevIdent}, {{${colLit}, ${mType}}})`,
-							});
+							};
 						} else if (action === 'filterEquals' || action === 'filterNotEquals') {
 							const opSym = action === 'filterEquals' ? '=' : '<>';
-							const valExpr = formatMFilterValue(String(msg.value ?? ''));
-							steps.push({
+							const inferredType = typeof msg.inferredType === 'string' ? msg.inferredType : undefined;
+							const valExpr = formatMFilterValue(String(msg.value ?? ''), inferredType);
+							newStep = {
 								name: uniqueName('Filtered Rows'),
 								expression: `Table.SelectRows(${prevIdent}, each ${fieldRef} ${opSym} ${valExpr})`,
-							});
+							};
 						} else {
 							return;
 						}
-						focusStepIndex = steps.length - 1;
+						focusStepIndex = insertStepAfter(steps, afterIdx, newStep);
 					} else {
 						return;
 					}
 
+					const wasLivePreview = this._lastPreview?.source === 'excel-com';
+					const shouldAutoRefresh = msg.autoRefreshPreview === true && wasLivePreview;
+					const maxRows = typeof msg.maxRows === 'number' && msg.maxRows > 0 ? msg.maxRows : 100;
 					const nextFormula = buildLetFormula(steps);
 					await this._writeQuery(queryName, nextFormula);
 					this._lastPreview = undefined;
-					await this.refreshState(`Updated steps in "${queryName}".`, { focusStepIndex });
+					if (shouldAutoRefresh) {
+						const focusStepName = focusStepIndex < steps.length - 1 ? steps[focusStepIndex]?.name : undefined;
+						await this.refreshState(`Updated steps in "${queryName}".`, { focusStepIndex });
+						await this._runLivePreview(queryName, { stepName: focusStepName, maxRows });
+					} else {
+						await this.refreshState(`Updated steps in "${queryName}".`, { focusStepIndex });
+					}
 					return;
 				}
 			}
 		} catch (err) {
-			void this._panel.webview.postMessage({ type: 'error', message: errorMessage(err) });
+			this._post({ type: 'error', message: errorMessage(err) });
 		}
 	}
 
@@ -733,6 +852,9 @@ class PowerQueryEditorPanel implements vscode.Disposable {
   @keyframes spin { to { transform: rotate(360deg); } }
   table.grid { border-collapse: collapse; width: 100%; font-size: 12px; }
   table.grid th, table.grid td { border: 1px solid var(--border); padding: 4px 8px; text-align: left; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+  table.grid.wrap-cells td { white-space: pre-wrap; word-break: break-word; max-width: 420px; }
+  .step-banner { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 10px; margin-bottom: 6px; border-radius: 3px; background: var(--side); border: 1px solid var(--focus); font-size: 11px; }
+  .preview-tools label.chk { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); cursor: pointer; }
   table.grid th { background: var(--side); position: sticky; top: 0; font-weight: 600; cursor: pointer; user-select: none; z-index: 2; }
   table.grid th:hover { background: var(--hover); }
   table.grid th.rn, table.grid td.rn { color: var(--muted); width: 36px; text-align: right; background: var(--side); cursor: default; }
@@ -853,6 +975,8 @@ class PowerQueryEditorPanel implements vscode.Disposable {
   let previewMaxRows = 100;
   let previewRowFilter = '';
   let showColumnQuality = true;
+  let wrapGridCells = false;
+  let autoRefreshPreview = true;
   let sortColIdx = -1;
   let sortDir = 1;
   let lastDiagnostics = [];
@@ -1019,6 +1143,8 @@ class PowerQueryEditorPanel implements vscode.Disposable {
         if (ta && d) {
           ta.focus();
           ta.setSelectionRange(d.start, Math.max(d.end, d.start + 1));
+          const lineHeight = parseFloat(getComputedStyle(ta).lineHeight) || 18;
+          ta.scrollTop = Math.max(0, (d.line - 3) * lineHeight);
         }
       });
     });
@@ -1068,43 +1194,74 @@ class PowerQueryEditorPanel implements vscode.Disposable {
       const timingInfo = typeof p.elapsedMs === 'number' ? (' | ' + p.elapsedMs + 'ms' + (p.sessionReused ? ' warm' : '')) : '';
       const stepInfo = p.stepName ? (' | Step: ' + p.stepName) : '';
 
-      // Apply client-side filter & sort
       const filterLower = previewRowFilter.trim().toLowerCase();
-      let displayRows = p.rows.map((row, origIdx) => ({ row, origIdx }));
-      if (filterLower) {
-        displayRows = displayRows.filter(({ row }) => row.some(cell => String(cell ?? '').toLowerCase().includes(filterLower)));
-      }
-      if (sortColIdx >= 0 && sortColIdx < p.columns.length) {
-        displayRows = [...displayRows].sort((a, b) => {
-          const av = String(a.row[sortColIdx] ?? '');
-          const bv = String(b.row[sortColIdx] ?? '');
-          const an = Number(av.replace(/[$,%\s,]/g, ''));
-          const bn = Number(bv.replace(/[$,%\s,]/g, ''));
-          if (av.trim() !== '' && bv.trim() !== '' && !Number.isNaN(an) && !Number.isNaN(bn)) {
-            return (an - bn) * sortDir;
-          }
-          return av.localeCompare(bv) * sortDir;
-        });
-      }
+      const computeDisplayRows = () => {
+        const term = previewRowFilter.trim().toLowerCase();
+        let rows = p.rows.map((row, origIdx) => ({ row, origIdx }));
+        if (term) {
+          rows = rows.filter(({ row }) => row.some(cell => String(cell ?? '').toLowerCase().includes(term)));
+        }
+        if (sortColIdx >= 0 && sortColIdx < p.columns.length) {
+          rows = [...rows].sort((a, b) => {
+            const av = String(a.row[sortColIdx] ?? '');
+            const bv = String(b.row[sortColIdx] ?? '');
+            const an = Number(av.replace(/[$,%\s,]/g, ''));
+            const bn = Number(bv.replace(/[$,%\s,]/g, ''));
+            if (av.trim() !== '' && bv.trim() !== '' && !Number.isNaN(an) && !Number.isNaN(bn)) {
+              return (an - bn) * sortDir;
+            }
+            return av.localeCompare(bv) * sortDir;
+          });
+        }
+        return rows;
+      };
+      let displayRows = computeDisplayRows();
 
       const typeBadge = (t) => t === 'number' ? '123' : t === 'logical' ? 'T/F' : t === 'date' ? 'Date' : t === 'text' ? 'ABC' : t === 'mixed' ? 'Any' : 'Null';
       const profiles = p.profiles || [];
 
-      let html = '<div class="preview-tools">'
+      const stepBannerHtml = p.stepName && q.steps.length > 1
+        ? (() => {
+            const sIdx = q.steps.findIndex(s => s.name.toLowerCase() === p.stepName.toLowerCase());
+            const posText = sIdx >= 0 ? (' (' + (sIdx + 1) + ' of ' + q.steps.length + ')') : '';
+            return '<div class="step-banner"><span>Previewing intermediate step <strong>' + esc(p.stepName) + '</strong>' + posText + '</span>'
+              + '<button id="btnPreviewFinal" class="primary">Preview Final Output</button></div>';
+          })()
+        : '';
+
+      const renderTbodyHtml = (rowsList) => rowsList.map(({ row, origIdx }) =>
+        '<tr><td class="rn">' + (origIdx + 1) + '</td>' + p.columns.map((_, ci) => {
+          const val = row[ci] ?? '';
+          return '<td data-ci="' + ci + '" data-val="' + esc(val) + '" title="' + esc(val) + ' (right-click for actions)">' + esc(val) + '</td>';
+        }).join('') + '</tr>'
+      ).join('');
+
+      const countSummary = (rowsList) => {
+        const term = previewRowFilter.trim();
+        return p.columns.length + ' columns, ' + rowsList.length
+          + (term ? (' / ' + p.rows.length + ' matched') : '')
+          + ' of ' + (p.totalRowCount ?? p.rows.length) + ' rows'
+          + (p.truncated ? ' (capped)' : '') + stepInfo + timingInfo
+          + (p.message ? ' | ' + p.message : '');
+      };
+
+      let html = stepBannerHtml
+        + '<div class="preview-tools">'
         + '<input id="previewFilterInput" placeholder="Filter preview rows..." value="' + esc(previewRowFilter) + '" aria-label="Filter preview rows" />'
         + '<select id="previewMaxRowsSel" aria-label="Max preview rows">'
         + [50, 100, 200, 500, 1000].map(n => '<option value="' + n + '"' + (previewMaxRows === n ? ' selected' : '') + '>' + n + ' rows</option>').join('')
         + '</select>'
         + '<button id="btnToggleQuality" title="Toggle column type & quality profiling">' + (showColumnQuality ? 'Hide Quality' : 'Column Quality') + '</button>'
+        + '<button id="btnToggleWrap" title="Toggle wrapping long cell text">' + (wrapGridCells ? 'No Wrap' : 'Wrap Text') + '</button>'
+        + '<label class="chk" title="Automatically re-run Excel live preview after right-click grid transforms"><input id="chkAutoRefresh" type="checkbox"' + (autoRefreshPreview ? ' checked' : '') + ' />Auto-preview</label>'
         + '<button id="btnCopyTsv" title="Copy visible grid as TSV">Copy TSV</button>'
         + '<button id="btnCopyCsv" title="Copy visible grid as CSV">Copy CSV</button>'
         + '<button id="btnCopyMd" title="Copy visible grid as Markdown table">Copy MD</button>'
         + '</div>'
         + '<div class="preview-bar">'
-        + '<span>' + esc(p.columns.length + ' columns, ' + displayRows.length + (filterLower ? (' / ' + p.rows.length + ' matched') : '') + ' of ' + (p.totalRowCount ?? p.rows.length) + ' rows' + (p.truncated ? ' (capped)' : '') + stepInfo + timingInfo)
-        + (p.message ? ' | ' + esc(p.message) : '') + '</span>'
+        + '<span id="previewCountText">' + esc(countSummary(displayRows)) + '</span>'
         + '<span class="' + badgeClass + '">' + esc(sourceLabel) + '</span>'
-        + '</div><table class="grid"><thead><tr><th class="rn">#</th>'
+        + '</div><table class="grid' + (wrapGridCells ? ' wrap-cells' : '') + '"><thead><tr><th class="rn">#</th>'
         + p.columns.map((c, ci) => {
           const prof = profiles[ci];
           const arrow = sortColIdx === ci ? (sortDir === 1 ? ' ▲' : ' ▼') : '';
@@ -1122,25 +1279,50 @@ class PowerQueryEditorPanel implements vscode.Disposable {
           const pill = prof ? '<span class="type-pill">' + typeBadge(prof.inferredType) + '</span>' : '';
           return '<th data-ci="' + ci + '" title="' + esc(tip) + '"><div class="th-top"><span>' + esc(c) + arrow + '</span>' + pill + '</div>' + qualHtml + '</th>';
         }).join('')
-        + '</tr></thead><tbody>';
-      displayRows.forEach(({ row, origIdx }) => {
-        html += '<tr><td class="rn">' + (origIdx + 1) + '</td>' + p.columns.map((colName, ci) => {
-          const val = row[ci] ?? '';
-          return '<td data-ci="' + ci + '" data-val="' + esc(val) + '" title="' + esc(val) + ' (right-click for actions)">' + esc(val) + '</td>';
-        }).join('') + '</tr>';
-      });
-      html += '</tbody></table>';
+        + '</tr></thead><tbody id="previewTbody">'
+        + renderTbodyHtml(displayRows)
+        + '</tbody></table>';
       el.innerHTML = html;
       el.scrollTop = prevScrollTop;
       el.scrollLeft = prevScrollLeft;
 
+      const bindCellContextMenus = () => {
+        el.querySelectorAll('#previewTbody td[data-ci]').forEach(td => {
+          td.addEventListener('contextmenu', (ev) => {
+            ev.preventDefault();
+            const ci = Number(td.getAttribute('data-ci'));
+            const colName = p.columns[ci];
+            const inferredType = profiles[ci]?.inferredType;
+            const val = td.getAttribute('data-val') ?? '';
+            const shortVal = val.length > 24 ? (val.slice(0, 23) + '…') : val;
+            showContextMenu(ev.clientX, ev.clientY, colName, [
+              { label: 'Copy Value', run: () => vscode.postMessage({ type: 'copyPreviewText', label: 'cell value', text: val }) },
+              { sep: true },
+              { label: 'Filter Equals "' + shortVal + '"', run: () => runGridAction('filterEquals', colName, { value: val, inferredType }) },
+              { label: 'Filter Does Not Equal "' + shortVal + '"', run: () => runGridAction('filterNotEquals', colName, { value: val, inferredType }) },
+            ]);
+          });
+        });
+      };
+      bindCellContextMenus();
+
+      const btnFinal = $('btnPreviewFinal');
+      if (btnFinal) {
+        btnFinal.addEventListener('click', () => {
+          selectedStepIndex = Math.max(0, q.steps.length - 1);
+          syncFormulaBar();
+          triggerPreview('');
+        });
+      }
       const fInput = $('previewFilterInput');
       if (fInput) {
         fInput.addEventListener('input', (ev) => {
           previewRowFilter = ev.target.value;
-          renderCenter();
-          const again = $('previewFilterInput');
-          if (again) { again.focus(); again.setSelectionRange(previewRowFilter.length, previewRowFilter.length); }
+          displayRows = computeDisplayRows();
+          const tb = $('previewTbody');
+          const ct = $('previewCountText');
+          if (tb) { tb.innerHTML = renderTbodyHtml(displayRows); bindCellContextMenus(); }
+          if (ct) { ct.textContent = countSummary(displayRows); }
         });
       }
       const maxSel = $('previewMaxRowsSel');
@@ -1151,6 +1333,9 @@ class PowerQueryEditorPanel implements vscode.Disposable {
         });
       }
       $('btnToggleQuality').addEventListener('click', () => { showColumnQuality = !showColumnQuality; renderCenter(); });
+      $('btnToggleWrap').addEventListener('click', () => { wrapGridCells = !wrapGridCells; renderCenter(); });
+      const chkAuto = $('chkAutoRefresh');
+      if (chkAuto) chkAuto.addEventListener('change', (ev) => { autoRefreshPreview = !!ev.target.checked; });
       const serializeGrid = (fmt) => {
         const rowsOnly = displayRows.map(d => d.row);
         if (fmt === 'tsv') {
@@ -1197,21 +1382,6 @@ class PowerQueryEditorPanel implements vscode.Disposable {
           ]);
         });
       });
-      el.querySelectorAll('table.grid td[data-ci]').forEach(td => {
-        td.addEventListener('contextmenu', (ev) => {
-          ev.preventDefault();
-          const ci = Number(td.getAttribute('data-ci'));
-          const colName = p.columns[ci];
-          const val = td.getAttribute('data-val') ?? '';
-          const shortVal = val.length > 24 ? (val.slice(0, 23) + '…') : val;
-          showContextMenu(ev.clientX, ev.clientY, colName, [
-            { label: 'Copy Value', run: () => vscode.postMessage({ type: 'copyPreviewText', label: 'cell value', text: val }) },
-            { sep: true },
-            { label: 'Filter Equals "' + shortVal + '"', run: () => runGridAction('filterEquals', colName, { value: val }) },
-            { label: 'Filter Does Not Equal "' + shortVal + '"', run: () => runGridAction('filterNotEquals', colName, { value: val }) },
-          ]);
-        });
-      });
       return;
     }
 
@@ -1230,22 +1400,26 @@ class PowerQueryEditorPanel implements vscode.Disposable {
       nodes.push({ name: q.name, x: 260, y: midY, role: 'current' });
       downstream.forEach((name, i) => nodes.push({ name, x: 480, y: 40 + i * 56, role: 'downstream' }));
       const height = Math.max(220, Math.max(upstream.length, downstream.length, 1) * 60 + 60);
-      let svg = '<div class="dep-wrap"><svg class="dep-svg" width="680" height="' + height + '" viewBox="0 0 680 ' + height + '">';
+      const cycleNodeNames = new Set(cycles.flatMap(c => (c.cycle || []).map(x => x.toLowerCase())));
+      let svg = '<div class="dep-wrap"><svg class="dep-svg" width="680" height="' + height + '" viewBox="0 0 680 ' + height + '">'
+        + '<defs><marker id="depArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="var(--muted)" /></marker></defs>';
       upstream.forEach((_, i) => {
         const y1 = 56 + i * 56;
-        svg += '<line x1="200" y1="' + y1 + '" x2="260" y2="' + (midY + 16) + '" stroke="var(--muted)" stroke-width="1.5" />';
+        svg += '<line x1="200" y1="' + y1 + '" x2="258" y2="' + (midY + 16) + '" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#depArrow)" />';
       });
       downstream.forEach((_, i) => {
         const y2 = 56 + i * 56;
-        svg += '<line x1="420" y1="' + (midY + 16) + '" x2="480" y2="' + y2 + '" stroke="var(--muted)" stroke-width="1.5" />';
+        svg += '<line x1="420" y1="' + (midY + 16) + '" x2="478" y2="' + y2 + '" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#depArrow)" />';
       });
       for (const n of nodes) {
+        const inCycle = cycleNodeNames.has(n.name.toLowerCase());
         const fill = n.role === 'current' ? 'var(--accent)' : 'var(--side)';
+        const stroke = inCycle ? 'var(--err-border)' : 'var(--border)';
         const textFill = n.role === 'current' ? '#ffffff' : 'var(--fg)';
         const label = n.name.length > 22 ? (n.name.slice(0, 21) + '…') : n.name;
         svg += '<g class="dep-node" tabindex="0" role="button" data-q="' + esc(n.name) + '" style="cursor:pointer">'
-          + '<title>' + esc(n.name) + '</title>'
-          + '<rect x="' + n.x + '" y="' + n.y + '" width="160" height="32" rx="4" fill="' + fill + '" stroke="var(--border)" stroke-width="1.5" />'
+          + '<title>' + esc(n.name + (inCycle ? ' (cyclic dependency)' : '')) + '</title>'
+          + '<rect x="' + n.x + '" y="' + n.y + '" width="160" height="32" rx="4" fill="' + fill + '" stroke="' + stroke + '" stroke-width="' + (inCycle ? '2.5' : '1.5') + '" />'
           + '<text x="' + (n.x + 80) + '" y="' + (n.y + 20) + '" fill="' + textFill + '" text-anchor="middle" font-size="12">' + esc(label) + '</text>'
           + '</g>';
       }
@@ -1365,8 +1539,12 @@ class PowerQueryEditorPanel implements vscode.Disposable {
       row.addEventListener('click', (ev) => {
         if (ev.target.tagName === 'BUTTON') return;
         selectedStepIndex = Number(row.getAttribute('data-idx'));
+        stepRows.forEach((r, ri) => {
+          const isSel = ri === selectedStepIndex;
+          r.classList.toggle('selected', isSel);
+          r.setAttribute('aria-selected', isSel ? 'true' : 'false');
+        });
         syncFormulaBar();
-        renderSettings();
       });
       row.addEventListener('dblclick', (ev) => {
         if (ev.target.tagName === 'BUTTON') return;
@@ -1431,13 +1609,13 @@ class PowerQueryEditorPanel implements vscode.Disposable {
   function applyFormulaBar() {
     if (!state?.selectedQuery) return;
     if (selectedStepIndex >= 0 && selectedStepIndex < state.selectedQuery.steps.length) {
-      vscode.postMessage({
+      confirmDiscardIfDirty(() => vscode.postMessage({
         type: 'applyStepMutation',
         queryName: state.selectedQuery.name,
         op: 'updateExpression',
         index: selectedStepIndex,
         expression: $('fxInput').value,
-      });
+      }));
     } else {
       draftFormula = $('fxInput').value;
       saveCurrent();
@@ -1454,7 +1632,6 @@ class PowerQueryEditorPanel implements vscode.Disposable {
       groupId: $('propGroup') ? ($('propGroup').value || null) : state.selectedQuery.groupId,
       isPrivate: $('propPrivate') ? $('propPrivate').checked : state.selectedQuery.isPrivate,
     });
-    setDirty(false);
   }
 
   function hideContextMenu() {
@@ -1468,37 +1645,60 @@ class PowerQueryEditorPanel implements vscode.Disposable {
     let html = '<div class="ctx-hdr">' + esc(header) + '</div>';
     items.forEach((it, idx) => {
       if (it.sep) { html += '<div class="ctx-sep"></div>'; }
-      else { html += '<div class="ctx-item" role="menuitem" data-midx="' + idx + '">' + esc(it.label) + '</div>'; }
+      else { html += '<div class="ctx-item" role="menuitem" tabindex="-1" data-midx="' + idx + '">' + esc(it.label) + '</div>'; }
     });
     m.innerHTML = html;
+    m.style.left = '0px';
+    m.style.top = '0px';
     m.classList.add('visible');
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     const rect = m.getBoundingClientRect();
     m.style.left = Math.max(4, Math.min(x, vw - rect.width - 6)) + 'px';
     m.style.top = Math.max(4, Math.min(y, vh - rect.height - 6)) + 'px';
-    m.querySelectorAll('.ctx-item').forEach(el => {
+    const menuItems = Array.from(m.querySelectorAll('.ctx-item'));
+    menuItems.forEach((el, mi) => {
       el.addEventListener('click', () => {
         const it = items[Number(el.getAttribute('data-midx'))];
         hideContextMenu();
         if (it && it.run) it.run();
       });
+      el.addEventListener('keydown', (ev) => {
+        if (ev.key === 'ArrowDown') { ev.preventDefault(); menuItems[(mi + 1) % menuItems.length]?.focus(); }
+        else if (ev.key === 'ArrowUp') { ev.preventDefault(); menuItems[(mi - 1 + menuItems.length) % menuItems.length]?.focus(); }
+        else if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); el.click(); }
+      });
     });
+    if (menuItems[0]) menuItems[0].focus();
   }
 
   function runGridAction(action, column, extra) {
     if (!state?.selectedQuery) return;
+    const steps = state.selectedQuery.steps || [];
+    let afterStepIndex = steps.length - 1;
+    if (state.preview?.stepName) {
+      const sIdx = steps.findIndex(s => s.name.toLowerCase() === state.preview.stepName.toLowerCase());
+      if (sIdx >= 0) afterStepIndex = sIdx;
+    } else if (selectedStepIndex >= 0 && selectedStepIndex < steps.length) {
+      afterStepIndex = selectedStepIndex;
+    }
     confirmDiscardIfDirty(() => vscode.postMessage({
       type: 'applyStepMutation',
       queryName: state.selectedQuery.name,
       op: 'gridAction',
       action,
       column,
+      afterStepIndex,
+      autoRefreshPreview,
+      maxRows: previewMaxRows,
       ...(extra || {}),
     }));
   }
 
   document.addEventListener('click', hideContextMenu);
+  document.addEventListener('scroll', hideContextMenu, true);
+  window.addEventListener('resize', hideContextMenu);
+  window.addEventListener('blur', hideContextMenu);
   document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') hideContextMenu(); });
 
   function triggerPreview(explicitStepName) {
@@ -1506,7 +1706,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
     clearError();
     const steps = state.selectedQuery.steps || [];
     const stepName = explicitStepName !== undefined
-      ? explicitStepName
+      ? (explicitStepName || undefined)
       : (selectedStepIndex >= 0 && selectedStepIndex < steps.length - 1 ? steps[selectedStepIndex].name : undefined);
     vscode.postMessage({
       type: 'previewInExcel',
@@ -1551,11 +1751,16 @@ class PowerQueryEditorPanel implements vscode.Disposable {
   document.querySelectorAll('[data-step]').forEach(btn => {
     btn.addEventListener('click', () => {
       if (!state?.selectedQuery) return;
+      const steps = state.selectedQuery.steps || [];
+      const afterStepIndex = selectedStepIndex >= 0 && selectedStepIndex < steps.length ? selectedStepIndex : steps.length - 1;
       confirmDiscardIfDirty(() => vscode.postMessage({
         type: 'applyStepMutation',
         queryName: state.selectedQuery.name,
         op: 'addQuickStep',
         template: btn.getAttribute('data-step'),
+        afterStepIndex,
+        autoRefreshPreview,
+        maxRows: previewMaxRows,
       }));
     });
   });
@@ -1582,6 +1787,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
         previewRowFilter = '';
         sortColIdx = -1;
         sortDir = 1;
+        lastDiagnostics = [];
       }
       lastQueryName = currName;
       const tabCode = $('tabCode');
@@ -1640,11 +1846,16 @@ class PowerQueryEditorPanel implements vscode.Disposable {
       pendingConfirms.delete(msg.requestId);
       if (cb) cb(msg.choice);
     } else if (msg.type === 'formatted') {
+      const changed = msg.formula !== draftFormula;
       draftFormula = msg.formula;
       const ta = $('codeEditor');
       if (ta) ta.value = msg.formula;
-      setDirty(true);
-      setStatus('Formatted M code (Ctrl+S to save).');
+      if (changed) {
+        setDirty(true);
+        setStatus('Formatted M code (Ctrl+S to save).');
+      } else {
+        setStatus('M code is already formatted.');
+      }
       scheduleDiagnostics(draftFormula);
     } else if (msg.type === 'error') {
       previewLoading = false;
