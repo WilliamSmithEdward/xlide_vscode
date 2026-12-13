@@ -101,7 +101,7 @@ export class AccessPageStore {
 		}
 		this.pages = [];
 		for (let page = 0; page < pageCount(data); page += 1) {
-			this.pages.push(Buffer.from(data.subarray(page * ACCESS_PAGE_SIZE, (page + 1) * ACCESS_PAGE_SIZE)));
+			this.pages.push(data.subarray(page * ACCESS_PAGE_SIZE, (page + 1) * ACCESS_PAGE_SIZE));
 		}
 	}
 
@@ -179,7 +179,7 @@ export function readUsageMap(store: AccessPageStore, page: number, row: number):
 					+ `0x${chunk[0].toString(16)}, not a usage bitmap.`,
 				);
 			}
-			chunks.push(Buffer.from(chunk.subarray(USAGE_BITMAP_PAGE_DATA)));
+			chunks.push(chunk.subarray(USAGE_BITMAP_PAGE_DATA));
 		}
 		return new AccessUsageMap(page, row, kind, 0, Buffer.concat(chunks), refs);
 	}

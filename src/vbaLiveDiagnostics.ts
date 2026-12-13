@@ -485,6 +485,13 @@ export function registerVbaDiagnostics(
                 // project/settings context. A new scheduler generation still
                 // runs after external changes, even when the text is unchanged.
                 scheduler.shouldPublish(key, generation, pass);
+                // Promote completed early diagnostics into lastDiagnostics so
+                // subsequent tab switches see this version as already analyzed.
+                lastDiagnostics.set(key, {
+                    uri: completed.uri,
+                    version: completed.version,
+                    diagnostics: completed.diagnostics,
+                });
                 return;
             }
             await runPassAsync(document, generation, pass);

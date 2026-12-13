@@ -326,7 +326,7 @@ async function replaceBodyLine(
  * behavior as completed loops.
  */
 export function registerVbaLoopIteratorSync(context: vscode.ExtensionContext): void {
-    const applying = new WeakSet<vscode.TextDocument>();
+    const applying = new WeakMap<vscode.TextDocument, { range: vscode.Range; text: string }>();
     const pendingFollowup = new WeakMap<vscode.TextDocument, { lineIndex: number; character: number }>();
 
     const syncDocumentAt = async (doc: vscode.TextDocument, lineIndex: number, character: number): Promise<void> => {
@@ -340,16 +340,14 @@ export function registerVbaLoopIteratorSync(context: vscode.ExtensionContext): v
         const syncEdit = resolveLoopIteratorSyncEdit(doc.getText(), offset);
         if (!syncEdit) { return; }
 
-        applying.add(doc);
+        const editRange = new vscode.Range(
+            doc.positionAt(syncEdit.span.start),
+            doc.positionAt(syncEdit.span.end),
+        );
+        applying.set(doc, { range: editRange, text: syncEdit.newText });
         try {
             await editor.edit(
-                (eb) => eb.replace(
-                    new vscode.Range(
-                        doc.positionAt(syncEdit.span.start),
-                        doc.positionAt(syncEdit.span.end),
-                    ),
-                    syncEdit.newText,
-                ),
+                (eb) => eb.replace(editRange, syncEdit.newText),
                 { undoStopBefore: false, undoStopAfter: false },
             );
         } catch {
@@ -370,13 +368,26 @@ export function registerVbaLoopIteratorSync(context: vscode.ExtensionContext): v
         if (!change) { return; }
         if (/[\r\n]/.test(change.text)) { return; }
 
-        const lineIndex = Math.min(change.range.start.line, doc.lineCount - 1);
-        const lineText = doc.lineAt(lineIndex).text;
-        const character = Math.min(lineText.length, change.range.start.character + change.text.length);
-        if (applying.has(doc)) {
+        const selfEdit = applying.get(doc);
+        if (selfEdit) {
+            if (
+                change.text === selfEdit.text &&
+                change.range.start.line === selfEdit.range.start.line &&
+                change.range.start.character === selfEdit.range.start.character &&
+                change.range.end.line === selfEdit.range.end.line &&
+                change.range.end.character === selfEdit.range.end.character
+            ) {
+                return;
+            }
+            const lineIndex = Math.min(change.range.start.line, doc.lineCount - 1);
+            const lineText = doc.lineAt(lineIndex).text;
+            const character = Math.min(lineText.length, change.range.start.character + change.text.length);
             pendingFollowup.set(doc, { lineIndex, character });
             return;
         }
+        const lineIndex = Math.min(change.range.start.line, doc.lineCount - 1);
+        const lineText = doc.lineAt(lineIndex).text;
+        const character = Math.min(lineText.length, change.range.start.character + change.text.length);
         void syncDocumentAt(doc, lineIndex, character);
     });
 

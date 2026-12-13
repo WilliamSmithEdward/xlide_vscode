@@ -841,7 +841,7 @@ function deleteDrawingShape(pkg: Package, parts: SheetParts, shape: DrawingShape
 		if (new RegExp(`\\br:(?:embed|link|id)="${id}"`).test(rest)) { continue; }
 		const rel = pkg.relationships(path).find((r) => r.id === id);
 		pkg.removeRelationship(path, id);
-		if (rel && pkg.has(rel.path)) { pkg.removePart(rel.path); }
+		if (rel && pkg.has(rel.path) && !pkg.isReferenced(rel.path)) { pkg.removePart(rel.path); }
 	}
 	removeDrawingIfEmpty(pkg, parts);
 }

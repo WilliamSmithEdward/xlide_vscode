@@ -570,7 +570,7 @@ function movedShape(elementXml: string, shape: SlideShape, edit: ShapeEdit): str
 	if (!props) {
 		throw new ShapeError(`'${shape.info.name}' has no ${propsName}; the slide part is not one PowerPoint wrote.`);
 	}
-	const xfrm = findElement(elementXml, 'a:xfrm', props.start, props.end);
+	const xfrm = propsName === 'p:xfrm' ? props : findElement(elementXml, 'a:xfrm', props.start, props.end);
 	if (xfrm) {
 		// Keep any rotation or flip the shape already carries.
 		const old = elementXml.slice(xfrm.start, xfrm.end);
