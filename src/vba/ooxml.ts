@@ -247,7 +247,7 @@ export class Package {
 
 	private referenced(path: string): boolean {
 		return this.zip.names().filter((name) => name.endsWith('.rels')).some((rels) => {
-			const part = rels.replace(/_rels\/([^/]+)\.rels$/, '$1');
+			const part = rels === '_rels/.rels' ? '' : rels.replace(/_rels\/([^/]+)\.rels$/, '$1');
 			return this.relationships(part).some((rel) => rel.path === path);
 		});
 	}

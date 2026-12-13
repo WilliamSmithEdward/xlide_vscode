@@ -1373,5 +1373,29 @@ describe('agent write review (diff + tree badge, native surfaces only)', () => {
             expect(reviewDiffsOf('Module1')).toEqual([]);
             expect(reviewDiffsOf('Module2')).toHaveLength(1);
         });
+
+        it('rejects kind="class" and kind="standard" when overwriting an existing document or userform module', async () => {
+            const target = path.join(tempDir, 'DocGuard.xlsm');
+            const call = vi.fn(async (cmd: string) => {
+                if (cmd === 'listModules') {
+                    return [
+                        { name: 'ThisWorkbook', type: 'document' },
+                        { name: 'UserForm1', type: 'userform' },
+                    ];
+                }
+                throw new Error(`unexpected ${cmd}`);
+            });
+            const tool = writeTool(call);
+            for (const [moduleName, expectedType] of [['ThisWorkbook', 'document'], ['UserForm1', 'userform']] as const) {
+                for (const kind of ['class', 'standard'] as const) {
+                    const res = await tool?.invoke(
+                        { input: { filePath: target, moduleName, source: 'Option Explicit\r\n', kind } },
+                        undefined,
+                    );
+                    const text = (res as { parts?: Array<{ value?: string }> })?.parts?.[0]?.value ?? '';
+                    expect(text).toContain(`"${moduleName}" is already a ${expectedType} module`);
+                }
+            }
+        });
     });
 });

@@ -23,6 +23,7 @@ import {
 } from './gitFileHistory';
 import { moduleChanges, snapshotsByName, type GitModuleCompareDeps, type ModuleChangeKind } from './gitModuleCompare';
 import { startPerformanceTrace } from './performanceTrace';
+import { projectIdentityKey } from './projectIdentity';
 
 export interface GitProjectMarks {
 	/** Modules that differ from HEAD, keyed by lowercased module name. */
@@ -67,8 +68,9 @@ export class GitChangeMarks implements GitChangeMarksSource, vscode.Disposable {
 	readonly onDidChange = this._emitter.event;
 	private readonly _cache = new Map<string, CacheEntry>();
 	private readonly _inFlight = new Map<string, Promise<void>>();
+	private readonly _pending = new Set<string>();
 	/** Projects whose marks the tree has asked for; only these are recomputed on a git change. */
-	private readonly _wanted = new Set<string>();
+	private readonly _wanted = new Map<string, string>();
 	private _disposed = false;
 
 	constructor(
@@ -77,8 +79,9 @@ export class GitChangeMarks implements GitChangeMarksSource, vscode.Disposable {
 	) {}
 
 	marksFor(projectPath: string): GitProjectMarks | undefined {
-		this._wanted.add(projectPath);
-		const entry = this._cache.get(projectPath);
+		const key = projectIdentityKey(projectPath);
+		this._wanted.set(key, projectPath);
+		const entry = this._cache.get(key);
 		const stamp = this._stat(projectPath);
 		if (entry && !entry.stale && stamp && entry.mtimeMs === stamp.mtimeMs && entry.size === stamp.size) {
 			return entry.marks;
@@ -89,12 +92,14 @@ export class GitChangeMarks implements GitChangeMarksSource, vscode.Disposable {
 
 	/** A project's file changed: its marks are recomputed on the next ask, or now if the tree has asked before. */
 	invalidate(projectPath: string): void {
-		const entry = this._cache.get(projectPath);
+		const key = projectIdentityKey(projectPath);
+		const entry = this._cache.get(key);
 		if (entry) {
 			entry.stale = true;
 		}
-		if (this._wanted.has(projectPath)) {
-			this._schedule(projectPath);
+		const wantedPath = this._wanted.get(key);
+		if (wantedPath !== undefined) {
+			this._schedule(wantedPath, true);
 		}
 	}
 
@@ -103,13 +108,14 @@ export class GitChangeMarks implements GitChangeMarksSource, vscode.Disposable {
 		for (const entry of this._cache.values()) {
 			entry.stale = true;
 		}
-		for (const projectPath of this._wanted) {
-			this._schedule(projectPath);
+		for (const projectPath of this._wanted.values()) {
+			this._schedule(projectPath, true);
 		}
 	}
 
 	dispose(): void {
 		this._disposed = true;
+		this._pending.clear();
 		this._emitter.dispose();
 	}
 
@@ -125,34 +131,41 @@ export class GitChangeMarks implements GitChangeMarksSource, vscode.Disposable {
 		}
 	}
 
-	private _schedule(projectPath: string): void {
-		if (this._inFlight.has(projectPath)) {
+	private _schedule(projectPath: string, queueIfInFlight = false): void {
+		const key = projectIdentityKey(projectPath);
+		if (this._inFlight.has(key)) {
+			if (queueIfInFlight) {
+				this._pending.add(key);
+			}
 			return;
 		}
-		const run = this._compute(projectPath)
+		const run = this._compute(key, projectPath)
 			.catch((err) => {
 				this._log(`[git marks] ${path.basename(projectPath)}: ${err instanceof Error ? err.message : String(err)}`);
 			})
 			.finally(() => {
-				this._inFlight.delete(projectPath);
+				this._inFlight.delete(key);
+				if (this._pending.delete(key) && !this._disposed) {
+					this._schedule(this._wanted.get(key) ?? projectPath);
+				}
 			});
-		this._inFlight.set(projectPath, run);
+		this._inFlight.set(key, run);
 	}
 
-	private async _compute(projectPath: string): Promise<void> {
+	private async _compute(key: string, projectPath: string): Promise<void> {
 		const stamp = this._stat(projectPath);
 		if (!stamp) {
-			this._store(projectPath, { mtimeMs: -1, size: -1, marks: undefined, stale: false });
+			this._store(key, projectPath, { mtimeMs: -1, size: -1, marks: undefined, stale: false });
 			return;
 		}
 		const trace = startPerformanceTrace('gitMarks', path.basename(projectPath));
 		try {
 			const marks = await this._marks(projectPath);
-			this._store(projectPath, { ...stamp, marks, stale: false });
+			this._store(key, projectPath, { ...stamp, marks, stale: false });
 			trace.end('ok', path.basename(projectPath));
 		} catch (err) {
 			trace.end('failed', path.basename(projectPath));
-			this._store(projectPath, { ...stamp, marks: undefined, stale: false });
+			this._store(key, projectPath, { ...stamp, marks: undefined, stale: false });
 			throw err;
 		}
 	}
@@ -184,12 +197,12 @@ export class GitChangeMarks implements GitChangeMarksSource, vscode.Disposable {
 		return { byModule, removed, head };
 	}
 
-	private _store(projectPath: string, entry: CacheEntry): void {
+	private _store(key: string, projectPath: string, entry: CacheEntry): void {
 		if (this._disposed) {
 			return;
 		}
-		const previous = this._cache.get(projectPath);
-		this._cache.set(projectPath, entry);
+		const previous = this._cache.get(key);
+		this._cache.set(key, entry);
 		if (!sameMarks(previous?.marks, entry.marks)) {
 			this._emitter.fire(projectPath);
 		}
@@ -219,21 +232,44 @@ function sameMarks(a: GitProjectMarks | undefined, b: GitProjectMarks | undefine
  */
 export function watchRepositoriesForMarks(marks: GitChangeMarks): vscode.Disposable[] {
 	const disposables: vscode.Disposable[] = [];
-	const watcher = vscode.workspace.createFileSystemWatcher('**/.git/{HEAD,index,packed-refs}');
 	const changed = (): void => marks.invalidateAll();
-	disposables.push(watcher, watcher.onDidChange(changed), watcher.onDidCreate(changed), watcher.onDidDelete(changed));
-	const gitExtension = vscode.extensions.getExtension<{ getAPI(version: 1): GitApiSubset }>('vscode.git');
-	if (gitExtension?.isActive) {
+	for (const glob of ['**/.git/{HEAD,index,packed-refs}', '**/.git/refs/heads/**']) {
+		const watcher = vscode.workspace.createFileSystemWatcher(glob);
+		disposables.push(watcher, watcher.onDidChange(changed), watcher.onDidCreate(changed), watcher.onDidDelete(changed));
+	}
+	let disposed = false;
+	const lateDisposables: vscode.Disposable[] = [];
+	disposables.push({
+		dispose: () => {
+			disposed = true;
+			for (const item of lateDisposables.splice(0)) {
+				item.dispose();
+			}
+		},
+	});
+	const attachGitApi = (exportsObj: { getAPI(version: 1): GitApiSubset } | undefined): void => {
+		if (disposed || !exportsObj) {
+			return;
+		}
 		try {
-			const api = gitExtension.exports.getAPI(1);
+			const api = exportsObj.getAPI(1);
 			const follow = (repository: GitRepositorySubset): void => {
-				disposables.push(repository.state.onDidChange(changed));
+				if (disposed) {
+					return;
+				}
+				lateDisposables.push(repository.state.onDidChange(changed));
 			};
 			api.repositories.forEach(follow);
-			disposables.push(api.onDidOpenRepository(follow));
+			lateDisposables.push(api.onDidOpenRepository(follow));
 		} catch {
-			// The path watcher above still covers the workspace's own repository.
+			// The path watchers above still cover the workspace's own repository.
 		}
+	};
+	const gitExtension = vscode.extensions.getExtension<{ getAPI(version: 1): GitApiSubset }>('vscode.git');
+	if (gitExtension?.isActive) {
+		attachGitApi(gitExtension.exports);
+	} else if (gitExtension && typeof gitExtension.activate === 'function') {
+		void Promise.resolve(gitExtension.activate()).then(attachGitApi, () => undefined);
 	}
 	return disposables;
 }

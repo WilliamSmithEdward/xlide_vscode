@@ -643,7 +643,7 @@ export function registerAgentTools(
                     const existing = (await bridge.call<Array<{ name: string; type: string }>>(
                         'listModules', { path: filePath },
                     )).find((module) => module.name.toLowerCase() === moduleName.toLowerCase());
-                    if (existing && (existing.type === 'standard') !== (kind === 'standard')) {
+                    if (existing && existing.type !== kind) {
                         return textResult(
                             `"${existing.name}" is already a ${existing.type} module, and kind only chooses what a new `
                             + 'module is. Write it without kind, or use a name no module has.',

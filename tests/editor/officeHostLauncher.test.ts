@@ -27,7 +27,9 @@ describe('Excel launcher script', () => {
         const sharedFragments = [
             '$excel = [Runtime.InteropServices.Marshal]::GetActiveObject("Excel.Application")',
             '$excel = New-Object -ComObject Excel.Application',
-            'if (($wb.FullName -ieq $targetPath) -or ($wb.Name -ieq $targetName)) { $workbook = $wb; break }',
+            'function Test-XlideOtherLocalFile($openPath)',
+            'foreach ($__f in $__xlideOpen) { if ($__f.FullName -ieq $targetPath) { $workbook = $__f; break } }',
+            'if (-not $workbook) { foreach ($__f in $__xlideOpen) { if (($__f.Name -ieq $targetName) -and -not (Test-XlideOtherLocalFile $__f.FullName)) { $workbook = $__f; break } } }',
             '$workbook.Activate()',
             '[XlideHelper.XlideWin32]::SetForegroundWindow([IntPtr]$excel.Hwnd)',
         ];
@@ -234,7 +236,8 @@ describe('open-in-application scripts', () => {
         const editable = open('C:\\work\\Report.docm', false);
         expect(editable).toContain('GetActiveObject("Word.Application")');
         expect(editable).toContain('New-Object -ComObject Word.Application');
-        expect(editable).toContain('foreach ($d in @($app.Documents))');
+        expect(editable).toContain('$__xlideOpen = @($app.Documents)');
+        expect(editable).toContain('Test-XlideOtherLocalFile');
         // Documents.Open(FileName, ConfirmConversions, ReadOnly, AddToRecentFiles)
         expect(editable).toContain('if (-not $file) { $file = Invoke-XlideCom { $app.Documents.Open($targetPath, $false, $false, $false) } }');
         expect(open('C:\\work\\Report.docm', true)).toContain('$app.Documents.Open($targetPath, $false, $true, $false)');
@@ -293,7 +296,7 @@ describe('open-in-application scripts', () => {
                 '}',
             ].join('\n'));
             // The close comes before the open, so the open below replaces it.
-            expect(readOnly.indexOf(close)).toBeLessThan(readOnly.indexOf(`if (-not ${copy}) {`));
+            expect(readOnly.indexOf(close)).toBeLessThan(readOnly.lastIndexOf(`if (-not ${copy}) {`));
             expect(readOnly).toContain('XLIDE_OPEN|');
 
             // Asking to edit changes nothing about a copy already open.

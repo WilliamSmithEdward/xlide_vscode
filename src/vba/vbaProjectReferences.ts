@@ -14,8 +14,10 @@
 // rebuilds its Microsoft Forms block byte for byte from its own parsed
 // fields). Nothing here is guessed from prose.
 
+import { decodeCodePage } from './codePages';
 import { dirRecord, readDirRecords, REC_PROJECTMODULES } from './vbaProject';
 
+const REC_PROJECT_CODEPAGE = 0x0003;
 const REC_REFERENCE_NAME = 0x0016;
 const REC_REFERENCE_NAME_UNICODE = 0x003e;
 const REC_REFERENCE_REGISTERED = 0x000d;
@@ -81,37 +83,48 @@ export interface VbaProjectReferenceSpan {
  */
 export function readProjectReferenceSpans(dir: Buffer): VbaProjectReferenceSpan[] {
 	const out: VbaProjectReferenceSpan[] = [];
+	const records = readDirRecords(dir);
+	let codePage = 1252;
+	for (const record of records) {
+		if (record.id === REC_PROJECT_CODEPAGE && record.dataEnd - record.dataStart >= 2) {
+			codePage = dir.readUInt16LE(record.dataStart);
+			break;
+		}
+	}
 	let name = '';
 	let namesStart: number | undefined;
 	// A control reference spans several records, so its entry is pushed at
 	// the first and its end moved along as the rest arrive.
 	let control: number | undefined;
-	for (const record of readDirRecords(dir)) {
+	for (const record of records) {
 		const body = dir.subarray(record.dataStart, record.dataEnd);
 		if (record.id === REC_PROJECTMODULES) {
 			break;
 		}
 		switch (record.id) {
 			case REC_REFERENCE_NAME:
-				name = body.toString('latin1');
+				name = decodeCodePage(body, codePage);
 				namesStart ??= record.start;
 				continue;
 			case REC_REFERENCE_NAME_UNICODE:
+				if (body.length > 0) {
+					name = body.toString('utf16le');
+				}
 				namesStart ??= record.start;
 				continue;
 			case REC_REFERENCE_REGISTERED:
 				// SizeOfLibid then the libid; the trailing reserved fields are ignored.
 				out.push({
-					reference: { name, kind: 'registered', libid: sizedString(body) },
+					reference: { name, kind: 'registered', libid: sizedString(body, codePage) },
 					start: namesStart ?? record.start,
 					end: record.end,
 				});
 				break;
 			case REC_REFERENCE_PROJECT: {
 				// SizeOfLibidAbsolute, LibidAbsolute, SizeOfLibidRelative, LibidRelative.
-				const absolute = sizedString(body);
+				const absolute = sizedString(body, codePage);
 				const rest = body.length >= 4 ? body.subarray(4 + body.readUInt32LE(0)) : Buffer.alloc(0);
-				const relative = sizedString(rest);
+				const relative = sizedString(rest, codePage);
 				out.push({
 					reference: { name, kind: 'project', libid: absolute, ...(relative ? { relativeLibid: relative } : {}) },
 					start: namesStart ?? record.start,
@@ -123,16 +136,34 @@ export function readProjectReferenceSpans(dir: Buffer): VbaProjectReferenceSpan[
 				// The record's own size IS the libid's, so the body is the libid.
 				control = out.length;
 				out.push({
-					reference: { name, kind: 'control', libid: body.toString('latin1') },
+					reference: { name, kind: 'control', libid: decodeCodePage(body, codePage) },
 					start: namesStart ?? record.start,
 					end: record.end,
 				});
 				break;
 			case REC_REFERENCE_CONTROL:
-				if (control !== undefined) { out[control].end = record.end; }
+				if (control !== undefined) {
+					out[control].end = record.end;
+				} else {
+					// [MS-OVBA] 2.3.4.2.2.3: REFERENCEORIGINAL is optional before REFERENCECONTROL.
+					control = out.length;
+					out.push({
+						reference: { name, kind: 'control', libid: sizedString(body, codePage) },
+						start: namesStart ?? record.start,
+						end: record.end,
+					});
+				}
 				break;
 			case REC_REFERENCE_CONTROL_EXTENDED:
-				if (control !== undefined) { out[control].end = record.end; }
+				if (control !== undefined) {
+					out[control].end = record.end;
+					if (!out[control].reference.libid || out[control].reference.libid === NULL_LIBID) {
+						const extendedLibid = sizedString(body, codePage);
+						if (extendedLibid) {
+							out[control].reference.libid = extendedLibid;
+						}
+					}
+				}
 				control = undefined;
 				break;
 			default:
@@ -182,12 +213,12 @@ export function hasMsFormsReference(dir: Buffer): boolean {
 	);
 }
 
-function sizedString(body: Buffer): string {
+function sizedString(body: Buffer, codePage = 1252): string {
 	if (body.length < 4) {
 		return '';
 	}
 	const size = body.readUInt32LE(0);
-	return size > 0 && 4 + size <= body.length ? body.subarray(4, 4 + size).toString('latin1') : '';
+	return size > 0 && 4 + size <= body.length ? decodeCodePage(body.subarray(4, 4 + size), codePage) : '';
 }
 
 function sized(text: string): Buffer {

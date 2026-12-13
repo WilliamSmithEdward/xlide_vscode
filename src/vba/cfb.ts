@@ -392,7 +392,13 @@ export class Cfb {
 		// container storage without its class is dead to OLE (the .frx find).
 		if (clsid && clsid.length === 16 && clsid.some((b) => b !== 0)) {
 			const template = Buffer.alloc(DIR_ENTRY_SIZE);
+			template.writeUInt8(0, 67); // colour: red
 			clsid.copy(template, 80);
+			// Match buildDirEntryBytes's FILETIME stamping for newly created
+			// storages (issue #137: Word needs non-zero FILETIMEs on form storages).
+			const now = fileTimeNow();
+			now.copy(template, 100);
+			now.copy(template, 108);
 			this.directory[target].raw = template;
 		}
 		const siblings = this.collectSubtree(this.directory[parent].childId);
@@ -637,6 +643,9 @@ export class Cfb {
 			return override;
 		}
 		const entry = this.directory[index];
+		if (entry.size === 0 && entry.objType !== OBJTYPE_ROOT) {
+			return Buffer.alloc(0);
+		}
 		if (entry.size < this.miniStreamCutoff && entry.objType !== OBJTYPE_ROOT) {
 			const sectors = this.miniChain(entry.startSector);
 			const parts = sectors.map((s) =>

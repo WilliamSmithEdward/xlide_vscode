@@ -86,16 +86,13 @@ export function decompress(data: Buffer, streamName = '<unknown>', maxBytes = In
 		const decompressedChunkStart = len;
 
 		if (chunkFlag === 0) {
-			if (chunkDataSize !== 4096) {
+			if (chunkDataSize !== 4096 && chunkEnd !== data.length) {
 				throw err(`Raw chunk must have exactly 4096 data bytes; got ${chunkDataSize}.`, headerOffset);
 			}
-			if (pos + 4096 > data.length) {
-				throw err('Truncated raw chunk.', pos);
-			}
-			ensure(4096);
-			data.copy(out, len, pos, pos + 4096);
-			len += 4096;
-			pos += 4096;
+			ensure(chunkDataSize);
+			data.copy(out, len, pos, pos + chunkDataSize);
+			len += chunkDataSize;
+			pos += chunkDataSize;
 			continue;
 		}
 
@@ -160,16 +157,11 @@ export function compress(data: Buffer): Buffer {
 			parts.push(header, encoded);
 			continue;
 		}
-		// Token encoding overflowed (high-entropy input). A raw chunk is only
-		// legal at exactly 4096 data bytes.
-		if (chunk.length !== 4096) {
-			throw new OvbaError(
-				`Final partial chunk (${chunk.length} bytes) encoded to ${encoded.length} bytes, `
-				+ 'exceeding the 4096-byte chunk limit.',
-			);
-		}
+		// Token encoding overflowed (high-entropy input): emit a raw chunk.
+		// For a full chunk this writes 0x3fff; for a final partial chunk
+		// (< 4096 bytes), ntdll RtlCompressBuffer writes 0x3000 | (len - 1).
 		const header = Buffer.alloc(2);
-		header.writeUInt16LE(0x3fff, 0);
+		header.writeUInt16LE(0x3000 | (chunk.length - 1), 0);
 		parts.push(header, Buffer.from(chunk));
 	}
 	return Buffer.concat(parts);

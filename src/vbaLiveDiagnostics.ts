@@ -711,9 +711,12 @@ export function registerVbaDiagnostics(
         const analysisSettings = await analysisSettingsForDiagnostics(projectPath);
         if (!scheduler.isCurrentRun(document, key, generation, documentVersion)) { return; }
         const activeEditor = vscode.window.activeTextEditor;
-        // Early results are retained unfiltered; the editor holds syntax findings
-        // on the active line and can reveal them on cursor movement alone.
-        const activeIncompleteExpressionOffset = !earlyPass && activeEditor?.document === document
+        // Early results without a worker are retained unfiltered; when the
+        // early worker runs the full rule set (desktop), the full pass skips
+        // for the same generation, so pass the active incomplete-expression
+        // offset here too.
+        const activeIncompleteExpressionOffset = (!earlyPass || selectedWorker?.available === true)
+            && activeEditor?.document === document
             ? document.offsetAt(activeEditor.selection.active)
             : undefined;
 

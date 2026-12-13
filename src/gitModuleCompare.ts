@@ -22,7 +22,9 @@ import { resolveProjectPath, statusMessage } from './commands/shared';
 import { isVb6ProjectPath } from './macroContainerUi';
 import { readModulesFromBuffer, type ModuleEntry } from './vba/projectService';
 import { decodeCodePage } from './vba/codePages';
+import { attributeValue } from './vba/moduleSource';
 import { vb6CodePage } from './vba/vb6/vb6Project';
+import { parseVbpManifest } from './vba/vb6/vbpProject';
 import {
 	GitUnavailableError,
 	gitFileAtRevision,
@@ -91,19 +93,38 @@ export function gitModuleCompareDeps(bridge: ProjectEngine): GitModuleCompareDep
 		},
 		async modulesAtRevision(projectPath, ref, revision) {
 			if (isVb6ProjectPath(projectPath)) {
-				// The .vbp lists files; each one has its own committed bytes.
-				const current = await this.currentModules(projectPath);
+				// Read the committed .vbp manifest at `revision` so removed
+				// modules and pre-project commits are reported accurately.
+				const vbpBytes = await gitFileAtRevision(ref, revision, this.git);
+				if (!vbpBytes) {
+					return undefined;
+				}
+				const decodeVb6 = (bytes: Buffer): string =>
+					bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf
+						? bytes.subarray(3).toString('utf8')
+						: decodeCodePage(bytes, vb6CodePage());
+				const manifest = parseVbpManifest(decodeVb6(vbpBytes));
+				const projectDir = path.dirname(path.resolve(projectPath));
+				const refDir = path.posix.dirname(ref.relativePath);
 				const out: ModuleSnapshot[] = [];
-				for (const module of current) {
-					if (!module.filePath) {
+				for (const modRef of manifest.modules) {
+					const relPosix = path.posix.normalize(
+						refDir === '.'
+							? modRef.file.replace(/\\/g, '/')
+							: path.posix.join(refDir, modRef.file.replace(/\\/g, '/')),
+					);
+					if (relPosix.startsWith('../') || relPosix === '..') {
 						continue;
 					}
-					const fileRef = await gitFileRef(module.filePath, this.git);
-					const bytes = fileRef ? await gitFileAtRevision(fileRef, revision, this.git) : undefined;
-					if (bytes) {
-						// A VB6 file is ANSI, and git keeps its bytes as they are.
-						out.push({ name: module.name, source: decodeCodePage(bytes, vb6CodePage()), filePath: module.filePath });
+					const bytes = await gitFileAtRevision({ root: ref.root, relativePath: relPosix }, revision, this.git);
+					if (!bytes) {
+						continue;
 					}
+					const source = decodeVb6(bytes);
+					const filePath = path.resolve(projectDir, modRef.file.replace(/\\/g, path.sep));
+					const fallbackName = modRef.name ?? path.basename(filePath).replace(/\.[^.]+$/, '');
+					const name = attributeValue(source, 'VB_Name') ?? fallbackName;
+					out.push({ name, source, filePath });
 				}
 				return out;
 			}

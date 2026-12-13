@@ -41,27 +41,27 @@ export function parsePageBookkeeping(x: Buffer): PageBookkeeping {
 		const body = r.bytes(cb - 4);
 		const raw = Buffer.from(x.subarray(start, r.pos));
 		records.push({ raw, mask, body });
-		// The MultiPageProperties is recognisable by its PageCount bit; its
-		// PageIDs tail is everything that remains.
-		if (mask & (1 << 1)) {
+		// MultiPageProperties sets bit 1 (fPageCount), which PageProperties also
+		// uses for fTransitionPeriod. Confirm both the PageProperties count
+		// (PageCount + 1) and the exact PageIDs tail length before treating a
+		// record as MultiPageProperties.
+		const minBodyLen = (mask & (1 << 2)) ? 8 : 4;
+		if ((mask & (1 << 1)) && body.length >= minBodyLen) {
 			const bodyReader = new OformsReader(body);
 			const pageCount = bodyReader.i32();
 			const id = (mask & (1 << 2)) ? bodyReader.i32() : 0;
-			const pageIds: number[] = [];
-			while (r.pos + 4 <= x.length) { pageIds.push(r.i32()); }
-			if (r.pos !== x.length) {
-				throw new RangeError('x stream: trailing bytes after PageIDs');
+			const remaining = x.length - r.pos;
+			if (pageCount >= 0 && remaining === pageCount * 4 && records.length - 1 === pageCount + 1) {
+				const pageIds: number[] = [];
+				while (r.pos + 4 <= x.length) { pageIds.push(r.i32()); }
+				return {
+					pageProps: records.slice(0, -1).map((rec) => rec.raw),
+					multiPagePropsMask: mask,
+					pageCount,
+					id,
+					pageIds,
+				};
 			}
-			if (pageIds.length !== pageCount) {
-				throw new RangeError(`x stream: ${pageIds.length} PageIDs for PageCount ${pageCount}`);
-			}
-			return {
-				pageProps: records.slice(0, -1).map((rec) => rec.raw),
-				multiPagePropsMask: mask,
-				pageCount,
-				id,
-				pageIds,
-			};
 		}
 	}
 	throw new RangeError('x stream has no MultiPageProperties');

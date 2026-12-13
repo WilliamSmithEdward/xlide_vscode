@@ -567,8 +567,10 @@ export function setRecordString(rec: ParsedRecord, name: string, text: string | 
 	}
 	const existing = rec.strings.get(name);
 	// New strings compress when every character fits a single byte, the same
-	// choice the VBE makes; an existing string keeps its stored compression.
-	const compressed = existing ? existing.compressed : [...text].every((c) => c.charCodeAt(0) <= 0xff);
+	// choice the VBE makes; an existing string keeps its stored compression
+	// only when the new text still fits single-byte encoding.
+	const fitsSingleByte = [...text].every((c) => c.charCodeAt(0) <= 0xff);
+	const compressed = existing ? (existing.compressed && fitsSingleByte) : fitsSingleByte;
 	applyMaskBit(rec, extra.bit, true);
 	rec.strings.set(name, { text, compressed, raw: Buffer.alloc(0), edited: true });
 }
