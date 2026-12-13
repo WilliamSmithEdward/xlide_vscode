@@ -32,7 +32,9 @@
   ],
   "activationEvents": [
     "onStartupFinished",
-    "onFileSystem:xlide-vba"
+    "onFileSystem:xlide-vba",
+    "onFileSystem:xlide-pq",
+    "onLanguage:powerquery"
   ],
   "main": "./out/extension.js",
   "browser": "./out/web/extension.js",
@@ -754,6 +756,48 @@
         "title": "Go to Sub",
         "category": "XLIDE",
         "icon": "$(go-to-file)"
+      },
+      {
+        "command": "xlide.pq.openEditor",
+        "title": "Open Power Query Editor",
+        "category": "XLIDE",
+        "icon": "$(database)"
+      },
+      {
+        "command": "xlide.pq.openCode",
+        "title": "Open Power Query M Code",
+        "category": "XLIDE",
+        "icon": "$(code)"
+      },
+      {
+        "command": "xlide.pq.newQuery",
+        "title": "New Power Query",
+        "category": "XLIDE",
+        "icon": "$(add)"
+      },
+      {
+        "command": "xlide.pq.renameQuery",
+        "title": "Rename Power Query",
+        "category": "XLIDE",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "xlide.pq.duplicateQuery",
+        "title": "Duplicate Power Query",
+        "category": "XLIDE",
+        "icon": "$(files)"
+      },
+      {
+        "command": "xlide.pq.deleteQuery",
+        "title": "Delete Power Query",
+        "category": "XLIDE",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "xlide.pq.previewQuery",
+        "title": "Preview Power Query in Excel",
+        "category": "XLIDE",
+        "icon": "$(table)"
       }
     ],
     "customEditors": [
@@ -1078,6 +1122,56 @@
           "command": "xlide.importModulesFromFolder",
           "when": "view == xlide.explorer && viewItem =~ /^(xlsm|macroDocument|accessDatabase)$/ && !xlide.isWeb",
           "group": "5_transfer@2"
+        },
+        {
+          "command": "xlide.pq.openEditor",
+          "when": "view == xlide.explorer && viewItem == pqFolder",
+          "group": "inline@1"
+        },
+        {
+          "command": "xlide.pq.newQuery",
+          "when": "view == xlide.explorer && viewItem == pqFolder",
+          "group": "inline@2"
+        },
+        {
+          "command": "xlide.pq.openEditor",
+          "when": "view == xlide.explorer && viewItem == xlsm",
+          "group": "3_pq@1"
+        },
+        {
+          "command": "xlide.pq.newQuery",
+          "when": "view == xlide.explorer && viewItem == xlsm",
+          "group": "3_pq@2"
+        },
+        {
+          "command": "xlide.pq.openEditor",
+          "when": "view == xlide.explorer && viewItem == pqQuery",
+          "group": "inline@1"
+        },
+        {
+          "command": "xlide.pq.openCode",
+          "when": "view == xlide.explorer && viewItem == pqQuery",
+          "group": "1_pq@1"
+        },
+        {
+          "command": "xlide.pq.previewQuery",
+          "when": "view == xlide.explorer && viewItem == pqQuery",
+          "group": "1_pq@3"
+        },
+        {
+          "command": "xlide.pq.renameQuery",
+          "when": "view == xlide.explorer && viewItem == pqQuery",
+          "group": "2_pq@1"
+        },
+        {
+          "command": "xlide.pq.duplicateQuery",
+          "when": "view == xlide.explorer && viewItem == pqQuery",
+          "group": "2_pq@2"
+        },
+        {
+          "command": "xlide.pq.deleteQuery",
+          "when": "view == xlide.explorer && viewItem == pqQuery",
+          "group": "2_pq@3"
         }
       ],
       "editor/context": [
@@ -1309,6 +1403,37 @@
         {
           "command": "xlide.importModulesFromFolder",
           "when": "resourceScheme == xlide-vba && !xlide.isWeb"
+        },
+        {
+          "command": "xlide.pq.newQuery",
+          "when": "false"
+        },
+        {
+          "command": "xlide.pq.openCode",
+          "when": "false"
+        },
+        {
+          "command": "xlide.pq.previewQuery",
+          "when": "false"
+        },
+        {
+          "command": "xlide.pq.renameQuery",
+          "when": "false"
+        },
+        {
+          "command": "xlide.pq.duplicateQuery",
+          "when": "false"
+        },
+        {
+          "command": "xlide.pq.deleteQuery",
+          "when": "false"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "xlide.pq.openEditor",
+          "when": "resourceScheme == xlide-pq",
+          "group": "navigation@1"
         }
       ]
     },
@@ -1344,7 +1469,12 @@
       },
       {
         "command": "runCommands",
-        "args": { "commands": ["deleteLeft", "xlide.vba.finishBackspaceCleanup"] },
+        "args": {
+          "commands": [
+            "deleteLeft",
+            "xlide.vba.finishBackspaceCleanup"
+          ]
+        },
         "key": "backspace",
         "when": "editorTextFocus && editorLangId =~ /^(vba|xlide-vba)$/ && xlide.vba.backspaceNeedsExtension && !suggestWidgetVisible && !inSnippetMode"
       },
@@ -1358,7 +1488,14 @@
         "args": {
           "commands": [
             "leaveSnippet",
-            { "command": "cursorMove", "args": { "to": "down", "by": "line", "value": 1 } }
+            {
+              "command": "cursorMove",
+              "args": {
+                "to": "down",
+                "by": "line",
+                "value": 1
+              }
+            }
           ]
         },
         "key": "down",
@@ -1369,7 +1506,14 @@
         "args": {
           "commands": [
             "leaveSnippet",
-            { "command": "cursorMove", "args": { "to": "up", "by": "line", "value": 1 } }
+            {
+              "command": "cursorMove",
+              "args": {
+                "to": "up",
+                "by": "line",
+                "value": 1
+              }
+            }
           ]
         },
         "key": "up",
@@ -1380,7 +1524,14 @@
         "args": {
           "commands": [
             "leaveSnippet",
-            { "command": "cursorMove", "args": { "to": "left", "by": "character", "value": 1 } }
+            {
+              "command": "cursorMove",
+              "args": {
+                "to": "left",
+                "by": "character",
+                "value": 1
+              }
+            }
           ]
         },
         "key": "left",
@@ -1391,7 +1542,14 @@
         "args": {
           "commands": [
             "leaveSnippet",
-            { "command": "cursorMove", "args": { "to": "right", "by": "character", "value": 1 } }
+            {
+              "command": "cursorMove",
+              "args": {
+                "to": "right",
+                "by": "character",
+                "value": 1
+              }
+            }
           ]
         },
         "key": "right",
@@ -1452,6 +1610,19 @@
           "XLIDE VBA"
         ],
         "configuration": "./language-configuration/vba-language-configuration.json"
+      },
+      {
+        "id": "powerquery",
+        "aliases": [
+          "Power Query M",
+          "Power Query",
+          "M"
+        ],
+        "extensions": [
+          ".pq",
+          ".m"
+        ],
+        "configuration": "./language-configuration-pq.json"
       }
     ],
     "grammars": [
@@ -1464,6 +1635,11 @@
         "language": "xlide-vba",
         "scopeName": "source.vba",
         "path": "./syntaxes/vba.tmLanguage.json"
+      },
+      {
+        "language": "powerquery",
+        "scopeName": "source.powerquery",
+        "path": "./syntaxes/powerquery.tmLanguage.json"
       }
     ],
     "languageModelTools": [
@@ -2480,6 +2656,179 @@
           },
           "required": [
             "filePath"
+          ]
+        }
+      },
+      {
+        "name": "xlide_listQueries",
+        "displayName": "XLIDE: List Power Queries",
+        "canBeReferencedInPrompt": true,
+        "toolReferenceName": "xlideListQueries",
+        "modelDescription": "List all Power Query M queries and query groups inside an Excel workbook (.xlsx, .xlsm, .xlsb, .xlam, .xltm), including step counts and query dependencies.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "filePath": {
+              "type": "string",
+              "description": "Absolute path to the Excel workbook."
+            }
+          },
+          "required": [
+            "filePath"
+          ]
+        }
+      },
+      {
+        "name": "xlide_readQuery",
+        "displayName": "XLIDE: Read Power Query",
+        "canBeReferencedInPrompt": true,
+        "toolReferenceName": "xlideReadQuery",
+        "modelDescription": "Read the full M formula, applied steps, dependencies, metadata, and contentToken of a Power Query inside an Excel workbook.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "filePath": {
+              "type": "string",
+              "description": "Absolute path to the Excel workbook."
+            },
+            "queryName": {
+              "type": "string",
+              "description": "Name of the Power Query."
+            }
+          },
+          "required": [
+            "filePath",
+            "queryName"
+          ]
+        }
+      },
+      {
+        "name": "xlide_writeQuery",
+        "displayName": "XLIDE: Write Power Query",
+        "canBeReferencedInPrompt": true,
+        "toolReferenceName": "xlideWriteQuery",
+        "modelDescription": "Create or update a Power Query M formula in an Excel workbook (.xlsx, .xlsm, .xlsb, .xlam, .xltm), automatically creating DataMashup if absent.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "filePath": {
+              "type": "string",
+              "description": "Absolute path to the Excel workbook."
+            },
+            "queryName": {
+              "type": "string",
+              "description": "Name of the Power Query."
+            },
+            "formula": {
+              "type": "string",
+              "description": "Power Query M formula expression (e.g. let ... in ...)."
+            },
+            "description": {
+              "type": "string",
+              "description": "Optional query description."
+            },
+            "groupId": {
+              "type": "string",
+              "description": "Optional query group id."
+            },
+            "isPrivate": {
+              "type": "boolean",
+              "description": "Optional privacy flag."
+            },
+            "expectedContentToken": {
+              "type": "string",
+              "description": "Optional contentToken from xlide_readQuery for optimistic concurrency."
+            }
+          },
+          "required": [
+            "filePath",
+            "queryName",
+            "formula"
+          ]
+        }
+      },
+      {
+        "name": "xlide_renameQuery",
+        "displayName": "XLIDE: Rename Power Query",
+        "canBeReferencedInPrompt": true,
+        "toolReferenceName": "xlideRenameQuery",
+        "modelDescription": "Rename a Power Query in an Excel workbook and optionally update references in dependent queries.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "filePath": {
+              "type": "string",
+              "description": "Absolute path to the Excel workbook."
+            },
+            "queryName": {
+              "type": "string",
+              "description": "Current query name."
+            },
+            "newName": {
+              "type": "string",
+              "description": "New query name."
+            },
+            "updateReferences": {
+              "type": "boolean",
+              "description": "Whether to update references in other queries (default true)."
+            }
+          },
+          "required": [
+            "filePath",
+            "queryName",
+            "newName"
+          ]
+        }
+      },
+      {
+        "name": "xlide_deleteQuery",
+        "displayName": "XLIDE: Delete Power Query",
+        "canBeReferencedInPrompt": true,
+        "toolReferenceName": "xlideDeleteQuery",
+        "modelDescription": "Delete a Power Query from an Excel workbook.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "filePath": {
+              "type": "string",
+              "description": "Absolute path to the Excel workbook."
+            },
+            "queryName": {
+              "type": "string",
+              "description": "Name of the query to delete."
+            }
+          },
+          "required": [
+            "filePath",
+            "queryName"
+          ]
+        }
+      },
+      {
+        "name": "xlide_previewQuery",
+        "displayName": "XLIDE: Preview Power Query",
+        "canBeReferencedInPrompt": true,
+        "toolReferenceName": "xlidePreviewQuery",
+        "modelDescription": "Evaluate a Power Query via Excel COM on Windows (or offline literal #table preview) and return columns and sample rows.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "filePath": {
+              "type": "string",
+              "description": "Absolute path to the Excel workbook."
+            },
+            "queryName": {
+              "type": "string",
+              "description": "Name of the Power Query."
+            },
+            "maxRows": {
+              "type": "number",
+              "description": "Maximum preview rows to return (default 50)."
+            }
+          },
+          "required": [
+            "filePath",
+            "queryName"
           ]
         }
       }

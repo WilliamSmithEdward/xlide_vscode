@@ -5,6 +5,8 @@
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { MACRO_CONTAINER_GLOB } from './macroContainerUi';
+import { hasPowerQuery } from './vba/powerQuery/workbookPowerQuery';
+import { hostPlatform } from './vba/hostPlatform';
 import { workspaceUriFor } from './util/workspaceUris';
 import {
     normalizeIgnorePath,
@@ -236,5 +238,69 @@ export async function findMacroContainerFiles(): Promise<vscode.Uri[]> {
     const matcher = await getXlideIgnoreMatcherForPaths(visible.map(uriPathForIgnore));
     return visible
         .filter((uri) => !matcher.isIgnored(uriPathForIgnore(uri)))
+        .sort((left, right) => left.fsPath.localeCompare(right.fsPath));
+}
+
+const xlsxPqProbeCache = new Map<string, { mtimeMs: number; size: number; hasPq: boolean }>();
+
+function probeXlsxHasPowerQuery(fsPath: string): boolean {
+    try {
+        const stat = hostPlatform().stat(fsPath);
+        const key = dirCacheKey(normalizeIgnorePath(fsPath));
+        const cached = xlsxPqProbeCache.get(key);
+        if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) {
+            return cached.hasPq;
+        }
+        const hasPq = hasPowerQuery(fsPath);
+        xlsxPqProbeCache.set(key, { mtimeMs: stat.mtimeMs, size: stat.size, hasPq });
+        return hasPq;
+    } catch {
+        return false;
+    }
+}
+
+const SKIP_WALK_DIRS = new Set(['node_modules', '.venv', 'venv', '.git']);
+
+async function walkXlsxUris(dirUri: vscode.Uri, out: vscode.Uri[], depth = 0): Promise<void> {
+    if (depth > 8 || typeof vscode.workspace.fs?.readDirectory !== 'function') {
+        return;
+    }
+    let entries: [string, vscode.FileType][];
+    try {
+        entries = await vscode.workspace.fs.readDirectory(dirUri);
+    } catch {
+        return;
+    }
+    for (const [name, type] of entries) {
+        if (type === vscode.FileType.Directory) {
+            if (!SKIP_WALK_DIRS.has(name.toLowerCase())) {
+                await walkXlsxUris(vscode.Uri.joinPath(dirUri, name), out, depth + 1);
+            }
+        } else if (type === vscode.FileType.File && /\.xlsx$/i.test(name) && !name.startsWith('~$')) {
+            out.push(vscode.Uri.joinPath(dirUri, name));
+        }
+    }
+}
+
+/**
+ * Lists workspace `.xlsx` files that contain a Power Query DataMashup part,
+ * applying the same excludes, lock-stub filtering, and `.xlideignore` rules as
+ * `findMacroContainerFiles` without issuing a second `workspace.findFiles` call.
+ */
+export async function findPowerQueryXlsxFiles(): Promise<vscode.Uri[]> {
+    const folders = vscode.workspace.workspaceFolders ?? [];
+    if (folders.length === 0 || typeof vscode.workspace.fs?.readDirectory !== 'function') {
+        return [];
+    }
+    const visible: vscode.Uri[] = [];
+    for (const folder of folders) {
+        await walkXlsxUris(folder.uri, visible);
+    }
+    if (visible.length === 0) {
+        return [];
+    }
+    const matcher = await getXlideIgnoreMatcherForPaths(visible.map(uriPathForIgnore));
+    return visible
+        .filter((uri) => !matcher.isIgnored(uriPathForIgnore(uri)) && probeXlsxHasPowerQuery(uri.fsPath))
         .sort((left, right) => left.fsPath.localeCompare(right.fsPath));
 }

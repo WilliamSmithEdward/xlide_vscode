@@ -78,6 +78,9 @@ export const READ_ONLY_AGENT_TOOLS: ReadonlySet<string> = new Set([
     'xlide_listReferences',
     'xlide_listShapes',
     'xlide_gitChanges',
+    'xlide_listQueries',
+    'xlide_readQuery',
+    'xlide_previewQuery',
 ]);
 
 /**

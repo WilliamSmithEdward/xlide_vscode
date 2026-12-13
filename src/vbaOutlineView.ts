@@ -8,8 +8,11 @@
 // Explorer tree across Excel, Word, PowerPoint, Access, VB6, and standalone
 // VBA files.
 
+import * as path from 'path';
 import * as vscode from 'vscode';
 import { isVbaDocument } from './xlideFileSystem';
+import { decodePowerQueryUri, isPowerQueryDocument } from './powerQuery/pqFileSystem';
+import { extractAppliedSteps } from './vba/powerQuery/sectionParser';
 import {
     analysisSourceForDocument,
     moduleKindFromDocument,
@@ -310,27 +313,31 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
         this._nodeRenderVersions.clear();
     }
 
+    private _isSupportedOutlineDocument(doc: vscode.TextDocument): boolean {
+        return isVbaDocument(doc) || isPowerQueryDocument(doc);
+    }
+
     private _resolveTargetEditor(): vscode.TextEditor | undefined {
         const active = vscode.window.activeTextEditor;
         if (active) {
-            return isVbaDocument(active.document) ? active : undefined;
+            return this._isSupportedOutlineDocument(active.document) ? active : undefined;
         }
         return this._findStillVisibleTrackedEditor();
     }
 
     private _findStillVisibleTrackedEditor(): vscode.TextEditor | undefined {
         if (!this._activeDocumentUri) {
-            return vscode.window.visibleTextEditors.find((ed) => isVbaDocument(ed.document));
+            return vscode.window.visibleTextEditors.find((ed) => this._isSupportedOutlineDocument(ed.document));
         }
         const key = this._activeDocumentUri.toString();
         return vscode.window.visibleTextEditors.find(
-            (ed) => ed.document.uri.toString() === key && isVbaDocument(ed.document),
+            (ed) => ed.document.uri.toString() === key && this._isSupportedOutlineDocument(ed.document),
         );
     }
 
     private _rebuildForEditor(editor: vscode.TextEditor | undefined): boolean {
         this._dirty = false;
-        if (!editor || !isVbaDocument(editor.document)) {
+        if (!editor || !this._isSupportedOutlineDocument(editor.document)) {
             const changed = this._activeDocumentUri !== undefined || this._roots.length > 0;
             this._activeDocumentUri = undefined;
             this._cachedKey = undefined;
@@ -353,6 +360,46 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
 
         if (previousUri !== nextUri) {
             this._resetExpansionState();
+        }
+
+        if (isPowerQueryDocument(document)) {
+            const text = document.getText();
+            const steps = extractAppliedSteps(text);
+            const ordered = this._sort === 'name'
+                ? [...steps].sort((a, b) => a.name.localeCompare(b.name))
+                : steps;
+            const queryLabel = decodePowerQueryUri(document.uri)?.queryName ?? path.basename(document.fileName || document.uri.path);
+            const roots: VbaOutlineNode[] = ordered.map((step, idx) => {
+                const startPos = document.positionAt(step.startOffset);
+                const endPos = document.positionAt(step.endOffset);
+                const nameEndPos = document.positionAt(step.startOffset + step.rawName.length);
+                return {
+                    id: `pq-step::${step.name}::${idx}`,
+                    symbol: {
+                        name: step.name,
+                        detail: step.isResult ? `${step.category} (result)` : step.category,
+                        kind: step.isResult ? 'function' : 'localVariable',
+                        moduleName: queryLabel,
+                        nameSpan: { start: step.startOffset, end: step.startOffset + step.rawName.length },
+                        fullSpan: { start: step.startOffset, end: step.endOffset },
+                        children: [],
+                    },
+                    startLine: startPos.line,
+                    endLine: endPos.line,
+                    fullStartLine: startPos.line,
+                    fullEndLine: endPos.line,
+                    nameLine: startPos.line,
+                    nameCharacter: startPos.character,
+                    nameEndLine: nameEndPos.line,
+                    nameEndCharacter: nameEndPos.character,
+                    children: [],
+                };
+            });
+            this._activeDocumentUri = document.uri;
+            this._cachedKey = cacheKey;
+            this._roots = roots;
+            this._updateViewChrome(document);
+            return true;
         }
 
         const source = analysisSourceForDocument(document);
@@ -383,7 +430,13 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
         }
         if (!document) {
             this._treeView.description = undefined;
-            this._treeView.message = 'Open a VBA module to see its outline.';
+            this._treeView.message = 'Open a VBA module or Power Query to see its outline.';
+            return;
+        }
+        if (isPowerQueryDocument(document)) {
+            const decoded = decodePowerQueryUri(document.uri);
+            this._treeView.description = decoded?.queryName ?? path.basename(document.fileName || document.uri.path);
+            this._treeView.message = this._roots.length === 0 ? 'No applied steps found in this query.' : undefined;
             return;
         }
         this._treeView.description = moduleNameFromDocument(document);

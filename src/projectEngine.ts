@@ -12,6 +12,7 @@ import { clearVbaProjectAuthorizations } from './vba/projectProtection';
 import { enginePriming } from './enginePriming';
 import { ProjectEngineError } from './projectEngineErrors';
 import * as svc from './vba/projectService';
+import * as pq from './vba/powerQuery/workbookPowerQuery';
 import type { CellValue } from './vba/xlsx';
 import { SHAPE_DASHES } from './vba/shapeFormat';
 import {
@@ -453,6 +454,48 @@ export class ProjectEngine implements vscode.Disposable {
 				);
 			case 'shapeMacros':
 				return svc.shapeMacros(str(p, 'path'));
+
+			// --- power query ---
+			case 'hasPowerQuery':
+				return { hasPowerQuery: pq.hasPowerQuery(str(p, 'path')) };
+			case 'listPowerQueries':
+				return pq.listPowerQueries(str(p, 'path'));
+			case 'readPowerQuery':
+				return pq.readPowerQuery(str(p, 'path'), str(p, 'query'));
+			case 'writePowerQuery': {
+				const description = optionalText(p, 'description');
+				const groupId = p.groupId === null ? null : optionalText(p, 'groupId');
+				const isPrivate = optionalBoolean(p, 'isPrivate');
+				pq.writePowerQuery(str(p, 'path'), str(p, 'query'), text(p, 'formula'), {
+					...(description !== undefined ? { description } : {}),
+					...(groupId !== undefined ? { groupId } : {}),
+					...(isPrivate !== undefined ? { isPrivate } : {}),
+				});
+				return { ok: true };
+			}
+			case 'renamePowerQuery':
+				pq.renamePowerQuery(
+					str(p, 'path'),
+					str(p, 'query'),
+					str(p, 'newName'),
+					optionalBool(p, 'updateReferences', true),
+				);
+				return { ok: true };
+			case 'deletePowerQuery':
+				pq.deletePowerQuery(str(p, 'path'), str(p, 'query'));
+				return { ok: true };
+			case 'managePowerQueryGroup': {
+				const action = str(p, 'action');
+				if (action !== 'upsert' && action !== 'delete') {
+					throw new ProjectEngineError(`Invalid Power Query group action '${action}'.`, -32602);
+				}
+				const groups = pq.managePowerQueryGroup(str(p, 'path'), action, {
+					id: optionalText(p, 'id'),
+					name: optionalText(p, 'name'),
+					description: optionalText(p, 'description'),
+				});
+				return { groups };
+			}
 
 			default:
 				throw new ProjectEngineError(`Method not found: ${method}`, -32601);

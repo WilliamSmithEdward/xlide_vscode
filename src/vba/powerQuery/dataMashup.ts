@@ -1,0 +1,415 @@
+// [MS-QDEFF] Excel DataMashup binary stream parser and serializer.
+//
+// Layout of the base64-decoded payload inside `customXml/item<N>.xml`:
+//   uint32 LE  Version (0)
+//   uint32 LE  PackagePartsLength
+//   bytes      PackageParts (OPC ZIP containing Formulas/Section1.m, Config/Package.xml, [Content_Types].xml)
+//   uint32 LE  PermissionsLength
+//   bytes      Permissions (UTF-8 XML with BOM: <PermissionList>...</PermissionList>)
+//   uint32 LE  MetadataLength
+//   bytes      Metadata:
+//                uint32 LE  MetadataVersion (0)
+//                uint32 LE  MetadataXmlLength
+//                bytes      MetadataXml (UTF-8 XML with BOM: <LocalPackageMetadataFile>...</LocalPackageMetadataFile>)
+//                bytes      MetadataContent (optional trailing bytes inside Metadata, preserved verbatim)
+//   bytes      PermissionBindings (optional trailing bytes after Metadata, preserved verbatim)
+
+import { ZipArchive } from '../zip';
+import {
+	parseSection1,
+	serializeSection1,
+	type ParsedSectionQuery,
+} from './sectionParser';
+
+export const DATA_MASHUP_NS = 'http://schemas.microsoft.com/DataMashup';
+export const DATA_MASHUP_TEMP_NS = 'http://schemas.microsoft.com/DataMashup/TempSerialNumber';
+
+export class DataMashupError extends Error {
+	constructor(message: string) {
+		super(message);
+		this.name = 'DataMashupError';
+	}
+}
+
+export interface PowerQueryGroup {
+	id: string;
+	name: string;
+	description?: string;
+	order?: number;
+}
+
+export interface PowerQueryMetadataEntry {
+	queryId?: string;
+	groupId?: string;
+	isPrivate?: boolean;
+	fillEnabled?: boolean;
+	fillObjectType?: string;
+	fillToDataModelEnabled?: boolean;
+	resultType?: string;
+}
+
+export interface ParsedDataMashup {
+	version: number;
+	packageZip: ZipArchive;
+	sectionName: string;
+	queries: ParsedSectionQuery[];
+	permissions: Buffer;
+	metadataVersion: number;
+	metadataXml: string;
+	metadataHasBom: boolean;
+	metadataContent: Buffer;
+	permissionBindings: Buffer;
+	groups: PowerQueryGroup[];
+	queryMetadata: Map<string, PowerQueryMetadataEntry>;
+}
+
+const UTF8_BOM = Buffer.from([0xef, 0xbb, 0xbf]);
+
+const DEFAULT_PACKAGE_XML =
+	'<?xml version="1.0" encoding="utf-8"?>'
+	+ '<Package xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
+	+ '<Version>2.160.729.0</Version><MinVersion>2.21.0.0</MinVersion><Culture>en-US</Culture></Package>';
+
+const DEFAULT_CONTENT_TYPES_XML =
+	'<?xml version="1.0" encoding="utf-8"?>'
+	+ '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+	+ '<Default Extension="xml" ContentType="text/xml" />'
+	+ '<Default Extension="m" ContentType="application/x-ms-m" /></Types>';
+
+const DEFAULT_PERMISSIONS_XML =
+	'<?xml version="1.0" encoding="utf-8"?>'
+	+ '<PermissionList xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
+	+ '<CanEvaluateFuturePackages>false</CanEvaluateFuturePackages><FirewallEnabled>true</FirewallEnabled></PermissionList>';
+
+const DEFAULT_METADATA_XML =
+	'<?xml version="1.0" encoding="utf-8"?>'
+	+ '<LocalPackageMetadataFile xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
+	+ '<Items><Item><ItemLocation><ItemType>AllFormulas</ItemType><ItemPath /></ItemLocation><StableEntries /></Item></Items>'
+	+ '</LocalPackageMetadataFile>';
+
+function xmlEscapeAttr(value: string): string {
+	return value
+		.replace(/&/g, '&amp;')
+		.replace(/"/g, '&quot;')
+		.replace(/</g, '&lt;')
+		.replace(/>/g, '&gt;');
+}
+
+function xmlUnescape(value: string): string {
+	return value
+		.replace(/&quot;/g, '"')
+		.replace(/&lt;/g, '<')
+		.replace(/&gt;/g, '>')
+		.replace(/&apos;/g, "'")
+		.replace(/&amp;/g, '&');
+}
+
+function parseStableEntries(xml: string): Map<string, string> {
+	const map = new Map<string, string>();
+	const entryRe = /<Entry\s+[^>]*Type="([^"]*)"[^>]*Value="([^"]*)"[^>]*\/?>/g;
+	let m: RegExpExecArray | null;
+	while ((m = entryRe.exec(xml)) !== null) {
+		map.set(xmlUnescape(m[1]), xmlUnescape(m[2]));
+	}
+	return map;
+}
+
+function decodeMashupTypedValue(raw: string): string {
+	// Excel prefixes StableEntries values with a 1-char type tag: `s` = string, `l` = int/bool (`l0`/`l1`), `d` = date.
+	return raw.length > 0 ? raw.slice(1) : '';
+}
+
+function parseMetadataXml(xml: string, sectionName: string): {
+	groups: PowerQueryGroup[];
+	queryMetadata: Map<string, PowerQueryMetadataEntry>;
+} {
+	const groups: PowerQueryGroup[] = [];
+	const queryMetadata = new Map<string, PowerQueryMetadataEntry>();
+
+	const itemRe = /<Item>([\s\S]*?)<\/Item>/g;
+	let m: RegExpExecArray | null;
+	while ((m = itemRe.exec(xml)) !== null) {
+		const block = m[1];
+		const typeMatch = /<ItemType>([^<]*)<\/ItemType>/.exec(block);
+		const pathMatch = /<ItemPath>([^<]*)<\/ItemPath>/.exec(block);
+		const itemType = typeMatch ? xmlUnescape(typeMatch[1]) : '';
+		const itemPath = pathMatch ? xmlUnescape(pathMatch[1]) : '';
+		const entries = parseStableEntries(block);
+
+		if (itemType === 'AllFormulas') {
+			const groupsRaw = entries.get('QueryGroups');
+			if (groupsRaw && groupsRaw.startsWith('s')) {
+				try {
+					const parsed = JSON.parse(groupsRaw.slice(1));
+					if (Array.isArray(parsed)) {
+						for (const g of parsed) {
+							if (g && typeof g === 'object' && typeof g.Id === 'string' && typeof g.Name === 'string') {
+								groups.push({
+									id: g.Id,
+									name: g.Name,
+									...(typeof g.Description === 'string' ? { description: g.Description } : {}),
+									...(typeof g.Order === 'number' ? { order: g.Order } : {}),
+								});
+							}
+						}
+					}
+				} catch {
+					// Ignore malformed group JSON
+				}
+			}
+			continue;
+		}
+
+		if (itemType === 'Formula' && itemPath.startsWith(`${sectionName}/`)) {
+			const rest = itemPath.slice(sectionName.length + 1);
+			// Ignore step-level items like `Section1/SalesData/Source`
+			if (!rest || rest.includes('/')) {
+				continue;
+			}
+			const queryName = decodeURIComponentSafe(rest);
+			const meta: PowerQueryMetadataEntry = {};
+			const qid = entries.get('QueryID');
+			if (qid) { meta.queryId = decodeMashupTypedValue(qid); }
+			const gid = entries.get('QueryGroupId');
+			if (gid) { meta.groupId = decodeMashupTypedValue(gid); }
+			const priv = entries.get('IsPrivate');
+			if (priv) { meta.isPrivate = decodeMashupTypedValue(priv) === '1'; }
+			const fill = entries.get('FillEnabled');
+			if (fill) { meta.fillEnabled = decodeMashupTypedValue(fill) === '1'; }
+			const fillType = entries.get('FillObjectType');
+			if (fillType) { meta.fillObjectType = decodeMashupTypedValue(fillType); }
+			const model = entries.get('FillToDataModelEnabled');
+			if (model) { meta.fillToDataModelEnabled = decodeMashupTypedValue(model) === '1'; }
+			const resType = entries.get('ResultType');
+			if (resType) { meta.resultType = decodeMashupTypedValue(resType); }
+			queryMetadata.set(queryName, meta);
+		}
+	}
+	return { groups, queryMetadata };
+}
+
+function decodeURIComponentSafe(value: string): string {
+	try {
+		return decodeURIComponent(value);
+	} catch {
+		return value;
+	}
+}
+
+function encodeItemPathSegment(name: string): string {
+	return encodeURIComponent(name).replace(/%20/g, '%20');
+}
+
+function makeUuid(): string {
+	// Deterministic-free RFC4122 v4-like UUID without requiring node:crypto (web-safe).
+	const hex = '0123456789abcdef';
+	let out = '';
+	for (let i = 0; i < 36; i++) {
+		if (i === 8 || i === 13 || i === 18 || i === 23) {
+			out += '-';
+		} else if (i === 14) {
+			out += '4';
+		} else if (i === 19) {
+			out += hex[(Math.floor(Math.random() * 4) + 8)];
+		} else {
+			out += hex[Math.floor(Math.random() * 16)];
+		}
+	}
+	return out;
+}
+
+/**
+ * Rebuilds `LocalPackageMetadataFile` XML from the current queries, groups,
+ * and per-query metadata entries.
+ */
+function buildMetadataXml(
+	sectionName: string,
+	queries: readonly ParsedSectionQuery[],
+	groups: readonly PowerQueryGroup[],
+	queryMetadata: ReadonlyMap<string, PowerQueryMetadataEntry>,
+): string {
+	const items: string[] = [];
+	const allEntries: string[] = [];
+	if (groups.length > 0) {
+		const json = JSON.stringify(groups.map((g, idx) => ({
+			Id: g.id,
+			Name: g.name,
+			Description: g.description ?? '',
+			Order: g.order ?? idx,
+		})));
+		allEntries.push(`<Entry Type="QueryGroups" Value="${xmlEscapeAttr('s' + json)}" />`);
+	}
+	items.push(
+		'<Item><ItemLocation><ItemType>AllFormulas</ItemType><ItemPath /></ItemLocation>'
+		+ (allEntries.length > 0 ? `<StableEntries>${allEntries.join('')}</StableEntries>` : '<StableEntries />')
+		+ '</Item>',
+	);
+
+	for (const q of queries) {
+		const meta = queryMetadata.get(q.name) ?? {};
+		const queryId = meta.queryId || makeUuid();
+		const stable: string[] = [
+			`<Entry Type="IsPrivate" Value="${meta.isPrivate ? 'l1' : 'l0'}" />`,
+			`<Entry Type="FillEnabled" Value="${meta.fillEnabled ? 'l1' : 'l0'}" />`,
+			`<Entry Type="FillObjectType" Value="${xmlEscapeAttr('s' + (meta.fillObjectType ?? 'ConnectionOnly'))}" />`,
+			`<Entry Type="FillToDataModelEnabled" Value="${meta.fillToDataModelEnabled ? 'l1' : 'l0'}" />`,
+			`<Entry Type="QueryID" Value="${xmlEscapeAttr('s' + queryId)}" />`,
+		];
+		if (meta.groupId) {
+			stable.push(`<Entry Type="QueryGroupId" Value="${xmlEscapeAttr('s' + meta.groupId)}" />`);
+		}
+		if (meta.resultType) {
+			stable.push(`<Entry Type="ResultType" Value="${xmlEscapeAttr('s' + meta.resultType)}" />`);
+		}
+		const itemPath = `${sectionName}/${encodeItemPathSegment(q.name)}`;
+		items.push(
+			`<Item><ItemLocation><ItemType>Formula</ItemType><ItemPath>${xmlEscapeAttr(itemPath)}</ItemPath></ItemLocation>`
+			+ `<StableEntries>${stable.join('')}</StableEntries></Item>`,
+		);
+	}
+
+	return '<?xml version="1.0" encoding="utf-8"?>'
+		+ '<LocalPackageMetadataFile xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
+		+ `<Items>${items.join('')}</Items></LocalPackageMetadataFile>`;
+}
+
+/** Creates an empty, Excel-valid DataMashup structure ready to accept new queries. */
+export function createEmptyDataMashup(): ParsedDataMashup {
+	const packageZip = new ZipArchive();
+	packageZip.write('Config/Package.xml', Buffer.from(DEFAULT_PACKAGE_XML, 'utf8'));
+	packageZip.write('[Content_Types].xml', Buffer.from(DEFAULT_CONTENT_TYPES_XML, 'utf8'));
+	packageZip.write('Formulas/Section1.m', Buffer.from('section Section1;\r\n', 'utf8'));
+
+	return {
+		version: 0,
+		packageZip,
+		sectionName: 'Section1',
+		queries: [],
+		permissions: Buffer.concat([UTF8_BOM, Buffer.from(DEFAULT_PERMISSIONS_XML, 'utf8')]),
+		metadataVersion: 0,
+		metadataXml: DEFAULT_METADATA_XML,
+		metadataHasBom: true,
+		metadataContent: Buffer.alloc(0),
+		permissionBindings: Buffer.alloc(0),
+		groups: [],
+		queryMetadata: new Map(),
+	};
+}
+
+/** Parses a raw binary DataMashup buffer (base64-decoded from `customXml/item*.xml`). */
+export function parseDataMashup(bytes: Buffer): ParsedDataMashup {
+	if (bytes.length < 16) {
+		throw new DataMashupError(`DataMashup stream too short (${bytes.length} bytes).`);
+	}
+	let pos = 0;
+	const version = bytes.readUInt32LE(pos); pos += 4;
+	const pkgLen = bytes.readUInt32LE(pos); pos += 4;
+	if (pos + pkgLen > bytes.length) {
+		throw new DataMashupError('DataMashup PackageParts truncated.');
+	}
+	const pkgBytes = bytes.subarray(pos, pos + pkgLen); pos += pkgLen;
+
+	if (pos + 4 > bytes.length) {
+		throw new DataMashupError('DataMashup Permissions length missing.');
+	}
+	const permLen = bytes.readUInt32LE(pos); pos += 4;
+	if (pos + permLen > bytes.length) {
+		throw new DataMashupError('DataMashup Permissions truncated.');
+	}
+	const permissions = Buffer.from(bytes.subarray(pos, pos + permLen)); pos += permLen;
+
+	if (pos + 4 > bytes.length) {
+		throw new DataMashupError('DataMashup Metadata length missing.');
+	}
+	const metaLen = bytes.readUInt32LE(pos); pos += 4;
+	if (pos + metaLen > bytes.length) {
+		throw new DataMashupError('DataMashup Metadata truncated.');
+	}
+	const metaBytes = bytes.subarray(pos, pos + metaLen); pos += metaLen;
+	const permissionBindings = Buffer.from(bytes.subarray(pos));
+
+	const packageZip = ZipArchive.read(Buffer.from(pkgBytes));
+	const sectionEntry = packageZip.names().find((n) => /^Formulas\/[^/]+\.m$/i.test(n)) ?? 'Formulas/Section1.m';
+	const sectionText = packageZip.has(sectionEntry)
+		? packageZip.read(sectionEntry).toString('utf8')
+		: 'section Section1;\r\n';
+	const parsedSection = parseSection1(sectionText);
+
+	let metadataVersion = 0;
+	let metadataXml = DEFAULT_METADATA_XML;
+	let metadataHasBom = true;
+	let metadataContent = Buffer.alloc(0);
+	if (metaBytes.length >= 8) {
+		metadataVersion = metaBytes.readUInt32LE(0);
+		const xmlLen = metaBytes.readUInt32LE(4);
+		if (8 + xmlLen <= metaBytes.length) {
+			const xmlSlice = metaBytes.subarray(8, 8 + xmlLen);
+			metadataHasBom = xmlSlice.length >= 3 && xmlSlice[0] === 0xef && xmlSlice[1] === 0xbb && xmlSlice[2] === 0xbf;
+			metadataXml = (metadataHasBom ? xmlSlice.subarray(3) : xmlSlice).toString('utf8');
+			metadataContent = Buffer.from(metaBytes.subarray(8 + xmlLen));
+		}
+	}
+
+	const { groups, queryMetadata } = parseMetadataXml(metadataXml, parsedSection.sectionName);
+
+	return {
+		version,
+		packageZip,
+		sectionName: parsedSection.sectionName,
+		queries: parsedSection.queries,
+		permissions,
+		metadataVersion,
+		metadataXml,
+		metadataHasBom,
+		metadataContent,
+		permissionBindings,
+		groups,
+		queryMetadata,
+	};
+}
+
+/** Serializes a `ParsedDataMashup` back into a binary DataMashup buffer. */
+export function serializeDataMashup(mashup: ParsedDataMashup): Buffer {
+	const sectionText = serializeSection1(mashup.queries, mashup.sectionName);
+	const sectionEntry = mashup.packageZip.names().find((n) => /^Formulas\/[^/]+\.m$/i.test(n)) ?? 'Formulas/Section1.m';
+	mashup.packageZip.write(sectionEntry, Buffer.from(sectionText, 'utf8'));
+	if (!mashup.packageZip.has('Config/Package.xml')) {
+		mashup.packageZip.write('Config/Package.xml', Buffer.from(DEFAULT_PACKAGE_XML, 'utf8'));
+	}
+	if (!mashup.packageZip.has('[Content_Types].xml')) {
+		mashup.packageZip.write('[Content_Types].xml', Buffer.from(DEFAULT_CONTENT_TYPES_XML, 'utf8'));
+	}
+	const pkgBytes = mashup.packageZip.toBytes();
+
+	const updatedMetaXml = buildMetadataXml(
+		mashup.sectionName,
+		mashup.queries,
+		mashup.groups,
+		mashup.queryMetadata,
+	);
+	const metaXmlBytes = mashup.metadataHasBom
+		? Buffer.concat([UTF8_BOM, Buffer.from(updatedMetaXml, 'utf8')])
+		: Buffer.from(updatedMetaXml, 'utf8');
+
+	const metaHeader = Buffer.alloc(8);
+	metaHeader.writeUInt32LE(mashup.metadataVersion >>> 0, 0);
+	metaHeader.writeUInt32LE(metaXmlBytes.length >>> 0, 4);
+	const metaBytes = Buffer.concat([metaHeader, metaXmlBytes, mashup.metadataContent]);
+
+	const u32 = (n: number): Buffer => {
+		const b = Buffer.alloc(4);
+		b.writeUInt32LE(n >>> 0, 0);
+		return b;
+	};
+
+	return Buffer.concat([
+		u32(mashup.version),
+		u32(pkgBytes.length),
+		pkgBytes,
+		u32(mashup.permissions.length),
+		mashup.permissions,
+		u32(metaBytes.length),
+		metaBytes,
+		mashup.permissionBindings,
+	]);
+}

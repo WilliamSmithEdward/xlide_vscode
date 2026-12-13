@@ -10,6 +10,9 @@ import { errorMessage } from './util/errors';
 import { debounce } from './util/debounce';
 import { ProjectExplorer } from './projectExplorer';
 import { VbaOutlineProvider, revealOutlineSymbolInEditor } from './vbaOutlineView';
+import { XLIDE_PQ_SCHEME, XlidePowerQueryFileSystemProvider } from './powerQuery/pqFileSystem';
+import { registerPowerQueryLanguageProviders } from './powerQuery/mLanguageProviders';
+import { registerPowerQueryCommands } from './powerQuery/pqEditorWebview';
 import {
     isVbaDocument,
     XlideFileSystemProvider,
@@ -112,6 +115,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
     const bridge = new ProjectEngine(context, out);
     const fsProvider = new XlideFileSystemProvider(bridge);
+    const pqFsProvider = new XlidePowerQueryFileSystemProvider(bridge, (line) => out.appendLine(line));
     platformFeatures.registerDesigners(context, bridge);
     // Modules that differ from the last commit, for the tree's `M`/`A` marks.
     // Computed from git and the engine's own parse of the committed workbook,
@@ -142,6 +146,13 @@ export function activate(context: vscode.ExtensionContext): void {
         showCollapseAll: true,
     });
     explorer.attachTreeView(treeView);
+    context.subscriptions.push(
+        pqFsProvider,
+        vscode.workspace.registerFileSystemProvider(XLIDE_PQ_SCHEME, pqFsProvider, { isCaseSensitive: false }),
+        pqFsProvider.onDidSaveQuery(() => explorer.refresh()),
+        ...registerPowerQueryLanguageProviders(bridge),
+        ...registerPowerQueryCommands(bridge, explorer, pqFsProvider, (line) => out.appendLine(line)),
+    );
 
     // Dedicated XLIDE Outline view: renders the active VBA module's members
     // with the exact same official-Codicon base glyphs, italic `fx` Functions,

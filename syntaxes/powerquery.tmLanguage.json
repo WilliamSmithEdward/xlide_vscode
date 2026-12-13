@@ -1,0 +1,85 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Power Query M",
+  "scopeName": "source.powerquery",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#strings" },
+    { "include": "#quoted-identifiers" },
+    { "include": "#intrinsics" },
+    { "include": "#keywords" },
+    { "include": "#types" },
+    { "include": "#constants" },
+    { "include": "#numbers" },
+    { "include": "#library-calls" },
+    { "include": "#operators" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.double-slash.powerquery",
+          "match": "//.*$"
+        },
+        {
+          "name": "comment.block.powerquery",
+          "begin": "/\\*",
+          "end": "\\*/"
+        }
+      ]
+    },
+    "strings": {
+      "name": "string.quoted.double.powerquery",
+      "begin": "\"",
+      "end": "\"(?!\")",
+      "patterns": [
+        {
+          "name": "constant.character.escape.powerquery",
+          "match": "\"\"|#\\([a-zA-Z0-9,]+\\)"
+        }
+      ]
+    },
+    "quoted-identifiers": {
+      "name": "variable.other.quoted.powerquery",
+      "begin": "#\"",
+      "end": "\"(?!\")",
+      "patterns": [
+        {
+          "name": "constant.character.escape.powerquery",
+          "match": "\"\""
+        }
+      ]
+    },
+    "intrinsics": {
+      "name": "support.function.intrinsic.powerquery",
+      "match": "#(?:binary|date|datetime|datetimezone|duration|infinity|nan|sections|shared|table|time)\\b"
+    },
+    "keywords": {
+      "name": "keyword.control.powerquery",
+      "match": "\\b(?:and|as|each|else|error|if|in|is|let|meta|not|or|otherwise|section|shared|then|try|type|optional|nullable)\\b"
+    },
+    "types": {
+      "name": "storage.type.powerquery",
+      "match": "\\b(?:any|anynonnull|binary|date|datetime|datetimezone|duration|function|list|logical|none|number|record|table|text|time|action)\\b"
+    },
+    "constants": {
+      "name": "constant.language.powerquery",
+      "match": "\\b(?:true|false|null)\\b"
+    },
+    "numbers": {
+      "name": "constant.numeric.powerquery",
+      "match": "\\b(?:0[xX][0-9A-Fa-f]+|\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?)\\b"
+    },
+    "library-calls": {
+      "match": "\\b([A-Z][A-Za-z0-9]*)\\.([A-Z][A-Za-z0-9]*)\\b",
+      "captures": {
+        "1": { "name": "support.class.namespace.powerquery" },
+        "2": { "name": "support.function.library.powerquery" }
+      }
+    },
+    "operators": {
+      "name": "keyword.operator.powerquery",
+      "match": "=>|\\.\\.|\\?\\?|<>|<=|>=|[=+\\-*/&<>@!?]"
+    }
+  }
+}

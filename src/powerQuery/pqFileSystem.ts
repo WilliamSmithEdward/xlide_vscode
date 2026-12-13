@@ -1,0 +1,184 @@
+// Virtual file system for Power Query M code views (`xlide-pq://`).
+//
+// Keeps Power Query documents cleanly separated from `xlide-vba://` so VBA
+// diagnostics/providers never run on M code while giving full native VS Code
+// editor tabs, dirty tracking, Ctrl+S save (with Office lock coordination and
+// write auditing), diff views, and full Power Query M IntelliSense.
+
+import * as vscode from 'vscode';
+import { ProjectEngine } from '../projectEngine';
+import { runWriteWithHostCoordination } from '../officeWriteCoordinator';
+import { recordXlideWriteAuditEvent } from '../xlideWriteAudit';
+import { errorMessage } from '../util/errors';
+import { isProjectLockedError, reportProjectLocked } from '../xlideFileSystem';
+import type { PowerQueryDetail } from '../vba/powerQuery/workbookPowerQuery';
+
+export const XLIDE_PQ_SCHEME = 'xlide-pq';
+export const POWER_QUERY_LANGUAGE_ID = 'powerquery';
+
+const PQ_URI_RE = /^(.*\.(?:xlsx|xlsm|xlsb|xlam|xltm))\/([^/]+)\.pq$/i;
+
+export function encodePowerQueryUri(projectPath: string, queryName: string): vscode.Uri {
+	const normalized = projectPath.replace(/\\/g, '/');
+	const withLeadingSlash = normalized.startsWith('/') ? normalized : `/${normalized}`;
+	return vscode.Uri.from({
+		scheme: XLIDE_PQ_SCHEME,
+		path: `${withLeadingSlash}/${encodeURIComponent(queryName)}.pq`,
+	});
+}
+
+export function decodePowerQueryUri(uri: vscode.Uri): { projectPath: string; queryName: string } | undefined {
+	if (uri.scheme !== XLIDE_PQ_SCHEME) {
+		return undefined;
+	}
+	const match = PQ_URI_RE.exec(uri.path);
+	if (!match) {
+		return undefined;
+	}
+	let rawPath = match[1];
+	// Strip leading `/` before Windows drive letter (`/C:/...` -> `C:\...`)
+	if (/^\/[A-Za-z]:\//.test(rawPath)) {
+		rawPath = rawPath.slice(1).replace(/\//g, '\\');
+	}
+	let queryName: string;
+	try {
+		queryName = decodeURIComponent(match[2]);
+	} catch {
+		queryName = match[2];
+	}
+	return { projectPath: rawPath, queryName };
+}
+
+export function isPowerQueryDocument(document: vscode.TextDocument): boolean {
+	return document.uri.scheme === XLIDE_PQ_SCHEME
+		|| document.languageId === POWER_QUERY_LANGUAGE_ID;
+}
+
+export class XlidePowerQueryFileSystemProvider implements vscode.FileSystemProvider, vscode.Disposable {
+	private readonly _onDidChangeFile = new vscode.EventEmitter<vscode.FileChangeEvent[]>();
+	readonly onDidChangeFile: vscode.Event<vscode.FileChangeEvent[]> = this._onDidChangeFile.event;
+
+	private readonly _onDidSaveQuery = new vscode.EventEmitter<{ projectPath: string; queryName: string }>();
+	readonly onDidSaveQuery: vscode.Event<{ projectPath: string; queryName: string }> = this._onDidSaveQuery.event;
+
+	private readonly _mtimes = new Map<string, number>();
+
+	constructor(
+		private readonly _bridge: ProjectEngine,
+		private readonly _log: (line: string) => void = () => undefined,
+	) {}
+
+	watch(): vscode.Disposable {
+		return new vscode.Disposable(() => undefined);
+	}
+
+	async stat(uri: vscode.Uri): Promise<vscode.FileStat> {
+		const decoded = decodePowerQueryUri(uri);
+		if (!decoded) {
+			throw vscode.FileSystemError.FileNotFound(uri);
+		}
+		try {
+			const detail = await this._bridge.call<PowerQueryDetail>('readPowerQuery', {
+				path: decoded.projectPath,
+				query: decoded.queryName,
+			});
+			const size = Buffer.byteLength(detail.formula, 'utf8');
+			const mtime = this._mtimes.get(uri.toString()) ?? Date.now();
+			return { type: vscode.FileType.File, ctime: 0, mtime, size };
+		} catch {
+			throw vscode.FileSystemError.FileNotFound(uri);
+		}
+	}
+
+	readDirectory(): [string, vscode.FileType][] {
+		return [];
+	}
+
+	createDirectory(): void {
+		throw vscode.FileSystemError.NoPermissions('Cannot create directories in Power Query virtual filesystem.');
+	}
+
+	async readFile(uri: vscode.Uri): Promise<Uint8Array> {
+		const decoded = decodePowerQueryUri(uri);
+		if (!decoded) {
+			throw vscode.FileSystemError.FileNotFound(uri);
+		}
+		try {
+			const detail = await this._bridge.call<PowerQueryDetail>('readPowerQuery', {
+				path: decoded.projectPath,
+				query: decoded.queryName,
+			});
+			return Buffer.from(detail.formula, 'utf8');
+		} catch (err) {
+			const msg = errorMessage(err);
+			if (isProjectLockedError(msg)) {
+				reportProjectLocked(decoded.projectPath, 'read', err);
+			}
+			throw vscode.FileSystemError.FileNotFound(uri);
+		}
+	}
+
+	async writeFile(uri: vscode.Uri, content: Uint8Array): Promise<void> {
+		const decoded = decodePowerQueryUri(uri);
+		if (!decoded) {
+			throw vscode.FileSystemError.FileNotFound(uri);
+		}
+		const formula = Buffer.from(content).toString('utf8');
+		try {
+			await runWriteWithHostCoordination(
+				decoded.projectPath,
+				() => this._bridge.call('writePowerQuery', {
+					path: decoded.projectPath,
+					query: decoded.queryName,
+					formula,
+				}),
+				this._log,
+			);
+			this._mtimes.set(uri.toString(), Date.now());
+			recordXlideWriteAuditEvent({
+				command: 'xlide.pq.saveQuery',
+				operation: 'writePowerQuery',
+				outcome: 'succeeded',
+				projectPath: decoded.projectPath,
+				moduleName: decoded.queryName,
+				summary: `Saved Power Query "${decoded.queryName}".`,
+			});
+			this._onDidChangeFile.fire([{ type: vscode.FileChangeType.Changed, uri }]);
+			this._onDidSaveQuery.fire(decoded);
+		} catch (err) {
+			const msg = errorMessage(err);
+			recordXlideWriteAuditEvent({
+				command: 'xlide.pq.saveQuery',
+				operation: 'writePowerQuery',
+				outcome: 'failed',
+				projectPath: decoded.projectPath,
+				moduleName: decoded.queryName,
+				summary: `Failed to save Power Query "${decoded.queryName}": ${msg}`,
+				error: err,
+			});
+			if (isProjectLockedError(msg)) {
+				reportProjectLocked(decoded.projectPath, 'write', err);
+			}
+			throw vscode.FileSystemError.Unavailable(`Failed to save Power Query "${decoded.queryName}": ${msg}`);
+		}
+	}
+
+	delete(): void {
+		throw vscode.FileSystemError.NoPermissions('Use the XLIDE tree or Power Query Editor to delete queries.');
+	}
+
+	rename(): void {
+		throw vscode.FileSystemError.NoPermissions('Use the XLIDE tree or Power Query Editor to rename queries.');
+	}
+
+	notifyQueryChanged(projectPath: string, queryName: string): void {
+		const uri = encodePowerQueryUri(projectPath, queryName);
+		this._mtimes.set(uri.toString(), Date.now());
+		this._onDidChangeFile.fire([{ type: vscode.FileChangeType.Changed, uri }]);
+	}
+
+	dispose(): void {
+		this._onDidChangeFile.dispose();
+		this._onDidSaveQuery.dispose();
+	}
+}

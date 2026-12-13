@@ -1,0 +1,532 @@
+// Full VS Code IntelliSense & language providers for Power Query M:
+//   - Completion (Excel M stdlib namespaces & members, local let steps,
+//     sibling workbook queries, inferred [Column] names, keywords, types,
+//     # intrinsics)
+//   - Hover (rich Markdown signature, parameter table, docs, step expression,
+//     and sibling query summary)
+//   - SignatureHelp (active parameter highlighting across all Excel M functions)
+//   - Go to Definition & Find References & Rename (local steps + sibling queries)
+//   - Document Symbols (let steps + result)
+//   - Semantic Tokens
+//   - Document Formatting
+//   - Live Diagnostics
+
+import * as vscode from 'vscode';
+import { ProjectEngine } from '../projectEngine';
+import {
+	extractAppliedSteps,
+	formatMIdentifier,
+	unquoteMIdentifier,
+} from '../vba/powerQuery/sectionParser';
+import type { PowerQueryProjectListing } from '../vba/powerQuery/workbookPowerQuery';
+import {
+	M_KEYWORDS_LIST,
+	M_PRIMITIVE_TYPES,
+	M_STDLIB_BY_NAME,
+	M_STDLIB_BY_NAMESPACE,
+	M_STDLIB_ENTRIES,
+	M_STDLIB_NAMESPACES,
+	type MLibraryEntry,
+} from './mStdLib';
+import {
+	analyzeMFormula,
+	findMIdentifierOccurrences,
+	formatMFormula,
+	inferKnownColumns,
+	resolveMCallAtOffset,
+	tokenizeM,
+} from './mLanguage';
+import {
+	decodePowerQueryUri,
+	encodePowerQueryUri,
+	isPowerQueryDocument,
+	POWER_QUERY_LANGUAGE_ID,
+	XLIDE_PQ_SCHEME,
+} from './pqFileSystem';
+
+const PQ_DOCUMENT_SELECTOR: vscode.DocumentSelector = [
+	{ language: POWER_QUERY_LANGUAGE_ID },
+	{ scheme: XLIDE_PQ_SCHEME },
+];
+
+const SEMANTIC_TOKEN_TYPES = [
+	'namespace',
+	'function',
+	'variable',
+	'type',
+	'keyword',
+	'property',
+	'macro',
+] as const;
+
+const SEMANTIC_LEGEND = new vscode.SemanticTokensLegend([...SEMANTIC_TOKEN_TYPES], []);
+
+function entryHoverMarkdown(entry: MLibraryEntry): vscode.MarkdownString {
+	const md = new vscode.MarkdownString();
+	md.appendCodeblock(entry.signature, 'powerquery');
+	md.appendMarkdown(`\n${entry.documentation}\n`);
+	if (entry.parameters.length > 0) {
+		md.appendMarkdown('\n**Parameters:**\n');
+		for (const p of entry.parameters) {
+			const opt = p.optional ? '*(optional)* ' : '';
+			md.appendMarkdown(`- \`${p.name}\` ${opt}(\`${p.type}\`)\n`);
+		}
+	}
+	return md;
+}
+
+function wordAtPosition(document: vscode.TextDocument, position: vscode.Position): {
+	word: string;
+	range: vscode.Range;
+} | undefined {
+	const line = document.lineAt(position.line).text;
+	const col = position.character;
+
+	// Check quoted identifier #"..."
+	const quotedRe = /#"(?:""|[^"])*"/g;
+	let qm: RegExpExecArray | null;
+	while ((qm = quotedRe.exec(line)) !== null) {
+		if (col >= qm.index && col <= qm.index + qm[0].length) {
+			return {
+				word: qm[0],
+				range: new vscode.Range(position.line, qm.index, position.line, qm.index + qm[0].length),
+			};
+		}
+	}
+
+	// Check qualified identifier (`Table.SelectRows`), intrinsic (`#table`), or bare identifier
+	const identRe = /#[A-Za-z_][A-Za-z0-9_]*|[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*/g;
+	let im: RegExpExecArray | null;
+	while ((im = identRe.exec(line)) !== null) {
+		if (col >= im.index && col <= im.index + im[0].length) {
+			return {
+				word: im[0],
+				range: new vscode.Range(position.line, im.index, position.line, im.index + im[0].length),
+			};
+		}
+	}
+	return undefined;
+}
+
+export function registerPowerQueryLanguageProviders(
+	bridge: ProjectEngine,
+): vscode.Disposable[] {
+	const disposables: vscode.Disposable[] = [];
+	const diagnostics = vscode.languages.createDiagnosticCollection('xlide-powerquery');
+	disposables.push(diagnostics);
+
+	// Small cached lookup of sibling queries per workbook path
+	const siblingCache = new Map<string, { at: number; listing: PowerQueryProjectListing }>();
+	const getSiblingListing = async (projectPath: string): Promise<PowerQueryProjectListing | undefined> => {
+		const cached = siblingCache.get(projectPath);
+		if (cached && Date.now() - cached.at < 3000) {
+			return cached.listing;
+		}
+		try {
+			const listing = await bridge.call<PowerQueryProjectListing>('listPowerQueries', { path: projectPath });
+			siblingCache.set(projectPath, { at: Date.now(), listing });
+			return listing;
+		} catch {
+			return undefined;
+		}
+	};
+
+	const refreshDiagnostics = (doc: vscode.TextDocument): void => {
+		if (!isPowerQueryDocument(doc)) {
+			return;
+		}
+		const findings = analyzeMFormula(doc.getText());
+		const vsDiags = findings.map((f) => {
+			const start = doc.positionAt(f.start);
+			const end = doc.positionAt(Math.max(f.end, f.start + 1));
+			const severity = f.severity === 'error'
+				? vscode.DiagnosticSeverity.Error
+				: f.severity === 'warning'
+					? vscode.DiagnosticSeverity.Warning
+					: vscode.DiagnosticSeverity.Information;
+			const d = new vscode.Diagnostic(new vscode.Range(start, end), f.message, severity);
+			d.source = 'XLIDE/PowerQuery';
+			d.code = f.code;
+			return d;
+		});
+		diagnostics.set(doc.uri, vsDiags);
+	};
+
+	// Live diagnostics on open/edit/close
+	for (const doc of vscode.workspace.textDocuments) {
+		refreshDiagnostics(doc);
+	}
+	disposables.push(
+		vscode.workspace.onDidOpenTextDocument(refreshDiagnostics),
+		vscode.workspace.onDidChangeTextDocument((e) => refreshDiagnostics(e.document)),
+		vscode.workspace.onDidCloseTextDocument((doc) => diagnostics.delete(doc.uri)),
+	);
+
+	// 1. Completion Provider
+	disposables.push(
+		vscode.languages.registerCompletionItemProvider(
+			PQ_DOCUMENT_SELECTOR,
+			{
+				async provideCompletionItems(document, position) {
+					const linePrefix = document.lineAt(position.line).text.slice(0, position.character);
+
+					// Case A: Member completion after `Namespace.` (e.g. `Table.`)
+					const dotMatch = /\b([A-Z][A-Za-z0-9]*)\.([A-Za-z0-9_]*)$/.exec(linePrefix);
+					if (dotMatch) {
+						const ns = dotMatch[1];
+						const members = M_STDLIB_BY_NAMESPACE.get(ns);
+						if (members) {
+							return members.map((entry) => {
+								const item = new vscode.CompletionItem(
+									entry.member,
+									entry.kind === 'function'
+										? vscode.CompletionItemKind.Method
+										: entry.kind === 'type'
+											? vscode.CompletionItemKind.TypeParameter
+											: vscode.CompletionItemKind.EnumMember,
+								);
+								item.detail = entry.signature;
+								item.documentation = entryHoverMarkdown(entry);
+								item.sortText = `0_${entry.member}`;
+								return item;
+							});
+						}
+					}
+
+					// Case B: Column completion inside `[...`
+					const colMatch = /\[([A-Za-z0-9_ ]*)$/.exec(linePrefix);
+					if (colMatch) {
+						const cols = inferKnownColumns(document.getText());
+						return cols.map((col) => {
+							const item = new vscode.CompletionItem(col, vscode.CompletionItemKind.Field);
+							item.detail = 'Table column';
+							item.sortText = `0_${col}`;
+							return item;
+						});
+					}
+
+					// Case C: `#` intrinsics (`#table`, `#date`, `#shared`, ...)
+					if (/#[A-Za-z]*$/.test(linePrefix)) {
+						return M_STDLIB_ENTRIES
+							.filter((e) => e.name.startsWith('#'))
+							.map((entry) => {
+								const item = new vscode.CompletionItem(entry.name, vscode.CompletionItemKind.Keyword);
+								item.detail = entry.signature;
+								item.documentation = entryHoverMarkdown(entry);
+								item.insertText = entry.name.slice(1); // `#` is already typed
+								return item;
+							});
+					}
+
+					const items: vscode.CompletionItem[] = [];
+					const source = document.getText();
+					const offset = document.offsetAt(position);
+
+					// Local `let` steps defined before the caret (highest priority)
+					const steps = extractAppliedSteps(source);
+					for (const step of steps) {
+						if (step.startOffset >= offset) { continue; }
+						const insert = formatMIdentifier(step.name);
+						const item = new vscode.CompletionItem(step.name, vscode.CompletionItemKind.Variable);
+						item.insertText = insert;
+						item.filterText = `${step.name} ${insert}`;
+						item.detail = `Step: ${step.expression.slice(0, 60)}`;
+						item.sortText = `0_${step.name}`;
+						items.push(item);
+					}
+
+					// Sibling Power Queries in the same workbook
+					const decoded = decodePowerQueryUri(document.uri);
+					if (decoded) {
+						const listing = await getSiblingListing(decoded.projectPath);
+						if (listing) {
+							for (const q of listing.queries) {
+								if (q.name.toLowerCase() === decoded.queryName.toLowerCase()) { continue; }
+								const insert = formatMIdentifier(q.name);
+								const item = new vscode.CompletionItem(
+									q.name,
+									q.isFunction
+										? vscode.CompletionItemKind.Function
+										: q.isParameter
+											? vscode.CompletionItemKind.Constant
+											: vscode.CompletionItemKind.Reference,
+								);
+								item.insertText = insert;
+								item.filterText = `${q.name} ${insert}`;
+								item.detail = q.description
+									? `Workbook Query — ${q.description}`
+									: `Workbook Query (${q.stepCount} steps)`;
+								item.sortText = `1_${q.name}`;
+								items.push(item);
+							}
+						}
+					}
+
+					// Standard library namespaces (e.g. `Table`, `List`, `Excel`, ...)
+					for (const ns of M_STDLIB_NAMESPACES) {
+						const count = M_STDLIB_BY_NAMESPACE.get(ns)?.length ?? 0;
+						const item = new vscode.CompletionItem(ns, vscode.CompletionItemKind.Module);
+						item.detail = `Power Query namespace (${count} members)`;
+						item.sortText = `2_${ns}`;
+						items.push(item);
+					}
+
+					// Full qualified standard library functions (so typing `SelectRows` also matches `Table.SelectRows`!)
+					for (const entry of M_STDLIB_ENTRIES) {
+						const item = new vscode.CompletionItem(
+							entry.name,
+							entry.kind === 'function'
+								? vscode.CompletionItemKind.Function
+								: entry.kind === 'type'
+									? vscode.CompletionItemKind.TypeParameter
+									: vscode.CompletionItemKind.Constant,
+						);
+						item.detail = entry.signature;
+						item.documentation = entryHoverMarkdown(entry);
+						item.sortText = `3_${entry.name}`;
+						items.push(item);
+					}
+
+					// Keywords and primitive types
+					for (const kw of M_KEYWORDS_LIST) {
+						const item = new vscode.CompletionItem(kw, vscode.CompletionItemKind.Keyword);
+						item.sortText = `4_${kw}`;
+						items.push(item);
+					}
+					for (const ty of M_PRIMITIVE_TYPES) {
+						const item = new vscode.CompletionItem(ty, vscode.CompletionItemKind.TypeParameter);
+						item.detail = 'Power Query primitive type';
+						item.sortText = `4_${ty}`;
+						items.push(item);
+					}
+
+					return items;
+				},
+			},
+			'.', '[', '#',
+		),
+	);
+
+	// 2. Hover Provider
+	disposables.push(
+		vscode.languages.registerHoverProvider(PQ_DOCUMENT_SELECTOR, {
+			async provideHover(document, position) {
+				const hit = wordAtPosition(document, position);
+				if (!hit) { return undefined; }
+
+				// Standard library lookup
+				const std = M_STDLIB_BY_NAME.get(hit.word);
+				if (std) {
+					return new vscode.Hover(entryHoverMarkdown(std), hit.range);
+				}
+
+				// Namespace hover
+				const nsEntries = M_STDLIB_BY_NAMESPACE.get(hit.word);
+				if (nsEntries) {
+					const md = new vscode.MarkdownString();
+					md.appendMarkdown(`**Power Query Namespace \`${hit.word}\`** (${nsEntries.length} Excel members)\n\n`);
+					md.appendMarkdown(nsEntries.slice(0, 8).map((e) => `\`${e.name}\``).join(', ') + (nsEntries.length > 8 ? ', ...' : ''));
+					return new vscode.Hover(md, hit.range);
+				}
+
+				// Local `let` step hover
+				const unquoted = unquoteMIdentifier(hit.word);
+				const steps = extractAppliedSteps(document.getText());
+				const step = steps.find((s) => s.name === unquoted);
+				if (step) {
+					const md = new vscode.MarkdownString();
+					md.appendMarkdown(`**Applied Step** \`${step.name}\` *(line ${step.line + 1})*\n`);
+					md.appendCodeblock(`${step.rawName} = ${step.expression}`, 'powerquery');
+					return new vscode.Hover(md, hit.range);
+				}
+
+				// Sibling workbook query hover
+				const decoded = decodePowerQueryUri(document.uri);
+				if (decoded) {
+					const listing = await getSiblingListing(decoded.projectPath);
+					const sibling = listing?.queries.find((q) => q.name.toLowerCase() === unquoted.toLowerCase());
+					if (sibling) {
+						const md = new vscode.MarkdownString();
+						md.appendMarkdown(`**Workbook Power Query** \`${sibling.name}\`\n\n`);
+						if (sibling.description) {
+							md.appendMarkdown(`${sibling.description}\n\n`);
+						}
+						md.appendMarkdown(`Steps: **${sibling.stepCount}** | Load: \`${sibling.fillObjectType}\``);
+						return new vscode.Hover(md, hit.range);
+					}
+				}
+				return undefined;
+			},
+		}),
+	);
+
+	// 3. Signature Help Provider
+	disposables.push(
+		vscode.languages.registerSignatureHelpProvider(
+			PQ_DOCUMENT_SELECTOR,
+			{
+				provideSignatureHelp(document, position) {
+					const ctx = resolveMCallAtOffset(document.getText(), document.offsetAt(position));
+					if (!ctx?.entry || ctx.entry.parameters.length === 0) {
+						return undefined;
+					}
+					const sig = new vscode.SignatureInformation(ctx.entry.signature, new vscode.MarkdownString(ctx.entry.documentation));
+					sig.parameters = ctx.entry.parameters.map((p) => {
+						const label = `${p.optional ? 'optional ' : ''}${p.name} as ${p.type}`;
+						return new vscode.ParameterInformation(label);
+					});
+					const help = new vscode.SignatureHelp();
+					help.signatures = [sig];
+					help.activeSignature = 0;
+					help.activeParameter = Math.min(ctx.activeParameter, Math.max(0, sig.parameters.length - 1));
+					return help;
+				},
+			},
+			'(', ',',
+		),
+	);
+
+	// 4. Definition Provider (local step or sibling query)
+	disposables.push(
+		vscode.languages.registerDefinitionProvider(PQ_DOCUMENT_SELECTOR, {
+			async provideDefinition(document, position) {
+				const hit = wordAtPosition(document, position);
+				if (!hit) { return undefined; }
+				const name = unquoteMIdentifier(hit.word);
+				const steps = extractAppliedSteps(document.getText());
+				const step = steps.find((s) => s.name === name);
+				if (step) {
+					const pos = document.positionAt(step.startOffset);
+					return new vscode.Location(document.uri, new vscode.Range(pos, document.positionAt(step.startOffset + step.rawName.length)));
+				}
+				const decoded = decodePowerQueryUri(document.uri);
+				if (decoded) {
+					const listing = await getSiblingListing(decoded.projectPath);
+					const sibling = listing?.queries.find((q) => q.name.toLowerCase() === name.toLowerCase());
+					if (sibling) {
+						return new vscode.Location(
+							encodePowerQueryUri(decoded.projectPath, sibling.name),
+							new vscode.Position(0, 0),
+						);
+					}
+				}
+				return undefined;
+			},
+		}),
+	);
+
+	// 5. Reference Provider (local step occurrences)
+	disposables.push(
+		vscode.languages.registerReferenceProvider(PQ_DOCUMENT_SELECTOR, {
+			provideReferences(document, position) {
+				const hit = wordAtPosition(document, position);
+				if (!hit) { return []; }
+				const name = unquoteMIdentifier(hit.word);
+				return findMIdentifierOccurrences(document.getText(), name).map(
+					(occ) => new vscode.Location(document.uri, new vscode.Range(document.positionAt(occ.start), document.positionAt(occ.end))),
+				);
+			},
+		}),
+	);
+
+	// 6. Rename Provider (local step rename)
+	disposables.push(
+		vscode.languages.registerRenameProvider(PQ_DOCUMENT_SELECTOR, {
+			provideRenameEdits(document, position, newName) {
+				const hit = wordAtPosition(document, position);
+				if (!hit) { return undefined; }
+				const oldName = unquoteMIdentifier(hit.word);
+				const steps = extractAppliedSteps(document.getText());
+				if (!steps.some((s) => s.name === oldName)) {
+					return undefined;
+				}
+				const replacement = formatMIdentifier(newName.trim());
+				const edit = new vscode.WorkspaceEdit();
+				for (const occ of findMIdentifierOccurrences(document.getText(), oldName)) {
+					edit.replace(
+						document.uri,
+						new vscode.Range(document.positionAt(occ.start), document.positionAt(occ.end)),
+						replacement,
+					);
+				}
+				return edit;
+			},
+		}),
+	);
+
+	// 7. Document Symbol Provider (Applied Steps for native Outline & Breadcrumbs)
+	disposables.push(
+		vscode.languages.registerDocumentSymbolProvider(PQ_DOCUMENT_SELECTOR, {
+			provideDocumentSymbols(document) {
+				const steps = extractAppliedSteps(document.getText());
+				return steps.map((step) => {
+					const start = document.positionAt(step.startOffset);
+					const end = document.positionAt(step.endOffset);
+					const selEnd = document.positionAt(step.startOffset + step.rawName.length);
+					return new vscode.DocumentSymbol(
+						step.name,
+						step.isResult ? `${step.category} (result)` : step.category,
+						step.isResult ? vscode.SymbolKind.Interface : vscode.SymbolKind.Variable,
+						new vscode.Range(start, end),
+						new vscode.Range(start, selEnd),
+					);
+				});
+			},
+		}),
+	);
+
+	// 8. Semantic Tokens Provider
+	disposables.push(
+		vscode.languages.registerDocumentSemanticTokensProvider(
+			PQ_DOCUMENT_SELECTOR,
+			{
+				provideDocumentSemanticTokens(document) {
+					const builder = new vscode.SemanticTokensBuilder(SEMANTIC_LEGEND);
+					const source = document.getText();
+					const tokens = tokenizeM(source);
+					const stepNames = new Set(extractAppliedSteps(source).map((s) => s.name));
+					for (let i = 0; i < tokens.length; i++) {
+						const tok = tokens[i];
+						let typeIdx = -1;
+						if (tok.kind === 'intrinsic') {
+							typeIdx = 6; // macro
+						} else if (tok.kind === 'ident' && M_STDLIB_BY_NAMESPACE.has(tok.text) && tokens[i + 1]?.text === '.') {
+							typeIdx = 0; // namespace
+						} else if (tok.kind === 'ident' && tokens[i - 1]?.text === '.' && tokens[i - 2]?.kind === 'ident' && M_STDLIB_BY_NAMESPACE.has(tokens[i - 2].text)) {
+							const entry = M_STDLIB_BY_NAME.get(`${tokens[i - 2].text}.${tok.text}`);
+							typeIdx = entry?.kind === 'type' ? 3 : 1; // type or function
+						} else if ((tok.kind === 'ident' || tok.kind === 'quotedIdent') && stepNames.has(unquoteMIdentifier(tok.text))) {
+							typeIdx = 2; // variable (applied step)
+						}
+						if (typeIdx >= 0) {
+							const pos = document.positionAt(tok.start);
+							const endPos = document.positionAt(tok.end);
+							if (pos.line === endPos.line) {
+								builder.push(pos.line, pos.character, endPos.character - pos.character, typeIdx, 0);
+							}
+						}
+					}
+					return builder.build();
+				},
+			},
+			SEMANTIC_LEGEND,
+		),
+	);
+
+	// 9. Document Formatting Provider
+	disposables.push(
+		vscode.languages.registerDocumentFormattingEditProvider(PQ_DOCUMENT_SELECTOR, {
+			provideDocumentFormattingEdits(document) {
+				const formatted = formatMFormula(document.getText());
+				if (formatted === document.getText()) {
+					return [];
+				}
+				const lastLine = Math.max(0, document.lineCount - 1);
+				const fullRange = new vscode.Range(0, 0, lastLine, document.lineAt(lastLine).text.length);
+				return [vscode.TextEdit.replace(fullRange, formatted)];
+			},
+		}),
+	);
+
+	return disposables;
+}
