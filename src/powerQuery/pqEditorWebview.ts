@@ -821,7 +821,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
   .fx-badge { font-style: italic; font-weight: 700; color: var(--muted); font-family: Georgia, serif; font-size: 14px; }
   .formula-input { flex: 1; font-family: var(--vscode-editor-font-family, Consolas, monospace); font-size: 12px; background: var(--input-bg); color: var(--input-fg); border: 1px solid var(--border); border-radius: 3px; padding: 4px 8px; }
   .formula-input:disabled { opacity: 0.55; }
-  .workspace { flex: 1; display: grid; grid-template-columns: 230px 1fr 290px; min-height: 0; }
+  .workspace { flex: 1; display: grid; grid-template-columns: 230px 1fr 330px; min-height: 0; }
   @media (max-width: 860px) {
     .workspace { grid-template-columns: 180px 1fr; grid-template-rows: 1fr 220px; }
     .pane-settings { grid-column: 1 / -1; border-right: none; border-top: 1px solid var(--border); }
@@ -830,8 +830,10 @@ class PowerQueryEditorPanel implements vscode.Disposable {
   .pane:last-child { border-right: none; }
   .pane-header { padding: 7px 10px; font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); background: var(--side); border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
   .pane-body { flex: 1; overflow: auto; padding: 6px; }
+  .pane-settings .pane-body { overflow-x: hidden; }
   .search-box { width: 100%; padding: 4px 7px; margin-bottom: 6px; background: var(--input-bg); color: var(--input-fg); border: 1px solid var(--border); border-radius: 3px; font-size: 12px; }
-  .q-item, .step-item { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 5px 8px; border-radius: 3px; cursor: pointer; margin-bottom: 2px; }
+  .q-item, .step-item { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 5px 8px; border-radius: 3px; cursor: pointer; margin-bottom: 2px; min-width: 0; }
+  .step-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .q-item:hover, .step-item:hover { background: var(--hover); }
   .q-item.selected, .step-item.selected { background: var(--active); color: var(--active-fg); }
   .q-meta { font-size: 11px; opacity: 0.75; }
@@ -884,7 +886,14 @@ class PowerQueryEditorPanel implements vscode.Disposable {
   .prop-row { margin-bottom: 8px; }
   .prop-row label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 3px; }
   .prop-row input, .prop-row select, .prop-row textarea { width: 100%; background: var(--input-bg); color: var(--input-fg); border: 1px solid var(--border); border-radius: 3px; padding: 4px 6px; font-size: 12px; font-family: inherit; }
-  .step-actions { display: flex; gap: 2px; }
+  .prop-name-row { display: flex; gap: 4px; align-items: center; }
+  .prop-name-row input { flex: 1; min-width: 0; }
+  .prop-row-check { display: flex; gap: 6px; align-items: center; }
+  .prop-row-check input[type="checkbox"] { width: auto; flex: 0 0 auto; margin: 0; }
+  .prop-row-check label { display: inline; margin: 0; cursor: pointer; }
+  .prop-actions { display: flex; gap: 4px; margin-bottom: 12px; }
+  .steps-hdr { margin: 0 -6px 6px; }
+  .step-actions { display: flex; gap: 2px; flex-shrink: 0; }
   .step-actions button { padding: 1px 5px; font-size: 11px; }
   .status-bar { padding: 4px 12px; font-size: 11px; color: var(--muted); background: var(--side); border-top: 1px solid var(--border); display: flex; justify-content: space-between; }
   .empty-state { padding: 24px; color: var(--muted); text-align: center; }
@@ -911,7 +920,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
       <button data-step="custom">+ Custom Step</button>
     </div>
     <div class="ribbon-group">
-      <button id="btnPreview" class="primary">Preview in Excel</button>
+      <button id="btnPreview" class="primary">Query Excel</button>
       <button id="btnOpenCode">Open M Code (IntelliSense)</button>
       <button id="btnSave" class="pq-green">Save</button>
       <button id="btnRefresh">Refresh</button>
@@ -1183,8 +1192,8 @@ class PowerQueryEditorPanel implements vscode.Disposable {
       }
       const p = state.preview;
       if (!p || (p.columns.length === 0 && p.rows.length === 0)) {
-        const msg = p && p.message ? esc(p.message) : 'Click "Preview in Excel" to evaluate this query and inspect live rows.';
-        el.innerHTML = '<div class="empty-state"><p>' + msg + '</p><button id="inlinePreviewBtn" class="primary">Preview in Excel</button></div>';
+        const msg = p && p.message ? esc(p.message) : 'Click "Query Excel" to evaluate this query and inspect live rows.';
+        el.innerHTML = '<div class="empty-state"><p>' + msg + '</p><button id="inlinePreviewBtn" class="primary">Query Excel</button></div>';
         const b = $('inlinePreviewBtn');
         if (b) b.addEventListener('click', () => triggerPreview());
         return;
@@ -1497,12 +1506,12 @@ class PowerQueryEditorPanel implements vscode.Disposable {
     ).join('');
 
     let html = ''
-      + '<div class="prop-row"><label for="propName">Name</label><div style="display:flex;gap:4px;"><input id="propName" value="' + esc(q.name) + '" readonly /><button id="btnRenameQ">Rename</button></div></div>'
+      + '<div class="prop-row"><label for="propName">Name</label><div class="prop-name-row"><input id="propName" value="' + esc(q.name) + '" readonly /><button id="btnRenameQ">Rename</button></div></div>'
       + '<div class="prop-row"><label for="propDesc">Description</label><textarea id="propDesc" rows="2">' + esc(q.description || '') + '</textarea></div>'
       + '<div class="prop-row"><label for="propGroup">Group</label><select id="propGroup">' + groupOpts + '</select></div>'
-      + '<div class="prop-row" style="display:flex;gap:6px;align-items:center;"><input id="propPrivate" type="checkbox" style="width:auto"' + (q.isPrivate ? ' checked' : '') + ' /><label for="propPrivate" style="margin:0;">Private query</label></div>'
-      + '<div style="display:flex;gap:4px;margin-bottom:12px;"><button id="btnDupQ">Duplicate</button><button id="btnDelQ">Delete</button></div>'
-      + '<div class="pane-header" style="margin:0 -6px 6px;"><span>Applied Steps (' + q.steps.length + ')</span></div>';
+      + '<div class="prop-row prop-row-check"><input id="propPrivate" type="checkbox"' + (q.isPrivate ? ' checked' : '') + ' /><label for="propPrivate">Private query</label></div>'
+      + '<div class="prop-actions"><button id="btnDupQ">Duplicate</button><button id="btnDelQ">Delete</button></div>'
+      + '<div class="pane-header steps-hdr"><span>Applied Steps (' + q.steps.length + ')</span></div>';
 
     if (q.steps.length === 0) {
       html += '<div class="q-meta">Not a let...in expression. Click a quick step above to wrap it, or edit in the M Formula tab.</div>';
@@ -1514,7 +1523,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
         const canDown = idx < q.steps.length - 1;
         const canDel = q.steps.length > 1;
         html += '<div class="step-item ' + (sel ? 'selected' : '') + '" role="option" tabindex="0" aria-selected="' + (sel ? 'true' : 'false') + '" data-idx="' + idx + '" title="Double-click to rename">'
-          + '<span>' + esc(step.name) + ' <span class="q-meta">(' + esc(step.category) + ')</span></span>'
+          + '<span class="step-label" title="' + esc(step.name) + ' (' + esc(step.category) + ')">' + esc(step.name) + ' <span class="q-meta">(' + esc(step.category) + ')</span></span>'
           + '<span class="step-actions">'
           + '<button data-op="previewStep" data-idx="' + idx + '" aria-label="Preview data at this step" title="Preview data at this step in Excel">▶</button>'
           + '<button data-op="moveUp" data-idx="' + idx + '" aria-label="Move step up" title="Move Up"' + (canUp ? '' : ' disabled') + '>↑</button>'

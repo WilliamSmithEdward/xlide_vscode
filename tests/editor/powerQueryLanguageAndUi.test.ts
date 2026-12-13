@@ -408,4 +408,18 @@ describe('Power Query M language intelligence & Excel surface', () => {
 			queryName: 'Sales',
 		});
 	});
+
+	it('uses "Query Excel" button label and widened CSP-safe Query Settings layout', async () => {
+		const fs = await import('fs');
+		const path = await import('path');
+		const src = fs.readFileSync(
+			path.resolve(__dirname, '..', '..', 'src', 'powerQuery', 'pqEditorWebview.ts'),
+			'utf8',
+		);
+		expect(src).toContain('>Query Excel</button>');
+		expect(src).not.toContain('>Preview in Excel</button>');
+		expect(src).toContain('grid-template-columns: 230px 1fr 330px;');
+		expect(src).toContain('.prop-row-check');
+		expect(src).toContain('.step-label');
+	});
 });

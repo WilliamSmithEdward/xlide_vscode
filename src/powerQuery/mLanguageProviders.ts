@@ -20,6 +20,9 @@ import {
 	type PowerQueryStep,
 } from '../vba/powerQuery/sectionParser';
 import type { PowerQueryProjectListing } from '../vba/powerQuery/workbookPowerQuery';
+import { hasPowerQuery, isPowerQueryExcelPath } from '../vba/powerQuery/workbookPowerQuery';
+import { findMacroContainerFiles, findPowerQueryXlsxFiles } from '../macroContainerDiscovery';
+import { projectIdentityKey } from '../projectIdentity';
 import {
 	M_KEYWORDS_LIST,
 	M_PRIMITIVE_TYPES,
@@ -221,6 +224,9 @@ function buildStaticCompletionCatalog(): {
 
 export function registerPowerQueryLanguageProviders(
 	bridge: ProjectEngine,
+	options?: {
+		onDidSaveQuery?: vscode.Event<{ projectPath: string; queryName: string }>;
+	},
 ): vscode.Disposable[] {
 	const disposables: vscode.Disposable[] = [];
 	const diagnostics = vscode.languages.createDiagnosticCollection('xlide-powerquery');
@@ -294,15 +300,25 @@ export function registerPowerQueryLanguageProviders(
 		return { listing: cached.listing, isStale: false };
 	};
 
-	const diagTimers = new Map<string, ReturnType<typeof setTimeout>>();
-	const refreshDiagnostics = (doc: vscode.TextDocument): void => {
-		if (!isPowerQueryDocument(doc)) {
-			return;
+	const offsetToPos = (text: string, offset: number): vscode.Position => {
+		const clamped = Math.max(0, Math.min(offset, text.length));
+		let line = 0;
+		let lastLineStart = 0;
+		for (let i = 0; i < clamped; i++) {
+			if (text.charCodeAt(i) === 10) {
+				line++;
+				lastLineStart = i + 1;
+			}
 		}
-		const findings = analyzeMFormula(doc.getText());
-		const vsDiags = findings.map((f) => {
-			const start = doc.positionAt(f.start);
-			const end = doc.positionAt(Math.max(f.end, f.start + 1));
+		return new vscode.Position(line, clamped - lastLineStart);
+	};
+
+	const diagnosticsFromFormula = (formula: string, doc?: vscode.TextDocument): vscode.Diagnostic[] => {
+		const findings = analyzeMFormula(formula);
+		return findings.map((f) => {
+			const endOffset = Math.max(f.end, f.start + 1);
+			const start = doc ? doc.positionAt(f.start) : offsetToPos(formula, f.start);
+			const end = doc ? doc.positionAt(endOffset) : offsetToPos(formula, endOffset);
 			const severity = f.severity === 'error'
 				? vscode.DiagnosticSeverity.Error
 				: f.severity === 'warning'
@@ -313,7 +329,17 @@ export function registerPowerQueryLanguageProviders(
 			d.code = f.code;
 			return d;
 		});
-		diagnostics.set(doc.uri, vsDiags);
+	};
+
+	const diagTimers = new Map<string, ReturnType<typeof setTimeout>>();
+	const publishedUrisByProject = new Map<string, Set<string>>();
+	let disposed = false;
+
+	const refreshDiagnostics = (doc: vscode.TextDocument): void => {
+		if (!isPowerQueryDocument(doc)) {
+			return;
+		}
+		diagnostics.set(doc.uri, diagnosticsFromFormula(doc.getText(), doc));
 	};
 	const scheduleDiagnostics = (doc: vscode.TextDocument): void => {
 		if (!isPowerQueryDocument(doc)) { return; }
@@ -326,15 +352,103 @@ export function registerPowerQueryLanguageProviders(
 		}, 120));
 	};
 
-	// Live diagnostics on open/edit/close
+	const analyzeWorkbookPowerQueries = async (filePath: string): Promise<void> => {
+		if (disposed || !isPowerQueryExcelPath(filePath) || !hasPowerQuery(filePath)) {
+			return;
+		}
+		const listing = await refreshSiblingListing(filePath);
+		if (disposed || !listing) {
+			return;
+		}
+		const projectKey = projectIdentityKey(filePath);
+		const prevUris = publishedUrisByProject.get(projectKey) ?? new Set<string>();
+		const nextUris = new Set<string>();
+		const dirtyOpenUris = new Set(
+			vscode.workspace.textDocuments
+				.filter((d) => d.isDirty && d.uri.scheme === XLIDE_PQ_SCHEME)
+				.map((d) => d.uri.toString()),
+		);
+
+		for (const q of listing.queries) {
+			if (disposed) { return; }
+			const uri = encodePowerQueryUri(filePath, q.name);
+			const uriKey = uri.toString();
+			nextUris.add(uriKey);
+			if (dirtyOpenUris.has(uriKey)) {
+				continue;
+			}
+			try {
+				const read = await bridge.call<{ formula: string }>('readPowerQuery', { path: filePath, query: q.name });
+				if (disposed) { return; }
+				const vsDiags = diagnosticsFromFormula(read.formula);
+				if (vsDiags.length > 0) {
+					diagnostics.set(uri, vsDiags);
+				} else {
+					diagnostics.delete(uri);
+				}
+			} catch {
+				// Skip unreadable query; opening it directly will surface errors.
+			}
+		}
+		for (const oldUriKey of prevUris) {
+			if (!nextUris.has(oldUriKey)) {
+				diagnostics.delete(vscode.Uri.parse(oldUriKey));
+			}
+		}
+		publishedUrisByProject.set(projectKey, nextUris);
+	};
+
+	const scanWorkspacePowerQueries = async (): Promise<void> => {
+		if (disposed) { return; }
+		try {
+			const [macroUris, pqXlsxUris] = await Promise.all([
+				findMacroContainerFiles(),
+				findPowerQueryXlsxFiles(),
+			]);
+			if (disposed) { return; }
+			const seen = new Set<string>();
+			const candidates: string[] = [];
+			for (const uri of [...macroUris, ...pqXlsxUris]) {
+				const filePath = uri.fsPath;
+				if (!isPowerQueryExcelPath(filePath)) { continue; }
+				const key = projectIdentityKey(filePath);
+				if (seen.has(key)) { continue; }
+				seen.add(key);
+				if (hasPowerQuery(filePath)) {
+					candidates.push(filePath);
+				}
+			}
+			for (const filePath of candidates) {
+				if (disposed) { return; }
+				await analyzeWorkbookPowerQueries(filePath);
+			}
+		} catch {
+			// Best-effort background scan; opening a query still analyzes live.
+		}
+	};
+
+	// Live diagnostics on open/edit/close + proactive workspace scan
 	for (const doc of vscode.workspace.textDocuments) {
 		refreshDiagnostics(doc);
 	}
+	const startupScanTimer = setTimeout(() => {
+		void scanWorkspacePowerQueries();
+	}, 300);
+	(startupScanTimer as unknown as { unref?: () => void }).unref?.();
+
 	disposables.push(
 		vscode.workspace.onDidOpenTextDocument(refreshDiagnostics),
 		vscode.workspace.onDidChangeTextDocument((e) => {
 			if (e.contentChanges.length === 0) { return; }
 			scheduleDiagnostics(e.document);
+		}),
+		vscode.workspace.onDidSaveTextDocument((doc) => {
+			if (doc.uri.scheme === XLIDE_PQ_SCHEME) {
+				const decoded = decodePowerQueryUri(doc.uri);
+				if (decoded) {
+					void analyzeWorkbookPowerQueries(decoded.projectPath);
+				}
+			}
 		}),
 		vscode.workspace.onDidCloseTextDocument((doc) => {
 			const key = doc.uri.toString();
@@ -344,12 +458,27 @@ export function registerPowerQueryLanguageProviders(
 				clearTimeout(prev);
 				diagTimers.delete(key);
 			}
+			if (doc.uri.scheme === XLIDE_PQ_SCHEME) {
+				const decoded = decodePowerQueryUri(doc.uri);
+				if (decoded) {
+					void analyzeWorkbookPowerQueries(decoded.projectPath);
+					return;
+				}
+			}
 			diagnostics.delete(doc.uri);
 		}),
+		...(options?.onDidSaveQuery
+			? [options.onDidSaveQuery(({ projectPath }) => {
+				void analyzeWorkbookPowerQueries(projectPath);
+			})]
+			: []),
 		new vscode.Disposable(() => {
+			disposed = true;
+			clearTimeout(startupScanTimer);
 			for (const timer of diagTimers.values()) { clearTimeout(timer); }
 			diagTimers.clear();
 			parseCache.clear();
+			publishedUrisByProject.clear();
 		}),
 	);
 
