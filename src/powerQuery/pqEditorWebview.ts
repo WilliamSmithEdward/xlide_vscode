@@ -74,6 +74,192 @@ export function escapeMStringLiteral(value: string): string {
 	return `"${escaped}"`;
 }
 
+export type DatabaseQueryKind =
+	| 'sqlServer'
+	| 'sqlite'
+	| 'odbc'
+	| 'oledb'
+	| 'access'
+	| 'postgresql'
+	| 'mysql'
+	| 'oracle';
+
+export interface DatabaseQuerySpec {
+	kind: DatabaseQueryKind;
+	server?: string;
+	database?: string;
+	filePath?: string;
+	driver?: string;
+	connectionString?: string;
+	sqlQuery?: string;
+	schema?: string;
+	table?: string;
+}
+
+export function buildDatabaseQueryFormula(spec: DatabaseQuerySpec): string {
+	const sql = spec.sqlQuery?.trim();
+	switch (spec.kind) {
+		case 'sqlServer': {
+			const server = escapeMStringLiteral(spec.server?.trim() || 'localhost');
+			const database = escapeMStringLiteral(spec.database?.trim() || 'master');
+			if (sql) {
+				return [
+					'let',
+					`    Source = Sql.Database(${server}, ${database}, [Query=${escapeMStringLiteral(sql)}])`,
+					'in',
+					'    Source',
+				].join('\r\n');
+			}
+			if (spec.table?.trim()) {
+				const schema = escapeMStringLiteral(spec.schema?.trim() || 'dbo');
+				const item = escapeMStringLiteral(spec.table.trim());
+				return [
+					'let',
+					`    Source = Sql.Database(${server}, ${database}),`,
+					`    TableData = Source{[Schema=${schema},Item=${item}]}[Data]`,
+					'in',
+					'    TableData',
+				].join('\r\n');
+			}
+			return [
+				'let',
+				`    Source = Sql.Database(${server}, ${database})`,
+				'in',
+				'    Source',
+			].join('\r\n');
+		}
+		case 'sqlite': {
+			const driver = (spec.driver?.trim() || 'SQLite3 ODBC Driver').replace(/[{}]/g, '');
+			const filePath = spec.filePath?.trim() || 'C:\\path\\to\\database.db';
+			const connStr = escapeMStringLiteral(`Driver={${driver}};Database=${filePath};`);
+			if (sql) {
+				return [
+					'let',
+					`    Source = Odbc.Query(${connStr}, ${escapeMStringLiteral(sql)})`,
+					'in',
+					'    Source',
+				].join('\r\n');
+			}
+			return [
+				'let',
+				`    Source = Odbc.DataSource(${connStr}, [HierarchicalNavigation=true])`,
+				'in',
+				'    Source',
+			].join('\r\n');
+		}
+		case 'odbc': {
+			const connStr = escapeMStringLiteral(spec.connectionString?.trim() || 'dsn=MyDataSource');
+			if (sql) {
+				return [
+					'let',
+					`    Source = Odbc.Query(${connStr}, ${escapeMStringLiteral(sql)})`,
+					'in',
+					'    Source',
+				].join('\r\n');
+			}
+			return [
+				'let',
+				`    Source = Odbc.DataSource(${connStr}, [HierarchicalNavigation=true])`,
+				'in',
+				'    Source',
+			].join('\r\n');
+		}
+		case 'oledb': {
+			const connStr = escapeMStringLiteral(
+				spec.connectionString?.trim() || 'Provider=MSOLEDBSQL;Data Source=localhost;Initial Catalog=master;',
+			);
+			if (sql) {
+				return [
+					'let',
+					`    Source = OleDb.Query(${connStr}, ${escapeMStringLiteral(sql)})`,
+					'in',
+					'    Source',
+				].join('\r\n');
+			}
+			return [
+				'let',
+				`    Source = OleDb.DataSource(${connStr})`,
+				'in',
+				'    Source',
+			].join('\r\n');
+		}
+		case 'access': {
+			const filePath = escapeMStringLiteral(spec.filePath?.trim() || 'C:\\path\\to\\database.accdb');
+			if (spec.table?.trim()) {
+				const item = escapeMStringLiteral(spec.table.trim());
+				return [
+					'let',
+					`    Source = Access.Database(File.Contents(${filePath}), [CreateNavigationProperties=true]),`,
+					`    TableData = Source{[Schema="",Item=${item}]}[Data]`,
+					'in',
+					'    TableData',
+				].join('\r\n');
+			}
+			return [
+				'let',
+				`    Source = Access.Database(File.Contents(${filePath}), [CreateNavigationProperties=true])`,
+				'in',
+				'    Source',
+			].join('\r\n');
+		}
+		case 'postgresql': {
+			const server = escapeMStringLiteral(spec.server?.trim() || 'localhost');
+			const database = escapeMStringLiteral(spec.database?.trim() || 'postgres');
+			if (sql) {
+				return [
+					'let',
+					`    Source = PostgreSQL.Database(${server}, ${database}),`,
+					`    QueryResult = Value.NativeQuery(Source, ${escapeMStringLiteral(sql)})`,
+					'in',
+					'    QueryResult',
+				].join('\r\n');
+			}
+			return [
+				'let',
+				`    Source = PostgreSQL.Database(${server}, ${database})`,
+				'in',
+				'    Source',
+			].join('\r\n');
+		}
+		case 'mysql': {
+			const server = escapeMStringLiteral(spec.server?.trim() || 'localhost');
+			const database = escapeMStringLiteral(spec.database?.trim() || 'mydb');
+			if (sql) {
+				return [
+					'let',
+					`    Source = MySQL.Database(${server}, ${database}),`,
+					`    QueryResult = Value.NativeQuery(Source, ${escapeMStringLiteral(sql)})`,
+					'in',
+					'    QueryResult',
+				].join('\r\n');
+			}
+			return [
+				'let',
+				`    Source = MySQL.Database(${server}, ${database})`,
+				'in',
+				'    Source',
+			].join('\r\n');
+		}
+		case 'oracle': {
+			const server = escapeMStringLiteral(spec.server?.trim() || 'localhost:1521/ORCL');
+			if (sql) {
+				return [
+					'let',
+					`    Source = Oracle.Database(${server}, [HierarchicalNavigation=true, Query=${escapeMStringLiteral(sql)}])`,
+					'in',
+					'    Source',
+				].join('\r\n');
+			}
+			return [
+				'let',
+				`    Source = Oracle.Database(${server}, [HierarchicalNavigation=true])`,
+				'in',
+				'    Source',
+			].join('\r\n');
+		}
+	}
+}
+
 export function formatMFilterValue(raw: string, inferredType?: string): string {
 	if (inferredType === 'text') {
 		return escapeMStringLiteral(raw);
@@ -102,31 +288,54 @@ export function formatMFieldRef(columnName: string): string {
 	return `[${formatMIdentifier(columnName)}]`;
 }
 
+const ALLOWED_M_COLUMN_TYPES = new Set([
+	'type text',
+	'Int64.Type',
+	'type number',
+	'type date',
+	'type datetime',
+	'type time',
+	'type logical',
+	'Currency.Type',
+	'Percentage.Type',
+	'type any',
+]);
+
 /**
  * Rewires adjacent steps when swapping `steps[i]` (`A`) and `steps[i + 1]` (`B`),
- * so reordering steps in an M `let` expression updates the dataflow chain.
+ * so reordering steps in an M `let` expression updates the dataflow chain safely.
+ * Returns `false` if swapping at index 0 is blocked because `B` depends on `A`.
  */
 export function swapAdjacentSteps(
 	steps: Array<{ name: string; expression: string }>,
 	firstIdx: number,
-): void {
+): boolean {
 	if (firstIdx < 0 || firstIdx >= steps.length - 1) {
-		return;
+		return false;
 	}
 	const a = steps[firstIdx];
 	const b = steps[firstIdx + 1];
 	const predName = firstIdx > 0 ? steps[firstIdx - 1].name : undefined;
-	if (predName) {
+	const refProbe = '__XLIDE_REF_PROBE__';
+	const bRefsA = renameIdentifierInMExpression(b.expression, a.name, refProbe) !== b.expression;
+	const aRefsPred = !!predName && renameIdentifierInMExpression(a.expression, predName, refProbe) !== a.expression;
+
+	if (firstIdx === 0 && bRefsA) {
+		// Cannot move step 1 before step 0 when step 1 depends on step 0.
+		return false;
+	}
+	if (predName && bRefsA && aRefsPred) {
 		const placeholder = '__XLIDE_SWAP_TMP__';
 		b.expression = renameIdentifierInMExpression(b.expression, a.name, predName);
 		a.expression = renameIdentifierInMExpression(a.expression, predName, placeholder);
 		a.expression = renameIdentifierInMExpression(a.expression, placeholder, b.name);
-	}
-	for (let j = firstIdx + 2; j < steps.length; j++) {
-		steps[j].expression = renameIdentifierInMExpression(steps[j].expression, b.name, a.name);
+		for (let j = firstIdx + 2; j < steps.length; j++) {
+			steps[j].expression = renameIdentifierInMExpression(steps[j].expression, b.name, a.name);
+		}
 	}
 	steps[firstIdx] = b;
 	steps[firstIdx + 1] = a;
+	return true;
 }
 
 /**
@@ -216,11 +425,23 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 	}
 
 	reveal(queryName?: string, autoPreview = false): void {
+		this._panel.reveal(vscode.ViewColumn.Active);
+		if (
+			this._isDirty
+			&& queryName
+			&& this._selectedQueryName
+			&& queryName.toLowerCase() !== this._selectedQueryName.toLowerCase()
+		) {
+			this._post({
+				type: 'status',
+				message: `Save or discard unsaved changes in "${this._selectedQueryName}" before switching to "${queryName}".`,
+			});
+			return;
+		}
 		if (queryName) {
 			this._selectedQueryName = queryName;
 			this._lastPreview = undefined;
 		}
-		this._panel.reveal(vscode.ViewColumn.Active);
 		if (autoPreview && this._selectedQueryName) {
 			void this._runLivePreview(this._selectedQueryName);
 		} else {
@@ -436,15 +657,20 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 					return;
 
 				case 'saveQuery': {
+					const saveId = typeof msg.saveId === 'string' ? msg.saveId : undefined;
 					const queryName = String(msg.queryName ?? this._selectedQueryName ?? '').trim();
 					const formula = String(msg.formula ?? '');
 					const description = typeof msg.description === 'string' ? msg.description : undefined;
 					const groupId = msg.groupId === null ? null : typeof msg.groupId === 'string' ? msg.groupId : undefined;
 					const isPrivate = typeof msg.isPrivate === 'boolean' ? msg.isPrivate : undefined;
-					if (!queryName) { return; }
+					if (!queryName) {
+						if (saveId) { this._post({ type: 'saveResult', saveId, ok: false }); }
+						return;
+					}
 					await this._writeQuery(queryName, formula, { description, groupId, isPrivate });
 					this._selectedQueryName = queryName;
 					this._lastPreview = undefined;
+					if (saveId) { this._post({ type: 'saveResult', saveId, ok: true }); }
 					await this.refreshState(`Saved "${queryName}".`);
 					return;
 				}
@@ -506,6 +732,168 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 					return;
 				}
 
+				case 'newDatabaseQuery': {
+					const dbItems: Array<vscode.QuickPickItem & { dbKind: DatabaseQueryKind; defaultName: string }> = [
+						{
+							label: 'SQL Server',
+							description: 'Sql.Database(server, database)',
+							dbKind: 'sqlServer',
+							defaultName: 'SqlServerQuery',
+						},
+						{
+							label: 'SQLite (via ODBC)',
+							description: 'Odbc.DataSource / Odbc.Query (requires SQLite3 ODBC Driver)',
+							dbKind: 'sqlite',
+							defaultName: 'SqliteQuery',
+						},
+						{
+							label: 'ODBC (DSN / Connection String)',
+							description: 'Odbc.DataSource / Odbc.Query',
+							dbKind: 'odbc',
+							defaultName: 'OdbcQuery',
+						},
+						{
+							label: 'OLE DB',
+							description: 'OleDb.DataSource / OleDb.Query',
+							dbKind: 'oledb',
+							defaultName: 'OleDbQuery',
+						},
+						{
+							label: 'Microsoft Access (.accdb / .mdb)',
+							description: 'Access.Database(File.Contents(path))',
+							dbKind: 'access',
+							defaultName: 'AccessQuery',
+						},
+						{
+							label: 'PostgreSQL',
+							description: 'PostgreSQL.Database(server, database)',
+							dbKind: 'postgresql',
+							defaultName: 'PostgresQuery',
+						},
+						{
+							label: 'MySQL',
+							description: 'MySQL.Database(server, database)',
+							dbKind: 'mysql',
+							defaultName: 'MySqlQuery',
+						},
+						{
+							label: 'Oracle',
+							description: 'Oracle.Database(server)',
+							dbKind: 'oracle',
+							defaultName: 'OracleQuery',
+						},
+					];
+					const dbChoice = await vscode.window.showQuickPick(dbItems, {
+						title: 'New Database Power Query',
+						placeHolder: 'Select a database connector',
+					});
+					if (!dbChoice) { return; }
+
+					const spec: DatabaseQuerySpec = { kind: dbChoice.dbKind };
+					let suggestedName = dbChoice.defaultName;
+
+					if (dbChoice.dbKind === 'sqlServer' || dbChoice.dbKind === 'postgresql' || dbChoice.dbKind === 'mysql') {
+						const server = await vscode.window.showInputBox({
+							title: `${dbChoice.label}: Server`,
+							prompt: 'Server host or instance name',
+							value: 'localhost',
+							placeHolder: dbChoice.dbKind === 'sqlServer' ? 'e.g. localhost or SERVER\\SQLEXPRESS' : 'e.g. localhost',
+						});
+						if (server === undefined || !server.trim()) { return; }
+						const database = await vscode.window.showInputBox({
+							title: `${dbChoice.label}: Database`,
+							prompt: 'Database name',
+							placeHolder: 'e.g. SalesDB',
+						});
+						if (database === undefined || !database.trim()) { return; }
+						const sqlQuery = await vscode.window.showInputBox({
+							title: `${dbChoice.label}: Optional SQL Query`,
+							prompt: 'Optional native SQL query (leave blank to browse all tables)',
+							placeHolder: 'e.g. SELECT TOP 100 * FROM dbo.Orders',
+						});
+						if (sqlQuery === undefined) { return; }
+						spec.server = server.trim();
+						spec.database = database.trim();
+						if (sqlQuery.trim()) { spec.sqlQuery = sqlQuery.trim(); }
+						suggestedName = database.trim();
+					} else if (dbChoice.dbKind === 'sqlite') {
+						const picked = await vscode.window.showOpenDialog({
+							title: 'Select SQLite database file',
+							canSelectMany: false,
+							filters: { 'SQLite Databases': ['db', 'sqlite', 'sqlite3'], 'All Files': ['*'] },
+						});
+						if (!picked || picked.length === 0) { return; }
+						const filePath = picked[0].fsPath;
+						const sqlQuery = await vscode.window.showInputBox({
+							title: 'SQLite (ODBC): Optional SQL Query',
+							prompt: 'Optional SQL query (leave blank to browse all tables)',
+							placeHolder: 'e.g. SELECT * FROM items LIMIT 100',
+						});
+						if (sqlQuery === undefined) { return; }
+						spec.filePath = filePath;
+						if (sqlQuery.trim()) { spec.sqlQuery = sqlQuery.trim(); }
+						suggestedName = path.basename(filePath, path.extname(filePath)) || dbChoice.defaultName;
+					} else if (dbChoice.dbKind === 'access') {
+						const picked = await vscode.window.showOpenDialog({
+							title: 'Select Microsoft Access database file',
+							canSelectMany: false,
+							filters: { 'Access Databases': ['accdb', 'mdb'], 'All Files': ['*'] },
+						});
+						if (!picked || picked.length === 0) { return; }
+						const filePath = picked[0].fsPath;
+						spec.filePath = filePath;
+						suggestedName = path.basename(filePath, path.extname(filePath)) || dbChoice.defaultName;
+					} else if (dbChoice.dbKind === 'odbc' || dbChoice.dbKind === 'oledb') {
+						const connectionString = await vscode.window.showInputBox({
+							title: `${dbChoice.label}: Connection String`,
+							prompt: dbChoice.dbKind === 'odbc'
+								? 'ODBC DSN or connection string'
+								: 'OLE DB connection string',
+							placeHolder: dbChoice.dbKind === 'odbc'
+								? 'e.g. dsn=MyDsn or Driver={SQLite3 ODBC Driver};Database=C:\\data\\app.db;'
+								: 'e.g. Provider=MSOLEDBSQL;Data Source=localhost;Initial Catalog=MyDB;',
+						});
+						if (connectionString === undefined || !connectionString.trim()) { return; }
+						const sqlQuery = await vscode.window.showInputBox({
+							title: `${dbChoice.label}: Optional SQL Query`,
+							prompt: 'Optional SQL query (leave blank to browse all tables)',
+							placeHolder: 'e.g. SELECT * FROM MyTable',
+						});
+						if (sqlQuery === undefined) { return; }
+						spec.connectionString = connectionString.trim();
+						if (sqlQuery.trim()) { spec.sqlQuery = sqlQuery.trim(); }
+					} else if (dbChoice.dbKind === 'oracle') {
+						const server = await vscode.window.showInputBox({
+							title: 'Oracle: Server',
+							prompt: 'Oracle server (host:port/service or TNS name)',
+							placeHolder: 'e.g. localhost:1521/ORCL',
+						});
+						if (server === undefined || !server.trim()) { return; }
+						const sqlQuery = await vscode.window.showInputBox({
+							title: 'Oracle: Optional SQL Query',
+							prompt: 'Optional native SQL query (leave blank to browse all tables)',
+							placeHolder: 'e.g. SELECT * FROM HR.EMPLOYEES FETCH FIRST 100 ROWS ONLY',
+						});
+						if (sqlQuery === undefined) { return; }
+						spec.server = server.trim();
+						if (sqlQuery.trim()) { spec.sqlQuery = sqlQuery.trim(); }
+					}
+
+					const name = await vscode.window.showInputBox({
+						title: 'New Database Power Query',
+						prompt: 'Power Query name',
+						value: suggestedName,
+					});
+					if (!name?.trim()) { return; }
+
+					const formula = buildDatabaseQueryFormula(spec);
+					await this._writeQuery(name.trim(), formula);
+					this._selectedQueryName = name.trim();
+					this._lastPreview = undefined;
+					await this.refreshState(`Created database query "${name.trim()}".`);
+					return;
+				}
+
 				case 'duplicateQuery': {
 					const queryName = String(msg.queryName ?? this._selectedQueryName ?? '');
 					if (!queryName) { return; }
@@ -548,8 +936,13 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 					);
 					this._selectedQueryName = newName;
 					this._lastPreview = undefined;
-					this._pqFs.notifyQueryChanged(this._projectPath, oldName);
-					this._pqFs.notifyQueryChanged(this._projectPath, newName);
+					this._selfWriting = true;
+					try {
+						this._pqFs.notifyQueryChanged(this._projectPath, oldName);
+						this._pqFs.notifyQueryChanged(this._projectPath, newName);
+					} finally {
+						this._selfWriting = false;
+					}
 					this._explorer.refresh();
 					await this.refreshState(`Renamed "${oldName}" to "${newName}".`);
 					return;
@@ -574,7 +967,12 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 					);
 					this._selectedQueryName = undefined;
 					this._lastPreview = undefined;
-					this._pqFs.notifyQueryChanged(this._projectPath, queryName);
+					this._selfWriting = true;
+					try {
+						this._pqFs.notifyQueryChanged(this._projectPath, queryName);
+					} finally {
+						this._selfWriting = false;
+					}
 					this._explorer.refresh();
 					await this.refreshState(`Deleted "${queryName}".`);
 					return;
@@ -625,8 +1023,13 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 							value: oldStep,
 						}))?.trim();
 						if (!newStep || newStep === oldStep) { return; }
+						if (steps.some((s, i) => i !== idx && s.name.toLowerCase() === newStep.toLowerCase())) {
+							this._post({ type: 'error', message: `Step "${newStep}" already exists.` });
+							return;
+						}
 						steps[idx].name = newStep;
-						for (let j = idx + 1; j < steps.length; j++) {
+						for (let j = 0; j < steps.length; j++) {
+							if (j === idx) { continue; }
 							steps[j].expression = renameIdentifierInMExpression(steps[j].expression, oldStep, newStep);
 						}
 					} else if (op === 'deleteStep') {
@@ -642,11 +1045,17 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 						focusStepIndex = Math.max(0, Math.min(idx, steps.length - 1));
 					} else if (op === 'moveUp') {
 						if (idx <= 0 || idx >= steps.length) { return; }
-						swapAdjacentSteps(steps, idx - 1);
+						if (!swapAdjacentSteps(steps, idx - 1)) {
+							this._post({ type: 'error', message: `Cannot move "${steps[idx].name}" above "${steps[idx - 1].name}" because it depends on it.` });
+							return;
+						}
 						focusStepIndex = idx - 1;
 					} else if (op === 'moveDown') {
 						if (idx < 0 || idx >= steps.length - 1) { return; }
-						swapAdjacentSteps(steps, idx);
+						if (!swapAdjacentSteps(steps, idx)) {
+							this._post({ type: 'error', message: `Cannot move "${steps[idx].name}" below "${steps[idx + 1].name}" because "${steps[idx + 1].name}" depends on it.` });
+							return;
+						}
 						focusStepIndex = idx + 1;
 					} else if (op === 'addQuickStep') {
 						if (steps.length === 0) {
@@ -721,7 +1130,8 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 								expression: `Table.SelectRows(${prevIdent}, each ${fieldRef} <> null and ${fieldRef} <> "")`,
 							};
 						} else if (action === 'changeType') {
-							const mType = String(msg.mType ?? 'type text');
+							const rawType = String(msg.mType ?? 'type text').trim();
+							const mType = ALLOWED_M_COLUMN_TYPES.has(rawType) ? rawType : 'type text';
 							newStep = {
 								name: uniqueName('Changed Type'),
 								expression: `Table.TransformColumnTypes(${prevIdent}, {{${colLit}, ${mType}}})`,
@@ -759,6 +1169,9 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 				}
 			}
 		} catch (err) {
+			if (type === 'saveQuery' && typeof msg.saveId === 'string') {
+				this._post({ type: 'saveResult', saveId: msg.saveId, ok: false });
+			}
 			this._post({ type: 'error', message: errorMessage(err) });
 		}
 	}
@@ -900,12 +1313,17 @@ class PowerQueryEditorPanel implements vscode.Disposable {
   .empty-actions { display: flex; justify-content: center; gap: 8px; margin-top: 10px; }
   .dep-wrap { overflow: auto; flex: 1; }
   .dep-svg { display: block; }
+  .dep-node { cursor: pointer; }
+  .dep-summary { margin-bottom: 8px; font-size: 11px; color: var(--muted); }
+  .code-toolbar-actions { display: flex; gap: 6px; }
+  .hidden { display: none; }
 </style>
 </head>
 <body>
   <div class="ribbon" role="toolbar" aria-label="Power Query actions">
     <div class="ribbon-group">
       <button id="btnNewQuery" class="pq-green">+ Query</button>
+      <button id="btnNewDbQuery">+ Database</button>
       <button id="btnNewParam">+ Parameter</button>
       <button id="btnNewGroup">+ Group</button>
     </div>
@@ -992,6 +1410,8 @@ class PowerQueryEditorPanel implements vscode.Disposable {
   let diagTimer = null;
   let nextConfirmId = 1;
   const pendingConfirms = new Map();
+  let nextSaveId = 1;
+  const pendingSaves = new Map();
 
   const $ = (id) => document.getElementById(id);
 
@@ -1024,8 +1444,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
     const requestId = String(nextConfirmId++);
     pendingConfirms.set(requestId, (choice) => {
       if (choice === 'save') {
-        saveCurrent();
-        onProceed();
+        saveCurrent(onProceed);
       } else if (choice === 'discard') {
         setDirty(false);
         onProceed();
@@ -1132,12 +1551,12 @@ class PowerQueryEditorPanel implements vscode.Disposable {
     const warns = lastDiagnostics.filter(d => d.severity === 'warning').length;
     if (lastDiagnostics.length === 0) {
       badge.textContent = '0 issues';
-      list.style.display = 'none';
+      list.classList.add('hidden');
       list.innerHTML = '';
       return;
     }
     badge.textContent = errs + ' err, ' + warns + ' warn (' + lastDiagnostics.length + ' total)';
-    list.style.display = 'block';
+    list.classList.remove('hidden');
     list.innerHTML = lastDiagnostics.map((d, idx) =>
       '<div class="diag-row" data-didx="' + idx + '">'
       + '<span class="diag-sev-' + esc(d.severity) + '">' + esc(d.severity.toUpperCase()) + '</span>'
@@ -1282,7 +1701,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
             const empPct = Math.round((prof.emptyCount / total) * 100);
             const errPct = Math.max(0, 100 - okPct - empPct);
             tip = c + ' | Type: ' + prof.inferredType + ' | Valid: ' + prof.nonNullCount + ', Empty: ' + prof.emptyCount + ', Errors: ' + prof.errorCount + ', Distinct: ' + prof.distinctCount + (prof.min !== undefined ? (' | Range: ' + prof.min + ' .. ' + prof.max) : '');
-            qualHtml = '<div class="qual-bar"><div class="qual-ok" style="width:' + okPct + '%"></div><div class="qual-empty" style="width:' + empPct + '%"></div><div class="qual-err" style="width:' + errPct + '%"></div></div>'
+            qualHtml = '<div class="qual-bar"><div class="qual-ok" data-w="' + okPct + '"></div><div class="qual-empty" data-w="' + empPct + '"></div><div class="qual-err" data-w="' + errPct + '"></div></div>'
               + '<div class="qual-meta">' + prof.distinctCount + ' distinct' + (prof.emptyCount > 0 ? (', ' + prof.emptyCount + ' empty') : '') + (prof.errorCount > 0 ? (', ' + prof.errorCount + ' err') : '') + '</div>';
           }
           const pill = prof ? '<span class="type-pill">' + typeBadge(prof.inferredType) + '</span>' : '';
@@ -1292,6 +1711,9 @@ class PowerQueryEditorPanel implements vscode.Disposable {
         + renderTbodyHtml(displayRows)
         + '</tbody></table>';
       el.innerHTML = html;
+      el.querySelectorAll('.qual-bar [data-w]').forEach(seg => {
+        seg.style.width = seg.getAttribute('data-w') + '%';
+      });
       el.scrollTop = prevScrollTop;
       el.scrollLeft = prevScrollLeft;
 
@@ -1426,14 +1848,14 @@ class PowerQueryEditorPanel implements vscode.Disposable {
         const stroke = inCycle ? 'var(--err-border)' : 'var(--border)';
         const textFill = n.role === 'current' ? '#ffffff' : 'var(--fg)';
         const label = n.name.length > 22 ? (n.name.slice(0, 21) + '…') : n.name;
-        svg += '<g class="dep-node" tabindex="0" role="button" data-q="' + esc(n.name) + '" style="cursor:pointer">'
+        svg += '<g class="dep-node" tabindex="0" role="button" data-q="' + esc(n.name) + '">'
           + '<title>' + esc(n.name + (inCycle ? ' (cyclic dependency)' : '')) + '</title>'
           + '<rect x="' + n.x + '" y="' + n.y + '" width="160" height="32" rx="4" fill="' + fill + '" stroke="' + stroke + '" stroke-width="' + (inCycle ? '2.5' : '1.5') + '" />'
           + '<text x="' + (n.x + 80) + '" y="' + (n.y + 20) + '" fill="' + textFill + '" text-anchor="middle" font-size="12">' + esc(label) + '</text>'
           + '</g>';
       }
       svg += '</svg></div>';
-      el.innerHTML = cycleBanner + '<div style="margin-bottom:8px;font-size:11px;color:var(--muted);">Upstream (' + upstream.length + ') -> <strong>' + esc(q.name) + '</strong> -> Downstream (' + downstream.length + '). Click any node to open it.</div>' + svg;
+      el.innerHTML = cycleBanner + '<div class="dep-summary">Upstream (' + upstream.length + ') -> <strong>' + esc(q.name) + '</strong> -> Downstream (' + downstream.length + '). Click any node to open it.</div>' + svg;
       el.querySelectorAll('.dep-node').forEach(g => {
         const go = () => {
           const targetQ = g.getAttribute('data-q');
@@ -1449,14 +1871,14 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 
     // M Formula tab
     el.innerHTML = '<div class="code-toolbar">'
-      + '<div style="display:flex;gap:6px;">'
+      + '<div class="code-toolbar-actions">'
       + '<button id="btnFormatM">Format M</button>'
       + '<button id="btnJumpCode" class="primary">Open in VS Code Editor (Full IntelliSense)</button>'
       + '</div>'
       + '<span id="diagBadge" class="badge">0 issues</span>'
       + '</div>'
       + '<textarea id="codeEditor" class="code-area" aria-label="Power Query M formula" spellcheck="false">' + esc(draftFormula) + '</textarea>'
-      + '<div id="diagList" class="diag-list" style="display:none;"></div>';
+      + '<div id="diagList" class="diag-list hidden"></div>';
     const ta = $('codeEditor');
     ta.addEventListener('input', () => {
       draftFormula = ta.value;
@@ -1539,6 +1961,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
     $('btnRenameQ').addEventListener('click', () => confirmDiscardIfDirty(() => vscode.postMessage({ type: 'renameQuery', queryName: q.name })));
     $('btnDupQ').addEventListener('click', () => confirmDiscardIfDirty(() => vscode.postMessage({ type: 'duplicateQuery', queryName: q.name })));
     $('btnDelQ').addEventListener('click', () => confirmDiscardIfDirty(() => vscode.postMessage({ type: 'deleteQuery', queryName: q.name })));
+    $('propDesc').addEventListener('input', () => setDirty(true));
     $('propDesc').addEventListener('change', () => saveCurrent());
     $('propGroup').addEventListener('change', () => saveCurrent());
     $('propPrivate').addEventListener('change', () => saveCurrent());
@@ -1561,6 +1984,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
         confirmDiscardIfDirty(() => vscode.postMessage({ type: 'applyStepMutation', queryName: q.name, op: 'renameStep', index: idx }));
       });
       row.addEventListener('keydown', (ev) => {
+        if (ev.target !== row) return;
         if (ev.key === 'ArrowDown' && stepRows[i + 1]) {
           ev.preventDefault();
           stepRows[i + 1].focus();
@@ -1631,10 +2055,15 @@ class PowerQueryEditorPanel implements vscode.Disposable {
     }
   }
 
-  function saveCurrent() {
+  function saveCurrent(onSaved) {
     if (!state || !state.selectedQuery) return;
+    const saveId = onSaved ? String(nextSaveId++) : undefined;
+    if (saveId && onSaved) {
+      pendingSaves.set(saveId, onSaved);
+    }
     vscode.postMessage({
       type: 'saveQuery',
+      ...(saveId ? { saveId } : {}),
       queryName: state.selectedQuery.name,
       formula: draftFormula,
       description: $('propDesc') ? $('propDesc').value : state.selectedQuery.description,
@@ -1736,6 +2165,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 
   $('btnCloseError').addEventListener('click', clearError);
   $('btnNewQuery').addEventListener('click', () => confirmDiscardIfDirty(() => vscode.postMessage({ type: 'newQuery', kind: 'query' })));
+  $('btnNewDbQuery').addEventListener('click', () => confirmDiscardIfDirty(() => vscode.postMessage({ type: 'newDatabaseQuery' })));
   $('btnNewParam').addEventListener('click', () => confirmDiscardIfDirty(() => vscode.postMessage({ type: 'newQuery', kind: 'parameter' })));
   $('btnNewGroup').addEventListener('click', () => vscode.postMessage({ type: 'newGroup' }));
   $('btnPreview').addEventListener('click', () => triggerPreview());
@@ -1747,6 +2177,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
   $('btnRefresh').addEventListener('click', () => confirmDiscardIfDirty(() => vscode.postMessage({ type: 'refresh' })));
   $('querySearch').addEventListener('input', (e) => { searchFilter = e.target.value; renderQueries(); });
   $('btnApplyFx').addEventListener('click', () => applyFormulaBar());
+  $('fxInput').addEventListener('input', () => setDirty(true));
   $('fxInput').addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
       e.preventDefault();
@@ -1854,6 +2285,10 @@ class PowerQueryEditorPanel implements vscode.Disposable {
       const cb = pendingConfirms.get(msg.requestId);
       pendingConfirms.delete(msg.requestId);
       if (cb) cb(msg.choice);
+    } else if (msg.type === 'saveResult') {
+      const cb = pendingSaves.get(msg.saveId);
+      pendingSaves.delete(msg.saveId);
+      if (cb && msg.ok) cb();
     } else if (msg.type === 'formatted') {
       const changed = msg.formula !== draftFormula;
       draftFormula = msg.formula;

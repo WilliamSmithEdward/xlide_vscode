@@ -226,6 +226,7 @@ export function registerPowerQueryLanguageProviders(
 	bridge: ProjectEngine,
 	options?: {
 		onDidSaveQuery?: vscode.Event<{ projectPath: string; queryName: string }>;
+		onDidNotifyQueryChanged?: vscode.Event<{ projectPath: string; queryName: string }>;
 	},
 ): vscode.Disposable[] {
 	const disposables: vscode.Disposable[] = [];
@@ -266,29 +267,32 @@ export function registerPowerQueryLanguageProviders(
 	const siblingCache = new Map<string, { at: number; listing: PowerQueryProjectListing }>();
 	const siblingInFlight = new Map<string, Promise<PowerQueryProjectListing | undefined>>();
 	const refreshSiblingListing = (projectPath: string): Promise<PowerQueryProjectListing | undefined> => {
-		const pending = siblingInFlight.get(projectPath);
+		const key = projectIdentityKey(projectPath);
+		const pending = siblingInFlight.get(key);
 		if (pending) { return pending; }
 		const req = bridge.call<PowerQueryProjectListing>('listPowerQueries', { path: projectPath })
 			.then((listing) => {
-				siblingCache.set(projectPath, { at: Date.now(), listing });
+				siblingCache.set(key, { at: Date.now(), listing });
 				return listing;
 			})
 			.catch(() => undefined)
 			.finally(() => {
-				siblingInFlight.delete(projectPath);
+				siblingInFlight.delete(key);
 			});
-		siblingInFlight.set(projectPath, req);
+		siblingInFlight.set(key, req);
 		return req;
 	};
 	const getSiblingListing = async (projectPath: string): Promise<PowerQueryProjectListing | undefined> => {
-		const cached = siblingCache.get(projectPath);
+		const key = projectIdentityKey(projectPath);
+		const cached = siblingCache.get(key);
 		if (cached && Date.now() - cached.at < 3000) {
 			return cached.listing;
 		}
 		return refreshSiblingListing(projectPath);
 	};
 	const getCachedSiblingListing = (projectPath: string): { listing?: PowerQueryProjectListing; isStale: boolean } => {
-		const cached = siblingCache.get(projectPath);
+		const key = projectIdentityKey(projectPath);
+		const cached = siblingCache.get(key);
 		if (!cached) {
 			void refreshSiblingListing(projectPath);
 			return { listing: undefined, isStale: true };
@@ -333,6 +337,7 @@ export function registerPowerQueryLanguageProviders(
 
 	const diagTimers = new Map<string, ReturnType<typeof setTimeout>>();
 	const publishedUrisByProject = new Map<string, Set<string>>();
+	const analyzeInFlight = new Map<string, { rerun: boolean }>();
 	let disposed = false;
 
 	const refreshDiagnostics = (doc: vscode.TextDocument): void => {
@@ -352,50 +357,104 @@ export function registerPowerQueryLanguageProviders(
 		}, 120));
 	};
 
-	const analyzeWorkbookPowerQueries = async (filePath: string): Promise<void> => {
-		if (disposed || !isPowerQueryExcelPath(filePath) || !hasPowerQuery(filePath)) {
-			return;
+	const clearPublishedForProject = (projectKey: string): void => {
+		const prevUris = publishedUrisByProject.get(projectKey);
+		if (!prevUris) { return; }
+		for (const oldUriKey of prevUris) {
+			diagnostics.delete(vscode.Uri.parse(oldUriKey));
 		}
-		const listing = await refreshSiblingListing(filePath);
-		if (disposed || !listing) {
+		publishedUrisByProject.delete(projectKey);
+	};
+
+	const analyzeWorkbookPowerQueries = async (filePath: string): Promise<void> => {
+		if (disposed || !isPowerQueryExcelPath(filePath)) {
 			return;
 		}
 		const projectKey = projectIdentityKey(filePath);
-		const prevUris = publishedUrisByProject.get(projectKey) ?? new Set<string>();
-		const nextUris = new Set<string>();
-		const dirtyOpenUris = new Set(
-			vscode.workspace.textDocuments
-				.filter((d) => d.isDirty && d.uri.scheme === XLIDE_PQ_SCHEME)
-				.map((d) => d.uri.toString()),
-		);
-
-		for (const q of listing.queries) {
-			if (disposed) { return; }
-			const uri = encodePowerQueryUri(filePath, q.name);
-			const uriKey = uri.toString();
-			nextUris.add(uriKey);
-			if (dirtyOpenUris.has(uriKey)) {
-				continue;
-			}
-			try {
-				const read = await bridge.call<{ formula: string }>('readPowerQuery', { path: filePath, query: q.name });
+		const existing = analyzeInFlight.get(projectKey);
+		if (existing) {
+			existing.rerun = true;
+			return;
+		}
+		const state = { rerun: false };
+		analyzeInFlight.set(projectKey, state);
+		try {
+			do {
+				state.rerun = false;
 				if (disposed) { return; }
-				const vsDiags = diagnosticsFromFormula(read.formula);
-				if (vsDiags.length > 0) {
-					diagnostics.set(uri, vsDiags);
-				} else {
-					diagnostics.delete(uri);
+				let batch: (PowerQueryProjectListing & { formulas?: Record<string, string> }) | undefined;
+				try {
+					batch = await bridge.call<PowerQueryProjectListing & { formulas?: Record<string, string> }>(
+						'readAllPowerQueries',
+						{ path: filePath },
+					);
+				} catch {
+					// Fallback for mock bridges that only implement listPowerQueries/readPowerQuery.
+					batch = await refreshSiblingListing(filePath);
 				}
-			} catch {
-				// Skip unreadable query; opening it directly will surface errors.
-			}
+				if (disposed || !batch) {
+					return;
+				}
+				siblingCache.set(projectKey, {
+					at: Date.now(),
+					listing: {
+						hasDataMashup: batch.hasDataMashup,
+						sectionName: batch.sectionName,
+						queries: batch.queries,
+						groups: batch.groups,
+					},
+				});
+				if (!batch.hasDataMashup || batch.queries.length === 0) {
+					clearPublishedForProject(projectKey);
+					continue;
+				}
+				const prevUris = publishedUrisByProject.get(projectKey) ?? new Set<string>();
+				const nextUris = new Set<string>();
+				const dirtyOpenKeys = new Set<string>();
+				for (const d of vscode.workspace.textDocuments) {
+					if (d.isDirty && d.uri.scheme === XLIDE_PQ_SCHEME) {
+						const dec = decodePowerQueryUri(d.uri);
+						if (dec) {
+							dirtyOpenKeys.add(`${projectIdentityKey(dec.projectPath)}::${dec.queryName.toLowerCase()}`);
+						}
+					}
+				}
+
+				for (const q of batch.queries) {
+					if (disposed) { return; }
+					const uri = encodePowerQueryUri(filePath, q.name);
+					const uriKey = uri.toString();
+					nextUris.add(uriKey);
+					if (dirtyOpenKeys.has(`${projectKey}::${q.name.toLowerCase()}`)) {
+						continue;
+					}
+					try {
+						let formula = batch.formulas?.[q.name];
+						if (formula === undefined) {
+							const read = await bridge.call<{ formula: string }>('readPowerQuery', { path: filePath, query: q.name });
+							if (disposed) { return; }
+							formula = read.formula;
+						}
+						const vsDiags = diagnosticsFromFormula(formula);
+						if (vsDiags.length > 0) {
+							diagnostics.set(uri, vsDiags);
+						} else {
+							diagnostics.delete(uri);
+						}
+					} catch {
+						// Skip unreadable query; opening it directly will surface errors.
+					}
+				}
+				for (const oldUriKey of prevUris) {
+					if (!nextUris.has(oldUriKey)) {
+						diagnostics.delete(vscode.Uri.parse(oldUriKey));
+					}
+				}
+				publishedUrisByProject.set(projectKey, nextUris);
+			} while (state.rerun && !disposed);
+		} finally {
+			analyzeInFlight.delete(projectKey);
 		}
-		for (const oldUriKey of prevUris) {
-			if (!nextUris.has(oldUriKey)) {
-				diagnostics.delete(vscode.Uri.parse(oldUriKey));
-			}
-		}
-		publishedUrisByProject.set(projectKey, nextUris);
 	};
 
 	const scanWorkspacePowerQueries = async (): Promise<void> => {
@@ -442,14 +501,26 @@ export function registerPowerQueryLanguageProviders(
 			if (e.contentChanges.length === 0) { return; }
 			scheduleDiagnostics(e.document);
 		}),
-		vscode.workspace.onDidSaveTextDocument((doc) => {
-			if (doc.uri.scheme === XLIDE_PQ_SCHEME) {
-				const decoded = decodePowerQueryUri(doc.uri);
-				if (decoded) {
-					void analyzeWorkbookPowerQueries(decoded.projectPath);
+		...(options?.onDidSaveQuery
+			? [options.onDidSaveQuery(({ projectPath }) => {
+				siblingCache.delete(projectIdentityKey(projectPath));
+				void analyzeWorkbookPowerQueries(projectPath);
+			})]
+			: [vscode.workspace.onDidSaveTextDocument((doc) => {
+				if (doc.uri.scheme === XLIDE_PQ_SCHEME) {
+					const decoded = decodePowerQueryUri(doc.uri);
+					if (decoded) {
+						siblingCache.delete(projectIdentityKey(decoded.projectPath));
+						void analyzeWorkbookPowerQueries(decoded.projectPath);
+					}
 				}
-			}
-		}),
+			})]),
+		...(options?.onDidNotifyQueryChanged
+			? [options.onDidNotifyQueryChanged(({ projectPath }) => {
+				siblingCache.delete(projectIdentityKey(projectPath));
+				void analyzeWorkbookPowerQueries(projectPath);
+			})]
+			: []),
 		vscode.workspace.onDidCloseTextDocument((doc) => {
 			const key = doc.uri.toString();
 			parseCache.delete(key);
@@ -467,17 +538,15 @@ export function registerPowerQueryLanguageProviders(
 			}
 			diagnostics.delete(doc.uri);
 		}),
-		...(options?.onDidSaveQuery
-			? [options.onDidSaveQuery(({ projectPath }) => {
-				void analyzeWorkbookPowerQueries(projectPath);
-			})]
-			: []),
 		new vscode.Disposable(() => {
 			disposed = true;
 			clearTimeout(startupScanTimer);
 			for (const timer of diagTimers.values()) { clearTimeout(timer); }
 			diagTimers.clear();
 			parseCache.clear();
+			siblingCache.clear();
+			siblingInFlight.clear();
+			analyzeInFlight.clear();
 			publishedUrisByProject.clear();
 		}),
 	);
@@ -508,9 +577,16 @@ export function registerPowerQueryLanguageProviders(
 					const colMatch = /\[([A-Za-z0-9_ ]*)$/.exec(linePrefix);
 					if (colMatch) {
 						const cols = getDocColumns(document);
+						const replaceRange = new vscode.Range(
+							position.line,
+							position.character - colMatch[1].length,
+							position.line,
+							position.character,
+						);
 						return cols.map((col) => {
 							const item = new vscode.CompletionItem(col, vscode.CompletionItemKind.Field);
 							item.detail = 'Table column';
+							item.range = replaceRange;
 							item.sortText = `0_${col}`;
 							return item;
 						});
@@ -731,6 +807,9 @@ export function registerPowerQueryLanguageProviders(
 				const cleaned = unquoteMIdentifier(newName.trim()).trim();
 				if (!cleaned) {
 					return undefined;
+				}
+				if (cleaned !== oldName && steps.some((s) => s.name === cleaned)) {
+					throw new Error(`Step "${cleaned}" already exists.`);
 				}
 				const replacement = formatMIdentifier(cleaned);
 				const edit = new vscode.WorkspaceEdit();

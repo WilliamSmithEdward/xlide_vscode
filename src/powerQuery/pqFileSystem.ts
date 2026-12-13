@@ -20,12 +20,29 @@ export { POWER_QUERY_LANGUAGE_ID };
 
 const PQ_URI_RE = /^(.*\.(?:xlsx|xlsm|xlsb|xlam|xltm))\/([^/]+)\.pq$/i;
 
+function encodeQuerySegment(queryName: string): string {
+	return queryName
+		.replace(/%/g, '%25')
+		.replace(/\//g, '%2F')
+		.replace(/\?/g, '%3F')
+		.replace(/#/g, '%23');
+}
+
+const UNC_PATH_PREFIX = '/__unc__/';
+
 export function encodePowerQueryUri(projectPath: string, queryName: string): vscode.Uri {
 	const normalized = projectPath.replace(/\\/g, '/');
-	const withLeadingSlash = normalized.startsWith('/') ? normalized : `/${normalized}`;
+	const encodedQuery = encodeQuerySegment(queryName);
+	// Encode Windows UNC paths (`\\server\share\book.xlsx`) under `/__unc__/server/share/...`
+	// because RFC 3986 forbids a `//`-prefixed path with an empty authority in `vscode.Uri.from`.
+	const withLeadingSlash = normalized.startsWith('//')
+		? `${UNC_PATH_PREFIX}${normalized.slice(2)}`
+		: normalized.startsWith('/')
+			? normalized
+			: `/${normalized}`;
 	return vscode.Uri.from({
 		scheme: XLIDE_PQ_SCHEME,
-		path: `${withLeadingSlash}/${encodeURIComponent(queryName)}.pq`,
+		path: `${withLeadingSlash}/${encodedQuery}.pq`,
 	});
 }
 
@@ -38,8 +55,12 @@ export function decodePowerQueryUri(uri: vscode.Uri): { projectPath: string; que
 		return undefined;
 	}
 	let rawPath = match[1];
-	// Restore Windows UNC paths (`//server/share/...` -> `\\server\share\...`)
-	if (rawPath.startsWith('//')) {
+	if (rawPath.startsWith(UNC_PATH_PREFIX)) {
+		rawPath = '\\\\' + rawPath.slice(UNC_PATH_PREFIX.length).replace(/\//g, '\\');
+	} else if (uri.authority) {
+		rawPath = '\\\\' + uri.authority + rawPath.replace(/\//g, '\\');
+	} else if (rawPath.startsWith('//')) {
+		// Restore legacy Windows UNC paths (`//server/share/...` -> `\\server\share\...`)
 		rawPath = '\\\\' + rawPath.slice(2).replace(/\//g, '\\');
 	} else if (/^\/[A-Za-z]:\//.test(rawPath)) {
 		// Strip leading `/` before Windows drive letter (`/C:/...` -> `C:\...`)

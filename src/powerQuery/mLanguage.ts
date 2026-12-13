@@ -453,7 +453,7 @@ export function analyzeMFormula(source: string): MDiagnostic[] {
 	// 4. Known standard-library namespace member, argument count, and semantic static analysis checks
 	for (let i = 0; i < tokens.length; i++) {
 		const tok = tokens[i];
-		if (tok.kind === 'ident' && tokens[i + 1]?.text === '.' && tokens[i + 2]?.kind === 'ident') {
+		if (tok.kind === 'ident' && tokens[i - 1]?.text !== '.' && tokens[i + 1]?.text === '.' && tokens[i + 2]?.kind === 'ident') {
 			const ns = tok.text;
 			const memberTok = tokens[i + 2];
 			if (M_STDLIB_BY_NAMESPACE.has(ns)) {
@@ -1285,7 +1285,16 @@ export function formatMFormula(source: string): string {
 			lines.push(`    ${c}`);
 		}
 		const comma = idx < steps.length - 1 ? ',' : '';
-		lines.push(`    ${formatMIdentifier(s.name)} = ${s.expression.trim()}${comma}`);
+		const exprTrimmed = s.expression.trim();
+		let suffix = comma;
+		if (comma) {
+			const exprTokens = tokenizeM(exprTrimmed);
+			const lastTok = exprTokens[exprTokens.length - 1];
+			if (lastTok?.kind === 'comment' && lastTok.text.startsWith('//')) {
+				suffix = '\r\n    ,';
+			}
+		}
+		lines.push(`    ${formatMIdentifier(s.name)} = ${exprTrimmed}${suffix}`);
 		prevBoundary = s.endOffset;
 	}
 	for (const c of commentsInRange(prevBoundary, inTok.start)) {

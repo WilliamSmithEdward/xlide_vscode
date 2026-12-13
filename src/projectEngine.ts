@@ -486,6 +486,8 @@ export class ProjectEngine implements vscode.Disposable {
 				return { hasPowerQuery: pq.hasPowerQuery(str(p, 'path')) };
 			case 'listPowerQueries':
 				return pq.listPowerQueries(str(p, 'path'));
+			case 'readAllPowerQueries':
+				return pq.readAllPowerQueries(str(p, 'path'));
 			case 'readPowerQuery':
 				return pq.readPowerQuery(str(p, 'path'), str(p, 'query'));
 			case 'writePowerQuery': {

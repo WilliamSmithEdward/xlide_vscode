@@ -42,6 +42,7 @@ import {
 } from '../../src/powerQuery/mLanguage';
 import { decodePowerQueryUri, encodePowerQueryUri, XlidePowerQueryFileSystemProvider } from '../../src/powerQuery/pqFileSystem';
 import {
+	buildDatabaseQueryFormula,
 	escapeMStringLiteral,
 	formatMFieldRef,
 	formatMFilterValue,
@@ -421,5 +422,117 @@ describe('Power Query M language intelligence & Excel surface', () => {
 		expect(src).toContain('grid-template-columns: 230px 1fr 330px;');
 		expect(src).toContain('.prop-row-check');
 		expect(src).toContain('.step-label');
+		expect(src).toContain('id="btnNewDbQuery"');
+		expect(src).not.toContain('style="width:');
+		expect(src).not.toContain('style="display:none;"');
+		expect(src).not.toContain('style="cursor:pointer"');
+	});
+
+	it('covers database connectors in M IntelliSense and builds escaped database query templates', () => {
+		const expectedConnectors = [
+			'Odbc.DataSource',
+			'Odbc.Query',
+			'OleDb.DataSource',
+			'OleDb.Query',
+			'PostgreSQL.Database',
+			'MySQL.Database',
+			'Oracle.Database',
+			'Snowflake.Databases',
+			'AnalysisServices.Database',
+			'AnalysisServices.Databases',
+			'GoogleBigQuery.Database',
+			'AmazonRedshift.Database',
+			'Databricks.Catalogs',
+			'SapHana.Database',
+			'DB2.Database',
+			'Teradata.Database',
+			'Sybase.Database',
+			'Informix.Database',
+		];
+		for (const name of expectedConnectors) {
+			expect(M_STDLIB_BY_NAME.has(name), `missing stdlib entry ${name}`).toBe(true);
+		}
+		expect(M_STDLIB_BY_NAMESPACE.get('Odbc')?.map((e) => e.name)).toContain('Odbc.Query');
+		expect(M_STDLIB_BY_NAMESPACE.get('PostgreSQL')?.map((e) => e.name)).toContain('PostgreSQL.Database');
+
+		const sqlNative = buildDatabaseQueryFormula({
+			kind: 'sqlServer',
+			server: 'SRV\\SQLEXPRESS',
+			database: 'Sales',
+			sqlQuery: 'SELECT "a", #(1)\nFROM dbo.Orders',
+		});
+		expect(sqlNative).toContain('Sql.Database("SRV\\SQLEXPRESS", "Sales", [Query="SELECT ""a"", #(#)(1)#(lf)FROM dbo.Orders"])');
+
+		const sqlTable = buildDatabaseQueryFormula({
+			kind: 'sqlServer',
+			server: 'localhost',
+			database: 'Sales',
+			schema: 'dbo',
+			table: 'Orders',
+		});
+		expect(sqlTable).toContain('Source{[Schema="dbo",Item="Orders"]}[Data]');
+
+		const sqliteBrowse = buildDatabaseQueryFormula({
+			kind: 'sqlite',
+			filePath: 'C:\\data\\app.db',
+		});
+		expect(sqliteBrowse).toContain('Odbc.DataSource("Driver={SQLite3 ODBC Driver};Database=C:\\data\\app.db;", [HierarchicalNavigation=true])');
+
+		const sqliteQuery = buildDatabaseQueryFormula({
+			kind: 'sqlite',
+			filePath: 'C:\\data\\app.db',
+			sqlQuery: 'SELECT * FROM items',
+		});
+		expect(sqliteQuery).toContain('Odbc.Query("Driver={SQLite3 ODBC Driver};Database=C:\\data\\app.db;", "SELECT * FROM items")');
+
+		expect(buildDatabaseQueryFormula({ kind: 'odbc', connectionString: 'dsn=MyDsn' }))
+			.toContain('Odbc.DataSource("dsn=MyDsn", [HierarchicalNavigation=true])');
+		expect(buildDatabaseQueryFormula({ kind: 'oledb', connectionString: 'Provider=SQLOLEDB;', sqlQuery: 'SELECT 1' }))
+			.toContain('OleDb.Query("Provider=SQLOLEDB;", "SELECT 1")');
+		expect(buildDatabaseQueryFormula({ kind: 'access', filePath: 'C:\\db\\northwind.accdb' }))
+			.toContain('Access.Database(File.Contents("C:\\db\\northwind.accdb"), [CreateNavigationProperties=true])');
+		expect(buildDatabaseQueryFormula({ kind: 'postgresql', server: 'pg.local', database: 'analytics', sqlQuery: 'SELECT 1' }))
+			.toContain('Value.NativeQuery(Source, "SELECT 1")');
+		expect(buildDatabaseQueryFormula({ kind: 'mysql', server: 'my.local', database: 'shop' }))
+			.toContain('MySQL.Database("my.local", "shop")');
+		expect(buildDatabaseQueryFormula({ kind: 'oracle', server: 'ora:1521/ORCL', sqlQuery: 'SELECT 1 FROM DUAL' }))
+			.toContain('Oracle.Database("ora:1521/ORCL", [HierarchicalNavigation=true, Query="SELECT 1 FROM DUAL"])');
+	});
+
+	it('hardens COM preview macro security, UNC/space URIs, step swaps, formatter comments, and chained field access', () => {
+		// P0 #1: Both COM preview scripts disable VBA macros and events before opening workbooks
+		const oneShot = buildExcelPowerQueryPreviewScript('C:\\work\\Book.xlsm', 'Q1', 50);
+		const worker = buildExcelPreviewWorkerScript();
+		for (const script of [oneShot, worker]) {
+			expect(script).toContain('$excel.AutomationSecurity = 3');
+			expect(script).toContain('$excel.EnableEvents = $false');
+		}
+
+		// P0 #2: UNC paths do not start with `//` (RFC 3986 safe), spaces stay readable, `/` and `%` round-trip
+		const uncUri = encodePowerQueryUri('\\\\fileserver\\share\\Book.xlsx', 'Sales 100% A/B');
+		expect(uncUri.path.startsWith('//')).toBe(false);
+		expect(uncUri.path).toContain('Sales 100%25 A%2FB.pq');
+		expect(decodePowerQueryUri(uncUri)).toEqual({
+			projectPath: '\\\\fileserver\\share\\Book.xlsx',
+			queryName: 'Sales 100% A/B',
+		});
+
+		// P1 #6: swapAdjacentSteps blocks moving a dependent step above step 0
+		const depSteps = [
+			{ name: 'Source', expression: '#table({"A"}, {{1}})' },
+			{ name: 'Filtered', expression: 'Table.SelectRows(Source, each [A] > 0)' },
+		];
+		expect(swapAdjacentSteps(depSteps, 0)).toBe(false);
+		expect(depSteps.map((s) => s.name)).toEqual(['Source', 'Filtered']);
+
+		// P1 #9: formatMFormula does not comment out step commas after trailing `//` comments
+		const withComment = 'let\n    Source = 1 // raw\n    ,\n    Next = Source + 1\nin\n    Next';
+		const formatted = formatMFormula(withComment);
+		expect(formatted).toContain('Source = 1 // raw\r\n    ,');
+		expect(analyzeMFormula(formatted).filter((d) => d.severity === 'error')).toHaveLength(0);
+
+		// P2 #15: Chained record access like `Config.File.Path` does not trigger pq-unknown-stdlib-member
+		const chainedFormula = 'let\r\n    Config = [File = [Path = "a.csv"]],\r\n    Out = Config.File.Path\r\nin\r\n    Out';
+		expect(analyzeMFormula(chainedFormula).filter((d) => d.code === 'pq-unknown-stdlib-member')).toHaveLength(0);
 	});
 });
