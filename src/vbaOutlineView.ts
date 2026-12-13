@@ -67,7 +67,15 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
                 this._dirty = true;
                 return;
             }
-            this._refreshForEditor(this._resolveTargetEditor(), false);
+            const editor = this._resolveTargetEditor();
+            const prevRevealed = this._lastRevealedNodeId;
+            this._refreshForEditor(editor, false);
+            if (editor && this._followCursor && this._roots.length > 0) {
+                const match = findActiveOutlineNodeByLine(this._roots, editor.selection.active.line);
+                if (match && match.id !== prevRevealed) {
+                    this._revealActiveCursor(editor);
+                }
+            }
         }, EDIT_REFRESH_DEBOUNCE_MS);
         this._scheduleEditRefresh = debounced;
     }
@@ -90,11 +98,12 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
         }
         this._sort = sort;
         this._cachedKey = undefined;
+        this._lastRevealedNodeId = undefined;
         if (!this._treeView?.visible) {
             this._dirty = true;
             return;
         }
-        this._refreshForEditor(this._resolveTargetEditor(), false);
+        this._refreshForEditor(this._resolveTargetEditor(), true);
     }
 
     setFollowCursor(enabled: boolean): void {
@@ -136,8 +145,14 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
 
         this._disposables.push(
             treeView.onDidChangeVisibility((event) => {
-                if (event.visible && this._dirty) {
-                    this._refreshForEditor(this._resolveTargetEditor(), true);
+                if (event.visible) {
+                    const editor = this._resolveTargetEditor();
+                    if (this._dirty) {
+                        this._refreshForEditor(editor, true);
+                    } else if (editor && this._followCursor) {
+                        this._lastRevealedNodeId = undefined;
+                        this._revealActiveCursor(editor);
+                    }
                 }
             }),
             treeView.onDidExpandElement((event) => {
@@ -155,15 +170,31 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
             }),
             vscode.window.onDidChangeActiveTextEditor((editor) => {
                 this._scheduleEditRefresh.cancel();
-                this._lastRevealedNodeId = undefined;
+                const target = editor
+                    ? (this._isSupportedOutlineDocument(editor.document) ? editor : undefined)
+                    : this._findStillVisibleTrackedEditor();
+                const sameTrackedDoc = !editor
+                    && target !== undefined
+                    && this._activeDocumentUri?.toString() === target.document.uri.toString();
+                if (!sameTrackedDoc) {
+                    this._lastRevealedNodeId = undefined;
+                }
                 if (!this._treeView?.visible) {
                     this._dirty = true;
                     return;
                 }
-                const target = editor
-                    ? (this._isSupportedOutlineDocument(editor.document) ? editor : undefined)
-                    : this._findStillVisibleTrackedEditor();
-                this._refreshForEditor(target, true);
+                this._refreshForEditor(target, !sameTrackedDoc);
+            }),
+            vscode.workspace.onDidOpenTextDocument((document) => {
+                if (!this._treeView?.visible) {
+                    this._dirty = true;
+                    return;
+                }
+                const active = vscode.window.activeTextEditor;
+                if (active && active.document.uri.toString() === document.uri.toString() && this._isSupportedOutlineDocument(document)) {
+                    this._lastRevealedNodeId = undefined;
+                    this._refreshForEditor(active, true);
+                }
             }),
             vscode.workspace.onDidChangeTextDocument((event) => {
                 if (!this._activeDocumentUri) {
@@ -184,6 +215,17 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
             vscode.workspace.onDidCloseTextDocument((document) => {
                 if (this._activeDocumentUri?.toString() === document.uri.toString()) {
                     this._scheduleEditRefresh.cancel();
+                    // setTextDocumentLanguage fires close+open for the same URI while the editor stays open.
+                    const stillOpen = this._resolveTargetEditor();
+                    if (stillOpen && stillOpen.document.uri.toString() === document.uri.toString()) {
+                        this._cachedKey = undefined;
+                        if (this._treeView?.visible) {
+                            this._refreshForEditor(stillOpen, false);
+                        } else {
+                            this._dirty = true;
+                        }
+                        return;
+                    }
                     this._activeDocumentUri = undefined;
                     this._cachedKey = undefined;
                     this._roots = [];
@@ -367,7 +409,9 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
             const steps = extractAppliedSteps(text);
             const ordered = this._sort === 'name'
                 ? [...steps].sort((a, b) => a.name.localeCompare(b.name))
-                : steps;
+                : this._sort === 'kind'
+                    ? [...steps].sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name))
+                    : steps;
             const queryLabel = decodePowerQueryUri(document.uri)?.queryName ?? path.basename(document.fileName || document.uri.path);
             const roots: VbaOutlineNode[] = ordered.map((step, idx) => {
                 const startPos = document.positionAt(step.startOffset);
@@ -384,8 +428,6 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
                         fullSpan: { start: step.startOffset, end: step.endOffset },
                         children: [],
                     },
-                    startLine: startPos.line,
-                    endLine: endPos.line,
                     fullStartLine: startPos.line,
                     fullEndLine: endPos.line,
                     nameLine: startPos.line,
@@ -395,23 +437,45 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
                     children: [],
                 };
             });
+            const sameStructure = previousUri === nextUri && outlineRootsEqual(this._roots, roots);
             this._activeDocumentUri = document.uri;
             this._cachedKey = cacheKey;
             this._roots = roots;
+            this._pruneStaleExpansionIds();
             this._updateViewChrome(document);
-            return true;
+            return !sameStructure;
         }
 
         const source = analysisSourceForDocument(document);
         const moduleName = moduleNameFromDocument(document);
         const moduleKind = moduleKindFromDocument(document);
         const symbols = documentOutlineSymbolsForSource(moduleName, moduleKind, source);
+        const nextRoots = buildOutlineTree(symbols, source, this._sort);
+        const sameStructure = previousUri === nextUri && outlineRootsEqual(this._roots, nextRoots);
 
         this._activeDocumentUri = document.uri;
         this._cachedKey = cacheKey;
-        this._roots = buildOutlineTree(symbols, source, this._sort);
+        this._roots = nextRoots;
+        this._pruneStaleExpansionIds();
         this._updateViewChrome(document);
-        return true;
+        return !sameStructure;
+    }
+
+    private _pruneStaleExpansionIds(): void {
+        const liveIds = new Set(this._roots.map((r) => r.id));
+        for (const id of this._expandedTopIds) {
+            if (!liveIds.has(id)) {
+                this._expandedTopIds.delete(id);
+            }
+        }
+        for (const id of this._nodeRenderVersions.keys()) {
+            if (!liveIds.has(id)) {
+                this._nodeRenderVersions.delete(id);
+            }
+        }
+        if (this._activeExpandedNodeId && !liveIds.has(this._activeExpandedNodeId)) {
+            this._activeExpandedNodeId = undefined;
+        }
     }
 
     private _refreshForEditor(editor: vscode.TextEditor | undefined, revealCursor: boolean): void {
@@ -543,6 +607,40 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
             // Tree may have updated before reveal settled; safe to ignore.
         }
     }
+}
+
+function outlineNodesEqual(a: VbaOutlineNode, b: VbaOutlineNode): boolean {
+    if (
+        a.id !== b.id
+        || a.symbol.name !== b.symbol.name
+        || a.symbol.detail !== b.symbol.detail
+        || a.symbol.kind !== b.symbol.kind
+        || a.symbol.visibility !== b.symbol.visibility
+        || a.fullStartLine !== b.fullStartLine
+        || a.fullEndLine !== b.fullEndLine
+        || a.nameLine !== b.nameLine
+        || a.children.length !== b.children.length
+    ) {
+        return false;
+    }
+    for (let i = 0; i < a.children.length; i++) {
+        if (!outlineNodesEqual(a.children[i], b.children[i])) {
+            return false;
+        }
+    }
+    return true;
+}
+
+function outlineRootsEqual(left: readonly VbaOutlineNode[], right: readonly VbaOutlineNode[]): boolean {
+    if (left.length !== right.length) {
+        return false;
+    }
+    for (let i = 0; i < left.length; i++) {
+        if (!outlineNodesEqual(left[i], right[i])) {
+            return false;
+        }
+    }
+    return true;
 }
 
 export async function revealOutlineSymbolInEditor(

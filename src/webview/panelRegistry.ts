@@ -37,7 +37,11 @@ export function bridgeWebviewMessages<TMessage>(
         try {
             await handler(message);
         } catch (err) {
-            await webview.postMessage({ type: 'error', error: errorMessage(err) });
+            try {
+                await webview.postMessage({ type: 'error', error: errorMessage(err) });
+            } catch {
+                // Webview may already be disposed.
+            }
             await onError?.(err);
         }
     });

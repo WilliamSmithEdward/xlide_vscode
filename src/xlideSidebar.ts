@@ -68,7 +68,7 @@ class XlideSidebarProvider implements vscode.WebviewViewProvider {
     }
 
     refresh(): void {
-        void this._render();
+        void this._render().catch(() => { /* logged/traced in _render */ });
     }
 
     /** Drops the cached workspace project scan; the next render re-globs. */
@@ -89,8 +89,14 @@ class XlideSidebarProvider implements vscode.WebviewViewProvider {
         this._view = view;
         this._lastRenderedModelJson = undefined;
         view.webview.options = { enableScripts: true };
-        view.webview.onDidReceiveMessage((message: unknown) => {
-            void this._handleMessage(message);
+        const msgSub = view.webview.onDidReceiveMessage((message: unknown) => {
+            void this._handleMessage(message).catch(() => { /* prevent unhandled rejection */ });
+        });
+        view.onDidDispose?.(() => {
+            msgSub?.dispose?.();
+            if (this._view === view) {
+                this._view = undefined;
+            }
         });
         this._options.onDidBecomeVisible?.();
         this.refresh();
@@ -153,10 +159,14 @@ class XlideSidebarProvider implements vscode.WebviewViewProvider {
     /** Tells the page what the mirroring setting is now, and whether a change to it failed. */
     async postMcpEditMirror(failed = false): Promise<void> {
         const enabled = this._mcpEditMirror();
-        if (enabled === undefined) {
+        if (enabled === undefined || !this._view) {
             return;
         }
-        await this._view?.webview.postMessage({ type: 'mcpEditMirror', enabled, failed });
+        try {
+            await this._view.webview.postMessage({ type: 'mcpEditMirror', enabled, failed });
+        } catch {
+            // View may have been disposed between check and postMessage.
+        }
     }
 
     private async _handleMessage(message: unknown): Promise<void> {

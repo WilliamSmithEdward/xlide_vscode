@@ -163,6 +163,7 @@ export function openProjectAnalysisResults(
     const refreshView = (): Promise<void> => htmlRendered ? postModelUpdate() : renderPanel();
 
     const showErrorPage = (error: string): void => {
+        if (disposed) { return; }
         htmlRendered = false;
         panel.webview.html = renderProjectAnalysisErrorHtml(currentModel.projectName, error);
     };
@@ -178,6 +179,7 @@ export function openProjectAnalysisResults(
 
     const refresher = new DebouncedRefresher({
         refresh: async () => {
+            if (disposed) { return; }
             await panel.webview.postMessage({ type: 'analysisRunning', running: true });
             try {
                 if (entry.options.onRefreshResult) {
@@ -195,6 +197,7 @@ export function openProjectAnalysisResults(
             }
         },
         onError: (err) => {
+            if (disposed) { return; }
             const error = errorMessage(err);
             void panel.webview.postMessage({ type: 'error', error });
         },

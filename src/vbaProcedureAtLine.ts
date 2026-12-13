@@ -22,7 +22,7 @@
  * `Declare` is not one of the modifiers the pattern lets through.
  */
 const PROCEDURE_HEADER_RE =
-	/^[ \t]*(?:(?:Public|Private|Friend|Static)[ \t]+)*(Sub|Function|Property[ \t]+(?:Get|Let|Set))[ \t]+([\p{L}_][\p{L}\p{M}\p{N}_]*)[ \t]*(?:\(|$)/iu;
+	/^[ \t]*(?:(?:Public|Private|Friend|Static)[ \t]+)*(Sub|Function|Property[ \t]+(?:Get|Let|Set))[ \t]+([\p{L}_][\p{L}\p{M}\p{N}_]*[%&!#@$]?)[ \t]*(?:\(|$)/iu;
 
 const COMMENT_LINE_RE = /^[ \t]*(?:'|Rem(?=[ \t:]|$))/i;
 

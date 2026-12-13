@@ -25,6 +25,7 @@
 
 import * as vscode from 'vscode';
 import { activeLocalVbaEditor, decodeModuleUri, XLIDE_SCHEME } from './xlideFileSystem';
+import { decodePowerQueryUri } from './powerQuery/pqFileSystem';
 import { findMacroContainerFiles } from './macroContainerDiscovery';
 import { sameProjectPath } from './projectIdentity';
 
@@ -84,8 +85,12 @@ export async function storeSelectedProject(
     targetInputsEmitter.fire();
 }
 
-/** The project of an XLIDE module document, or undefined for anything else. */
+/** The project of an XLIDE module or Power Query document, or undefined for anything else. */
 function projectOfDocument(document: vscode.TextDocument): string | undefined {
+    const pq = decodePowerQueryUri(document.uri);
+    if (pq) {
+        return pq.projectPath;
+    }
     if (document.uri.scheme !== XLIDE_SCHEME) {
         return undefined;
     }
@@ -165,6 +170,20 @@ export async function resolveProjectTarget(
 }
 
 function activeEditorProjectPath(): string | undefined {
+    const active = vscode.window.activeTextEditor;
+    if (active) {
+        const pq = decodePowerQueryUri(active.document.uri);
+        if (pq) {
+            return pq.projectPath;
+        }
+    }
     const editor = activeLocalVbaEditor();
-    return editor ? decodeModuleUri(editor.document.uri).projectPath : undefined;
+    if (!editor) {
+        return undefined;
+    }
+    try {
+        return decodeModuleUri(editor.document.uri).projectPath;
+    } catch {
+        return undefined;
+    }
 }

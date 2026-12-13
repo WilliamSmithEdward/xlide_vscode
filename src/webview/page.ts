@@ -70,7 +70,7 @@ export function statHtml(value: string | number, label: string): string {
     return `<div class="stat"><strong>${escapeHtml(String(value))}</strong><span>${escapeHtml(label)}</span></div>`;
 }
 
-export const WEBVIEW_TOAST_HTML = '<div class="toast" id="toast"></div>';
+export const WEBVIEW_TOAST_HTML = '<div class="toast" id="toast" role="status" aria-live="polite"></div>';
 
 export const WEBVIEW_TOAST_CSS = `.toast {
             position: fixed;
