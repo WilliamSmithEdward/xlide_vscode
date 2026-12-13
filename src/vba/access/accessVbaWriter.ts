@@ -492,7 +492,8 @@ export class AccessVbaWriter {
 				this.writeStream(row, renameProjectWm(row.bytes, block.name, newName, codePage));
 			} else if (row.name === 'PROJECT') {
 				const before = decodeCodePage(row.bytes, codePage);
-				const after = renameProject(before, block.name, newName);
+				const foldedOldName = decodeCodePage(encodeCodePage(block.name, codePage), codePage);
+				const after = renameProject(before, foldedOldName, newName);
 				if (after !== before) {
 					this.writeStream(row, encodeCodePage(after, codePage));
 				}
@@ -563,7 +564,8 @@ export class AccessVbaWriter {
 				this.writeStream(row, removeFromProjectWm(row.bytes, block.name, codePage));
 			} else if (row.name === 'PROJECT' && row.parentId === ids.project) {
 				const before = decodeCodePage(row.bytes, codePage);
-				const after = removeFromProject(before, block.name);
+				const foldedName = decodeCodePage(encodeCodePage(block.name, codePage), codePage);
+				const after = removeFromProject(before, foldedName);
 				if (after !== before) {
 					this.writeStream(row, encodeCodePage(after, codePage));
 				}
@@ -993,19 +995,23 @@ export class AccessVbaWriter {
 
 	private renameCatalogRows(name: string, newName: string): void {
 		const objects = this.table('MSysObjects');
+		let objectId: number | undefined;
 		for (const row of objects.rows()) {
 			const values = decodeRowValues(row.bytes, objects.definition);
 			if (numberOf(values?.get('Type')) === OBJECT_MODULE && values?.get('Name') === name) {
+				objectId = numberOf(values.get('Id'));
 				objects.updateNamedRow(row.id, new Map<string, AccessScalar>([['Name', newName]]));
 				break;
 			}
 		}
+		if (objectId === undefined) {
+			return;
+		}
 		const nav = this.optionalTable('MSysNavPaneObjectIDs');
 		for (const row of nav?.rows() ?? []) {
 			const values = decodeRowValues(row.bytes, nav!.definition);
-			if (values?.get('Name') === name) {
+			if (numberOf(values?.get('Id')) === objectId) {
 				nav!.updateNamedRow(row.id, new Map<string, AccessScalar>([['Name', newName]]));
-				break;
 			}
 		}
 	}
@@ -1185,14 +1191,26 @@ export function applyAccessVbaProject(data: Buffer, project: Cfb): Buffer {
 	const has = new Map(after.modules.map((module) => [module.name.toLowerCase(), module]));
 	const added = [...has.values()].filter((module) => !had.has(module.name.toLowerCase()));
 	const removed = [...had.values()].filter((module) => !has.has(module.name.toLowerCase()));
+	const caseRenamed = [...has.values()].flatMap((module) => {
+		const original = had.get(module.name.toLowerCase());
+		return original !== undefined && original.name !== module.name
+			? [{ from: original, to: module }]
+			: [];
+	});
 	const changed = [...has.values()].filter((module) => {
 		const original = had.get(module.name.toLowerCase());
-		return original !== undefined && original.source !== module.source;
+		if (original === undefined) {
+			return false;
+		}
+		if (original.name !== module.name) {
+			return stripAttributes(original.source) !== stripAttributes(module.source);
+		}
+		return original.source !== module.source;
 	});
 	// A reference added or removed is a change of its own: a project whose
 	// modules are untouched used to come back unchanged (issue #1474).
 	const referencesChanged = !referenceSection(before.dirStream).equals(referenceSection(after.dirStream));
-	if (added.length === 0 && removed.length === 0 && changed.length === 0 && !referencesChanged) {
+	if (added.length === 0 && removed.length === 0 && caseRenamed.length === 0 && changed.length === 0 && !referencesChanged) {
 		return data;
 	}
 	const writer = new AccessVbaWriter(data);
@@ -1200,13 +1218,16 @@ export function applyAccessVbaProject(data: Buffer, project: Cfb): Buffer {
 	if (referencesChanged) {
 		writer.setReferenceSection(after.dirStream);
 	}
+	for (const { from, to } of caseRenamed) {
+		writer.renameModule(from.name, to.name);
+	}
 	// A rename arrives as one added and one removed module carrying the same
 	// body, since the CFB the editor works on has no rename of its own to
 	// report; pairing them keeps the module's catalog row rather than
 	// destroying and rebuilding it.
 	for (const module of [...added]) {
 		const match = removed.find(
-			(gone) => stripAttributes(gone.source) === stripAttributes(module.source),
+			(gone) => gone.kind === module.kind && stripAttributes(gone.source) === stripAttributes(module.source),
 		);
 		if (!match) {
 			continue;

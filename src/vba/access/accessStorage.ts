@@ -245,8 +245,7 @@ function designName(container: AccessStorageEntry, ordinal: string): string | un
 	if (!dirData) {
 		return undefined;
 	}
-	const folder = String(ordinal.charCodeAt(0) - '0'.charCodeAt(0));
-	return dirDataEntries(dirData).find((entry) => entry.folder === folder)?.name;
+	return dirDataEntries(dirData).find((entry) => entry.folder === ordinal)?.name;
 }
 
 function findChild(roots: readonly AccessStorageEntry[], name: string): AccessStorageEntry | undefined {

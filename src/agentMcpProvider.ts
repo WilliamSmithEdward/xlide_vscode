@@ -21,6 +21,13 @@ import { isInWorkspaceFolder } from './util/workspaceUris';
 export const XLIDE_MCP_PROVIDER_ID = 'xlide.agentTools';
 export const XLIDE_MCP_SERVER_LABEL = 'XLIDE VBA Tools';
 
+/**
+ * Sentinel invocation token passed when tools run through the bundled MCP
+ * server so write tools open Keep / Revert review diffs just like direct
+ * `languageModelTools` chat invocations.
+ */
+const MCP_TOOL_INVOCATION_TOKEN = {} as vscode.ChatParticipantToolToken;
+
 interface McpHttpServerDefinitionCtor {
     new (
         label: string,
@@ -121,7 +128,7 @@ export function buildMcpToolDefinitions(
                 const { token, dispose } = cancellationTokenFromAbortSignal(signal);
                 try {
                     const result = await handler.invoke(
-                        { input: args, toolInvocationToken: undefined },
+                        { input: args, toolInvocationToken: MCP_TOOL_INVOCATION_TOKEN },
                         token,
                     );
                     return { text: extractToolResultText(result) };

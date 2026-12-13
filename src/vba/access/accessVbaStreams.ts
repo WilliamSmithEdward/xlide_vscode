@@ -263,10 +263,21 @@ export function addToProject(text: string, name: string, kind: AccessModuleKind)
 }
 
 export function removeFromProject(text: string, name: string): string {
+	let inWorkspace = false;
 	return text.split(CRLF)
-		.filter((line) => line !== `Module=${name}` && line !== `Class=${name}`
-			&& !line.startsWith(`${DOC_CLASS}=${name}/`)
-			&& !line.startsWith(`${name}=`))
+		.filter((line) => {
+			const trimmed = line.trim();
+			if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+				inWorkspace = trimmed.toLowerCase() === '[workspace]';
+				return true;
+			}
+			if (inWorkspace) {
+				return !line.startsWith(`${name}=`);
+			}
+			return line !== `Module=${name}`
+				&& line !== `Class=${name}`
+				&& !line.startsWith(`${DOC_CLASS}=${name}/`);
+		})
 		.join(CRLF);
 }
 
@@ -283,17 +294,29 @@ const DOC_CLASS = 'DocClass';
  * stream's lines end CR LF, so the end anchor has to allow the CR.
  */
 export function renameProject(text: string, oldName: string, newName: string): string {
-	const quoted = oldName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-	let out = text;
-	for (const keyword of ['Module', 'Class']) {
-		out = out.replace(
-			new RegExp(`^${keyword}=${quoted}(?=\\r?$)`, 'gm'), `${keyword}=${newName}`,
-		);
-	}
-	out = out.replace(
-		new RegExp(`^${DOC_CLASS}=${quoted}(?=/)`, 'gm'), `${DOC_CLASS}=${newName}`,
-	);
-	return out.replace(new RegExp(`^${quoted}=`, 'gm'), `${newName}=`);
+	let inWorkspace = false;
+	return text.split(CRLF)
+		.map((line) => {
+			const trimmed = line.trim();
+			if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+				inWorkspace = trimmed.toLowerCase() === '[workspace]';
+				return line;
+			}
+			if (inWorkspace) {
+				return line.startsWith(`${oldName}=`) ? `${newName}${line.slice(oldName.length)}` : line;
+			}
+			if (line === `Module=${oldName}`) {
+				return `Module=${newName}`;
+			}
+			if (line === `Class=${oldName}`) {
+				return `Class=${newName}`;
+			}
+			if (line.startsWith(`${DOC_CLASS}=${oldName}/`)) {
+				return `${DOC_CLASS}=${newName}${line.slice(`${DOC_CLASS}=${oldName}`.length)}`;
+			}
+			return line;
+		})
+		.join(CRLF);
 }
 
 // --- the order Access keeps a container's lists in ---------------------------

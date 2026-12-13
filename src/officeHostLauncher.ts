@@ -70,6 +70,24 @@ export interface ExcelLaunchScriptOptions {
     mode: ExcelLaunchMode;
 }
 
+const OTHER_LOCAL_FILE_HELPER =
+    'function Test-XlideOtherLocalFile($openPath) { return (($openPath -match "^[A-Za-z]:\\\\") -and ($targetPath -match "^[A-Za-z]:\\\\") -and ($openPath -ine $targetPath)) }';
+
+/**
+ * Matches an open Office file by full path first, falling back to basename only
+ * when the open file is not a different local path (e.g. OneDrive URL or UNC
+ * spelling). Word and PowerPoint can hold two different local files with the
+ * same basename open at once.
+ */
+function findOpenCopyLines(collectionExpr: string, targetVar: string): string[] {
+    return [
+        OTHER_LOCAL_FILE_HELPER,
+        `$__xlideOpen = @(${collectionExpr})`,
+        `foreach ($__f in $__xlideOpen) { if ($__f.FullName -ieq $targetPath) { ${targetVar} = $__f; break } }`,
+        `if (-not ${targetVar}) { foreach ($__f in $__xlideOpen) { if (($__f.Name -ieq $targetName) -and -not (Test-XlideOtherLocalFile $__f.FullName)) { ${targetVar} = $__f; break } } }`,
+    ];
+}
+
 // Attach to a running Excel instance (optional), or start one, then look for
 // an already-open copy of the target workbook.
 function attachLines(filePath: string, attachToRunning: boolean): string[] {
@@ -88,9 +106,7 @@ function attachLines(filePath: string, attachToRunning: boolean): string[] {
         '  $excel = New-Object -ComObject Excel.Application',
         '}',
         '$excel.Visible = $true',
-        'foreach ($wb in @($excel.Workbooks)) {',
-        '  if (($wb.FullName -ieq $targetPath) -or ($wb.Name -ieq $targetName)) { $workbook = $wb; break }',
-        '}',
+        ...findOpenCopyLines('$excel.Workbooks', '$workbook'),
     ];
 }
 
@@ -227,7 +243,7 @@ export function buildWordMacroLaunchScript(filePath: string, macroName: string, 
         'if ($attachToRunning) { try { $app = [Runtime.InteropServices.Marshal]::GetActiveObject("Word.Application") } catch { } }',
         'if (-not $app) { $app = New-Object -ComObject Word.Application }',
         '$app.Visible = $true',
-        'foreach ($d in @($app.Documents)) { if (($d.FullName -ieq $targetPath) -or ($d.Name -ieq $targetName)) { $doc = $d; break } }',
+        ...findOpenCopyLines('$app.Documents', '$doc'),
         'if ($doc) {',
         '  if (-not $doc.ReadOnly) {',
         '    throw "REOPEN_BLOCKED|The document is already open for editing in Word. Close it in Word, then press F5 again so XLIDE can reopen the saved document before running the macro."',
@@ -414,7 +430,7 @@ export function buildPowerPointMacroLaunchScript(filePath: string, macroName: st
         // running application when one exists.
         '$app = New-Object -ComObject PowerPoint.Application',
         '$pres = $null',
-        'foreach ($p in @($app.Presentations)) { if (($p.FullName -ieq $targetPath) -or ($p.Name -ieq $targetName)) { $pres = $p; break } }',
+        ...findOpenCopyLines('$app.Presentations', '$pres'),
         'if ($pres) {',
         '  if ($pres.ReadOnly -eq 0) {',
         '    throw "REOPEN_BLOCKED|The presentation is already open for editing in PowerPoint. Close it in PowerPoint, then press F5 again so XLIDE can reopen the saved presentation before running the macro."',
@@ -482,7 +498,7 @@ export function buildHostOpenScript(options: HostOpenScriptOptions): string {
             'if ($attachToRunning) { try { $app = [Runtime.InteropServices.Marshal]::GetActiveObject("Word.Application") } catch { } }',
             'if (-not $app) { $app = New-Object -ComObject Word.Application }',
             '$app.Visible = $true',
-            'foreach ($d in @($app.Documents)) { if (($d.FullName -ieq $targetPath) -or ($d.Name -ieq $targetName)) { $file = $d; break } }',
+            ...findOpenCopyLines('$app.Documents', '$file'),
             // wdDoNotSaveChanges - reached only when there is nothing unsaved.
             ...(readOnly ? readOnlyReuseLines('$file', '[bool]$file.ReadOnly', 'Invoke-XlideCom { $file.Close(0) }') : []),
             // Documents.Open(FileName, ConfirmConversions, ReadOnly, AddToRecentFiles)
@@ -498,7 +514,7 @@ export function buildHostOpenScript(options: HostOpenScriptOptions): string {
             // PowerPoint is single-instance: New-Object hands back the user's
             // running application when one exists, so there is nothing to attach.
             '$app = New-Object -ComObject PowerPoint.Application',
-            'foreach ($p in @($app.Presentations)) { if (($p.FullName -ieq $targetPath) -or ($p.Name -ieq $targetName)) { $file = $p; break } }',
+            ...findOpenCopyLines('$app.Presentations', '$file'),
             // MsoTriState: 0 is msoFalse, open for editing.
             ...(readOnly ? readOnlyReuseLines('$file', '$file.ReadOnly -ne 0', 'Invoke-XlideCom { $file.Close() }') : []),
             // Presentations.Open(FileName, ReadOnly, Untitled:=msoFalse, WithWindow:=msoTrue)

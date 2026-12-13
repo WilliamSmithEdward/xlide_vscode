@@ -472,6 +472,7 @@ async function reopenFileAfterClose(
     readOnly: boolean,
     place: OfficeViewPlace | undefined,
     log: (message: string) => void = sharedLog,
+    trackOpened = true,
 ): Promise<void> {
     try {
         await openFileInHost(
@@ -479,7 +480,9 @@ async function reopenFileAfterClose(
             { attachToRunning: true, readOnly, background: true, ...(place ? { place } : {}) },
             log,
         );
-        markFileOpenedByXlide(filePath);
+        if (trackOpened) {
+            markFileOpenedByXlide(filePath);
+        }
     } catch (err) {
         log(`[hostCoord] reopen after close failed: ${errorMessage(err)}`);
     }
@@ -636,7 +639,8 @@ export async function runWriteWithHostCoordination<T>(
             throw err;
         }
         const settings = resolveHostCoordinationSettings();
-        if (!closeScopeForWrite(settings, filePath)) {
+        const closeScope = closeScopeForWrite(settings, filePath);
+        if (!closeScope) {
             throw await annotateLockError(err, filePath, log);
         }
         const appName = OFFICE_HOST_APPS[officeHostForPath(filePath) ?? 'excel'].noun;
@@ -669,6 +673,12 @@ export async function runWriteWithHostCoordination<T>(
             // did not have open.
         } else if (isFileReopenSuppressed(filePath)) {
             // A caller (F5) is about to reopen this file itself; do not race it.
+        } else if (closeScope === 'readOnlyCopy') {
+            // A read-only copy closed outside the general close policy (e.g.
+            // block mode or untracked closeTracked in Word/PowerPoint) must be
+            // restored exactly as it was: read-only, regardless of
+            // reopenAfterClose / reopenMode, and without marking it XLIDE-opened.
+            await reopenFileAfterClose(filePath, true, place, log, false);
         } else if (settings.reopenAfterClose) {
             // reopenFileAfterClose re-marks the file as XLIDE-opened on a
             // successful reopen; on failure the prior tracking is left intact so a

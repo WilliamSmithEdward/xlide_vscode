@@ -164,9 +164,15 @@ class BitReader {
 
 	decode(huffman: Huffman): number {
 		this.fill(huffman.maxBits);
+		if (this.cnt === 0) {
+			throw new InflateError('Truncated deflate stream.', true);
+		}
 		const entry = huffman.table[this.buf & ((1 << huffman.maxBits) - 1)];
 		const len = entry & 15;
 		if (len === 0) {
+			if (this.cnt < huffman.maxBits) {
+				throw new InflateError('Truncated deflate stream.', true);
+			}
 			throw new InflateError('Invalid Huffman code in deflate stream.');
 		}
 		if (len > this.cnt) {
