@@ -101,6 +101,9 @@ export class ZipArchive {
 			const internalAttrs = data.readUInt16LE(pos + 36);
 			const externalAttrs = data.readUInt32LE(pos + 38);
 			let localOffset = data.readUInt32LE(pos + 42);
+			if (pos + 46 + nameLen + extraLen + commentLen > data.length) {
+				throw new ZipError(`Truncated central directory entry at ${pos}.`);
+			}
 			const name = data.subarray(pos + 46, pos + 46 + nameLen).toString('utf8');
 			const extra = Buffer.from(data.subarray(pos + 46 + nameLen, pos + 46 + nameLen + extraLen));
 			const comment = Buffer.from(
@@ -130,7 +133,7 @@ export class ZipArchive {
 
 			// The local header repeats name/extra with its own lengths.
 			let damage: string | undefined;
-			let compressed = Buffer.alloc(0);
+			let compressed: Buffer = Buffer.alloc(0);
 			if (localOffset + 30 > data.length || data.readUInt32LE(localOffset) !== SIG_LOCAL) {
 				damage = `Bad local header signature for ${name}.`;
 			} else {
@@ -140,7 +143,7 @@ export class ZipArchive {
 				if (dataStart + compressedSize > data.length) {
 					damage = `The data of ${name} runs past the end of the file.`;
 				} else {
-					compressed = Buffer.from(data.subarray(dataStart, dataStart + compressedSize));
+					compressed = data.subarray(dataStart, dataStart + compressedSize);
 				}
 			}
 
@@ -223,13 +226,14 @@ export class ZipArchive {
 	write(name: string, data: Buffer): void {
 		const payload = containerCodec().compressForZip(data);
 		const idx = this.byName.get(name);
+		const isUtf8Name = Buffer.byteLength(name, 'utf8') !== name.length;
 		const next: ZipEntry = {
 			name,
 			compressed: payload.bytes,
 			method: payload.method,
 			crc32: crc32(data),
 			uncompressedSize: data.length,
-			flags: 0,
+			flags: isUtf8Name ? 0x0800 : 0,
 			modTime: idx !== undefined ? this.entries[idx].modTime : 0,
 			modDate: idx !== undefined ? this.entries[idx].modDate : 0x21, // 1980-01-01
 			externalAttrs: idx !== undefined ? this.entries[idx].externalAttrs : 0,

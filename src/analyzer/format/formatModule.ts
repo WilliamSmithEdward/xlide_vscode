@@ -695,7 +695,8 @@ function classifySpacing(
 		return { spaceBefore: true, binary: false, suffix: false };
 	}
 	if ((cur.kind === 'operator' || cur.kind === 'unknown')
-		&& (NAME_SUFFIX_CHARS.has(curRaw) || (curRaw === '^' && cur.start === prev.end && (!next || next.start > cur.end)))
+		&& ((NAME_SUFFIX_CHARS.has(curRaw) && cur.start === prev.end)
+			|| (curRaw === '^' && cur.start === prev.end && (!next || next.start > cur.end)))
 		&& isNameToken(prev)) {
 		// `x&`, `s$`, `x^`, `rs!Field`: the character belongs to the name. Whether a
 		// glued `&` or `^` is a suffix or an operator is decided by VBA the same way,

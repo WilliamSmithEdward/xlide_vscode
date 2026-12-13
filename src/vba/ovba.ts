@@ -50,7 +50,10 @@ export function decompress(data: Buffer, streamName = '<unknown>', maxBytes = In
 
 	let pos = 1;
 	// Growable output; VBA chunks decompress to <= 4096 bytes each.
-	let out = Buffer.alloc(Math.max(4096, data.length * 4));
+	const initialAlloc = Number.isFinite(maxBytes)
+		? Math.min(Math.max(4096, data.length * 4), Math.max(4096, maxBytes + 4096))
+		: Math.max(4096, data.length * 4);
+	let out = Buffer.alloc(initialAlloc);
 	let len = 0;
 	const ensure = (extra: number): void => {
 		if (len + extra <= out.length) { return; }
@@ -103,7 +106,7 @@ export function decompress(data: Buffer, streamName = '<unknown>', maxBytes = In
 			for (let bit = 0; bit < 8; bit++) {
 				if (pos >= chunkEnd || pos >= data.length) { break; }
 				if ((flagByte >> bit) & 1) {
-					if (pos + 2 > data.length) {
+					if (pos + 2 > chunkEnd) {
 						throw err('Truncated copy token.', pos);
 					}
 					const token = data.readUInt16LE(pos);

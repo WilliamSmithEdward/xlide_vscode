@@ -87,11 +87,33 @@ export function children(xml: string, openEnd: number, close: number): Array<Spa
 	for (;;) {
 		const lt = xml.indexOf('<', at);
 		if (lt < 0 || lt >= close || xml.startsWith('</', lt)) { return out; }
-		if (xml.startsWith('<!--', lt) || xml.startsWith('<?', lt)) {
-			at = xml.indexOf('>', lt) + 1;
+		if (xml.startsWith('<!--', lt)) {
+			const end = xml.indexOf('-->', lt + 4);
+			if (end < 0 || end + 3 > close) { return out; }
+			at = end + 3;
 			continue;
 		}
-		const name = /^<([\w:.-]+)/.exec(xml.slice(lt))![1];
+		if (xml.startsWith('<?', lt)) {
+			const end = xml.indexOf('?>', lt + 2);
+			if (end < 0 || end + 2 > close) { return out; }
+			at = end + 2;
+			continue;
+		}
+		if (xml.startsWith('<![CDATA[', lt)) {
+			const end = xml.indexOf(']]>', lt + 9);
+			if (end < 0 || end + 3 > close) { return out; }
+			at = end + 3;
+			continue;
+		}
+		if (xml.startsWith('<!', lt)) {
+			const end = xml.indexOf('>', lt + 2);
+			if (end < 0 || end + 1 > close) { return out; }
+			at = end + 1;
+			continue;
+		}
+		const nameMatch = /^<([\w:.-]+)/.exec(xml.slice(lt));
+		if (!nameMatch) { return out; }
+		const name = nameMatch[1];
 		const span = findElement(xml, name, lt, close);
 		if (!span) { return out; }
 		out.push({ ...span, name });
@@ -194,8 +216,11 @@ export class Package {
 			: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>';
 		const ids = [...xml.matchAll(/\bId="rId(\d+)"/g)].map((m) => Number(m[1]));
 		const id = `rId${Math.max(0, ...ids) + 1}`;
-		this.write(rels, xml.replace(/<\/Relationships>/,
-			`<Relationship Id="${id}" Type="${type}" Target="${encodeXml(relativeTarget(part, path))}"/></Relationships>`));
+		const relTag = `<Relationship Id="${id}" Type="${type}" Target="${encodeXml(relativeTarget(part, path))}"/>`;
+		const updated = /<\/Relationships>/.test(xml)
+			? xml.replace(/<\/Relationships>/, () => `${relTag}</Relationships>`)
+			: xml.replace(/<Relationships\b([^>]*?)\s*\/>/, (_m, attrs: string) => `<Relationships${attrs}>${relTag}</Relationships>`);
+		this.write(rels, updated);
 		return id;
 	}
 
@@ -213,14 +238,20 @@ export class Package {
 	addOverride(path: string, contentType: string): void {
 		const xml = this.read(CONTENT_TYPES);
 		if (!xml.includes(`PartName="/${path}"`)) {
-			this.write(CONTENT_TYPES, xml.replace(/<\/Types>/, `<Override PartName="/${path}" ContentType="${contentType}"/></Types>`));
+			this.write(
+				CONTENT_TYPES,
+				xml.replace(/<\/Types>/, () => `<Override PartName="/${path}" ContentType="${contentType}"/></Types>`),
+			);
 		}
 	}
 
 	ensureDefault(extension: string, contentType: string): void {
 		const xml = this.read(CONTENT_TYPES);
 		if (!new RegExp(`<Default\\b[^>]*Extension="${extension}"`, 'i').test(xml)) {
-			this.write(CONTENT_TYPES, xml.replace(/(<Types\b[^>]*>)/, `$1<Default Extension="${extension}" ContentType="${contentType}"/>`));
+			this.write(
+				CONTENT_TYPES,
+				xml.replace(/(<Types\b[^>]*>)/, (open) => `${open}<Default Extension="${extension}" ContentType="${contentType}"/>`),
+			);
 		}
 	}
 

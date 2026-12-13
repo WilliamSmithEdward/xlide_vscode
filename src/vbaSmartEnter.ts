@@ -427,13 +427,71 @@ export function isSmartBlockClosedAhead(
     strippedLines: string[], openerIdx: number, opener: VbaSmartBlockOpener,
 ): boolean {
     const endRe = closerRegex(opener.endKeyword);
+    const openerLine = strippedLines[openerIdx]?.trim() ?? '';
+    const openerKind = matchOpener(openerLine)?.kind;
+    if (!openerKind) {
+        for (let i = openerIdx + 1; i < strippedLines.length; i++) {
+            const t = strippedLines[i].trim();
+            if (!t) { continue; }
+            if (endRe.test(t)) { return true; }
+            if (isProcedureOpener(t)) { return false; }
+        }
+        return false;
+    }
+
+    const isModuleBlock = openerKind === 'Sub' || openerKind === 'Function'
+        || openerKind === 'Property' || openerKind === 'Type' || openerKind === 'Enum';
+    if (isModuleBlock) {
+        for (let i = openerIdx + 1; i < strippedLines.length; i++) {
+            const t = strippedLines[i].trim();
+            if (!t) { continue; }
+            if (endRe.test(t)) { return true; }
+            if (isProcedureOpener(t)) { return false; }
+        }
+        return false;
+    }
+
+    // For nested/procedure-scoped blocks (If, For, With, Do, Select, While),
+    // balance openers vs. closers of the same kind within the enclosing procedure
+    // so nested blocks or blocks typed above an already-closed sibling still get closed.
+    let scopeStart = 0;
+    for (let i = openerIdx - 1; i >= 0; i--) {
+        const t = strippedLines[i].trim();
+        if (isProcedureOpener(t)) {
+            scopeStart = i + 1;
+            break;
+        }
+    }
+    let scopeEnd = strippedLines.length;
     for (let i = openerIdx + 1; i < strippedLines.length; i++) {
         const t = strippedLines[i].trim();
-        if (!t) { continue; }
-        if (endRe.test(t)) { return true; }
-        if (isProcedureOpener(t)) { return false; }
+        if (isProcedureOpener(t)) {
+            scopeEnd = i;
+            break;
+        }
     }
-    return false;
+
+    let openers = 0;
+    let closers = 0;
+    for (let i = scopeStart; i < scopeEnd; i++) {
+        const t = strippedLines[i].trim();
+        if (!t) { continue; }
+        for (const seg of splitColonStatements(t)) {
+            const s = seg.trim();
+            if (!s) { continue; }
+            if (matchOpener(s)?.kind === openerKind) {
+                openers++;
+            } else if (endRe.test(s)) {
+                if (openerKind === 'For') {
+                    const rest = s.replace(/^Next\b/i, '').trim();
+                    closers += nextCloseCount(rest);
+                } else {
+                    closers++;
+                }
+            }
+        }
+    }
+    return openers <= closers;
 }
 
 function forIteratorName(t: string): string | undefined {

@@ -11,6 +11,10 @@
             toastTimer = setTimeout(() => toast.classList.remove('visible'), 2600);
         }
 
+        if (toast && toast.classList.contains('visible')) {
+            toastTimer = setTimeout(() => toast.classList.remove('visible'), 2600);
+        }
+
         window.addEventListener('message', (event) => {
             if (event.data?.type === 'error') {
                 showToast(event.data.error || 'XLIDE settings update failed');

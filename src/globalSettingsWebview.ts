@@ -65,7 +65,7 @@ function registerXlideGlobalSettingsWebview(out: vscode.OutputChannel): vscode.D
     let panel: vscode.WebviewPanel | undefined;
     let renderDirty = false;
 
-    const render = () => {
+    const render = (initialError?: string) => {
         if (!panel) {
             return;
         }
@@ -73,6 +73,7 @@ function registerXlideGlobalSettingsWebview(out: vscode.OutputChannel): vscode.D
         panel.webview.html = renderXlideGlobalSettingsHtml(
             panel.webview,
             buildXlideGlobalSettingsModel(vscode.workspace.getConfiguration('xlide')),
+            initialError,
         );
     };
 
@@ -111,12 +112,13 @@ function registerXlideGlobalSettingsWebview(out: vscode.OutputChannel): vscode.D
                     );
                 } catch (err) {
                     const error = errorMessage(err);
+                    const message = `XLIDE: Settings update failed: ${error}`;
                     out.appendLine(`[globalSettings] Settings update failed: ${error}`);
-                    render();
+                    render(message);
                     try {
                         await panel?.webview.postMessage({
                             type: 'error',
-                            error: `XLIDE: Settings update failed: ${error}`,
+                            error: message,
                         });
                     } catch {
                         // Panel may have been disposed before error delivery.
@@ -206,6 +208,7 @@ async function applyXlideGlobalSettingsMessage(
 function renderXlideGlobalSettingsHtml(
     webviewOrModel: vscode.Webview | XlideGlobalSettingsModel,
     maybeModel?: XlideGlobalSettingsModel,
+    initialError?: string,
 ): string {
     const model = maybeModel ?? webviewOrModel as XlideGlobalSettingsModel;
     const nonce = randomNonce();
@@ -213,6 +216,8 @@ function renderXlideGlobalSettingsHtml(
     return renderWebviewTemplate('assets/webview/globalSettings.html', {
         head: webviewHeadHtml(nonce, 'XLIDE Global Settings'),
         nonce,
+        toastClass: initialError ? ' visible' : '',
+        toastText: initialError ? escapeHtml(initialError) : '',
         css: renderWebviewTemplate('assets/webview/globalSettings.css', {
             bodyCss: WEBVIEW_BODY_CSS,
             toastCss: WEBVIEW_TOAST_CSS,
