@@ -341,13 +341,23 @@ function checkStatement(base: Span, toks: readonly VbaToken[], states: FileState
 				return;
 			}
 		}
-		const keys = head === 'reset' ? [] : fileNumberKeysIn(toks.slice(1));
-		if (keys.length === 0) {
+		if (head === 'reset' || toks.length === 1) {
 			// `Close` with no number, and `Reset`, close every open file: a
 			// later `Print #1` raises 52 in Excel (issue #146).
 			for (const [key, state] of [...states]) {
 				if (isOpen(state)) {
 					closeFile(states, key);
+				}
+			}
+			return;
+		}
+		const keys = fileNumberKeysIn(toks.slice(1));
+		if (keys.length === 0) {
+			// `Close <expr>` (e.g. `Close 1 + 1` or `Close #n + 1`) closes an
+			// unresolvable handle: forget open states rather than marking all closed.
+			for (const [key, state] of [...states]) {
+				if (isOpen(state)) {
+					states.delete(key);
 				}
 			}
 			return;
@@ -816,9 +826,11 @@ function fileNumberKeysIn(toks: readonly VbaToken[]): string[] {
 	for (let i = 0; i < toks.length; i++) {
 		const tok = toks[i];
 		if (tok.rawText === '#' && toks[i + 1]) {
-			const key = fileNumberKey(toks[i + 1]);
-			if (key) {
-				out.push(key);
+			if (toks[i + 2] === undefined || toks[i + 2].rawText === ',') {
+				const key = fileNumberKey(toks[i + 1]);
+				if (key) {
+					out.push(key);
+				}
 			}
 		} else if (i === 0 || toks[i - 1].rawText === ',') {
 			const key = fileNumberKey(tok);

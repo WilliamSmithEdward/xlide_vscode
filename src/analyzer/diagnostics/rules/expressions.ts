@@ -1738,7 +1738,7 @@ function divisionByZeroDivisors(
 		if (!operator) {
 			continue;
 		}
-		const divisor = zeroDivisorToken(source, span, toks, i + 1, constants)
+		const divisor = zeroDivisorToken(source, span, toks, i + 1, constants, operator)
 			?? fractionalDivisorRoundingToZero(toks, i + 1, operator, fractionOf, constants);
 		if (!divisor) {
 			continue;
@@ -1815,7 +1815,7 @@ function fractionalDivisorRoundingToZero(
 		index++;
 	}
 	const literal = toks[index];
-	if (literal?.kind !== 'floatLiteral' || !isDivisorAtomBoundary(toks[index + 1])) {
+	if (literal?.kind !== 'floatLiteral' || !isDivisorAtomBoundary(toks[index + 1], operator)) {
 		return undefined;
 	}
 	const value = Math.abs(Number(literal.rawText.replace(/[!#@]$/, '').replace(/[dD]/g, 'E')));
@@ -1840,6 +1840,7 @@ function zeroDivisorToken(
 	toks: VbaToken[],
 	start: number,
 	constants: IntegerConstantLookup,
+	operator: string,
 ): VbaToken[] | undefined {
 	const first = toks[start];
 	if (!first) {
@@ -1847,7 +1848,7 @@ function zeroDivisorToken(
 	}
 	if (first.rawText === '(') {
 		const close = matchParenFrom(toks, start);
-		if (close < 0) {
+		if (close < 0 || !isDivisorAtomBoundary(toks[close + 1], operator)) {
 			return undefined;
 		}
 		return zeroDivisorExpression(source, span, toks, start + 1, close, constants);
@@ -1856,10 +1857,10 @@ function zeroDivisorToken(
 		first.kind === 'operator' &&
 		(first.rawText === '+' || first.rawText === '-')
 	) {
-		const signed = zeroDivisorAtomTokenGroup(toks, start + 1, constants);
+		const signed = zeroDivisorAtomTokenGroup(toks, start + 1, constants, operator);
 		return signed ? [first, ...signed] : undefined;
 	}
-	return zeroDivisorAtomTokenGroup(toks, start, constants);
+	return zeroDivisorAtomTokenGroup(toks, start, constants, operator);
 }
 
 function zeroDivisorExpression(
@@ -1914,13 +1915,14 @@ function zeroDivisorAtomTokenGroup(
 	toks: readonly VbaToken[],
 	start: number,
 	constants: IntegerConstantLookup,
+	operator: string,
 ): VbaToken[] | undefined {
 	const first = toks[start];
 	const firstName = first ? tokenName(first) : undefined;
 	// Recognize VBA-qualified conversions before the member-access branch,
 	// which rejects a following '(' (issue #898).
 	const close = zeroConversionCallEnd(toks, start, constants);
-	if (close !== undefined && isDivisorAtomBoundary(toks[close + 1])) {
+	if (close !== undefined && isDivisorAtomBoundary(toks[close + 1], operator)) {
 		return toks.slice(start, close + 1);
 	}
 	const member = toks[start + 2];
@@ -1929,7 +1931,7 @@ function zeroDivisorAtomTokenGroup(
 		// Only treat `first.member` as the complete divisor when nothing extends
 		// the member-access chain past it; otherwise `a.Zero.Foo` / `a.Zero(i)`
 		// would mis-match on the inner `a.Zero == 0` lookup.
-		if (!isDivisorAtomBoundary(toks[start + 3])) {
+		if (!isDivisorAtomBoundary(toks[start + 3], operator)) {
 			return undefined;
 		}
 		return constants.get(`${firstName}.${memberName}`.toLowerCase()) === 0
@@ -1938,11 +1940,11 @@ function zeroDivisorAtomTokenGroup(
 	}
 	// A bare atom only stands alone when it is not itself a member-access head or
 	// a call target (a following '.' or '(' means more of the expression follows).
-	if (isZeroDivisorAtom(first, constants) && isDivisorAtomBoundary(toks[start + 1])) {
+	if (isZeroDivisorAtom(first, constants) && isDivisorAtomBoundary(toks[start + 1], operator)) {
 		return [first];
 	}
 	// `F()`, a Function of the module that returns 0 (issue #448).
-	if (firstName && toks[start + 1]?.rawText === '(' && toks[start + 2]?.rawText === ')' && isDivisorAtomBoundary(toks[start + 3])
+	if (firstName && toks[start + 1]?.rawText === '(' && toks[start + 2]?.rawText === ')' && isDivisorAtomBoundary(toks[start + 3], operator)
 		&& toks[start - 1]?.rawText !== '.' && constants.get(`${firstName}()`) === 0) {
 		return toks.slice(start, start + 3);
 	}
@@ -1952,7 +1954,7 @@ function zeroDivisorAtomTokenGroup(
 	if (firstName && toks[start + 1]?.rawText === '(' && toks[start - 1]?.rawText !== '.') {
 		const end = matchParenFrom(toks, start + 1);
 		const call = end > start ? toks.slice(start, end + 1) : [];
-		if (call.length > 0 && isDivisorAtomBoundary(toks[end + 1])
+		if (call.length > 0 && isDivisorAtomBoundary(toks[end + 1], operator)
 			&& evaluateIntegerConstantExpression(call.map((tok) => tok.rawText).join(' '), constants) === 0) {
 			return call;
 		}
@@ -2003,11 +2005,21 @@ function zeroConversionCallEnd(toks: readonly VbaToken[], start: number, constan
  * Matching another '.' or '(' means the atom continues, so the group is not the
  * whole divisor.
  */
-function isDivisorAtomBoundary(tok: VbaToken | undefined): boolean {
+function isDivisorAtomBoundary(tok: VbaToken | undefined, operator?: string): boolean {
 	if (!tok) {
 		return true;
 	}
-	return tok.rawText !== '.' && tok.rawText !== '(';
+	const raw = tok.rawText;
+	if (raw === '.' || raw === '!' || raw === '(' || raw === '^') {
+		return false;
+	}
+	if (operator === '\\' && (raw === '*' || raw === '/')) {
+		return false;
+	}
+	if (operator === 'Mod' && (raw === '*' || raw === '/' || raw === '\\')) {
+		return false;
+	}
+	return true;
 }
 
 function isZeroDivisorAtom(

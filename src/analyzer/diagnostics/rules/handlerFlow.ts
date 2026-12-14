@@ -617,8 +617,12 @@ function firstUnconditionalCall(
 	ownClass?: string,
 ): FirstCall | undefined {
 	const selves = new Set(['me']);
+	const shadowed = new Set<string>(proc.params.map((p) => p.name.toLowerCase()));
 	for (const entry of topLevelEntries(source, proc.body, activity)) {
 		if (entry.node.kind === 'VariableGroup') {
+			for (const decl of entry.node.declarations) {
+				shadowed.add(decl.name.toLowerCase());
+			}
 			continue;
 		}
 		if (!entry.leaf) {
@@ -636,7 +640,7 @@ function firstUnconditionalCall(
 			continue; // a single-line If runs its call on some paths only
 		}
 		noteSelfAlias(toks, selves, ownClass);
-		const call = procedureCallIn(toks, procedures, selves);
+		const call = procedureCallIn(toks, procedures, selves, shadowed);
 		if (call) {
 			return { callee: call.callee, span: absoluteRange(entry.leaf.span, call.first, call.last) };
 		}
@@ -655,6 +659,7 @@ function procedureCallIn(
 	toks: readonly VbaToken[],
 	procedures: ReadonlyMap<string, ProcedureNode>,
 	selves: ReadonlySet<string> = new Set(['me']),
+	shadowed: ReadonlySet<string> = new Set(),
 ): { callee: string; first: VbaToken; last: VbaToken } | undefined {
 	// `CallByName Me, "Go", VbMethod` calls Go (issue #613, measured in Excel
 	// 16.0).
@@ -673,7 +678,7 @@ function procedureCallIn(
 	}
 	const head = tokenText(toks[0]) === 'call' ? 1 : 0;
 	const headName = tokenName(toks[head])?.toLowerCase();
-	const headProc = headName ? procedures.get(headName) : undefined;
+	const headProc = headName && !shadowed.has(headName) ? procedures.get(headName) : undefined;
 	const assigns = toks.some((tok) => tok.rawText === '=') && head === 0;
 	if (headProc && !assigns && toks[head + 1]?.rawText !== '.' && toks[head + 1]?.rawText !== '!') {
 		return { callee: headName!, first: toks[0], last: toks[head] };
@@ -692,8 +697,8 @@ function procedureCallIn(
 	}
 	for (let i = 1; i < toks.length - 1; i++) {
 		const lower = tokenName(toks[i])?.toLowerCase();
-		const callee = lower ? procedures.get(lower) : undefined;
-		if (!callee || toks[i + 1].rawText !== '(' || toks[i - 1].rawText === '.' || toks[i - 1].rawText === '!') {
+		const callee = lower && !shadowed.has(lower) ? procedures.get(lower) : undefined;
+		if (!callee || callee.procKind !== 'Function' || toks[i + 1].rawText !== '(' || toks[i - 1].rawText === '.' || toks[i - 1].rawText === '!') {
 			continue;
 		}
 		// With arguments it takes none of, a Variant Function calls itself and

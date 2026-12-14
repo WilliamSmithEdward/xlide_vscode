@@ -62,7 +62,6 @@ export function getAccessObjectModel(): HostObjectModel {
 			Screen: 'Access.Screen',
 			CurrentProject: 'Access.CurrentProject',
 			CurrentData: 'Access.CurrentData',
-			CodeContextObject: 'Access.Application',
 		},
 	};
 	return MODEL;

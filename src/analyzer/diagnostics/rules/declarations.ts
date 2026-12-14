@@ -885,13 +885,21 @@ export function checkPropertySetterValueParameters(
 		if (member.params.length > 0 && !member.params[member.params.length - 1].paramArray) {
 			const valueParam = member.params[member.params.length - 1];
 			if (member.procKind === 'PropertySet') {
-				const normalized = normalizeType(valueParam.asType);
-				if (normalized && isKnownScalarType(normalized)) {
+				if (valueParam.isArray) {
 					push(
 						'propertySetScalarValue',
-						`Property Set '${member.name}' final value parameter '${valueParam.name}' must be an object reference, but it is declared As ${valueParam.asType}.`,
+						`Property Set '${member.name}' final value parameter '${valueParam.name}' must be an object reference, not an array.`,
 						declaredNameSpan(source, valueParam.span, valueParam.name),
 					);
+				} else {
+					const normalized = normalizeType(valueParam.asType);
+					if (normalized && isKnownScalarType(normalized)) {
+						push(
+							'propertySetScalarValue',
+							`Property Set '${member.name}' final value parameter '${valueParam.name}' must be an object reference, but it is declared As ${valueParam.asType}.`,
+							declaredNameSpan(source, valueParam.span, valueParam.name),
+						);
+					}
 				}
 			}
 			// A Property Let's value parameter may be any type, object types
@@ -999,21 +1007,18 @@ export function checkPropertyAccessorSignatures(
 
 	for (const group of groups.values()) {
 		if (group.gets.length === 0 && group.setters.length === 2) {
-			// A Let and a Set with no Get: their indexes keep one set of names
+			// A Let and a Set with no Get: their index parameters must match
 			// (issue #266, measured in Excel 16.0).
 			const [first, second] = group.setters;
 			const firstIndexes = first.params.slice(0, -1);
 			const secondIndexes = second.params.slice(0, -1);
-			for (let i = 0; i < Math.min(firstIndexes.length, secondIndexes.length) && firstIndexes.length === secondIndexes.length; i++) {
-				const reason = propertyParameterNameMismatch(firstIndexes[i], secondIndexes[i], i + 1);
-				if (reason) {
-					push(
-						'propertyAccessorSignatureMismatch',
-						`${propertyProcedureLabel(second.procKind)} '${second.name}' argument list must match ${propertyProcedureLabel(first.procKind)} '${first.name}' before the final value parameter. ${reason}`,
-						declaredNameSpan(source, second.span, second.name),
-					);
-					break;
-				}
+			const reason = propertyIndexParameterMismatch(firstIndexes, secondIndexes, symbols);
+			if (reason) {
+				push(
+					'propertyAccessorSignatureMismatch',
+					`${propertyProcedureLabel(second.procKind)} '${second.name}' argument list must match ${propertyProcedureLabel(first.procKind)} '${first.name}' before the final value parameter. ${reason}`,
+					declaredNameSpan(source, second.span, second.name),
+				);
 			}
 			continue;
 		}
@@ -2157,7 +2162,7 @@ export function checkParameterOrder(
 	push: PushFn,
 ): void {
 	for (const member of activeModuleMembers(mod, activity)) {
-		if (member.kind !== 'Procedure') {
+		if (member.kind !== 'Procedure' && member.kind !== 'Declare') {
 			continue;
 		}
 		const params = member.params;
@@ -2167,7 +2172,8 @@ export function checkParameterOrder(
 		// constraint, so an Optional index parameter may legally precede it
 		// (MS-VBAL 5.3.1.5). Only the index parameters obey the ordering rule.
 		const lastIsValueParameter =
-			member.procKind === 'PropertyLet' || member.procKind === 'PropertySet';
+			member.kind === 'Procedure' &&
+			(member.procKind === 'PropertyLet' || member.procKind === 'PropertySet');
 		let optionalSeen = false;
 		for (let i = 0; i < params.length; i++) {
 			const p = params[i];

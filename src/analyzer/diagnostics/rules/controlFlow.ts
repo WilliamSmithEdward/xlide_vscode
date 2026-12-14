@@ -514,6 +514,15 @@ export function checkForEachLoopTypes(
 	activity: ConditionalActivityTracker | undefined,
 	push: PushFn,
 ): void {
+	const localTypes: Array<{ name: string; kind: 'userType' | 'enum' }> = [];
+	for (const sym of symbols.root.children ?? []) {
+		if (sym.kind === 'type' || sym.kind === 'enum') {
+			localTypes.push({ name: sym.name, kind: sym.kind === 'type' ? 'userType' : 'enum' });
+		}
+	}
+	const effectiveOpts: AnalyzeModuleOptions = localTypes.length > 0
+		? { ...opts, projectTypes: [...(opts.projectTypes ?? []), ...localTypes] }
+		: opts;
 	for (const member of activeModuleMembers(mod, activity)) {
 		if (member.kind !== 'Procedure') {
 			continue;
@@ -524,11 +533,11 @@ export function checkForEachLoopTypes(
 			declaredShapeForSourceBinding(
 				symbols,
 				procSym,
-				opts.projectVisibleSymbols,
+				effectiveOpts.projectVisibleSymbols,
 				name,
 				context,
 			);
-		checkForEachLoopTypesInBody(member.body, shapes, opts, activity, push, resolveShape);
+		checkForEachLoopTypesInBody(member.body, shapes, effectiveOpts, activity, push, resolveShape);
 	}
 }
 
@@ -698,6 +707,9 @@ function forEachSourceTypeProblem(
 		projectTypes: opts.projectTypes,
 		model: opts.hostModel,
 	});
+	if (resolved?.kind === 'userType' || resolved?.kind === 'enum') {
+		return `it is declared As ${shape.asType}`;
+	}
 	if (resolved && resolved.kind !== 'primitive') {
 		return undefined;
 	}
@@ -1072,14 +1084,14 @@ function malformedOpenStatement(toks: readonly VbaToken[]): string | undefined {
 			sawAs = true;
 			continue;
 		}
-		if (OPEN_MODE_WORDS.has(word) && tokenText(toks[i - 1]) !== 'for') {
+		if (i > 1 && OPEN_MODE_WORDS.has(word) && tokenText(toks[i - 1]) !== 'for') {
 			// Output, Append, Random and Binary are contextual words a variable
 			// may be named, so a mode word is one only where the grammar puts
 			// it: after the path expression and before what follows the mode
 			// (`Open path Output #1`, `Open path Output As #1`).
 			const prev = toks[i - 1];
 			const next = tokenText(toks[i + 1]);
-			const endsOperand = prev.kind !== 'operator' && prev.rawText !== '(' && prev.rawText !== ',';
+			const endsOperand = prev.kind !== 'operator' && prev.rawText !== '(' && prev.rawText !== ',' && prev.rawText !== '.' && prev.rawText !== '!';
 			const startsClause = next === '' || next === 'as' || next === 'access' || next === 'lock'
 				|| next === 'shared' || next === '#';
 			if (endsOperand && startsClause) {
