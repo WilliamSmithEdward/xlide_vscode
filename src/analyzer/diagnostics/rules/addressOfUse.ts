@@ -245,18 +245,24 @@ function addressOfProblem(toks: readonly VbaToken[], at: number, scope: Scope): 
 	// AddressOf gives a LongPtr, which a ByVal Long takes no more than a LongLong (#298).
 	const signature = calleeName && !member ? scope.signatures.get(calleeName) : undefined;
 	if (signature && scope.is64) {
-		let position = 0;
-		let parenDepth = 0;
-		for (let k = (open >= 0 ? open + 1 : chainEnd); k < slotStart; k++) {
-			if (toks[k].rawText === '(') {
-				parenDepth++;
-			} else if (toks[k].rawText === ')') {
-				parenDepth = Math.max(0, parenDepth - 1);
-			} else if (parenDepth === 0 && toks[k].rawText === ',') {
-				position++;
+		let param: (typeof signature.params)[number] | undefined;
+		if (isNamedArg) {
+			const named = tokenName(toks[at - 2])?.toLowerCase();
+			param = named ? signature.params.find((p) => p.name.toLowerCase() === named) : undefined;
+		} else {
+			let position = 0;
+			let parenDepth = 0;
+			for (let k = (open >= 0 ? open + 1 : chainEnd); k < slotStart; k++) {
+				if (toks[k].rawText === '(') {
+					parenDepth++;
+				} else if (toks[k].rawText === ')') {
+					parenDepth = Math.max(0, parenDepth - 1);
+				} else if (parenDepth === 0 && toks[k].rawText === ',') {
+					position++;
+				}
 			}
+			param = signature.params[position];
 		}
-		const param = signature.params[position];
 		const type = normalizeType(param?.type);
 		if (param && !param.byRef && type && NARROW.has(type)) {
 			return { why: `'AddressOf ${text}' is a LongPtr in 64-bit VBA, and the ByVal ${param.type} '${param.name}' of '${signature.name}' takes no LongPtr.`, error: 'Type mismatch' };

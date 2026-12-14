@@ -55,6 +55,11 @@ export function checkDeclarationForms(
 					}
 				}, activity);
 				break;
+			case 'Declare':
+				for (const param of member.params) {
+					checkParameter(source, param, push);
+				}
+				break;
 			case 'VariableGroup':
 				for (const decl of member.declarations) {
 					checkBracketedName(source, decl.name, decl.nameSpan, push);
@@ -86,11 +91,25 @@ export function checkDeclarationForms(
 
 function checkParameter(source: string, param: ParameterNode, push: PushFn): void {
 	const nameSpan = param.nameSpan ?? param.span;
+	if (param.paramArray && param.byVal) {
+		push('arrayParameterForm', `ParamArray '${param.name}' cannot be ByVal.`, nameSpan);
+	}
 	if (param.isArray && param.byVal && !param.paramArray) {
 		push('arrayParameterForm', `Array parameter '${param.name}' cannot be ByVal: an array argument must be ByRef.`, nameSpan);
 	}
 	if (param.isArray && param.optional) {
 		push('arrayParameterForm', `Optional parameter '${param.name}' cannot be an array: an Optional argument must be Variant or an intrinsic type with a default value.`, nameSpan);
+	}
+	if (param.isArray && !param.paramArray) {
+		const afterName = source.slice(nameSpan.end, param.span.end);
+		const parens = /^\s*\(([^)]*)\)/.exec(afterName);
+		if (parens && parens[1].trim().length > 0) {
+			push('arrayParameterForm', `Array parameter '${param.name}' cannot specify bounds; use '${param.name}()'.`, nameSpan);
+		}
+	}
+	if (!param.optional && param.defaultRaw !== undefined) {
+		push('parameterDefaultTypeMismatch', `Parameter '${param.name}' cannot have a default value unless it is Optional.`, nameSpan);
+		return;
 	}
 	if (!param.optional || param.defaultRaw === undefined || param.isArray) {
 		return;

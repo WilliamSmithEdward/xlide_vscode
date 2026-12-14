@@ -67,7 +67,7 @@ export function parseVbaIntegerLiteral(raw: string): number | undefined {
 		// is a Long, so &H80000000 is -2147483648. An `&` suffix makes a short
 		// literal a Long (&HFFFF& is 65535) but still wraps at 32 bits; a `^`
 		// suffix (LongLong) does not wrap here.
-		const fits16 = hex ? digits.length <= 4 : value <= 0xFFFF;
+		const fits16 = value <= 0xFFFF;
 		if (suffix !== '&' && suffix !== '^' && fits16 && value > 0x7FFF) {
 			return value - 0x10000;
 		}

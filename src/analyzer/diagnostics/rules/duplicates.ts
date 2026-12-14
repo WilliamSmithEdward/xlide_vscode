@@ -166,7 +166,7 @@ export function checkDuplicateDeclarations(
 			),
 	};
 	for (const proc of members) {
-		if (!isProcedureKind(proc.kind)) {
+		if (!isProcedureKind(proc.kind) && proc.kind !== 'declare' && proc.kind !== 'event') {
 			continue;
 		}
 		reportRepeatedNames(proc.children ?? [], activity, rule);

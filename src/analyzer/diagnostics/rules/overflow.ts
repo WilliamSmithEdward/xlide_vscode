@@ -141,7 +141,7 @@ const RANK: Readonly<Record<NumericType, number>> = {
  * so #12/31/9999# + 1 overflows; two Dates subtracted make a Double.
  */
 function arithmeticResultType(a: NumericType, b: NumericType, op: string): NumericType {
-	if ((a === 'longlong' || b === 'longlong') && (a === 'single' || b === 'single')) {
+	if ((a === 'long' || a === 'longlong' || b === 'long' || b === 'longlong') && (a === 'single' || b === 'single')) {
 		return 'double';
 	}
 	// A Date with a Currency is a Date for + and -, and a Double for *: c + t
@@ -974,7 +974,7 @@ class TypedFolder {
 				: { overflow: true, span, detail: `${CONVERSION_NAMES[callee]}(${shown}) does not fit ${target === 'longptr' ? 'a LongPtr, whose range is at most a LongLong\'s' : 'LongLong'}` };
 		}
 		const type = target as NumericType;
-		const value = type === 'single' || type === 'double' || type === 'currency' || type === 'date' ? inner.value : storedValue(inner, type).value;
+		const value = type === 'single' || type === 'double' || type === 'currency' || type === 'date' ? inner.value : storedValue(inner, type, false).value;
 		// A conversion to the type the constant already has is folded away:
 		// `-CLng(&H80000000)` wraps, `-CLng(-2147483648#)` overflows (issue #235).
 		const constant = inner.constant && inner.type === type ? { constant: true } : {};
@@ -1230,7 +1230,7 @@ function rangeText(type: NumericType): string {
 }
 
 /** A folded value converted to a target type, rounded as VBA stores it. */
-function storedValue(folded: Typed, target: NumericType): { value: number; exact?: bigint } {
+function storedValue(folded: Typed, target: NumericType, wrapDateToByte = true): { value: number; exact?: bigint } {
 	if (target === 'single' || target === 'double' || target === 'currency' || target === 'date') {
 		return { value: folded.value };
 	}
@@ -1241,7 +1241,7 @@ function storedValue(folded: Typed, target: NumericType): { value: number; exact
 	// A Date goes into a Byte through an Integer, keeping the low byte: -1
 	// stores 255 and 1000 stores 232; past the Integer range it overflows.
 	// CByte of one does not wrap (issue #624, measured in Excel 16.0).
-	if (folded.type === 'date' && target === 'byte' && value >= -32768 && value <= 32767) {
+	if (wrapDateToByte && folded.type === 'date' && target === 'byte' && value >= -32768 && value <= 32767) {
 		return { value: ((value % 256) + 256) % 256 };
 	}
 	return target === 'longlong' && folded.exact !== undefined ? { value, exact: folded.exact } : { value };
