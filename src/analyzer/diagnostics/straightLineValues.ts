@@ -1381,7 +1381,7 @@ function factsFrom(current: ReachingAssignments, source: string): ConditionFacts
 }
 
 /** The declared types a fraction is kept whole in, half to even: `n As Long = 2.5` holds 2. */
-const WHOLE_TYPES: ReadonlySet<string> = new Set(['byte', 'integer', 'long', 'longlong', 'longptr', 'boolean']);
+const WHOLE_TYPES: ReadonlySet<string> = new Set(['byte', 'integer', 'long', 'longlong', 'longptr']);
 
 /**
  * The number or string a name holds where the walk knows it (issue #691):
@@ -1391,8 +1391,12 @@ const WHOLE_TYPES: ReadonlySet<string> = new Set(['byte', 'integer', 'long', 'lo
  */
 function heldValue(current: ReachingAssignments, lower: string, declared: DeclaredFacts | undefined): number | string | undefined {
 	const toks = current.get(lower);
+	const type = declared?.type(lower);
 	const literal = literalOf(toks);
 	if (literal !== undefined) {
+		if (type === 'boolean' && typeof literal === 'number') {
+			return literal === 0 ? 0 : -1;
+		}
 		return literal;
 	}
 	if (!toks) {
@@ -1406,11 +1410,13 @@ function heldValue(current: ReachingAssignments, lower: string, declared: Declar
 	if (tok.kind === 'identifier') {
 		return toks === VARIANT_EMPTY ? undefined : declared?.constant(tokenName(tok)?.toLowerCase() ?? '');
 	}
-	const type = declared?.type(lower);
 	const number = tok.kind === 'floatLiteral' ? Number(tok.rawText.replace(/[!#@]$/, '').replace(/[dD]/, 'e'))
 		: tok.kind === 'dateLiteral' ? dateLiteralSerial(tok.rawText) : undefined;
 	if (number === undefined || !Number.isFinite(number) || type === undefined) {
 		return undefined;
+	}
+	if (type === 'boolean') {
+		return number === 0 ? 0 : -1;
 	}
 	if (WHOLE_TYPES.has(type)) {
 		return bankersRound(number) + 0;

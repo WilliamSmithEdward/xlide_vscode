@@ -79,6 +79,7 @@ const EXCEL_CLOSED_TYPES: ReadonlySet<string> = new Set([
  */
 const EXCEL_TYPES_STANDING_FOR: ReadonlyMap<string, string> = new Map([
 	['Worksheets', 'Sheets'],
+	['Charts', 'Sheets'],
 ]);
 
 /**

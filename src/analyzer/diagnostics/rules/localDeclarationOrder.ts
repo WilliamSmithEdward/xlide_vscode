@@ -37,7 +37,7 @@ interface LocalDeclaration {
 }
 
 /** Words after which a name is a label, a type or an object, never a value read. */
-const NOT_A_VALUE_AFTER = new Set(['as', 'new', 'goto', 'gosub', 'resume']);
+const NOT_A_VALUE_AFTER = new Set(['as', 'new', 'goto', 'gosub', 'resume', 'raiseevent']);
 
 export function checkLocalDeclarationOrder(
 	source: string,
@@ -152,6 +152,26 @@ function isValueUse(tokens: readonly VbaToken[], i: number): boolean {
 	}
 	if (after?.rawText === ':=') {
 		return false;
+	}
+	// Two-word `Go To <label>`.
+	if (tokenText(before) === 'to' && tokenText(tokens[i - 2]) === 'go') {
+		return false;
+	}
+	// `TypeOf expr Is <TypeName>`.
+	if (tokenText(before) === 'is') {
+		for (let k = i - 2; k >= 0 && tokens[k].kind !== 'newline' && tokens[k].kind !== 'colon'; k--) {
+			if (tokenText(tokens[k]) === 'typeof') {
+				return false;
+			}
+		}
+	}
+	// `Open ... Access Read/Write`: `Access` is a clause keyword, not a variable.
+	if (tokenText(tokens[i]) === 'access' && (tokenText(after) === 'read' || tokenText(after) === 'write')) {
+		for (let k = i - 1; k >= 0 && tokens[k].kind !== 'newline' && tokens[k].kind !== 'colon'; k--) {
+			if (tokenText(tokens[k]) === 'open') {
+				return false;
+			}
+		}
 	}
 	// Comma-separated label targets in `On expr GoTo L1, L2` / `On expr GoSub L1, L2`.
 	if (before?.rawText === ',') {

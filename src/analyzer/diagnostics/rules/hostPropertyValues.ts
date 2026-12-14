@@ -184,6 +184,7 @@ export function formulaStringProblem(target: MemberCompletion, valueTokens: read
 		return undefined;
 	}
 	let depth = 0;
+	let bracketDepth = 0;
 	let inString = false;
 	let inSingleQuote = false;
 	let why: string | undefined;
@@ -205,10 +206,22 @@ export function formulaStringProblem(target: MemberCompletion, valueTokens: read
 			}
 			continue;
 		}
+		if (bracketDepth > 0) {
+			if (ch === "'" && i + 1 < text.length) {
+				i++;
+			} else if (ch === '[') {
+				bracketDepth++;
+			} else if (ch === ']') {
+				bracketDepth--;
+			}
+			continue;
+		}
 		if (ch === '"') {
 			inString = true;
 		} else if (ch === "'") {
 			inSingleQuote = true;
+		} else if (ch === '[') {
+			bracketDepth++;
 		} else if (ch === '(') {
 			depth++;
 		} else if (ch === ')' && --depth < 0) {

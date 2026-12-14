@@ -14,7 +14,7 @@
 
 import type { ConditionalActivityTracker } from '../../conditional/conditionalCompilation';
 import type { VbaToken } from '../../lexer/tokenKinds';
-import type { ModuleNode } from '../../parser/nodes';
+import type { ModuleNode, Span } from '../../parser/nodes';
 import { EXCEL_LIBRARY_NAMES } from '../../host/excelLibraryNames';
 import { VBA_ERR_READ_ONLY, VBA_LIBRARY_CONTAINERS, VBA_LIBRARY_NAMES } from '../../runtime/vbaLibraryNames';
 import type { buildModuleSymbols } from '../../symbols/buildModuleSymbols';
@@ -23,7 +23,8 @@ import type { PushFn } from '../analysisContext';
 import {
 	activeModuleMembers,
 	firstExecutableTokenIndex,
-	forEachStatement,
+	forEachStatementWithHeaders,
+	isInactiveNode,
 	statementAndBranchSpans,
 	statementTokens,
 	tokenName,
@@ -49,45 +50,60 @@ export function checkVbaLibraryMembers(
 	if (shadows('vba')) {
 		return;
 	}
+	const scanVbaSpan = (span: Span): void => {
+		const toks = statementTokens(source, span);
+		const at = (k: number) => ({ start: span.start + toks[k].start, end: span.start + toks[k].end });
+		for (let i = 0; i + 2 < toks.length; i++) {
+			if (tokenText(toks[i]) !== 'vba' || toks[i - 1]?.rawText === '.' || toks[i - 1]?.rawText === '!' || toks[i + 1].rawText !== '.') {
+				continue;
+			}
+			const first = nameAt(toks, i + 2);
+			if (!first) {
+				continue;
+			}
+			if (!VBA_LIBRARY_NAMES.has(first.lower)) {
+				push('memberNotFound', missing(first, 'the VBA library', VBA_LIBRARY_NAMES), at(i + 2));
+				continue;
+			}
+			if (toks[first.next]?.rawText !== '.') {
+				continue;
+			}
+			const second = nameAt(toks, first.next + 1);
+			if (!second) {
+				continue;
+			}
+			const container = VBA_LIBRARY_CONTAINERS.get(first.lower);
+			if (container && !container.has(second.lower)) {
+				push('memberNotFound', missing(second, `VBA.${first.shown}`, container), at(first.next + 1));
+				continue;
+			}
+			// `VBA.Err.LastDllError = 5`, the assignment's target.
+			const head = firstExecutableTokenIndex(toks);
+			const startsTarget = i === head || (i === head + 1 && ['let', 'set'].includes(tokenText(toks[head])));
+			if (first.lower === 'err' && startsTarget && VBA_ERR_READ_ONLY.has(second.lower) && toks[second.next]?.rawText === '=') {
+				push('readonlyMemberAssignment', `Cannot assign to read-only property 'VBA.Err.${second.shown}'. This is a VBE compile error: Can't assign to read-only property.`, at(first.next + 1));
+			}
+		}
+	};
 	for (const member of activeModuleMembers(mod, activity)) {
+		if (member.kind === 'VariableGroup' && member.isConst) {
+			scanVbaSpan(member.span);
+			continue;
+		}
+		if (member.kind === 'Enum') {
+			for (const item of member.members) {
+				if (!isInactiveNode(activity, item)) {
+					scanVbaSpan(item.span);
+				}
+			}
+			continue;
+		}
 		if (member.kind !== 'Procedure') {
 			continue;
 		}
-		forEachStatement(member.body, (stmt) => {
+		forEachStatementWithHeaders(source, member.body, (stmt) => {
 			for (const span of statementAndBranchSpans(stmt)) {
-				const toks = statementTokens(source, span);
-				const at = (k: number) => ({ start: span.start + toks[k].start, end: span.start + toks[k].end });
-				for (let i = 0; i + 2 < toks.length; i++) {
-					if (tokenText(toks[i]) !== 'vba' || toks[i - 1]?.rawText === '.' || toks[i - 1]?.rawText === '!' || toks[i + 1].rawText !== '.') {
-						continue;
-					}
-					const first = nameAt(toks, i + 2);
-					if (!first) {
-						continue;
-					}
-					if (!VBA_LIBRARY_NAMES.has(first.lower)) {
-						push('memberNotFound', missing(first, 'the VBA library', VBA_LIBRARY_NAMES), at(i + 2));
-						continue;
-					}
-					if (toks[first.next]?.rawText !== '.') {
-						continue;
-					}
-					const second = nameAt(toks, first.next + 1);
-					if (!second) {
-						continue;
-					}
-					const container = VBA_LIBRARY_CONTAINERS.get(first.lower);
-					if (container && !container.has(second.lower)) {
-						push('memberNotFound', missing(second, `VBA.${first.shown}`, container), at(first.next + 1));
-						continue;
-					}
-					// `VBA.Err.LastDllError = 5`, the assignment's target.
-					const head = firstExecutableTokenIndex(toks);
-					const startsTarget = i === head || (i === head + 1 && ['let', 'set'].includes(tokenText(toks[head])));
-					if (first.lower === 'err' && startsTarget && VBA_ERR_READ_ONLY.has(second.lower) && toks[second.next]?.rawText === '=') {
-						push('readonlyMemberAssignment', `Cannot assign to read-only property 'VBA.Err.${second.shown}'. This is a VBE compile error: Can't assign to read-only property.`, at(first.next + 1));
-					}
-				}
+				scanVbaSpan(span);
 			}
 		}, activity);
 	}
@@ -100,23 +116,38 @@ export function checkVbaLibraryMembers(
  * otherwise, and a member of what `Excel.X` gives is not judged here.
  */
 function checkExcelLibraryNames(source: string, mod: ModuleNode, activity: ConditionalActivityTracker | undefined, push: PushFn): void {
+	const scanExcelSpan = (span: Span): void => {
+		const toks = statementTokens(source, span);
+		for (let i = 0; i + 2 < toks.length; i++) {
+			if (tokenText(toks[i]) !== 'excel' || toks[i - 1]?.rawText === '.' || toks[i - 1]?.rawText === '!' || toks[i + 1].rawText !== '.'
+				|| ['as', 'new'].includes(tokenText(toks[i - 1]) ?? '')) {
+				continue;
+			}
+			const name = tokenName(toks[i + 2]);
+			if (name && !EXCEL_LIBRARY_NAMES.has(name.toLowerCase())) {
+				push('memberNotFound', `'${name}' is not a member of the Excel library. This is a VBE compile error: Method or data member not found.`, { start: span.start + toks[i + 2].start, end: span.start + toks[i + 2].end });
+			}
+		}
+	};
 	for (const member of activeModuleMembers(mod, activity)) {
+		if (member.kind === 'VariableGroup' && member.isConst) {
+			scanExcelSpan(member.span);
+			continue;
+		}
+		if (member.kind === 'Enum') {
+			for (const item of member.members) {
+				if (!isInactiveNode(activity, item)) {
+					scanExcelSpan(item.span);
+				}
+			}
+			continue;
+		}
 		if (member.kind !== 'Procedure') {
 			continue;
 		}
-		forEachStatement(member.body, (stmt) => {
+		forEachStatementWithHeaders(source, member.body, (stmt) => {
 			for (const span of statementAndBranchSpans(stmt)) {
-				const toks = statementTokens(source, span);
-				for (let i = 0; i + 2 < toks.length; i++) {
-					if (tokenText(toks[i]) !== 'excel' || toks[i - 1]?.rawText === '.' || toks[i - 1]?.rawText === '!' || toks[i + 1].rawText !== '.'
-						|| ['as', 'new'].includes(tokenText(toks[i - 1]) ?? '')) {
-						continue;
-					}
-					const name = tokenName(toks[i + 2]);
-					if (name && !EXCEL_LIBRARY_NAMES.has(name.toLowerCase())) {
-						push('memberNotFound', `'${name}' is not a member of the Excel library. This is a VBE compile error: Method or data member not found.`, { start: span.start + toks[i + 2].start, end: span.start + toks[i + 2].end });
-					}
-				}
+				scanExcelSpan(span);
 			}
 		}, activity);
 	}

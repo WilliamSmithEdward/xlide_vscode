@@ -260,9 +260,28 @@ export function checkErrorValues(
 						const literalCase = node.kind === 'SelectBlock' && (node.body as BodyNode[]).some((item) => isLeafStatement(item) && literalCaseItem(statementTokens(source, item.span)));
 						check(header, statementTokens(source, header), reaching.get(node), true, literalCase);
 						if (node.kind === 'IfBlock') {
+							const guarded = new Set<string>();
+							const collectIsErrorGuards = (hdrToks: readonly VbaToken[]): void => {
+								for (let k = 0; k + 3 < hdrToks.length; k++) {
+									if (tokenText(hdrToks[k]) === 'iserror' && hdrToks[k + 1]?.rawText === '(' && hdrToks[k + 3]?.rawText === ')') {
+										const name = tokenName(hdrToks[k + 2])?.toLowerCase();
+										if (name) { guarded.add(name); }
+									}
+								}
+							};
+							collectIsErrorGuards(statementTokens(source, header));
 							for (const branch of node.branches) {
 								if (branch.branchKind === 'elseif') {
-									check(branch.headerSpan, statementTokens(source, branch.headerSpan), reaching.get(node), true);
+									const base = reaching.get(node);
+									let filtered = base;
+									if (base && guarded.size > 0) {
+										const copy = new Map(base);
+										for (const name of guarded) { copy.delete(name); }
+										filtered = copy;
+									}
+									const branchToks = statementTokens(source, branch.headerSpan);
+									check(branch.headerSpan, branchToks, filtered, true);
+									collectIsErrorGuards(branchToks);
 								}
 							}
 						}
@@ -271,7 +290,19 @@ export function checkErrorValues(
 							const footer = blockFooterLineSpan(source, node.span);
 							const footToks = statementTokens(source, footer);
 							if (tokenText(footToks[0]) === 'loop' && ['while', 'until'].includes(tokenText(footToks[1]))) {
-								check(footer, footToks, reaching.get(node), true);
+								const base = reaching.get(node);
+								let filtered = base;
+								if (base && base.size > 0) {
+									const bodyText = source.slice(node.span.start, footer.start).toLowerCase();
+									const copy = new Map(base);
+									for (const name of base.keys()) {
+										if (new RegExp(`\\b${name}\\s*=`).test(bodyText)) {
+											copy.delete(name);
+										}
+									}
+									filtered = copy;
+								}
+								check(footer, footToks, filtered, true);
 							}
 						}
 						errorCells = new Map();
