@@ -1,9 +1,9 @@
 {
   "yara_forge": {
-    "release": "20261206",
+    "release": "20261213",
     "asset": "yara-forge-rules-core.zip",
-    "url": "https://github.com/YARAHQ/yara-forge/releases/download/20261206/yara-forge-rules-core.zip",
-    "sha256": "edcf7089d95c724bd878dd67f8465989ef081757ccf521e7138db6ec0fabd871"
+    "url": "https://github.com/YARAHQ/yara-forge/releases/download/20261213/yara-forge-rules-core.zip",
+    "sha256": "798f55f48546b5ee37d05b5b848ac875260d4aabb245b4b1f02976df52f337a2"
   },
   "yara_x": {
     "release": "v1.25.0",
