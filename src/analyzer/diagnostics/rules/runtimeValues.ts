@@ -1578,13 +1578,13 @@ function runtimeArgumentValueSpecs(name: string, host: string | undefined): read
 		// A rate of -1 divides by zero inside: error 5 (issue #476, measured in
 		// Excel 16.0). Pmt and FV take it.
 		case 'npv':
-			return [{ canonicalName: 'NPV', parameterName: 'Rate', argumentIndex: 0, disallowed: [-1] }];
+			return [{ canonicalName: 'NPV', parameterName: 'Rate', argumentIndex: 0, disallowed: [-1], fractional: true }];
 		case 'irr':
-			return [{ canonicalName: 'IRR', parameterName: 'Guess', argumentIndex: 1, disallowed: [-1] }];
+			return [{ canonicalName: 'IRR', parameterName: 'Guess', argumentIndex: 1, disallowed: [-1], fractional: true }];
 		case 'mirr':
 			return [
-				{ canonicalName: 'MIRR', parameterName: 'FinanceRate', argumentIndex: 1, disallowed: [-1] },
-				{ canonicalName: 'MIRR', parameterName: 'ReinvestRate', argumentIndex: 2, disallowed: [-1] },
+				{ canonicalName: 'MIRR', parameterName: 'FinanceRate', argumentIndex: 1, disallowed: [-1], fractional: true },
+				{ canonicalName: 'MIRR', parameterName: 'ReinvestRate', argumentIndex: 2, disallowed: [-1], fractional: true },
 			];
 		// Environ takes a variable's number from 1 to 255, past which it raises
 		// 5 and past an Integer 6, or a name, of which "" raises 5 (issue #700,

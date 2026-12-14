@@ -276,6 +276,7 @@ export const VBA_RUNTIME_FUNCTIONS: VbaRuntimeFunction[] = [
 	fn('CInt', 'CInt(Expression As Variant) As Integer', 'Integer', NULL_RAISES_PARAM('Expression')),
 	fn('CLng', 'CLng(Expression As Variant) As Long', 'Long', NULL_RAISES_PARAM('Expression')),
 	fn('CLngLng', 'CLngLng(Expression As Variant) As LongLong', 'LongLong', NULL_RAISES_PARAM('Expression')),
+	fn('CLngPtr', 'CLngPtr(Expression As Variant) As LongPtr', 'LongPtr', NULL_RAISES_PARAM('Expression')),
 	fn('CSng', 'CSng(Expression As Variant) As Single', 'Single', NULL_RAISES_PARAM('Expression')),
 	fn('CStr', 'CStr(Expression As Variant) As String', 'String', NULL_RAISES_PARAM('Expression')),
 	fn('CVar', 'CVar(Expression As Variant) As Variant', 'Variant'),

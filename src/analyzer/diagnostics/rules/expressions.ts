@@ -1485,6 +1485,15 @@ export function checkStringArithmeticOperands(
 					continue;
 				}
 				if (tok.rawText !== '+') {
+					// `&` and arithmetic operators bind tighter than comparisons
+					// (`"a" & n = "a1"` parses as `("a" & n) = "a1"`), so do not
+					// treat an adjacent token as the entire operand when attached
+					// to a tighter-binding operator.
+					const leftAttached = toks[i - 2]?.rawText === '&';
+					const rightAttached = toks[i + 2]?.rawText === '&';
+					if (leftAttached || rightAttached) {
+						continue;
+					}
 					// A comparison: typed operands only (issue #268).
 					if (leftString && !leftElement && typedString(left) && typedNumber(right) && !rightElement) {
 						report(leftString.span, leftString.what);
