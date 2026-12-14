@@ -347,7 +347,7 @@ export class VbaDefinitionProvider implements vscode.DefinitionProvider {
         }
 
         const wordRange = document.getWordRangeAtPosition(position, VBA_IDENTIFIER_RE);
-        if (!wordRange) { return undefined; }
+        if (!wordRange || isBangDictionaryKey(document, wordRange)) { return undefined; }
         const word = document.getText(wordRange);
         const line = document.lineAt(position.line).text;
         // Bang dictionary access (`rs!x`) is a string-keyed lookup, not a bare variable.
@@ -413,6 +413,13 @@ export class VbaDefinitionProvider implements vscode.DefinitionProvider {
     }
 }
 
+function isBangDictionaryKey(document: vscode.TextDocument, wordRange: vscode.Range | undefined): boolean {
+    if (!wordRange || wordRange.start.character <= 0) {
+        return false;
+    }
+    return document.lineAt(wordRange.start.line).text[wordRange.start.character - 1] === '!';
+}
+
 export class VbaReferenceProvider implements vscode.ReferenceProvider {
     constructor(private readonly _projectIndexService: VbaProjectIndexService) {}
 
@@ -427,6 +434,7 @@ export class VbaReferenceProvider implements vscode.ReferenceProvider {
         if (!location) { return undefined; }
         const documentVersion = document.version;
         const wordRange = document.getWordRangeAtPosition(position, VBA_IDENTIFIER_RE);
+        if (isBangDictionaryKey(document, wordRange)) { return undefined; }
         const source = analysisSourceForDocument(document);
         const { projectPath, moduleName } = location;
         const navigation = await this._projectIndexService.contextForProject(projectPath, 'live');
@@ -536,7 +544,7 @@ export class VbaDocumentHighlightProvider implements vscode.DocumentHighlightPro
         if (!location) { return undefined; }
         const documentVersion = document.version;
         const wordRange = document.getWordRangeAtPosition(position, VBA_IDENTIFIER_RE);
-        if (!wordRange) { return undefined; }
+        if (!wordRange || isBangDictionaryKey(document, wordRange)) { return undefined; }
         const word = document.getText(wordRange);
         const source = analysisSourceForDocument(document);
         const { projectPath, moduleName } = location;
@@ -594,6 +602,9 @@ export class VbaRenameProvider implements vscode.RenameProvider {
         const documentVersion = document.version;
         const wordRange = document.getWordRangeAtPosition(position, VBA_IDENTIFIER_RE);
         if (!wordRange) { throw new Error('No symbol at cursor.'); }
+        if (isBangDictionaryKey(document, wordRange)) {
+            throw new Error('Cannot rename a bang (!) dictionary key.');
+        }
         const word = document.getText(wordRange);
 
         const source = analysisSourceForDocument(document);
@@ -667,7 +678,7 @@ export class VbaRenameProvider implements vscode.RenameProvider {
             throw new Error(nameProblem.message);
         }
         const wordRange = document.getWordRangeAtPosition(position, VBA_IDENTIFIER_RE);
-        if (!wordRange) { return undefined; }
+        if (!wordRange || isBangDictionaryKey(document, wordRange)) { return undefined; }
         const oldName = document.getText(wordRange);
         // Only short-circuit a byte-identical rename. A case-only change (myVar ->
         // MyVar) is a legitimate operation for a canonical-case tool, not a no-op.

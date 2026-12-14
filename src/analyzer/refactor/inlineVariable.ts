@@ -33,15 +33,15 @@ export interface InlineVariableInput {
 
 export function inlineVariable(input: InlineVariableInput): VbaRefactorResult {
 	const { source } = input;
+	const name = nameAt(source, input.offset);
+	if (!name) {
+		return refuse('Put the caret on the variable to inline.');
+	}
+
 	const module: ModuleNode = parseModule(source);
 	const procedure = procedureAtOffset(module, input.offset);
 	if (!procedure) {
 		return refuse('Inline Variable works on a local, inside a procedure.');
-	}
-
-	const name = nameAt(source, input.offset);
-	if (!name) {
-		return refuse('Put the caret on the variable to inline.');
 	}
 
 	const group = localDeclaration(procedure.body, name);

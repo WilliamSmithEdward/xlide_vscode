@@ -220,6 +220,7 @@
                     input.setAttribute('aria-describedby', note.id);
                 }
                 const item = document.createElement('li');
+                item.dataset.errorKey = key;
                 const link = document.createElement('a');
                 link.href = '#' + key;
                 link.textContent = message;
@@ -240,6 +241,11 @@
             $('status').textContent = text || '';
         }
 
+        let initialValuesJson = '';
+        function isDirty() {
+            return initialValuesJson !== '' && JSON.stringify(values()) !== initialValuesJson;
+        }
+
         form.addEventListener('submit', (event) => {
             event.preventDefault();
             if ($('save').disabled) { return; }
@@ -247,7 +253,7 @@
             busy(model.mode === 'add' ? 'Adding...' : 'Saving...');
             vscode.postMessage({ type: 'save', values: values() });
         });
-        $('cancel').addEventListener('click', () => vscode.postMessage({ type: 'cancel' }));
+        $('cancel').addEventListener('click', () => vscode.postMessage({ type: 'cancel', dirty: isDirty() }));
         $('delete').addEventListener('click', () => {
             clearErrors();
             busy('Deleting...');
@@ -269,20 +275,33 @@
         form.addEventListener('input', (event) => {
             const target = event.target;
             if (target && target.getAttribute && target.getAttribute('aria-invalid') === 'true') {
+                const noteId = target.getAttribute('aria-describedby') || (target.id + 'Error');
                 target.removeAttribute('aria-invalid');
                 target.removeAttribute('aria-describedby');
-                const note = $(target.id + 'Error');
+                const note = document.getElementById(noteId);
                 if (note) { note.remove(); }
+                const key = noteId.endsWith('Error') ? noteId.slice(0, -5) : target.id;
+                const list = $('errorList');
+                if (list) {
+                    for (const child of Array.from(list.children)) {
+                        if (child.dataset && child.dataset.errorKey === key) {
+                            child.remove();
+                        }
+                    }
+                    if (list.children.length === 0) {
+                        $('errorSummary').hidden = true;
+                    }
+                }
             }
         });
         window.addEventListener('keydown', (event) => {
             if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 's') {
                 event.preventDefault();
                 if (!$('save').disabled) { form.requestSubmit(); }
-            } else if (event.key === 'Escape' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+            } else if (event.key === 'Escape' && !event.defaultPrevented && !event.isComposing && !event.ctrlKey && !event.metaKey && !event.altKey) {
                 if (!$('cancel').disabled) {
                     event.preventDefault();
-                    vscode.postMessage({ type: 'cancel' });
+                    vscode.postMessage({ type: 'cancel', dirty: isDirty() });
                 }
             }
         });
@@ -301,3 +320,4 @@
         });
 
         load();
+        initialValuesJson = JSON.stringify(values());
