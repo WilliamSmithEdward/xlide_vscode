@@ -28,6 +28,7 @@
 import { Cfb } from './cfb';
 import { VbaProject } from './vbaProject';
 import { ZipArchive } from './zip';
+import { resolveTarget } from './ooxml';
 
 export class AddVbaProjectError extends Error {}
 
@@ -141,7 +142,7 @@ function mainPart(zip: ZipArchive): MainPart {
     if (!office) {
         throw new AddVbaProjectError('The file is not an Office document: its package names no main part.');
     }
-    const path = office.target.replace(/^\//, '');
+    const path = resolveTarget('', office.target);
     const slash = path.lastIndexOf('/');
     const folder = slash >= 0 ? path.slice(0, slash + 1) : '';
     const name = path.slice(slash + 1);
@@ -236,7 +237,7 @@ function sheetPart(main: MainPart, relationship: Relationship | undefined): { pa
     if (!relationship || !kind) {
         return undefined;
     }
-    const path = relationship.target.startsWith('/') ? relationship.target.slice(1) : `${main.folder}${relationship.target}`;
+    const path = resolveTarget(main.path, relationship.target);
     return { path, kind };
 }
 
@@ -261,14 +262,32 @@ function xmlWorkbook(zip: ZipArchive, main: MainPart): ExcelBook {
         const codeName = sheetPr ? attributes(sheetPr[1]).codeName : undefined;
         sheets.push({ ...part, ...(codeName ? { codeName } : {}) });
     }
+    const workbookCodeName = attributes(/<workbookPr\b([^>]*)\/?>/.exec(workbookXml)?.[1] ?? '').codeName;
+    const sheetsWithExisting = new Set<string>();
+    for (const sheet of sheets) {
+        if (sheet.codeName) {
+            sheetsWithExisting.add(sheet.path);
+        }
+    }
     return {
-        workbookCodeName: attributes(/<workbookPr\b([^>]*)\/?>/.exec(workbookXml)?.[1] ?? '').codeName,
+        workbookCodeName,
         sheets,
-        writeCodeNames(workbookCodeName: string): void {
-            zip.write(main.path, Buffer.from(withWorkbookCodeName(workbookXml, workbookCodeName), 'utf8'));
+        writeCodeNames(nextWorkbookCodeName: string): void {
+            if (!workbookCodeName) {
+                const updatedWb = withWorkbookCodeName(workbookXml, nextWorkbookCodeName);
+                if (updatedWb !== workbookXml) {
+                    zip.write(main.path, Buffer.from(updatedWb, 'utf8'));
+                }
+            }
             for (const sheet of sheets) {
+                if (sheetsWithExisting.has(sheet.path)) {
+                    continue;
+                }
                 const xml = zip.read(sheet.path).toString('utf8');
-                zip.write(sheet.path, Buffer.from(withSheetCodeName(xml, sheet.codeName!), 'utf8'));
+                const updatedSheet = withSheetCodeName(xml, sheet.codeName!);
+                if (updatedSheet !== xml) {
+                    zip.write(sheet.path, Buffer.from(updatedSheet, 'utf8'));
+                }
             }
         },
     };
@@ -485,7 +504,7 @@ function binaryIndexOf(zip: ZipArchive, sheetPath: string): string | undefined {
     if (!index) {
         return undefined;
     }
-    const path = index.target.startsWith('/') ? index.target.slice(1) : `${folder}${index.target}`;
+    const path = resolveTarget(sheetPath, index.target);
     return zip.has(path) ? path : undefined;
 }
 

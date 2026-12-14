@@ -182,7 +182,8 @@ export class VbaCanonicalCaseController implements vscode.Disposable {
 				if (next.document.isClosed || next.document.version !== next.documentVersion) {
 					continue;
 				}
-				void this._applyCanonicalCaseEdits(next.document, next.editorHint, next.resolveEdits);
+				void this._applyCanonicalCaseEdits(next.document, next.editorHint, next.resolveEdits)
+					.catch(() => undefined);
 				break;
 			}
 		}
@@ -261,7 +262,12 @@ export class VbaCanonicalCaseController implements vscode.Disposable {
 	// -----------------------------------------------------------------------
 
 	handleTextDocumentChange(event: vscode.TextDocumentChangeEvent): void {
-		if (this._disposed || event.document.isClosed || !isVbaDocument(event.document)) {
+		if (
+			this._disposed
+			|| event.document.isClosed
+			|| !isVbaDocument(event.document)
+			|| this._applyingCanonicalCase.has(event.document)
+		) {
 			return;
 		}
 		if (event.reason !== undefined) {
@@ -450,7 +456,8 @@ export class VbaCanonicalCaseController implements vscode.Disposable {
 			return;
 		}
 		this._userTouchedCanonicalLines.delete(this._canonicalLineKey(document, lineNumber));
-		void this.applyCanonicalCaseForLine(document, lineNumber, editorHint, options);
+		void this.applyCanonicalCaseForLine(document, lineNumber, editorHint, options)
+			.catch(() => undefined);
 	}
 
 	private _applyCanonicalPosition(
@@ -461,7 +468,8 @@ export class VbaCanonicalCaseController implements vscode.Disposable {
 		if (!this._canonicalLineWasTouched(document, position.line) || this._onlyReloaded(document, position.line)) {
 			return;
 		}
-		void this.applyCanonicalCase(document, position, editorHint);
+		void this.applyCanonicalCase(document, position, editorHint)
+			.catch(() => undefined);
 	}
 
 	private _scheduleCanonicalLine(

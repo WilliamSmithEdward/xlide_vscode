@@ -1034,6 +1034,11 @@ function placedRun(xml: string, story: StoryRef, run: string, floating: boolean)
 	const paragraphs = bodyChildren.filter((child) => child.name === 'w:p');
 	const last = paragraphs[paragraphs.length - 1];
 	if (floating && last) {
+		if (last.openEnd === last.end) {
+			// Self-closing `<w:p/>` or `<w:p .../>`: expand it to wrap the run.
+			const openTag = xml.slice(last.start, last.end - 2);
+			return splice(xml, last, `${openTag}>${run}</w:p>`);
+		}
 		const closing = last.end - '</w:p>'.length;
 		return splice(xml, { start: closing, end: closing }, run);
 	}
