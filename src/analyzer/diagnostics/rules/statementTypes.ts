@@ -80,7 +80,8 @@ import type { VbaSymbol } from '../../symbols/symbolModel';
 import type { ProjectTypeName } from '../../completion/typeCompletion';
 import { procedureSymbolFor, type PushFn } from '../analysisContext';
 import { defTypeOf, isKnownScalarType, normalizeType, sourceIdentifierBinding } from '../typeInference';
-import { resolveRuntimeFunction } from '../../runtime/vbaRuntime';
+import { resolveRuntimeFunction, resolveVbaLibraryQualifier } from '../../runtime/vbaRuntime';
+import { resolveHostEnum } from '../../host/hostModel';
 import { fieldChain, isFixedArrayField, moduleTypes, variableRoot, type ModuleTypes } from '../typeFields';
 import {
 	absoluteSpan,
@@ -254,7 +255,14 @@ function category(ctx: Context, symbol: VbaSymbol | undefined): Category | undef
 	if (type === 'variant') {
 		return 'variant';
 	}
-	if (NUMBER_TYPES.has(type) || ctx.enums.has(type)) {
+	const bareType = type.includes('.') ? type.slice(type.lastIndexOf('.') + 1) : type;
+	if (
+		NUMBER_TYPES.has(type)
+		|| ctx.enums.has(type)
+		|| ctx.enums.has(bareType)
+		|| resolveVbaLibraryQualifier(bareType)?.constants !== undefined
+		|| resolveHostEnum(symbol.asType ?? type) !== undefined
+	) {
 		return 'number';
 	}
 	if (type === 'date' || type === 'string' || type === 'boolean' || type === 'object') {

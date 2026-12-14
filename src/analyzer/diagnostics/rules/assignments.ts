@@ -1958,7 +1958,20 @@ function checkMemberAssignmentTypes(
 		}
 		// `Range("A1").Font.Size = 500`: a value the host refuses (issue #204).
 		if (target && target.writable === undefined && !assignment.usesSet && !assignment.withArguments) {
-			const problem = hostPropertyValueProblem(target, assignment.valueTokens, known);
+			const booleanFalseAccepted = (target.owner === 'Excel.Window' && target.name.toLowerCase() === 'zoom')
+				|| (target.owner === 'Excel.Font' && target.name.toLowerCase() === 'underline');
+			const knownForTarget = (tokens: readonly VbaToken[]): number | undefined => {
+				const num = known(tokens);
+				if (num === 0 && booleanFalseAccepted) {
+					const val = tokens.filter((tok) => tok.kind !== 'comment');
+					const lwr = val.length === 1 ? tokenName(val[0])?.toLowerCase() : undefined;
+					if (lwr && booleanNames?.has(lwr)) {
+						return undefined;
+					}
+				}
+				return num;
+			};
+			const problem = hostPropertyValueProblem(target, assignment.valueTokens, knownForTarget);
 			const value = assignment.valueTokens.filter((tok) => tok.kind !== 'comment');
 			if (problem && value.length > 0) {
 				push('hostPropertyValueOutOfRange', problem, { start: span.start + value[0].start, end: span.start + value[value.length - 1].end });

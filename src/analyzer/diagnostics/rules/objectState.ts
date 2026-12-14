@@ -1147,7 +1147,11 @@ function nothingGuardNames(condition: readonly VbaToken[]): { thenArm: Set<strin
 		if (!name) {
 			continue;
 		}
-		if (tokenText(condition[i - 1]) === 'not') {
+		let beforeIdx = i - 1;
+		while (beforeIdx >= 0 && condition[beforeIdx].rawText === '(') {
+			beforeIdx--;
+		}
+		if (tokenText(condition[beforeIdx]) === 'not') {
 			thenArm.add(name);
 		} else {
 			elseArm.add(name);

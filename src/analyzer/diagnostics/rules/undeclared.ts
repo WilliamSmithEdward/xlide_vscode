@@ -292,7 +292,7 @@ function projectMemberFormProblem(source: string, ref: MemberAccessReference, me
 	if (member.signature !== undefined) {
 		const open = member.signature.indexOf('(');
 		const firstParam = open >= 0 ? member.signature.slice(open + 1).trimStart() : '';
-		const indexRequired = firstParam.length > 0 && !firstParam.startsWith(')') && !firstParam.startsWith('[');
+		const indexRequired = firstParam.length > 0 && !firstParam.startsWith(')') && !firstParam.startsWith('[') && !/^ParamArray\b/i.test(firstParam);
 		return indexRequired && next?.rawText !== '('
 			? `Argument not optional: property '${member.name}' takes an index, as in ${member.signature}. This is a VBE compile error.`
 			: undefined;
@@ -842,7 +842,7 @@ export function checkUndeclaredVariables(
 	// `ReDim items(2) As Long` at procedure level DECLARES `items` when nothing
 	// else does (MS-VBAL 5.4.3.3), and Option Explicit accepts it (issue #99,
 	// runs in Excel 16.0). Per procedure, below.
-	let redimDeclared: ReadonlySet<string> = new Set();
+	let redimDeclared: ReadonlyMap<string, number> = new Map();
 	// Without a span the question is only whether the name is known at all,
 	// as the walk that finds the references asks it.
 	const isKnown = (
@@ -850,15 +850,18 @@ export function checkUndeclaredVariables(
 		procSym: VbaSymbol | undefined,
 		context: BareIdentifierContext,
 		span?: Span,
+		statementStart?: number,
 	): boolean => {
 		const lower = name.toLowerCase();
+		const redimAt = redimDeclared.get(lower);
+		const atOffset = span?.start ?? statementStart;
 		return (
 			(isLibraryName(lower) && (span === undefined || standsBeforeDot(span))) ||
 			// `Me = 1` in an object module assigns Me's default member: it
 			// compiles, and raises 438 only if there is none (measured in
 			// Excel 16.0). In a standard module Me has its own rule.
 			(lower === 'me' && moduleKind !== undefined && moduleKind !== 'standard') ||
-			redimDeclared.has(lower) ||
+			(redimAt !== undefined && (atOffset === undefined || atOffset >= redimAt)) ||
 			// Step and the B and BF flags of a drawing method's special form,
 			// `Me.Line Step(1, 1)-(2, 2), , BF` (drawingForms.ts).
 			(span !== undefined && isDrawingFormWord(source, span)) ||
@@ -983,7 +986,7 @@ export function checkUndeclaredVariables(
 			for (const ref of valueReadReferences(
 				source,
 				span,
-				(name) => isKnown(name, procSym, 'expression'),
+				(name) => isKnown(name, procSym, 'expression', undefined, span.start),
 				moduleSignatures,
 				projectMembers,
 			).filter((read) => !isKnown(read.name, procSym, 'expression', read.span))) {
@@ -1015,21 +1018,25 @@ export function checkUndeclaredVariables(
 				continue;
 			}
 			const name = tok.kind === 'identifier' ? tokenName(tok) : undefined;
+			const tokSpan: Span = { start: span.start + tok.start, end: span.start + tok.end };
 			// A name before a `.` qualifies: `Module2.B1`, `Excel.xlUp`.
 			const qualifier = toks[i + 1]?.rawText === '.';
-			if (!inValue || !name || qualifier || toks[i - 1]?.rawText === '.' || toks[i - 1]?.rawText === '!' || isKnown(name, procSym, 'expression')) {
+			const bareLibrary = name !== undefined && isLibraryName(name.toLowerCase()) && !standsBeforeDot(tokSpan);
+			if (!inValue || !name || qualifier || toks[i - 1]?.rawText === '.' || toks[i - 1]?.rawText === '!' || (!bareLibrary && isKnown(name, procSym, 'expression'))) {
 				continue;
 			}
 			push(
 				'undeclaredVariable',
-				enumMember
-					? `'${name}' is not defined, and an Enum member's value must be a constant. This is a VBE compile error: Constant expression required.`
-					: `Variable not defined: '${name}'. Declare it before using it in ${what}, or remove Option Explicit.`,
-				{ start: span.start + tok.start, end: span.start + tok.end },
+				bareLibrary
+					? `'${name}' names a library or project, which stands only before a dot. This is a VBE compile error: Expected variable or procedure, not project.`
+					: enumMember
+						? `'${name}' is not defined, and an Enum member's value must be a constant. This is a VBE compile error: Constant expression required.`
+						: `Variable not defined: '${name}'. Declare it before using it in ${what}, or remove Option Explicit.`,
+				tokSpan,
 			);
 		}
 	};
-	redimDeclared = new Set();
+	redimDeclared = new Map();
 	for (const member of activeModuleMembers(mod, activity)) {
 		if (member.kind === 'VariableGroup' && member.isConst) {
 			checkValue(member.span, undefined, false);
@@ -1084,8 +1091,8 @@ function redimTargetNamesIn(
 	source: string,
 	body: readonly BodyNode[],
 	activity: ConditionalActivityTracker | undefined,
-): Set<string> {
-	const out = new Set<string>();
+): Map<string, number> {
+	const out = new Map<string, number>();
 	const visit = (nodes: readonly BodyNode[]): void => {
 		for (const node of nodes) {
 			if (activity?.isInactive(node.span)) {
@@ -1113,7 +1120,12 @@ function redimTargetNamesIn(
 							const name = tokenName(toks[k]);
 							const afterName = toks[k + 1] && '$%&!#@^'.includes(toks[k + 1].rawText) && toks[k + 1].start === toks[k].end ? k + 2 : k + 1;
 							if (name && toks[afterName]?.rawText === '(') {
-								out.add(name.toLowerCase());
+								const lower = name.toLowerCase();
+								const at = span.start + toks[k].start;
+								const prev = out.get(lower);
+								if (prev === undefined || at < prev) {
+									out.set(lower, at);
+								}
 							}
 						}
 					}
