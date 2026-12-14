@@ -24,7 +24,7 @@ import type { VbaToken } from '../../lexer/tokenKinds';
 import type { ModuleNode, Span } from '../../parser/nodes';
 import type { buildModuleSymbols } from '../../symbols/buildModuleSymbols';
 import type { PushFn } from '../analysisContext';
-import { normalizeType, runtimeSignatureParameterText, splitSignatureTopLevel, stringLiteralValue, typeEnvironmentFor } from '../typeInference';
+import { isKnownScalarType, normalizeType, runtimeSignatureParameterText, splitSignatureTopLevel, stringLiteralValue, typeEnvironmentFor } from '../typeInference';
 import {
 	activeModuleMembers,
 	forEachStatement,
@@ -149,8 +149,10 @@ function checkCallByName(
 		push('runtimeMemberNotFound', `CallByName reaches ${surface.name}.${found.name}, a ${found.returns ? 'Function' : 'Sub'}, with ${tokenText(callType[0]).startsWith('vb') ? callType[0].rawText : `call type ${callType[0].rawText}`}, which only a property takes. This will raise Run-time error '450': Wrong number of arguments or invalid property assignment.`, spanOf(span, callType));
 		return;
 	}
-	// `CallByName c, "P", VbLet, 5` with P a Property Get alone (issue #408).
-	if (found.kind === 'property' && kind === 'let' && !found.letAccessor && !found.setAccessor && found.writable !== true && found.signature !== undefined) {
+	// `CallByName c, "P", VbLet, 5` with P a scalar Property Get alone (issue #408).
+	// When Property Get returns an object (e.g. Range), VbLet assigns its default property.
+	const getterReturn = normalizeType(found.returns);
+	if (found.kind === 'property' && kind === 'let' && !found.letAccessor && !found.setAccessor && found.writable !== true && found.signature !== undefined && getterReturn && isKnownScalarType(getterReturn)) {
 		push('runtimeMemberNotFound', `CallByName assigns ${surface.name}.${found.name}, which has a Property Get and no Property Let. This will raise Run-time error '451': Property let procedure not defined and property get procedure did not return an object.`, spanOf(span, callType));
 		return;
 	}

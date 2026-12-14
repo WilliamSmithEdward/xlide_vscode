@@ -158,9 +158,9 @@ const NULL_RAISES_PARAM = (name: string, type = 'Variant') => [{ name, type, nul
 const SPACE_PARAMS = [
 	{ name: 'Number', type: 'Long' },
 ] as const;
-const STRING_PARAMS = [
+const STRING_DOLLAR_PARAMS = [
 	{ name: 'Number', type: 'Long' },
-	{ name: 'Character', type: 'Variant' },
+	{ name: 'Character', type: 'Variant', nullRaises: true },
 ] as const;
 const REPLACE_PARAMS = [
 	{ name: 'Expression', type: 'String' },
@@ -239,7 +239,7 @@ export const VBA_RUNTIME_FUNCTIONS: VbaRuntimeFunction[] = [
 	fn('Join', 'Join(SourceArray As Variant, [Delimiter As Variant]) As String', 'String'),
 	fn('StrComp', 'StrComp(String1 As Variant, String2 As Variant, [Compare As VbCompareMethod]) As Integer', 'Integer'),
 	fn('StrConv', 'StrConv(String As Variant, Conversion As VbStrConv, [LCID As Long]) As String', 'String'),
-	fn('String$', 'String$(Number As Long, Character As Variant) As String', 'String', STRING_PARAMS),
+	fn('String$', 'String$(Number As Long, Character As Variant) As String', 'String', STRING_DOLLAR_PARAMS),
 	fn('Space', 'Space(Number As Long) As String', 'String', SPACE_PARAMS),
 	fn('Space$', 'Space$(Number As Long) As String', 'String', SPACE_PARAMS),
 	fn('Format', 'Format(Expression As Variant, [Format As Variant], [FirstDayOfWeek As VbDayOfWeek], [FirstWeekOfYear As VbFirstWeekOfYear]) As String', 'String'),

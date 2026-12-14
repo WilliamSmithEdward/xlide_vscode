@@ -65,12 +65,19 @@ export function checkUnterminatedStrings(source: string, push: PushFn): void {
  */
 export function checkInvalidLineContinuations(source: string, push: PushFn): void {
 	let lineStart = 0;
+	let inContinuedComment = false;
 	while (lineStart < source.length) {
 		let lineEnd = lineStart;
 		while (lineEnd < source.length && source[lineEnd] !== '\r' && source[lineEnd] !== '\n') {
 			lineEnd++;
 		}
-		checkInvalidLineContinuationOnLine(source, lineStart, lineEnd, push);
+		if (inContinuedComment) {
+			inContinuedComment = lineEndsWithContinuation(source, lineStart, lineEnd);
+		} else {
+			const commentStart = physicalLineCommentStart(source, lineStart, lineEnd);
+			checkInvalidLineContinuationOnLine(source, lineStart, lineEnd, commentStart, push);
+			inContinuedComment = commentStart !== undefined && lineEndsWithContinuation(source, commentStart, lineEnd);
+		}
 		if (lineEnd >= source.length) {
 			break;
 		}
@@ -80,13 +87,19 @@ export function checkInvalidLineContinuations(source: string, push: PushFn): voi
 	}
 }
 
+function lineEndsWithContinuation(source: string, start: number, lineEnd: number): boolean {
+	const last = lastNonWscOffset(source, start, lineEnd);
+	return last !== undefined && source[last] === '_' && last > start && isVbaWsc(source[last - 1]);
+}
+
 function checkInvalidLineContinuationOnLine(
 	source: string,
 	lineStart: number,
 	lineEnd: number,
+	foundCommentStart: number | undefined,
 	push: PushFn,
 ): void {
-	const commentStart = physicalLineCommentStart(source, lineStart, lineEnd) ?? lineEnd;
+	const commentStart = foundCommentStart ?? lineEnd;
 	const codeLast = lastNonWscOffset(source, lineStart, commentStart);
 	if (codeLast === undefined) {
 		return;
@@ -169,6 +182,16 @@ function physicalLineCommentStart(
 		}
 		if (statementStart && startsRemComment(source, i, lineEnd)) {
 			return i;
+		}
+		if (
+			(ch === 'e' || ch === 'E')
+			&& (i === lineStart || !isIdentifierPartChar(source[i - 1]))
+			&& source.slice(i, i + 4).toLowerCase() === 'else'
+			&& (i + 4 >= lineEnd || !isIdentifierPartChar(source[i + 4]))
+		) {
+			statementStart = true;
+			i += 3;
+			continue;
 		}
 		statementStart = false;
 	}

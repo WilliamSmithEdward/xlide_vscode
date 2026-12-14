@@ -373,11 +373,33 @@ function validateCallableArity(
 	ownModuleLower?: string,
 ): void {
 	const lower = call.lookupKey ?? call.name.toLowerCase();
+const STRING_SUFFIX_RUNTIME_FALLBACK: ReadonlySet<string> = new Set([
+	'chr', 'chrw', 'dir', 'environ', 'format',
+]);
+
+function resolveRuntimeForArity(name: string): ReturnType<typeof resolveRuntimeFunction> {
+	const direct = resolveRuntimeFunction(name);
+	if (direct) {
+		return direct;
+	}
+	const lower = name.toLowerCase();
+	if (lower === 'string') {
+		return resolveRuntimeFunction('String$');
+	}
+	if (lower.endsWith('$')) {
+		const base = lower.slice(0, -1);
+		if (STRING_SUFFIX_RUNTIME_FALLBACK.has(base)) {
+			return resolveRuntimeFunction(base);
+		}
+	}
+	return undefined;
+}
+
 	const check = (signature: CallableTypeSignature, report: PushFn): void => validateArity(source, signature, call, report);
 	// `VBA.CLng()`: VBA's function, measured to take the arguments its bare
 	// name does in Excel, Word, PowerPoint and Access 16.0 (issue #1414).
 	if (call.vbaLibrary) {
-		const runtime = resolveRuntimeFunction(call.name);
+		const runtime = resolveRuntimeForArity(call.name);
 		const runtimeSignature = runtime ? runtimeAritySignature(runtime) : undefined;
 		if (runtimeSignature) {
 			check(runtimeSignature, push);
@@ -426,7 +448,7 @@ function validateCallableArity(
 		if (objectNames.has(lower) && (source[call.nameSpan.start] === '[' || !isReservedIdentifier(call.name))) {
 			return;
 		}
-		const runtime = resolveRuntimeFunction(call.name);
+		const runtime = resolveRuntimeForArity(call.name);
 		const runtimeSignature = runtime ? runtimeAritySignature(runtime) : undefined;
 		if (runtimeSignature) {
 			validateArity(source, runtimeSignature, call, push);

@@ -143,20 +143,32 @@ export function checkEventHandlerSignatures(
 	}
 	const projectEnums = new Set((memberCtx.projectClassMembers ?? []).filter((type) => type.kind === 'enum').map((type) => type.name.toLowerCase()));
 	for (const proc of procedures) {
-		const underscore = proc.name.lastIndexOf('_');
-		if (underscore <= 0) {
-			continue;
+		const lowerName = proc.name.toLowerCase();
+		let matchedProject: { prefix: string; projectSource: NonNullable<ReturnType<typeof projectSources.get>>; projectEvent: NonNullable<ReturnType<NonNullable<ReturnType<typeof projectSources.get>>['events']['get']>> } | undefined;
+		let matchedHost: { prefix: string; owner: NonNullable<ReturnType<typeof EVENTS_BY_CLASS.get>>; event: NonNullable<ReturnType<NonNullable<ReturnType<typeof EVENTS_BY_CLASS.get>>['events']['get']>> } | undefined;
+		for (let idx = lowerName.lastIndexOf('_'); idx > 0; idx = lowerName.lastIndexOf('_', idx - 1)) {
+			const prefix = lowerName.slice(0, idx);
+			const eventName = lowerName.slice(idx + 1);
+			const ps = projectSources.get(prefix);
+			const pe = ps?.events.get(eventName);
+			if (ps && pe) {
+				matchedProject = { prefix, projectSource: ps, projectEvent: pe };
+				break;
+			}
+			const classes = sources.get(prefix);
+			const foundHost = classes
+				?.map((className) => ({ owner: EVENTS_BY_CLASS.get(className.toLowerCase())!, event: EVENTS_BY_CLASS.get(className.toLowerCase())!.events.get(eventName) }))
+				.find((entry) => entry.event !== undefined);
+			if (foundHost?.event) {
+				matchedHost = { prefix, owner: foundHost.owner, event: foundHost.event };
+				break;
+			}
 		}
-		const prefix = proc.name.slice(0, underscore).toLowerCase();
-		// The VBE checks a handler only when its body holds a statement, a
-		// document's own handlers excepted.
-		if (proc.body.length === 0 && !documentPrefixes.has(prefix)) {
-			continue;
-		}
-		const eventName = proc.name.slice(underscore + 1).toLowerCase();
-		const projectSource = projectSources.get(prefix);
-		const projectEvent = projectSource?.events.get(eventName);
-		if (projectSource && projectEvent) {
+		if (matchedProject) {
+			if (proc.body.length === 0 && !documentPrefixes.has(matchedProject.prefix)) {
+				continue;
+			}
+			const { projectSource, projectEvent } = matchedProject;
 			const problem = mismatch(proc, projectEvent.typed ?? parseEventParams(projectEvent.params), (type) => projectEnums.has(bareType(type)), defTypes);
 			if (problem) {
 				push(
@@ -167,13 +179,13 @@ export function checkEventHandlerSignatures(
 			}
 			continue;
 		}
-		const classes = sources.get(prefix);
-		const found = classes
-			?.map((className) => ({ owner: EVENTS_BY_CLASS.get(className.toLowerCase())!, event: EVENTS_BY_CLASS.get(className.toLowerCase())!.events.get(eventName) }))
-			.find((entry) => entry.event !== undefined);
-		if (!found?.event) {
+		if (!matchedHost) {
 			continue;
 		}
+		if (proc.body.length === 0 && !documentPrefixes.has(matchedHost.prefix)) {
+			continue;
+		}
+		const found = { owner: matchedHost.owner, event: matchedHost.event };
 		const problem = mismatch(proc, parseEventParams(found.event.params), (type) => /^(xl|wd|pp|mso|fm)[a-z]/i.test(type), defTypes);
 		if (problem) {
 			const owner = found.owner.name.slice(found.owner.name.indexOf('.') + 1);

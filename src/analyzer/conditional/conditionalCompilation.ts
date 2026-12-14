@@ -1022,9 +1022,13 @@ class ConditionalExpressionParser {
 			this.index += relational ? relational.length : 1;
 			const rightStart = this.index;
 			const right = this.parseConcat();
+			let variantOrder = false;
 			if (relational) {
 				const forLeft = this.literalConversion(rightStart, this.index);
 				const forRight = this.literalConversion(leftStart, leftEnd);
+				const leftIsStringLit = leftEnd === leftStart + 1 && this.tokens[leftStart]?.kind === 'stringLiteral';
+				const rightIsStringLit = this.index === rightStart + 1 && this.tokens[rightStart]?.kind === 'stringLiteral';
+				variantOrder = !forLeft && !forRight && !leftIsStringLit && !rightIsStringLit;
 				if (forLeft) {
 					this.requireConvertible(left, forLeft);
 				}
@@ -1037,7 +1041,7 @@ class ConditionalExpressionParser {
 			if (left === undefined || right === undefined) {
 				left = undefined;
 			} else if (relational) {
-				left = compare(relational.operator, left, right);
+				left = compare(relational.operator, left, right, variantOrder);
 			} else {
 				left = word === 'like' ? like(left, right) : is(left, right);
 			}
@@ -1495,7 +1499,7 @@ function numericResult(op: string, a: number, b: number): number | undefined {
  * does a string against Empty, which is ""; anything else compares as
  * numbers. Null against anything is Null.
  */
-function compare(op: string, left: ConditionalValue, right: ConditionalValue): ConditionalValue | undefined {
+function compare(op: string, left: ConditionalValue, right: ConditionalValue, variantOrder = false): ConditionalValue | undefined {
 	if (isNull(left) || isNull(right)) {
 		return NULL;
 	}
@@ -1508,6 +1512,10 @@ function compare(op: string, left: ConditionalValue, right: ConditionalValue): C
 		const a = textLeft.toLowerCase();
 		const b = textRight.toLowerCase();
 		order = a < b ? -1 : a > b ? 1 : 0;
+	} else if (variantOrder && (typeof left === 'string') !== (typeof right === 'string') && !isSpecial(left, 'empty') && !isSpecial(right, 'empty')) {
+		// MS-VBAL 5.6.9.5: Variant-to-Variant comparison orders every numeric
+		// Variant strictly less than every String Variant (#Const N = 1 < #Const S = "1").
+		order = typeof left === 'string' ? 1 : -1;
 	} else {
 		const a = numberOf(left);
 		const b = numberOf(right);
