@@ -29,6 +29,7 @@ import type { buildModuleSymbols } from '../../symbols/buildModuleSymbols';
 import { procedureSymbolFor, type PushFn } from '../analysisContext';
 import { normalizeType } from '../typeInference';
 import { statementLabelDeclaration } from '../../flow/procedureLabels';
+import { selectArms } from '../blockHeaders';
 import { activeModuleMembers, isInactiveNode, matchParenFrom, statementTokensAfterLeadingLabel, tokenName, tokenText } from '../walker';
 
 /** What a successful deletion/closure raises. Cancellable operations cannot
@@ -139,7 +140,15 @@ export function checkDeletedObjects(
 							rangesOf.delete(lower);
 						}
 					}
-					if ('body' in node && Array.isArray(node.body)) {
+					if (node.kind === 'IfBlock') {
+						for (const branch of node.branches) {
+							run(branch.body);
+						}
+					} else if (node.kind === 'SelectBlock') {
+						for (const arm of selectArms(source, node.body)) {
+							run(arm);
+						}
+					} else if ('body' in node && Array.isArray(node.body)) {
 						run(node.body as BodyNode[]);
 					}
 					continue;

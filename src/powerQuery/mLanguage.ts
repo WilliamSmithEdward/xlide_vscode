@@ -453,7 +453,14 @@ export function analyzeMFormula(source: string): MDiagnostic[] {
 	// 4. Known standard-library namespace member, argument count, and semantic static analysis checks
 	for (let i = 0; i < tokens.length; i++) {
 		const tok = tokens[i];
-		if (tok.kind === 'ident' && tokens[i - 1]?.text !== '.' && tokens[i + 1]?.text === '.' && tokens[i + 2]?.kind === 'ident') {
+		if (
+			tok.kind === 'ident'
+			&& tokens[i - 1]?.text !== '.'
+			&& tokens[i - 1]?.text !== '['
+			&& tokens[i + 1]?.text === '.'
+			&& tokens[i + 2]?.kind === 'ident'
+			&& tokens[i + 3]?.text !== '='
+		) {
 			const ns = tok.text;
 			const memberTok = tokens[i + 2];
 			if (M_STDLIB_BY_NAMESPACE.has(ns)) {

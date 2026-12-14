@@ -28,7 +28,7 @@ interface ProcedureRecord {
 	bodyStart: number;
 	bodyEnd: number;
 	bodyText: string;
-	effectText: string;
+	effectText?: string;
 	/** Name dependencies are immutable and reusable when body text is unchanged. */
 	references?: ReadonlySet<string>;
 }
@@ -64,7 +64,7 @@ function procedureMembers(mod: ModuleNode): ProcedureNode[] {
 	return out;
 }
 
-function recordFor(member: ProcedureNode, source: string, shadows: ReadonlySet<string>): ProcedureRecord {
+function recordFor(member: ProcedureNode, source: string): ProcedureRecord {
 	const first = member.body[0];
 	const last = member.body[member.body.length - 1];
 	const bodyStart = member.bodySpan?.start ?? first?.span.start ?? member.span.start;
@@ -76,7 +76,6 @@ function recordFor(member: ProcedureNode, source: string, shadows: ReadonlySet<s
 		bodyStart,
 		bodyEnd,
 		bodyText: source.slice(bodyStart, bodyEnd),
-		effectText: procedureEffects(member, source, shadows),
 	};
 }
 
@@ -282,15 +281,48 @@ export function analyzeModuleRulesIncremental(
 	for (const name of opts.knownProcedures ?? []) { if (/^(debug|msgbox)$/i.test(name)) { moduleShadows.add(name.toLowerCase()); } }
 	const records = members.map(member => {
 		checkAnalysisCancellation(opts);
-		const shadows = new Set(moduleShadows);
-		for (const symbol of procedureSymbolFor(symbols, member)?.children ?? []) { if (/^(debug|msgbox)$/i.test(symbol.name)) { shadows.add(symbol.name.toLowerCase()); } }
-		return recordFor(member, source, shadows);
+		return recordFor(member, source);
 	});
+	const shadowsFor = (member: ProcedureNode): ReadonlySet<string> => {
+		const children = procedureSymbolFor(symbols, member)?.children;
+		if (!children?.some(symbol => /^(debug|msgbox)$/i.test(symbol.name))) {
+			return moduleShadows;
+		}
+		const shadows = new Set(moduleShadows);
+		for (const symbol of children) { if (/^(debug|msgbox)$/i.test(symbol.name)) { shadows.add(symbol.name.toLowerCase()); } }
+		return shadows;
+	};
+	const effectTextOf = (i: number): string => {
+		let text = records[i].effectText;
+		if (text === undefined) {
+			text = procedureEffects(members[i], source, shadowsFor(members[i]));
+			records[i].effectText = text;
+		}
+		return text;
+	};
+	let prevMembersCache: ProcedureNode[] | undefined;
+	const prevEffectTextOf = (previousIndex: number): string | undefined => {
+		if (!prev) { return undefined; }
+		const prevRec = prev.procedures[previousIndex];
+		if (!prevRec) { return undefined; }
+		if (prevRec.effectText === undefined) {
+			prevMembersCache ??= procedureMembers(parseModule(prev.source));
+			const prevMember = prevMembersCache[previousIndex];
+			if (prevMember) {
+				const prevModuleShadows = new Set<string>([...(prev.symbols.root.children ?? []), ...(opts.projectVisibleSymbols ?? [])].map(s => s.name.toLowerCase()).filter(name => name === 'debug' || name === 'msgbox'));
+				for (const name of opts.knownProcedures ?? []) { if (/^(debug|msgbox)$/i.test(name)) { prevModuleShadows.add(name.toLowerCase()); } }
+				for (const symbol of procedureSymbolFor(prev.symbols, prevMember)?.children ?? []) { if (/^(debug|msgbox)$/i.test(symbol.name)) { prevModuleShadows.add(symbol.name.toLowerCase()); } }
+				prevRec.effectText = procedureEffects(prevMember, prev.source, prevModuleShadows);
+			}
+		}
+		return prevRec.effectText;
+	};
 	const envelope = envelopeOf(source, records);
 	if (prev && prev.envelope === envelope && sameFingerprint(prev.fingerprint, fingerprint)) {
 		for (let i = 0; i < records.length; i++) {
 			if (records[i].bodyText === prev.procedures[i]?.bodyText) {
 				records[i].references = prev.procedures[i].references;
+				records[i].effectText = prev.procedures[i].effectText;
 			}
 		}
 	}
@@ -336,7 +368,7 @@ export function analyzeModuleRulesIncremental(
 		// A changed callee can alter known return values and ByRef effects in
 		// callers. References respect local/type binding; unknown receivers and
 		// string-based call names stay conservative.
-		const effectsChanged = new Set([...dirty].filter(i => surface.changedHeaders.has(i) || records[i].effectText !== prev.procedures[surface.previousIndices[i]]?.effectText));
+		const effectsChanged = new Set([...dirty].filter(i => surface.changedHeaders.has(i) || effectTextOf(i) !== prevEffectTextOf(surface.previousIndices[i])));
 		// Return literals and replayed member operations affect direct callers.
 		// Only argument preservation and module-variable effects can change the
 		// facts a caller exports to its own callers. Compare the same facts the
