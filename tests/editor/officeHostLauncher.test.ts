@@ -134,7 +134,8 @@ describe('Word and PowerPoint F5 macro launcher scripts', () => {
         // One database at a time: what is open is asked for, and closed only
         // when it is a different one.
         expect(script).toContain('$open = $app.CurrentProject.FullName');
-        expect(script).toContain('if ($open -ine $targetPath) {');
+        expect(script).toContain('$sameOpen = ($open -ieq $targetPath) -or ($open -and ([IO.Path]::GetFileName($open) -ieq $targetName) -and -not (Test-XlideOtherLocalFile $open))');
+        expect(script).toContain('if (-not $sameOpen) {');
         expect(script).toContain('$app.CloseCurrentDatabase()');
         expect(script).toContain('$app.OpenCurrentDatabase($targetPath)');
         // Access refuses Module.Proc and resolves the bare name.
@@ -259,9 +260,9 @@ describe('open-in-application scripts', () => {
         expect(script).toContain('GetActiveObject("Access.Application")');
         // One instance holds one database: a running Access that has another
         // one open keeps it, and ours gets its own instance.
-        expect(script).toContain('if ($app -and $open -and ($open -ine $targetPath)) { $app = $null; $open = "" }');
+        expect(script).toContain('if ($app -and $open -and (-not $sameOpen)) { $app = $null; $open = ""; $sameOpen = $false }');
         expect(script).not.toContain('CloseCurrentDatabase');
-        expect(script).toContain('if ($open -ine $targetPath) { Invoke-XlideCom { $app.OpenCurrentDatabase($targetPath) } }');
+        expect(script).toContain('if (-not $sameOpen) { Invoke-XlideCom { $app.OpenCurrentDatabase($targetPath) } }');
         // Without this the database would close again as the script ended.
         expect(script).toContain('try { $app.UserControl = $true } catch { }');
         expect(script).toContain('SetForegroundWindow([IntPtr]$app.hWndAccessApp())');

@@ -552,6 +552,35 @@ export function extractAppliedSteps(formula: string): PowerQueryStep[] {
 	}));
 }
 
+function endsWithLineComment(expr: string): boolean {
+	let inString = false;
+	let inBlockComment = false;
+	let inLineComment = false;
+	for (let i = 0; i < expr.length; i++) {
+		const ch = expr[i];
+		const next = expr[i + 1];
+		if (inLineComment) {
+			if (ch === '\r' || ch === '\n') { inLineComment = false; }
+			continue;
+		}
+		if (inBlockComment) {
+			if (ch === '*' && next === '/') { inBlockComment = false; i++; }
+			continue;
+		}
+		if (inString) {
+			if (ch === '"') {
+				if (next === '"') { i++; }
+				else { inString = false; }
+			}
+			continue;
+		}
+		if (ch === '"') { inString = true; }
+		else if (ch === '/' && next === '*') { inBlockComment = true; i++; }
+		else if (ch === '/' && next === '/') { inLineComment = true; i++; }
+	}
+	return inLineComment;
+}
+
 /** Rebuilds a `let ... in ...` formula from an ordered list of steps and result step name. */
 export function buildLetFormula(
 	steps: ReadonlyArray<{ name: string; expression: string }>,
@@ -561,8 +590,11 @@ export function buildLetFormula(
 		return 'let\r\n    Source = #table({}, {})\r\nin\r\n    Source';
 	}
 	const lines = steps.map((s, idx) => {
-		const comma = idx < steps.length - 1 ? ',' : '';
-		return `    ${formatMIdentifier(s.name)} = ${s.expression.trim()}${comma}`;
+		const trimmed = s.expression.trim();
+		const comma = idx < steps.length - 1
+			? (endsWithLineComment(trimmed) ? '\r\n    ,' : ',')
+			: '';
+		return `    ${formatMIdentifier(s.name)} = ${trimmed}${comma}`;
 	});
 	const finalName = resultStepName && steps.some((s) => s.name === resultStepName)
 		? resultStepName

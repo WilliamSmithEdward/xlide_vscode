@@ -10,6 +10,7 @@ import { assertVbaProjectAccess, authorizeVbaProject, shareVbaProjectAuthorizati
 import { hostPlatform } from './hostPlatform';
 import * as path from 'path';
 import { evictOldest } from '../util/boundedMap';
+import { projectIdentityKey } from '../projectIdentity';
 import { Cfb } from './cfb';
 import { decodeCodePage, encodeCodePage } from './codePages';
 import { parseFormPackage, writeFormPackage, walkPackages as walkOformsPackages, controlKindOfSite as oformsControlKind } from './oforms/formPackage';
@@ -383,12 +384,13 @@ function cachedPackage(filePath: string): ProjectCacheEntry {
 	// read, this entry holds the new bytes under the old mtime, so the next
 	// call mismatches and rebuilds - a stale parse can never survive.
 	const stat = hostPlatform().stat(filePath);
-	const hit = projectCache.get(filePath);
+	const key = projectIdentityKey(filePath);
+	const hit = projectCache.get(key);
 	if (hit && hit.mtimeMs === stat.mtimeMs && hit.size === stat.size) {
 		cacheHits++;
 		// Refresh recency: Map iteration order is insertion order.
-		projectCache.delete(filePath);
-		projectCache.set(filePath, hit);
+		projectCache.delete(key);
+		projectCache.set(key, hit);
 		return hit;
 	}
 	cacheMisses++;
@@ -397,8 +399,8 @@ function cachedPackage(filePath: string): ProjectCacheEntry {
 		size: stat.size,
 		container: openMacroContainer(hostPlatform().readFile(filePath)),
 	};
-	projectCache.delete(filePath);
-	projectCache.set(filePath, entry);
+	projectCache.delete(key);
+	projectCache.set(key, entry);
 	evictOldest(projectCache, PROJECT_CACHE_MAX);
 	return entry;
 }
@@ -779,7 +781,8 @@ function readVb6Sidecar(frxPath: string): Buffer {
 	}
 }
 
-/** Sidecars as last read, by path, good while the file's stamp and size hold: a render per gesture must not reread a picture set. */
+/** Sidecars as last read, by normalized path, good while the file's stamp and size hold: a render per gesture must not reread a picture set. */
+const SIDECAR_CACHE_MAX = 32;
 const sidecarCache = new Map<string, { mtimeMs: number; size: number; blob: Buffer }>();
 
 /** The sidecar's bytes for a render, cached by the file's stamp; undefined when there is no file to read. */
@@ -793,13 +796,18 @@ function readVb6SidecarForRender(frxPath: string): Buffer | undefined {
 	if (!stat) {
 		return undefined;
 	}
-	const cached = sidecarCache.get(frxPath);
+	const key = projectIdentityKey(frxPath);
+	const cached = sidecarCache.get(key);
 	if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) {
+		sidecarCache.delete(key);
+		sidecarCache.set(key, cached);
 		return cached.blob;
 	}
 	try {
 		const blob = hostPlatform().readFile(frxPath);
-		sidecarCache.set(frxPath, { mtimeMs: stat.mtimeMs, size: stat.size, blob });
+		sidecarCache.delete(key);
+		sidecarCache.set(key, { mtimeMs: stat.mtimeMs, size: stat.size, blob });
+		evictOldest(sidecarCache, SIDECAR_CACHE_MAX);
 		return blob;
 	} catch {
 		return undefined;
@@ -923,7 +931,7 @@ function saveContainer(filePath: string, wb: OpenContainer): void {
  */
 function atomicContainerWrite(filePath: string, data: Buffer): void {
 	atomicWrite(filePath, data);
-	projectCache.delete(filePath);
+	projectCache.delete(projectIdentityKey(filePath));
 }
 
 // ------------------------------------------------------------------ read API
@@ -2688,7 +2696,7 @@ export interface ShapeSurface {
  */
 export function listShapes(filePath: string, surface?: string): { surfaces: ShapeSurface[] } {
 	assertProjectAccess(filePath);
-	const container = openMacroContainer(hostPlatform().readFile(filePath));
+	const container = cachedPackage(filePath).container;
 	const drawing = shapeSurfaces(container, filePath, 'listing shapes');
 	if (drawing.host === 'excel') {
 		const sheets = drawing.xlsx.shapes(surface);
@@ -2800,7 +2808,7 @@ export interface ShapeMacro {
  */
 export function shapeMacros(filePath: string): { macros: ShapeMacro[] } {
 	assertProjectAccess(filePath);
-	const container = openMacroContainer(hostPlatform().readFile(filePath));
+	const container = cachedPackage(filePath).container;
 	const drawing = shapeSurfaces(container, filePath, 'shape macros');
 	if (drawing.host === 'word') { return { macros: [] }; }
 	const words = SHAPE_MACRO_HOST[drawing.host];

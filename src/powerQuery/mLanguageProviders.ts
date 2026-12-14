@@ -188,7 +188,7 @@ function buildStaticCompletionCatalog(): {
 			const item = new vscode.CompletionItem(entry.name, vscode.CompletionItemKind.Keyword);
 			item.detail = entry.signature;
 			item.documentation = entryHoverMarkdown(entry);
-			item.insertText = entry.name.slice(1);
+			item.insertText = entry.name;
 			return item;
 		});
 
@@ -565,12 +565,32 @@ export function registerPowerQueryLanguageProviders(
 					}
 					const linePrefix = document.lineAt(position.line).text.slice(0, position.character);
 
+					const cloneWithRange = (
+						src: readonly vscode.CompletionItem[],
+						range: vscode.Range,
+					): vscode.CompletionItem[] => src.map((base) => {
+						const copy = new vscode.CompletionItem(base.label, base.kind);
+						copy.detail = base.detail;
+						copy.documentation = base.documentation;
+						copy.insertText = base.insertText;
+						copy.filterText = base.filterText;
+						copy.sortText = base.sortText;
+						copy.range = range;
+						return copy;
+					});
+
 					// Case A: Member completion after `Namespace.` (e.g. `Table.`)
 					const dotMatch = /\b([A-Z][A-Za-z0-9]*)\.([A-Za-z0-9_]*)$/.exec(linePrefix);
 					if (dotMatch) {
 						const memberItems = staticCatalog.nsMemberItems.get(dotMatch[1]);
 						if (memberItems) {
-							return memberItems;
+							const replaceRange = new vscode.Range(
+								position.line,
+								position.character - dotMatch[2].length,
+								position.line,
+								position.character,
+							);
+							return cloneWithRange(memberItems, replaceRange);
 						}
 					}
 
@@ -594,9 +614,26 @@ export function registerPowerQueryLanguageProviders(
 					}
 
 					// Case C: `#` intrinsics (`#table`, `#date`, `#shared`, ...)
-					if (/#[A-Za-z]*$/.test(linePrefix)) {
-						return staticCatalog.intrinsicItems;
+					const hashMatch = /#([A-Za-z]*)$/.exec(linePrefix);
+					if (hashMatch) {
+						const replaceRange = new vscode.Range(
+							position.line,
+							position.character - hashMatch[0].length,
+							position.line,
+							position.character,
+						);
+						return cloneWithRange(staticCatalog.intrinsicItems, replaceRange);
 					}
+
+					const quotedMatch = /#"[^"]*$/.exec(linePrefix);
+					const quotedRange = quotedMatch
+						? new vscode.Range(
+							position.line,
+							position.character - quotedMatch[0].length,
+							position.line,
+							position.character,
+						)
+						: undefined;
 
 					const items: vscode.CompletionItem[] = [];
 
@@ -610,6 +647,7 @@ export function registerPowerQueryLanguageProviders(
 						item.filterText = `${step.name} ${insert}`;
 						item.detail = `Step: ${step.expression.slice(0, 60)}`;
 						item.sortText = `0_${step.name}`;
+						if (quotedRange) { item.range = quotedRange; }
 						items.push(item);
 					}
 
@@ -639,6 +677,7 @@ export function registerPowerQueryLanguageProviders(
 									? `Workbook Query - ${q.description}`
 									: `Workbook Query (${q.stepCount} steps)`;
 								item.sortText = `1_${q.name}`;
+								if (quotedRange) { item.range = quotedRange; }
 								items.push(item);
 							}
 						}
@@ -939,15 +978,45 @@ export function registerPowerQueryLanguageProviders(
 							fix.edit = new vscode.WorkspaceEdit();
 							fix.edit.delete(document.uri, diag.range);
 							actions.push(fix);
-						} else if (code === 'pq-cyclic-step') {
-							const fix = new vscode.CodeAction(
-								"Prefix recursive step reference with '@'",
-								vscode.CodeActionKind.QuickFix,
-							);
-							fix.diagnostics = [diag];
-							fix.edit = new vscode.WorkspaceEdit();
-							fix.edit.insert(document.uri, diag.range.start, '@');
-							actions.push(fix);
+						} else if (code === 'pq-cyclic-step' && diag.message.includes("without '@")) {
+							const diagStart = document.offsetAt(diag.range.start);
+							const step = getDocSteps(document).find((s) => s.startOffset === diagStart);
+							if (step) {
+								const tokens = getParsedDoc(document).tokens;
+								const eqIdx = tokens.findIndex(
+									(t) => t.start >= step.startOffset + step.rawName.length && t.end <= step.endOffset && t.text === '=',
+								);
+								if (eqIdx >= 0) {
+									const edit = new vscode.WorkspaceEdit();
+									let editCount = 0;
+									let prevNonComment: string | undefined;
+									for (let ti = eqIdx + 1; ti < tokens.length; ti++) {
+										const tok = tokens[ti];
+										if (tok.start >= step.endOffset) { break; }
+										if (tok.kind === 'comment') { continue; }
+										if (
+											(tok.kind === 'ident' || tok.kind === 'quotedIdent')
+											&& prevNonComment !== '@'
+											&& prevNonComment !== '.'
+											&& prevNonComment !== '['
+											&& unquoteMIdentifier(tok.text) === step.name
+										) {
+											edit.insert(document.uri, document.positionAt(tok.start), '@');
+											editCount++;
+										}
+										prevNonComment = tok.text;
+									}
+									if (editCount > 0) {
+										const fix = new vscode.CodeAction(
+											"Prefix recursive step reference with '@'",
+											vscode.CodeActionKind.QuickFix,
+										);
+										fix.diagnostics = [diag];
+										fix.edit = edit;
+										actions.push(fix);
+									}
+								}
+							}
 						}
 					}
 					return actions;

@@ -1098,7 +1098,9 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 						path: this._projectPath,
 						query: queryName,
 					});
-					const steps = extractAppliedSteps(detail.formula).map((s) => ({
+					const extractedSteps = extractAppliedSteps(detail.formula);
+					let resultStepName = extractedSteps.find((s) => s.isResult)?.name;
+					const steps = extractedSteps.map((s) => ({
 						name: s.name,
 						expression: s.expression,
 					}));
@@ -1123,6 +1125,9 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 							return;
 						}
 						steps[idx].name = newStep;
+						if (resultStepName === oldStep) {
+							resultStepName = newStep;
+						}
 						for (let j = 0; j < steps.length; j++) {
 							if (j === idx) { continue; }
 							steps[j].expression = renameIdentifierInMExpression(steps[j].expression, oldStep, newStep);
@@ -1145,6 +1150,9 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 							}
 						}
 						steps.splice(idx, 1);
+						if (resultStepName === removed) {
+							resultStepName = fallback;
+						}
 						if (fallback) {
 							for (let j = idx; j < steps.length; j++) {
 								steps[j].expression = renameIdentifierInMExpression(steps[j].expression, removed, fallback);
@@ -1263,7 +1271,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 					const wasLivePreview = this._lastPreview?.source === 'excel-com';
 					const shouldAutoRefresh = msg.autoRefreshPreview === true && wasLivePreview;
 					const maxRows = typeof msg.maxRows === 'number' && msg.maxRows > 0 ? msg.maxRows : 100;
-					const nextFormula = buildLetFormula(steps);
+					const nextFormula = buildLetFormula(steps, resultStepName);
 					await this._writeQuery(queryName, nextFormula);
 					this._lastPreview = undefined;
 					if (shouldAutoRefresh) {
@@ -1514,6 +1522,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
   let searchFilter = '';
   let draftFormula = '';
   let dirty = false;
+  let fxDirty = false;
   let previewLoading = false;
   let previewLoadingStep = '';
   let previewMaxRows = 100;
@@ -1547,19 +1556,32 @@ class PowerQueryEditorPanel implements vscode.Disposable {
     $('errorBannerText').textContent = '';
   }
 
-  function setDirty(flag) {
-    if (dirty === flag) return;
-    dirty = flag;
+  function updateDirtyIndicator() {
+    const anyDirty = dirty || fxDirty;
     const btn = $('btnSave');
     if (btn) {
-      btn.textContent = dirty ? 'Save *' : 'Save';
-      btn.classList.toggle('dirty-pulse', dirty);
+      btn.textContent = anyDirty ? 'Save *' : 'Save';
+      btn.classList.toggle('dirty-pulse', anyDirty);
     }
-    vscode.postMessage({ type: 'dirtyChanged', dirty });
+    vscode.postMessage({ type: 'dirtyChanged', dirty: anyDirty });
   }
 
-  function confirmDiscardIfDirty(onProceed) {
-    if (!dirty) { onProceed(); return; }
+  function setDirty(flag) {
+    if (!flag) { fxDirty = false; }
+    if (dirty === flag) { updateDirtyIndicator(); return; }
+    dirty = flag;
+    updateDirtyIndicator();
+  }
+
+  function setFxDirty(flag) {
+    if (fxDirty === flag) return;
+    fxDirty = flag;
+    updateDirtyIndicator();
+  }
+
+  function confirmDiscardIfDirty(onProceed, opts) {
+    const isDirty = opts && opts.ignoreFx ? dirty : (dirty || fxDirty);
+    if (!isDirty) { onProceed(); return; }
     const requestId = String(nextConfirmId++);
     pendingConfirms.set(requestId, (choice) => {
       if (choice === 'save') {
@@ -2155,6 +2177,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
           r.classList.toggle('selected', isSel);
           r.setAttribute('aria-selected', isSel ? 'true' : 'false');
         });
+        setFxDirty(false);
         syncFormulaBar();
       });
       row.addEventListener('dblclick', (ev) => {
@@ -2221,13 +2244,16 @@ class PowerQueryEditorPanel implements vscode.Disposable {
   function applyFormulaBar() {
     if (!state?.selectedQuery) return;
     if (selectedStepIndex >= 0 && selectedStepIndex < state.selectedQuery.steps.length) {
-      confirmDiscardIfDirty(() => vscode.postMessage({
-        type: 'applyStepMutation',
-        queryName: state.selectedQuery.name,
-        op: 'updateExpression',
-        index: selectedStepIndex,
-        expression: $('fxInput').value,
-      }));
+      confirmDiscardIfDirty(() => {
+        setFxDirty(false);
+        vscode.postMessage({
+          type: 'applyStepMutation',
+          queryName: state.selectedQuery.name,
+          op: 'updateExpression',
+          index: selectedStepIndex,
+          expression: $('fxInput').value,
+        });
+      }, { ignoreFx: true });
     } else {
       draftFormula = $('fxInput').value;
       saveCurrent();
@@ -2367,7 +2393,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
   }
   $('btnExpandFx').addEventListener('click', () => setFxExpanded(!fxExpanded));
   $('btnApplyFx').addEventListener('click', () => applyFormulaBar());
-  $('fxInput').addEventListener('input', () => setDirty(true));
+  $('fxInput').addEventListener('input', () => setFxDirty(true));
   $('fxInput').addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey || (!fxExpanded && !e.shiftKey))) {
       e.preventDefault();
@@ -2376,6 +2402,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
       setFxExpanded(true);
     } else if (e.key === 'Escape') {
       e.preventDefault();
+      setFxDirty(false);
       syncFormulaBar();
       $('fxInput').blur();
     }

@@ -63,11 +63,6 @@ function writesParameter(source: string, proc: ProcedureNode, lower: string): bo
 			if ('body' in node && Array.isArray(node.body)) {
 				visit(node.body as BodyNode[]);
 			}
-			if (node.kind === 'IfBlock') {
-				for (const branch of node.branches) {
-					visit(branch.body);
-				}
-			}
 		}
 	};
 	visit(proc.body);

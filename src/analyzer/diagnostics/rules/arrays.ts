@@ -38,6 +38,7 @@ import {
 } from '../analysisContext';
 import { splitArgSlots } from '../callExtraction';
 import { collectModuleLiteralIntegerConstants } from '../constExpr';
+import { selectArms } from '../blockHeaders';
 import { walkBranchMergedBody, walkEnteringBlocks, walkStraightLineBody } from '../dataflow';
 import { isLeafStatement } from '../../parser/nodes';
 import { MAX_EXPRESSION_DEPTH } from '../../parser/expressionLimits';
@@ -1317,13 +1318,14 @@ export function checkRedimPreserveDimensions(
 
 function checkRedimPreserveDimensionsInBody(
 	source: string,
-	body: BodyNode[],
+	body: readonly BodyNode[],
 	initialShapes: ReadonlyMap<string, RedimTarget>,
 	activity: ConditionalActivityTracker | undefined,
 	push: PushFn,
 	base: number,
-): void {
+): Set<string> {
 	const shapes = new Map(initialShapes);
+	const mutated = new Set<string>();
 	for (const node of body) {
 		if (isInactiveNode(activity, node)) {
 			continue;
@@ -1336,14 +1338,17 @@ function checkRedimPreserveDimensionsInBody(
 				for (const tok of toks.slice(1)) {
 					const erased = tokenName(tok);
 					if (erased) {
-						shapes.delete(erased.toLowerCase());
+						const lower = erased.toLowerCase();
+						shapes.delete(lower);
+						mutated.add(lower);
 					}
 				}
 				continue;
 			}
 			for (const target of redimStatementTargets(source, node.span)) {
+				const lower = target.name.toLowerCase();
 				if (target.preserve) {
-					const previous = shapes.get(target.name.toLowerCase());
+					const previous = shapes.get(lower);
 					const reason = previous
 						? redimPreserveDimensionMismatch(previous, target, base)
 						: undefined;
@@ -1356,13 +1361,29 @@ function checkRedimPreserveDimensionsInBody(
 					}
 				}
 				if (target.dimensions.length > 0) {
-					shapes.set(target.name.toLowerCase(), target);
+					shapes.set(lower, target);
+					mutated.add(lower);
 				}
 			}
 			continue;
 		}
-		if ('body' in node && Array.isArray((node as { body?: unknown }).body)) {
-			checkRedimPreserveDimensionsInBody(
+		let blockMutated: Set<string> | undefined;
+		if (node.kind === 'IfBlock') {
+			blockMutated = new Set<string>();
+			for (const branch of node.branches) {
+				for (const name of checkRedimPreserveDimensionsInBody(source, branch.body, shapes, activity, push, base)) {
+					blockMutated.add(name);
+				}
+			}
+		} else if (node.kind === 'SelectBlock') {
+			blockMutated = new Set<string>();
+			for (const arm of selectArms(source, node.body)) {
+				for (const name of checkRedimPreserveDimensionsInBody(source, arm, shapes, activity, push, base)) {
+					blockMutated.add(name);
+				}
+			}
+		} else if ('body' in node && Array.isArray((node as { body?: unknown }).body)) {
+			blockMutated = checkRedimPreserveDimensionsInBody(
 				source,
 				(node as { body: BodyNode[] }).body,
 				shapes,
@@ -1371,7 +1392,14 @@ function checkRedimPreserveDimensionsInBody(
 				base,
 			);
 		}
+		if (blockMutated) {
+			for (const name of blockMutated) {
+				shapes.delete(name);
+				mutated.add(name);
+			}
+		}
 	}
+	return mutated;
 }
 
 function redimPreserveDimensionMismatch(

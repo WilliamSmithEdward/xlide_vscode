@@ -255,7 +255,7 @@ export function buildWordMacroLaunchScript(filePath: string, macroName: string, 
         '}',
         // Documents.Open(FileName, ConfirmConversions, ReadOnly, AddToRecentFiles)
         'try { $doc = Invoke-XlideCom { $app.Documents.Open($targetPath, $false, $true, $false) } } catch { throw ("REOPEN_FAILED|XLIDE could not open the document. If it is open outside XLIDE, close it in Word and try again: " + $_.Exception.Message) }',
-        'try { $doc.Activate() } catch { }',
+        ...foregroundLines('$app.ActiveWindow.Hwnd', '$doc.Activate()'),
         ...downloadedRunFailureLines('Word'),
         // Word resolves Module.Proc and rejects document-qualified names.
         'try { Invoke-XlideCom { $app.Run($macroName) } } catch { $runError = $_.Exception.Message; if ((Get-XlideZone $targetPath) -ge 3) { throw $downloadedRunFailure }; throw ("RUN_FAILED|XLIDE could not run the macro: " + $runError) }',
@@ -290,6 +290,7 @@ export function buildAccessMacroLaunchScript(filePath: string, procedureName: st
 		`$macroName = ${psSingleQuoted(procedureName)}`,
 		...accessDatabaseLines(filePath, attachToRunning),
 		...ACCESS_TRUST_LINES,
+		...foregroundLines('$app.hWndAccessApp()'),
 		// Access resolves a bare procedure name and refuses a qualified one.
 		// F5 targets a Function as readily as a Sub here, so its return value
 		// is swallowed rather than printed over the script's own output.
@@ -368,6 +369,8 @@ function accessDatabaseLines(filePath: string, attachToRunning: boolean): string
 	return [
 		unsavedWorkFunction('access'),
 		`$targetPath = ${psSingleQuoted(filePath)}`,
+		`$targetName = ${psSingleQuoted(path.win32.basename(filePath))}`,
+		OTHER_LOCAL_FILE_HELPER,
 		'$app = $null',
 		`$attachToRunning = ${attachToRunning ? '$true' : '$false'}`,
 		'if ($attachToRunning) { try { $app = [Runtime.InteropServices.Marshal]::GetActiveObject("Access.Application") } catch { } }',
@@ -375,7 +378,8 @@ function accessDatabaseLines(filePath: string, attachToRunning: boolean): string
 		...ACCESS_SHOW_AND_KEEP_LINES,
 		'$open = ""',
 		'try { $open = $app.CurrentProject.FullName } catch { }',
-		'if ($open -ine $targetPath) {',
+		'$sameOpen = ($open -ieq $targetPath) -or ($open -and ([IO.Path]::GetFileName($open) -ieq $targetName) -and -not (Test-XlideOtherLocalFile $open))',
+		'if (-not $sameOpen) {',
 		// Access opens one database at a time; the one already there goes first.
 		// Not REOPEN_BLOCKED: that asks the caller to close THIS database and
 		// retry, which cannot help when the one in the way is another.
@@ -443,7 +447,7 @@ export function buildPowerPointMacroLaunchScript(filePath: string, macroName: st
         // Presentations.Open(FileName, ReadOnly:=msoTrue, Untitled:=msoFalse,
         // WithWindow:=msoTrue) - visible, unlike the windowless test host.
         'try { $pres = Invoke-XlideCom { $app.Presentations.Open($targetPath, -1, 0, -1) } } catch { throw ("REOPEN_FAILED|XLIDE could not open the presentation. If it is open outside XLIDE, close it in PowerPoint and try again: " + $_.Exception.Message) }',
-        'try { $pres.Windows.Item(1).Activate() } catch { }',
+        ...foregroundLines('$app.HWND', '$pres.Windows.Item(1).Activate()'),
         // PowerPoint takes the presentation-qualified File.pptm!Module.Proc form.
         '$macroRef = $pres.Name + "!" + $macroName',
         ...downloadedRunFailureLines('PowerPoint'),
@@ -532,10 +536,12 @@ export function buildHostOpenScript(options: HostOpenScriptOptions): string {
         // One instance holds one database. A running Access that has another
         // one open keeps it, and ours gets its own instance, the way opening
         // it from Explorer would.
-        'if ($app -and $open -and ($open -ine $targetPath)) { $app = $null; $open = "" }',
+        OTHER_LOCAL_FILE_HELPER,
+        '$sameOpen = ($open -ieq $targetPath) -or ($open -and ([IO.Path]::GetFileName($open) -ieq $targetName) -and -not (Test-XlideOtherLocalFile $open))',
+        'if ($app -and $open -and (-not $sameOpen)) { $app = $null; $open = ""; $sameOpen = $false }',
         'if (-not $app) { $app = New-Object -ComObject Access.Application }',
         ...ACCESS_SHOW_AND_KEEP_LINES,
-        'if ($open -ine $targetPath) { Invoke-XlideCom { $app.OpenCurrentDatabase($targetPath) } }',
+        'if (-not $sameOpen) { Invoke-XlideCom { $app.OpenCurrentDatabase($targetPath) } }',
         ...(background ? [] : foregroundLines('$app.hWndAccessApp()')),
         OPEN_SENTINEL_LINE,
     ].join('\n');

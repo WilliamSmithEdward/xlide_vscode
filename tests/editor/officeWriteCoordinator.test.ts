@@ -103,7 +103,7 @@ describe('officeWriteCoordinator', () => {
             const access = buildCloseFileScript('C:\\work\\Orders.accdb', { force: true });
             expect(access).toContain('GetActiveObject("Access.Application")');
             expect(access).toContain('$open = $app.CurrentProject.FullName');
-            expect(access).toContain('if ($open -ieq $targetPath) { $file = $app.CurrentProject }');
+            expect(access).toContain('if (($open -ieq $targetPath) -or ($open -and ([IO.Path]::GetFileName($open) -ieq $targetName) -and -not (Test-XlideOtherLocalFile $open))) { $file = $app.CurrentProject }');
             expect(access).toContain('try { $app.CloseCurrentDatabase(); $closed = $true } catch { }');
             // A database has no read-only open.
             expect(access).toContain('$wasReadOnly = $false');

@@ -255,7 +255,7 @@ const HOST_OPEN_FILE_DIALECTS: Record<OfficeHostApp, HostOpenFileDialect> = {
         find: [
             '$open = ""',
             'try { $open = $app.CurrentProject.FullName } catch { }',
-            'if ($open -ieq $targetPath) { $file = $app.CurrentProject }',
+            'if (($open -ieq $targetPath) -or ($open -and ([IO.Path]::GetFileName($open) -ieq $targetName) -and -not (Test-XlideOtherLocalFile $open))) { $file = $app.CurrentProject }',
         ],
         readOnly: '$false',
         close: '$app.CloseCurrentDatabase()',
