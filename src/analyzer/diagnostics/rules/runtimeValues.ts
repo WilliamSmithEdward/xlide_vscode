@@ -904,7 +904,7 @@ function runtimeArgumentValueHits(
 			});
 			continue;
 		}
-		const nullCharacter = call.specs[0]?.canonicalName === 'String' && call.slots[1] !== undefined && isNullSlot(call.slots[1]);
+		const nullCharacter = call.specs[0]?.canonicalName === 'String' && !call.displayName.endsWith('$') && call.slots[1] !== undefined && isNullSlot(call.slots[1]);
 		if (nullCharacter || (NULL_RETURNING.has(call.specs[0]?.canonicalName.toLowerCase() ?? '') && call.slots.some((slot) => isNullSlot(slot)))) {
 			continue;
 		}
@@ -1526,7 +1526,7 @@ function runtimeArgumentValueSpecs(name: string, host: string | undefined): read
 		case 'chr':
 			return [{ canonicalName: 'Chr', parameterName: 'CharCode', argumentIndex: 0, minimum: 0, maximum: 255, stringSuffix: true }];
 		case 'chrw':
-			return [{ canonicalName: 'ChrW', parameterName: 'CharCode', argumentIndex: 0, minimum: -32768, maximum: 65535 }];
+			return [{ canonicalName: 'ChrW', parameterName: 'CharCode', argumentIndex: 0, minimum: -32768, maximum: 65535, stringSuffix: true }];
 		case 'asc':
 			return [{ canonicalName: 'Asc', parameterName: 'String', argumentIndex: 0, emptyStringRaises: true }];
 		case 'ascw':
@@ -1721,8 +1721,12 @@ function integerArgumentOutsideBounds(
 			return undefined;
 		}
 		const knownName = tokenName(toks[0])?.toLowerCase();
-		// Asc(Empty) is Asc("") (issue #332, measured in Excel 16.0).
-		const known = knownName === 'empty' && spec.canonicalName === 'Asc' ? '' : knownName !== undefined ? knownStrings.get(knownName) : undefined;
+		// Asc(Empty) is Asc("") (issue #332, measured in Excel 16.0); vbNullString is "".
+		const known = knownName === 'empty' && spec.canonicalName === 'Asc'
+			? ''
+			: knownName === 'vbnullstring'
+				? ''
+				: knownName !== undefined ? knownStrings.get(knownName) : undefined;
 		if (toks[0].kind !== 'stringLiteral' && known === undefined) {
 			return undefined;
 		}
@@ -2004,18 +2008,19 @@ function runtimeConversionValueHits(
 		if (!name || !target) {
 			continue;
 		}
-		if (toks[i + 1]?.rawText !== '(' || !isBareOrVbaQualifiedIntrinsicCall(toks, i)) {
+		const openIdx = toks[i + 1]?.rawText === '$' ? i + 2 : i + 1;
+		if (toks[openIdx]?.rawText !== '(' || !isBareOrVbaQualifiedIntrinsicCall(toks, i)) {
 			continue;
 		}
 		const qualified = toks[i - 1]?.rawText === '.';
 		if (!qualified && runtimeCallableSourceShadowed(name, sourceNames)) {
 			continue;
 		}
-		const close = matchParenFrom(toks, i + 1);
+		const close = matchParenFrom(toks, openIdx);
 		if (close < 0) {
 			continue;
 		}
-		const split = splitArgSlots(toks.slice(i + 2, close), span.start);
+		const split = splitArgSlots(toks.slice(openIdx + 1, close), span.start);
 		if (split.slots.some((slot) => namedArgumentSlot(slot))) {
 			continue;
 		}

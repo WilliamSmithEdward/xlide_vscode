@@ -708,7 +708,13 @@ export function declaredValueTypeForQualifiedSourceBinding(
 		return { resolved: true };
 	}
 	const typed = matchingValues.find((definition) => effectiveDeclaredValueType(symbols, definition));
-	return { resolved: true, asType: typed ? effectiveDeclaredValueType(symbols, typed) : undefined };
+	const chosen = typed ?? matchingValues[0];
+	return {
+		resolved: true,
+		asType: effectiveDeclaredValueType(symbols, chosen),
+		kind: chosen.kind,
+		isArray: chosen.isArray === true,
+	};
 }
 
 /**
@@ -1136,7 +1142,11 @@ export function expressionCalls(
 		// for a caller that asks for these calls (issue #1414).
 		const vbaLibrary = options.vbaLibrary === true && qualifier?.toLowerCase() === 'vba' && toks[i - 3]?.rawText !== '.'
 			&& !moduleSignatures.has(lookupKey!) && !moduleQualifierShadowed(qualifier, sourceNames)
-			&& resolveRuntimeFunction(name) !== undefined;
+			&& (
+				resolveRuntimeFunction(name) !== undefined
+				|| name.toLowerCase() === 'string'
+				|| (name.endsWith('$') && resolveRuntimeFunction(name.slice(0, -1)) !== undefined)
+			);
 		if (qualifier && !vbaLibrary && (!moduleSignatures.has(lookupKey!) || moduleQualifierShadowed(qualifier, sourceNames))) {
 			continue; // host/member calls need receiver binding before checking
 		}
@@ -1984,9 +1994,20 @@ export function byRefVariableTypeMismatch(
 		if (!declaredType?.resolved) {
 			return undefined;
 		}
+		if (declaredType.kind === 'constant') {
+			return undefined;
+		}
 		name = `${qualifier}.${member}`;
-		actualRaw = declaredType.asType;
 		span = { start: sliceStart + toks[0].start, end: sliceStart + toks[2].end };
+		if (
+			declaredType.kind === 'moduleVariable' &&
+			!declaredType.isArray &&
+			!param.isArray &&
+			(normalizeType(declaredType.asType) ?? 'variant') === 'variant'
+		) {
+			return { name, actual: 'Variant', span };
+		}
+		actualRaw = declaredType.asType;
 	} else {
 		return undefined;
 	}
@@ -2060,12 +2081,23 @@ export function callableSignatureFor(
 		return undefined;
 	}
 	// The runtime table leaves out the type names; called, `String(n, c)` is
-	// String$'s Variant twin and takes its arguments (issue #332).
-	const runtime = resolveRuntimeFunction(name) ?? (name.toLowerCase() === 'string' ? resolveRuntimeFunction('String$') : undefined);
+	// String$'s Variant twin and takes its arguments (issue #332), returning Null
+	// rather than raising 94 when Character is Null.
+	const isVariantString = name.toLowerCase() === 'string';
+	const runtime = resolveRuntimeFunction(name) ?? (isVariantString ? resolveRuntimeFunction('String$') : undefined);
 	if (!runtime) {
 		return undefined;
 	}
-	return runtimeTypeSignature(runtime);
+	const sig = runtimeTypeSignature(runtime);
+	if (isVariantString) {
+		return {
+			...sig,
+			name: 'String',
+			returnType: 'Variant',
+			params: sig.params.map((p) => ({ ...p, nullRaises: false })),
+		};
+	}
+	return sig;
 }
 
 export function runtimeTypeSignature(runtime: VbaRuntimeFunction): CallableTypeSignature {

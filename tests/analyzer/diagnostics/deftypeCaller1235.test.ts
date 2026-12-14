@@ -77,6 +77,6 @@ describe('DefType caller bindings (#1235)', () => {
 		const caller = buildModuleSymbols('Caller', 'standard', 'DefLng X-X\n');
 		const other = buildModuleSymbols('Other', 'standard', 'Public x\n');
 		expect(declaredValueTypeForQualifiedSourceBinding(caller, other.root.children, 'Other', 'x'))
-			.toEqual({ resolved: true, asType: undefined });
+			.toEqual({ resolved: true, asType: undefined, kind: 'moduleVariable', isArray: false });
 	});
 });

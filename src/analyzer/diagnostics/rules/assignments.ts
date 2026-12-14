@@ -2318,19 +2318,34 @@ export function checkSetAssignments(
 				);
 				return;
 			}
-			// `Set v = 5` is refused whatever v is: a literal is never an object
-			// reference ("Object required", issue #125, measured in Excel 16.0).
-			if ((!targetType || targetType === 'variant') && value.length === 1 && isScalarLiteralToken(value[0])) {
-				push(
-					'setRequiresObject',
-					`Set assigns an object reference, but ${value[0].rawText} is a literal value. This is a VBE compile error: Object required.`,
-					{ start: span.start + value[0].start, end: span.start + value[0].end },
-				);
-				return;
+			// `Set v = 5` and `Set v = n` (where n is scalar) are refused whatever v is
+			// ("Object required", issue #125, measured in Excel 16.0).
+			if (!targetType || targetType === 'variant') {
+				if (value.length === 1 && isScalarLiteralToken(value[0])) {
+					push(
+						'setRequiresObject',
+						`Set assigns an object reference, but ${value[0].rawText} is a literal value. This is a VBE compile error: Object required.`,
+						{ start: span.start + value[0].start, end: span.start + value[0].end },
+					);
+					return;
+				}
+				if (value.length === 1 && value[0].kind === 'identifier') {
+					const rhsType = normalizeType(env.get(value[0].rawText.toLowerCase()));
+					if (rhsType && isKnownScalarType(rhsType)) {
+						push(
+							'setRequiresObject',
+							`Set assigns an object reference, but '${value[0].rawText}' is declared As ${env.get(value[0].rawText.toLowerCase())}. This is a VBE compile error: Object required.`,
+							{ start: span.start + value[0].start, end: span.start + value[0].end },
+						);
+						return;
+					}
+				}
 			}
-			const isNonObjectUserType = targetType !== undefined && (
+			const isNonObjectUserType = targetType !== undefined && expected !== undefined && (
 				(symbols.root.children ?? []).some((child) => (child.kind === 'enum' || child.kind === 'type') && child.name.toLowerCase() === targetType)
 				|| (projectVisibleSymbols ?? []).some((sym) => (sym.kind === 'enum' || sym.kind === 'type') && sym.name.toLowerCase() === targetType)
+				|| resolveHostEnum(expected, memberCtx.model) !== undefined
+				|| resolveVbaLibraryQualifier(expected)?.constants !== undefined
 			);
 			if (isNonObjectUserType) {
 				push(

@@ -27,6 +27,7 @@ import type { buildModuleSymbols } from '../../symbols/buildModuleSymbols';
 import type { ModuleSymbolKind, VbaProjectClassMembers } from '../../symbols/symbolModel';
 import {
 	isObjectModuleKind,
+	procedureSymbolFor,
 	type PushFn,
 } from '../analysisContext';
 import { isInvalidNumericString } from '../stringConversion';
@@ -229,6 +230,12 @@ export function checkWithEventsDeclarations(
 					nameSpan,
 				);
 				continue;
+			}
+			if (group.modifier.toLowerCase() === 'public') {
+				report(
+					`WithEvents variable '${decl.name}' cannot be declared Public.`,
+					nameSpan,
+				);
 			}
 			if (decl.isNew) {
 				report(
@@ -561,6 +568,7 @@ export function checkRaiseEventArguments(
 			continue;
 		}
 		const env = typeEnvironmentFor(symbols, member);
+		const procSym = procedureSymbolFor(symbols, member);
 		forEachProcedureBodyLine(source, member, (lineSpan) => {
 			if (activity?.isInactive(lineSpan)) {
 				return;
@@ -586,8 +594,17 @@ export function checkRaiseEventArguments(
 					}
 					const expected = normalizeType(param.asType) ?? 'variant';
 					if (!param.byVal && !param.isArray && slot.length === 1 && slot[0].kind === 'identifier' && expected !== 'variant') {
-						const actual = normalizeType(env.get(slot[0].rawText.toLowerCase()));
-						if (actual && actual !== 'variant' && actual !== expected && isKnownScalarType(actual) && isKnownScalarType(expected)) {
+						const argLower = slot[0].rawText.toLowerCase();
+						const isConstant = (procSym?.children ?? []).some((c) => c.kind === 'constant' && c.name.toLowerCase() === argLower)
+							|| (symbols.root.children ?? []).some((c) => (c.kind === 'constant' || c.kind === 'enumMember') && c.name.toLowerCase() === argLower);
+						if (isConstant) {
+							return;
+						}
+						const actual = normalizeType(env.get(argLower));
+						const sameByRef = actual === expected
+							|| (actual === 'longlong' && expected === 'longptr')
+							|| (actual === 'longptr' && expected === 'longlong');
+						if (actual && actual !== 'variant' && !sameByRef && isKnownScalarType(actual) && isKnownScalarType(expected)) {
 							push('byRefArgumentTypeMismatch', `'${slot[0].rawText}' is declared As ${capitalized(actual)}, but parameter '${param.name}' of Event '${eventName}' is ByRef As ${param.asType}. This is a VBE compile error: ByRef argument type mismatch.`, span);
 						}
 						return;

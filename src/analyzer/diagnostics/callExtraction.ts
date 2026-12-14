@@ -512,13 +512,7 @@ export function validateArity(
 	}
 	const displayName = callDisplayName(sig, call);
 	const params = sig.params;
-	let required = params.length;
-	for (let k = 0; k < params.length; k++) {
-		if (params[k].optional || params[k].paramArray) {
-			required = k;
-			break;
-		}
-	}
+	const required = params.filter((p) => !p.optional && !p.paramArray).length;
 	const hasParamArray = params.some((p) => p.paramArray);
 	const max = hasParamArray ? Infinity : params.length;
 
@@ -698,7 +692,9 @@ export function validateArity(
 		if (call.explicitCall && n === 0 && callArgumentsOutsideParentheses(source, call)) {
 			return;
 		}
-		const missingParam = n < required ? params[n] : undefined;
+		const missingParam = n < required
+			? (params.slice(n).find((p) => !p.optional && !p.paramArray) ?? params.find((p) => !p.optional && !p.paramArray))
+			: undefined;
 		const placeholder = missingParam
 			? trailingMissingArgumentPlaceholderData(source, call, missingParam)
 			: undefined;
@@ -724,7 +720,7 @@ export function validateArity(
  * second argument the VBE does not require.
  */
 const SYNTAX_WHEN_SHORT: ReadonlySet<string> = new Set([
-	'len', 'lenb', 'instr', 'instrb', 'strcomp', 'string$',
+	'len', 'lenb', 'instr', 'instrb', 'strcomp', 'string', 'string$',
 	'cbool', 'cbyte', 'ccur', 'cdate', 'cdbl', 'cint', 'clng', 'clnglng', 'clngptr', 'csng', 'cstr', 'cvar', 'cverr',
 	'abs', 'int', 'fix', 'sgn', 'lbound', 'ubound',
 ]);

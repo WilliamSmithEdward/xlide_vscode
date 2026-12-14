@@ -461,7 +461,7 @@ function noDefaultReads(toks: readonly VbaToken[], ifHead: boolean, judged: (low
 	}
 	for (let i = 0; i < toks.length; i++) {
 		const name = tokenName(toks[i]);
-		if (!name || !judged(name.toLowerCase()) || toks[i - 1]?.rawText === '.') {
+		if (!name || !judged(name.toLowerCase()) || toks[i - 1]?.rawText === '.' || toks[i - 1]?.rawText === '!') {
 			continue;
 		}
 		const close = includeIndexed && toks[i + 1]?.rawText === '(' ? matchParenFrom(toks, i + 1) : -1;
@@ -822,7 +822,7 @@ function indexedWithoutDefault(
 	const out: Array<{ tok: VbaToken; message: string }> = [];
 	for (let i = 0; i + 1 < toks.length; i++) {
 		const lower = tokenName(toks[i])?.toLowerCase();
-		const cls = lower && toks[i + 1].rawText === '(' && toks[i - 1]?.rawText !== '.' ? classOf(lower) : undefined;
+		const cls = lower && toks[i + 1].rawText === '(' && toks[i - 1]?.rawText !== '.' && toks[i - 1]?.rawText !== '!' ? classOf(lower) : undefined;
 		if (cls && !hasDefault(cls)) {
 			out.push({ tok: toks[i], message: `'${toks[i].rawText}' is ${article(cls.name)} ${cls.name}, which has no default member to take an index. This will raise Run-time error '438': Object doesn't support this property or method.` });
 		}
