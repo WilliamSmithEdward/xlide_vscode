@@ -278,7 +278,7 @@
                 const noteId = target.getAttribute('aria-describedby') || (target.id + 'Error');
                 target.removeAttribute('aria-invalid');
                 target.removeAttribute('aria-describedby');
-                const note = $(noteId);
+                const note = document.getElementById(noteId);
                 if (note) { note.remove(); }
                 const key = noteId.endsWith('Error') ? noteId.slice(0, -5) : target.id;
                 const list = $('errorList');
