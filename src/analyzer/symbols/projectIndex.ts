@@ -58,6 +58,8 @@ import { hasAuthoritativeDesignerHeader, parseUserFormControls } from '../../vba
 export interface FormControlInfo {
 	name: string;
 	type: string;
+	/** Host event-source class when it differs from `type` (e.g. Access report sections). */
+	eventClass?: string;
 	/** A MultiPage's page names, in page order. */
 	pages?: readonly string[];
 	/** A ListBox or ComboBox with no RowSource: its list starts empty. */

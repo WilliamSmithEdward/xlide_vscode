@@ -556,6 +556,14 @@ class CalleeReader {
 				|| this.mentionIn(this.tokens(blockFooterLineSpan(this.source, node.span)), lower) >= 0) {
 				return true;
 			}
+			if (node.kind === 'IfBlock') {
+				for (const branch of node.branches) {
+					if (this.mentionIn(this.tokens(branch.headerSpan), lower) >= 0 || this.blockStops(branch.body, lower)) {
+						return true;
+					}
+				}
+				continue;
+			}
 			if ('body' in node && Array.isArray(node.body) && this.blockStops(node.body as BodyNode[], lower)) {
 				return true;
 			}

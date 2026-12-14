@@ -202,7 +202,8 @@ function fieldUseMisuse(
 	if (start === 1 && head === 'set' && after?.rawText === '=' && kind === 'udt') {
 		return { rule: 'setRequiresObject', message: `'${shown}' is a ${declared}, no object variable for Set. This is a VBE compile error: Object required.`, span: at };
 	}
-	const assignAt = toks.findIndex((tok) => tok.rawText === '=');
+	const nonAssignHead = head === 'if' || head === 'elseif' || head === 'do' || head === 'while' || head === 'select' || head === 'case';
+	const assignAt = nonAssignHead ? -1 : toks.findIndex((tok) => tok.rawText === '=');
 	const operatorBefore = before !== undefined && VALUE_OPERATORS.has(word(before)) && start - 1 !== assignAt;
 	const operatorAfter = after !== undefined && VALUE_OPERATORS.has(word(after)) && !target && end + 1 !== assignAt;
 	if (operatorBefore || operatorAfter) {
@@ -232,14 +233,22 @@ function fieldUseMisuse(
 	const callee = tokenName(toks[0])?.toLowerCase();
 	const procedure = callee ? (symbols.root.children ?? []).find((child) => (child.kind === 'sub' || child.kind === 'function') && child.name.toLowerCase() === callee) : undefined;
 	if (procedure && start >= 1 && (before?.rawText === ',' || start === 1 || (start === 2 && before?.rawText === '(')) && wholeArgument) {
-		const position = toks.slice(1, start).filter((tok) => tok.rawText === ',').length;
+		const byValCopy = before?.rawText === '(' && after?.rawText === ')';
+		let position = 0;
+		let pDepth = 0;
+		for (let k = 1; k < start; k++) {
+			const raw = toks[k].rawText;
+			if (raw === '(') { pDepth++; }
+			else if (raw === ')') { pDepth = Math.max(0, pDepth - 1); }
+			else if (pDepth === 0 && raw === ',') { position++; }
+		}
 		const param = (procedure.children ?? []).filter((child) => child.kind === 'parameter')[position];
 		const paramType = normalizeType(param?.asType);
 		if (param && !param.paramArray && !param.isArray) {
 			if (kind === 'udt' && param.byVal && (!paramType || paramType === 'variant')) {
 				return { rule: 'udtVariantCoercion', message: `'${shown}' is a ${declared}, which the ByVal Variant '${param.name}' of '${procedure.name}' cannot take. This is a VBE compile error: Only user-defined types defined in public object modules can be coerced to or from a variant or passed to late-bound functions.`, span: at };
 			}
-			if (!param.byVal && paramType && paramType !== 'variant' && (kind === 'array' || ((kind === 'udt' || kind === 'variant') && paramType !== normalizeType(step.field.type)))) {
+			if (!byValCopy && !param.byVal && paramType && paramType !== 'variant' && (kind === 'array' || ((kind === 'udt' || kind === 'variant') && paramType !== normalizeType(step.field.type)))) {
 				return { rule: 'byRefArgumentTypeMismatch', message: `ByRef argument '${param.name}' of '${procedure.name}' expects ${param.asType}, but '${shown}' is ${kind === 'array' ? 'an array' : `declared As ${declared}`}. This is a VBE compile error: ByRef argument type mismatch.`, span: at };
 			}
 		}

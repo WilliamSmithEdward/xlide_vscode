@@ -16,6 +16,7 @@ import type { ConditionalActivityTracker } from '../../conditional/conditionalCo
 import type { VbaToken } from '../../lexer/tokenKinds';
 import type { ModuleNode, Span } from '../../parser/nodes';
 import { EXCEL_LIBRARY_NAMES } from '../../host/excelLibraryNames';
+import type { HostObjectModel } from '../../host/excelObjectModel';
 import { VBA_ERR_READ_ONLY, VBA_LIBRARY_CONTAINERS, VBA_LIBRARY_NAMES } from '../../runtime/vbaLibraryNames';
 import type { buildModuleSymbols } from '../../symbols/buildModuleSymbols';
 import type { VbaSymbol } from '../../symbols/symbolModel';
@@ -39,12 +40,17 @@ export function checkVbaLibraryMembers(
 	activity: ConditionalActivityTracker | undefined,
 	push: PushFn,
 	hostName?: string,
+	hostModel?: HostObjectModel,
 ): void {
 	const shadows = (lower: string): boolean => (symbols.root.children ?? []).some((symbol) => symbol.name.toLowerCase() === lower || (symbol.children ?? []).some((child) => child.name.toLowerCase() === lower))
 		|| (projectVisibleSymbols ?? []).some((symbol) => symbol.name.toLowerCase() === lower || symbol.moduleName.toLowerCase() === lower);
 	if (hostName === undefined || hostName === 'Excel') {
 		if (!shadows('excel')) {
-			checkExcelLibraryNames(source, mod, activity, push);
+			checkHostLibraryNames(source, mod, 'Excel', EXCEL_LIBRARY_NAMES, activity, push);
+		}
+	} else if (hostModel && (hostName === 'Word' || hostName === 'PowerPoint' || hostName === 'Access')) {
+		if (!shadows(hostName.toLowerCase())) {
+			checkHostLibraryNames(source, mod, hostName, hostLibraryNamesFor(hostModel), activity, push);
 		}
 	}
 	if (shadows('vba')) {
@@ -109,35 +115,74 @@ export function checkVbaLibraryMembers(
 	}
 }
 
+const HOST_LIBRARY_NAMES_CACHE = new WeakMap<HostObjectModel, ReadonlySet<string>>();
+
+function hostLibraryNamesFor(model: HostObjectModel): ReadonlySet<string> {
+	let cached = HOST_LIBRARY_NAMES_CACHE.get(model);
+	if (cached) { return cached; }
+	const names = new Set<string>();
+	const prefix = `${model.hostName ?? ''}.`.toLowerCase();
+	for (const key of Object.keys(model.types)) {
+		const lower = key.toLowerCase();
+		names.add(lower.startsWith(prefix) ? lower.slice(prefix.length) : lower);
+	}
+	for (const key of Object.keys(model.aliases)) {
+		names.add(key.toLowerCase());
+	}
+	for (const key of Object.keys(model.globals)) {
+		names.add(key.toLowerCase());
+	}
+	for (const key of Object.keys(model.enums ?? {})) {
+		names.add(key.toLowerCase());
+	}
+	for (const key of Object.keys(model.constants ?? {})) {
+		names.add(key.toLowerCase());
+	}
+	if (model.globalType) {
+		for (const member of model.types[model.globalType]?.members ?? []) {
+			names.add(member.name.toLowerCase());
+		}
+	}
+	HOST_LIBRARY_NAMES_CACHE.set(model, names);
+	return names;
+}
+
 /**
- * `Excel.Nope`, `Excel.Version`: a name after `Excel.` that is no type,
- * enum constant or Global member of the library (issue #305, measured in
- * Excel 16.0). A name after As or New is a type, which the VBE refuses
- * otherwise, and a member of what `Excel.X` gives is not judged here.
+ * `Excel.Nope`, `Word.Nope`, `PowerPoint.Nope`, `Access.Nope`: a name after
+ * `<Host>.` that is no type, enum, constant or Global member of the host
+ * library (issue #305, measured across all 4 Office 16.0 hosts).
  */
-function checkExcelLibraryNames(source: string, mod: ModuleNode, activity: ConditionalActivityTracker | undefined, push: PushFn): void {
-	const scanExcelSpan = (span: Span): void => {
+function checkHostLibraryNames(
+	source: string,
+	mod: ModuleNode,
+	hostLabel: string,
+	libraryNames: ReadonlySet<string>,
+	activity: ConditionalActivityTracker | undefined,
+	push: PushFn,
+): void {
+	const qualifierLower = hostLabel.toLowerCase();
+	const scanHostSpan = (span: Span): void => {
 		const toks = statementTokens(source, span);
 		for (let i = 0; i + 2 < toks.length; i++) {
-			if (tokenText(toks[i]) !== 'excel' || toks[i - 1]?.rawText === '.' || toks[i - 1]?.rawText === '!' || toks[i + 1].rawText !== '.'
+			if (tokenText(toks[i]) !== qualifierLower || toks[i - 1]?.rawText === '.' || toks[i - 1]?.rawText === '!' || toks[i + 1].rawText !== '.'
 				|| ['as', 'new'].includes(tokenText(toks[i - 1]) ?? '')) {
 				continue;
 			}
 			const name = tokenName(toks[i + 2]);
-			if (name && !EXCEL_LIBRARY_NAMES.has(name.toLowerCase())) {
-				push('memberNotFound', `'${name}' is not a member of the Excel library. This is a VBE compile error: Method or data member not found.`, { start: span.start + toks[i + 2].start, end: span.start + toks[i + 2].end });
+			if (name && !libraryNames.has(name.toLowerCase())) {
+				push('memberNotFound', `'${name}' is not a member of the ${hostLabel} library. This is a VBE compile error: Method or data member not found.`, { start: span.start + toks[i + 2].start, end: span.start + toks[i + 2].end });
 			}
 		}
 	};
 	for (const member of activeModuleMembers(mod, activity)) {
 		if (member.kind === 'VariableGroup' && member.isConst) {
-			scanExcelSpan(member.span);
+			scanHostSpan(member.span);
 			continue;
 		}
 		if (member.kind === 'Enum') {
 			for (const item of member.members) {
 				if (!isInactiveNode(activity, item)) {
-					scanExcelSpan(item.span);
+					scanHostSpan(item.span);
 				}
 			}
 			continue;
@@ -147,7 +192,7 @@ function checkExcelLibraryNames(source: string, mod: ModuleNode, activity: Condi
 		}
 		forEachStatementWithHeaders(source, member.body, (stmt) => {
 			for (const span of statementAndBranchSpans(stmt)) {
-				scanExcelSpan(span);
+				scanHostSpan(span);
 			}
 		}, activity);
 	}

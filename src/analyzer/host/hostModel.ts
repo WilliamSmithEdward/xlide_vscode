@@ -10,6 +10,7 @@ import {
 	HostObjectModel,
 	HostType,
 } from './excelObjectModel';
+import { MSFORMS_REFERENCE_ENUM_CONSTANTS } from './msformsReferenceMembers';
 
 function isObjectAccessMember(member: HostMember): boolean {
 	return member.kind !== 'event';
@@ -382,6 +383,31 @@ export function officeLibraryUnreferenced(referencedLibraries: readonly string[]
 export function isOfficeLibraryValue(name: string, model: HostObjectModel | undefined): boolean {
 	const enumeration = resolveHostEnum(name, model) ?? resolveHostEnum(resolveHostConstant(name, model)?.type ?? '', model);
 	return enumeration?.library?.toLowerCase() === 'office';
+}
+
+/** Whether a project's read references leave out the MSForms library. */
+export function msFormsLibraryUnreferenced(referencedLibraries: readonly string[] | undefined): boolean {
+	return referencedLibraries !== undefined && referencedLibraries.length > 0
+		&& !referencedLibraries.some((name) => name.toLowerCase() === 'msforms');
+}
+
+let cachedMsFormsConstantNames: ReadonlySet<string> | undefined;
+
+function msFormsConstantNames(): ReadonlySet<string> {
+	if (!cachedMsFormsConstantNames) {
+		cachedMsFormsConstantNames = new Set(Object.keys(MSFORMS_REFERENCE_ENUM_CONSTANTS).map((k) => k.toLowerCase()));
+	}
+	return cachedMsFormsConstantNames;
+}
+
+/** Whether a host enum, or a host constant by its enum, is the MSForms library's. */
+export function isMsFormsLibraryValue(name: string, model: HostObjectModel | undefined): boolean {
+	const constant = resolveHostConstant(name, model);
+	if (constant?.source === 'external' && msFormsConstantNames().has(name.toLowerCase())) {
+		return true;
+	}
+	const enumeration = resolveHostEnum(name, model) ?? resolveHostEnum(constant?.type ?? '', model);
+	return enumeration?.library?.toLowerCase() === 'msforms';
 }
 
 /**
