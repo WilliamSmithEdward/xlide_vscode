@@ -930,7 +930,8 @@ export function trackedLocalsNamedWhole(
 		}
 		const prev = toks[i - 1]?.rawText;
 		const next = toks[i + 1];
-		if (prev === '.' || prev === '!' || next?.rawText === '(' || next?.rawText === '.' || next?.rawText === '!') {
+		const emptyArrayParens = next?.rawText === '(' && toks[i + 2]?.rawText === ')';
+		if (prev === '.' || prev === '!' || (next?.rawText === '(' && !emptyArrayParens) || next?.rawText === '.' || next?.rawText === '!') {
 			continue;
 		}
 		if (tokenWord(next) === 'is') {

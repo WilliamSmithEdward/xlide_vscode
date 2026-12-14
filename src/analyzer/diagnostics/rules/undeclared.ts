@@ -20,7 +20,9 @@ import { privateMemberOwnerAt, projectClassMemberAt, projectTypeAt, resolveMembe
 import { MSFORMS_FORM_CONTROL_MEMBERS } from '../../host/msFormsFormControlMembers';
 import type { ConditionalActivityTracker } from '../../conditional/conditionalCompilation';
 import {
+	isMsFormsLibraryValue,
 	isOfficeLibraryValue,
+	msFormsLibraryUnreferenced,
 	officeLibraryUnreferenced,
 	resolveHostConstant,
 	resolveHostEnum,
@@ -794,11 +796,15 @@ export function checkUndeclaredVariables(
 	// Office's constants, enums and its own name are "Variable not defined"
 	// (measured in Access 16.0), though the host model merges them in.
 	const officeUnreferenced = officeLibraryUnreferenced(project.referencedLibraries);
+	const msFormsUnreferenced = msFormsLibraryUnreferenced(project.referencedLibraries);
 	const isLibraryName = (lower: string): boolean => lower === 'vba'
-		|| (libraryQualifiers.has(lower) && !(officeUnreferenced && lower === 'office'));
+		|| (libraryQualifiers.has(lower)
+			&& !(officeUnreferenced && lower === 'office')
+			&& !(msFormsUnreferenced && lower === 'msforms'));
 	const isHostValue = (name: string): boolean =>
 		(resolveHostConstant(name, hostModel) !== undefined || resolveHostEnum(name, hostModel) !== undefined)
-		&& !(officeUnreferenced && isOfficeLibraryValue(name, hostModel));
+		&& !(officeUnreferenced && isOfficeLibraryValue(name, hostModel))
+		&& !(msFormsUnreferenced && isMsFormsLibraryValue(name, hostModel));
 	const referencedNames = referencedProjectNames(project.referencedProjectSurfaces);
 	// Behind a referenced project XLIDE did not read, a name it cannot place is
 	// left unjudged: the project may supply it (issue #1621).
@@ -1387,13 +1393,16 @@ function declarationDataFor(
 		if (!site) {
 			return undefined;
 		}
+		const isArrayType = /\(\s*\)$/.test(declaredType);
+		const dimTarget = isArrayType ? `${name}()` : name;
+		const dimType = isArrayType ? declaredType.replace(/\(\s*\)$/, '').trim() : declaredType;
 		return {
 			declareVariable: {
-				variableName: name,
-				declaredType,
+				variableName: dimTarget,
+				declaredType: dimType,
 				edit: {
 					span: { start: site.insertAt, end: site.insertAt },
-					newText: site.inline ? `Dim ${name} As ${declaredType}: ` : `${site.indent}Dim ${name} As ${declaredType}${site.eol}`,
+					newText: site.inline ? `Dim ${dimTarget} As ${dimType}: ` : `${site.indent}Dim ${dimTarget} As ${dimType}${site.eol}`,
 				},
 			},
 		};

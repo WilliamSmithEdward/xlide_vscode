@@ -564,7 +564,7 @@ export const DIAGNOSTIC_RULE_REGISTRY: readonly DiagnosticRuleEntry[] = [
 	},
 	{
 		name: 'vbaLibraryMembers',
-		run: (ctx, push) => checkVbaLibraryMembers(ctx.source, ctx.mod, ctx.symbols, ctx.opts.projectVisibleSymbols, ctx.activity, push, ctx.opts.hostModel?.hostName),
+		run: (ctx, push) => checkVbaLibraryMembers(ctx.source, ctx.mod, ctx.symbols, ctx.opts.projectVisibleSymbols, ctx.activity, push, ctx.opts.hostModel?.hostName, ctx.opts.hostModel),
 	},
 	{
 		name: 'statementTypes',

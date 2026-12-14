@@ -1862,7 +1862,8 @@ function unallocatedDynamicArrayIndexAccesses(
 			continue;
 		}
 		const close = matchParenFrom(toks, i + 1);
-		if (close <= i + 1) {
+		// Empty `arr()` passes the whole array ByRef rather than indexing an element.
+		if (close <= i + 2) {
 			continue;
 		}
 		out.push({
@@ -3311,7 +3312,8 @@ function fixedArraySubscriptViolations(
 			continue;
 		}
 		const close = matchParenFrom(toks, i + 1);
-		if (close <= i + 1) {
+		// Empty `arr()` passes the whole array ByRef rather than indexing an element.
+		if (close <= i + 2) {
 			continue;
 		}
 		const argToks = toks.slice(i + 2, close).filter((tok) => tok.kind !== 'comment');

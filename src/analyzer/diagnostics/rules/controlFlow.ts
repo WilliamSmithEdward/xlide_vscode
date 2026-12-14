@@ -1224,6 +1224,31 @@ function checkContextStatement(
 				"A statement that starts with '.' must be inside a With block.",
 				absoluteSpan(span, first),
 			);
+		} else if (ctx.withDepth === 0) {
+			for (let k = 1; k + 1 < toks.length; k++) {
+				if (toks[k].rawText !== '.' || !tokenName(toks[k + 1])) {
+					continue;
+				}
+				const prevTok = toks[k - 1];
+				const prevWord = tokenText(prevTok);
+				const prevStartsOperand = prevTok.kind === 'operator'
+					|| prevTok.rawText === '('
+					|| prevTok.rawText === ','
+					|| prevTok.rawText === ';'
+					|| prevTok.rawText === ':='
+					|| prevWord === 'if' || prevWord === 'elseif' || prevWord === 'then' || prevWord === 'else'
+					|| prevWord === 'and' || prevWord === 'or' || prevWord === 'xor' || prevWord === 'eqv' || prevWord === 'imp' || prevWord === 'not' || prevWord === 'is' || prevWord === 'like' || prevWord === 'mod'
+					|| prevWord === 'set' || prevWord === 'let' || prevWord === 'with' || prevWord === 'print'
+					|| prevWord === 'to' || prevWord === 'step' || prevWord === 'case' || prevWord === 'in' || prevWord === 'while' || prevWord === 'until' || prevWord === 'call';
+				if (prevStartsOperand) {
+					push(
+						'memberAccessOutsideWith',
+						"Invalid or unqualified reference: '.' member access must be inside a With block.",
+						absoluteSpan(span, toks[k]),
+					);
+					break;
+				}
+			}
 		}
 		const leadingMember = toks[1];
 		if (first.rawText === '.' && ctx.withDepth > 0 && (!leadingMember || !tokenName(leadingMember))) {

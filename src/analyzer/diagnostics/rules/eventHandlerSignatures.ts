@@ -110,7 +110,7 @@ export function checkEventHandlerSignatures(
 		const designer = opts.designerClass!;
 		addHostEvents(designer.toLowerCase() === 'access.report' ? 'Report' : 'Form', designer, memberCtx, sources);
 		for (const control of opts.implicitMembers ?? []) {
-			addHostEvents(control.name, control.type, memberCtx, sources);
+			addHostEvents(control.name, control.eventClass ?? control.type, memberCtx, sources);
 		}
 	} else if (moduleKind === 'userform') {
 		add('UserForm', 'MSForms.UserForm', VBA_USERFORM);
@@ -132,6 +132,8 @@ export function checkEventHandlerSignatures(
 				const className = eventClassOf(decl.asType, memberCtx);
 				if (className) {
 					add(decl.name, className);
+				} else if (decl.asType) {
+					addHostEvents(decl.name, decl.asType, memberCtx, sources);
 				}
 			}
 		} else if (member.kind === 'Procedure') {

@@ -31,6 +31,8 @@ import {
 	type ReferencedObjectMember,
 	type ReferencedProjectSurface,
 } from '../../symbols/referencedProjects';
+import { resolveHostEnum } from '../../host/hostModel';
+import { resolveVbaLibraryQualifier } from '../../runtime/vbaRuntime';
 import { isObjectModuleKind, type PushFn } from '../analysisContext';
 import { isKnownScalarType, normalizeType } from '../typeInference';
 import {
@@ -100,6 +102,11 @@ export function checkImplementsMembers(
 			}
 			continue;
 		}
+		const projectEnums = new Set(
+			(projectClassMembers ?? [])
+				.filter((entry) => entry.kind === 'enum')
+				.map((entry) => entry.name.toLowerCase()),
+		);
 		for (const required of contract.members) {
 			// A Friend member is no part of the interface (issue #291, measured).
 			if (required.kind === 'event' || required.visibility === 'Friend') {
@@ -107,7 +114,7 @@ export function checkImplementsMembers(
 			}
 			const implementations = procedures.get(`${contract.name}_${required.name}`.toLowerCase()) ?? [];
 			const variable = required.kind === 'property' && !required.procedureParams && implementations.length > 0
-				? variableImplementationProblem(required, implementations)
+				? variableImplementationProblem(required, implementations, projectEnums)
 				: undefined;
 			if (variable) {
 				push(variable.missing ? 'implementsMemberMissing' : 'implementsMemberSignature', variable.missing
@@ -232,9 +239,18 @@ function passingMismatch(required: VbaProjectClassMember, implementation: VbaSym
  * and a Set whose value is ByVal; a Variant a Get, a Let and a Set, neither
  * value ByVal.
  */
-function variableImplementationProblem(required: VbaProjectClassMember, implementations: readonly VbaSymbol[]): { missing: boolean; message: string; at: VbaSymbol } | undefined {
-	const type = normalizeType(required.writeType ?? required.returns) ?? 'variant';
-	const object = type === 'object' || (type !== 'variant' && !isKnownScalarType(type));
+function variableImplementationProblem(
+	required: VbaProjectClassMember,
+	implementations: readonly VbaSymbol[],
+	projectEnums: ReadonlySet<string>,
+): { missing: boolean; message: string; at: VbaSymbol } | undefined {
+	const rawType = required.writeType ?? required.returns;
+	const type = normalizeType(rawType) ?? 'variant';
+	const bareType = type.includes('.') ? type.slice(type.lastIndexOf('.') + 1) : type;
+	const isEnum = projectEnums.has(bareType)
+		|| resolveVbaLibraryQualifier(bareType)?.constants !== undefined
+		|| (rawType !== undefined && resolveHostEnum(rawType) !== undefined);
+	const object = type === 'object' || (type !== 'variant' && !isKnownScalarType(type) && !isEnum);
 	const byKind = (kind: string): VbaSymbol | undefined => implementations.find((impl) => impl.kind === kind);
 	const get = byKind('propertyGet');
 	const letter = byKind('propertyLet');
