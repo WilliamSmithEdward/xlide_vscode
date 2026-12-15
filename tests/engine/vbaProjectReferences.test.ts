@@ -3,8 +3,9 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { Cfb } from '../../src/vba/cfb';
 import { XlsxWorkbook } from '../../src/vba/xlsx';
-import { decompress } from '../../src/vba/ovba';
-import { readDirRecords, REC_PROJECTMODULES } from '../../src/vba/vbaProject';
+import { compress, decompress } from '../../src/vba/ovba';
+import { dirRecord, readDirRecords, REC_PROJECTMODULES, VbaProject } from '../../src/vba/vbaProject';
+import { encodeCodePage } from '../../src/vba/codePages';
 import {
 	buildControlReference,
 	buildMsFormsReference,
@@ -14,6 +15,7 @@ import {
 	libid,
 	MSFORMS_TYPELIB_GUID,
 	readProjectReferences,
+	removeReferenceRecords,
 } from '../../src/vba/vbaProjectReferences';
 
 // A project holding a UserForm must reference the Microsoft Forms library or
@@ -113,5 +115,70 @@ describe('the references a project declares', () => {
 		expect(guidBytes('{0D452EE1-E08F-101A-852E-02608C4D0BB4}').toString('hex'))
 			.toBe('e12e450d8fe01a10852e02608c4d0bb4');
 		expect(() => guidBytes('not-a-guid')).toThrow(/Not a GUID/);
+	});
+
+	it('ignores outer Size on REFERENCEPROJECT (0x000E) with MBCS paths (pyOpenVBA#716)', () => {
+		const cfb = Cfb.fromBytes(XlsxWorkbook.fromBuffer(fs.readFileSync(FIXTURE)).readVbaProject());
+		const origDir = decompress(cfb.getStreamInStorage('VBA', 'dir'), 'VBA/dir');
+		const expectedModules = VbaProject.parse(cfb).modules.map((m) => m.name);
+		expect(expectedModules.length).toBeGreaterThan(0);
+
+		// Set PROJECTCODEPAGE (0x0003) to Shift-JIS (932) in the dir stream.
+		const cpDir = Buffer.from(origDir);
+		const cpRec = readDirRecords(cpDir).find((r) => r.id === 0x0003);
+		expect(cpRec).toBeDefined();
+		cpDir.writeUInt16LE(932, cpRec!.dataStart);
+
+		// Build a REFERENCEPROJECT (0x000E) record where Excel writes character count
+		// as outer Size while SizeOfLibidAbsolute / SizeOfLibidRelative hold MBCS byte counts.
+		const refName = 'TestAddinJ';
+		const absText = '*\\CC:\\test\\日本語フォルダ\\TestAddinJ.xlam';
+		const relText = '*\\C日本語フォルダ\\TestAddinJ.xlam';
+		const absBytes = encodeCodePage(absText, 932);
+		const relBytes = encodeCodePage(relText, 932);
+		// Confirm multi-byte expansion so outer char-count Size is strictly shorter than payload.
+		expect(absBytes.length).toBeGreaterThan(absText.length);
+		expect(relBytes.length).toBeGreaterThan(relText.length);
+
+		const absLen = Buffer.alloc(4);
+		absLen.writeUInt32LE(absBytes.length, 0);
+		const relLen = Buffer.alloc(4);
+		relLen.writeUInt32LE(relBytes.length, 0);
+		const versions = Buffer.alloc(6); // MajorVersion (u32) + MinorVersion (u16)
+		const payload = Buffer.concat([absLen, absBytes, relLen, relBytes, versions]);
+
+		const charCountOuterSize = 4 + absText.length + 4 + relText.length + 6;
+		expect(charCountOuterSize).toBeLessThan(payload.length);
+
+		const refProjectHead = Buffer.alloc(6);
+		refProjectHead.writeUInt16LE(0x000e, 0);
+		refProjectHead.writeUInt32LE(charCountOuterSize, 2);
+		const refBlock = Buffer.concat([
+			dirRecord(0x0016, Buffer.from(refName, 'latin1')),
+			dirRecord(0x003e, Buffer.from(refName, 'utf16le')),
+			refProjectHead,
+			payload,
+		]);
+
+		const patchedDir = insertReferenceRecords(cpDir, refBlock);
+
+		// Record alignment reaches PROJECTMODULES (0x000F) and decodes the MBCS paths.
+		expect(readDirRecords(patchedDir).some((r) => r.id === REC_PROJECTMODULES)).toBe(true);
+		const refs = readProjectReferences(patchedDir);
+		const projRef = refs.find((r) => r.name === refName);
+		expect(projRef).toEqual({
+			name: refName,
+			kind: 'project',
+			libid: absText,
+			relativeLibid: relText,
+		});
+
+		// VbaProject.parse still recovers every module instead of returning 0 modules.
+		cfb.setStreamAtPath(['VBA'], 'dir', compress(patchedDir));
+		expect(VbaProject.parse(cfb).modules.map((m) => m.name)).toEqual(expectedModules);
+
+		// Removing the reference cuts the exact byte span and leaves the dir stream valid.
+		const strippedDir = removeReferenceRecords(patchedDir, (r) => r.name === refName);
+		expect(strippedDir.equals(cpDir)).toBe(true);
 	});
 });
