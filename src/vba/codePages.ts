@@ -69,7 +69,6 @@ function decoderFor(codePage: number): TextDecoderInstance | null {
 	if (cached !== undefined) { return cached; }
 	const label = CODE_PAGE_LABELS[codePage];
 	if (!label) {
-		decoders.set(codePage, null);
 		return null;
 	}
 	try {

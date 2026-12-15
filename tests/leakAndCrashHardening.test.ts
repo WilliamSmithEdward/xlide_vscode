@@ -36,6 +36,11 @@ import {
 	VbaProjectLockedError,
 	type VbaProjectProtection,
 } from '../src/vba/projectProtection';
+import { diffLines } from '../src/util/lineDiff';
+import { applyModuleEdits } from '../src/moduleParts';
+import { vb6DeclaredType } from '../src/vba/vb6/frmScene';
+import { decodeCodePage } from '../src/vba/codePages';
+import { hostObjectModelForTokens } from '../src/analyzer/host/hostRegistry';
 
 describe('memory leak and crash hardening regressions', () => {
 	afterEach(() => {
@@ -391,5 +396,73 @@ describe('memory leak and crash hardening regressions', () => {
 		const buf = WebBuffer.alloc(2);
 		expect(() => buf.readUInt32LE(0)).toThrow(RangeError);
 		expect(() => buf.readUInt8(2)).toThrow(RangeError);
+	});
+
+	it('escapes regex metacharacters in bracketed VBA identifiers across analyzer rules', () => {
+		const src = [
+			'Sub BracketedMeta()',
+			'    Dim [a(b] As New Collection',
+			'    Dim [c+d] As Variant',
+			'    Dim [e[f] As Object',
+			'    Dim item As Variant',
+			'    [a(b].Add 1',
+			'    [c+d] = CVErr(2042)',
+			'    Set [e[f] = Nothing',
+			'    For Each item In [a(b]',
+			'        Debug.Print item',
+			'    Next item',
+			'End Sub',
+		].join('\r\n');
+		expect(() => analyzeVbaModuleSource({ source: src, moduleName: 'Module1' })).not.toThrow();
+	});
+
+	it('does not allocate unbounded strings for huge fixed-length String declarations', () => {
+		const src = [
+			'Sub HugeFixedString()',
+			'    Dim s As String * 999999999999',
+			'    Dim x As String',
+			'    x = s',
+			'End Sub',
+		].join('\r\n');
+		expect(() => analyzeVbaModuleSource({ source: src, moduleName: 'Module1' })).not.toThrow();
+	});
+
+	it('evaluates pathological conditional compilation Like patterns in linear time without ReDoS', () => {
+		const subject = 'a'.repeat(40) + 'b';
+		const pattern = '*a'.repeat(20) + '*c';
+		const src = [
+			`#If "${subject}" Like "${pattern}" Then`,
+			'Sub Unreachable()',
+			'End Sub',
+			'#Else',
+			'Sub Reachable()',
+			'End Sub',
+			'#End If',
+		].join('\r\n');
+		const start = Date.now();
+		const result = analyzeVbaModuleSource({ source: src, moduleName: 'Module1' });
+		expect(Date.now() - start).toBeLessThan(2000);
+		expect(result).toBeDefined();
+	});
+
+	it('handles large diffs and module edits without variadic spread stack overflow', () => {
+		const many = Array.from({ length: 130_000 }, (_, i) => `x = ${i}`);
+		const ops = diffLines([], many);
+		expect(ops.length).toBe(130_000);
+		expect(ops[0]).toEqual({ kind: 'insert', line: 'x = 0' });
+
+		const edited = applyModuleEdits('Sub S()\r\n    Dim a\r\nEnd Sub\r\n', [
+			{ startLine: 2, endLine: 2, text: many.join('\r\n') },
+		]);
+		expect(edited.ok).toBe(true);
+		if (edited.ok) {
+			expect(edited.source).toContain('x = 129999');
+		}
+	});
+
+	it('does not crash or retain unbounded entries for unknown VB6 progIds, code pages, or merged host models', () => {
+		expect(vb6DeclaredType('Unknown.FakeControl.1', 'Caption')).toBeUndefined();
+		expect(decodeCodePage(Buffer.from('abc', 'ascii'), 59999)).toBe('abc');
+		expect(hostObjectModelForTokens(['excel', 'word'])?.hostName).toBe('Excel');
 	});
 });

@@ -135,7 +135,7 @@ export function checkDeletedObjects(
 					// A block may change what it names; its own run starts afresh.
 					const text = source.slice(node.span.start, node.span.end).toLowerCase();
 					for (const lower of [...ended.keys(), ...rangesOf.keys()]) {
-						if (new RegExp(`\\b${lower}\\b`).test(text)) {
+						if (new RegExp(`\\b${lower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(text)) {
 							forget(lower);
 							rangesOf.delete(lower);
 						}

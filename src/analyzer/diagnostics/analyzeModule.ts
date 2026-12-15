@@ -402,7 +402,9 @@ function runRules(
 
 	const out: VbaDiagnostic[] = [];
 	for (const buffer of buffers) {
-		out.push(...buffer);
+		for (const diag of buffer) {
+			out.push(diag);
+		}
 	}
 	return withoutRuntimeErrorsInDeadCode(out, ctx);
 }

@@ -227,8 +227,12 @@ export function openModuleSyncPreview(
                 const code = message.side === 'left'
                     ? (message.showHeaders ? item.leftRawCode : item.leftCode)
                     : (message.showHeaders ? item.rightRawCode : item.rightCode);
-                await vscode.env.clipboard.writeText(code);
-                await safePostMessage({ type: 'copied', side: message.side });
+                try {
+                    await vscode.env.clipboard.writeText(code);
+                    await safePostMessage({ type: 'copied', side: message.side });
+                } catch (err) {
+                    await safePostMessage({ type: 'error', error: errorMessage(err) });
+                }
                 return;
             }
             if (message.type === 'choose-folder') {

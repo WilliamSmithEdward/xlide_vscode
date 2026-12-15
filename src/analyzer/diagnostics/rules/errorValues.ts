@@ -314,7 +314,7 @@ export function checkErrorValues(
 									const bodyText = source.slice(node.span.start, footer.start).toLowerCase();
 									const copy = new Map(base);
 									for (const name of base.keys()) {
-										if (new RegExp(`\\b${name}\\s*=`).test(bodyText)) {
+										if (new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*=`).test(bodyText)) {
 											copy.delete(name);
 										}
 									}

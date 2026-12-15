@@ -579,7 +579,7 @@ function nothingResultMemberAccess(
 		if (toks[end + 1]?.rawText !== '.' || !tokenName(toks[end + 2])) {
 			continue;
 		}
-		const setsNothing = fn.body.length > 0 && new RegExp(`\\bset\\s+${fn.name}\\s*=\\s*nothing\\b`, 'i').test(source.slice(fn.span.start, fn.span.end));
+		const setsNothing = fn.body.length > 0 && new RegExp(`\\bset\\s+${fn.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*=\\s*nothing\\b`, 'i').test(source.slice(fn.span.start, fn.span.end));
 		out.push({
 			start: toks[i].start,
 			end: toks[end].end,
@@ -889,7 +889,7 @@ function walkObjectState(
 					const afterToks = statementTokensAfterLeadingLabel(source, after.span);
 					const named = afterToks.some((tok) => {
 						const lower = tokenName(tok)?.toLowerCase();
-						return lower !== undefined && locals.has(lower) && new RegExp(`\\b${lower}\\b`).test(inBody);
+						return lower !== undefined && locals.has(lower) && new RegExp(`\\b${lower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(inBody);
 					});
 					if (!named) {
 						checkObjectVariableNotSetStatement(source, after, locals, state, setAnywhere, memberCtx, report, lets, facts, defaultQueries);
@@ -1833,7 +1833,7 @@ function localObjectVariablesFor(
 	for (const child of setsNothing ? (procSym?.children ?? []) : []) {
 		const type = normalizeType(child.asType);
 		if (child.kind === 'localVariable' && child.visibility !== 'Static' && !child.isArray && (type === undefined || type === 'variant')
-			&& new RegExp(`\\bset\\s+${child.name}\\s*=\\s*nothing\\b`, 'i').test(text)) {
+			&& new RegExp(`\\bset\\s+${child.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*=\\s*nothing\\b`, 'i').test(text)) {
 			out.set(child.name.toLowerCase(), { name: child.name, asType: 'Variant', variant: true });
 		}
 	}
@@ -1842,7 +1842,7 @@ function localObjectVariablesFor(
 	const hidden = new Set([...(procSym?.children ?? []).map((child) => child.name.toLowerCase()), proc.name.toLowerCase()]);
 	for (const child of setsNothing ? moduleObjectVariableCandidates(symbols) : []) {
 		if (!hidden.has(child.name.toLowerCase()) && child.asType
-			&& resolveObjectType(child.asType) !== undefined && new RegExp(`\\bset\\s+${child.name}\\s*=\\s*nothing\\b`, 'i').test(text)) {
+			&& resolveObjectType(child.asType) !== undefined && new RegExp(`\\bset\\s+${child.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*=\\s*nothing\\b`, 'i').test(text)) {
 			out.set(child.name.toLowerCase(), { name: child.name, asType: child.asType, module: true });
 		}
 	}

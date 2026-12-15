@@ -838,7 +838,7 @@ function deleteDrawingShape(pkg: Package, parts: SheetParts, shape: DrawingShape
 	pkg.write(path, rest);
 	// A picture's image and a chart's parts go with it, unless still used.
 	for (const id of [...removed.matchAll(/\br:(?:embed|link|id)="([^"]+)"/g)].map((m) => m[1])) {
-		if (new RegExp(`\\br:(?:embed|link|id)="${id}"`).test(rest)) { continue; }
+		if (new RegExp(`\\br:(?:embed|link|id)="${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`).test(rest)) { continue; }
 		const rel = pkg.relationships(path).find((r) => r.id === id);
 		pkg.removeRelationship(path, id);
 		if (rel && pkg.has(rel.path) && !pkg.isReferenced(rel.path)) { pkg.removePart(rel.path); }

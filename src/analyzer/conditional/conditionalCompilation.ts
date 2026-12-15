@@ -1544,53 +1544,102 @@ function like(left: ConditionalValue, right: ConditionalValue): ConditionalValue
 	if (subject === undefined || pattern === undefined) {
 		return undefined;
 	}
-	const regex = likePatternRegex(pattern);
-	return regex === undefined ? undefined : regex.test(subject);
+	return matchConditionalLike(subject, pattern);
 }
 
 /**
- * A Like pattern as a regular expression: `?` one character, `*` any run, `#`
- * a digit, and `[...]` a character list, which `!` negates and `a-z` spans.
- * Undefined for a pattern VBA refuses at run time, a `[` never closed.
+ * Matches a VBA `#If ... Like ...` pattern in O(|subject| * |pattern|) time
+ * without NFA regex backtracking: `?` one character, `*` any run, `#` a digit,
+ * and `[...]` a character list (`!` negates, `a-z` spans, `[]` matches empty,
+ * `[!]` matches literal `!`). Case-insensitive per MS-VBAL 5.6.9.6.
  */
-function likePatternRegex(pattern: string): RegExp | undefined {
-	let source = '';
+function matchConditionalLike(subject: string, pattern: string): boolean | undefined {
+	type Tok = { kind: 'star' } | { kind: 'any' } | { kind: 'digit' } | { kind: 'lit'; ch: string } | { kind: 'class'; negate: boolean; ranges: Array<[string, string]>; chars: string };
+	const tokens: Tok[] = [];
 	for (let i = 0; i < pattern.length; i++) {
 		const ch = pattern[i];
 		if (ch === '?') {
-			source += '[\\s\\S]';
+			tokens.push({ kind: 'any' });
 		} else if (ch === '*') {
-			source += '[\\s\\S]*';
+			if (tokens[tokens.length - 1]?.kind !== 'star') {
+				tokens.push({ kind: 'star' });
+			}
 		} else if (ch === '#') {
-			source += '[0-9]';
+			tokens.push({ kind: 'digit' });
 		} else if (ch === '[') {
 			const close = pattern.indexOf(']', i + 1);
 			if (close < 0) {
 				return undefined;
 			}
 			let list = pattern.slice(i + 1, close);
-			const negated = list.startsWith('!');
-			if (negated) {
+			const negate = list.startsWith('!');
+			if (negate) {
 				list = list.slice(1);
 			}
 			if (list.length === 0) {
 				// MS-VBAL 5.6.9.6: `[]` matches zero characters, `[!]` matches a literal `!`.
-				source += negated ? '!' : '';
+				if (negate) {
+					tokens.push({ kind: 'lit', ch: '!' });
+				}
 			} else {
-				const escaped = list.replace(/[\\\]^]/g, (c) => `\\${c}`);
-				source += negated ? `[^${escaped}]` : `[${escaped}]`;
+				const ranges: Array<[string, string]> = [];
+				let chars = '';
+				for (let j = 0; j < list.length; j++) {
+					if (j + 2 < list.length && list[j + 1] === '-') {
+						if (list[j] > list[j + 2]) {
+							return undefined;
+						}
+						ranges.push([list[j].toLowerCase(), list[j + 2].toLowerCase()]);
+						j += 2;
+					} else {
+						chars += list[j].toLowerCase();
+					}
+				}
+				tokens.push({ kind: 'class', negate, ranges, chars });
 			}
 			i = close;
 		} else {
-			source += ch.replace(/[.*+?^${}()|[\]\\/]/g, (c) => `\\${c}`);
+			tokens.push({ kind: 'lit', ch: ch.toLowerCase() });
 		}
 	}
-	try {
-		return new RegExp(`^${source}$`, 'iu');
-	} catch {
-		// A range written backwards, `[z-a]`, is a run-time error in VBA too.
-		return undefined;
+	const matchesTok = (tok: Tok, rawCh: string): boolean => {
+		if (tok.kind === 'any') { return true; }
+		if (tok.kind === 'digit') { return rawCh >= '0' && rawCh <= '9'; }
+		const c = rawCh.toLowerCase();
+		if (tok.kind === 'lit') { return c === tok.ch; }
+		if (tok.kind === 'class') {
+			let hit = tok.chars.includes(c);
+			if (!hit) {
+				for (const [lo, hi] of tok.ranges) {
+					if (c >= lo && c <= hi) { hit = true; break; }
+				}
+			}
+			return tok.negate ? !hit : hit;
+		}
+		return false;
+	};
+	const chars = [...subject];
+	const n = chars.length;
+	let dp = new Uint8Array(n + 1);
+	dp[0] = 1;
+	for (const tok of tokens) {
+		const next = new Uint8Array(n + 1);
+		if (tok.kind === 'star') {
+			let seen = 0;
+			for (let j = 0; j <= n; j++) {
+				if (dp[j]) { seen = 1; }
+				next[j] = seen;
+			}
+		} else {
+			for (let j = 0; j < n; j++) {
+				if (dp[j] && matchesTok(tok, chars[j])) {
+					next[j + 1] = 1;
+				}
+			}
+		}
+		dp = next;
 	}
+	return dp[n] === 1;
 }
 
 /** `Is` compares object references, and the only one a directive can name is Nothing. */

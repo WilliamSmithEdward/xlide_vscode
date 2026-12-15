@@ -236,7 +236,7 @@ export class Package {
 	removeRelationship(part: string, id: string): void {
 		const rels = relsPathOf(part);
 		if (!this.zip.has(rels)) { return; }
-		const xml = this.read(rels).replace(new RegExp(`<Relationship\\b[^>]*\\bId="${id}"[^>]*/>`), '');
+		const xml = this.read(rels).replace(new RegExp(`<Relationship\\b[^>]*\\bId="${escapeRegExp(id)}"[^>]*/>`), '');
 		if (/<Relationship\b/.test(xml)) {
 			this.write(rels, xml);
 		} else {
@@ -256,7 +256,7 @@ export class Package {
 
 	ensureDefault(extension: string, contentType: string): void {
 		const xml = this.read(CONTENT_TYPES);
-		if (!new RegExp(`<Default\\b[^>]*Extension="${extension}"`, 'i').test(xml)) {
+		if (!new RegExp(`<Default\\b[^>]*Extension="${escapeRegExp(extension)}"`, 'i').test(xml)) {
 			this.write(
 				CONTENT_TYPES,
 				xml.replace(/(<Types\b[^>]*>)/, (open) => `${open}<Default Extension="${extension}" ContentType="${contentType}"/>`),
