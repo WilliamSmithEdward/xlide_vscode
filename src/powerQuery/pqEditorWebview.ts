@@ -320,8 +320,8 @@ export function swapAdjacentSteps(
 	const bRefsA = renameIdentifierInMExpression(b.expression, a.name, refProbe) !== b.expression;
 	const aRefsPred = !!predName && renameIdentifierInMExpression(a.expression, predName, refProbe) !== a.expression;
 
-	if (firstIdx === 0 && bRefsA) {
-		// Cannot move step 1 before step 0 when step 1 depends on step 0.
+	if (bRefsA && (!predName || !aRefsPred)) {
+		// Cannot move step B before step A when B depends on A and A cannot be rewired around B.
 		return false;
 	}
 	if (predName && bRefsA && aRefsPred) {
@@ -541,12 +541,15 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 			const timing = result.elapsedMs !== undefined
 				? ` in ${result.elapsedMs}ms${result.sessionReused ? ' (warm)' : ''}`
 				: '';
-			await this.refreshState(
-				result.source === 'excel-com'
-					? `Previewed "${queryName}"${stepSuffix} (${result.totalRowCount ?? result.rows.length} rows${timing}).`
-					: result.message ?? 'Preview complete.',
-				{ activateTab: 'preview' },
-			);
+			const statusMessage = result.source === 'excel-com'
+				? `Previewed "${queryName}"${stepSuffix} (${result.totalRowCount ?? result.rows.length} rows${timing}).`
+				: result.message ?? 'Preview complete.';
+			this._post({
+				type: 'previewResult',
+				preview: result,
+				statusMessage,
+				activateTab: 'preview',
+			});
 		} catch (err) {
 			if (this._disposed || pSeq !== this._previewSeq) { return; }
 			this._post({ type: 'previewDone' });
@@ -2488,7 +2491,22 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 
   window.addEventListener('message', (event) => {
     const msg = event.data;
-    if (msg.type === 'state') {
+    if (msg.type === 'previewResult') {
+      previewLoading = false;
+      clearError();
+      if (state) {
+        state.preview = msg.preview;
+        state.statusMessage = msg.statusMessage;
+      }
+      if (msg.activateTab === 'preview' && activeTab !== 'preview') {
+        activeTab = 'preview';
+        document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.getAttribute('data-tab') === activeTab));
+      }
+      renderRibbon();
+      renderCenter();
+      renderSettings();
+      $('status').textContent = msg.statusMessage || '';
+    } else if (msg.type === 'state') {
       const prevName = lastQueryName;
       state = msg.payload;
       previewLoading = false;

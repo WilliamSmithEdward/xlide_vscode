@@ -87,7 +87,10 @@ export function gitModuleCompareDeps(bridge: ProjectEngine): GitModuleCompareDep
 			return gitRunner(configuredGitPath());
 		},
 		async currentModules(projectPath) {
-			const modules = await bridge.call<ModuleEntry[]>('readModules', { path: projectPath });
+			const modules = await bridge.call<ModuleEntry[]>('readModules', {
+				path: projectPath,
+				...(isVb6ProjectPath(projectPath) ? { full: true } : {}),
+			});
 			return modules
 				.filter((module) => module.source !== undefined)
 				.map((module) => ({ name: module.name, source: module.source ?? '', filePath: module.filePath }));
@@ -109,6 +112,9 @@ export function gitModuleCompareDeps(bridge: ProjectEngine): GitModuleCompareDep
 				const refDir = path.posix.dirname(ref.relativePath);
 				const out: ModuleSnapshot[] = [];
 				for (const modRef of manifest.modules) {
+					if (modRef.kind === 'relateddoc') {
+						continue;
+					}
 					const relPosix = path.posix.normalize(
 						refDir === '.'
 							? modRef.file.replace(/\\/g, '/')
@@ -124,7 +130,7 @@ export function gitModuleCompareDeps(bridge: ProjectEngine): GitModuleCompareDep
 					const source = decodeVb6(bytes);
 					const filePath = path.resolve(projectDir, modRef.file.replace(/\\/g, path.sep));
 					const fallbackName = modRef.name ?? path.basename(filePath).replace(/\.[^.]+$/, '');
-					const name = attributeValue(source, 'VB_Name') ?? fallbackName;
+					const name = attributeValue(source, 'VB_Name') || fallbackName;
 					out.push({ name, source, filePath });
 				}
 				return out;

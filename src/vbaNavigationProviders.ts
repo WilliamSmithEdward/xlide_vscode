@@ -20,6 +20,7 @@ import {
     findRenameCollision,
 } from './vbaRenameValidation';
 import {
+    precededByMemberAccessDot,
     resolveProcedureLabelDefinitionAt,
     resolveTypeReferenceAt,
     type VbaProjectClassMemberDefinition,
@@ -636,6 +637,10 @@ export class VbaRenameProvider implements vscode.RenameProvider {
             );
         if (memberDefinitions.length > 0 || (memberAtDefinition?.definitions?.length ?? 0) > 0) {
             return { range: wordRange, placeholder: word };
+        }
+        const wordStartOffset = document.offsetAt(wordRange.start);
+        if (precededByMemberAccessDot(source, wordStartOffset)) {
+            throw new Error(`Cannot rename '${word}': it is not a renameable member in this project.`);
         }
 
         const scope = project.referenceScope(

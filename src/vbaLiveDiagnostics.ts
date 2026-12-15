@@ -989,7 +989,11 @@ export function registerVbaDiagnostics(
             }
             if (editor) {
                 const activeKey = editor.document.uri.toString();
-                if (lastDiagnostics.get(activeKey)?.version !== editor.document.version) {
+                const fullFresh = lastDiagnostics.get(activeKey)?.version === editor.document.version;
+                const earlyEntry = lastEarlyDiagnostics.get(activeKey);
+                const earlyComplete = earlyEntry?.version === editor.document.version
+                    && earlyEntry.completeGeneration !== undefined;
+                if (!fullFresh && !earlyComplete) {
                     scheduler.schedule(editor.document, {
                         localDelayMs: DIAGNOSTIC_OPEN_LOCAL_DELAY_MS,
                         fullDelayMs: DIAGNOSTIC_OPEN_FULL_DELAY_MS,

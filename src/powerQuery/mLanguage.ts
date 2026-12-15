@@ -859,7 +859,7 @@ function findTopLevelMatchingIn(tokens: readonly MToken[]): MToken | undefined {
 
 function computeNonReferenceIndices(tokens: readonly MToken[]): Set<number> {
 	const skip = new Set<number>();
-	const bracketStack: boolean[] = [];
+	const bracketFrames: Array<{ mode: 'fieldOrKey' | 'value'; parenDepth: number; braceDepth: number }> = [];
 	const lambdaScopes: Array<{ names: Set<string>; parenDepth: number; bracketDepth: number; braceDepth: number; letDepth: number }> = [];
 	let parenDepth = 0;
 	let bracketDepth = 0;
@@ -918,15 +918,22 @@ function computeNonReferenceIndices(tokens: readonly MToken[]): Set<number> {
 		}
 		if (tok.text === '[') {
 			bracketDepth++;
-			bracketStack.push(true);
+			bracketFrames.push({ mode: 'fieldOrKey', parenDepth, braceDepth });
 			continue;
 		}
 		if (tok.text === ']') {
 			bracketDepth = Math.max(0, bracketDepth - 1);
-			bracketStack.pop();
+			bracketFrames.pop();
 			while (lambdaScopes.length > 0) {
 				const top = lambdaScopes[lambdaScopes.length - 1];
 				if (bracketDepth < top.bracketDepth) { lambdaScopes.pop(); } else { break; }
+			}
+			continue;
+		}
+		if (tok.text === '=') {
+			const topFrame = bracketFrames[bracketFrames.length - 1];
+			if (topFrame && topFrame.mode === 'fieldOrKey' && parenDepth === topFrame.parenDepth && braceDepth === topFrame.braceDepth) {
+				topFrame.mode = 'value';
 			}
 			continue;
 		}
@@ -954,6 +961,12 @@ function computeNonReferenceIndices(tokens: readonly MToken[]): Set<number> {
 			continue;
 		}
 		if (tok.text === ',' || tok.text === ';') {
+			if (tok.text === ',') {
+				const topFrame = bracketFrames[bracketFrames.length - 1];
+				if (topFrame && parenDepth === topFrame.parenDepth && braceDepth === topFrame.braceDepth) {
+					topFrame.mode = 'fieldOrKey';
+				}
+			}
 			while (lambdaScopes.length > 0) {
 				const top = lambdaScopes[lambdaScopes.length - 1];
 				if (parenDepth === top.parenDepth && bracketDepth === top.bracketDepth && braceDepth === top.braceDepth && letDepth === top.letDepth) {
@@ -969,9 +982,10 @@ function computeNonReferenceIndices(tokens: readonly MToken[]): Set<number> {
 		}
 		const prev = tokens[i - 1]?.text;
 		const next = tokens[i + 1]?.text;
-		// Member access `.Member`, field access `[Field]`, or record literal key `[A = 1, Source = 2]`
-		// Note: only skip `ident =` when immediately preceded by `[` or `,` so `[Flag = if Source = null then 0 else 1]` keeps `Source`!
-		if (prev === '.' || prev === '[' || (bracketStack.length > 0 && prev === ',' && next === '=')) {
+		// Member access `.Member`, field access `[Order Date]`, or record literal key `[Line Total = 1]`
+		const topFrame = bracketFrames[bracketFrames.length - 1];
+		const inBracketFieldOrKey = !!topFrame && topFrame.mode === 'fieldOrKey' && parenDepth === topFrame.parenDepth && braceDepth === topFrame.braceDepth;
+		if (prev === '.' || prev === '[' || inBracketFieldOrKey || (bracketFrames.length > 0 && prev === ',' && next === '=')) {
 			skip.add(i);
 			continue;
 		}

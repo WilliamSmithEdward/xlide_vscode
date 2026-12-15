@@ -68,11 +68,13 @@ export function registerVbaMemberCompletion(
 			'=',
 		),
 		vscode.workspace.onDidChangeTextDocument((event) => {
+			// Deliver dirty-state and save/revert events (contentChanges.length === 0)
+			// to canonicalCase so single edits on clean files get confirmed and reverts reset.
+			canonicalCase.handleTextDocumentChange(event);
 			if (event.contentChanges.length === 0) {
 				return;
 			}
 			keywordSnippets.handleTextDocumentChange(event);
-			canonicalCase.handleTextDocumentChange(event);
 			provider.handleTextDocumentChange(event);
 			// Drop the project's derived editor-context cache when ANY of its
 			// modules is edited (even unsaved), so completion/hover for one module

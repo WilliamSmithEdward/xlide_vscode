@@ -226,7 +226,7 @@ export function shapeFormValues(shape: ShapeInfo | undefined, defaults: { type?:
 		fontItalic: font?.italic === true,
 		fontUnderline: font?.underline === true,
 		fontColor: font?.color ?? '#000000',
-		fontColorFromStyle: false,
+		fontColorFromStyle: !font?.color,
 	};
 }
 
@@ -434,8 +434,10 @@ export function shapeEditFromForm(model: ShapeEditorModel, values: ShapeFormValu
 			if (values[field] !== initial[field]) { font[key] = values[field]; }
 		}
 		if (values.fontColorFromStyle) {
-			font.color = '';
-		} else if (values.fontColor.trim().toUpperCase() !== initial.fontColor.trim().toUpperCase()) {
+			if (!initial.fontColorFromStyle) {
+				font.color = '';
+			}
+		} else if (initial.fontColorFromStyle || values.fontColor.trim().toUpperCase() !== initial.fontColor.trim().toUpperCase()) {
 			font.color = color('fontColor', 'The font color');
 		}
 		if (Object.keys(font).length > 0) { set('font', font); }
