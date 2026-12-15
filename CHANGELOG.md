@@ -2,6 +2,21 @@
 
 All notable changes to **XLIDE: VBA for VS Code** are documented here.
 
+## [12.0.0] - 2026-12-14
+
+Introduces full **Power Query (M)** support for Excel workbooks (Explorer tree, XLIDE Outline, modal Power Query Editor with live previews, M IntelliSense, M static analysis, database connectors, and agent tools), alongside 13 rounds of live Office 16.0 VBE Oracle-verified VBA analyzer fixes and wide-ranging stability, performance, and 4-host Office parity improvements.
+
+- **Power Query Explorer, Modal Editor, Outline, and M Language Support (#1816, #1818, #1819, #1820, #1826, #1827, #1828):**
+  - Browse Excel workbook Power Queries (including query groups/folders) directly in the XLIDE Explorer tree and inspect applied steps in **XLIDE Outline**.
+  - Open any query in the modal **Power Query Editor** with an interactive Applied Steps sidebar, formula bar, Query Settings panel, rename/duplicate/delete/reorder actions, and a **Query Excel** live preview powered by a warm Excel COM worker (plus local preview and database connector wizard for SQL Server, SQLite, PostgreSQL, MySQL, Oracle, OData, and ODBC).
+  - Edit raw `.pq` M code via the `xlide-pq` virtual filesystem with full Power Query M syntax highlighting, completion, hover, signature help, go-to-definition, document symbols, formatting, proactive workspace static analysis with quick fixes (such as unused step detection), and Power Query agent/MCP tools.
+- **VBE Oracle-Verified VBA Analyzer Correctness (Rounds 1 through 13) (#1804, #1805, #1806, #1807, #1808, #1809, #1810, #1836, #1839, #1840, #1841, #1843, #1848, #1849, #1850):**
+  - Verified dozens of compile-time and runtime edge cases directly against live Office 16.0 VBE across Excel, Word, PowerPoint, and Access: bare expression calls missing required arguments (#1803), `#If` conditional compilation, `Implements` interface member and `Property Get`/`Let`/`Set` signature validation, `With` scalar/array targets, `For` / `For Each` loop types and banker's-rounded integer bounds (#1842), `Case Is` reversed operators, `TypeOf ... Is` missing library references, `Const` and `Enum` expressions, `Null`/error/Variant coercions, locked arrays, file I/O statements, procedure labels, and dataflow/straight-line value tracking.
+- **Binary Engine, Editor Providers, UI/UX, and 4-Host Parity Hardening (#1813, #1814, #1815, #1821, #1822, #1823, #1824, #1825, #1830, #1831, #1832, #1833, #1834, #1835, #1845, #1846, #1847):**
+  - Ignored the outer `Size` field on `REFERENCEPROJECT` (`0x000E`) `dir` stream records when reading VBA projects so MBCS/cp932 project paths load without truncation (#1846, pyOpenVBA#716).
+  - Hover tooltips now show array bounds and `()` suffixes on VBA array variables (#1829, #1831).
+  - Hardened completion, hover, signature help, navigation, formatter, refactorings, quick fixes, UserForm/VB6 form and shape designers, Module Search, Outline, Status Bar, Sidebar, Git compare, PowerShell quoting, VFS/worker caching, and Excel/Word/PowerPoint/Access container parity.
+
 ## [11.6.1] - 2026-12-11
 
 Adds verified `VBE7.DLL` parameter data types to built-in VBA runtime signatures and enables deterministic enum and runtime argument type linting.
