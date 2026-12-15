@@ -169,7 +169,7 @@ export function registerVb6FormDesigner(
 					if (disposed) { return; }
 					if (panel.webview.html) {
 						// The canvas keeps the last good form; the strip names the problem.
-						void panel.webview.postMessage({ type: 'markupError', message: errorMessage(err) });
+						void panel.webview.postMessage({ type: 'markupError', message: errorMessage(err) }).then(undefined, () => undefined);
 						return;
 					}
 					panel.webview.html = renderWebviewErrorPageHtml({
@@ -220,6 +220,7 @@ export function registerVb6FormDesigner(
 						op,
 						pendingBytes: pendingOf()?.bytes ?? 0,
 					});
+					if (disposed) { return; }
 					// The gesture rewrote the header of the text it was given. The
 					// document may have moved on below that header meanwhile; only
 					// the header span is replaced, and only while it is still the
@@ -250,10 +251,12 @@ export function registerVb6FormDesigner(
 				if (!header.endsWith(eol)) { header += eol; }
 				const end = vb6HeaderEndOf(text, paneHeader ?? undefined);
 				if (end === undefined) {
-					void panel.webview.postMessage({
-						type: 'markupError',
-						message: 'The document no longer opens with a form header this text can replace; edit the file in the text editor.',
-					});
+					if (!disposed) {
+						void panel.webview.postMessage({
+							type: 'markupError',
+							message: 'The document no longer opens with a form header this text can replace; edit the file in the text editor.',
+						}).then(undefined, () => undefined);
+					}
 					return;
 				}
 				paneHeader = header;

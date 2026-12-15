@@ -1098,31 +1098,38 @@ function receiverTypeFromParenthesizedReceiver(
 	offset: number,
 	ctx: MemberCompletionContext,
 ): string | undefined {
-	if (endIndex < 0 || tokens[endIndex].rawText !== ')') {
-		return undefined;
+	let lo = 0;
+	let hi = endIndex;
+	const MAX_PAREN_RECEIVER_DEPTH = 64;
+	for (let depth = 0; depth < MAX_PAREN_RECEIVER_DEPTH; depth++) {
+		if (hi < lo || tokens[hi]?.rawText !== ')') {
+			return undefined;
+		}
+		const open = matchParenLeft(tokens, hi);
+		if (open < lo) {
+			return undefined;
+		}
+		// After a name or another list the parentheses hold arguments, not a
+		// grouped receiver: `k.Wrap(r).Caption` with k late-bound is Wrap's
+		// result, whatever r is (issue #594).
+		const before = open > lo ? tokens[open - 1] : undefined;
+		if (before && (isIdentLike(before) || before.rawText === ')' || before.rawText === ']')) {
+			return undefined;
+		}
+		const innerLo = open + 1;
+		const innerHi = hi - 1;
+		if (innerLo > innerHi) {
+			return undefined;
+		}
+		const expressionTokens = tokens.slice(innerLo, innerHi + 1);
+		const resolved = receiverTypeFromExpressionTokens(expressionTokens, source, offset, ctx);
+		if (resolved !== undefined) {
+			return resolved;
+		}
+		lo = innerLo;
+		hi = innerHi;
 	}
-	const open = matchParenLeft(tokens, endIndex);
-	if (open < 0) {
-		return undefined;
-	}
-	// After a name or another list the parentheses hold arguments, not a
-	// grouped receiver: `k.Wrap(r).Caption` with k late-bound is Wrap's
-	// result, whatever r is (issue #594).
-	const before = tokens[open - 1];
-	if (before && (isIdentLike(before) || before.rawText === ')' || before.rawText === ']')) {
-		return undefined;
-	}
-	const expressionTokens = tokens.slice(open + 1, endIndex);
-	return (
-		receiverTypeFromExpressionTokens(expressionTokens, source, offset, ctx) ??
-		receiverTypeFromParenthesizedReceiver(
-			expressionTokens,
-			expressionTokens.length - 1,
-			source,
-			offset,
-			ctx,
-		)
-	);
+	return undefined;
 }
 
 function receiverTypeFromChain(

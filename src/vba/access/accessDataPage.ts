@@ -99,8 +99,12 @@ export class AccessDataPage {
 	}
 
 	slots(): number[] {
+		const count = this.slotCount;
+		if (OFFSET_ROW_TABLE + count * 2 > ACCESS_PAGE_SIZE) {
+			throw new AccessFormatError(`Data page reports ${count} slots, exceeding page capacity.`);
+		}
 		const out: number[] = [];
-		for (let i = 0; i < this.slotCount; i += 1) {
+		for (let i = 0; i < count; i += 1) {
 			out.push(this.raw.readUInt16LE(OFFSET_ROW_TABLE + i * 2));
 		}
 		return out;

@@ -39,11 +39,17 @@ export function containerStorageName(id: number): string {
 	return `i${id < 10 ? `0${id}` : String(id)}`;
 }
 
+const MAX_FORM_CONTAINER_DEPTH = 32;
+
 export function parseFormPackage(
 	cfb: Cfb,
 	path: readonly string[],
 	codec: OformsTextCodec = LATIN1_CODEC,
+	depth = 0,
 ): FormPackage {
+	if (depth > MAX_FORM_CONTAINER_DEPTH) {
+		throw new RangeError(`form container nesting exceeds maximum depth (${MAX_FORM_CONTAINER_DEPTH})`);
+	}
 	const f = cfb.getStreamAtPath(path, 'f');
 	const o = cfb.getStreamAtPath(path, 'o');
 	const form = parseFormStream(f, codec);
@@ -61,7 +67,7 @@ export function parseFormPackage(
 		if (!cfb.hasStoragePath([...path, child])) {
 			throw new RangeError(`container ${child} has no storage under ${path.join('/')}`);
 		}
-		pkg.containers.set(siteId(site), parseFormPackage(cfb, [...path, child], codec));
+		pkg.containers.set(siteId(site), parseFormPackage(cfb, [...path, child], codec, depth + 1));
 	}
 	return pkg;
 }

@@ -436,16 +436,29 @@ const SCALAR_OPERATORS: ReadonlySet<string> = new Set(['+', '-', '*', '/', '\\',
 
 /** An argument that is provably a value: a literal, a typed variable or element, a value call, or arithmetic on those. */
 function provablyScalar(expr: ExprNode, env: ReadonlyMap<string, string>, shadowed: (name: string) => boolean): boolean {
-	if (expr.exprKind === 'ParenExpr') {
-		return provablyScalar(expr.inner, env, shadowed);
+	const stack: ExprNode[] = [expr];
+	while (stack.length > 0) {
+		const current = stack.pop()!;
+		if (current.exprKind === 'ParenExpr') {
+			stack.push(current.inner);
+			continue;
+		}
+		if (current.exprKind === 'UnaryExpr' && current.operator === '-') {
+			stack.push(current.operand);
+			continue;
+		}
+		if (current.exprKind === 'BinaryExpr') {
+			if (!SCALAR_OPERATORS.has(current.operator)) {
+				return false;
+			}
+			stack.push(current.right, current.left);
+			continue;
+		}
+		if (nonObjectOperand(current, env, (inner) => runtimeValueResult(inner, 'is', env, shadowed)) === undefined) {
+			return false;
+		}
 	}
-	if (expr.exprKind === 'UnaryExpr' && expr.operator === '-') {
-		return provablyScalar(expr.operand, env, shadowed);
-	}
-	if (expr.exprKind === 'BinaryExpr') {
-		return SCALAR_OPERATORS.has(expr.operator) && provablyScalar(expr.left, env, shadowed) && provablyScalar(expr.right, env, shadowed);
-	}
-	return nonObjectOperand(expr, env, (inner) => runtimeValueResult(inner, 'is', env, shadowed)) !== undefined;
+	return true;
 }
 
 /**

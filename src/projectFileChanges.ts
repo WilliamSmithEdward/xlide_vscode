@@ -144,7 +144,17 @@ export async function recordProjectWrite<T>(projectPath: string, write: () => Pr
 export function watchWorkspaceProjectFiles(): vscode.Disposable {
     const watcher = vscode.workspace.createFileSystemWatcher(MACRO_CONTAINER_GLOB);
     const check = (uri: vscode.Uri): void => scheduleProjectFileCheck(uri.fsPath);
-    return vscode.Disposable.from(watcher.onDidChange(check), watcher.onDidCreate(check), watcher);
+    return vscode.Disposable.from(
+        watcher.onDidChange(check),
+        watcher.onDidCreate(check),
+        watcher,
+        new vscode.Disposable(() => {
+            for (const timer of settling.values()) {
+                clearTimeout(timer);
+            }
+            settling.clear();
+        }),
+    );
 }
 
 interface ProjectFileWatch {
@@ -194,6 +204,11 @@ export function watchProjectFile(projectPath: string): vscode.Disposable {
         mine.holders -= 1;
         if (mine.holders === 0) {
             mine.subscriptions?.dispose();
+            const pendingTimer = settling.get(key);
+            if (pendingTimer) {
+                clearTimeout(pendingTimer);
+                settling.delete(key);
+            }
             if (watches.get(key) === mine) {
                 watches.delete(key);
             }

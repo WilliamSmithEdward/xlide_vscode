@@ -118,6 +118,9 @@ export function parseAccessDesign(blob: Buffer): AccessDesign {
 			at += 6;
 			type = code;
 			if (id === OPEN_CONTROL) {
+				if (at + 2 > blob.length) {
+					break;
+				}
 				type = blob.readUInt16LE(at);
 				at += 2;
 			}

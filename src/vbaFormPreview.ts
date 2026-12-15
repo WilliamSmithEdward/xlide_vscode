@@ -235,7 +235,7 @@ export function registerFormPreview(
 					if (disposed) { return; }
 					if (panel.webview.html) {
 						// Keep the live designer canvas intact and surface the error on the status strip.
-						void panel.webview.postMessage({ type: 'markupError', message: errorMessage(err) });
+						void panel.webview.postMessage({ type: 'markupError', message: errorMessage(err) }).then(undefined, () => undefined);
 						return;
 					}
 					panel.webview.html = renderWebviewErrorPageHtml({
@@ -254,12 +254,12 @@ export function registerFormPreview(
 					await syncScratchToText(document.getText());
 				} catch (err) {
 					if (!disposed) {
-						void panel.webview.postMessage({ type: 'markupError', message: errorMessage(err) });
+						void panel.webview.postMessage({ type: 'markupError', message: errorMessage(err) }).then(undefined, () => undefined);
 					}
 					return;
 				}
 				if (disposed) { return; }
-				void panel.webview.postMessage({ type: 'markupOk' });
+				void panel.webview.postMessage({ type: 'markupOk' }).then(undefined, () => undefined);
 				// A pending typing debounce can fire right after a gesture
 				// already rendered this very text; repeating the render only
 				// flickers.
@@ -307,6 +307,7 @@ export function registerFormPreview(
 						'readFormMarkup',
 						{ path: scratchPath, module: moduleName },
 					);
+					if (disposed) { return; }
 					appliedText = markup;
 					await setDocumentText(markup, true);
 					await render(selectAfter(result));
@@ -354,6 +355,7 @@ export function registerFormPreview(
 						'readFormMarkup',
 						{ path: scratchPath, module: moduleName },
 					);
+					if (disposed) { return; }
 					appliedText = markup;
 					await setDocumentText(markup, true);
 					const keepSelected = message.type === 'remove'

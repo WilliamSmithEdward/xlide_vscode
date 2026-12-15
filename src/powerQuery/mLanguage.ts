@@ -522,37 +522,59 @@ export function analyzePowerQueryGraph(
 		adj.set(q.name.toLowerCase(), [...q.dependencies]);
 	}
 	const reported = new Set<string>();
+	const knownAcyclic = new Set<string>();
 	const cycles: PowerQueryGraphCycle[] = [];
 
 	for (const q of queries) {
 		const startKey = q.name.toLowerCase();
+		if (knownAcyclic.has(startKey) || reported.has(startKey)) { continue; }
 		const stack: string[] = [q.name];
+		const inStack = new Set<string>([startKey]);
 		const visited = new Set<string>();
-		const dfs = (currKey: string): boolean => {
-			for (const dep of adj.get(currKey) ?? []) {
-				const depKey = dep.toLowerCase();
-				if (depKey === startKey) {
-					const cyclePath = [...stack, q.name];
-					if (!reported.has(startKey)) {
-						reported.add(startKey);
-						cycles.push({
-							queryName: q.name,
-							cycle: cyclePath,
-							message: `Cyclic query dependency detected: ${cyclePath.join(' -> ')}.`,
-						});
-					}
-					return true;
-				}
-				if (!visited.has(depKey) && adj.has(depKey)) {
-					visited.add(depKey);
-					stack.push(canonical.get(depKey) ?? dep);
-					if (dfs(depKey)) { return true; }
+		let sawAnyCycle = false;
+		const frames: Array<{ key: string; deps: string[]; idx: number }> = [
+			{ key: startKey, deps: adj.get(startKey) ?? [], idx: 0 },
+		];
+		while (frames.length > 0) {
+			const top = frames[frames.length - 1];
+			if (top.idx >= top.deps.length) {
+				frames.pop();
+				inStack.delete(top.key);
+				if (frames.length > 0) {
 					stack.pop();
 				}
+				continue;
 			}
-			return false;
-		};
-		dfs(startKey);
+			const dep = top.deps[top.idx++];
+			const depKey = dep.toLowerCase();
+			if (depKey === startKey) {
+				sawAnyCycle = true;
+				const cyclePath = [...stack, q.name];
+				if (!reported.has(startKey)) {
+					reported.add(startKey);
+					cycles.push({
+						queryName: q.name,
+						cycle: cyclePath,
+						message: `Cyclic query dependency detected: ${cyclePath.join(' -> ')}.`,
+					});
+				}
+				break;
+			}
+			if (inStack.has(depKey)) {
+				sawAnyCycle = true;
+				continue;
+			}
+			if (!visited.has(depKey) && !knownAcyclic.has(depKey) && adj.has(depKey)) {
+				visited.add(depKey);
+				inStack.add(depKey);
+				stack.push(canonical.get(depKey) ?? dep);
+				frames.push({ key: depKey, deps: adj.get(depKey) ?? [], idx: 0 });
+			}
+		}
+		if (!sawAnyCycle) {
+			knownAcyclic.add(startKey);
+			for (const v of visited) { knownAcyclic.add(v); }
+		}
 	}
 	return cycles;
 }
@@ -611,36 +633,57 @@ function detectCyclicSteps(
 ): void {
 	const stepByName = new Map(steps.map((s) => [s.name, s]));
 	const reported = new Set<string>();
+	const knownAcyclic = new Set<string>();
 	for (const step of steps) {
-		if (reported.has(step.name)) { continue; }
+		if (reported.has(step.name) || knownAcyclic.has(step.name)) { continue; }
 		const visited = new Set<string>();
+		const inStack = new Set<string>([step.name]);
 		const path: string[] = [step.name];
-		const dfs = (curr: string): boolean => {
-			for (const next of stepDeps.get(curr) ?? []) {
-				if (next === step.name) {
-					const cycle = [...path, step.name];
-					reported.add(step.name);
-					diagnostics.push({
-						code: 'pq-cyclic-step',
-						severity: 'error',
-						message: next === curr
-							? `Step '${step.name}' references itself without '@${step.name}', causing a cyclic reference error at runtime.`
-							: `Cyclic step dependency detected: ${cycle.join(' -> ')}.`,
-						start: step.startOffset,
-						end: step.startOffset + step.rawName.length,
-					});
-					return true;
-				}
-				if (!visited.has(next) && stepByName.has(next)) {
-					visited.add(next);
-					path.push(next);
-					if (dfs(next)) { return true; }
+		let sawAnyCycle = false;
+		const frames: Array<{ curr: string; deps: string[]; idx: number }> = [
+			{ curr: step.name, deps: [...(stepDeps.get(step.name) ?? [])], idx: 0 },
+		];
+		while (frames.length > 0) {
+			const top = frames[frames.length - 1];
+			if (top.idx >= top.deps.length) {
+				frames.pop();
+				inStack.delete(top.curr);
+				if (frames.length > 0) {
 					path.pop();
 				}
+				continue;
 			}
-			return false;
-		};
-		dfs(step.name);
+			const next = top.deps[top.idx++];
+			if (next === step.name) {
+				sawAnyCycle = true;
+				const cycle = [...path, step.name];
+				reported.add(step.name);
+				diagnostics.push({
+					code: 'pq-cyclic-step',
+					severity: 'error',
+					message: next === top.curr
+						? `Step '${step.name}' references itself without '@${step.name}', causing a cyclic reference error at runtime.`
+						: `Cyclic step dependency detected: ${cycle.join(' -> ')}.`,
+					start: step.startOffset,
+					end: step.startOffset + step.rawName.length,
+				});
+				break;
+			}
+			if (inStack.has(next)) {
+				sawAnyCycle = true;
+				continue;
+			}
+			if (!visited.has(next) && !knownAcyclic.has(next) && stepByName.has(next)) {
+				visited.add(next);
+				inStack.add(next);
+				path.push(next);
+				frames.push({ curr: next, deps: [...(stepDeps.get(next) ?? [])], idx: 0 });
+			}
+		}
+		if (!sawAnyCycle) {
+			knownAcyclic.add(step.name);
+			for (const v of visited) { knownAcyclic.add(v); }
+		}
 	}
 }
 

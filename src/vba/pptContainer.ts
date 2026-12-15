@@ -154,7 +154,12 @@ function vbaPersistId(doc: Buffer, state: PersistState): number | undefined {
 	return undefined;
 }
 
-function findDescendant(doc: Buffer, container: RecordHeader, recType: number): RecordHeader | undefined {
+const MAX_PPT_CONTAINER_DEPTH = 64;
+
+function findDescendant(doc: Buffer, container: RecordHeader, recType: number, depth = 0): RecordHeader | undefined {
+	if (depth >= MAX_PPT_CONTAINER_DEPTH) {
+		return undefined;
+	}
 	let cursor = container.start + 8;
 	while (cursor + 8 <= container.end) {
 		const child = readHeader(doc, cursor);
@@ -165,7 +170,7 @@ function findDescendant(doc: Buffer, container: RecordHeader, recType: number): 
 			return child;
 		}
 		if ((child.verInstance & 0xf) === 0xf) {
-			const nested = findDescendant(doc, child, recType);
+			const nested = findDescendant(doc, child, recType, depth + 1);
 			if (nested) {
 				return nested;
 			}
@@ -240,7 +245,10 @@ function locateVbaStorage(cfb: Cfb): VbaStorageLocation | undefined {
 		// Malformed persist chain: fall through to the scan.
 	}
 	let found: VbaStorageLocation | undefined;
-	const walk = (from: number, to: number): void => {
+	const walk = (from: number, to: number, depth: number): void => {
+		if (depth >= MAX_PPT_CONTAINER_DEPTH) {
+			return;
+		}
 		let cursor = from;
 		while (cursor + 8 <= to) {
 			const record = readHeader(doc, cursor);
@@ -248,7 +256,7 @@ function locateVbaStorage(cfb: Cfb): VbaStorageLocation | undefined {
 				return;
 			}
 			if ((record.verInstance & 0xf) === 0xf) {
-				walk(record.start + 8, record.end);
+				walk(record.start + 8, record.end, depth + 1);
 			} else if (record.recType === RT_EX_OLE_OBJ_STG) {
 				const storage = decodeStorageRecord(doc, record);
 				if (storage && isVbaProjectStorage(storage)) {
@@ -258,7 +266,7 @@ function locateVbaStorage(cfb: Cfb): VbaStorageLocation | undefined {
 			cursor = record.end;
 		}
 	};
-	walk(0, doc.length);
+	walk(0, doc.length, 0);
 	return found;
 }
 
@@ -328,7 +336,7 @@ export function pptWriteVbaStorage(cfb: Cfb, storage: Buffer): Cfb {
 	// need the delta applied when they referenced later bytes.
 	const shift = (value: number): number => (value > record.start ? value + delta : value);
 	for (const top of topLevelRecords(updated)) {
-		if (top.recType === RT_USER_EDIT_ATOM) {
+		if (top.recType === RT_USER_EDIT_ATOM && top.recLen >= 16) {
 			const payload = top.start + 8;
 			updated.writeUInt32LE(shift(updated.readUInt32LE(payload + 8)), payload + 8);
 			updated.writeUInt32LE(shift(updated.readUInt32LE(payload + 12)), payload + 12);
@@ -348,7 +356,7 @@ export function pptWriteVbaStorage(cfb: Cfb, storage: Buffer): Cfb {
 
 	const currentUser = Buffer.from(cfb.getStream('Current User'));
 	const cuHeader = readHeader(currentUser, 0);
-	if (cuHeader && cuHeader.recType === RT_CURRENT_USER_ATOM) {
+	if (cuHeader && cuHeader.recType === RT_CURRENT_USER_ATOM && cuHeader.recLen >= 12) {
 		const at = cuHeader.start + 8 + 8;
 		currentUser.writeUInt32LE(shift(currentUser.readUInt32LE(at)), at);
 	}

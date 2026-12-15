@@ -95,6 +95,8 @@ export class XlideDirtyModuleBackups implements vscode.Disposable {
             }
         }
         this._pendingWrites.clear();
+        this._writeGenerations.clear();
+        this._announced.clear();
     }
 
     private onDocumentChanged(document: vscode.TextDocument): void {
@@ -164,16 +166,18 @@ export class XlideDirtyModuleBackups implements vscode.Disposable {
             'Revert',
         ).then((choice) => {
             if (choice === 'Save Now') {
-                void document.save();
-            } else if (choice === 'Revert') {
-                void vscode.window.showTextDocument(document, { preserveFocus: false }).then(() => {
+                return document.save().then(() => undefined, () => undefined);
+            }
+            if (choice === 'Revert') {
+                return vscode.window.showTextDocument(document, { preserveFocus: false }).then(() => {
                     if (vscode.window.activeTextEditor?.document.uri.toString() === document.uri.toString()) {
                         return vscode.commands.executeCommand('workbench.action.files.revert');
                     }
                     return undefined;
-                });
+                }).then(() => undefined, () => undefined);
             }
-        });
+            return undefined;
+        }).then(undefined, () => undefined);
     }
 
     private scheduleWriteBackup(document: vscode.TextDocument): void {

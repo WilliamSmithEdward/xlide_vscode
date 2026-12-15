@@ -406,6 +406,9 @@ export function readDataPageRows(
 		throw new AccessFormatError(`Page ${page} is not a data page.`);
 	}
 	const count = d.readUInt16LE(DATA_NUM_RECORDS);
+	if (DATA_RECORD_OFFSETS + count * 2 > ACCESS_PAGE_SIZE) {
+		throw new AccessFormatError(`Page ${page} reports ${count} rows, exceeding page capacity.`);
+	}
 	const out: AccessRow[] = [];
 	for (let slot = 0; slot < count; slot += 1) {
 		const flags = d.readUInt16LE(DATA_RECORD_OFFSETS + slot * 2) & ~RECORD_OFFSET_MASK;
@@ -447,13 +450,17 @@ export function readDataPageRows(
  * than as deleted.
  */
 function movedRowBytes(data: Buffer, pointer: Buffer): Buffer | undefined {
+	if (pointer.length < 4) {
+		return undefined;
+	}
 	const row = pointer[0];
 	const page = pointer.readUIntLE(1, 3);
 	if (page === 0 || page >= pageCount(data)) {
 		return undefined;
 	}
 	const d = pageAt(data, page);
-	if (d[0] !== AccessPageType.Data || row >= d.readUInt16LE(DATA_NUM_RECORDS)) {
+	const count = d.readUInt16LE(DATA_NUM_RECORDS);
+	if (d[0] !== AccessPageType.Data || DATA_RECORD_OFFSETS + count * 2 > ACCESS_PAGE_SIZE || row >= count) {
 		return undefined;
 	}
 	const entry = d.readUInt16LE(DATA_RECORD_OFFSETS + row * 2);
@@ -699,6 +706,9 @@ export function readLongValue(data: Buffer, ref: AccessLongValueRef): Buffer {
 function longValueRowBytes(data: Buffer, page: number, row: number): Buffer {
 	const d = pageAt(data, page);
 	const count = d.readUInt16LE(DATA_NUM_RECORDS);
+	if (DATA_RECORD_OFFSETS + count * 2 > ACCESS_PAGE_SIZE) {
+		throw new AccessFormatError(`Page ${page} reports ${count} rows, exceeding page capacity.`);
+	}
 	if (row >= count) {
 		throw new AccessFormatError(`Page ${page} has no row ${row}.`);
 	}

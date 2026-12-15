@@ -6,7 +6,14 @@ import { decompress, OvbaError } from '../src/vba/ovba';
 import { findElement, children } from '../src/vba/ooxml';
 import { parseFormMarkup, FormMarkupError } from '../src/vba/oforms/markup';
 import { parseModule } from '../src/analyzer/parser/parseModule';
+import { forEachSubExpression } from '../src/analyzer/diagnostics/exprWalk';
+import type { ExprNode } from '../src/analyzer/parser/ast';
 import { analyzeVbaModuleSource } from '../src/vbaModuleAnalysis';
+import { analyzePowerQueryGraph } from '../src/powerQuery/mLanguage';
+import { parseAccessDesign } from '../src/vba/access/accessDesign';
+import { AccessDataPage } from '../src/vba/access/accessDataPage';
+import { AccessFormatError, ACCESS_PAGE_SIZE } from '../src/vba/access/accessFormat';
+import { Cfb, CfbError } from '../src/vba/cfb';
 import { AnalysisWorkerState } from '../src/analysisWorkerLogic';
 import {
 	forgetHostFiles,
@@ -144,5 +151,67 @@ describe('memory leak and crash hardening regressions', () => {
 		expect(() => assertVbaProjectAccess('C:\\temp\\copy.xlsm', protection)).toThrow(VbaProjectLockedError);
 		// Original authorization remains intact.
 		expect(() => assertVbaProjectAccess('C:\\orig.xlsm', protection)).not.toThrow();
+	});
+
+	it('walks a 15,000-node left-associative expression chain iteratively without stack overflow', () => {
+		let expr: ExprNode = { exprKind: 'LiteralExpr', literalType: 'number', raw: '1', span: { start: 0, end: 1 } };
+		for (let i = 0; i < 15_000; i++) {
+			expr = {
+				exprKind: 'BinaryExpr',
+				operator: '+',
+				left: expr,
+				right: { exprKind: 'LiteralExpr', literalType: 'number', raw: '1', span: { start: 0, end: 1 } },
+				span: { start: 0, end: 1 },
+			};
+		}
+		let visited = 0;
+		forEachSubExpression(expr, () => { visited++; });
+		expect(visited).toBe(30_001);
+	});
+
+	it('analyzes a 12,000-node acyclic Power Query dependency chain without stack overflow', () => {
+		const queries = Array.from({ length: 12_000 }, (_, i) => ({
+			name: `Q${i}`,
+			dependencies: i + 1 < 12_000 ? [`Q${i + 1}`] : [],
+		}));
+		expect(analyzePowerQueryGraph(queries)).toEqual([]);
+	});
+
+	it('handles a truncated OPEN_CONTROL marker in parseAccessDesign without RangeError', () => {
+		// 12-byte header + 4-byte OPEN_CONTROL marker (0x000000ff) + 2-byte code, missing the 2-byte type.
+		const blob = Buffer.alloc(18, 0);
+		blob.writeUInt32LE(0xff, 12);
+		expect(() => parseAccessDesign(blob)).not.toThrow();
+	});
+
+	it('rejects out-of-bounds Access data page slotCount with AccessFormatError', () => {
+		const raw = Buffer.alloc(ACCESS_PAGE_SIZE, 0);
+		raw[0] = 0x01; // Data page
+		raw.writeUInt16LE(5000, 0x0c); // Exceeds max slots per 4096-byte page (2041)
+		const page = new AccessDataPage(raw);
+		expect(() => page.slots()).toThrow(AccessFormatError);
+	});
+
+	it('rejects duplicate FAT sector entries in CFB DIFAT with CfbError', () => {
+		const buf = Buffer.alloc(1024, 0);
+		// CFB v3 signature
+		Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]).copy(buf, 0);
+		buf.writeUInt16LE(0x003e, 24);
+		buf.writeUInt16LE(0x0003, 26); // v3
+		buf.writeUInt16LE(0xfffe, 28);
+		buf.writeUInt16LE(9, 30); // 512-byte sectors
+		buf.writeUInt16LE(6, 32); // 64-byte mini sectors
+		buf.writeUInt32LE(2, 44); // numFatSectors
+		buf.writeUInt32LE(0xfffffffe, 48); // rootDirStart
+		buf.writeUInt32LE(0x1000, 56); // miniStreamCutoff
+		buf.writeUInt32LE(0xfffffffe, 60); // minifatStart
+		buf.writeUInt32LE(0xfffffffe, 68); // difatStart
+		// Two identical FAT sector pointers (0, 0) in header DIFAT at offset 76
+		buf.writeUInt32LE(0, 76);
+		buf.writeUInt32LE(0, 80);
+		for (let i = 2; i < 109; i++) {
+			buf.writeUInt32LE(0xffffffff, 76 + i * 4);
+		}
+		expect(() => Cfb.fromBytes(buf)).toThrow(CfbError);
 	});
 });

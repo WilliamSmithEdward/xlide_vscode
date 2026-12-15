@@ -334,6 +334,7 @@ export class Cfb {
 		if (current < 0) {
 			throw new CfbError('compound file has no root entry');
 		}
+		const visited = new Set<number>([current]);
 		for (const segment of path) {
 			const next = this.collectSubtree(this.directory[current].childId).find(
 				(i) => this.directory[i].objType === OBJTYPE_STORAGE
@@ -342,6 +343,10 @@ export class Cfb {
 			if (next === undefined) {
 				throw new CfbError(`Storage not found: ${path.join('/')}`);
 			}
+			if (visited.has(next)) {
+				throw new CfbError(`Cycle in storage path: ${path.join('/')}`);
+			}
+			visited.add(next);
 			current = next;
 		}
 		return current;
@@ -540,9 +545,19 @@ export class Cfb {
 		}
 
 		const fatParts: Buffer[] = [];
+		const seenFatSectors = new Set<number>();
+		const totalFileSectors = Math.max(1, Math.ceil((this.data.length - this.sectorSize) / this.sectorSize));
+		const maxFatSectors = Math.max(109, Math.ceil(totalFileSectors / (this.sectorSize / 4)) + 16);
 		for (const sect of difat) {
 			if (sect === FREESECT || sect === ENDOFCHAIN || sect === FATSECT || sect === 0xfffffffc) {
 				break;
+			}
+			if (seenFatSectors.has(sect)) {
+				throw new CfbError(`Duplicate FAT sector ${sect} in DIFAT.`);
+			}
+			seenFatSectors.add(sect);
+			if (fatParts.length >= maxFatSectors) {
+				throw new CfbError(`DIFAT references more FAT sectors (${fatParts.length + 1}) than file size allows.`);
 			}
 			// A FAT sector the file no longer holds frees the sectors it covers:
 			// no chain runs through them, and nothing is invented (issue #340).
