@@ -1397,6 +1397,12 @@ function heldValue(current: ReachingAssignments, lower: string, declared: Declar
 		if (type === 'boolean' && typeof literal === 'number') {
 			return literal === 0 ? 0 : -1;
 		}
+		// A numeric variable assigned a string literal (e.g. `Dim i As Integer: i = "5"`)
+		// stores a coerced number, not a String; keeping the raw string would make
+		// `i = "05"` evaluate as `"5" = "05"` -> False.
+		if (typeof literal === 'string' && type !== undefined && (WHOLE_TYPES.has(type) || type === 'single' || type === 'double' || type === 'currency' || type === 'date' || type === 'boolean')) {
+			return undefined;
+		}
 		return literal;
 	}
 	if (!toks) {

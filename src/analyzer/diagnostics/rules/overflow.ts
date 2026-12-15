@@ -2796,6 +2796,9 @@ function checkForCounter(
 	if (!limit || isOverflow(limit) || !stepValue || isOverflow(stepValue) || stepValue.value === 0 || !Number.isInteger(stepValue.value)) {
 		return;
 	}
+	// VBA converts start, limit and step to the counter's integer type using
+	// banker's rounding before the loop runs (`For b = 0 To 254.4` ends at 254).
+	const limitVal = type === 'longlong' ? limit.value : bankersRound(limit.value);
 	// The counter's last value is the start plus whole steps: `For i = 1 To
 	// 32766 Step 2` ends at 32765 and runs (measured). A step of 1 or -1 ends
 	// at the limit whatever the start.
@@ -2803,13 +2806,14 @@ function checkForCounter(
 	const start = eq > 0 ? new TypedFolder(toks.slice(eq + 1, to).filter((tok) => tok.kind !== 'comment'), header.start, names).fold() : undefined;
 	let last: number;
 	if (Math.abs(stepValue.value) === 1) {
-		last = limit.value;
-	} else if (start && !isOverflow(start) && Number.isInteger(start.value)) {
-		const passes = Math.floor((limit.value - start.value) / stepValue.value);
+		last = limitVal;
+	} else if (start && !isOverflow(start)) {
+		const startVal = type === 'longlong' ? start.value : bankersRound(start.value);
+		const passes = Math.floor((limitVal - startVal) / stepValue.value);
 		if (passes < 0) {
 			return; // the loop body never runs and the counter stays at the start
 		}
-		last = start.value + passes * stepValue.value;
+		last = startVal + passes * stepValue.value;
 	} else {
 		return;
 	}

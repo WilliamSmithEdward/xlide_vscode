@@ -387,7 +387,13 @@ function checkFor(
 	}
 	if (!node.each) {
 		const kind = category(ctx, variable);
-		if (kind === 'string' || kind === 'boolean' || kind === 'object' || kind === 'udt' || kind === 'class') {
+		if (variable?.isArray) {
+			ctx.push(
+				'forCounterType',
+				`A For counter must be a number, a Date or a Variant, and '${name}' is an array. This is a VBE compile error: Type mismatch.`,
+				node.controlVariableSpan,
+			);
+		} else if (kind === 'string' || kind === 'boolean' || kind === 'object' || kind === 'udt' || kind === 'class') {
 			ctx.push(
 				'forCounterType',
 				`A For counter must be a number, a Date or a Variant, and '${name}' is declared As ${variable!.asType}. This is a VBE compile error: Type mismatch.`,
@@ -465,13 +471,15 @@ function checkWithTarget(ctx: Context, procSym: VbaSymbol | undefined, span: Spa
 		return;
 	}
 	const target = toks[1];
-	const literal = target.kind === 'stringLiteral' || target.kind === 'integerLiteral' || target.kind === 'floatLiteral' || target.kind === 'dateLiteral';
+	const targetWord = tokenText(target);
+	const literal = target.kind === 'stringLiteral' || target.kind === 'integerLiteral' || target.kind === 'floatLiteral' || target.kind === 'dateLiteral' || targetWord === 'true' || targetWord === 'false';
 	const name = literal ? undefined : tokenName(target);
-	const kind = name ? category(ctx, variableNamed(ctx, procSym, name)) : undefined;
-	if (literal || kind === 'number' || kind === 'string' || kind === 'boolean' || kind === 'date') {
+	const variable = name ? variableNamed(ctx, procSym, name) : undefined;
+	const kind = variable ? category(ctx, variable) : undefined;
+	if (literal || variable?.isArray || kind === 'number' || kind === 'string' || kind === 'boolean' || kind === 'date') {
 		ctx.push(
 			'withScalarTarget',
-			`With needs an object, a user-defined type or a Variant, and '${target.rawText}' is ${literal ? 'a literal' : 'a scalar'}. This is a VBE compile error: With object must be user-defined type, Object, or Variant.`,
+			`With needs an object, a user-defined type or a Variant, and '${target.rawText}' is ${literal ? 'a literal' : variable?.isArray ? 'an array' : 'a scalar'}. This is a VBE compile error: With object must be user-defined type, Object, or Variant.`,
 			absoluteSpan(span, target),
 		);
 	}

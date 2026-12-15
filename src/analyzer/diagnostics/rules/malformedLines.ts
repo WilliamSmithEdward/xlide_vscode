@@ -345,7 +345,7 @@ function checkStatementForms(
 			} else if (item.some((t, k) => tokenText(t) === 'to' && !isMemberName(item, k))) {
 				const to = item.find((t, k) => tokenText(t) === 'to' && !isMemberName(item, k))!;
 				report(item[0], to, 'Case Is takes one value: a range with To is a Case of its own.', 'Syntax error');
-			} else if (!CASE_IS_OPERATORS.has(item[1]?.rawText ?? '')) {
+			} else if (!CASE_IS_OPERATORS.has(item[1]?.canonicalText ?? item[1]?.rawText ?? '')) {
 				report(item[0], item[1] ?? item[0], 'Case Is takes a comparison operator before its value: Case Is > 5.', 'Syntax error');
 			}
 		}
