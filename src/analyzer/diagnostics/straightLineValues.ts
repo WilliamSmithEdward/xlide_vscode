@@ -504,7 +504,7 @@ function walkBlockBody(
 	activity: ConditionalActivityTracker | undefined,
 	walk: WalkOut,
 ): ReachingAssignments {
-	const touched = loopTouched(source, node, entry, activity);
+	const touched = loopTouched(source, node, entry, activity, walk);
 	const after = withoutMentionedObjects(touched === 'all' ? NONE : without(entry, touched), source, node.span);
 	// An If arm, a Case or a With body runs once, from the state the block is
 	// entered with; a loop's body may run again with what it changed (issue
@@ -525,7 +525,7 @@ function walkBlockBody(
 }
 
 /** The most passes the walk runs a Do loop's counter through before giving up. */
-const DO_COUNTER_PASSES = 100_000;
+const DO_COUNTER_PASSES = 4_096;
 
 /**
  * What a Do or While loop's counter holds after the loop ends (issue #479,
@@ -934,13 +934,29 @@ function elementsOf(lower: string): string {
 	return `${lower}(`;
 }
 
+const unconditionalTouchedByWalk = new WeakMap<WalkOut, Map<BodyNode, Set<string> | 'all'>>();
+
 /** Every name a block may change, header and footer lines included, or 'all'. */
 function touchedInBlock(
 	source: string,
 	block: BodyNode,
 	activity: ConditionalActivityTracker | undefined,
-	decided: (condition: readonly VbaToken[]) => boolean | undefined = () => undefined,
+	decided?: (condition: readonly VbaToken[]) => boolean | undefined,
+	walk?: WalkOut,
 ): Set<string> | 'all' {
+	let cache: Map<BodyNode, Set<string> | 'all'> | undefined;
+	if (!decided && walk) {
+		cache = unconditionalTouchedByWalk.get(walk);
+		if (!cache) {
+			cache = new Map();
+			unconditionalTouchedByWalk.set(walk, cache);
+		}
+		const cached = cache.get(block);
+		if (cached !== undefined) {
+			return cached;
+		}
+	}
+	const decide = decided ?? (() => undefined);
 	const names = new Set<string>();
 	if (block.kind === 'ForBlock' && block.controlVariable) {
 		names.add(block.controlVariable.toLowerCase());
@@ -967,7 +983,7 @@ function touchedInBlock(
 				if (node.kind === 'Statement' && node.singleLineIfBranches) {
 					const toks = statementTokensAfterLeadingLabel(source, node.span);
 					const condition = ifConditionTokens(toks);
-					if (condition && !toks.some((tok) => tokenText(tok) === 'else') && decided(condition) === false) {
+					if (condition && !toks.some((tok) => tokenText(tok) === 'else') && decide(condition) === false) {
 						for (const lower of passedWhole(source, [toks[0], ...condition], node.span.start)) {
 							names.add(lower);
 						}
@@ -998,7 +1014,7 @@ function touchedInBlock(
 							names.add(lower);
 						}
 						const condition = branch.branchKind === 'else' ? undefined : ifConditionTokens(statementTokensAfterLeadingLabel(source, branch.headerSpan));
-						const verdict = condition ? decided(condition) : undefined;
+						const verdict = condition ? decide(condition) : undefined;
 						if (verdict === false) {
 							continue;
 						}
@@ -1018,8 +1034,12 @@ function touchedInBlock(
 		}
 		return false;
 	};
-	return 'body' in block && visit(block.body as BodyNode[]) ? 'all' : names;
+	const result: Set<string> | 'all' = 'body' in block && visit(block.body as BodyNode[]) ? 'all' : names;
+	cache?.set(block, result);
+	return result;
 }
+
+const MAX_LOOP_TOUCHED_PASSES = 8;
 
 /**
  * The names a block may change. In a loop, a name written only in an arm that
@@ -1034,12 +1054,13 @@ function loopTouched(
 	node: BodyNode,
 	entry: ReachingAssignments,
 	activity: ConditionalActivityTracker | undefined,
+	walk?: WalkOut,
 ): Set<string> | 'all' {
 	if (!isLoopBlock(node)) {
-		return touchedInBlock(source, node, activity);
+		return touchedInBlock(source, node, activity, undefined, walk);
 	}
 	let touched = new Set<string>();
-	for (;;) {
+	for (let pass = 0; pass < MAX_LOOP_TOUCHED_PASSES; pass++) {
 		const facts = factsFrom(without(entry, touched), source);
 		const live = touchedInBlock(source, node, activity, (condition) => conditionValue(condition, facts));
 		if (live === 'all' || [...live].every((lower) => touched.has(lower))) {
@@ -1047,6 +1068,7 @@ function loopTouched(
 		}
 		touched = new Set([...touched, ...live]);
 	}
+	return touchedInBlock(source, node, activity, undefined, walk);
 }
 
 /** Every name the statements may change, or 'all' for a GoSub. */

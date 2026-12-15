@@ -5,6 +5,7 @@ import { platformCodec } from '../src/vba/containerCodecNode';
 import { decompress, OvbaError } from '../src/vba/ovba';
 import { findElement, children, decodeXml } from '../src/vba/ooxml';
 import { sheetGrid } from '../src/vba/xlsxGrid';
+import { buildExcelPowerQueryPreviewScript, buildExcelPreviewWorkerScript } from '../src/powerQuery/pqLivePreview';
 import { parseFormMarkup, FormMarkupError } from '../src/vba/oforms/markup';
 import { parseModule } from '../src/analyzer/parser/parseModule';
 import { forEachSubExpression } from '../src/analyzer/diagnostics/exprWalk';
@@ -267,6 +268,55 @@ describe('memory leak and crash hardening regressions', () => {
 		const depth = 200;
 		const expr = 'LCase('.repeat(depth) + '"a"' + ')'.repeat(depth);
 		const src = `Sub NestedStr()\r\n    Dim s As String\r\n    s = ${expr}\r\nEnd Sub\r\n`;
+		expect(() => analyzeVbaModuleSource({ source: src, moduleName: 'Module1' })).not.toThrow();
+	});
+
+	it('clamps NaN maxRows and binds EXCEL.EXE to a kill-on-close Job Object in PQ preview scripts', () => {
+		const oneShot = buildExcelPowerQueryPreviewScript('C:\\book.xlsm', 'Sales', Number.NaN);
+		expect(oneShot).toContain('$maxRows = 100');
+		expect(oneShot).not.toContain('NaN');
+		expect(oneShot).toContain('ReleaseComObject($wb)');
+
+		const workerScript = buildExcelPreviewWorkerScript();
+		expect(workerScript).toContain('BindKillOnClose');
+		expect(workerScript).toContain('ReleaseComObject($comObj)');
+	});
+
+	it('escapes regex metacharacters in ooxml findElement tag names', () => {
+		expect(findElement('<axb></axb><a.b></a.b>', 'a.b')?.start).toBe(11);
+	});
+
+	it('handles LSet on cyclic multi-field UDTs without exponential hang', () => {
+		const fields = Array.from({ length: 10 }, (_, i) => `    f${i} As A`).join('\r\n');
+		const src = [
+			'Type A',
+			fields,
+			'    x As Long',
+			'End Type',
+			'Type B',
+			'    y As Long',
+			'End Type',
+			'Sub DoLSet()',
+			'    Dim a As A, b As B',
+			'    LSet a = b',
+			'End Sub',
+		].join('\r\n');
+		expect(() => analyzeVbaModuleSource({ source: src, moduleName: 'Module1' })).not.toThrow();
+	});
+
+	it('handles deeply nested parenthesized division in runtimeValues without stack overflow', () => {
+		const depth = 150;
+		let expr = '1 / 2';
+		for (let i = 0; i < depth; i++) {
+			expr = `(${expr}) / 2`;
+		}
+		const src = `Sub Div()\r\n    Dim x As Double\r\n    x = Round(${expr}, 2)\r\nEnd Sub\r\n`;
+		expect(() => analyzeVbaModuleSource({ source: src, moduleName: 'Module1' })).not.toThrow();
+	});
+
+	it('handles long chained single-line If statements in dataflow without stack overflow', () => {
+		const chain = 'If x > 0 Then '.repeat(300) + 'Foo x';
+		const src = `Sub ChainedIf()\r\n    Dim x As Long\r\n    ${chain}\r\nEnd Sub\r\n`;
 		expect(() => analyzeVbaModuleSource({ source: src, moduleName: 'Module1' })).not.toThrow();
 	});
 });

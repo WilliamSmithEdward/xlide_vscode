@@ -120,6 +120,8 @@ interface Context {
 	classes: ReadonlySet<string>;
 	/** Whether each module Type holds an object, as far as it has been read. */
 	holdsObject: Map<string, boolean | undefined>;
+	/** First variable-size member of each module Type, memoized to break UDT cycles/DAGs. */
+	variableSize: Map<string, string | undefined>;
 	/** The Types and Enums this module declares, lowercased. */
 	ownTypes: ReadonlySet<string>;
 }
@@ -166,6 +168,7 @@ export function checkStatementTypes(
 		types: moduleTypes(source, mod, activity),
 		classes,
 		holdsObject: new Map(),
+		variableSize: new Map(),
 		ownTypes,
 	};
 	for (const member of activeModuleMembers(mod, activity)) {
@@ -731,31 +734,43 @@ function checkLSet(ctx: Context, procSym: VbaSymbol | undefined, toks: readonly 
 
 /** A member of a module Type that is not of fixed size, described; undefined when every member is, or one is unknown. */
 function variableSizeMember(ctx: Context, type: string, depth: number): string | undefined {
+	if (ctx.variableSize.has(type)) {
+		return ctx.variableSize.get(type);
+	}
 	const fields = ctx.types.get(type);
 	if (!fields || depth > 8) {
 		return undefined;
 	}
+	// Mark before recursing to break cyclic UDT references (`Type A: x As A`).
+	ctx.variableSize.set(type, undefined);
+	let result: string | undefined;
 	for (const field of fields.values()) {
 		const fieldType = normalizeType(field.type);
 		if (field.isArray && !isFixedArrayField(field)) {
-			return `'${field.name}' is a dynamic array`;
+			result = `'${field.name}' is a dynamic array`;
+			break;
 		}
 		if (!fieldType || fieldType === 'variant') {
-			return `'${field.name}' is a Variant`;
+			result = `'${field.name}' is a Variant`;
+			break;
 		}
 		if (fieldType === 'string' && field.fixedLength === undefined) {
-			return `'${field.name}' is a variable-length String`;
+			result = `'${field.name}' is a variable-length String`;
+			break;
 		}
 		if (ctx.types.has(fieldType)) {
 			const nested = variableSizeMember(ctx, fieldType, depth + 1);
 			if (nested) {
-				return nested;
+				result = nested;
+				break;
 			}
 		} else if (fieldType === 'object' || fieldType === 'collection') {
-			return `'${field.name}' is an object`;
+			result = `'${field.name}' is an object`;
+			break;
 		}
 	}
-	return undefined;
+	ctx.variableSize.set(type, result);
+	return result;
 }
 
 /** VBA's functions measured to refuse a user-defined type for their Variant parameter (issue #253). */

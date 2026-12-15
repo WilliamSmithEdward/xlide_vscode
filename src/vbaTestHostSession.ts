@@ -127,8 +127,6 @@ class OwnedTestHostSession {
         this.log = options.log;
         this.disposeStaging = options.disposeStaging;
         this.hostNoun = options.hostNoun;
-        activeOwnedTestHostSessions.add(this);
-        this.armStartupWatchdog();
         this.hostRun = runPowerShell({
             args: ['-File', options.hostScriptPath],
             onSpawn: (pid) => {
@@ -139,6 +137,8 @@ class OwnedTestHostSession {
                 this.log(`[runVbaTests host stderr] ${line}`);
             },
         });
+        activeOwnedTestHostSessions.add(this);
+        this.armStartupWatchdog();
         void this.hostRun.result.then((result) => this.handleHostExit(result));
     }
 
@@ -241,6 +241,9 @@ class OwnedTestHostSession {
     // ----- event stream -----------------------------------------------------
 
     private handleStdoutLine(line: string): void {
+        if (this.settled) {
+            return;
+        }
         const trimmed = line.trim();
         if (!trimmed) {
             return;
@@ -259,6 +262,9 @@ class OwnedTestHostSession {
     }
 
     private handleEvent(event: VbaTestHostOracleEvent): void {
+        if (this.settled) {
+            return;
+        }
         this.events.push(event);
         if (event.kind === 'host-created') {
             this.ownedHostPid = event.pid;

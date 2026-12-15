@@ -731,18 +731,30 @@ function headerTouches(
  * its own lines pass on, `If TryGet(k, obj) Then` and a For Each's control
  * variable among them (issue #237).
  */
+const blockTouchesCacheByHooks = new WeakMap<Pick<StraightLineDataflowHooks, 'touchesInStatement'>, Map<BodyNode, Set<string>>>();
+
 function blockTouches(
 	source: string,
 	node: BodyNode,
 	isInactive: (node: BodyNode) => boolean,
 	hooks: Pick<StraightLineDataflowHooks, 'touchesInStatement'>,
 ): Set<string> {
+	let cache = blockTouchesCacheByHooks.get(hooks);
+	if (!cache) {
+		cache = new Map();
+		blockTouchesCacheByHooks.set(hooks, cache);
+	}
+	const cached = cache.get(node);
+	if (cached) {
+		return cached;
+	}
 	const out = collectNestedTouches(source, (node as { body: BodyNode[] }).body, isInactive, hooks);
 	for (const header of blockHeaderLeaves(source, node)) {
 		for (const lower of hooks.touchesInStatement(header)) {
 			out.add(lower);
 		}
 	}
+	cache.set(node, out);
 	return out;
 }
 
@@ -865,25 +877,39 @@ export function trackedLocalsNamedWhole(
 	// or Else a statement of its own (issue #575).
 	const thenAt = singleLineIfThen(toks);
 	if (thenAt !== undefined) {
-		const merge = (part: readonly VbaToken[]): void => {
-			for (const [lower, at] of trackedLocalsNamedWhole(part, spanStart, isTracked, readOnlyIntrinsics, arrays)) {
-				if (!out.has(lower) || out.get(lower)! > at) {
-					out.set(lower, at);
+		const queue: Array<readonly VbaToken[]> = [];
+		const enqueueArms = (slice: readonly VbaToken[], thenIdx: number): void => {
+			if (thenIdx >= 2) {
+				queue.push(slice.slice(0, thenIdx));
+			}
+			let depth = 0;
+			let armStart = thenIdx + 1;
+			for (let i = armStart; i <= slice.length; i++) {
+				const raw = slice[i]?.rawText;
+				if (raw === '(' || raw === '[') {
+					depth++;
+				} else if (raw === ')' || raw === ']') {
+					depth--;
+				} else if (i === slice.length || (depth === 0 && tokenWord(slice[i]) === 'else')) {
+					if (i - armStart >= 2) {
+						queue.push(slice.slice(armStart, i));
+					}
+					armStart = i + 1;
 				}
 			}
 		};
-		merge(toks.slice(0, thenAt));
-		let depth = 0;
-		let armStart = thenAt + 1;
-		for (let i = armStart; i <= toks.length; i++) {
-			const raw = toks[i]?.rawText;
-			if (raw === '(' || raw === '[') {
-				depth++;
-			} else if (raw === ')' || raw === ']') {
-				depth--;
-			} else if (i === toks.length || (depth === 0 && tokenWord(toks[i]) === 'else')) {
-				merge(toks.slice(armStart, i));
-				armStart = i + 1;
+		enqueueArms(toks, thenAt);
+		while (queue.length > 0) {
+			const part = queue.pop()!;
+			const nestedThen = singleLineIfThen(part);
+			if (nestedThen !== undefined) {
+				enqueueArms(part, nestedThen);
+				continue;
+			}
+			for (const [lower, at] of trackedLocalsNamedWhole(part, spanStart, isTracked, readOnlyIntrinsics, arrays, keeps)) {
+				if (!out.has(lower) || out.get(lower)! > at) {
+					out.set(lower, at);
+				}
 			}
 		}
 		return out;
