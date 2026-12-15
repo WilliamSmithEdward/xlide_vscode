@@ -809,6 +809,8 @@ const LITERAL_SUFFIX_TYPES: Readonly<Record<string, string>> = { '#': 'double', 
  * `/` of such operands, which gives a Double. A Currency or Decimal operand
  * of `/` is left unsettled.
  */
+const MAX_STATIC_VALUE_TYPE_DEPTH = 64;
+
 function staticValueType(
 	toks: VbaToken[],
 	env: ReadonlyMap<string, string>,
@@ -817,7 +819,11 @@ function staticValueType(
 	source: string,
 	held: (lower: string) => VbaToken[] | undefined,
 	depth = 0,
+	exprDepth = 0,
 ): string | undefined {
+	if (exprDepth >= MAX_STATIC_VALUE_TYPE_DEPTH) {
+		return undefined;
+	}
 	const value = unwrapOuterParens(toks);
 	const signed = value.length === 2 && (value[0].rawText === '-' || value[0].rawText === '+') ? value[1] : undefined;
 	const single = value.length === 1 ? value[0] : signed;
@@ -839,7 +845,7 @@ function staticValueType(
 		const declared = lower ? normalizeType(env.get(lower)) : undefined;
 		if (declared === 'variant' && depth === 0) {
 			const assigned = held(lower!);
-			return assigned?.length ? staticValueType(assigned, env, moduleSignatures, sourceNames, source, held, 1) : undefined;
+			return assigned?.length ? staticValueType(assigned, env, moduleSignatures, sourceNames, source, held, 1, exprDepth + 1) : undefined;
 		}
 		return declared;
 	}
@@ -861,7 +867,7 @@ function staticValueType(
 		return undefined;
 	}
 	const settled = operands.every((operand) => {
-		const type = operand.length ? staticValueType(operand, env, moduleSignatures, sourceNames, source, held, depth) : undefined;
+		const type = operand.length ? staticValueType(operand, env, moduleSignatures, sourceNames, source, held, depth, exprDepth + 1) : undefined;
 		return type !== undefined && !['currency', 'decimal', 'variant', 'string', 'date'].includes(type);
 	});
 	return settled ? 'double' : undefined;

@@ -284,7 +284,7 @@ export function buildExcelPowerQueryPreviewScript(
 	maxRows = 100,
 	overrideFormula?: string,
 ): string {
-	const clampedMax = Math.max(1, Math.min(2000, Math.floor(maxRows)));
+	const clampedMax = Number.isFinite(maxRows) ? Math.max(1, Math.min(2000, Math.floor(maxRows))) : 100;
 	return [
 		'$ErrorActionPreference = "Stop"',
 		`$targetPath = ${psSingleQuoted(filePath)}`,
@@ -322,8 +322,9 @@ export function buildExcelPowerQueryPreviewScript(
 		'  $payload = @{ columns = $cols.ToArray(); rows = $dataRows.ToArray(); totalRowCount = [Math]::Max(0, $rowCount - 1); truncated = ($rowCount - 1 -gt $maxRows) }',
 		'  [Console]::Out.WriteLine("XLIDE_PQ_PREVIEW|" + ($payload | ConvertTo-Json -Depth 6 -Compress))',
 		'} finally {',
-		'  if ($wb) { try { $wb.Close($false) } catch { } }',
+		'  if ($wb) { try { $wb.Close($false) } catch { }; try { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($wb) } catch { } }',
 		'  if ($excel) { try { $excel.Quit() } catch { }; try { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($excel) } catch { } }',
+		'  try { [GC]::Collect(); [GC]::WaitForPendingFinalizers() } catch { }',
 		'}',
 	].join('\n');
 }
@@ -340,9 +341,10 @@ export function buildExcelPreviewWorkerScript(): string {
 	return [
 		'[Console]::InputEncoding = [System.Text.Encoding]::UTF8',
 		'$ErrorActionPreference = "Stop"',
-		'Add-Type -TypeDefinition \'using System; using System.Runtime.InteropServices; public static class XlideWin32 { [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId); }\' -ErrorAction SilentlyContinue',
+		'Add-Type -TypeDefinition \'using System; using System.Runtime.InteropServices; public static class XlideWin32 { [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId); [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr CreateJobObject(IntPtr lpJobAttributes, string lpName); [DllImport("kernel32.dll")] public static extern bool SetInformationJobObject(IntPtr hJob, int infoType, ref JOBOBJECT_EXTENDED_LIMIT_INFORMATION lpJobObjectInfo, uint cbJobObjectInfoLength); [DllImport("kernel32.dll")] public static extern IntPtr OpenProcess(uint dwDesiredAccess, bool bInheritHandle, uint dwProcessId); [DllImport("kernel32.dll")] public static extern bool AssignProcessToJobObject(IntPtr hJob, IntPtr hProcess); [DllImport("kernel32.dll")] public static extern bool CloseHandle(IntPtr hObject); [StructLayout(LayoutKind.Sequential)] public struct JOBOBJECT_BASIC_LIMIT_INFORMATION { public long PerProcessUserTimeLimit; public long PerJobUserTimeLimit; public uint LimitFlags; public UIntPtr MinimumWorkingSetSize; public UIntPtr MaximumWorkingSetSize; public uint ActiveProcessLimit; public UIntPtr Affinity; public uint PriorityClass; public uint SchedulingClass; } [StructLayout(LayoutKind.Sequential)] public struct IO_COUNTERS { public ulong ReadOperationCount; public ulong WriteOperationCount; public ulong OtherOperationCount; public ulong ReadTransferCount; public ulong WriteTransferCount; public ulong OtherTransferCount; } [StructLayout(LayoutKind.Sequential)] public struct JOBOBJECT_EXTENDED_LIMIT_INFORMATION { public JOBOBJECT_BASIC_LIMIT_INFORMATION BasicLimitInformation; public IO_COUNTERS IoInfo; public UIntPtr ProcessMemoryLimit; public UIntPtr JobMemoryLimit; public UIntPtr PeakProcessMemoryUsed; public UIntPtr PeakJobMemoryUsed; } public static IntPtr BindKillOnClose(uint pid) { IntPtr job = CreateJobObject(IntPtr.Zero, null); if (job == IntPtr.Zero) return IntPtr.Zero; var info = new JOBOBJECT_EXTENDED_LIMIT_INFORMATION(); info.BasicLimitInformation.LimitFlags = 0x2000; SetInformationJobObject(job, 9, ref info, (uint)Marshal.SizeOf(info)); IntPtr proc = OpenProcess(0x101, false, pid); if (proc != IntPtr.Zero) { AssignProcessToJobObject(job, proc); CloseHandle(proc); } return job; } }\' -ErrorAction SilentlyContinue',
 		'$excel = $null',
 		'$wb = $null',
+		'$jobHandle = [IntPtr]::Zero',
 		'$wbPath = ""',
 		'$wbStamp = ""',
 		'try {',
@@ -352,7 +354,7 @@ export function buildExcelPreviewWorkerScript(): string {
 		'  $excel.Visible = $false',
 		'  $excel.DisplayAlerts = $false',
 		'  $excelPid = 0',
-		'  try { [uint32]$p = 0; [void][XlideWin32]::GetWindowThreadProcessId([IntPtr]$excel.Hwnd, [ref]$p); $excelPid = [int]$p } catch { }',
+		'  try { [uint32]$p = 0; [void][XlideWin32]::GetWindowThreadProcessId([IntPtr]$excel.Hwnd, [ref]$p); $excelPid = [int]$p; if ($p -gt 0) { $jobHandle = [XlideWin32]::BindKillOnClose($p) } } catch { }',
 		`  [Console]::Out.WriteLine("${WORKER_READY_SENTINEL}|" + $excelPid)`,
 		'  [Console]::Out.Flush()',
 		'  while ($true) {',
@@ -374,7 +376,7 @@ export function buildExcelPreviewWorkerScript(): string {
 		'        try { [void]$wb.Name; $reused = $true } catch { $wb = $null; $wbPath = ""; $wbStamp = "" }',
 		'      }',
 		'      if (-not $reused) {',
-		'        if ($wb) { try { $wb.Close($false) } catch { }; $wb = $null }',
+		'        if ($wb) { try { $wb.Close($false) } catch { }; try { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($wb) } catch { }; $wb = $null }',
 		'        $wb = $excel.Workbooks.Open($targetPath, 0, $true)',
 		'        $wbPath = $targetPath',
 		'        $wbStamp = $stamp',
@@ -383,7 +385,9 @@ export function buildExcelPreviewWorkerScript(): string {
 		'      $createdTemp = $false',
 		'      $origFormula = $null',
 		'      $ws = $null',
+		'      $qt = $null',
 		'      $wbConn = $null',
+		'      $used = $null',
 		'      try {',
 		'        foreach ($q in $wb.Queries) { if ($q.Name -ieq $queryName) { $found = $q; break } }',
 		'        if (-not $found) {',
@@ -417,6 +421,9 @@ export function buildExcelPreviewWorkerScript(): string {
 		'        if ($wbConn) { try { $wbConn.Delete() } catch { } }',
 		'        if ($createdTemp -and $found) { try { $found.Delete() } catch { } }',
 		'        elseif ($null -ne $origFormula -and $found) { try { $found.Formula = $origFormula } catch { } }',
+		'        foreach ($comObj in @($used, $qt, $wbConn, $ws, $found)) {',
+		'          if ($null -ne $comObj) { try { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($comObj) } catch { } }',
+		'        }',
 		'      }',
 		'    } catch {',
 		'      $errId = if ($req -and $req.id) { [string]$req.id } else { "" }',
@@ -432,8 +439,10 @@ export function buildExcelPreviewWorkerScript(): string {
 		'    }',
 		'  }',
 		'} finally {',
-		'  if ($wb) { try { $wb.Close($false) } catch { } }',
+		'  if ($wb) { try { $wb.Close($false) } catch { }; try { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($wb) } catch { } }',
 		'  if ($excel) { try { $excel.Quit() } catch { }; try { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($excel) } catch { } }',
+		'  try { [GC]::Collect(); [GC]::WaitForPendingFinalizers() } catch { }',
+		'  if ($jobHandle -ne [IntPtr]::Zero) { try { [void][XlideWin32]::CloseHandle($jobHandle) } catch { } }',
 		'}',
 	].join('\n');
 }
@@ -637,6 +646,10 @@ class WarmExcelPreviewWorker {
 		this.dispose(/* force */ true);
 	}
 
+	hasPendingRequest(): boolean {
+		return this._pending !== undefined;
+	}
+
 	dispose(force = false): Promise<void> {
 		this._clearIdle();
 		if (this._pending) {
@@ -701,7 +714,7 @@ export function cancelActivePowerQueryPreview(): void {
 
 /** Disposes the idle warm Excel COM preview worker (called on extension deactivate). */
 export function disposeExcelPreviewSession(): Promise<void> {
-	return warmWorker.dispose(/* force */ false);
+	return warmWorker.dispose(/* force */ warmWorker.hasPendingRequest());
 }
 
 function fileCacheStamp(filePath: string): string {
@@ -729,8 +742,12 @@ export async function previewPowerQuery(
 	const opts: PowerQueryPreviewOptions = typeof maxRowsOrOptions === 'number'
 		? { maxRows: maxRowsOrOptions }
 		: maxRowsOrOptions;
-	const maxRows = Math.max(1, Math.min(2000, Math.floor(opts.maxRows ?? 100)));
-	const timeoutMs = opts.timeoutMs ?? 45_000;
+	const rawMax = opts.maxRows ?? 100;
+	const maxRows = Number.isFinite(rawMax) ? Math.max(1, Math.min(2000, Math.floor(rawMax))) : 100;
+	const rawTimeout = opts.timeoutMs ?? 45_000;
+	const timeoutMs = Number.isFinite(rawTimeout) && rawTimeout > 0
+		? Math.min(Math.floor(rawTimeout), 2_147_483_647)
+		: 45_000;
 	const sliced = sliceFormulaToStep(formula, opts.stepName);
 	const wrapped = wrapFormulaForTablePreview(sliced);
 	const startedAt = Date.now();

@@ -568,6 +568,7 @@ export function checkUnreachableCode(
 	procedureFilter?: (member: ProcedureNode) => boolean,
 ): void {
 	let resumeRuns = false;
+	const landingPointCache = new Map<BodyNode, boolean>();
 	for (const member of activeModuleMembers(mod, activity)) {
 		if (member.kind !== 'Procedure') {
 			continue;
@@ -650,7 +651,7 @@ export function checkUnreachableCode(
 			}
 			// A block node.
 			if (terminator) {
-				if (blockHasLandingPoint(source, node)) {
+				if (blockHasLandingPoint(source, node, landingPointCache)) {
 					flush();
 					walkBlock(node);
 					continue;
@@ -751,31 +752,40 @@ function blockDeclares(source: string, node: BodyNode): boolean {
 	return bodies.some((body) => body.some((child) => isDeclaration(source, child) || blockDeclares(source, child)));
 }
 
-function blockHasLandingPoint(source: string, node: BodyNode): boolean {
+function blockHasLandingPoint(source: string, node: BodyNode, cache?: Map<BodyNode, boolean>): boolean {
+	if (cache?.has(node)) {
+		return cache.get(node)!;
+	}
 	const bodies: BodyNode[][] = [];
 	if (node.kind === 'IfBlock') {
 		bodies.push(...node.branches.map((branch) => branch.body));
 	} else if ('body' in node && Array.isArray(node.body)) {
 		bodies.push(node.body);
 	}
-	for (const body of bodies) {
+	let found = false;
+	outer: for (const body of bodies) {
 		for (const child of body) {
 			if (isLeafStatement(child)) {
 				const toks = statementTokens(source, child.span);
 				if (toks.length > 0 && toks[0].kind === 'integerLiteral') {
-					return true;
+					found = true;
+					break outer;
 				}
 				if (isNamedLabelLanding(source, child, toks)) {
-					return true;
+					found = true;
+					break outer;
 				}
 			} else if (child.kind === 'ConditionalDirective') {
-				return true;
-			} else if (blockHasLandingPoint(source, child)) {
-				return true;
+				found = true;
+				break outer;
+			} else if (blockHasLandingPoint(source, child, cache)) {
+				found = true;
+				break outer;
 			}
 		}
 	}
-	return false;
+	cache?.set(node, found);
+	return found;
 }
 
 // ----------------------------------------------------------- unused labels

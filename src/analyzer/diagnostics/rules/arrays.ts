@@ -2903,6 +2903,23 @@ function arrayValueShapeAtDepth(valueTokens: readonly VbaToken[], name: string, 
 	return undefined;
 }
 
+/** Finds the `(` matching the `)` at `close` in a single O(N) backward scan. */
+function matchParenBackward(toks: readonly VbaToken[], close: number): number {
+	let depth = 0;
+	for (let i = close; i >= 0; i--) {
+		const raw = toks[i].rawText;
+		if (raw === ')') {
+			depth++;
+		} else if (raw === '(') {
+			depth--;
+			if (depth === 0) {
+				return i;
+			}
+		}
+	}
+	return -1;
+}
+
 /** The rows and columns of a literal `[...]Range("A1:B2").Value` or `.Value2`, the whole of `toks`. */
 export function rangeValueBlock(toks: readonly VbaToken[]): { rows: number; cols: number } | undefined {
 	const member = tokenText(toks[toks.length - 1]);
@@ -2910,8 +2927,8 @@ export function rangeValueBlock(toks: readonly VbaToken[]): { rows: number; cols
 		return undefined;
 	}
 	const close = toks.length - 3;
-	const open = toks.findIndex((tok, i) => tok.rawText === '(' && matchParenFrom(toks, i) === close);
-	if (open <= 0 || tokenText(toks[open - 1]) !== 'range' || close !== open + 2 || toks[open + 1].kind !== 'stringLiteral') {
+	const open = close - 2;
+	if (open <= 0 || toks[open]?.rawText !== '(' || tokenText(toks[open - 1]) !== 'range' || toks[open + 1].kind !== 'stringLiteral') {
 		return undefined;
 	}
 	const text = toks[open + 1].rawText.slice(1, -1);
@@ -2934,7 +2951,7 @@ export function singleCellValue(toks: readonly VbaToken[]): boolean {
 	if (toks[end]?.rawText !== ')') {
 		return false;
 	}
-	const open = toks.findIndex((tok, i) => tok.rawText === '(' && matchParenFrom(toks, i) === end);
+	const open = matchParenBackward(toks, end);
 	const callee = open > 0 ? tokenText(toks[open - 1]) : '';
 	if (open <= 0 || (open > 1 && toks[open - 2]?.rawText !== '.')) {
 		return false;

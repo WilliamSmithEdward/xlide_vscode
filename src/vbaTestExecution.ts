@@ -183,12 +183,17 @@ async function runOwnedReadOnlyTestHost(
     log(`[runVbaTests] Running owned read-only ${hostApp} host for ${tests.length} test(s).`);
     log(`[runVbaTests] Temporary file path: ${staging.tempFilePath}`);
     log(`[runVbaTests] Host script path: ${staging.hostScriptPath}`);
-    return runOwnedTestHostSession({
-        hostScriptPath: staging.hostScriptPath,
-        hostNoun: OFFICE_HOST_APPS[hostApp].noun,
-        disposeStaging: staging.dispose,
-        log,
-    });
+    try {
+        return await runOwnedTestHostSession({
+            hostScriptPath: staging.hostScriptPath,
+            hostNoun: OFFICE_HOST_APPS[hostApp].noun,
+            disposeStaging: staging.dispose,
+            log,
+        });
+    } catch (err) {
+        staging.dispose();
+        throw err;
+    }
     });
 }
 

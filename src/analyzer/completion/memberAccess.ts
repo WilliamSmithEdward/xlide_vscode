@@ -1594,6 +1594,7 @@ function withScanIndex(
 	const stacks: ActiveWithExpression[][] = [];
 	const resumeAt: number[] = [];
 	const stack: ActiveWithExpression[] = [];
+	let currentSnapshot: ActiveWithExpression[] = [];
 	let statement: VbaToken[] = [];
 	for (let i = 0; i < window.tokens.length; i += 1) {
 		const token = window.tokens[i];
@@ -1604,10 +1605,15 @@ function withScanIndex(
 			statement.push(token);
 			continue;
 		}
+		const prevLen = stack.length;
+		const prevTop = stack[prevLen - 1];
 		processWithStackStatement(statement, stack, window.sliceStart);
+		if (stack.length !== prevLen || stack[stack.length - 1] !== prevTop) {
+			currentSnapshot = stack.slice();
+		}
 		statement = [];
 		boundaries.push(token.end + window.sliceStart);
-		stacks.push(stack.slice());
+		stacks.push(currentSnapshot);
 		resumeAt.push(i + 1);
 	}
 	const index: WithScanIndex = {

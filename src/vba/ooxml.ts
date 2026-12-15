@@ -67,7 +67,8 @@ export interface Span {
 
 /** The element `name` starting at or after `from`, counting nested elements of the same name. */
 export function findElement(xml: string, name: string, from = 0, until = xml.length): Span | undefined {
-	const open = new RegExp(`<${name}(?=[\\s/>])`, 'g');
+	const escaped = escapeRegExp(name);
+	const open = new RegExp(`<${escaped}(?=[\\s/>])`, 'g');
 	open.lastIndex = from;
 	const first = open.exec(xml);
 	if (!first || first.index >= until) { return undefined; }
@@ -75,7 +76,7 @@ export function findElement(xml: string, name: string, from = 0, until = xml.len
 	if (gt < 0 || gt >= until) { return undefined; }
 	const openEnd = gt + 1;
 	if (xml[openEnd - 2] === '/') { return { start: first.index, openEnd, end: openEnd }; }
-	const tag = new RegExp(`<${name}(?=[\\s/>])[^>]*?(/?)>|</${name}>`, 'g');
+	const tag = new RegExp(`<${escaped}(?=[\\s/>])[^>]*?(/?)>|</${escaped}>`, 'g');
 	tag.lastIndex = openEnd;
 	let depth = 1;
 	for (let m = tag.exec(xml); m; m = tag.exec(xml)) {
