@@ -454,7 +454,12 @@ export class Cfb {
 		}
 		const parentIdx = this.resolveStoragePath(path.slice(0, -1));
 		const targetIdx = this.resolveStoragePath(path);
+		const visited = new Set<number>();
 		const clearSubtree = (idx: number): void => {
+			if (visited.has(idx) || idx < 0 || idx >= this.directory.length) {
+				return;
+			}
+			visited.add(idx);
 			for (const child of this.collectSubtree(this.directory[idx].childId)) {
 				clearSubtree(child);
 			}

@@ -94,6 +94,10 @@ export function openVbaTestResults(
     panel.onDidDispose(() => {
         messageSub.dispose();
         openVbaTestResultsPanels.delete(report.filePath);
+        const subIdx = context.subscriptions.indexOf(panel);
+        if (subIdx >= 0) {
+            context.subscriptions.splice(subIdx, 1);
+        }
     });
     panel.webview.html = renderVbaTestResultsHtml(report, {
         canRerunFailed: Boolean(options.onRerunFailed),

@@ -637,7 +637,7 @@ class WarmExcelPreviewWorker {
 		this.dispose(/* force */ true);
 	}
 
-	dispose(force = false): void {
+	dispose(force = false): Promise<void> {
 		this._clearIdle();
 		if (this._pending) {
 			const p = this._pending;
@@ -651,9 +651,9 @@ class WarmExcelPreviewWorker {
 		this._excelPid = undefined;
 		this._readyPromise = undefined;
 		if (!proc) {
-			return;
+			return Promise.resolve();
 		}
-		if (force) {
+		const forceKill = (): void => {
 			proc.kill();
 			if (excelPid && osPlatform() === 'win32') {
 				try {
@@ -665,25 +665,30 @@ class WarmExcelPreviewWorker {
 					// Best-effort cleanup of orphaned DCOM Excel instance
 				}
 			}
-			return;
+		};
+		if (force) {
+			forceKill();
+			return Promise.resolve();
 		}
 		// Graceful shutdown: let PowerShell execute finally { $wb.Close($false); $excel.Quit() }
 		try { proc.writeLine?.('{"cmd":"quit"}'); } catch { /* ignore */ }
 		try { proc.endInput?.(); } catch { /* ignore */ }
-		const fallbackTimer = setTimeout(() => {
-			proc.kill();
-			if (excelPid && osPlatform() === 'win32') {
-				try {
-					runPowerShell({
-						script: `Stop-Process -Id ${excelPid} -Force -ErrorAction SilentlyContinue`,
-						timeoutMs: 5_000,
-					});
-				} catch {
-					// Best-effort cleanup
+		return new Promise<void>((resolve) => {
+			let settled = false;
+			const finish = (): void => {
+				if (settled) {
+					return;
 				}
-			}
-		}, WORKER_GRACEFUL_QUIT_MS);
-		void proc.result.finally(() => clearTimeout(fallbackTimer));
+				settled = true;
+				clearTimeout(fallbackTimer);
+				resolve();
+			};
+			const fallbackTimer = setTimeout(() => {
+				forceKill();
+				finish();
+			}, WORKER_GRACEFUL_QUIT_MS);
+			void proc.result.finally(finish);
+		});
 	}
 }
 
@@ -695,8 +700,8 @@ export function cancelActivePowerQueryPreview(): void {
 }
 
 /** Disposes the idle warm Excel COM preview worker (called on extension deactivate). */
-export function disposeExcelPreviewSession(): void {
-	warmWorker.dispose(/* force */ false);
+export function disposeExcelPreviewSession(): Promise<void> {
+	return warmWorker.dispose(/* force */ false);
 }
 
 function fileCacheStamp(filePath: string): string {

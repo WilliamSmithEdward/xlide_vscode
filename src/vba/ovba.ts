@@ -40,7 +40,10 @@ function copyTokenHelp(decompressedCurrent: number, decompressedChunkStart: numb
  * that only need a module's attribute header use this to skip inflating
  * megabytes of body they will not read.
  */
-export function decompress(data: Buffer, streamName = '<unknown>', maxBytes = Infinity): Buffer {
+const DEFAULT_MAX_DECOMPRESS_BYTES = 64 * 1024 * 1024;
+const MAX_COMPRESSED_CHUNK_DECOMPRESSED_BYTES = 4096;
+
+export function decompress(data: Buffer, streamName = '<unknown>', maxBytes = DEFAULT_MAX_DECOMPRESS_BYTES): Buffer {
 	const err = (msg: string, offset: number): OvbaError =>
 		new OvbaError(`${msg} [stream=${streamName}, offset=${offset}]`);
 
@@ -48,14 +51,19 @@ export function decompress(data: Buffer, streamName = '<unknown>', maxBytes = In
 		throw err('Invalid compressed stream: missing 0x01 signature byte.', 0);
 	}
 
+	const hardLimit = Number.isFinite(maxBytes) ? maxBytes : DEFAULT_MAX_DECOMPRESS_BYTES;
 	let pos = 1;
 	// Growable output; VBA chunks decompress to <= 4096 bytes each.
-	const initialAlloc = Number.isFinite(maxBytes)
-		? Math.min(Math.max(4096, data.length * 4), Math.max(4096, maxBytes + 4096))
-		: Math.max(4096, data.length * 4);
+	const initialAlloc = Math.min(
+		Math.max(4096, data.length * 4),
+		Math.max(4096, Math.min(hardLimit + 4096, 16 * 1024 * 1024)),
+	);
 	let out = Buffer.alloc(initialAlloc);
 	let len = 0;
-	const ensure = (extra: number): void => {
+	const ensure = (extra: number, offset: number): void => {
+		if (len + extra > hardLimit + MAX_COMPRESSED_CHUNK_DECOMPRESSED_BYTES) {
+			throw err(`Decompressed stream exceeds maximum allowed size (${hardLimit} bytes).`, offset);
+		}
 		if (len + extra <= out.length) { return; }
 		let size = out.length * 2;
 		while (size < len + extra) { size *= 2; }
@@ -92,7 +100,7 @@ export function decompress(data: Buffer, streamName = '<unknown>', maxBytes = In
 			if (chunkDataSize !== 4096 && chunkEnd !== data.length) {
 				throw err(`Raw chunk must have exactly 4096 data bytes; got ${chunkDataSize}.`, headerOffset);
 			}
-			ensure(chunkDataSize);
+			ensure(chunkDataSize, headerOffset);
 			data.copy(out, len, pos, pos + chunkDataSize);
 			len += chunkDataSize;
 			pos += chunkDataSize;
@@ -121,7 +129,10 @@ export function decompress(data: Buffer, streamName = '<unknown>', maxBytes = In
 					if (copySrc < decompressedChunkStart) {
 						throw err('Copy token references before the start of the current chunk.', pos - 2);
 					}
-					ensure(length);
+					if (len - decompressedChunkStart + length > MAX_COMPRESSED_CHUNK_DECOMPRESSED_BYTES) {
+						throw err('Compressed chunk decompressed size exceeds 4096 bytes.', pos - 2);
+					}
+					ensure(length, pos - 2);
 					if (offset >= length) {
 						// Source and destination do not overlap, so the whole
 						// run can move at once.
@@ -136,7 +147,10 @@ export function decompress(data: Buffer, streamName = '<unknown>', maxBytes = In
 						}
 					}
 				} else {
-					ensure(1);
+					if (len - decompressedChunkStart + 1 > MAX_COMPRESSED_CHUNK_DECOMPRESSED_BYTES) {
+						throw err('Compressed chunk decompressed size exceeds 4096 bytes.', pos);
+					}
+					ensure(1, pos);
 					out[len++] = data[pos];
 					pos += 1;
 				}

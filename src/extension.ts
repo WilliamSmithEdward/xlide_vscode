@@ -275,7 +275,10 @@ export function activate(context: vscode.ExtensionContext): void {
         (line: string) => out.appendLine(line),
     );
     if (analysisWorkerClient) {
-        context.subscriptions.push(new vscode.Disposable(() => analysisWorkerClient.dispose()));
+        context.subscriptions.push(new vscode.Disposable(() => {
+            setProjectAnalysisWorker(undefined);
+            analysisWorkerClient.dispose();
+        }));
     }
     // Analyze Workbook (the command, the agent tool, and the support bundle's
     // anonymized report) rides the same worker so a large module's analysis
@@ -324,6 +327,7 @@ export function activate(context: vscode.ExtensionContext): void {
     // would abort the rest of activation and strand the tree with "no provider
     // for xlide-vba://..." - the same failure class as the command registration
     // above, just with a different symptom ("cannot open module").
+    context.subscriptions.push(fsProvider);
     try {
         context.subscriptions.push(
             vscode.workspace.registerFileSystemProvider(XLIDE_SCHEME, fsProvider, {
@@ -610,8 +614,9 @@ export function activate(context: vscode.ExtensionContext): void {
     }
 }
 
-export function deactivate(): void {
-    disposeExcelPreviewSession();
+export async function deactivate(): Promise<void> {
+    platformFeatures.disposeActiveSessions();
+    await disposeExcelPreviewSession();
 }
 
 interface ConfigurationLanguageInspect<T> {

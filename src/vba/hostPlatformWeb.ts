@@ -20,7 +20,22 @@ interface CachedFile {
 }
 
 /** Primed contents, by path. A null entry means "primed, and absent". */
+const MAX_PRIMED_FILES = 16;
 const files = new Map<string, CachedFile | null>();
+
+function evictPrimedFiles(): void {
+	if (files.size <= MAX_PRIMED_FILES) {
+		return;
+	}
+	for (const key of files.keys()) {
+		if (files.size <= MAX_PRIMED_FILES) {
+			break;
+		}
+		if (!pendingWrites.has(key)) {
+			files.delete(key);
+		}
+	}
+}
 
 /** Writes the engine has made since the last drain, by path. */
 const pendingWrites = new Map<string, Buffer>();
@@ -40,12 +55,16 @@ export class HostFileNotPrimedError extends Error {
  * still current.
  */
 export function primeHostFile(filePath: string, data: Buffer, mtimeMs: number): void {
+	files.delete(filePath);
 	files.set(filePath, { data, mtimeMs });
+	evictPrimedFiles();
 }
 
 /** Records that a path has been checked and does not exist. */
 export function primeHostFileAbsent(filePath: string): void {
+	files.delete(filePath);
 	files.set(filePath, null);
+	evictPrimedFiles();
 }
 
 /** Whether a path has been primed, either way. */
@@ -89,6 +108,8 @@ function lookup(filePath: string): CachedFile | null {
 	if (entry === undefined) {
 		throw new HostFileNotPrimedError(filePath);
 	}
+	files.delete(filePath);
+	files.set(filePath, entry);
 	return entry;
 }
 

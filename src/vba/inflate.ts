@@ -49,6 +49,8 @@ export class InflateError extends Error {
 	}
 }
 
+export const DEFAULT_MAX_INFLATE_OUTPUT_BYTES = 256 * 1024 * 1024;
+
 export interface InflateOptions {
 	/** Presizes the output. The ZIP central directory always knows it. */
 	expectedSize?: number;
@@ -58,6 +60,8 @@ export interface InflateOptions {
 	 * and PowerPoint's compressed storages need it.
 	 */
 	allowTruncated?: boolean;
+	/** Hard upper bound on decompressed output bytes to prevent OOM bombs. */
+	maxOutputBytes?: number;
 }
 
 /**
@@ -203,19 +207,28 @@ class BitReader {
 
 class Output {
 	private buf: Uint8Array;
+	private readonly maxOutputBytes: number;
 	length = 0;
 
-	constructor(initial: number) {
-		this.buf = new Uint8Array(Math.max(initial, 64));
+	constructor(initial: number, maxOutputBytes: number) {
+		this.maxOutputBytes = maxOutputBytes;
+		this.buf = new Uint8Array(Math.min(Math.max(initial, 64), maxOutputBytes));
 	}
 
 	private grow(extra: number): void {
-		if (this.length + extra <= this.buf.length) {
+		const needed = this.length + extra;
+		if (needed > this.maxOutputBytes) {
+			throw new InflateError(`Deflate output exceeds maximum allowed size (${this.maxOutputBytes} bytes).`);
+		}
+		if (needed <= this.buf.length) {
 			return;
 		}
 		let size = this.buf.length * 2;
-		while (size < this.length + extra) {
+		while (size < needed) {
 			size *= 2;
+		}
+		if (size > this.maxOutputBytes) {
+			size = this.maxOutputBytes;
 		}
 		const next = new Uint8Array(size);
 		next.set(this.buf.subarray(0, this.length));
@@ -324,7 +337,10 @@ function readDynamicTables(reader: BitReader): { literal: Huffman; distance: Huf
  * reader always does from the central directory.
  */
 export function inflateRaw(src: Uint8Array, options: InflateOptions = {}): Buffer {
-	const out = new Output(options.expectedSize ?? src.length * 4);
+	const maxOutputBytes = options.maxOutputBytes ?? DEFAULT_MAX_INFLATE_OUTPUT_BYTES;
+	const safePreallocCap = Math.min(maxOutputBytes, Math.max(src.length * 16, 1024 * 1024));
+	const initial = Math.min(options.expectedSize ?? src.length * 4, safePreallocCap);
+	const out = new Output(initial, maxOutputBytes);
 	try {
 		inflateInto(src, out);
 	} catch (err) {

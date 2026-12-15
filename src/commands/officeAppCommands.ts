@@ -93,12 +93,19 @@ export function registerOfficeAppCommands(deps: CommandDeps): vscode.Disposable[
             `XLIDE: Could not open the project: ${errorMessage(err)}`,
         );
         if (process.platform === 'darwin' && info?.macAppName) {
-            cp.spawn('open', ['-a', info.macAppName, filePath]).on('error', onError);
+            const child = cp.spawn('open', ['-a', info.macAppName, filePath], { stdio: 'ignore', detached: true });
+            child.on('error', onError);
+            child.unref();
             return true;
         }
         if (process.platform !== 'darwin' && info?.libreOfficeFlag) {
-            cp.spawn('libreoffice', [info.libreOfficeFlag, '--norestore', ...(readOnly ? ['--view'] : []), filePath])
-                .on('error', onError);
+            const child = cp.spawn(
+                'libreoffice',
+                [info.libreOfficeFlag, '--norestore', ...(readOnly ? ['--view'] : []), filePath],
+                { stdio: 'ignore', detached: true },
+            );
+            child.on('error', onError);
+            child.unref();
             return true;
         }
         return false;

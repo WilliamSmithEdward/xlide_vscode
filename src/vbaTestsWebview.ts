@@ -316,6 +316,10 @@ export function openVbaTestsPanel(
         for (const sub of panelDisposables) {
             sub.dispose();
         }
+        const subIdx = context.subscriptions.indexOf(panel);
+        if (subIdx >= 0) {
+            context.subscriptions.splice(subIdx, 1);
+        }
     });
 
     context.subscriptions.push(panel);

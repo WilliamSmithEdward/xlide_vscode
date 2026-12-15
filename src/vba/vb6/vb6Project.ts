@@ -147,7 +147,18 @@ interface CachedProject {
 	project: Vb6Project;
 }
 
+const VB6_PROJECT_CACHE_MAX = 16;
 const projectCache = new Map<string, CachedProject>();
+
+function evictOldestProjects(): void {
+	while (projectCache.size > VB6_PROJECT_CACHE_MAX) {
+		const oldest = projectCache.keys().next().value;
+		if (oldest === undefined) {
+			return;
+		}
+		projectCache.delete(oldest);
+	}
+}
 
 function projectCacheKey(vbpPath: string): string {
 	return path.resolve(vbpPath).toLowerCase();
@@ -169,6 +180,8 @@ export function openVb6Project(vbpPath: string): Vb6Project {
 	const key = projectCacheKey(resolved);
 	const cached = projectCache.get(key);
 	if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) {
+		projectCache.delete(key);
+		projectCache.set(key, cached);
 		return cached.project;
 	}
 	const manifestFile = readTextFile(resolved);
@@ -190,7 +203,9 @@ export function openVb6Project(vbpPath: string): Vb6Project {
 		modules.push({ name, type, filePath, manifestKind: ref.kind, ...(folder ? { folder } : {}) });
 	}
 	const project: Vb6Project = { vbpPath: resolved, dir, manifest, modules };
+	projectCache.delete(key);
 	projectCache.set(key, { mtimeMs: stat.mtimeMs, size: stat.size, project });
+	evictOldestProjects();
 	return project;
 }
 

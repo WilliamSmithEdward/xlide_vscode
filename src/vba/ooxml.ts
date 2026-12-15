@@ -65,7 +65,9 @@ export function findElement(xml: string, name: string, from = 0, until = xml.len
 	open.lastIndex = from;
 	const first = open.exec(xml);
 	if (!first || first.index >= until) { return undefined; }
-	const openEnd = xml.indexOf('>', first.index) + 1;
+	const gt = xml.indexOf('>', first.index);
+	if (gt < 0 || gt >= until) { return undefined; }
+	const openEnd = gt + 1;
 	if (xml[openEnd - 2] === '/') { return { start: first.index, openEnd, end: openEnd }; }
 	const tag = new RegExp(`<${name}(?=[\\s/>])[^>]*?(/?)>|</${name}>`, 'g');
 	tag.lastIndex = openEnd;

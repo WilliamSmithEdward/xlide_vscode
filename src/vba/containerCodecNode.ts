@@ -5,7 +5,7 @@
 
 import * as zlib from 'zlib';
 import type { ContainerCodec, ZipPayload } from './containerCodec';
-import type { InflateOptions } from './inflate';
+import { DEFAULT_MAX_INFLATE_OUTPUT_BYTES, type InflateOptions } from './inflate';
 
 /**
  * Deflate level for rewritten entries. The dominant cost of saving a project
@@ -41,5 +41,8 @@ export const platformCodec: ContainerCodec = {
  * which is how PowerPoint writes its compressed storages.
  */
 function finish(options: InflateOptions): zlib.ZlibOptions {
-	return options.allowTruncated ? { finishFlush: zlib.constants.Z_SYNC_FLUSH } : {};
+	const maxOutputLength = options.maxOutputBytes ?? DEFAULT_MAX_INFLATE_OUTPUT_BYTES;
+	return options.allowTruncated
+		? { finishFlush: zlib.constants.Z_SYNC_FLUSH, maxOutputLength }
+		: { maxOutputLength };
 }
