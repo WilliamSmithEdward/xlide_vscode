@@ -119,21 +119,27 @@ public static class XlideTestModalWatcher
         }
     }
 
+    private static int _scanning = 0;
+
     private static void Scan()
     {
-        uint processId;
-        lock (Gate)
-        {
-            processId = ExcelPid;
-        }
-
-        if (processId == 0)
+        if (System.Threading.Interlocked.CompareExchange(ref _scanning, 1, 0) != 0)
         {
             return;
         }
-
         try
         {
+            uint processId;
+            lock (Gate)
+            {
+                processId = ExcelPid;
+            }
+
+            if (processId == 0)
+            {
+                return;
+            }
+
             EnumWindows((hWnd, lParam) =>
             {
                 try
@@ -148,6 +154,10 @@ public static class XlideTestModalWatcher
         }
         catch
         {
+        }
+        finally
+        {
+            System.Threading.Interlocked.Exchange(ref _scanning, 0);
         }
     }
 
@@ -190,6 +200,15 @@ public static class XlideTestModalWatcher
             return;
         }
 
+        bool shouldClick;
+        lock (Gate)
+        {
+            shouldClick = Seen.Add("clicked|" + key);
+        }
+        if (!shouldClick)
+        {
+            return;
+        }
         bool dismissed = ClickButton(action.Button.Handle);
         bool shouldEmitDismissed;
         lock (Gate)

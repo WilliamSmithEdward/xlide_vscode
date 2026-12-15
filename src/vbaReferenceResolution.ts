@@ -505,16 +505,27 @@ export function collectSymbolReferences(
 
     let references = dedupeReferences([...memberSpans, ...bareSpans]);
 
+    const lineStartsByModule = new Map<string, number[]>();
+    const lineStartsFor = (modKey: string, source: string): number[] => {
+        let starts = lineStartsByModule.get(modKey);
+        if (!starts) {
+            starts = lineStartOffsets(source);
+            lineStartsByModule.set(modKey, starts);
+        }
+        return starts;
+    };
+
     if (!includeDeclaration) {
         const declKeys = new Set<string>([
             ...scope.definitions.map((d) => `${d.moduleName.toLowerCase()}:${d.nameSpan.start}`),
             ...targetMemberDefinitions.map(memberDefinitionKey),
         ]);
         references = references.filter((span) => {
-            const mod = byModule.get(span.moduleName.toLowerCase());
+            const modKey = span.moduleName.toLowerCase();
+            const mod = byModule.get(modKey);
             if (!mod) { return true; }
-            const offset = (lineStartOffsets(mod.source)[span.line] ?? 0) + span.column;
-            return !declKeys.has(`${span.moduleName.toLowerCase()}:${offset}`);
+            const offset = (lineStartsFor(modKey, mod.source)[span.line] ?? 0) + span.column;
+            return !declKeys.has(`${modKey}:${offset}`);
         });
     }
 
@@ -529,7 +540,7 @@ export function collectSymbolReferences(
     for (const [key, spans] of byModuleSpans) {
         const mod = byModule.get(key);
         if (!mod) { continue; }
-        const starts = lineStartOffsets(mod.source);
+        const starts = lineStartsFor(key, mod.source);
         const offsets = spans.map((span) => (starts[span.line] ?? 0) + span.column);
         const kinds = classifyReferenceKinds(mod.source, offsets);
         spans.forEach((span, i) => { span.kind = kinds.get(offsets[i]) ?? 'read'; });

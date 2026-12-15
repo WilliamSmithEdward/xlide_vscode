@@ -285,16 +285,18 @@ function sheetFactsAt(source: string, proc: ProcedureNode, activity: Conditional
 				// Add(Type:=template) can contain existing data. Only a host Add
 				// establishes a distinct sheet here. Emptiness is never inferred.
 				if (/^(?:(?:thisworkbook|activeworkbook|application)\.)?(?:worksheets|sheets)\.add(?:\(\))?$/.test(value)) {
-					for (const sheet of held) {
-						if (sheet !== target) {
-							distinct.add([sheet, target].sort().join('|'));
+					if (held.size < 32) {
+						for (const sheet of held) {
+							if (sheet !== target) {
+								distinct.add([sheet, target].sort().join('|'));
+							}
 						}
 					}
 				} else {
 					// An alias or an unknown RHS can write through another reference.
 						distinct.clear();
 				}
-				if (value === 'activesheet' || /^(?:\w+\.)*(?:worksheets|sheets)/.test(value)) {
+				if ((value === 'activesheet' || /^(?:\w+\.)*(?:worksheets|sheets)/.test(value)) && held.size < 32) {
 					held.add(target);
 				}
 				continue;
@@ -1943,7 +1945,16 @@ function receiverStart(toks: readonly VbaToken[], nameIndex: number): number {
 	while (j >= 2 && toks[j - 1].rawText === '.') {
 		j -= 1;
 		if (toks[j - 1]?.rawText === ')') {
-			const open = toks.findIndex((tok, k) => tok.rawText === '(' && matchParenFrom(toks, k) === j - 1);
+			let depth = 0;
+			let open = -1;
+			for (let k = j - 1; k >= 0; k--) {
+				const raw = toks[k].rawText;
+				if (raw === ')') { depth++; }
+				else if (raw === '(') {
+					depth--;
+					if (depth === 0) { open = k; break; }
+				}
+			}
 			j = open >= 1 ? open : j;
 		}
 		j -= 1;

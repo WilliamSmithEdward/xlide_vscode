@@ -98,6 +98,11 @@ export function reportProjectLocked(projectPath: string, op: 'read' | 'write', e
     if (last !== undefined && now - last < LOCKED_NOTICE_THROTTLE_MS) {
         return;
     }
+    for (const [k, ts] of recentLockedNotices) {
+        if (now - ts >= LOCKED_NOTICE_THROTTLE_MS) {
+            recentLockedNotices.delete(k);
+        }
+    }
     recentLockedNotices.set(noticeKey, now);
     const name = path.basename(projectPath);
     const verb = op === 'read' ? 'open' : 'save';
@@ -110,11 +115,13 @@ export function reportProjectLocked(projectPath: string, op: 'read' | 'write', e
         ...actions,
     )).then((choice) => {
         if (choice === 'Retry') {
-            void vscode.commands.executeCommand('workbench.action.files.revert');
-        } else if (choice === 'Reveal File') {
-            void vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(projectPath));
+            return vscode.commands.executeCommand('workbench.action.files.revert').then(undefined, () => undefined);
         }
-    });
+        if (choice === 'Reveal File') {
+            return vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(projectPath)).then(undefined, () => undefined);
+        }
+        return undefined;
+    }).then(undefined, () => undefined);
 }
 
 const UNC_PATH_PREFIX = '/__unc__/';
@@ -230,6 +237,7 @@ export class XlideFileSystemProvider
     readonly onDidChangeFile = this._emitter.event;
 
     private _clock = Date.now();
+    private _disposed = false;
     private readonly _stats = new Map<string, ModuleStat>();
     /** A watch on each project file while a module of it is open. */
     private readonly _projectWatches = new Map<string, vscode.Disposable>();
@@ -482,16 +490,20 @@ export class XlideFileSystemProvider
     }
 
     dispose(): void {
+        this._disposed = true;
         for (const d of this._disposables.splice(0)) {
             d.dispose();
         }
         if (this._forgetTimer) {
             clearTimeout(this._forgetTimer);
+            this._forgetTimer = undefined;
         }
         for (const watch of this._projectWatches.values()) {
             watch.dispose();
         }
         this._projectWatches.clear();
+        this._stats.clear();
+        this._reconciles.clear();
         this._emitter.dispose();
     }
 
@@ -634,6 +646,9 @@ export class XlideFileSystemProvider
     }
 
     private async reconcileDocuments(projectPath: string, documents: readonly vscode.TextDocument[]): Promise<void> {
+        if (this._disposed) {
+            return;
+        }
         let fileMtime = 0;
         try {
             fileMtime = Math.floor(hostPlatform().stat(projectPath).mtimeMs);
@@ -642,7 +657,7 @@ export class XlideFileSystemProvider
         }
         const changed: vscode.FileChangeEvent[] = [];
         for (const document of documents) {
-            if (document.isClosed) {
+            if (this._disposed || document.isClosed) {
                 continue;
             }
             const entry = this.ensureStat(document.uri);

@@ -265,15 +265,25 @@ export function registerPowerQueryLanguageProviders(
 	};
 
 	// Small cached lookup of sibling queries per workbook path with in-flight deduplication
+	const MAX_SIBLING_CACHE = 32;
 	const siblingCache = new Map<string, { at: number; listing: PowerQueryProjectListing }>();
 	const siblingInFlight = new Map<string, Promise<PowerQueryProjectListing | undefined>>();
+	const setSiblingCache = (key: string, listing: PowerQueryProjectListing): void => {
+		siblingCache.delete(key);
+		siblingCache.set(key, { at: Date.now(), listing });
+		while (siblingCache.size > MAX_SIBLING_CACHE) {
+			const oldest = siblingCache.keys().next().value;
+			if (oldest === undefined) { break; }
+			siblingCache.delete(oldest);
+		}
+	};
 	const refreshSiblingListing = (projectPath: string): Promise<PowerQueryProjectListing | undefined> => {
 		const key = projectIdentityKey(projectPath);
 		const pending = siblingInFlight.get(key);
 		if (pending) { return pending; }
 		const req = bridge.call<PowerQueryProjectListing>('listPowerQueries', { path: projectPath })
 			.then((listing) => {
-				siblingCache.set(key, { at: Date.now(), listing });
+				setSiblingCache(key, listing);
 				return listing;
 			})
 			.catch(() => undefined)
@@ -885,7 +895,7 @@ export function registerPowerQueryLanguageProviders(
 					const end = document.positionAt(step.endOffset);
 					const selEnd = document.positionAt(step.startOffset + step.rawName.length);
 					return new vscode.DocumentSymbol(
-						step.name,
+						step.name || step.rawName || '(unnamed)',
 						step.isResult ? `${step.category} (result)` : step.category,
 						step.isResult ? vscode.SymbolKind.Interface : vscode.SymbolKind.Variable,
 						new vscode.Range(start, end),

@@ -496,8 +496,12 @@ export function decodeRowValues(row: Buffer, definition: AccessTableDefinition):
 		columnNumber >= columnCount
 		|| (row[bitmapAt + (columnNumber >> 3)] & (1 << (columnNumber & 7))) === 0;
 
-	const variableCount = bitmapAt >= 2 ? row.readUInt16LE(bitmapAt - 2) : 0;
-	const offsetsAt = bitmapAt - 2 - (variableCount + 1) * 2;
+	const variableCount = definition.numVariableColumns > 0 && bitmapAt >= 4
+		? row.readUInt16LE(bitmapAt - 2)
+		: 0;
+	const offsetsAt = definition.numVariableColumns > 0
+		? bitmapAt - 2 - (variableCount + 1) * 2
+		: bitmapAt;
 	if (variableCount > definition.numVariableColumns || offsetsAt < 2) {
 		return undefined;
 	}

@@ -113,8 +113,14 @@ export class AccessDataPage {
 	/** `[start, end)` of a slot's row. */
 	span(slot: number): [number, number] {
 		const slots = this.slots();
+		if (slot < 0 || slot >= slots.length) {
+			throw new AccessFormatError(`Slot ${slot} is out of range (0..${slots.length - 1}).`);
+		}
 		const start = slots[slot] & ROW_OFFSET_MASK;
 		const end = slot === 0 ? ACCESS_PAGE_SIZE : (slots[slot - 1] & ROW_OFFSET_MASK);
+		if (start > end || end > ACCESS_PAGE_SIZE) {
+			throw new AccessFormatError(`Slot ${slot} has invalid byte span [${start}, ${end}).`);
+		}
 		return [start, end];
 	}
 
@@ -138,7 +144,11 @@ export class AccessDataPage {
 	 * rather than a deletion.
 	 */
 	row(slot: number, overflowTarget = false): Buffer | undefined {
-		const entry = this.slots()[slot];
+		const slots = this.slots();
+		if (slot < 0 || slot >= slots.length) {
+			return undefined;
+		}
+		const entry = slots[slot];
 		if ((entry & ROW_DELETED) !== 0 && !overflowTarget) {
 			return undefined;
 		}
@@ -146,6 +156,9 @@ export class AccessDataPage {
 		if ((entry & ROW_OVERFLOW) !== 0) {
 			if (overflowTarget) {
 				throw new AccessFormatError(`Slot ${slot} is itself an overflow pointer.`);
+			}
+			if (start + 4 > ACCESS_PAGE_SIZE) {
+				throw new AccessFormatError(`Overflow pointer at slot ${slot} exceeds page bounds.`);
 			}
 			return this.raw.subarray(start, start + 4);
 		}

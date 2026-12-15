@@ -124,6 +124,9 @@ export function parseFrmHeader(text: string): FrmHeader | undefined {
 		}
 		const begin = BEGIN_RE.exec(line);
 		if (begin) {
+			if (controls.length >= 64) {
+				throw new FrmHeaderError(`Line ${i + 1}: control nesting exceeds maximum depth (64).`);
+			}
 			const control: FrmControl = { progId: begin[2], name: begin[3], members: [], children: [] };
 			if (controls.length === 0) {
 				header.form = control;
@@ -157,6 +160,9 @@ export function parseFrmHeader(text: string): FrmHeader | undefined {
 		}
 		const beginProperty = BEGIN_PROPERTY_RE.exec(line);
 		if (beginProperty) {
+			if (groups.length >= 64) {
+				throw new FrmHeaderError(`Line ${i + 1}: property group nesting exceeds maximum depth (64).`);
+			}
 			const group: FrmPropertyGroup = { kind: 'group', name: beginProperty[1], members: [] };
 			if (beginProperty[2]) {
 				group.guid = beginProperty[2];

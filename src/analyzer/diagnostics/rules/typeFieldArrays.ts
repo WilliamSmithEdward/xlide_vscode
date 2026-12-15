@@ -385,23 +385,47 @@ function topLevelOperands(value: VbaToken[]): { operands: VbaToken[][]; operator
  * unary sign or Not, and an operation none of whose operands may be a
  * Variant (issue #455, measured in Excel 16.0).
  */
+const MAX_SETTLED_TYPE_DEPTH = 64;
+
 function settledType(
 	toks: VbaToken[],
 	symbols: ReturnType<typeof buildModuleSymbols>,
 	proc: ProcedureNode,
 	valueType: (value: VbaToken[]) => string | undefined,
+	depth = 0,
 ): string | undefined {
-	let value = toks;
-	while (value.length > 2 && value[0].rawText === '(' && matchParenFrom(value, 0) === value.length - 1) {
-		value = value.slice(1, -1);
+	if (depth >= MAX_SETTLED_TYPE_DEPTH) {
+		return undefined;
 	}
+	let lo = 0;
+	let hi = toks.length - 1;
+	while (hi - lo >= 2 && toks[lo].rawText === '(' && toks[hi].rawText === ')') {
+		let parenDepth = 0;
+		let enclosesAll = true;
+		for (let i = lo; i <= hi; i++) {
+			if (toks[i].rawText === '(') { parenDepth++; }
+			else if (toks[i].rawText === ')') {
+				parenDepth--;
+				if (parenDepth === 0 && i < hi) {
+					enclosesAll = false;
+					break;
+				}
+			}
+		}
+		if (!enclosesAll || parenDepth !== 0) {
+			break;
+		}
+		lo++;
+		hi--;
+	}
+	const value = lo === 0 && hi === toks.length - 1 ? toks : toks.slice(lo, hi + 1);
 	const { operands, operators } = topLevelOperands(value);
 	if (operators.length) {
 		// `o Is Nothing` is a Boolean whatever the operands.
 		if (operators.length === 1 && operators[0] === 'is') {
 			return 'boolean';
 		}
-		const types = operands.map((operand) => (operand.length ? settledType(operand, symbols, proc, valueType) : undefined));
+		const types = operands.map((operand) => (operand.length ? settledType(operand, symbols, proc, valueType, depth + 1) : undefined));
 		if (types.some((type) => !type)) {
 			return undefined;
 		}
@@ -412,14 +436,18 @@ function settledType(
 			return 'string';
 		}
 		if (operators.every((op) => op === '\\' || op === 'mod')) {
-			const rank = Math.max(...types.map((type) => INTEGRAL_RANK[type!] ?? 3));
+			let rank = 0;
+			for (const type of types) {
+				const r = INTEGRAL_RANK[type!] ?? 3;
+				if (r > rank) { rank = r; }
+			}
 			return rank >= 4 ? 'longlong' : rank === 3 ? 'long' : 'integer';
 		}
 		return normalizeType(valueType(value)) ?? types[0];
 	}
 	const head = tokenText(value[0]);
 	if (value.length > 1 && (head === '-' || head === '+' || head === 'not')) {
-		return settledType(value.slice(1), symbols, proc, valueType);
+		return settledType(value.slice(1), symbols, proc, valueType, depth + 1);
 	}
 	if (value.length === 1) {
 		const tok = value[0];
@@ -466,7 +494,7 @@ function settledType(
 		return 'double';
 	}
 	if (lower === 'abs' || lower === 'int' || lower === 'fix') {
-		const argument = settledType(value.slice(2, -1), symbols, proc, valueType);
+		const argument = settledType(value.slice(2, -1), symbols, proc, valueType, depth + 1);
 		// Fix(2) is refused where Fix(i) compiles: a literal keeps its type.
 		const literal = value.length === 4 && (value[2].kind === 'integerLiteral' || value[2].kind === 'floatLiteral');
 		const kept = lower === 'abs' ? argument !== 'byte' : literal || argument === 'single' || argument === 'double' || argument === 'currency';

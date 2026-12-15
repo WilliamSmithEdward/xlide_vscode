@@ -113,14 +113,20 @@ function noteSelfAlias(toks: readonly VbaToken[], selves: Set<string>, ownClass:
 
 /** A procedure's body, and every body a block in it holds: each If arm alone. */
 function bodyLists(body: readonly BodyNode[]): (readonly BodyNode[])[] {
-	const out: (readonly BodyNode[])[] = [body];
-	for (const node of body) {
-		if (node.kind === 'IfBlock') {
-			for (const branch of node.branches) {
-				out.push(...bodyLists(branch.body));
+	const out: (readonly BodyNode[])[] = [];
+	const stack: (readonly BodyNode[])[] = [body];
+	while (stack.length > 0) {
+		const current = stack.pop()!;
+		out.push(current);
+		for (let i = current.length - 1; i >= 0; i--) {
+			const node = current[i];
+			if (node.kind === 'IfBlock') {
+				for (let j = node.branches.length - 1; j >= 0; j--) {
+					stack.push(node.branches[j].body);
+				}
+			} else if ('body' in node && Array.isArray(node.body)) {
+				stack.push(node.body as BodyNode[]);
 			}
-		} else if ('body' in node && Array.isArray(node.body)) {
-			out.push(...bodyLists(node.body as BodyNode[]));
 		}
 	}
 	return out;
@@ -586,15 +592,24 @@ function checkUnboundedRecursion(
 			firstCalls.set(lower, call);
 		}
 	}
+	const knownNonCycle = new Set<string>();
 	for (const [lower, call] of firstCalls) {
+		if (knownNonCycle.has(lower)) {
+			continue;
+		}
 		// Follow the first calls until one repeats; report each procedure on the cycle.
 		const path = [lower];
+		const pathSet = new Set<string>([lower]);
 		let next = call.callee;
-		while (firstCalls.has(next) && !path.includes(next)) {
+		while (firstCalls.has(next) && !pathSet.has(next) && !knownNonCycle.has(next)) {
 			path.push(next);
+			pathSet.add(next);
 			next = firstCalls.get(next)!.callee;
 		}
 		if (next !== lower) {
+			if (!firstCalls.has(next) || knownNonCycle.has(next)) {
+				for (const node of path) { knownNonCycle.add(node); }
+			}
 			continue;
 		}
 		const name = procedures.get(lower)!.name;

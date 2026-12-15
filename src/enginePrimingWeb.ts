@@ -13,6 +13,8 @@ import * as vscode from 'vscode';
 import type { EnginePriming } from './enginePriming';
 import { workspaceUriFor } from './util/workspaceUris';
 import {
+    completeHostFileWrite,
+    peekHostFileWrites,
     primeHostFile,
     primeHostFileAbsent,
     primedStamp,
@@ -21,6 +23,7 @@ import {
 
 export const enginePriming: EnginePriming = {
     async prime(filePaths: readonly string[]): Promise<void> {
+        const batchCap = filePaths.length;
         for (const filePath of filePaths) {
             const uri = workspaceUriFor(filePath);
 
@@ -31,7 +34,7 @@ export const enginePriming: EnginePriming = {
                 // The engine's callers treat a missing container as an error
                 // worth reporting, and priming it as absent lets them say so
                 // rather than reporting that XLIDE failed to load it.
-                primeHostFileAbsent(filePath);
+                primeHostFileAbsent(filePath, batchCap);
                 continue;
             }
 
@@ -40,14 +43,15 @@ export const enginePriming: EnginePriming = {
                 continue;
             }
 
-            primeHostFile(filePath, Buffer.from(await vscode.workspace.fs.readFile(uri)), stat.mtime);
+            primeHostFile(filePath, Buffer.from(await vscode.workspace.fs.readFile(uri)), stat.mtime, batchCap);
         }
     },
 
     async flush(): Promise<void> {
-        for (const [filePath, data] of takeHostFileWrites()) {
+        for (const [filePath, data] of peekHostFileWrites()) {
             const uri = workspaceUriFor(filePath);
             await vscode.workspace.fs.writeFile(uri, data);
+            completeHostFileWrite(filePath, data);
             try {
                 // What is primed is byte-for-byte what was just written, so
                 // adopting the workspace's new stamp saves re-reading the

@@ -439,7 +439,15 @@ function foldStringExpressionInner(arg: readonly VbaToken[], ctx: StringFoldCont
 				return undefined;
 			}
 			// A letter in find matches by Option Compare, which this does not read.
-			return /[A-Za-z]/.test(find) ? undefined : find.length === 0 ? s : s.split(find).join(by);
+			if (/[A-Za-z]/.test(find)) {
+				return undefined;
+			}
+			if (find.length === 0) {
+				return s;
+			}
+			const parts = s.split(find);
+			const outLen = s.length + (parts.length - 1) * (by.length - find.length);
+			return outLen > 65535 ? undefined : parts.join(by);
 		}
 	}
 	return undefined;

@@ -124,6 +124,9 @@ export function registerVbaAutoBlock(context: vscode.ExtensionContext): void {
                 { undoStopBefore: false, undoStopAfter: true },
             );
             if (!applied) { return; }
+        } catch {
+            applied = false;
+            return;
         } finally {
             applying.delete(doc);
             if (!applied) { caretOwnership.dispose(); }
@@ -225,7 +228,7 @@ function suggestAfterAutoDot(editor: vscode.TextEditor, expectedLine: string): v
             document.lineAt(caret.line).text !== expectedLine) {
             return;
         }
-        void vscode.commands.executeCommand('editor.action.triggerSuggest');
+        void vscode.commands.executeCommand('editor.action.triggerSuggest').then(undefined, () => undefined);
     }, 0);
 }
 
@@ -302,6 +305,8 @@ async function replaceBodyLine(
             (eb) => eb.replace(bodyRange, lineText),
             { undoStopBefore: false, undoStopAfter: true },
         );
+    } catch {
+        applied = false;
     } finally { if (!applied) { caretOwnership.dispose(); } }
     if (!applied) { return undefined; }
 

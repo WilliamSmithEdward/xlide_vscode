@@ -525,7 +525,16 @@ class ConditionParser {
 				if (text === undefined || (text && !isAscii(expression + find))) {
 					return undefined;
 				}
-				return expression.replace(new RegExp(find.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), text ? 'gi' : 'g'), () => replacement);
+				const re = new RegExp(find.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), text ? 'gi' : 'g');
+				let matches = 0;
+				re.lastIndex = 0;
+				while (re.exec(expression) !== null) {
+					matches++;
+					if (expression.length + matches * (replacement.length - find.length) > 65535) {
+						return undefined;
+					}
+				}
+				return expression.replace(re, () => replacement);
 			}
 		}
 		return undefined;
@@ -723,15 +732,19 @@ function likeMatch(subject: string, pattern: string, text: boolean | undefined):
 	if (text === undefined && /[A-Za-z]/.test(subject + pattern)) {
 		return undefined;
 	}
-	let source = '';
+	type Token = { kind: 'star' } | { kind: 'any' } | { kind: 'digit' } | { kind: 'lit'; ch: string } | { kind: 'class'; negate: boolean; ranges: Array<[string, string]>; chars: string };
+	const tokens: Token[] = [];
+	const fold = (ch: string): string => (text ? ch.toLowerCase() : ch);
 	for (let i = 0; i < pattern.length; i++) {
 		const ch = pattern[i];
 		if (ch === '*') {
-			source += '[\\s\\S]*';
+			if (tokens[tokens.length - 1]?.kind !== 'star') {
+				tokens.push({ kind: 'star' });
+			}
 		} else if (ch === '?') {
-			source += '[\\s\\S]';
+			tokens.push({ kind: 'any' });
 		} else if (ch === '#') {
-			source += '[0-9]';
+			tokens.push({ kind: 'digit' });
 		} else if (ch === '[') {
 			const end = pattern.indexOf(']', i + 1);
 			if (end < 0) {
@@ -742,16 +755,63 @@ function likeMatch(subject: string, pattern: string, text: boolean | undefined):
 			if (negate) {
 				list = list.slice(1);
 			}
-			if (/(.)-(.)/.test(list) && [...list.matchAll(/(.)-(.)/g)].some((range) => range[1] > range[2])) {
-				return undefined;
+			const ranges: Array<[string, string]> = [];
+			let chars = '';
+			for (let j = 0; j < list.length; j++) {
+				if (j + 2 < list.length && list[j + 1] === '-') {
+					if (list[j] > list[j + 2]) {
+						return undefined;
+					}
+					ranges.push([fold(list[j]), fold(list[j + 2])]);
+					j += 2;
+				} else {
+					chars += fold(list[j]);
+				}
 			}
-			source += `[${negate ? '^' : ''}${list.replace(/[\\\]^]/g, '\\$&')}]`;
+			tokens.push({ kind: 'class', negate, ranges, chars });
 			i = end;
 		} else {
-			source += ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+			tokens.push({ kind: 'lit', ch: fold(ch) });
 		}
 	}
-	return new RegExp(`^${source}$`, text ? 'i' : '').test(subject);
+	const matchesToken = (tok: Token, rawCh: string): boolean => {
+		if (tok.kind === 'any') { return true; }
+		if (tok.kind === 'digit') { return rawCh >= '0' && rawCh <= '9'; }
+		const c = fold(rawCh);
+		if (tok.kind === 'lit') { return c === tok.ch; }
+		if (tok.kind === 'class') {
+			let hit = tok.chars.includes(c);
+			if (!hit) {
+				for (const [lo, hi] of tok.ranges) {
+					if (c >= lo && c <= hi) { hit = true; break; }
+				}
+			}
+			return tok.negate ? !hit : hit;
+		}
+		return false;
+	};
+	// O(|subject| * |tokens|) DP prevents ReDoS on multi-star Like patterns.
+	const n = subject.length;
+	let dp = new Uint8Array(n + 1);
+	dp[0] = 1;
+	for (const tok of tokens) {
+		const next = new Uint8Array(n + 1);
+		if (tok.kind === 'star') {
+			let seen = 0;
+			for (let j = 0; j <= n; j++) {
+				if (dp[j]) { seen = 1; }
+				next[j] = seen;
+			}
+		} else {
+			for (let j = 0; j < n; j++) {
+				if (dp[j] && matchesToken(tok, subject[j])) {
+					next[j + 1] = 1;
+				}
+			}
+		}
+		dp = next;
+	}
+	return dp[n] === 1;
 }
 
 /** The range an operand lies in: a number is a range of one. */
