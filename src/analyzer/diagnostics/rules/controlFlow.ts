@@ -515,13 +515,27 @@ export function checkForEachLoopTypes(
 	push: PushFn,
 ): void {
 	const localTypes: Array<{ name: string; kind: 'userType' | 'enum' }> = [];
+	const localTypeNames = new Set<string>();
 	for (const sym of symbols.root.children ?? []) {
 		if (sym.kind === 'type' || sym.kind === 'enum') {
-			localTypes.push({ name: sym.name, kind: sym.kind === 'type' ? 'userType' : 'enum' });
+			const lower = sym.name.toLowerCase();
+			if (!localTypeNames.has(lower)) {
+				localTypeNames.add(lower);
+				localTypes.push({ name: sym.name, kind: sym.kind === 'type' ? 'userType' : 'enum' });
+			}
 		}
 	}
+	// Replace any same-named entries already supplied by ProjectIndex so a
+	// module's own Public Type/Enum is not duplicated into an ambiguous pair
+	// (issue #1842) and module-local Types/Enums shadow project types.
 	const effectiveOpts: AnalyzeModuleOptions = localTypes.length > 0
-		? { ...opts, projectTypes: [...(opts.projectTypes ?? []), ...localTypes] }
+		? {
+			...opts,
+			projectTypes: [
+				...(opts.projectTypes ?? []).filter((t) => !localTypeNames.has(t.name.toLowerCase())),
+				...localTypes,
+			],
+		}
 		: opts;
 	for (const member of activeModuleMembers(mod, activity)) {
 		if (member.kind !== 'Procedure') {
