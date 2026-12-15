@@ -77,13 +77,20 @@ export function runPowerShell(options: RunPowerShellOptions): PowerShellRun {
             resolve({ ...partial, timedOut, stdoutLines, stderrLines });
         };
 
+        const MAX_RETAINED_LINES = 2000;
+        const MAX_LINE_BUFFER_CHARS = 1024 * 1024;
         const lineBuffer = (sink: string[], retain: boolean, onLine?: (line: string) => void) => {
             const decoder = new StringDecoder('utf8');
             let buffered = '';
             const push = (line: string) => {
                 const trimmed = line.trimEnd();
                 if (!trimmed) { return; }
-                if (retain) { sink.push(trimmed); }
+                if (retain) {
+                    if (sink.length >= MAX_RETAINED_LINES) {
+                        sink.shift();
+                    }
+                    sink.push(trimmed);
+                }
                 onLine?.(trimmed);
             };
             return {
@@ -92,6 +99,10 @@ export function runPowerShell(options: RunPowerShellOptions): PowerShellRun {
                     const lines = buffered.split(/\r?\n/);
                     buffered = lines.pop() ?? '';
                     for (const line of lines) { push(line); }
+                    if (buffered.length > MAX_LINE_BUFFER_CHARS) {
+                        push(buffered.slice(0, MAX_LINE_BUFFER_CHARS));
+                        buffered = '';
+                    }
                 },
                 flush: () => {
                     buffered += decoder.end();
@@ -104,7 +115,7 @@ export function runPowerShell(options: RunPowerShellOptions): PowerShellRun {
         };
 
         const stdout = lineBuffer(stdoutLines, options.retainStdoutLines !== false, options.onStdoutLine);
-        const stderr = lineBuffer(stderrLines, true, options.onStderrLine);
+        const stderr = lineBuffer(stderrLines, options.retainStdoutLines !== false, options.onStderrLine);
 
         if (options.timeoutMs !== undefined && options.timeoutMs > 0) {
             timer = setTimeout(() => {

@@ -205,19 +205,25 @@ export function invalidateXlideIgnoreCache(): void {
  * the cached matcher and notifying subscribers via `onDidChangeXlideIgnore`.
  */
 export function registerXlideIgnoreWatcher(): vscode.Disposable {
-    watcherCount++;
     const invalidateAndFire = (): void => {
         ignoreFileCache.clear();
         xlideIgnoreChanged.fire();
     };
-    const watcher = vscode.workspace.createFileSystemWatcher(XLIDE_IGNORE_GLOB);
-    const subscriptions = [
-        watcher,
-        watcher.onDidCreate(invalidateAndFire),
-        watcher.onDidChange(invalidateAndFire),
-        watcher.onDidDelete(invalidateAndFire),
-        vscode.workspace.onDidChangeWorkspaceFolders(invalidateAndFire),
-    ];
+    const subscriptions: vscode.Disposable[] = [];
+    try {
+        const watcher = vscode.workspace.createFileSystemWatcher(XLIDE_IGNORE_GLOB);
+        subscriptions.push(
+            watcher,
+            watcher.onDidCreate(invalidateAndFire),
+            watcher.onDidChange(invalidateAndFire),
+            watcher.onDidDelete(invalidateAndFire),
+            vscode.workspace.onDidChangeWorkspaceFolders(invalidateAndFire),
+        );
+    } catch (err) {
+        subscriptions.forEach((subscription) => subscription.dispose());
+        throw err;
+    }
+    watcherCount++;
     let disposed = false;
     return new vscode.Disposable(() => {
         if (disposed) {

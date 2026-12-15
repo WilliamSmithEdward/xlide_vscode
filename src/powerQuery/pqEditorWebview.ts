@@ -421,7 +421,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 
 	private _post(message: Record<string, unknown>): void {
 		if (this._disposed) { return; }
-		void this._panel.webview.postMessage(message);
+		void this._panel.webview.postMessage(message).then(undefined, () => undefined);
 	}
 
 	reveal(queryName?: string, autoPreview = false): void {
@@ -636,6 +636,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 	}
 
 	private async _handleMessage(msg: Record<string, unknown>): Promise<void> {
+		if (this._disposed) { return; }
 		const type = String(msg.type ?? '');
 		try {
 			switch (type) {
@@ -644,6 +645,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 					if (this._pendingAutoPreview && this._selectedQueryName) {
 						this._pendingAutoPreview = false;
 						await this.refreshState(undefined, { activateTab: 'preview' });
+						if (this._disposed) { return; }
 						await this._runLivePreview(this._selectedQueryName);
 					} else {
 						await this.refreshState('Refreshed from workbook.');
@@ -656,6 +658,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 					return;
 
 				case 'dirtyChanged': {
+					if (this._disposed) { return; }
 					this._isDirty = msg.dirty === true;
 					this._panel.title = `${this._isDirty ? '• ' : ''}Power Query: ${path.basename(this._projectPath)}`;
 					return;
@@ -670,7 +673,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 						'Save',
 						'Discard',
 					);
-					void this._panel.webview.postMessage({
+					this._post({
 						type: 'confirmDiscardResult',
 						requestId,
 						choice: choice === 'Save' ? 'save' : choice === 'Discard' ? 'discard' : 'cancel',
@@ -693,7 +696,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 							col: lines[lines.length - 1].length + 1,
 						};
 					});
-					void this._panel.webview.postMessage({ type: 'diagnostics', diagnostics: diags });
+					this._post({ type: 'diagnostics', diagnostics: diags });
 					return;
 				}
 
@@ -726,7 +729,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 
 				case 'formatFormula': {
 					const formula = String(msg.formula ?? '');
-					void this._panel.webview.postMessage({ type: 'formatted', formula: formatMFormula(formula) });
+					this._post({ type: 'formatted', formula: formatMFormula(formula) });
 					return;
 				}
 
@@ -752,7 +755,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 
 				case 'cancelPreview': {
 					cancelActivePowerQueryPreview();
-					void this._panel.webview.postMessage({ type: 'previewDone', statusMessage: 'Preview cancelled.' });
+					this._post({ type: 'previewDone', statusMessage: 'Preview cancelled.' });
 					return;
 				}
 
@@ -760,7 +763,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 					const text = String(msg.text ?? '');
 					const label = String(msg.label ?? 'data');
 					await vscode.env.clipboard.writeText(text);
-					void this._panel.webview.postMessage({ type: 'status', message: `Copied ${label} to clipboard.` });
+					this._post({ type: 'status', message: `Copied ${label} to clipboard.` });
 					return;
 				}
 
@@ -2781,6 +2784,13 @@ export function registerPowerQueryCommands(
 			const target = resolveTargetFromArg(arg);
 			if (!target.projectPath || !target.queryName) { return; }
 			openPowerQueryEditor(target.projectPath, bridge, explorer, pqFs, log, target.queryName, true);
+		}),
+
+		new vscode.Disposable(() => {
+			for (const panel of [...openPanels.values()]) {
+				panel.dispose();
+			}
+			openPanels.clear();
 		}),
 	];
 }

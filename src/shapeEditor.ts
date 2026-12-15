@@ -208,7 +208,7 @@ function openShapeEditorPanel(
 				reportProjectLocked(filePath, 'write', err);
 			}
 			if (!disposed) {
-				await panel.webview.postMessage({ type: 'error', error: errorMessage(err) });
+				await safePostShapeMessage(panel, { type: 'error', error: errorMessage(err) });
 			}
 		} finally {
 			if (writing) { writePending = false; }
@@ -221,6 +221,14 @@ function openShapeEditorPanel(
 	});
 }
 
+async function safePostShapeMessage(panel: vscode.WebviewPanel, message: unknown): Promise<void> {
+	try {
+		await panel.webview.postMessage(message);
+	} catch {
+		// Webview disposed during an async round-trip.
+	}
+}
+
 async function saveFromEditor(
 	deps: ShapeEditorDeps,
 	panel: vscode.WebviewPanel,
@@ -230,7 +238,7 @@ async function saveFromEditor(
 ): Promise<void> {
 	const { edit, surface, errors } = shapeEditFromForm(model, values);
 	if (Object.keys(errors).length > 0) {
-		await panel.webview.postMessage({ type: 'invalid', errors });
+		await safePostShapeMessage(panel, { type: 'invalid', errors });
 		return;
 	}
 	if (!edit) {
@@ -249,7 +257,7 @@ async function saveFromEditor(
 async function deleteFromEditor(deps: ShapeEditorDeps, panel: vscode.WebviewPanel, filePath: string, model: ShapeEditorModel, isOpen: () => boolean): Promise<void> {
 	const name = model.shape?.name;
 	if (!name) {
-		await panel.webview.postMessage({ type: 'idle' });
+		await safePostShapeMessage(panel, { type: 'idle' });
 		return;
 	}
 	const choice = await vscode.window.showWarningMessage(
@@ -259,7 +267,7 @@ async function deleteFromEditor(deps: ShapeEditorDeps, panel: vscode.WebviewPane
 	);
 	if (!isOpen()) { return; }
 	if (choice !== 'Delete') {
-		await panel.webview.postMessage({ type: 'idle' });
+		await safePostShapeMessage(panel, { type: 'idle' });
 		return;
 	}
 	await writeShapeEdit(deps, filePath, model.surface, { action: 'delete', name }, 'xlide.deleteShape');

@@ -927,6 +927,13 @@ export function registerVbaDiagnostics(
             dispose: () => {
                 for (const timer of fullPassMetadataRetryTimers.values()) { clearTimeout(timer); }
                 fullPassMetadataRetryTimers.clear();
+                referencedHostsByProject.clear();
+                workbookSheetsByProject.clear();
+                referencedLibrariesByProject.clear();
+                referencedProjectsByProject.clear();
+                projectNameByProject.clear();
+                referencedProjectSurfacesByProject.clear();
+                analysisSettingsCache.clear();
             },
         },
         // Another module was written, created, renamed or removed, or saved
@@ -1034,6 +1041,24 @@ export function registerVbaDiagnostics(
             workerClient?.forget(doc.uri.toString());
             errorWorker?.forget(doc.uri.toString());
             settingsWatchers.prune();
+            const closedLocation = moduleLocationOfDocument(doc);
+            if (closedLocation) {
+                const closedKey = projectKey(closedLocation.projectPath);
+                const stillOpen = vscode.workspace.textDocuments.some((openDoc) => {
+                    if (openDoc === doc) { return false; }
+                    const openLocation = moduleLocationOfDocument(openDoc);
+                    return openLocation !== undefined && projectKey(openLocation.projectPath) === closedKey;
+                });
+                if (!stillOpen) {
+                    referencedHostsByProject.delete(closedKey);
+                    workbookSheetsByProject.delete(closedKey);
+                    referencedLibrariesByProject.delete(closedKey);
+                    referencedProjectsByProject.delete(closedKey);
+                    projectNameByProject.delete(closedKey);
+                    referencedProjectSurfacesByProject.delete(closedKey);
+                    analysisSettingsCache.delete(closedKey);
+                }
+            }
         }),
         vscode.workspace.onDidChangeConfiguration((e) => {
             if (e.affectsConfiguration('xlide.diagnostics') ||

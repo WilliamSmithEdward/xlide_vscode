@@ -118,37 +118,41 @@ export function forEachExpressionInBody(
 	}
 }
 
-/** Visits `expr` and every nested sub-expression (pre-order). */
+/** Visits `expr` and every nested sub-expression (pre-order, iterative to avoid stack overflow on long chains). */
 export function forEachSubExpression(expr: ExprNode, visit: (expr: ExprNode) => void): void {
-	visit(expr);
-	switch (expr.exprKind) {
-		case 'BinaryExpr':
-			forEachSubExpression(expr.left, visit);
-			forEachSubExpression(expr.right, visit);
-			break;
-		case 'UnaryExpr':
-			forEachSubExpression(expr.operand, visit);
-			break;
-		case 'ParenExpr':
-			forEachSubExpression(expr.inner, visit);
-			break;
-		case 'IndexExpr':
-			forEachSubExpression(expr.callee, visit);
-			for (const arg of expr.args) {
-				if (arg.value) {
-					forEachSubExpression(arg.value, visit);
+	const stack: ExprNode[] = [expr];
+	while (stack.length > 0) {
+		const current = stack.pop()!;
+		visit(current);
+		switch (current.exprKind) {
+			case 'BinaryExpr':
+				stack.push(current.right, current.left);
+				break;
+			case 'UnaryExpr':
+				stack.push(current.operand);
+				break;
+			case 'ParenExpr':
+				stack.push(current.inner);
+				break;
+			case 'IndexExpr':
+				for (let i = current.args.length - 1; i >= 0; i--) {
+					const value = current.args[i].value;
+					if (value) {
+						stack.push(value);
+					}
 				}
-			}
-			break;
-		case 'MemberAccessExpr':
-			if (expr.object) {
-				forEachSubExpression(expr.object, visit);
-			}
-			break;
-		case 'TypeOfIsExpr':
-			forEachSubExpression(expr.operand, visit);
-			break;
-		default:
-			break; // LiteralExpr / IdentifierExpr / NewExpr / AddressOfExpr: leaves
+				stack.push(current.callee);
+				break;
+			case 'MemberAccessExpr':
+				if (current.object) {
+					stack.push(current.object);
+				}
+				break;
+			case 'TypeOfIsExpr':
+				stack.push(current.operand);
+				break;
+			default:
+				break; // LiteralExpr / IdentifierExpr / NewExpr / AddressOfExpr: leaves
+		}
 	}
 }

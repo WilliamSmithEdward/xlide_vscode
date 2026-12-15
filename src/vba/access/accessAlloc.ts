@@ -271,6 +271,9 @@ export function allocatePage(store: AccessPageStore): number {
 		throw new AccessFormatError('The database has no free page and the map could not be grown.');
 	}
 	const page = candidates[0];
+	if (page - store.pageCount > 1024) {
+		throw new AccessFormatError(`Free usage map requests page ${page} far beyond database size (${store.pageCount} pages).`);
+	}
 	while (store.pageCount <= page) {
 		store.append();
 	}

@@ -118,6 +118,8 @@ export class GitChangeMarks implements GitChangeMarksSource, vscode.Disposable {
 	dispose(): void {
 		this._disposed = true;
 		this._pending.clear();
+		this._cache.clear();
+		this._wanted.clear();
 		this._emitter.dispose();
 	}
 
@@ -142,6 +144,9 @@ export class GitChangeMarks implements GitChangeMarksSource, vscode.Disposable {
 	}
 
 	private _schedule(projectPath: string, queueIfInFlight = false): void {
+		if (this._disposed) {
+			return;
+		}
 		const key = projectIdentityKey(projectPath);
 		if (this._inFlight.has(key)) {
 			if (queueIfInFlight) {
@@ -212,7 +217,15 @@ export class GitChangeMarks implements GitChangeMarksSource, vscode.Disposable {
 			return;
 		}
 		const previous = this._cache.get(key);
+		this._cache.delete(key);
 		this._cache.set(key, entry);
+		while (this._cache.size > 32) {
+			const oldest = this._cache.keys().next().value;
+			if (oldest === undefined) {
+				break;
+			}
+			this._cache.delete(oldest);
+		}
 		if (!sameMarks(previous?.marks, entry.marks)) {
 			this._emitter.fire(projectPath);
 		}

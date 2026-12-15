@@ -72,7 +72,11 @@ export function openModuleSyncPreview(
             if (disposed) {
                 return;
             }
-            await panel.webview.postMessage(payload);
+            try {
+                await panel.webview.postMessage(payload);
+            } catch {
+                // Panel disposed between the check and postMessage delivery.
+            }
         };
         const sameFsPath = (left: string, right: string): boolean => {
             const a = path.resolve(left);

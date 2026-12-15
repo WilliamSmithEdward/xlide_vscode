@@ -276,7 +276,7 @@ export class VbaMemberCompletionProvider implements vscode.CompletionItemProvide
 			}
 			if (!isCurrent()) { return; }
 			stopWaiting();
-			void recover();
+			void recover().catch(() => undefined);
 		};
 		subscriptions.push(
 			vscode.window.onDidChangeTextEditorSelection(event => {
