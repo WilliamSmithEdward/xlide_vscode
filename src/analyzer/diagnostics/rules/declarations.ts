@@ -175,7 +175,7 @@ export function checkProcedureHeader(
 			continue; // `Sub Foo` with no parameter list is legal
 		}
 		const r = next.rawText;
-		if (r === '(' || (allowAs && r.toLowerCase() === 'as')) {
+		if (r === '(' || r === ':' || (allowAs && r.toLowerCase() === 'as')) {
 			continue;
 		}
 		push(
@@ -2192,6 +2192,7 @@ export function checkParameterOrder(
 	mod: ModuleNode,
 	activity: ConditionalActivityTracker | undefined,
 	push: PushFn,
+	symbols?: ReturnType<typeof buildModuleSymbols>,
 ): void {
 	for (const member of activeModuleMembers(mod, activity)) {
 		if (member.kind !== 'Procedure' && member.kind !== 'Declare') {
@@ -2222,10 +2223,23 @@ export function checkParameterOrder(
 				continue;
 			}
 			if (p.paramArray) {
+				const impliedDefType = !p.asType && !p.typeSuffix && symbols ? defTypeOf(symbols, p.name) : undefined;
 				if (p.asType && normalizeType(p.asType) !== 'variant') {
 					push(
 						'paramArrayNonVariant',
 						`ParamArray '${p.name}' elements must be Variant, but this parameter is declared As ${p.asType}.`,
+						declaredNameSpan(source, p.span, p.name),
+					);
+				} else if (p.typeSuffix) {
+					push(
+						'paramArrayNonVariant',
+						`ParamArray '${p.name}' elements must be Variant, not typed with '${p.typeSuffix}'.`,
+						declaredNameSpan(source, p.span, p.name),
+					);
+				} else if (impliedDefType && normalizeType(impliedDefType) !== 'variant') {
+					push(
+						'paramArrayNonVariant',
+						`ParamArray '${p.name}' elements must be Variant, but DefType types it as ${impliedDefType}.`,
 						declaredNameSpan(source, p.span, p.name),
 					);
 				}
@@ -2431,11 +2445,18 @@ export function checkNonConstantConstValues(
 	for (const member of activeModuleMembers(mod, activity)) {
 		if (member.kind === 'VariableGroup') {
 			member.declarations.forEach((decl) => declared.add(decl.name.toLowerCase()));
+		} else if (member.kind === 'Enum') {
+			declared.add(member.name.toLowerCase());
+			for (const item of member.members) {
+				if (!isInactiveNode(activity, item)) {
+					declared.add(item.name.toLowerCase());
+				}
+			}
 		} else if ('name' in member && typeof member.name === 'string') {
 			declared.add(member.name.toLowerCase());
 		}
 	}
-	const inspectGroup = (group: VariableGroupNode): void => {
+	const inspectGroup = (group: VariableGroupNode, scopeDeclared: ReadonlySet<string>): void => {
 		if (!group.isConst) {
 			return;
 		}
@@ -2458,7 +2479,7 @@ export function checkNonConstantConstValues(
 				continue;
 			}
 			const nonConstant = nonConstantDefaultElement(valueTokens.tokens, decl.span.start, 'const')
-				?? argumentlessFunction(valueTokens.tokens, decl.span.start, declared);
+				?? argumentlessFunction(valueTokens.tokens, decl.span.start, scopeDeclared);
 			if (!nonConstant) {
 				continue;
 			}
@@ -2472,11 +2493,20 @@ export function checkNonConstantConstValues(
 
 	for (const member of activeModuleMembers(mod, activity)) {
 		if (member.kind === 'VariableGroup') {
-			inspectGroup(member);
+			inspectGroup(member, declared);
 			continue;
 		}
 		if (member.kind === 'Procedure') {
-			forEachVariableGroup(member.body, inspectGroup, activity);
+			const procDeclared = new Set(declared);
+			for (const param of member.params) {
+				procDeclared.add(param.name.toLowerCase());
+			}
+			forEachVariableGroup(member.body, (g) => {
+				for (const d of g.declarations) {
+					procDeclared.add(d.name.toLowerCase());
+				}
+			}, activity);
+			forEachVariableGroup(member.body, (g) => inspectGroup(g, procDeclared), activity);
 		}
 	}
 }
@@ -2638,7 +2668,7 @@ const OPERATOR_KEYWORD_WORDS = new Set(OPERATOR_IDENTIFIERS.map((word) => word.t
  */
 const CONSTANT_FOLDED_INTRINSICS: ReadonlySet<string> = new Set([
 	'len', 'lenb', 'abs', 'int', 'fix', 'sgn',
-	'cint', 'clng', 'clnglng', 'cbyte', 'cbool', 'cdbl', 'csng', 'ccur', 'cvar', 'cdate',
+	'cint', 'clng', 'clnglng', 'clngptr', 'cbyte', 'cbool', 'cdbl', 'csng', 'ccur', 'cstr', 'cvar', 'cdate',
 ]);
 
 function nonConstantDefaultElement(

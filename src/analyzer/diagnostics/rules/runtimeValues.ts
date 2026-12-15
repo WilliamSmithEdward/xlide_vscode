@@ -500,6 +500,12 @@ function runtimeStatementValueHits(
 				const name = operand && beside?.rawText !== '(' && beside?.rawText !== '.' ? tokenName(operand) : undefined;
 				return name ? constants.get(name.toLowerCase()) : undefined;
 			};
+			// `^` is left-associative in VBA (`10 ^ 0 ^ -1` means `(10 ^ 0) ^ -1`),
+			// so when preceded by `^`, `toks[i - 1]` is the right operand of the
+			// earlier `^`, not the base of this one.
+			if (toks[i - 2]?.rawText === '^') {
+				continue;
+			}
 			const before = toks[i - 2]?.rawText === '.' ? undefined : named(toks[i - 1], undefined);
 			const base = numericOperandBefore(toks, i) ?? before;
 			const exponent = numericOperandAfter(toks, i) ?? named(toks[i + 1], toks[i + 2]);
@@ -514,11 +520,12 @@ function runtimeStatementValueHits(
 		}
 		if (tokenText(tok) === 'like' && toks[i + 1]?.kind === 'stringLiteral') {
 			const pattern = stringLiteralValue(toks[i + 1].rawText);
-			const problem = invalidLikePattern(pattern, /^[ \t]*Option[ \t]+Compare[ \t]+Text\b/im.test(source));
+			const compareText = /^[ \t]*Option[ \t]+Compare[ \t]+Text\b/im.test(source);
+			const problem = invalidLikePattern(pattern, compareText);
 			// The matcher meets a bad list only with a character left to
 			// compare, so the string matched decides it (issue #193).
 			const subject = likeSubject(toks, i, knownStrings);
-			if (problem && subject !== undefined && likeReachesBadList(subject, pattern)) {
+			if (problem && subject !== undefined && likeReachesBadList(subject, pattern, compareText)) {
 				out.push({ message: `The Like pattern ${toks[i + 1].rawText} ${problem}, and matching ${JSON.stringify(subject)} reaches it. This will raise Run-time error '93': Invalid pattern string.`, span: at(toks[i + 1]) });
 			}
 		}
@@ -689,7 +696,7 @@ function likeSubject(toks: readonly VbaToken[], likeIndex: number, knownStrings:
  * "*[" raises (issue #336). A comparison Option Compare Text could
  * decide otherwise proves nothing.
  */
-function likeReachesBadList(subject: string, pattern: string): boolean {
+function likeReachesBadList(subject: string, pattern: string, compareText = false): boolean {
 	let p = 0;
 	for (let i = 0; i < pattern.length; i++) {
 		const ch = pattern[i];
@@ -697,7 +704,7 @@ function likeReachesBadList(subject: string, pattern: string): boolean {
 		if (ch === '[') {
 			const close = pattern.indexOf(']', i + 1);
 			const body = close < 0 ? undefined : pattern.slice(i + 1, close);
-			if (body === undefined || invalidLikePattern(`[${body}]`)) {
+			if (body === undefined || invalidLikePattern(`[${body}]`, compareText)) {
 				return p < subject.length;
 			}
 			const negated = body.startsWith('!');
@@ -714,7 +721,7 @@ function likeReachesBadList(subject: string, pattern: string): boolean {
 		} else if (ch === '*') {
 			// A `*` with a character left reaches a bad list anywhere after
 			// it: "b" Like "*[" and "b" Like "*[a][" raise (issue #336).
-			return p < subject.length && invalidLikePattern(pattern.slice(i + 1)) !== undefined;
+			return p < subject.length && invalidLikePattern(pattern.slice(i + 1), compareText) !== undefined;
 		} else if (ch === '?') {
 			matches = () => true;
 		} else if (ch === '#') {

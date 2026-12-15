@@ -35,15 +35,16 @@ export function collectModuleLiteralIntegerConstants(
 ): Map<string, number | undefined> {
 	const rawConstants = new Map<string, string | undefined>();
 	const seen = new Set<string>();
+	const booleanKeys = new Set<string>();
 	for (const member of activeModuleMembers(mod, activity)) {
 		if (member.kind === 'VariableGroup' && member.isConst) {
-			addRawIntegerConstants(member, rawConstants, seen);
+			addRawIntegerConstants(member, rawConstants, seen, booleanKeys);
 		} else if (member.kind === 'Enum') {
-			addRawEnumIntegerConstants(member, rawConstants, seen);
+			addRawEnumIntegerConstants(member, rawConstants, seen, activity);
 		}
 	}
 	const resolved = new Map(base);
-	for (const [name, value] of resolveRawIntegerConstants(rawConstants, base)) {
+	for (const [name, value] of resolveRawIntegerConstants(rawConstants, base, booleanKeys)) {
 		resolved.set(name, value);
 	}
 	return resolved;
@@ -56,8 +57,9 @@ export function collectBodyLiteralIntegerConstants(
 ): void {
 	const rawConstants = new Map<string, string | undefined>();
 	const seen = new Set<string>();
-	collectBodyRawIntegerConstants(body, rawConstants, activity, seen);
-	const resolved = resolveRawIntegerConstants(rawConstants, constants);
+	const booleanKeys = new Set<string>();
+	collectBodyRawIntegerConstants(body, rawConstants, activity, seen, booleanKeys);
+	const resolved = resolveRawIntegerConstants(rawConstants, constants, booleanKeys);
 	for (const [name, value] of resolved) {
 		constants.set(name, value);
 	}
@@ -68,6 +70,7 @@ function collectBodyRawIntegerConstants(
 	rawConstants: Map<string, string | undefined>,
 	activity: ConditionalActivityTracker | undefined,
 	seen: Set<string>,
+	booleanKeys: Set<string>,
 ): void {
 	for (const node of body) {
 		if (isInactiveNode(activity, node)) {
@@ -75,10 +78,10 @@ function collectBodyRawIntegerConstants(
 		}
 		if (node.kind === 'VariableGroup') {
 			if (node.isConst) {
-				addRawIntegerConstants(node, rawConstants, seen);
+				addRawIntegerConstants(node, rawConstants, seen, booleanKeys);
 			}
 		} else if ('body' in node && Array.isArray((node as { body?: unknown }).body)) {
-			collectBodyRawIntegerConstants((node as { body: BodyNode[] }).body, rawConstants, activity, seen);
+			collectBodyRawIntegerConstants((node as { body: BodyNode[] }).body, rawConstants, activity, seen, booleanKeys);
 		}
 	}
 }
@@ -87,6 +90,7 @@ function addRawIntegerConstants(
 	group: VariableGroupNode,
 	rawConstants: Map<string, string | undefined>,
 	seen: Set<string>,
+	booleanKeys: Set<string>,
 ): void {
 	for (const decl of group.declarations) {
 		const name = normalizeDeclaredConstantName(decl.name);
@@ -96,9 +100,13 @@ function addRawIntegerConstants(
 		const key = name.toLowerCase();
 		if (seen.has(key)) {
 			rawConstants.set(key, undefined);
+			booleanKeys.delete(key);
 			continue;
 		}
 		seen.add(key);
+		if (decl.asType?.trim().toLowerCase() === 'boolean') {
+			booleanKeys.add(key);
+		}
 		rawConstants.set(key, decl.defaultRaw);
 	}
 }
@@ -107,9 +115,13 @@ function addRawEnumIntegerConstants(
 	en: EnumNode,
 	rawConstants: Map<string, string | undefined>,
 	seen: Set<string>,
+	activity: ConditionalActivityTracker | undefined,
 ): void {
 	let previousName: string | undefined;
 	for (const member of en.members) {
+		if (isInactiveNode(activity, member)) {
+			continue;
+		}
 		const name = normalizeDeclaredConstantName(member.name);
 		if (!name) {
 			continue;

@@ -42,9 +42,12 @@ export function checkLockedArrays(
 	push: PushFn,
 	procedureFilter?: (member: ProcedureNode) => boolean,
 ): void {
+	const moduleUdts = new Set<string>();
 	const procedures = new Map<string, ProcedureNode | null>();
 	for (const member of activeModuleMembers(mod, activity)) {
-		if (member.kind === 'Procedure') {
+		if (member.kind === 'Type') {
+			moduleUdts.add(member.name.toLowerCase());
+		} else if (member.kind === 'Procedure') {
 			const lower = member.name.toLowerCase();
 			procedures.set(lower, procedures.has(lower) ? null : member);
 		}
@@ -57,6 +60,21 @@ export function checkLockedArrays(
 		}
 		const locals = (procedureSymbolFor(symbols, member)?.children ?? []).filter((child) => child.kind === 'localVariable' && child.visibility !== 'Static');
 		const dynamic = new Set(locals.filter((child) => child.isArray && child.arrayBounds === undefined).map((child) => child.name.toLowerCase()));
+		// `With a(i)` only locks a SafeArray when `a` is an array of a UDT;
+		// for Object/Collection/Variant arrays, `With` AddRefs the object and
+		// does not lock the array (measured in Excel 16.0).
+		const udtDynamic = new Set(
+			locals
+				.filter((child) => {
+					if (!child.isArray || child.arrayBounds !== undefined) { return false; }
+					const type = normalizeType(child.asType);
+					if (!type || type === 'variant' || type === 'object' || type === 'collection' || type === 'vba.collection') {
+						return false;
+					}
+					return moduleUdts.has(type) || !type.includes('.');
+				})
+				.map((child) => child.name.toLowerCase()),
+		);
 		const variants = new Set(locals.filter((child) => !child.isArray && (normalizeType(child.asType) ?? 'variant') === 'variant').map((child) => child.name.toLowerCase()));
 		if (dynamic.size === 0 && variants.size === 0) {
 			continue;
@@ -87,7 +105,7 @@ export function checkLockedArrays(
 				if (node.kind === 'WithBlock') {
 					const header = statementTokensAfterLeadingLabel(source, blockHeaderLineSpan(source, node.span));
 					const lower = tokenName(header[1])?.toLowerCase();
-					if (tokenText(header[0]) === 'with' && lower && dynamic.has(lower) && header[2]?.rawText === '(' && matchParenFrom(header, 2) === header.length - 1) {
+					if (tokenText(header[0]) === 'with' && lower && udtDynamic.has(lower) && header[2]?.rawText === '(' && matchParenFrom(header, 2) === header.length - 1) {
 						reportUnlocks(source, node.body as BodyNode[], lower, false, 'the With on its element', activity, push);
 					}
 				}

@@ -267,7 +267,15 @@ export function checkErrorValues(
 						errorCells = new Map();
 						const header = blockHeaderLineSpan(source, node.span);
 						// A Case of a number or text compares the subject with a value.
-						const literalCase = node.kind === 'SelectBlock' && (node.body as BodyNode[]).some((item) => isLeafStatement(item) && literalCaseItem(statementTokens(source, item.span)));
+						// Only judge when the first Case clause is a literal; an earlier
+						// `Case CVErr(...)` can match the error value before any literal Case runs.
+						const firstCase = node.kind === 'SelectBlock'
+							? (node.body as BodyNode[]).find((item) => {
+								if (!isLeafStatement(item) || activity?.isInactive(item.span)) { return false; }
+								return tokenText(statementTokens(source, item.span)[0]) === 'case';
+							})
+							: undefined;
+						const literalCase = firstCase !== undefined && literalCaseItem(statementTokens(source, firstCase.span));
 						check(header, statementTokens(source, header), reaching.get(node), true, literalCase);
 						if (node.kind === 'IfBlock') {
 							const guarded = new Set<string>();

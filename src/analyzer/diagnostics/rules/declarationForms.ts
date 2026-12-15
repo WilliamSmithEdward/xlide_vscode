@@ -16,7 +16,8 @@
 //    compiles) but not for a variable.
 
 import type { ConditionalActivityTracker } from '../../conditional/conditionalCompilation';
-import { parseVbaIntegerLiteral } from '../../constants/integerConstantExpression';
+import { evaluateIntegerConstantExpression, parseVbaIntegerLiteral } from '../../constants/integerConstantExpression';
+import { collectModuleLiteralIntegerConstants } from '../constExpr';
 import type { VbaToken } from '../../lexer/tokenKinds';
 import type { ModuleNode, ParameterNode, Span } from '../../parser/nodes';
 import type { PushFn } from '../analysisContext';
@@ -65,12 +66,14 @@ export function checkDeclarationForms(
 					checkBracketedName(source, decl.name, decl.nameSpan, push);
 				}
 				break;
-			case 'Enum':
+			case 'Enum': {
+				const enumConstants = collectModuleLiteralIntegerConstants(mod, activity);
 				for (const item of member.members) {
 					if (item.valueRaw === undefined || isInactiveNode(activity, item)) {
 						continue;
 					}
-					const value = literalNumber(rawExpressionTokens(item.valueRaw));
+					const value = literalNumber(rawExpressionTokens(item.valueRaw))
+						?? evaluateIntegerConstantExpression(item.valueRaw, enumConstants);
 					if (value !== undefined && (value < LONG_RANGE.min || value > LONG_RANGE.max)) {
 						push(
 							'constOverflow',
@@ -80,6 +83,7 @@ export function checkDeclarationForms(
 					}
 				}
 				break;
+			}
 			case 'Statement':
 				checkDeftype(source, member.span, claimedLetters, activity, push);
 				break;

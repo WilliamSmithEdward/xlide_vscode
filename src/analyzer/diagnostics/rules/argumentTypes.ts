@@ -99,10 +99,17 @@ export function checkArgumentTypes(
 				firstNamed = found;
 				let sawLabel = false;
 				const record = (span: Span, unsafe: boolean): void => {
-					for (const tok of statementTokens(source, span)) {
+					const counts = new Map<string, number>();
+					const toks = statementTokens(source, span);
+					for (const tok of toks) {
 						const name = tokenName(tok)?.toLowerCase();
-						if (name && !found.has(name)) {
-							found.set(name, unsafe ? -1 : span.start);
+						if (name) {
+							counts.set(name, (counts.get(name) ?? 0) + 1);
+						}
+					}
+					for (const [name, count] of counts) {
+						if (!found.has(name)) {
+							found.set(name, unsafe || count > 1 ? -1 : span.start);
 						}
 					}
 				};
@@ -111,7 +118,8 @@ export function checkArgumentTypes(
 						if (activity?.isInactive(node.span)) { continue; }
 						if (isLeafStatement(node)) {
 							if (statementLabelDeclaration(source, node.span)) { sawLabel = true; }
-							record(node.span, inLoop || sawLabel);
+							const isSingleLineIf = node.kind === 'Statement' && !!node.singleLineIfBranches;
+							record(node.span, inLoop || sawLabel || isSingleLineIf);
 							continue;
 						}
 						if (node.kind === 'VariableGroup') { continue; }

@@ -54,7 +54,7 @@ export function parseVbaIntegerLiteral(raw: string): number | undefined {
 	const suffix = /[%&^]$/.exec(trimmed)?.[0];
 	const text = suffix ? trimmed.slice(0, -1) : trimmed;
 	const hex = /^&[hH]([0-9A-Fa-f]+)$/.exec(text);
-	const octal = hex ? undefined : /^&[oO]([0-7]+)$/.exec(text);
+	const octal = hex ? undefined : /^&[oO]?([0-7]+)$/.exec(text);
 	if (hex || octal) {
 		const digits = (hex ?? octal)![1];
 		const value = Number.parseInt(digits, hex ? 16 : 8);
@@ -438,6 +438,7 @@ function isLong(value: number): boolean {
 export function resolveRawIntegerConstants(
 	rawConstants: ReadonlyMap<string, string | undefined>,
 	base: ReadonlyMap<string, number | undefined> = new Map(),
+	booleanKeys?: ReadonlySet<string>,
 ): Map<string, number | undefined> {
 	const resolved = new Map<string, number | undefined>();
 	const resolving = new Set<string>();
@@ -466,7 +467,9 @@ export function resolveRawIntegerConstants(
 			const frame = pending[pending.length - 1];
 			const step = frame.evaluation.next(value);
 			if (step.done) {
-				value = step.value;
+				value = step.value !== undefined && booleanKeys?.has(frame.key)
+					? (step.value === 0 ? 0 : -1)
+					: step.value;
 				resolved.set(frame.key, value);
 				resolving.delete(frame.key);
 				pending.pop();
