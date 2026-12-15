@@ -525,7 +525,19 @@ class TypedFolder {
 
 	/** `a ^ b` binds above unary minus (`-2 ^ 2` is -4); the exponent may carry its own sign. */
 	private power(): Folded {
-		return this.leftAssociative(['^'], () => this.primary(), () => this.unary());
+		return this.leftAssociative(['^'], () => this.primary(), () => this.signedPrimary());
+	}
+
+	private signedPrimary(depth = 0): Folded {
+		const tok = this.toks[this.index];
+		if (tok?.kind === 'operator' && (tok.rawText === '-' || tok.rawText === '+')) {
+			if (depth + this.nesting >= MAX_EXPRESSION_DEPTH) { return undefined; }
+			const start = this.index;
+			this.index++;
+			const operand = this.signedPrimary(depth + 1);
+			return this.applyUnary(tok.rawText, start, operand);
+		}
+		return this.primary();
 	}
 
 	private unary(depth = 0): Folded {
@@ -535,28 +547,32 @@ class TypedFolder {
 			const start = this.index;
 			this.index++;
 			const operand = this.unary(depth + 1);
-			if (operand === undefined || isOverflow(operand)) {
-				return operand;
-			}
-			if (tok.rawText === '+') {
-				return operand;
-			}
-			// `-&H80000000` and `-(-2147483647 - 1)` are folded while compiling
-			// and give the Long minimum back; `l = -l` overflows (issue #235).
-			if (operand.constant && operand.type === 'long' && operand.value === RANGES.long.min) {
-				return operand;
-			}
-			const value = -operand.value;
-			const exact = operand.exact !== undefined ? -operand.exact : undefined;
-			// Negating a Byte gives an Integer: `-b` with b = 200 is -200
-			// (issue #362, measured in Excel 16.0).
-			const type: NumericType = operand.type === 'byte' ? 'integer' : operand.type;
-			if (!inRange(value, type, exact)) {
-				return { overflow: true, span: this.span(start, this.index - 1), detail: `Negating ${exact !== undefined ? String(operand.exact) : showNumber(operand.value)} gives ${exact !== undefined ? String(exact) : showNumber(-operand.value)}, which does not fit ${RANGES[type].label}` };
-			}
-			return { value, type, ...(exact !== undefined ? { exact } : {}), ...(operand.constant ? { constant: true } : {}) };
+			return this.applyUnary(tok.rawText, start, operand);
 		}
 		return this.power();
+	}
+
+	private applyUnary(op: string, start: number, operand: Folded): Folded {
+		if (operand === undefined || isOverflow(operand)) {
+			return operand;
+		}
+		if (op === '+') {
+			return operand;
+		}
+		// `-&H80000000` and `-(-2147483647 - 1)` are folded while compiling
+		// and give the Long minimum back; `l = -l` overflows (issue #235).
+		if (operand.constant && operand.type === 'long' && operand.value === RANGES.long.min) {
+			return operand;
+		}
+		const value = -operand.value;
+		const exact = operand.exact !== undefined ? -operand.exact : undefined;
+		// Negating a Byte gives an Integer: `-b` with b = 200 is -200
+		// (issue #362, measured in Excel 16.0).
+		const type: NumericType = operand.type === 'byte' ? 'integer' : operand.type;
+		if (!inRange(value, type, exact)) {
+			return { overflow: true, span: this.span(start, this.index - 1), detail: `Negating ${exact !== undefined ? String(operand.exact) : showNumber(operand.value)} gives ${exact !== undefined ? String(exact) : showNumber(-operand.value)}, which does not fit ${RANGES[type].label}` };
+		}
+		return { value, type, ...(exact !== undefined ? { exact } : {}), ...(operand.constant ? { constant: true } : {}) };
 	}
 
 	private primary(): Folded {
@@ -1352,7 +1368,7 @@ function constantLookup(
 		if (folded.has(lower)) {
 			return folded.get(lower);
 		}
-		if (resolving.has(lower)) {
+		if (resolving.has(lower) || resolving.size >= MAX_EXPRESSION_DEPTH) {
 			return undefined;
 		}
 		resolving.add(lower);

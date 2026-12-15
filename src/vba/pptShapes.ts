@@ -293,7 +293,12 @@ function macroOf(cNvPrInner: string): string | undefined {
 	const tag = /<a:hlinkClick\b[^>]*>/.exec(cNvPrInner)?.[0];
 	const action = tag ? attr(tag, 'action') : undefined;
 	if (!action?.startsWith(MACRO_ACTION)) { return undefined; }
-	return decodeURIComponent(action.slice(MACRO_ACTION.length)) || undefined;
+	const raw = action.slice(MACRO_ACTION.length);
+	try {
+		return decodeURIComponent(raw) || undefined;
+	} catch {
+		return raw || undefined;
+	}
 }
 
 function readShape(

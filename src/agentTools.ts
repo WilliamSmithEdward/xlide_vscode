@@ -1628,7 +1628,7 @@ export function registerAgentTools(
                             content: beforeExisted ? beforeFormula : '',
                             language: 'powerquery',
                         });
-                        void vscode.commands.executeCommand(
+                        await vscode.commands.executeCommand(
                             'vscode.diff',
                             beforeDoc.uri,
                             afterUri,

@@ -171,32 +171,43 @@ function dateDiff(interval: string, from: Date, to: Date): number | undefined {
 	return unit === undefined ? undefined : Math.floor(to.getTime() / unit) - Math.floor(from.getTime() / unit);
 }
 
+const MAX_STRING_FOLD_DEPTH = 64;
+let stringFoldDepth = 0;
+
 /**
  * The expression's text with each foldable call replaced by its number, or
  * undefined when it has none.
  */
 export function foldKnownStringCalls(toks: readonly VbaToken[], ctx: KnownStringCallContext): string | undefined {
-	const out: string[] = [];
-	let folded = false;
-	for (let i = 0; i < toks.length; i++) {
-		const tok = toks[i];
-		const lower = tokenText(tok) ?? '';
-		const close = FOLDED.has(lower) && toks[i + 1]?.rawText === '(' && isBareOrVbaQualifiedIntrinsicCall(toks, i) && !ctx.shadowed(lower)
-			? matchParenFrom(toks, i + 1)
-			: -1;
-		const value = close > i + 1 ? callValue(lower, splitTopLevelTokenGroups(toks, i + 2, ',', close), ctx) : undefined;
-		if (value === undefined) {
-			out.push(tok.rawText);
-			continue;
-		}
-		if (toks[i - 1]?.rawText === '.') {
-			out.splice(-2, 2); // `VBA.InStr(...)`
-		}
-		out.push(value < 0 ? `(${value})` : String(value));
-		folded = true;
-		i = close;
+	if (stringFoldDepth >= MAX_STRING_FOLD_DEPTH) {
+		return undefined;
 	}
-	return folded ? out.join(' ') : undefined;
+	stringFoldDepth++;
+	try {
+		const out: string[] = [];
+		let folded = false;
+		for (let i = 0; i < toks.length; i++) {
+			const tok = toks[i];
+			const lower = tokenText(tok) ?? '';
+			const close = FOLDED.has(lower) && toks[i + 1]?.rawText === '(' && isBareOrVbaQualifiedIntrinsicCall(toks, i) && !ctx.shadowed(lower)
+				? matchParenFrom(toks, i + 1)
+				: -1;
+			const value = close > i + 1 ? callValue(lower, splitTopLevelTokenGroups(toks, i + 2, ',', close), ctx) : undefined;
+			if (value === undefined) {
+				out.push(tok.rawText);
+				continue;
+			}
+			if (toks[i - 1]?.rawText === '.') {
+				out.splice(-2, 2); // `VBA.InStr(...)`
+			}
+			out.push(value < 0 ? `(${value})` : String(value));
+			folded = true;
+			i = close;
+		}
+		return folded ? out.join(' ') : undefined;
+	} finally {
+		stringFoldDepth--;
+	}
 }
 
 function callValue(name: string, args: VbaToken[][], ctx: KnownStringCallContext): number | undefined {
@@ -336,6 +347,18 @@ const STRING_FUNCTIONS: ReadonlySet<string> = new Set(['left', 'right', 'mid', '
  * that would raise.
  */
 export function foldStringExpression(arg: readonly VbaToken[], ctx: StringFoldContext): string | undefined {
+	if (stringFoldDepth >= MAX_STRING_FOLD_DEPTH) {
+		return undefined;
+	}
+	stringFoldDepth++;
+	try {
+		return foldStringExpressionInner(arg, ctx);
+	} finally {
+		stringFoldDepth--;
+	}
+}
+
+function foldStringExpressionInner(arg: readonly VbaToken[], ctx: StringFoldContext): string | undefined {
 	let toks = arg.filter((tok) => tok.kind !== 'comment');
 	while (toks.length > 2 && toks[0].rawText === '(' && matchParenFrom(toks, 0) === toks.length - 1) {
 		toks = toks.slice(1, -1);
