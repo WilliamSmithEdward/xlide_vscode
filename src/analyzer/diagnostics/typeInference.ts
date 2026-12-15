@@ -2975,6 +2975,32 @@ export function findNonnumericStringInArithmeticExpression(
 	if (parts.length < 2) {
 		return undefined;
 	}
+	// In VBA, `String + String` concatenates strings rather than coercing each
+	// operand to a number (`"-" + "5"` -> `"-5"`, `"&H" + "10"` -> `"&H10"`).
+	// When every top-level operator is `+` and every operand is a string literal,
+	// skip flagging individual non-numeric pieces.
+	const allStringLiterals = parts.every((part) => {
+		const op = unwrapOuterParens(part);
+		return op.length === 1 && op[0].kind === 'stringLiteral';
+	});
+	if (allStringLiterals) {
+		let depth = 0;
+		let allPlus = true;
+		for (let i = 0; i < toks.length; i++) {
+			const raw = toks[i].rawText;
+			if (raw === '(') { depth++; continue; }
+			if (raw === ')') { if (depth > 0) { depth--; } continue; }
+			if (depth === 0 && (raw === '-' || raw === '*' || raw === '/' || raw === '\\' || raw === '^' || tokenText(toks[i]) === 'mod')) {
+				if (raw !== '-' || (i > 0 && toks[i - 1].kind !== 'operator' && toks[i - 1].rawText !== '(')) {
+					allPlus = false;
+					break;
+				}
+			}
+		}
+		if (allPlus) {
+			return undefined;
+		}
+	}
 	for (const part of parts) {
 		const nested = findNonnumericStringInArithmeticExpression(part, sliceStart);
 		if (nested) {

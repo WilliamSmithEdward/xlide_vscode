@@ -92,9 +92,46 @@ export function collectProcedureLabelDeclarations(
 	const facts = procedureLabelFacts(source, procedure, activity);
 	if (!facts.declarations) {
 		const labels: VbaProcedureLabel[] = [];
-		forEachStatement(procedure.body, (stmt) => {
-			labels.push(...statementLabelDeclarations(source, stmt.span));
-		}, activity);
+		const seenStarts = new Set<number>();
+		const collectSpan = (span: Span | undefined): void => {
+			if (!span || span.end <= span.start || seenStarts.has(span.start)) {
+				return;
+			}
+			seenStarts.add(span.start);
+			labels.push(...statementLabelDeclarations(source, span));
+		};
+		const walk = (nodes: readonly BodyNode[]): void => {
+			for (const node of nodes) {
+				if (activity?.isInactive(node.span)) {
+					continue;
+				}
+				if (isLeafStatement(node) || node.kind === 'VariableGroup') {
+					collectSpan(node.span);
+					continue;
+				}
+				if (node.kind === 'IfBlock') {
+					for (const branch of node.branches) {
+						if (activity?.isInactive(branch.headerSpan)) {
+							continue;
+						}
+						collectSpan(branch.headerSpan);
+						walk(branch.body);
+					}
+					if (node.closed) {
+						collectSpan(physicalLineSpanAtOffset(source, Math.max(node.span.start, node.span.end - 1)));
+					}
+					continue;
+				}
+				if ('body' in node && Array.isArray(node.body)) {
+					collectSpan(physicalLineSpanAtOffset(source, node.span.start));
+					walk(node.body);
+					if ('closed' in node && node.closed) {
+						collectSpan(physicalLineSpanAtOffset(source, Math.max(node.span.start, node.span.end - 1)));
+					}
+				}
+			}
+		};
+		walk(procedure.body);
 		facts.declarations = labels;
 	}
 	return copyLabels(facts.declarations);

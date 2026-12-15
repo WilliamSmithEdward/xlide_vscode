@@ -20,6 +20,7 @@ import {
 } from '../../completion/memberAccess';
 import type { ConditionalActivityTracker } from '../../conditional/conditionalCompilation';
 import { getHostType, isDispatchOnlyHostType, resolveHostEnum, hostDisplayName } from '../../host/hostModel';
+import { HOST_PROPERTY_ARGUMENTS } from '../../host/hostPropertyArguments';
 import { formulaStringProblem, hostPropertyValueProblem, hostUnionPropertyValueProblem } from './hostPropertyValues';
 import {
 	matchParenFrom,
@@ -1792,7 +1793,8 @@ function hostReadOnlyAssignmentError(
 	if (!usesSet) {
 		return "Can't assign to read-only property";
 	}
-	return target.owner.startsWith('Excel.') ? 'Invalid use of property' : undefined;
+	const hasArgs = withParameters || HOST_PROPERTY_ARGUMENTS.has(`${target.owner}.${target.name}`.toLowerCase());
+	return !hasArgs ? 'Invalid use of property' : undefined;
 }
 
 /** Whether the receiver of the member ending at `offset` binds only at run time. */
@@ -2334,11 +2336,16 @@ export function checkSetAssignments(
 			// `Set v = 5` and `Set v = n` (where n is scalar) are refused whatever v is
 			// ("Object required", issue #125, measured in Excel 16.0).
 			if (!targetType || targetType === 'variant') {
-				if (value.length === 1 && isScalarLiteralToken(value[0])) {
+				const signedScalarLiteral = value.length === 2
+					&& (value[0].rawText === '-' || value[0].rawText === '+')
+					&& isScalarLiteralToken(value[1]);
+				if ((value.length === 1 && isScalarLiteralToken(value[0])) || signedScalarLiteral) {
+					const lastTok = value[value.length - 1];
+					const shown = value.map((t) => t.rawText).join('');
 					push(
 						'setRequiresObject',
-						`Set assigns an object reference, but ${value[0].rawText} is a literal value. This is a VBE compile error: Object required.`,
-						{ start: span.start + value[0].start, end: span.start + value[0].end },
+						`Set assigns an object reference, but ${shown} is a literal value. This is a VBE compile error: Object required.`,
+						{ start: span.start + value[0].start, end: span.start + lastTok.end },
 					);
 					return;
 				}

@@ -111,6 +111,25 @@ export function checkVariantValueMisuse(
 		// GoSub or Resume to come back to an earlier line. Inside a block too:
 		// the first pass through a loop, or the arm that runs, reaches it
 		// before anything else names it (issue #237).
+		const loopSpans: Array<{ start: number; end: number }> = [];
+		const collectLoops = (body: readonly BodyNode[]): void => {
+			for (const node of body) {
+				if (isInactiveNode(activity, node)) {
+					continue;
+				}
+				if (node.kind === 'ForBlock' || node.kind === 'WhileBlock' || node.kind === 'DoBlock') {
+					loopSpans.push(node.span);
+				}
+				if (node.kind === 'IfBlock') {
+					for (const branch of node.branches) {
+						collectLoops(branch.body);
+					}
+				} else if ('body' in node && Array.isArray(node.body)) {
+					collectLoops(node.body as BodyNode[]);
+				}
+			}
+		};
+		collectLoops(member.body);
 		let mentions: Map<string, number> | undefined;
 		let procedureTokens: readonly VbaToken[] | undefined;
 		const emptyHere = (lower: string, offset: number): boolean => {
@@ -132,7 +151,17 @@ export function checkVariantValueMisuse(
 			}
 			// The first use after the declaration (a Dim names it too).
 			const uses = procedureTokens.filter((tok) => tokenName(tok)?.toLowerCase() === lower && !isInDeclaration(source, tok.start));
-			return uses[0]?.start === offset;
+			if (uses[0]?.start !== offset) {
+				return false;
+			}
+			// Inside a loop, a later iteration can reach this mention after a later
+			// statement in the same loop assigns the variable.
+			for (const loop of loopSpans) {
+				if (offset >= loop.start && offset < loop.end && uses.some((u) => u.start > offset && u.start < loop.end)) {
+					return false;
+				}
+			}
+			return true;
 		};
 		const sourceNames = sourceNameScopeFor(symbols, member, projectVisibleSymbols);
 		// `If IsObject(v) Then`: v is an object in the arm that runs (issue
@@ -184,13 +213,39 @@ export function checkVariantValueMisuse(
 		// `For Each v In c` over a Collection leaves v Empty when it ends (issue
 		// #612, measured in Excel 16.0), until the next line that names v.
 		const afterEach: Array<{ lower: string; from: number; until: number }> = [];
+		const firstMentionEnd = (node: BodyNode, pattern: RegExp): number => {
+			if (node.kind === 'IfBlock') {
+				for (const branch of node.branches) {
+					if (pattern.test(source.slice(branch.headerSpan.start, branch.headerSpan.end))) {
+						return branch.headerSpan.end;
+					}
+					for (const inner of branch.body) {
+						if (pattern.test(source.slice(inner.span.start, inner.span.end))) {
+							return firstMentionEnd(inner, pattern);
+						}
+					}
+				}
+			} else if ('body' in node && Array.isArray(node.body)) {
+				const header = blockHeaderLineSpan(source, node.span);
+				if (pattern.test(source.slice(header.start, header.end))) {
+					return header.end;
+				}
+				for (const inner of node.body as BodyNode[]) {
+					if (pattern.test(source.slice(inner.span.start, inner.span.end))) {
+						return firstMentionEnd(inner, pattern);
+					}
+				}
+			}
+			return node.span.end;
+		};
 		const visitEach = (body: readonly BodyNode[]): void => {
 			body.forEach((node, k) => {
 				const lower = node.kind === 'ForBlock' && node.each ? node.controlVariable?.toLowerCase() : undefined;
 				const over = node.kind === 'ForBlock' ? node.sourceExpression?.trim().toLowerCase() : undefined;
 				if (lower && over && isVariant(lower) && ['collection', 'vba.collection'].includes(normalizeType(env.get(over)) ?? '') && !bodyMayLeaveLoop(source, (node as ForBlockNode).body)) {
-					const next = body.slice(k + 1).find((later) => new RegExp(`\\b${lower}\\b`, 'i').test(source.slice(later.span.start, later.span.end)));
-					afterEach.push({ lower, from: node.span.end, until: next ? next.span.end : member.span.end });
+					const pattern = new RegExp(`\\b${lower}\\b`, 'i');
+					const next = body.slice(k + 1).find((later) => pattern.test(source.slice(later.span.start, later.span.end)));
+					afterEach.push({ lower, from: node.span.end, until: next ? firstMentionEnd(next, pattern) : member.span.end });
 				}
 				if (node.kind === 'IfBlock') {
 					for (const branch of node.branches) {

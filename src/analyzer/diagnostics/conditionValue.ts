@@ -140,12 +140,28 @@ class ConditionParser {
 		return tokenText(this.toks[this.index]);
 	}
 
+	private toBitwiseLong(n: number): number | undefined {
+		if (!Number.isFinite(n)) {
+			return undefined;
+		}
+		const floor = Math.floor(n);
+		const frac = n - floor;
+		const rounded = frac === 0.5 ? (floor % 2 === 0 ? floor : floor + 1) : Math.round(n);
+		return rounded >= -2147483648 && rounded <= 2147483647 ? (rounded | 0) : undefined;
+	}
+
 	orExpr(): Value {
 		if (this.nesting >= MAX_EXPRESSION_DEPTH) { return undefined; }
 		let value = this.andExpr();
 		while (this.word() === 'or') {
 			this.index++;
 			const right = this.andExpr();
+			if (typeof value === 'number' && typeof right === 'number') {
+				const a = this.toBitwiseLong(value);
+				const b = this.toBitwiseLong(right);
+				value = a !== undefined && b !== undefined ? (a | b) : undefined;
+				continue;
+			}
 			const a = truth(value);
 			const b = truth(right);
 			value = a === true || b === true ? true : a === false && b === false ? false : undefined;
@@ -158,6 +174,12 @@ class ConditionParser {
 		while (this.word() === 'and') {
 			this.index++;
 			const right = this.notExpr();
+			if (typeof value === 'number' && typeof right === 'number') {
+				const a = this.toBitwiseLong(value);
+				const b = this.toBitwiseLong(right);
+				value = a !== undefined && b !== undefined ? (a & b) : undefined;
+				continue;
+			}
 			const a = truth(value);
 			const b = truth(right);
 			value = a === false || b === false ? false : a === true && b === true ? true : undefined;
@@ -168,7 +190,12 @@ class ConditionParser {
 	private notExpr(): Value {
 		if (this.word() === 'not') {
 			this.index++;
-			const value = truth(this.descend(() => this.notExpr()));
+			const inner = this.descend(() => this.notExpr());
+			if (typeof inner === 'number') {
+				const n = this.toBitwiseLong(inner);
+				return n !== undefined ? ~n : undefined;
+			}
+			const value = truth(inner);
 			return value === undefined ? undefined : !value;
 		}
 		return this.comparison();

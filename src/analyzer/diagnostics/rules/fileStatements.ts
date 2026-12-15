@@ -697,7 +697,16 @@ function checkPathFunctions(base: Span, toks: readonly VbaToken[], states: FileS
  */
 function impossibleFileNumber(toks: readonly VbaToken[], index: number): { value: number; first: VbaToken; last: VbaToken } | undefined {
 	const literal = signedIntegerAt(toks, index);
-	return literal && (literal.value < 1 || literal.value > MAX_FILE_NUMBER) ? literal : undefined;
+	if (!literal || (literal.value >= 1 && literal.value <= MAX_FILE_NUMBER)) {
+		return undefined;
+	}
+	const after = toks[toks.indexOf(literal.last) + 1];
+	const afterRaw = after?.rawText;
+	const afterWord = tokenText(after);
+	if (after && (['+', '-', '*', '/', '\\', '^', '&'].includes(afterRaw ?? '') || afterWord === 'mod')) {
+		return undefined;
+	}
+	return literal;
 }
 
 /** A record or position literal below 1 at toks[index], standing alone in its slot. */
@@ -726,8 +735,23 @@ function closeNumberIndexes(toks: readonly VbaToken[]): number[] {
 		return [];
 	}
 	const out: number[] = [];
+	let depth = 0;
 	for (let i = 1; i < toks.length; i++) {
-		if (toks[i].rawText === '#') {
+		const raw = toks[i].rawText;
+		if (raw === '(') {
+			depth++;
+			continue;
+		}
+		if (raw === ')') {
+			if (depth > 0) {
+				depth--;
+			}
+			continue;
+		}
+		if (depth > 0) {
+			continue;
+		}
+		if (raw === '#') {
 			out.push(i + 1);
 		} else if (i === 1 || toks[i - 1].rawText === ',') {
 			out.push(i);

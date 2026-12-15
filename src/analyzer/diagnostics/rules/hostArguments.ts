@@ -635,7 +635,10 @@ function checkSpan(
 		const relative = host === 'Excel' && callee.receiver === 'Excel.Range' && RANGE_RELATIVE_MEMBERS.has(lower);
 		if (collection && callee.args.length === 1 && !RANGE_COORDINATE_MEMBERS.has(lower) && !relative) {
 			const index = valueOf(callee.args[0]);
-			if (index !== undefined && index < 1) {
+			// Word.Styles (WdBuiltinStyle) and Word.Borders (WdBorderType) accept
+			// negative enum indices (-1, -2, ...); only 0 is out of range.
+			const allowsNegativeIndex = collection === 'Word.Styles' || collection === 'Word.Borders';
+			if (index !== undefined && (allowsNegativeIndex ? index === 0 : index < 1)) {
 				const error = collectionIndexError(host, collection, model);
 				push(
 					'hostArgumentOutOfRange',

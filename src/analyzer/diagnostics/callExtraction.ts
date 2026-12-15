@@ -624,6 +624,18 @@ export function validateArity(
 			}
 			seen.add(lower);
 		}
+		if (!slotOrderReported && !hasParamArray && firstNamed > params.length) {
+			const extra = call.slots[params.length];
+			const extraSpan = extra.length > 0
+				? { start: call.sliceStart + extra[0].start, end: call.sliceStart + extra[extra.length - 1].end }
+				: call.slotSpans?.[params.length] ?? call.nameSpan;
+			push(
+				'argumentCount',
+				`Too many arguments for '${displayName}': expected at most ${params.length}. This is a VBE compile error: Wrong number of arguments or invalid property assignment.`,
+				extraSpan,
+			);
+			return;
+		}
 		// `TTwo a:=1` leaves b out: every parameter that is not Optional needs
 		// an argument, by position or by name (issue #410, measured in Excel
 		// 16.0). The names were all good, or a report above stands instead.

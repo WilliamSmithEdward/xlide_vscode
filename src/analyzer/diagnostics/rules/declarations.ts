@@ -864,7 +864,16 @@ export function checkPropertySetterValueParameters(
 	mod: ModuleNode,
 	activity: ConditionalActivityTracker | undefined,
 	push: PushFn,
+	opts?: AnalyzeModuleOptions,
 ): void {
+	const localNonObjectTypes = new Map<string, 'Enum' | 'Type'>();
+	for (const member of activeModuleMembers(mod, activity)) {
+		if (member.kind === 'Enum') {
+			localNonObjectTypes.set(member.name.toLowerCase(), 'Enum');
+		} else if (member.kind === 'Type') {
+			localNonObjectTypes.set(member.name.toLowerCase(), 'Type');
+		}
+	}
 	for (const member of activeModuleMembers(mod, activity)) {
 		if (
 			member.kind !== 'Procedure' ||
@@ -891,9 +900,26 @@ export function checkPropertySetterValueParameters(
 						`Property Set '${member.name}' final value parameter '${valueParam.name}' must be an object reference, not an array.`,
 						declaredNameSpan(source, valueParam.span, valueParam.name),
 					);
+				} else if (valueParam.typeSuffix) {
+					push(
+						'propertySetScalarValue',
+						`Property Set '${member.name}' final value parameter '${valueParam.name}' must be an object reference, not a typed scalar ('${valueParam.typeSuffix}').`,
+						declaredNameSpan(source, valueParam.span, valueParam.name),
+					);
 				} else {
 					const normalized = normalizeType(valueParam.asType);
-					if (normalized && isKnownScalarType(normalized)) {
+					const localKind = valueParam.asType ? localNonObjectTypes.get(valueParam.asType.trim().toLowerCase()) : undefined;
+					const resolved = valueParam.asType && !localKind
+						? resolveTypeName(valueParam.asType, {
+							projectTypes: opts?.projectTypes,
+							model: opts?.hostModel,
+						})
+						: undefined;
+					const nonObjectType = (normalized && isKnownScalarType(normalized))
+						|| localKind !== undefined
+						|| resolved?.kind === 'enum'
+						|| resolved?.kind === 'userType';
+					if (nonObjectType) {
 						push(
 							'propertySetScalarValue',
 							`Property Set '${member.name}' final value parameter '${valueParam.name}' must be an object reference, but it is declared As ${valueParam.asType}.`,
@@ -1416,6 +1442,12 @@ export function checkTypeDeclarationCharacterAsClause(
 		if (member.kind === 'Type') {
 			for (const field of member.fields) {
 				report(field, 'Type field');
+			}
+			continue;
+		}
+		if (member.kind === 'Declare') {
+			for (const param of member.params) {
+				report(param, 'Parameter');
 			}
 			continue;
 		}

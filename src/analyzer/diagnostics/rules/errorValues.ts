@@ -23,6 +23,7 @@
 // changes after (issue #607).
 
 import type { ConditionalActivityTracker } from '../../conditional/conditionalCompilation';
+import { parseVbaIntegerLiteral } from '../../constants/integerConstantExpression';
 import { statementLabelDeclaration } from '../../flow/procedureLabels';
 import type { VbaToken } from '../../lexer/tokenKinds';
 import { splitTopLevelTokenGroups } from '../../lexer/tokenHelpers';
@@ -179,14 +180,23 @@ export function checkErrorValues(
 						const name = tokenText(toks[call.name]);
 						const qualified = toks[call.name - 1]?.rawText === '.';
 						if (!qualified && VALUE_FUNCTIONS.has(name)) {
-							// `CByte(CVErr(0..255))` fits in a Byte and does not overflow.
-							const cverrFitsByte = name === 'cbyte'
-								&& tokenText(toks[i]) === 'cverr'
-								&& toks[i + 1]?.rawText === '('
-								&& toks[i + 3]?.rawText === ')'
-								&& toks[i + 2]?.kind === 'integerLiteral'
-								&& Number(toks[i + 2].rawText) >= 0
-								&& Number(toks[i + 2].rawText) <= 255;
+							// `CByte(CVErr(0..255))` (direct or via a Variant local holding one)
+							// fits in a Byte and does not overflow.
+							const cverrNumberFrom = (seq: readonly VbaToken[] | undefined, startIdx: number): number | undefined => {
+								if (!seq || tokenText(seq[startIdx]) !== 'cverr' || seq[startIdx + 1]?.rawText !== '(' || seq[startIdx + 3]?.rawText !== ')' || seq[startIdx + 2]?.kind !== 'integerLiteral') {
+									return undefined;
+								}
+								return parseVbaIntegerLiteral(seq[startIdx + 2].rawText);
+							};
+							let cverrFitsByte = false;
+							if (name === 'cbyte') {
+								const directNum = cverrNumberFrom(toks, i);
+								const heldSeq = directNum === undefined && tokenName(toks[i]) && variantLocal(tokenText(toks[i]))
+									? held?.get(tokenText(toks[i]))?.filter((tok) => tok.kind !== 'comment')
+									: undefined;
+								const num = directNum ?? cverrNumberFrom(heldSeq, 0);
+								cverrFitsByte = num !== undefined && num >= 0 && num <= 255;
+							}
 							if (!cverrFitsByte) {
 								use = `an argument of ${toks[call.name].rawText}`;
 								error = name === 'cbyte' ? '6' : '13';
