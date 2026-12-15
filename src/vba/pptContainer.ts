@@ -89,7 +89,7 @@ function walkPersistChain(doc: Buffer, offsetToCurrentEdit: number): PersistStat
 	while (editOffset > 0 && !seen.has(editOffset)) {
 		seen.add(editOffset);
 		const edit = readHeader(doc, editOffset);
-		if (!edit || edit.recType !== RT_USER_EDIT_ATOM) {
+		if (!edit || edit.recType !== RT_USER_EDIT_ATOM || edit.recLen < 16) {
 			break;
 		}
 		state.userEdits.push(edit);
@@ -131,7 +131,7 @@ function* readPersistDirectory(doc: Buffer, directory: RecordHeader): Generator<
 /** CurrentUserAtom.offsetToCurrentEdit lives at payload offset 8. */
 function currentEditOffset(currentUser: Buffer): number | undefined {
 	const header = readHeader(currentUser, 0);
-	if (!header || header.recType !== RT_CURRENT_USER_ATOM) {
+	if (!header || header.recType !== RT_CURRENT_USER_ATOM || header.recLen < 12) {
 		return undefined;
 	}
 	// Payload: size(4) headerToken(4) offsetToCurrentEdit(4) ...

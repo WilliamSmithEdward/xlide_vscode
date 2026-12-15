@@ -236,6 +236,9 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
         this._pqListingLoads.clear();
         this._pqFolderNodes.clear();
         this._pqGroupNodes.clear();
+        this._openFolderKeys.clear();
+        this._manualFolderStates.clear();
+        this._expandedFolderKeys.clear();
         this._shapes.dispose();
         this._unlockSubscription?.dispose();
         this._clearProtectionTimers();
@@ -865,6 +868,10 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
         ]);
         this._activeFolderChain = chain;
         this._openFolderKeys = new Set(chain);
+        this._expandedFolderKeys.clear();
+        for (const key of chain) {
+            this._expandedFolderKeys.add(key);
+        }
         this._manualFolderStates.clear();
         return this._bumpFolderVersions(touched);
     }
@@ -915,6 +922,7 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
         this._activeFolderChain = [];
         this._openFolderKeys.clear();
         this._manualFolderStates.clear();
+        this._expandedFolderKeys.clear();
         if (this._bumpFolderVersions(touched)) {
             this._emitter.fire();
         }

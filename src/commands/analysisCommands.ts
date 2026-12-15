@@ -437,9 +437,7 @@ export function registerAnalysisCommands(deps: CommandDeps): vscode.Disposable[]
                             token,
                             progress: (message) => progress.report({ message }),
                         });
-                        showProjectAnalysisResults(result, () => analyzeProject(bridge, filePath, {
-                            progress: (message) => progress.report({ message }),
-                        }));
+                        showProjectAnalysisResults(result, () => analyzeProject(bridge, filePath));
                         // The results panel just opened with these exact counts;
                         // no popup toast on top of it.
                         statusMessage(result.problems.length === 0

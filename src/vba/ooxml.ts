@@ -19,8 +19,14 @@ export const CONTENT_TYPES = '[Content_Types].xml';
 
 export function decodeXml(text: string): string {
 	return text.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'")
-		.replace(/&#x([0-9a-fA-F]+);/g, (_s, h: string) => String.fromCodePoint(parseInt(h, 16)))
-		.replace(/&#(\d+);/g, (_s, d: string) => String.fromCodePoint(Number(d)))
+		.replace(/&#x([0-9a-fA-F]+);/g, (m, h: string) => {
+			const cp = parseInt(h, 16);
+			return Number.isInteger(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : m;
+		})
+		.replace(/&#(\d+);/g, (m, d: string) => {
+			const cp = Number(d);
+			return Number.isInteger(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : m;
+		})
 		.replace(/&amp;/g, '&');
 }
 

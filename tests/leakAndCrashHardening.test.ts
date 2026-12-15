@@ -3,7 +3,8 @@ import * as zlib from 'zlib';
 import { inflateRaw, InflateError } from '../src/vba/inflate';
 import { platformCodec } from '../src/vba/containerCodecNode';
 import { decompress, OvbaError } from '../src/vba/ovba';
-import { findElement, children } from '../src/vba/ooxml';
+import { findElement, children, decodeXml } from '../src/vba/ooxml';
+import { sheetGrid } from '../src/vba/xlsxGrid';
 import { parseFormMarkup, FormMarkupError } from '../src/vba/oforms/markup';
 import { parseModule } from '../src/analyzer/parser/parseModule';
 import { forEachSubExpression } from '../src/analyzer/diagnostics/exprWalk';
@@ -213,5 +214,59 @@ describe('memory leak and crash hardening regressions', () => {
 			buf.writeUInt32LE(0xffffffff, 76 + i * 4);
 		}
 		expect(() => Cfb.fromBytes(buf)).toThrow(CfbError);
+	});
+
+	it('handles out-of-range numeric XML entities in decodeXml without RangeError', () => {
+		expect(decodeXml('&#x9999999;&#999999999;&amp;')).toBe('&#x9999999;&#999999999;&');
+	});
+
+	it('clamps negative col min and huge rowTop/columnLeft coordinates in sheetGrid', () => {
+		const grid = sheetGrid('<worksheet><cols><col min="-100000000" max="1" width="10"/></cols></worksheet>');
+		expect(Number.isFinite(grid.columnLeft(999_999_999))).toBe(true);
+		expect(Number.isFinite(grid.rowTop(999_999_999))).toBe(true);
+	});
+
+	it('analyzes a flat 3,000-operator power chain without stack overflow', () => {
+		const expr = Array.from({ length: 3000 }, () => '1').join(' ^ ');
+		const src = `Sub Pow()\r\n    Dim x As Double\r\n    x = ${expr}\r\nEnd Sub\r\n`;
+		expect(() => analyzeVbaModuleSource({ source: src, moduleName: 'Module1' })).not.toThrow();
+	});
+
+	it('analyzes an 800-deep Const chain without stack overflow', () => {
+		const lines = [
+			...Array.from({ length: 800 }, (_, i) => `Private Const C${i} As Long = C${i + 1}`),
+			'Private Const C800 As Long = 1',
+			'Sub UseConst()',
+			'    Dim x As Long',
+			'    x = C0',
+			'End Sub',
+		];
+		expect(() => analyzeVbaModuleSource({ source: lines.join('\r\n'), moduleName: 'Module1' })).not.toThrow();
+	});
+
+	it('analyzes a cyclic multi-field UDT without exponential blowup or stack overflow', () => {
+		const src = [
+			'Type Node',
+			'    a As Node',
+			'    b As Node',
+			'    c As Node',
+			'    d As Node',
+			'    e As Node',
+			'    f As Node',
+			'    x As Long',
+			'End Type',
+			'Sub UseNode()',
+			'    Dim n As Node',
+			'    n.x = 1',
+			'End Sub',
+		].join('\r\n');
+		expect(() => analyzeVbaModuleSource({ source: src, moduleName: 'Module1' })).not.toThrow();
+	});
+
+	it('analyzes deeply nested LCase string calls without stack overflow', () => {
+		const depth = 200;
+		const expr = 'LCase('.repeat(depth) + '"a"' + ')'.repeat(depth);
+		const src = `Sub NestedStr()\r\n    Dim s As String\r\n    s = ${expr}\r\nEnd Sub\r\n`;
+		expect(() => analyzeVbaModuleSource({ source: src, moduleName: 'Module1' })).not.toThrow();
 	});
 });

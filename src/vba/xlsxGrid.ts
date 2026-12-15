@@ -70,8 +70,12 @@ export function sheetGrid(sheetXml: string): SheetGrid {
 	const cols = findElement(sheetXml, 'cols');
 	if (cols) {
 		for (const [tag] of sheetXml.slice(cols.openEnd, cols.end).matchAll(/<col\b[^>]*>/g)) {
-			const min = Number(attr(tag, 'min') ?? 0);
-			const max = Math.min(Number(attr(tag, 'max') ?? min), 16384);
+			const rawMin = Number(attr(tag, 'min') ?? 0);
+			const rawMax = Number(attr(tag, 'max') ?? rawMin);
+			if (!Number.isFinite(rawMin) || !Number.isFinite(rawMax)) { continue; }
+			const min = Math.max(1, Math.trunc(rawMin));
+			const max = Math.min(Math.trunc(rawMax), 16384);
+			if (min > max) { continue; }
 			const hidden = attr(tag, 'hidden') === '1' || attr(tag, 'hidden') === 'true';
 			const width = attr(tag, 'width');
 			const pixels = hidden ? 0 : width !== undefined ? widthToPixels(Number(width)) : defaultColumnPixels;
@@ -90,13 +94,15 @@ export function sheetGrid(sheetXml: string): SheetGrid {
 	const columnWidth = (col: number): number => (columns.get(col) ?? defaultColumnPixels) * EMU_PER_PIXEL;
 	const rowHeight = (row: number): number => Math.round((rows.get(row) ?? defaultRowPoints) * EMU_PER_POINT);
 	const columnLeft = (col: number): number => {
+		const clamped = Number.isFinite(col) ? Math.max(0, Math.min(Math.trunc(col), 16384)) : 0;
 		let x = 0;
-		for (let c = 0; c < col; c++) { x += columnWidth(c); }
+		for (let c = 0; c < clamped; c++) { x += columnWidth(c); }
 		return x;
 	};
 	const rowTop = (row: number): number => {
+		const clamped = Number.isFinite(row) ? Math.max(0, Math.min(Math.trunc(row), 1048576)) : 0;
 		let y = 0;
-		for (let r = 0; r < row; r++) { y += rowHeight(r); }
+		for (let r = 0; r < clamped; r++) { y += rowHeight(r); }
 		return y;
 	};
 	return {

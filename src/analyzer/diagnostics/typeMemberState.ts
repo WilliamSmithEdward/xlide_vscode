@@ -276,6 +276,8 @@ function isTrackedScalar(step: FieldStep, isObjectType: (type: string) => boolea
 	return !step.field.isArray && type !== undefined && (NUMBER_TYPES.has(type) || isObjectType(type));
 }
 
+const MAX_INITIAL_MEMBER_STATES = 4096;
+
 /** Each member a local starts with a state for: dynamic arrays, objects and numbers, through fields that are not arrays. */
 function initialStates(
 	types: ModuleTypes,
@@ -283,27 +285,39 @@ function initialStates(
 	prefix: string,
 	isObjectType: (type: string) => boolean,
 	depth: number,
+	out: Array<[string, MemberState]> = [],
+	seen: Set<string> = new Set(),
 ): Array<[string, MemberState]> {
-	const out: Array<[string, MemberState]> = [];
-	for (const [lower, field] of types.get(type) ?? []) {
-		const key = `${prefix}.${lower}`;
-		if (field.isArray) {
-			if (!isFixedArrayField(field)) {
-				out.push([key, 'unallocated']);
+	if (seen.has(type) || out.length >= MAX_INITIAL_MEMBER_STATES) {
+		return out;
+	}
+	seen.add(type);
+	try {
+		for (const [lower, field] of types.get(type) ?? []) {
+			if (out.length >= MAX_INITIAL_MEMBER_STATES) {
+				break;
 			}
-		} else if (field.type && types.has(field.type)) {
-			if (depth < 8) {
-				out.push(...initialStates(types, field.type, key, isObjectType, depth + 1));
+			const key = `${prefix}.${lower}`;
+			if (field.isArray) {
+				if (!isFixedArrayField(field)) {
+					out.push([key, 'unallocated']);
+				}
+			} else if (field.type && types.has(field.type)) {
+				if (depth < 8 && !seen.has(field.type)) {
+					initialStates(types, field.type, key, isObjectType, depth + 1, out, seen);
+				}
+			} else if (field.type && NUMBER_TYPES.has(field.type)) {
+				out.push([key, { number: 0 }]);
+			} else if (field.type && isObjectType(field.type)) {
+				out.push([key, 'nothing']);
+			} else if (field.type === 'string') {
+				out.push([key, 'emptyString']);
+			} else if (!field.type || field.type === 'variant') {
+				out.push([key, 'empty']);
 			}
-		} else if (field.type && NUMBER_TYPES.has(field.type)) {
-			out.push([key, { number: 0 }]);
-		} else if (field.type && isObjectType(field.type)) {
-			out.push([key, 'nothing']);
-		} else if (field.type === 'string') {
-			out.push([key, 'emptyString']);
-		} else if (!field.type || field.type === 'variant') {
-			out.push([key, 'empty']);
 		}
+	} finally {
+		seen.delete(type);
 	}
 	return out;
 }

@@ -111,7 +111,7 @@ export function sheetsOfXlsb(zip: ZipArchive): WorkbookSheet[] {
 	const rels = relationships(zip, 'xl/_rels/workbook.bin.rels');
 	const out: WorkbookSheet[] = [];
 	for (const record of xlsbRecords(workbook)) {
-		if (record.type !== BRT_BUNDLE_SH) {
+		if (record.type !== BRT_BUNDLE_SH || record.truncated || record.body.length < 12) {
 			continue;
 		}
 		const body = record.body;
@@ -327,11 +327,18 @@ function xlsbVarint(data: Buffer, pos: number, maxBytes: number): { value: numbe
 
 /** An XLWideString: a 4-byte count of UTF-16 units, 0xFFFFFFFF for none, then the units. */
 function xlsbWideString(body: Buffer, pos: number): { text?: string; next: number } {
+	if (pos < 0 || pos + 4 > body.length) {
+		return { next: body.length };
+	}
 	const cch = body.readUInt32LE(pos);
 	if (cch === 0xffffffff) {
 		return { next: pos + 4 };
 	}
-	return { text: body.subarray(pos + 4, pos + 4 + cch * 2).toString('utf16le'), next: pos + 4 + cch * 2 };
+	const end = pos + 4 + cch * 2;
+	if (end > body.length) {
+		return { next: body.length };
+	}
+	return { text: body.subarray(pos + 4, end).toString('utf16le'), next: end };
 }
 
 // ------------------------------------------------------------------- BIFF8
@@ -496,10 +503,14 @@ function decodeXml(text: string): string {
 			case 'gt': return '>';
 			case 'quot': return '"';
 			case 'apos': return "'";
-			default:
-				return entity.startsWith('#x')
-					? String.fromCodePoint(parseInt(entity.slice(2), 16))
-					: String.fromCodePoint(parseInt(entity.slice(1), 10));
+			default: {
+				const cp = entity.startsWith('#x')
+					? parseInt(entity.slice(2), 16)
+					: parseInt(entity.slice(1), 10);
+				return Number.isInteger(cp) && cp >= 0 && cp <= 0x10ffff
+					? String.fromCodePoint(cp)
+					: `&${entity};`;
+			}
 		}
 	});
 }

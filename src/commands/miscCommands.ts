@@ -89,8 +89,9 @@ export function registerMiscCommands(deps: CommandDeps): vscode.Disposable[] {
             // search starts on the identifier. The node label is "<kind> <name>"
             // (kind may be "Property Get" etc.), so the bare name is the last token.
             const procName = node.label.split(' ').pop() ?? '';
-            let pos = new vscode.Position(Math.max(0, (node.line ?? 1) - 1), 0);
-            if (procName && node.line !== undefined && node.line > 0) {
+            const clampedLine = Math.min(Math.max(0, (node.line ?? 1) - 1), Math.max(0, doc.lineCount - 1));
+            let pos = new vscode.Position(clampedLine, 0);
+            if (procName && node.line !== undefined && node.line > 0 && node.line - 1 < doc.lineCount) {
                 const lineText = doc.lineAt(node.line - 1).text;
                 // Whole-word match so a short proc name that is a substring of a
                 // preceding token (e.g. "i" inside "Public") does not mis-anchor.
