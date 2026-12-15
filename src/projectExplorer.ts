@@ -313,10 +313,17 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
         const key = projectNodeKey(filePath);
         this._pqListingCache.delete(key);
         this._pqListingLoads.delete(key);
-        const pqFolder = this._pqFolderNodes.get(key);
+        this._pqFolderNodes.delete(key);
+        this._projectRenderLoads.delete(key);
+        const groupPrefix = `${key}::`;
+        for (const groupKey of this._pqGroupNodes.keys()) {
+            if (groupKey.startsWith(groupPrefix)) {
+                this._pqGroupNodes.delete(groupKey);
+            }
+        }
         const projectNode = this._projectNodes.get(key);
         if (projectNode) {
-            this._emitter.fire(pqFolder ?? projectNode);
+            this._emitter.fire(projectNode);
         } else {
             this.refresh();
         }

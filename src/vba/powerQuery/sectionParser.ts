@@ -620,7 +620,8 @@ function nonReferenceTokenIndices(tokens: readonly ScanToken[]): Set<number> {
 	let parenDepth = 0;
 	let bracketDepth = 0;
 	let braceDepth = 0;
-	const lambdaScopes: Array<{ names: Set<string>; parenDepth: number; bracketDepth: number; braceDepth: number }> = [];
+	let letDepth = 0;
+	const lambdaScopes: Array<{ names: Set<string>; parenDepth: number; bracketDepth: number; braceDepth: number; letDepth: number }> = [];
 
 	for (let i = 0; i < nonComment.length; i++) {
 		const { tok, origIdx } = nonComment[i];
@@ -663,7 +664,7 @@ function nonReferenceTokenIndices(tokens: readonly ScanToken[]): Set<number> {
 						}
 					}
 					if (paramNames.size > 0) {
-						lambdaScopes.push({ names: paramNames, parenDepth, bracketDepth, braceDepth });
+						lambdaScopes.push({ names: paramNames, parenDepth, bracketDepth, braceDepth, letDepth });
 					}
 				}
 			}
@@ -699,10 +700,21 @@ function nonReferenceTokenIndices(tokens: readonly ScanToken[]): Set<number> {
 			}
 			continue;
 		}
+		if (tok.kind === 'ident' && tok.text === 'let' && bracketDepth === 0 && prev?.text !== '.') {
+			letDepth++;
+			continue;
+		}
+		if (tok.kind === 'ident' && tok.text === 'in' && bracketDepth === 0 && prev?.text !== '.') {
+			letDepth = Math.max(0, letDepth - 1);
+			while (lambdaScopes.length > 0 && letDepth < lambdaScopes[lambdaScopes.length - 1].letDepth) {
+				lambdaScopes.pop();
+			}
+			continue;
+		}
 		if (tok.text === ',' || tok.text === ';') {
 			while (lambdaScopes.length > 0) {
 				const top = lambdaScopes[lambdaScopes.length - 1];
-				if (parenDepth === top.parenDepth && bracketDepth === top.bracketDepth && braceDepth === top.braceDepth) {
+				if (parenDepth === top.parenDepth && bracketDepth === top.bracketDepth && braceDepth === top.braceDepth && letDepth === top.letDepth) {
 					lambdaScopes.pop();
 				} else {
 					break;

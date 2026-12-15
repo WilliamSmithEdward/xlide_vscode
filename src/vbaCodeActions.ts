@@ -57,7 +57,8 @@ export class VbaCodeActionProvider implements vscode.CodeActionProvider {
             return [];
         }
 
-        const source = analysisSourceForDocument(document);
+        let cachedSource: string | undefined;
+        const getSource = (): string => (cachedSource ??= analysisSourceForDocument(document));
         const actions: vscode.CodeAction[] = [];
         if (wantsAnalyzeCurrentModule && document.uri.scheme === XLIDE_SCHEME) {
             const action = new vscode.CodeAction(
@@ -85,11 +86,12 @@ export class VbaCodeActionProvider implements vscode.CodeActionProvider {
             // Extract Variable needs a selection; a bare caret, which every
             // cursor move asks about, reads no project facts.
             const typeContext = _range.isEmpty ? undefined : extractVariableTypeContext(document, this._projects);
-            actions.push(...refactorActions(document, _range, source, typeContext, context.only));
+            actions.push(...refactorActions(document, _range, getSource, typeContext, context.only));
         }
-        if (!wantsQuickFix) {
+        if (!wantsQuickFix || context.diagnostics.length === 0) {
             return actions;
         }
+        const source = getSource();
         let structuralDiagnostics: ReturnType<typeof analyzeVbaStructure> | undefined;
         for (const diagnostic of context.diagnostics) {
             if (!isXlideDiagnosticSource(diagnostic.source)) { continue; }
@@ -177,29 +179,51 @@ function codeActionKindRequested(
  * need every module's source, and fetching that on a provider call - which
  * runs as the caret moves - would put a project read on the cursor path.
  */
+function caretTouchesIdentifierOnLine(document: vscode.TextDocument, position: vscode.Position): boolean {
+    if (typeof document.lineAt !== 'function' || position.line < 0 || position.line >= document.lineCount) {
+        return true;
+    }
+    const lineText = document.lineAt(position.line).text;
+    const trimmed = lineText.trimStart();
+    if (!trimmed || trimmed.startsWith("'") || /^Rem(?:\s|$)/i.test(trimmed)) {
+        return false;
+    }
+    const ch = position.character;
+    const at = ch < lineText.length ? lineText[ch] : '';
+    const before = ch > 0 ? lineText[ch - 1] : '';
+    return /[\p{L}\p{M}\p{N}_]/u.test(at) || /[\p{L}\p{M}\p{N}_]/u.test(before);
+}
+
 function refactorActions(
     document: vscode.TextDocument,
     range: vscode.Range,
-    source: string,
+    getSource: () => string,
     typeContext: ExpressionTypeContext | undefined,
     only?: vscode.CodeActionKind,
 ): vscode.CodeAction[] {
     const out: vscode.CodeAction[] = [];
-    const offset = document.offsetAt(range.start);
-    const span = { start: offset, end: document.offsetAt(range.end) };
+    const wantsExtract = !range.isEmpty && codeActionKindRequested(only, vscode.CodeActionKind.RefactorExtract);
+    const wantsInline = codeActionKindRequested(only, vscode.CodeActionKind.RefactorInline);
+    const wantsRewrite = codeActionKindRequested(only, vscode.CodeActionKind.RefactorRewrite);
+    const mayCheckCaretRefactor = !range.isEmpty || caretTouchesIdentifierOnLine(document, range.start);
 
     const local: Array<[VbaRefactorResult, vscode.CodeActionKind]> = [];
-    if (!range.isEmpty && codeActionKindRequested(only, vscode.CodeActionKind.RefactorExtract)) {
-        local.push(
-            [extractMethod({ source, span }), vscode.CodeActionKind.RefactorExtract],
-            [extractVariable({ source, span, typeContext }), vscode.CodeActionKind.RefactorExtract],
-        );
-    }
-    if (codeActionKindRequested(only, vscode.CodeActionKind.RefactorInline)) {
-        local.push([inlineVariable({ source, offset }), vscode.CodeActionKind.RefactorInline]);
-    }
-    if (codeActionKindRequested(only, vscode.CodeActionKind.RefactorRewrite)) {
-        local.push([encapsulateField({ source, offset }), vscode.CodeActionKind.RefactorRewrite]);
+    if (wantsExtract || ((wantsInline || wantsRewrite) && mayCheckCaretRefactor)) {
+        const source = getSource();
+        const offset = document.offsetAt(range.start);
+        const span = { start: offset, end: document.offsetAt(range.end) };
+        if (wantsExtract) {
+            local.push(
+                [extractMethod({ source, span }), vscode.CodeActionKind.RefactorExtract],
+                [extractVariable({ source, span, typeContext }), vscode.CodeActionKind.RefactorExtract],
+            );
+        }
+        if (wantsInline && mayCheckCaretRefactor) {
+            local.push([inlineVariable({ source, offset }), vscode.CodeActionKind.RefactorInline]);
+        }
+        if (wantsRewrite && mayCheckCaretRefactor) {
+            local.push([encapsulateField({ source, offset }), vscode.CodeActionKind.RefactorRewrite]);
+        }
     }
     for (const [result, kind] of local) {
         if (!result.ok) { continue; }

@@ -648,16 +648,17 @@ export class AccessVbaWriter {
 		name: string,
 		edit: (design: AccessDesign) => AccessDesign,
 		renamed: ReadonlyMap<string, string> = new Map(),
+		kind?: AccessDesignKind,
 	): void {
 		const rows = this.rows();
 		// The page the machine that last saved the project wrote it in, which
 		// is where the member names are looked for first (see accessTypeInfo).
 		const { codePage } = this.dir(rows);
 		const found = this.designs().find(
-			(entry) => entry.name.toLowerCase() === name.toLowerCase(),
+			(entry) => (kind === undefined || entry.kind === kind) && entry.name.toLowerCase() === name.toLowerCase(),
 		);
 		if (!found) {
-			throw new AccessVbaWriteError(`This database has no form or report named ${name}.`);
+			throw new AccessVbaWriteError(`This database has no ${kind ?? 'form or report'} named ${name}.`);
 		}
 		const container = found.kind === 'form' ? 'Forms' : 'Reports';
 		const folder = rows.find((row) => row.name === container && row.type === TYPE_FOLDER)!;
@@ -683,12 +684,12 @@ export class AccessVbaWriter {
 	 * The prototypes a design can draw on when a control is added: the ones it
 	 * carries, and the captured ones for every type it does not.
 	 */
-	designPrototypesFor(name: string): AccessDesignPrototypes {
+	designPrototypesFor(name: string, kind?: AccessDesignKind): AccessDesignPrototypes {
 		const found = this.designs().find(
-			(entry) => entry.name.toLowerCase() === name.toLowerCase(),
+			(entry) => (kind === undefined || entry.kind === kind) && entry.name.toLowerCase() === name.toLowerCase(),
 		);
 		if (!found) {
-			throw new AccessVbaWriteError(`This database has no form or report named ${name}.`);
+			throw new AccessVbaWriteError(`This database has no ${kind ?? 'form or report'} named ${name}.`);
 		}
 		return availablePrototypes(found.kind, designPrototypes(found.design), this.designTheme());
 	}
@@ -702,7 +703,7 @@ export class AccessVbaWriter {
 		assertModuleName(name);
 		const container = DESIGN_CONTAINERS[kind];
 		let rows = this.rows();
-		if (this.designs().some((entry) => entry.name.toLowerCase() === name.toLowerCase())) {
+		if (this.designs().some((entry) => entry.kind === kind && entry.name.toLowerCase() === name.toLowerCase())) {
 			throw new AccessVbaWriteError(`A ${kind} named ${name} already exists.`);
 		}
 		const folderRow = rows.find(
@@ -753,16 +754,16 @@ export class AccessVbaWriter {
 	 * `Report_<name>`. A design Access has never opened a code window for has
 	 * no module, and then there are three.
 	 */
-	renameDesign(name: string, newName: string): void {
+	renameDesign(name: string, newName: string, kind?: AccessDesignKind): void {
 		assertModuleName(newName);
 		const found = this.designs().find(
-			(entry) => entry.name.toLowerCase() === name.toLowerCase(),
+			(entry) => (kind === undefined || entry.kind === kind) && entry.name.toLowerCase() === name.toLowerCase(),
 		);
 		if (!found) {
-			throw new AccessVbaWriteError(`This database has no form or report named ${name}.`);
+			throw new AccessVbaWriteError(`This database has no ${kind ?? 'form or report'} named ${name}.`);
 		}
 		if (newName.toLowerCase() !== found.name.toLowerCase()
-			&& this.designs().some((entry) => entry.name.toLowerCase() === newName.toLowerCase())) {
+			&& this.designs().some((entry) => entry.kind === found.kind && entry.name.toLowerCase() === newName.toLowerCase())) {
 			throw new AccessVbaWriteError(`A ${found.kind} named ${newName} already exists.`);
 		}
 		const container = DESIGN_CONTAINERS[found.kind];
@@ -793,12 +794,12 @@ export class AccessVbaWriter {
 	}
 
 	/** Remove a form or report and every structure it occupies. */
-	deleteDesign(name: string): void {
+	deleteDesign(name: string, kind?: AccessDesignKind): void {
 		const found = this.designs().find(
-			(entry) => entry.name.toLowerCase() === name.toLowerCase(),
+			(entry) => (kind === undefined || entry.kind === kind) && entry.name.toLowerCase() === name.toLowerCase(),
 		);
 		if (!found) {
-			throw new AccessVbaWriteError(`This database has no form or report named ${name}.`);
+			throw new AccessVbaWriteError(`This database has no ${kind ?? 'form or report'} named ${name}.`);
 		}
 		const container = DESIGN_CONTAINERS[found.kind];
 		const rows = this.rows();

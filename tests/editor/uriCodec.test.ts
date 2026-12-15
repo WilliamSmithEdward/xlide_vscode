@@ -9,6 +9,7 @@ vi.mock('vscode', async () => (await import('../helpers/vscodeMock')).vscodeMock
 
 import {
     decodeModuleUri,
+    encodeFormMarkupUri,
     encodeModuleUri,
     moduleIdentityKey,
     sameProjectPath,
@@ -54,11 +55,14 @@ describe('decodeModuleUri', () => {
         expect(moduleName).toBe('Module1');
     });
 
-    it('URL-decodes spaces in module names', () => {
-        const { moduleName } = decodeModuleUri(
-            fakeUri('/home/user/workbook.xlsm/My%20Module.bas'),
-        );
-        expect(moduleName).toBe('My Module');
+    it('preserves literal spaces and percent signs in module names without double-decoding', () => {
+        const spaced = decodeModuleUri(encodeModuleUri('/home/user/workbook.xlsm', 'My Module'));
+        expect(spaced.moduleName).toBe('My Module');
+        const pct = decodeModuleUri(encodeModuleUri('/home/user/db.accdb', 'Form_100% Complete'));
+        expect(pct.moduleName).toBe('Form_100% Complete');
+        const pctHex = decodeModuleUri(encodeFormMarkupUri('/home/user/db.accdb', 'Report_Sales %20 YTD'));
+        expect(pctHex.moduleName).toBe('Report_Sales %20 YTD');
+        expect(pctHex.face).toBe('form');
     });
 
     it('works with .xlsb extension', () => {

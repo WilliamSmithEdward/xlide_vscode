@@ -1942,13 +1942,44 @@ class PowerQueryEditorPanel implements vscode.Disposable {
       }
       const fInput = $('previewFilterInput');
       if (fInput) {
-        fInput.addEventListener('input', (ev) => {
-          previewRowFilter = ev.target.value;
+        const applyFilter = () => {
           displayRows = computeDisplayRows();
           const tb = $('previewTbody');
           const ct = $('previewCountText');
-          if (tb) { tb.innerHTML = renderTbodyHtml(displayRows); }
+          if (tb) {
+            if (displayRows.length === 0 && previewRowFilter.trim()) {
+              tb.innerHTML = '<tr><td colspan="' + (p.columns.length + 1) + '" class="q-meta" style="text-align:center;padding:12px;">No rows match &quot;' + esc(previewRowFilter.trim()) + '&quot; <button id="btnClearPreviewFilter" type="button" style="margin-left:8px;">Clear filter</button></td></tr>';
+              const clr = $('btnClearPreviewFilter');
+              if (clr) {
+                clr.addEventListener('click', () => {
+                  previewRowFilter = '';
+                  fInput.value = '';
+                  applyFilter();
+                  fInput.focus();
+                });
+              }
+            } else {
+              tb.innerHTML = renderTbodyHtml(displayRows);
+            }
+          }
           if (ct) { ct.textContent = countSummary(displayRows); }
+        };
+        let filterRaf = 0;
+        fInput.addEventListener('input', (ev) => {
+          previewRowFilter = ev.target.value;
+          if (filterRaf) { cancelAnimationFrame(filterRaf); }
+          filterRaf = requestAnimationFrame(() => {
+            filterRaf = 0;
+            applyFilter();
+          });
+        });
+        fInput.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Escape' && previewRowFilter) {
+            ev.preventDefault();
+            previewRowFilter = '';
+            fInput.value = '';
+            applyFilter();
+          }
         });
       }
       const maxSel = $('previewMaxRowsSel');
@@ -1959,7 +1990,13 @@ class PowerQueryEditorPanel implements vscode.Disposable {
         });
       }
       $('btnToggleQuality').addEventListener('click', () => { showColumnQuality = !showColumnQuality; renderCenter(); });
-      $('btnToggleWrap').addEventListener('click', () => { wrapGridCells = !wrapGridCells; renderCenter(); });
+      $('btnToggleWrap').addEventListener('click', () => {
+        wrapGridCells = !wrapGridCells;
+        const tbl = el.querySelector('table.grid');
+        if (tbl) { tbl.classList.toggle('wrap-cells', wrapGridCells); }
+        const btn = $('btnToggleWrap');
+        if (btn) { btn.textContent = wrapGridCells ? 'No Wrap' : 'Wrap Text'; }
+      });
       const chkAuto = $('chkAutoRefresh');
       if (chkAuto) chkAuto.addEventListener('change', (ev) => { autoRefreshPreview = !!ev.target.checked; });
       const serializeGrid = (fmt) => {
@@ -2145,8 +2182,10 @@ class PowerQueryEditorPanel implements vscode.Disposable {
         const canUp = idx > 0;
         const canDown = idx < q.steps.length - 1;
         const canDel = q.steps.length > 1;
-        html += '<div class="step-item ' + (sel ? 'selected' : '') + '" role="option" tabindex="0" aria-selected="' + (sel ? 'true' : 'false') + '" data-idx="' + idx + '" title="Double-click to rename">'
-          + '<span class="step-label" title="' + esc(step.name) + ' (' + esc(step.category) + ')">' + esc(step.name) + ' <span class="q-meta">(' + esc(step.category) + ')</span></span>'
+        const badges = (step.isResult ? ' <span class="type-pill" title="Query output step">result</span>' : '')
+          + (state.preview && state.preview.stepName === step.name ? ' <span class="type-pill" title="Currently previewed step">preview</span>' : '');
+        html += '<div class="step-item ' + (sel ? 'selected' : '') + '" role="option" tabindex="0" aria-selected="' + (sel ? 'true' : 'false') + '" data-idx="' + idx + '" title="Double-click or F2 to rename; Delete to remove; Alt+Up/Down to reorder">'
+          + '<span class="step-label" title="' + esc(step.name) + ' (' + esc(step.category) + ')">' + esc(step.name) + ' <span class="q-meta">(' + esc(step.category) + ')</span>' + badges + '</span>'
           + '<span class="step-actions">'
           + '<button data-op="previewStep" data-idx="' + idx + '" aria-label="Preview data at this step" title="Preview data at this step in Excel">▶</button>'
           + '<button data-op="moveUp" data-idx="' + idx + '" aria-label="Move step up" title="Move Up"' + (canUp ? '' : ' disabled') + '>↑</button>'
@@ -2187,7 +2226,20 @@ class PowerQueryEditorPanel implements vscode.Disposable {
       });
       row.addEventListener('keydown', (ev) => {
         if (ev.target !== row) return;
-        if (ev.key === 'ArrowDown' && stepRows[i + 1]) {
+        const idx = Number(row.getAttribute('data-idx'));
+        if (ev.altKey && ev.key === 'ArrowUp' && idx > 0) {
+          ev.preventDefault();
+          confirmDiscardIfDirty(() => vscode.postMessage({ type: 'applyStepMutation', queryName: q.name, op: 'moveUp', index: idx }));
+        } else if (ev.altKey && ev.key === 'ArrowDown' && idx < q.steps.length - 1) {
+          ev.preventDefault();
+          confirmDiscardIfDirty(() => vscode.postMessage({ type: 'applyStepMutation', queryName: q.name, op: 'moveDown', index: idx }));
+        } else if (ev.key === 'F2') {
+          ev.preventDefault();
+          confirmDiscardIfDirty(() => vscode.postMessage({ type: 'applyStepMutation', queryName: q.name, op: 'renameStep', index: idx }));
+        } else if (ev.key === 'Delete' && q.steps.length > 1) {
+          ev.preventDefault();
+          confirmDiscardIfDirty(() => vscode.postMessage({ type: 'applyStepMutation', queryName: q.name, op: 'deleteStep', index: idx }));
+        } else if (ev.key === 'ArrowDown' && stepRows[i + 1]) {
           ev.preventDefault();
           stepRows[i + 1].focus();
         } else if (ev.key === 'ArrowUp' && stepRows[i - 1]) {

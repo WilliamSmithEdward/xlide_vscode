@@ -172,7 +172,9 @@ export function decodeModuleUri(uri: vscode.Uri): { projectPath: string; moduleN
         throw new Error(`Cannot decode xlide-vba URI: ${uri.toString()}`);
     }
     let rawPath = match[1]; // e.g. /C:/Users/.../workbook.xlsm
-    const moduleName = decodeURIComponent(match[2]);
+    // `uri.path` is already decoded by vscode.Uri; do not double-decode so
+    // Access form/report names containing `%` (e.g. `Form_100% Complete`) survive.
+    const moduleName = match[2];
     const face = match[3]?.toLowerCase() === 'form' ? 'form' as const : 'code' as const;
 
     if (rawPath.startsWith(UNC_PATH_PREFIX)) {

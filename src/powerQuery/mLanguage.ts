@@ -369,11 +369,13 @@ export function analyzeMFormula(source: string): MDiagnostic[] {
 			}
 			return false;
 		};
+		const stepRefsList: Array<ReadonlySet<string>> = [];
 		for (let s = 0; s < steps.length; s++) {
 			const step = steps[s];
 			const stepTokens = tokenizeM(step.expression).filter((t) => t.kind !== 'comment');
 			const refs = new Set<string>();
 			collectReferencedIdentifiersFromTokens(stepTokens, refs, /* skipAtRecursive */ true);
+			stepRefsList.push(refs);
 			const localDeps = new Set<string>();
 			for (const r of refs) {
 				if (stepNameSet.has(r)) { localDeps.add(r); }
@@ -443,7 +445,9 @@ export function analyzeMFormula(source: string): MDiagnostic[] {
 					end: step.startOffset + step.rawName.length,
 				});
 			}
-			collectReferencedIdentifiers(step.expression, referencedLater);
+			for (const ref of stepRefsList[s]) {
+				referencedLater.add(ref);
+			}
 		}
 		for (let i = unusedDiags.length - 1; i >= 0; i--) {
 			diagnostics.push(unusedDiags[i]);
@@ -856,10 +860,11 @@ function findTopLevelMatchingIn(tokens: readonly MToken[]): MToken | undefined {
 function computeNonReferenceIndices(tokens: readonly MToken[]): Set<number> {
 	const skip = new Set<number>();
 	const bracketStack: boolean[] = [];
-	const lambdaScopes: Array<{ names: Set<string>; parenDepth: number; bracketDepth: number; braceDepth: number }> = [];
+	const lambdaScopes: Array<{ names: Set<string>; parenDepth: number; bracketDepth: number; braceDepth: number; letDepth: number }> = [];
 	let parenDepth = 0;
 	let bracketDepth = 0;
 	let braceDepth = 0;
+	let letDepth = 0;
 
 	for (let i = 0; i < tokens.length; i++) {
 		const tok = tokens[i];
@@ -897,7 +902,7 @@ function computeNonReferenceIndices(tokens: readonly MToken[]): Set<number> {
 					}
 				}
 				if (paramNames.size > 0) {
-					lambdaScopes.push({ names: paramNames, parenDepth, bracketDepth, braceDepth });
+					lambdaScopes.push({ names: paramNames, parenDepth, bracketDepth, braceDepth, letDepth });
 				}
 			}
 			parenDepth++;
@@ -937,10 +942,21 @@ function computeNonReferenceIndices(tokens: readonly MToken[]): Set<number> {
 			}
 			continue;
 		}
+		if (tok.kind === 'keyword' && tok.text === 'let' && bracketDepth === 0 && tokens[i - 1]?.text !== '.') {
+			letDepth++;
+			continue;
+		}
+		if (tok.kind === 'keyword' && tok.text === 'in' && bracketDepth === 0 && tokens[i - 1]?.text !== '.') {
+			letDepth = Math.max(0, letDepth - 1);
+			while (lambdaScopes.length > 0 && letDepth < lambdaScopes[lambdaScopes.length - 1].letDepth) {
+				lambdaScopes.pop();
+			}
+			continue;
+		}
 		if (tok.text === ',' || tok.text === ';') {
 			while (lambdaScopes.length > 0) {
 				const top = lambdaScopes[lambdaScopes.length - 1];
-				if (parenDepth === top.parenDepth && bracketDepth === top.bracketDepth && braceDepth === top.braceDepth) {
+				if (parenDepth === top.parenDepth && bracketDepth === top.bracketDepth && braceDepth === top.braceDepth && letDepth === top.letDepth) {
 					lambdaScopes.pop();
 				} else {
 					break;

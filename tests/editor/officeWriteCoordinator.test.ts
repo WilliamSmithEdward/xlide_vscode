@@ -563,7 +563,8 @@ describe('officeWriteCoordinator', () => {
             const write = lockedWrite(doc, 2);
             const log = vi.fn();
 
-            await expect(runWriteWithHostCoordination(doc, write, log)).rejects.toThrow(/EPERM/);
+            await expect(runWriteWithHostCoordination(doc, write, log)).rejects.toThrow(/unsaved changes in Word/i);
+            expect(write).toHaveBeenCalledTimes(1);
 
             // Nothing was closed, so nothing is reopened over the top of it.
             expect(openFileInHost).not.toHaveBeenCalled();
