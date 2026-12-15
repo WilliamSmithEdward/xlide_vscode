@@ -7,6 +7,9 @@ import { findElement, children, decodeXml } from '../src/vba/ooxml';
 import { sheetGrid } from '../src/vba/xlsxGrid';
 import { buildExcelPowerQueryPreviewScript, buildExcelPreviewWorkerScript } from '../src/powerQuery/pqLivePreview';
 import { parseFormMarkup, FormMarkupError } from '../src/vba/oforms/markup';
+import { skipSiteDepthsAndTypes } from '../src/vba/oforms/formStream';
+import { parseFrmHeader, FrmHeaderError } from '../src/vba/vb6/frmHeader';
+import { WebBuffer } from '../src/util/webBuffer';
 import { parseModule } from '../src/analyzer/parser/parseModule';
 import { forEachSubExpression } from '../src/analyzer/diagnostics/exprWalk';
 import type { ExprNode } from '../src/analyzer/parser/ast';
@@ -318,5 +321,75 @@ describe('memory leak and crash hardening regressions', () => {
 		const chain = 'If x > 0 Then '.repeat(300) + 'Foo x';
 		const src = `Sub ChainedIf()\r\n    Dim x As Long\r\n    ${chain}\r\nEnd Sub\r\n`;
 		expect(() => analyzeVbaModuleSource({ source: src, moduleName: 'Module1' })).not.toThrow();
+	});
+
+	it('does not infinite-loop on unclosed parenthesis on a Collection inside a For loop', () => {
+		const src = [
+			'Sub BadColl()',
+			'    Dim c As New Collection, i As Long, x As Variant',
+			'    c.Add 1',
+			'    For i = 1 To 5',
+			'        x = c(1',
+			'    Next i',
+			'End Sub',
+		].join('\r\n');
+		expect(() => analyzeVbaModuleSource({ source: src, moduleName: 'Module1' })).not.toThrow();
+	});
+
+	it('handles a 30-level unresolved Const DAG in linear time without exponential hang', () => {
+		const lines = [
+			'Private Const C0 As Long = UnknownSymbol',
+			...Array.from({ length: 30 }, (_, i) => `Private Const C${i + 1} As Long = C${i} + C${i}`),
+			'Sub UseDag()',
+			'    Dim x As Long',
+			'    x = C30',
+			'End Sub',
+		];
+		expect(() => analyzeVbaModuleSource({ source: lines.join('\r\n'), moduleName: 'Module1' })).not.toThrow();
+	});
+
+	it('caps Replace string expansion so Replace(Space(65535), ...) does not OOM', () => {
+		const src = 'Sub BigReplace()\r\n    Dim s As String\r\n    s = Replace(Space(65535), " ", Space(65535))\r\nEnd Sub\r\n';
+		expect(() => analyzeVbaModuleSource({ source: src, moduleName: 'Module1' })).not.toThrow();
+	});
+
+	it('avoids ReDoS on multi-star Like patterns and nested-quantifier RegExp patterns', () => {
+		const src = [
+			'Sub NoRedos()',
+			'    If "aaaaaaaaaaaaaaaaaaaaaaaaaaaaab" Like "*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*c" Then',
+			'    End If',
+			'    Dim re As Object',
+			'    Set re = CreateObject("VBScript.RegExp")',
+			'    re.Global = True',
+			'    re.IgnoreCase = False',
+			'    re.MultiLine = False',
+			'    re.Pattern = "(a+)+$"',
+			'    Dim m As Object',
+			'    Set m = re.Execute("aaaaaaaaaaaaaaaaaaaaaaaaaaaa!")(0)',
+			'End Sub',
+		].join('\r\n');
+		expect(() => analyzeVbaModuleSource({ source: src, moduleName: 'Module1' })).not.toThrow();
+	});
+
+	it('rejects zero-length runs in skipSiteDepthsAndTypes without spinning', () => {
+		const bytes = [0x00, 0x80, 0x00];
+		let pos = 0;
+		expect(skipSiteDepthsAndTypes({ u8: () => bytes[pos++] ?? 0 }, 1)).toBe(false);
+	});
+
+	it('rejects overly deep VB6 .frm nesting with FrmHeaderError', () => {
+		const depth = 80;
+		const lines = [
+			'VERSION 5.00',
+			...Array.from({ length: depth }, (_, i) => `Begin VB.Frame F${i}`),
+			...Array.from({ length: depth }, () => 'End'),
+		];
+		expect(() => parseFrmHeader(lines.join('\r\n'))).toThrow(FrmHeaderError);
+	});
+
+	it('throws RangeError on out-of-bounds WebBuffer integer reads', () => {
+		const buf = WebBuffer.alloc(2);
+		expect(() => buf.readUInt32LE(0)).toThrow(RangeError);
+		expect(() => buf.readUInt8(2)).toThrow(RangeError);
 	});
 });

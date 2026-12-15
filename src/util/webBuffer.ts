@@ -278,20 +278,30 @@ class WebBufferClass extends Uint8Array {
 
 	// ---- reading numbers ----
 
+	private checkRange(offset: number, byteLength: number): void {
+		if (!Number.isInteger(offset) || offset < 0 || offset + byteLength > this.length) {
+			throw new RangeError(`Offset ${offset} (len ${byteLength}) is out of range for buffer length ${this.length}`);
+		}
+	}
+
 	readUInt8(offset = 0): number {
+		this.checkRange(offset, 1);
 		return this[offset];
 	}
 
 	readInt8(offset = 0): number {
+		this.checkRange(offset, 1);
 		const value = this[offset];
 		return value & 0x80 ? value - 0x100 : value;
 	}
 
 	readUInt16LE(offset = 0): number {
+		this.checkRange(offset, 2);
 		return this[offset] | (this[offset + 1] << 8);
 	}
 
 	readUInt16BE(offset = 0): number {
+		this.checkRange(offset, 2);
 		return (this[offset] << 8) | this[offset + 1];
 	}
 
@@ -306,6 +316,7 @@ class WebBufferClass extends Uint8Array {
 	}
 
 	readUInt32LE(offset = 0): number {
+		this.checkRange(offset, 4);
 		return (
 			(this[offset] |
 				(this[offset + 1] << 8) |
@@ -315,6 +326,7 @@ class WebBufferClass extends Uint8Array {
 	}
 
 	readUInt32BE(offset = 0): number {
+		this.checkRange(offset, 4);
 		return (
 			this[offset] * 0x1000000 +
 			((this[offset + 1] << 16) | (this[offset + 2] << 8) | this[offset + 3])
@@ -322,6 +334,7 @@ class WebBufferClass extends Uint8Array {
 	}
 
 	readInt32LE(offset = 0): number {
+		this.checkRange(offset, 4);
 		return (
 			this[offset] |
 			(this[offset + 1] << 8) |
@@ -331,6 +344,7 @@ class WebBufferClass extends Uint8Array {
 	}
 
 	readInt32BE(offset = 0): number {
+		this.checkRange(offset, 4);
 		return (
 			(this[offset] << 24) |
 			(this[offset + 1] << 16) |
@@ -340,6 +354,7 @@ class WebBufferClass extends Uint8Array {
 	}
 
 	readUIntLE(offset: number, byteLength: number): number {
+		this.checkRange(offset, byteLength);
 		let value = 0;
 		let scale = 1;
 		for (let i = 0; i < byteLength; i++) {
@@ -350,6 +365,7 @@ class WebBufferClass extends Uint8Array {
 	}
 
 	readUIntBE(offset: number, byteLength: number): number {
+		this.checkRange(offset, byteLength);
 		let value = 0;
 		for (let i = 0; i < byteLength; i++) {
 			value = value * 0x100 + this[offset + i];

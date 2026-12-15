@@ -469,7 +469,11 @@ function dirDataParts(payload: Buffer): { names: string[]; entries: Map<string, 
 	const entries = new Map<string, Buffer>();
 	let at = LIST_HEADER;
 	while (at + 2 <= payload.length && payload[at] === ENTRY_TAG) {
-		const end = at + 2 + payload[at + 1];
+		const size = payload[at + 1];
+		const end = at + 2 + size;
+		if (size < ENTRY_TRAILER || end > payload.length) {
+			break;
+		}
 		const name = payload.subarray(at + 2, end - ENTRY_TRAILER).toString('utf16le');
 		names.push(name);
 		entries.set(name, payload.subarray(at, end));
@@ -487,6 +491,9 @@ export function dirDataEntries(payload: Buffer): Array<{ name: string; folder: s
 	let at = LIST_HEADER;
 	while (at + 2 <= payload.length && payload[at] === ENTRY_TAG) {
 		const size = payload[at + 1];
+		if (size < ENTRY_TRAILER || at + 2 + size > payload.length) {
+			break;
+		}
 		const body = payload.subarray(at + 2, at + 2 + size);
 		const folder = body.readUInt32LE(body.length - ENTRY_TRAILER);
 		out.push({

@@ -193,7 +193,11 @@ export function skipSiteDepthsAndTypes(r: { u8(): number }, countOfSites: number
 		r.u8(); // depth
 		const typeOrCount = r.u8();
 		if (typeOrCount & 0x80) {
-			accounted += typeOrCount & 0x7f;
+			const run = typeOrCount & 0x7f;
+			if (run === 0) {
+				return false;
+			}
+			accounted += run;
 			r.u8(); // OptionalType
 		} else {
 			accounted += 1;
@@ -234,7 +238,7 @@ function trySiteData(
 		// SiteDepthsAndTypes: per-site entries or run-length counted ones,
 		// preserved raw with the pad that follows.
 		const depthsStart = r.pos;
-		if (!skipSiteDepthsAndTypes(r, countOfSites)) { return undefined; }
+		if (!skipSiteDepthsAndTypes(r, countOfSites) || r.pos > sitesEnd) { return undefined; }
 		{
 			const over = (r.pos - depthsStart) % 4;
 			if (over !== 0) { r.bytes(4 - over); }

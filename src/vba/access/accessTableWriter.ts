@@ -562,7 +562,13 @@ export class AccessTable {
 			return;
 		}
 		const owned = readUsageMapRef(store, this.definition.ownedPagesRef).pages();
-		const first = owned.length > 0 ? Math.min(...owned) : pageNumber;
+		let first = pageNumber;
+		if (owned.length > 0) {
+			first = owned[0];
+			for (let i = 1; i < owned.length; i++) {
+				if (owned[i] < first) { first = owned[i]; }
+			}
+		}
 		if (retire && page.liveRows === 0 && pageNumber !== first) {
 			page.retire();
 			store.write(pageNumber, page.toBuffer());

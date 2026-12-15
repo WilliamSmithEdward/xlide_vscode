@@ -23,12 +23,13 @@ interface CachedFile {
 const MAX_PRIMED_FILES = 16;
 const files = new Map<string, CachedFile | null>();
 
-function evictPrimedFiles(): void {
-	if (files.size <= MAX_PRIMED_FILES) {
+function evictPrimedFiles(minCap = MAX_PRIMED_FILES): void {
+	const cap = Math.max(MAX_PRIMED_FILES, minCap);
+	if (files.size <= cap) {
 		return;
 	}
 	for (const key of files.keys()) {
-		if (files.size <= MAX_PRIMED_FILES) {
+		if (files.size <= cap) {
 			break;
 		}
 		if (!pendingWrites.has(key)) {
@@ -54,17 +55,17 @@ export class HostFileNotPrimedError extends Error {
  * the engine pairs it with the size to decide whether a parsed project is
  * still current.
  */
-export function primeHostFile(filePath: string, data: Buffer, mtimeMs: number): void {
+export function primeHostFile(filePath: string, data: Buffer, mtimeMs: number, minCap?: number): void {
 	files.delete(filePath);
 	files.set(filePath, { data, mtimeMs });
-	evictPrimedFiles();
+	evictPrimedFiles(minCap);
 }
 
 /** Records that a path has been checked and does not exist. */
-export function primeHostFileAbsent(filePath: string): void {
+export function primeHostFileAbsent(filePath: string, minCap?: number): void {
 	files.delete(filePath);
 	files.set(filePath, null);
-	evictPrimedFiles();
+	evictPrimedFiles(minCap);
 }
 
 /** Whether a path has been primed, either way. */
@@ -89,6 +90,16 @@ export function primedStamp(filePath: string): HostFileStat | undefined {
  * extension layer to flush through vscode.workspace.fs. The bytes stay in the
  * cache, so a follow-up read in the same operation sees them.
  */
+export function peekHostFileWrites(): ReadonlyArray<[string, Buffer]> {
+	return [...pendingWrites.entries()];
+}
+
+export function completeHostFileWrite(filePath: string, expected: Buffer): void {
+	if (pendingWrites.get(filePath) === expected) {
+		pendingWrites.delete(filePath);
+	}
+}
+
 export function takeHostFileWrites(): Map<string, Buffer> {
 	const writes = new Map(pendingWrites);
 	pendingWrites.clear();
@@ -152,8 +163,10 @@ export const platformHost: HostPlatform = {
 	 * queued for the flush.
 	 */
 	writeFile(filePath: string, data: Buffer): void {
+		files.delete(filePath);
 		files.set(filePath, { data, mtimeMs: Date.now() });
 		pendingWrites.set(filePath, data);
+		evictPrimedFiles();
 	},
 
 	randomBytes(count: number): Buffer {

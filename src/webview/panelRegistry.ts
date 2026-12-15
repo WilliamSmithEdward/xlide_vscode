@@ -42,7 +42,11 @@ export function bridgeWebviewMessages<TMessage>(
             } catch {
                 // Webview may already be disposed.
             }
-            await onError?.(err);
+            try {
+                await onError?.(err);
+            } catch {
+                // Ignore secondary failure in caller's onError hook.
+            }
         }
     });
 }

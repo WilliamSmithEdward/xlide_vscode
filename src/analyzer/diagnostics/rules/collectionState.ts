@@ -539,6 +539,9 @@ function simulateCountedLoop(
 				return; // Add, Count after a change, a pass or a Set: not followed
 			}
 			const close = matchParenFrom(toks, open);
+			if (close < 0) {
+				return;
+			}
 			uses.push({ name: lower, display: toks[i].rawText, arg: toks.slice(open + 1, close), base: stmt.span.start, removes: false });
 			i = close;
 		}

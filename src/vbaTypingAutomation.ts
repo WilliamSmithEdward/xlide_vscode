@@ -225,7 +225,7 @@ function suggestAfterAutoDot(editor: vscode.TextEditor, expectedLine: string): v
             document.lineAt(caret.line).text !== expectedLine) {
             return;
         }
-        void vscode.commands.executeCommand('editor.action.triggerSuggest');
+        void vscode.commands.executeCommand('editor.action.triggerSuggest').then(undefined, () => undefined);
     }, 0);
 }
 

@@ -1357,9 +1357,10 @@ function constantLookup(
 	if (pending.size === 0 && enums.length === 0) {
 		return base;
 	}
-	const folded = new Map<string, Typed>();
+	const folded = new Map<string, Typed | undefined>();
 	const resolving = new Set<string>();
 	const enumValues = new Map<string, Typed>();
+	let sawCycleOrDepthCap = false;
 	const resolve = (lower: string): Typed | undefined => {
 		const symbol = pending.get(lower);
 		if (!symbol) {
@@ -1369,13 +1370,21 @@ function constantLookup(
 			return folded.get(lower);
 		}
 		if (resolving.has(lower) || resolving.size >= MAX_EXPRESSION_DEPTH) {
+			sawCycleOrDepthCap = true;
 			return undefined;
 		}
 		resolving.add(lower);
+		const prevCycleFlag = sawCycleOrDepthCap;
+		sawCycleOrDepthCap = false;
 		const toks = rawExpressionTokens(symbol.defaultRaw!);
 		const value = new TypedFolder(toks, 0, resolve).fold();
+		const hitLimit = sawCycleOrDepthCap;
+		sawCycleOrDepthCap = prevCycleFlag || hitLimit;
 		resolving.delete(lower);
 		if (value === undefined || isOverflow(value)) {
+			if (!hitLimit) {
+				folded.set(lower, undefined);
+			}
 			return undefined;
 		}
 		const declared = numericTypeOf(symbol.asType);
@@ -1390,6 +1399,9 @@ function constantLookup(
 			? { value: kept.value, type: declared, ...(kept.exact !== undefined ? { exact: kept.exact } : {}), constant: true }
 			: value;
 		if (declared && kept && !inRange(kept.value, declared, kept.exact)) {
+			if (!hitLimit) {
+				folded.set(lower, undefined);
+			}
 			return undefined;
 		}
 		folded.set(lower, typed);

@@ -401,6 +401,46 @@ function checkMembers(base: Span, toks: readonly VbaToken[], states: Map<string,
  * groups, from the token after Execute's `)`. Matched as JavaScript does,
  * which VBScript's patterns share for what the checker lets through.
  */
+function isSafeStaticRegexPattern(pattern: string): boolean {
+	if (pattern.length > 256 || /\\[1-9]/.test(pattern)) {
+		return false;
+	}
+	// Reject nested quantifiers such as `(a+)+`, `(a*)*`, `((a|b)+){2,}` that can cause ReDoS.
+	const groupHasQuantifier: boolean[] = [];
+	let inClass = false;
+	for (let i = 0; i < pattern.length; i++) {
+		const ch = pattern[i];
+		if (ch === '\\') {
+			i++;
+			continue;
+		}
+		if (inClass) {
+			if (ch === ']') { inClass = false; }
+			continue;
+		}
+		if (ch === '[') {
+			inClass = true;
+		} else if (ch === '(') {
+			groupHasQuantifier.push(false);
+		} else if (ch === ')') {
+			const innerHadQuantifier = groupHasQuantifier.pop() ?? false;
+			const next = pattern[i + 1];
+			const outerQuantified = next === '+' || next === '*' || next === '{';
+			if (innerHadQuantifier && outerQuantified) {
+				return false;
+			}
+			if ((innerHadQuantifier || outerQuantified) && groupHasQuantifier.length > 0) {
+				groupHasQuantifier[groupHasQuantifier.length - 1] = true;
+			}
+		} else if (ch === '+' || ch === '*' || ch === '{') {
+			if (groupHasQuantifier.length > 0) {
+				groupHasQuantifier[groupHasQuantifier.length - 1] = true;
+			}
+		}
+	}
+	return true;
+}
+
 function matchIndexFault(
 	pattern: string,
 	flags: { global?: boolean; ignorecase?: boolean; multiline?: boolean },
@@ -410,6 +450,9 @@ function matchIndexFault(
 ): { at: number; message: string } | undefined {
 	const index = literalIndexAt(toks, close + 1);
 	if (index === undefined || flags.global === undefined || flags.ignorecase === undefined || flags.multiline === undefined) {
+		return undefined;
+	}
+	if (subject.length > 4096 || !isSafeStaticRegexPattern(pattern)) {
 		return undefined;
 	}
 	let expression: RegExp;
@@ -693,7 +736,13 @@ export function parseXml(text: string): XmlElement | null | undefined {
 			}
 		}
 	};
-	const element = (): XmlElement | null => {
+	let depthExceeded = false;
+	const MAX_XML_DEPTH = 128;
+	const element = (depth: number): XmlElement | null => {
+		if (depth > MAX_XML_DEPTH) {
+			depthExceeded = true;
+			return null;
+		}
 		if (text[i] !== '<') {
 			return null;
 		}
@@ -774,7 +823,7 @@ export function parseXml(text: string): XmlElement | null | undefined {
 				}
 				i = close + 2;
 			} else {
-				const child = element();
+				const child = element(depth + 1);
 				if (!child) {
 					return null;
 				}
@@ -786,7 +835,10 @@ export function parseXml(text: string): XmlElement | null | undefined {
 	if (before !== true) {
 		return before === undefined ? undefined : null;
 	}
-	const root = element();
+	const root = element(0);
+	if (depthExceeded) {
+		return undefined;
+	}
 	if (!root) {
 		return null;
 	}
