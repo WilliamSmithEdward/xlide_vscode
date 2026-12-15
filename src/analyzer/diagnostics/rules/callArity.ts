@@ -231,11 +231,15 @@ function hostPropertySignature(resolved: ReturnType<typeof resolveExactMemberCom
 	if (resolved?.kind !== 'property' || resolved.signature || resolved.definitions || resolved.letAccessor !== undefined) {
 		return undefined;
 	}
+	const explicit = HOST_PROPERTY_ARGUMENTS.get(`${resolved.owner}.${resolved.name}`.toLowerCase());
+	if (explicit) {
+		return explicit;
+	}
 	const type = normalizeType(resolved.declaredType ?? resolved.returns);
 	if (!type || !SCALAR_TYPES.has(type)) {
 		return undefined;
 	}
-	return HOST_PROPERTY_ARGUMENTS.get(`${resolved.owner}.${resolved.name}`.toLowerCase()) ?? `${resolved.name}()`;
+	return `${resolved.name}()`;
 }
 
 /**

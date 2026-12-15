@@ -4,7 +4,7 @@
 import type { VbaToken } from '../lexer/tokenKinds';
 import { tokenWord as tokenText } from '../lexer/tokenHelpers';
 
-const NULL_PROPAGATING: ReadonlySet<string> = new Set(['+', '-', '*', '/', '\\', '^', 'mod', '=', '<>', '<', '>', '<=', '>=', 'and', 'or', 'xor', 'eqv', 'imp', '&']);
+const NULL_PROPAGATING: ReadonlySet<string> = new Set(['+', '-', '*', '/', '\\', '^', 'mod', '=', '<>', '<', '>', '<=', '>=', 'and', 'or', 'xor', 'eqv', 'imp', '&', 'like']);
 type TokenRange = { start: number; end: number };
 type NullLiteral = number | 'null' | undefined;
 interface NullFrame {
@@ -18,7 +18,7 @@ interface NullFrame {
 export function operatorYieldsNull(toks: readonly VbaToken[], holdsNull: (tok: VbaToken) => boolean): boolean {
 	// Common leaf and single-prefix operands need no continuation setup.
 	if (toks.length === 1) { return holdsNull(toks[0]); }
-	if (toks.length === 2 && (tokenText(toks[0]) === 'not' || tokenText(toks[0]) === '-')) {
+	if (toks.length === 2 && (tokenText(toks[0]) === 'not' || tokenText(toks[0]) === '-' || tokenText(toks[0]) === '+')) {
 		return holdsNull(toks[1]);
 	}
 	// Match once, only when parentheses are encountered. All windows share the
@@ -66,7 +66,7 @@ export function operatorYieldsNull(toks: readonly VbaToken[], holdsNull: (tok: V
 				if (end - start === 1) { result = holdsNull(toks[start]); break; }
 				if (end <= start) { result = false; break; }
 				const head = tokenText(toks[start]);
-				if (head === '-' || head === 'not') { start++; continue; }
+				if (head === '-' || head === '+' || head === 'not') { start++; continue; }
 				if (head === 'abs' && toks[start + 1]?.rawText === '(' && matchingParen(start + 1) === end - 1) {
 					start += 2; end--; continue;
 				}

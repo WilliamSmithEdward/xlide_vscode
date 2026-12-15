@@ -214,10 +214,16 @@ export function checkObjectVariableNotSet(
 			continue;
 		}
 		if (nothingFunctions.size > 0 || objectFunctions.size > 0) {
+			const procLocalNames = new Set(
+				(procedureSymbolFor(symbols, member)?.children ?? []).map((child) => child.name.toLowerCase()),
+			);
+			const unshadowedNothingFunctions = procLocalNames.size > 0
+				? new Map([...nothingFunctions].filter(([k]) => !procLocalNames.has(k)))
+				: nothingFunctions;
 			forEachStatement(member.body, (stmt) => {
 				for (const span of statementAndBranchSpans(stmt)) {
 					const toks = statementTokens(source, span);
-					for (const hit of nothingResultMemberAccess(source, toks, nothingFunctions)) {
+					for (const hit of nothingResultMemberAccess(source, toks, unshadowedNothingFunctions)) {
 						push('objectVariableNotSet', hit.message, { start: span.start + hit.start, end: span.start + hit.end });
 					}
 					for (const hit of nothingCallMemberAccess(source, toks, objectFunctions, symbols, activity)) {
@@ -233,23 +239,65 @@ export function checkObjectVariableNotSet(
 			variable.asType !== undefined && resolveObjectType(variable.asType) !== undefined);
 		if (unset.length > 0) {
 			const objects = new Map(unset);
-			forEachStatement(member.body, (stmt) => {
-				for (const span of statementAndBranchSpans(stmt)) {
-					const toks = statementTokens(source, span);
-					for (let i = 0; i + 2 < toks.length; i++) {
-						const variable = objects.get(tokenName(toks[i])?.toLowerCase() ?? '');
-						if (!variable || toks[i - 1]?.rawText === '.' || toks[i - 1]?.rawText === '!' || (toks[i + 1].rawText !== '.' && toks[i + 1].rawText !== '!') || !tokenName(toks[i + 2])) {
-							continue;
-						}
-						const scope = variable.visibility === 'Public' || variable.visibility === 'Global' ? 'the project' : 'this module';
-						push(
-							'objectVariableNotSet',
-							`Object variable '${toks[i].rawText}' is never set anywhere in ${scope}, so it is Nothing here. This will raise Run-time error '91': Object variable or With block variable not set.`,
-							{ start: span.start + toks[i].start, end: span.start + toks[i].end },
-						);
+			const notNothingGuardVar = (hdrToks: readonly VbaToken[]): string | undefined => {
+				for (let k = 0; k + 3 < hdrToks.length; k++) {
+					if (tokenText(hdrToks[k]) === 'not' && tokenText(hdrToks[k + 2]) === 'is' && tokenText(hdrToks[k + 3]) === 'nothing') {
+						return tokenName(hdrToks[k + 1])?.toLowerCase();
+					}
+					if (tokenText(hdrToks[k]) === 'not' && hdrToks[k + 1]?.rawText === '(' && tokenText(hdrToks[k + 3]) === 'is' && tokenText(hdrToks[k + 4]) === 'nothing') {
+						return tokenName(hdrToks[k + 2])?.toLowerCase();
 					}
 				}
-			}, activity);
+				return undefined;
+			};
+			const scanUntouchedSpan = (span: Span, guarded: ReadonlySet<string>): void => {
+				const toks = statementTokens(source, span);
+				for (let i = 0; i + 2 < toks.length; i++) {
+					const lower = tokenName(toks[i])?.toLowerCase() ?? '';
+					if (guarded.has(lower)) { continue; }
+					const variable = objects.get(lower);
+					if (!variable || toks[i - 1]?.rawText === '.' || toks[i - 1]?.rawText === '!' || (toks[i + 1].rawText !== '.' && toks[i + 1].rawText !== '!') || !tokenName(toks[i + 2])) {
+						continue;
+					}
+					const scope = variable.visibility === 'Public' || variable.visibility === 'Global' ? 'the project' : 'this module';
+					push(
+						'objectVariableNotSet',
+						`Object variable '${toks[i].rawText}' is never set anywhere in ${scope}, so it is Nothing here. This will raise Run-time error '91': Object variable or With block variable not set.`,
+						{ start: span.start + toks[i].start, end: span.start + toks[i].end },
+					);
+				}
+			};
+			const walkUntouched = (body: readonly BodyNode[], guarded: ReadonlySet<string>): void => {
+				for (const node of body) {
+					if (isInactiveNode(activity, node)) { continue; }
+					if (isLeafStatement(node)) {
+						if (node.kind === 'Statement' && node.singleLineIfBranches) {
+							const hdrToks = statementTokens(source, node.span);
+							const thenIdx = hdrToks.findIndex((t) => tokenText(t) === 'then');
+							const guardVar = thenIdx > 0 ? notNothingGuardVar(hdrToks.slice(0, thenIdx)) : undefined;
+							const thenGuarded = guardVar ? new Set([...guarded, guardVar]) : guarded;
+							scanUntouchedSpan(node.singleLineIfBranches[0], thenGuarded);
+							if (node.singleLineIfBranches[1]) {
+								scanUntouchedSpan(node.singleLineIfBranches[1], guarded);
+							}
+						} else {
+							scanUntouchedSpan(node.span, guarded);
+						}
+						continue;
+					}
+					if (node.kind === 'IfBlock') {
+						for (const branch of node.branches) {
+							if (isInactiveNode(activity, { span: branch.headerSpan })) { continue; }
+							const guardVar = notNothingGuardVar(statementTokens(source, branch.headerSpan));
+							const branchGuarded = guardVar ? new Set([...guarded, guardVar]) : guarded;
+							walkUntouched(branch.body, branchGuarded);
+						}
+					} else if ('body' in node && Array.isArray(node.body)) {
+						walkUntouched(node.body as BodyNode[], guarded);
+					}
+				}
+			};
+			walkUntouched(member.body, new Set());
 		}
 		for (const finding of objectStateWalk(source, mod, member, symbols, memberCtx, activity, defaultQueries).findings) {
 			push(...finding);

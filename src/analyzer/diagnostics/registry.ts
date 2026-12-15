@@ -646,7 +646,7 @@ export const DIAGNOSTIC_RULE_REGISTRY: readonly DiagnosticRuleEntry[] = [
 	},
 	{
 		name: 'parameterOrder',
-		run: (ctx, push) => checkParameterOrder(ctx.source, ctx.mod, ctx.activity, push),
+		run: (ctx, push) => checkParameterOrder(ctx.source, ctx.mod, ctx.activity, push, ctx.symbols),
 	},
 	{
 		name: 'parameterDefaultValues',

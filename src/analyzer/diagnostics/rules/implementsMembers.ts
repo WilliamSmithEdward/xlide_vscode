@@ -374,15 +374,19 @@ function signatureMismatch(required: VbaProjectClassMember, implementation: VbaS
 	if (compared.length !== expected.params.length) {
 		return `the interface member takes ${expected.params.length} parameter${expected.params.length === 1 ? '' : 's'}, this procedure ${compared.length}`;
 	}
+	const bareType = (type: string): string => {
+		const dot = type.lastIndexOf('.');
+		return dot >= 0 ? type.slice(dot + 1) : type;
+	};
 	for (let i = 0; i < compared.length; i++) {
 		const actualType = normalizeType(compared[i].asType) ?? 'variant';
-		if (actualType !== expected.params[i].type || Boolean(compared[i].isArray) !== expected.params[i].isArray) {
+		if (bareType(actualType) !== bareType(expected.params[i].type) || Boolean(compared[i].isArray) !== expected.params[i].isArray) {
 			return `parameter ${i + 1} is ${compared[i].asType ?? 'Variant'} here and ${expected.params[i].type} on the interface`;
 		}
 	}
 	if (implementation.kind === 'function' || implementation.kind === 'propertyGet') {
 		const actualReturn = normalizeType(implementation.asType) ?? 'variant';
-		if (required.returns !== undefined && actualReturn !== expected.returns) {
+		if (required.returns !== undefined && bareType(actualReturn) !== bareType(expected.returns)) {
 			return `it returns ${implementation.asType ?? 'Variant'} where the interface member returns ${required.returns}`;
 		}
 	}
