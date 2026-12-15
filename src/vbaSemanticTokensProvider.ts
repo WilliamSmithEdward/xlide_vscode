@@ -191,7 +191,9 @@ export class VbaTypeSemanticTokensProvider implements vscode.DocumentSemanticTok
                         return builder.build();
                     }
                 }
-                items.push(...pass());
+                for (const item of pass()) {
+                    items.push(item);
+                }
             }
             for (const item of items) {
                 if (token.isCancellationRequested) { break; }

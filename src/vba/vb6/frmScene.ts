@@ -380,9 +380,10 @@ const declaredTypes = new Map<string, Map<string, string | undefined>>();
 export function vb6DeclaredType(progId: string, key: string): string | undefined {
 	let table = declaredTypes.get(progId);
 	if (!table) {
-		table = new Map();
 		const type = getVb6ObjectModel().types[progId];
-		for (const m of type?.members ?? []) {
+		if (!type) { return undefined; }
+		table = new Map();
+		for (const m of type.members ?? []) {
 			if (m.kind === 'property') { table.set(m.name.toLowerCase(), m.declaredType); }
 		}
 		declaredTypes.set(progId, table);

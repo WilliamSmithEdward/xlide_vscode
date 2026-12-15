@@ -980,7 +980,7 @@ export class ProjectIndex {
 		for (const mod of this.modules.values()) {
 			const sameModule = mod.moduleName.toLowerCase() === currentLower;
 			if (sameModule && options.excludeCurrentModule) { continue; }
-			out.push(...this.contribution('procedureSignatures', mod, sameModule, () => {
+			appendAll(out, this.contribution('procedureSignatures', mod, sameModule, () => {
 				const part: VbaProcedureSignature[] = [];
 				for (const symbol of mod.root.children ?? []) {
 					if (!isBareCallableKind(symbol.kind)) {
@@ -1051,7 +1051,7 @@ export class ProjectIndex {
 		for (const mod of this.modules.values()) {
 			const sameModule = mod.moduleName.toLowerCase() === currentLower;
 			if (sameModule && options.excludeCurrentModule) { continue; }
-			out.push(...this.visibleModuleLevelIdentifierSymbols(mod, sameModule));
+			appendAll(out, this.visibleModuleLevelIdentifierSymbols(mod, sameModule));
 		}
 		return out;
 	}
@@ -1200,7 +1200,7 @@ export class ProjectIndex {
 		const out: VbaProjectTypeName[] = [];
 		for (const mod of this.modules.values()) {
 			const sameModule = mod.moduleName.toLowerCase() === currentLower;
-			out.push(...this.contribution('typeNames', mod, sameModule, () =>
+			appendAll(out, this.contribution('typeNames', mod, sameModule, () =>
 				this.moduleTypeNames(mod, sameModule)));
 		}
 		return shadowedByOwnModule(out, currentLower);
@@ -1641,7 +1641,7 @@ export class ProjectIndex {
 		const dupes: VbaSymbol[] = [];
 		for (const list of seen.values()) {
 			if (list.length > 1) {
-				dupes.push(...list);
+				appendAll(dupes, list);
 			}
 		}
 		return dupes;
@@ -1701,7 +1701,7 @@ export class ProjectIndex {
 				continue;
 			}
 			searchModules.push(mod.moduleName);
-			shadowedSpans.push(...this.localShadowSpans(mod, lower));
+			appendAll(shadowedSpans, this.localShadowSpans(mod, lower));
 		}
 		return { kind: 'project', definitions, searchModules, shadowedSpans };
 	}
@@ -1767,7 +1767,7 @@ export class ProjectIndex {
 			}
 			out.push(symbol);
 			if (symbol.kind === 'enum') {
-				out.push(...(symbol.children ?? []));
+				appendAll(out, symbol.children ?? []);
 			}
 		}
 		return out;
@@ -1911,7 +1911,7 @@ export class ProjectIndex {
 		const out: VbaProjectClassMembers[] = [];
 		for (const mod of this.modules.values()) {
 			const sameModule = mod.moduleName.toLowerCase() === currentLower;
-			out.push(...this.contribution('userTypeMembers', mod, sameModule, () => {
+			appendAll(out, this.contribution('userTypeMembers', mod, sameModule, () => {
 				const part: VbaProjectClassMembers[] = [];
 				for (const symbol of mod.root.children ?? []) {
 					if (symbol.kind !== 'type') {
@@ -1945,7 +1945,7 @@ export class ProjectIndex {
 		const out: VbaProjectClassMembers[] = [];
 		for (const mod of this.modules.values()) {
 			const sameModule = mod.moduleName.toLowerCase() === currentLower;
-			out.push(...this.contribution('enumMembers', mod, sameModule, () => {
+			appendAll(out, this.contribution('enumMembers', mod, sameModule, () => {
 				const part: VbaProjectClassMembers[] = [];
 				for (const symbol of mod.root.children ?? []) {
 					if (symbol.kind !== 'enum') {
@@ -1999,5 +1999,11 @@ export class ProjectIndex {
 				doc: field.doc,
 				definitions: [projectObjectMemberDefinition(field)],
 			}));
+	}
+}
+
+function appendAll<T>(target: T[], items: readonly T[]): void {
+	for (const item of items) {
+		target.push(item);
 	}
 }

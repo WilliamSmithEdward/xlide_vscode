@@ -270,9 +270,13 @@ export function encodeTextKey(text: string): Buffer {
 	const section3: number[] = [];
 	if (kanaPairs.length > 0) {
 		if (lastSmall >= 0) {
-			section3.push(...packKana(kanaPairs.slice(0, lastSmall + 1)));
+			for (const byte of packKana(kanaPairs.slice(0, lastSmall + 1))) {
+				section3.push(byte);
+			}
 		}
-		section3.push(...KANA_SUFFIX);
+		for (const byte of KANA_SUFFIX) {
+			section3.push(byte);
+		}
 		if (unprintables.length > 0) {
 			section3.push(KANA_BEFORE_UNPRINTABLE);
 		}
@@ -281,10 +285,15 @@ export function encodeTextKey(text: string): Buffer {
 	const key = [...primary, TEXT_END, ...section1];
 	if (section3.length > 0 || unprintables.length > 0) {
 		key.push(SECTION_END, SECTION_END); // section 2 is always empty
-		key.push(...section3);
+		for (const byte of section3) {
+			key.push(byte);
+		}
 	}
 	if (unprintables.length > 0) {
-		key.push(SECTION_END, ...unprintables);
+		key.push(SECTION_END);
+		for (const byte of unprintables) {
+			key.push(byte);
+		}
 	}
 	key.push(KEY_END);
 	if (key.length > MAX_KEY_LENGTH) {

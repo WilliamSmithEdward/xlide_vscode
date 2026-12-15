@@ -51,7 +51,9 @@ export function diffLines(before: readonly string[], after: readonly string[]): 
 	for (let i = 0; i < head; i++) {
 		ops.push({ kind: 'equal', line: before[i] });
 	}
-	ops.push(...myers(before.slice(head, before.length - tail), after.slice(head, after.length - tail)));
+	for (const op of myers(before.slice(head, before.length - tail), after.slice(head, after.length - tail))) {
+		ops.push(op);
+	}
 	for (let i = before.length - tail; i < before.length; i++) {
 		ops.push({ kind: 'equal', line: before[i] });
 	}

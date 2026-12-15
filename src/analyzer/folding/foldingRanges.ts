@@ -37,7 +37,9 @@ const CASE_ARM = /^Case\b/i;
 export function vbaFoldingRanges(analysisSource: string, text: string = analysisSource): VbaFoldingRange[] {
 	const lineStarts = lineStartOffsets(analysisSource);
 	const candidates = blockRanges(parseModule(analysisSource), analysisSource, lineStarts);
-	candidates.push(...indentationRanges(text));
+	for (const range of indentationRanges(text)) {
+		candidates.push(range);
+	}
 	return nestedRanges(candidates);
 }
 

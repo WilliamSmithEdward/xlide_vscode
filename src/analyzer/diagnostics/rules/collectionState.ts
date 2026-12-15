@@ -404,7 +404,7 @@ function checkScalarElements(source: string, node: BodyNode, states: ReadonlyMap
 	}
 	for (const child of node.body) {
 		if (!isLeafStatement(child)) {
-			if (new RegExp(`\\b${lower}\\b`, 'i').test(source.slice(child.span.start, child.span.end))) {
+			if (new RegExp(`\\b${lower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(source.slice(child.span.start, child.span.end))) {
 				return;
 			}
 			continue;

@@ -39,8 +39,22 @@ function stampOf(projectPath: string): string | undefined {
     }
 }
 
+const MAX_ACCOUNTED_PROJECTS = 512;
+
 /** The last stamp XLIDE accounted for, per project identity. */
 const accounted = new Map<string, string>();
+
+function setAccountedStamp(key: string, stamp: string): void {
+    if (accounted.has(key)) {
+        accounted.delete(key);
+    } else if (accounted.size >= MAX_ACCOUNTED_PROJECTS) {
+        const oldest = accounted.keys().next().value;
+        if (oldest !== undefined) {
+            accounted.delete(oldest);
+        }
+    }
+    accounted.set(key, stamp);
+}
 /** Checks waiting for a file to stop changing, per project identity. */
 const settling = new Map<string, ReturnType<typeof setTimeout>>();
 const changeEmitter = new vscode.EventEmitter<string>();
@@ -62,7 +76,7 @@ export function checkProjectFile(projectPath: string): boolean {
     }
     const key = projectIdentityKey(projectPath);
     const known = accounted.get(key);
-    accounted.set(key, stamp);
+    setAccountedStamp(key, stamp);
     if (known === undefined || known === stamp) {
         return false;
     }
@@ -84,7 +98,7 @@ export function takeReportedProjectFileChange(projectPath: string): boolean {
     if (stamp === undefined) {
         return false;
     }
-    accounted.set(projectIdentityKey(projectPath), stamp);
+    setAccountedStamp(projectIdentityKey(projectPath), stamp);
     changeEmitter.fire(projectPath);
     return true;
 }
@@ -118,7 +132,7 @@ export async function recordProjectWrite<T>(projectPath: string, write: () => Pr
     const key = projectIdentityKey(projectPath);
     const known = accounted.get(key);
     if (after !== undefined && (known === undefined || known === before)) {
-        accounted.set(key, after);
+        setAccountedStamp(key, after);
     }
     return result;
 }
@@ -153,6 +167,7 @@ export function watchWorkspaceProjectFiles(): vscode.Disposable {
                 clearTimeout(timer);
             }
             settling.clear();
+            accounted.clear();
         }),
     );
 }

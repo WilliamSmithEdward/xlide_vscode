@@ -243,7 +243,7 @@ export function checkVariantValueMisuse(
 				const lower = node.kind === 'ForBlock' && node.each ? node.controlVariable?.toLowerCase() : undefined;
 				const over = node.kind === 'ForBlock' ? node.sourceExpression?.trim().toLowerCase() : undefined;
 				if (lower && over && isVariant(lower) && ['collection', 'vba.collection'].includes(normalizeType(env.get(over)) ?? '') && !bodyMayLeaveLoop(source, (node as ForBlockNode).body)) {
-					const pattern = new RegExp(`\\b${lower}\\b`, 'i');
+					const pattern = new RegExp(`\\b${lower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
 					const next = body.slice(k + 1).find((later) => pattern.test(source.slice(later.span.start, later.span.end)));
 					afterEach.push({ lower, from: node.span.end, until: next ? firstMentionEnd(next, pattern) : member.span.end });
 				}

@@ -124,7 +124,7 @@ export function hostObjectModelForTokens(
 	const known: string[] = [];
 	for (const token of tokens) {
 		const normalized = token.trim().toLowerCase();
-		if (MODELS_BY_TOKEN.has(normalized)) {
+		if (MODELS_BY_TOKEN.has(normalized) && !known.includes(normalized)) {
 			known.push(normalized);
 		}
 	}
@@ -164,6 +164,12 @@ export function hostObjectModelForTokens(
 		enums: Object.assign({}, ...labelled),
 		memberSignatures: Object.assign({}, ...layered.map((one) => one.memberSignatures ?? {})),
 	};
+	if (MERGED_BY_KEY.size >= 32) {
+		const oldest = MERGED_BY_KEY.keys().next().value;
+		if (oldest !== undefined) {
+			MERGED_BY_KEY.delete(oldest);
+		}
+	}
 	MERGED_BY_KEY.set(key, merged);
 	return merged;
 }

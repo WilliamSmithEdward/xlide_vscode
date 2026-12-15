@@ -194,7 +194,7 @@ function memberCallsOn(source: string, proc: ProcedureNode, lower: string): read
 	const calls: (readonly VbaToken[])[] = [];
 	let known = true;
 	for (const node of proc.body) {
-		if (node.kind === 'VariableGroup' && !new RegExp(`\\b${lower}\\b`, 'i').test(source.slice(node.span.start, node.span.end))) {
+		if (node.kind === 'VariableGroup' && !new RegExp(`\\b${lower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(source.slice(node.span.start, node.span.end))) {
 			continue; // a Dim or Const that runs nothing
 		}
 		if (!isLeafStatement(node) || (node.kind === 'Statement' && node.singleLineIfBranches)) {

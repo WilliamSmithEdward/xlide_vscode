@@ -616,7 +616,7 @@ export function checkAssignmentTypes(
 				// measured in Excel 16.0).
 				const local = lower ? localSymbolNamed(lower) : undefined;
 				const length = local?.kind === 'localVariable' && local.visibility !== 'Static' && !local.isArray && /^\d+$/.test(local.fixedLength ?? '') ? Number(local.fixedLength) : undefined;
-				if (length !== undefined && length >= 1 && (mentions ??= nameMentions(source, procedure, activity)).get(lower!) === 1) {
+				if (length !== undefined && length >= 1 && length <= 65535 && (mentions ??= nameMentions(source, procedure, activity)).get(lower!) === 1) {
 					return { type: 'String', label: `'${value[0].rawText}', a String * ${length} never assigned, which holds ${length} Chr(0)`, span: valueSpan, stringValue: '\u0000'.repeat(length) };
 				}
 				return undefined;

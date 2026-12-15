@@ -268,9 +268,19 @@ export function applyModuleEdits(source: string, edits: readonly ModuleEdit[]): 
             };
         }
     }
-    const out = [...lines];
-    for (const edit of [...ordered].reverse()) {
-        out.splice(edit.start, edit.end - edit.start, ...edit.lines);
+    const out: string[] = [];
+    let cursor = 0;
+    for (const edit of ordered) {
+        for (let i = cursor; i < edit.start; i += 1) {
+            out.push(lines[i]);
+        }
+        for (const line of edit.lines) {
+            out.push(line);
+        }
+        cursor = edit.end;
+    }
+    for (let i = cursor; i < lines.length; i += 1) {
+        out.push(lines[i]);
     }
     // Where each edit landed, walking down with the lines the edits above
     // it added or removed.

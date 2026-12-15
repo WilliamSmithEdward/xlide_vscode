@@ -857,7 +857,7 @@ export class AccessVbaWriter {
 		const negative = catalog
 			.map((values) => numberOf(values.get('Id')) ?? 0)
 			.filter((id) => id < 0);
-		const objectId = (negative.length > 0 ? Math.max(...negative) : -(2 ** 31)) + OBJECT_ID_STEP;
+		const objectId = maxOrDefault(negative, -(2 ** 31)) + OBJECT_ID_STEP;
 		objects.insertNamedRow(new Map<string, AccessScalar>([
 			['Id', objectId], ['ParentId', numberOf(container.get('Id'))!], ['Name', name],
 			['Type', OBJECT_TYPES[kind]], ['Flags', 0],
@@ -970,7 +970,7 @@ export class AccessVbaWriter {
 		const negative = catalog
 			.map((values) => numberOf(values.get('Id')) ?? 0)
 			.filter((id) => id < 0);
-		const objectId = (negative.length > 0 ? Math.max(...negative) : -(2 ** 31)) + OBJECT_ID_STEP;
+		const objectId = maxOrDefault(negative, -(2 ** 31)) + OBJECT_ID_STEP;
 		objects.insertNamedRow(new Map<string, AccessScalar>([
 			['Id', objectId], ['ParentId', numberOf(container.get('Id'))!], ['Name', name],
 			['Type', OBJECT_MODULE], ['Flags', 0],
@@ -990,7 +990,7 @@ export class AccessVbaWriter {
 			.map((values) => numberOf(values?.get('Position')) ?? -1);
 		groups.insertNamedRow(new Map<string, AccessScalar>([
 			['GroupID', NAV_MODULE_GROUP], ['ObjectID', objectId], ['Flags', 0], ['Icon', 0],
-			['Position', (positions.length > 0 ? Math.max(...positions) : -1) + 1],
+			['Position', maxOrDefault(positions, -1) + 1],
 		]));
 	}
 
@@ -1384,6 +1384,19 @@ function accessNow(): number {
 
 function numberOf(value: AccessValue | undefined): number | undefined {
 	return typeof value === 'number' ? value : undefined;
+}
+
+function maxOrDefault(values: readonly number[], fallback: number): number {
+	if (values.length === 0) {
+		return fallback;
+	}
+	let best = values[0];
+	for (let i = 1; i < values.length; i += 1) {
+		if (values[i] > best) {
+			best = values[i];
+		}
+	}
+	return best;
 }
 
 export type { AccessModuleKind };
