@@ -74,12 +74,12 @@ function librariesInModel(model: HostObjectModel | undefined): ReadonlySet<strin
  * A string literal is one token, so `CreateObject("Excel.Application")` is
  * not a match: late binding names nothing the compiler has to resolve.
  */
-function qualifiedNamesIn(source: string, bindings?: SourceQualifierBindings): Array<{ library: string; member: string; span: Span; typeQualifier: boolean }> {
+function qualifiedNamesIn(source: string, bindings?: SourceQualifierBindings): Array<{ library: string; member: string; span: Span; typeQualifier: boolean; isTypeOf?: boolean }> {
 	// The pass has the module's token stream already; a second full lex of
 	// the module here was 2% of a large project's analysis (issue #139).
 	const tokens = tokenizeCached(source);
 	const toks = tokens.filter((t) => t.kind !== 'comment' && t.kind !== 'newline');
-	const out: Array<{ library: string; member: string; span: Span; typeQualifier: boolean }> = [];
+	const out: Array<{ library: string; member: string; span: Span; typeQualifier: boolean; isTypeOf?: boolean }> = [];
 	const procedures = bindings?.symbols.root.children?.filter(symbol => isProcedureKind(symbol.kind)) ?? [];
 	// Direct assignments introduce implicit locals without Option Explicit. Keep
 	// them scoped to their procedure; a member write does not introduce its root.
@@ -118,8 +118,17 @@ function qualifiedNamesIn(source: string, bindings?: SourceQualifierBindings): A
 		// A member access further along a chain (`a.b.c`) is not a library
 		// qualifier: `b` there is a member of whatever `a` is.
 		if (i > 0 && (toks[i - 1].rawText === '.' || toks[i - 1].rawText === '!')) { continue; }
-		const typeQualifier = ['as', 'new', 'implements'].includes(toks[i - 1]?.rawText.toLowerCase() ?? '');
-		if (bindings && !typeQualifier) {
+		const prevWord = toks[i - 1]?.rawText.toLowerCase() ?? '';
+		const isTypeOfIs = prevWord === 'is' && i >= 3 && (() => {
+			for (let k = i - 2; k >= Math.max(0, i - 16); k--) {
+				const w = toks[k].rawText.toLowerCase();
+				if (w === 'typeof') { return true; }
+				if (w === 'then' || w === 'and' || w === 'or' || w === 'if' || w === 'elseif' || toks[k].rawText === ':') { return false; }
+			}
+			return false;
+		})();
+		const typeQualifier = ['as', 'new', 'implements'].includes(prevWord);
+		if (bindings && !typeQualifier && !isTypeOfIs) {
 			while (procedureIndex < procedures.length && procedures[procedureIndex].fullSpan.end < toks[i].start) { procedureIndex++; }
 			const procedure = procedures[procedureIndex];
 			const binding = resolveBareIdentifierBinding({currentModule: bindings.symbols, projectVisibleSymbols: bindings.projectVisibleSymbols,
@@ -127,7 +136,7 @@ function qualifiedNamesIn(source: string, bindings?: SourceQualifierBindings): A
 				name: library, context: 'memberReceiver', offset: toks[i].start});
 			if (binding.scope !== 'unresolved' || (procedure && implicitWrites.get(procedure)?.has(library.toLowerCase()))) { continue; }
 		}
-		out.push({ library, member: tokenName(toks[i + 2]) ?? toks[i + 2].rawText, typeQualifier, span: { start: toks[i].start, end: toks[i + 2].end } });
+		out.push({ library, member: tokenName(toks[i + 2]) ?? toks[i + 2].rawText, typeQualifier, ...(isTypeOfIs ? { isTypeOf: true } : {}), span: { start: toks[i].start, end: toks[i + 2].end } });
 	}
 	return out;
 }
@@ -286,7 +295,7 @@ export function checkMissingLibraryReference(
 		if (activity?.isInactive(found.span)) { continue; }
 		// Without Option Explicit an unknown value receiver is an implicit Variant,
 		// not a missing-library compile error (native Excel control).
-		if (!found.typeQualifier && !explicit) { continue; }
+		if (!found.typeQualifier && !found.isTypeOf && !explicit) { continue; }
 		const lower = found.library.toLowerCase();
 		const referencedTypes = found.typeQualifier ? referencedProjectTypes(lower, project) : undefined;
 		if (referencedTypes) {
@@ -307,7 +316,7 @@ export function checkMissingLibraryReference(
 			// A library XLIDE cannot add: judged only in a type position, and
 			// only where the project's references and modules are known.
 			qualifiers ??= knownQualifiers(model, projectModules, project) ?? NO_JUDGEMENT;
-			if (found.typeQualifier && qualifiers !== NO_JUDGEMENT && !qualifiers.has(lower) && !seen.has(lower) && !isTypeName(found.library)) {
+			if ((found.typeQualifier || found.isTypeOf) && qualifiers !== NO_JUDGEMENT && !qualifiers.has(lower) && !seen.has(lower) && !isTypeName(found.library)) {
 				seen.add(lower);
 				push(
 					'missingLibraryReference',

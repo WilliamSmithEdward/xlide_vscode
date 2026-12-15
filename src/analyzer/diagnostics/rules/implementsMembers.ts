@@ -108,8 +108,15 @@ export function checkImplementsMembers(
 				.map((entry) => entry.name.toLowerCase()),
 		);
 		for (const required of contract.members) {
-			// A Friend member is no part of the interface (issue #291, measured).
-			if (required.kind === 'event' || required.visibility === 'Friend') {
+			// A Friend member, Enum, Enum member, or Const is no part of the interface
+			// contract to implement (issue #291, measured in Excel 16.0).
+			if (
+				required.kind === 'event'
+				|| required.visibility === 'Friend'
+				|| required.symbolKind === 'enum'
+				|| required.symbolKind === 'enumMember'
+				|| required.symbolKind === 'constant'
+			) {
 				continue;
 			}
 			const implementations = procedures.get(`${contract.name}_${required.name}`.toLowerCase()) ?? [];
@@ -132,9 +139,27 @@ export function checkImplementsMembers(
 				continue;
 			}
 			// A readable and writable property (a Public variable of the
-			// interface, or a Get with a Let or Set) needs both accessors; Excel
-			// refuses the project with the Get alone (issue #144, measured).
-			if (required.kind === 'property' && required.writable && required.returns) {
+			// interface, or a Get with a Let or Set) needs every accessor the
+			// interface declares (issue #144, measured in Excel 16.0).
+			if (required.kind === 'property' && required.procedureParams) {
+				const missingAccessors: string[] = [];
+				if (required.procedureParams.propertyGet && !implementations.some((impl) => impl.kind === 'propertyGet')) {
+					missingAccessors.push('Get');
+				}
+				if (required.procedureParams.propertyLet && !implementations.some((impl) => impl.kind === 'propertyLet')) {
+					missingAccessors.push('Let');
+				}
+				if (required.procedureParams.propertySet && !implementations.some((impl) => impl.kind === 'propertySet')) {
+					missingAccessors.push('Set');
+				}
+				for (const missingKind of missingAccessors) {
+					push(
+						'implementsMemberMissing',
+						`Object module needs to implement '${required.name}' for interface '${contract.name}': add a Property ${missingKind} '${contract.name}_${required.name}'.`,
+						absoluteSpan(member.span, nameToken),
+					);
+				}
+			} else if (required.kind === 'property' && required.writable && required.returns) {
 				const hasGet = implementations.some((impl) => impl.kind === 'propertyGet');
 				const hasSetter = implementations.some((impl) => impl.kind === 'propertyLet' || impl.kind === 'propertySet');
 				if (!hasGet || !hasSetter) {
@@ -382,6 +407,18 @@ function signatureMismatch(required: VbaProjectClassMember, implementation: VbaS
 		const actualType = normalizeType(compared[i].asType) ?? 'variant';
 		if (bareType(actualType) !== bareType(expected.params[i].type) || Boolean(compared[i].isArray) !== expected.params[i].isArray) {
 			return `parameter ${i + 1} is ${compared[i].asType ?? 'Variant'} here and ${expected.params[i].type} on the interface`;
+		}
+	}
+	if ((implementation.kind === 'propertyLet' || implementation.kind === 'propertySet') && params.length > 0) {
+		const expectedSetterParams = required.procedureParams?.[implementation.kind];
+		const expectedValueParam = expectedSetterParams?.[expectedSetterParams.length - 1];
+		const actualValueParam = params[params.length - 1];
+		if (expectedValueParam) {
+			const expectedValType = normalizeType(expectedValueParam.type) ?? 'variant';
+			const actualValType = normalizeType(actualValueParam.asType) ?? 'variant';
+			if (bareType(actualValType) !== bareType(expectedValType) || Boolean(actualValueParam.isArray) !== Boolean(expectedValueParam.isArray)) {
+				return `value parameter is ${actualValueParam.asType ?? 'Variant'} here and ${expectedValueParam.type ?? 'Variant'} on the interface`;
+			}
 		}
 	}
 	if (implementation.kind === 'function' || implementation.kind === 'propertyGet') {
