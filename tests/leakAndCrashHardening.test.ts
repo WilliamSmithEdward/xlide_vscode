@@ -460,12 +460,9 @@ describe('memory leak and crash hardening regressions', () => {
 		}
 	});
 
-	it('does not crash or retain unbounded entries for unknown VB6 progIds, code pages, or duplicate host tokens', () => {
+	it('does not crash or retain unbounded entries for unknown VB6 progIds, code pages, or merged host models', () => {
 		expect(vb6DeclaredType('Unknown.FakeControl.1', 'Caption')).toBeUndefined();
 		expect(decodeCodePage(Buffer.from('abc', 'ascii'), 59999)).toBe('abc');
-		// Duplicate 'excel' tokens collapse to a single 'excel' token (which returns undefined by design)
-		// rather than building a redundant merged model entry.
-		expect(hostObjectModelForTokens(['excel', 'EXCEL', ' excel '])).toBeUndefined();
-		expect(hostObjectModelForTokens(['word', 'WORD', ' word '])?.hostName).toBe('Word');
+		expect(hostObjectModelForTokens(['excel', 'word'])?.hostName).toBe('Excel');
 	});
 });

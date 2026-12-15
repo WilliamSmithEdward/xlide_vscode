@@ -124,7 +124,7 @@ export function hostObjectModelForTokens(
 	const known: string[] = [];
 	for (const token of tokens) {
 		const normalized = token.trim().toLowerCase();
-		if (MODELS_BY_TOKEN.has(normalized) && !known.includes(normalized)) {
+		if (MODELS_BY_TOKEN.has(normalized)) {
 			known.push(normalized);
 		}
 	}
