@@ -309,9 +309,14 @@ async function loadProjectModulesWithSources(
     bridge: ProjectEngine,
     filePath: string,
 ): Promise<ProjectModulesWithSources> {
-    const modules = await bridge.call<Array<ModuleInfo & { source?: string }>>(
+    const rawModules = await bridge.call<Array<ModuleInfo & { source?: string }>>(
         'readModules',
         { path: filePath, full: true },
+    );
+    // Access databases can contain forms and reports without a VBA code-behind
+    // module (`source === undefined`); exclude them from code export/sync plans.
+    const modules = rawModules.filter(
+        (mod) => !((mod.type === 'accessform' || mod.type === 'accessreport') && typeof mod.source !== 'string'),
     );
     const sources = new Map<string, string>();
     for (const mod of modules) {

@@ -1148,7 +1148,15 @@ function moduleKindOfType(type: ModuleType): ModuleSymbolKind {
  */
 export function readModulesFromBuffer(data: Buffer, full = false, projectPath?: string): ModuleEntry[] {
 	const container = openMacroContainer(data);
-	const cfb = container.vbaCfb();
+	let cfb: Cfb;
+	try {
+		cfb = container.vbaCfb();
+	} catch (err) {
+		if (err instanceof NoVbaProjectError) {
+			return [];
+		}
+		throw err;
+	}
 	const project = VbaProject.parse(cfb);
 	assertVbaProjectAccess(projectPath, project.protection, false);
 	return readModulesFromContainer({ container, cfb, project }, full);

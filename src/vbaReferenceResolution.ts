@@ -446,6 +446,9 @@ export function collectSymbolReferences(
     positionOffset: number,
     includeDeclaration: boolean,
 ): SymbolReferenceResult {
+    const wordStartOffset = Math.max(0, wordEndOffset - word.length);
+    const isMemberOrBang = precededByMemberAccessDot(source, wordStartOffset)
+        || source[wordStartOffset - 1] === '!';
     const entryMemberDefinitions = sourceMemberDefinitionsAt(
         source,
         word,
@@ -456,7 +459,16 @@ export function collectSymbolReferences(
         current?.type,
         current?.documentType,
     );
-    const scope = project.referenceScope(moduleName, word, positionOffset);
+    if (isMemberOrBang && entryMemberDefinitions.length === 0) {
+        return { references: [], hasSymbol: false, ambiguous: [] };
+    }
+    const scope = isMemberOrBang && entryMemberDefinitions.length > 0
+        ? project.referenceScope(
+            entryMemberDefinitions[0].moduleName,
+            word,
+            entryMemberDefinitions[0].nameSpan.start,
+        )
+        : project.referenceScope(moduleName, word, positionOffset);
     // Function/Property result variables share the callable's declaration;
     // they must also collect member-access references to that callable.
     if (entryMemberDefinitions.length === 0 && scope.kind === 'local'

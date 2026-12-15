@@ -621,6 +621,7 @@ function nonReferenceTokenIndices(tokens: readonly ScanToken[]): Set<number> {
 	let bracketDepth = 0;
 	let braceDepth = 0;
 	let letDepth = 0;
+	const bracketFrames: Array<{ mode: 'fieldOrKey' | 'value'; parenDepth: number; braceDepth: number }> = [];
 	const lambdaScopes: Array<{ names: Set<string>; parenDepth: number; bracketDepth: number; braceDepth: number; letDepth: number }> = [];
 
 	for (let i = 0; i < nonComment.length; i++) {
@@ -680,12 +681,21 @@ function nonReferenceTokenIndices(tokens: readonly ScanToken[]): Set<number> {
 		}
 		if (tok.text === '[') {
 			bracketDepth++;
+			bracketFrames.push({ mode: 'fieldOrKey', parenDepth, braceDepth });
 			continue;
 		}
 		if (tok.text === ']') {
 			bracketDepth = Math.max(0, bracketDepth - 1);
+			bracketFrames.pop();
 			while (lambdaScopes.length > 0 && bracketDepth < lambdaScopes[lambdaScopes.length - 1].bracketDepth) {
 				lambdaScopes.pop();
+			}
+			continue;
+		}
+		if (tok.text === '=') {
+			const topFrame = bracketFrames[bracketFrames.length - 1];
+			if (topFrame && topFrame.mode === 'fieldOrKey' && parenDepth === topFrame.parenDepth && braceDepth === topFrame.braceDepth) {
+				topFrame.mode = 'value';
 			}
 			continue;
 		}
@@ -712,6 +722,12 @@ function nonReferenceTokenIndices(tokens: readonly ScanToken[]): Set<number> {
 			continue;
 		}
 		if (tok.text === ',' || tok.text === ';') {
+			if (tok.text === ',') {
+				const topFrame = bracketFrames[bracketFrames.length - 1];
+				if (topFrame && parenDepth === topFrame.parenDepth && braceDepth === topFrame.braceDepth) {
+					topFrame.mode = 'fieldOrKey';
+				}
+			}
 			while (lambdaScopes.length > 0) {
 				const top = lambdaScopes[lambdaScopes.length - 1];
 				if (parenDepth === top.parenDepth && bracketDepth === top.bracketDepth && braceDepth === top.braceDepth && letDepth === top.letDepth) {
@@ -724,12 +740,14 @@ function nonReferenceTokenIndices(tokens: readonly ScanToken[]): Set<number> {
 		}
 
 		if (tok.kind === 'ident' || tok.kind === 'quotedIdent') {
-			// Member access `.Member` or bracketed field `[Field]`
-			if (prev?.text === '.' || prev?.text === '[') {
+			// Member access `.Member` or bracketed field / record key (`[Order Date]`, `[Line Total = 1]`)
+			const topFrame = bracketFrames[bracketFrames.length - 1];
+			const inBracketFieldOrKey = !!topFrame && topFrame.mode === 'fieldOrKey' && parenDepth === topFrame.parenDepth && braceDepth === topFrame.braceDepth;
+			if (prev?.text === '.' || prev?.text === '[' || inBracketFieldOrKey) {
 				skip.add(origIdx);
 				continue;
 			}
-			// Record literal field key `[A = 1, B = 2]` (immediately after `[` or `,` inside `[...]` and followed by `=`)
+			// Record literal field key `[A = 1, B = 2]` fallback
 			if (bracketDepth > 0 && next?.text === '=' && (prev?.text === '[' || prev?.text === ',')) {
 				skip.add(origIdx);
 				continue;

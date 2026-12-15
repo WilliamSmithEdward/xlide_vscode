@@ -5,7 +5,7 @@
 
 import { parentPort } from 'worker_threads';
 import { AnalysisWorkerState } from './analysisWorkerLogic';
-import type { AnalysisWorkerRequest } from './analysisWorkerProtocol';
+import type { AnalysisWorkerRequest, AnalysisWorkerResponse } from './analysisWorkerProtocol';
 
 const state = new AnalysisWorkerState();
 
@@ -16,12 +16,14 @@ parentPort?.on('message', (request: AnalysisWorkerRequest) => {
 			parentPort?.postMessage(response);
 		}
 	} catch (err) {
-		if (request && 'id' in request && typeof request.id === 'number') {
-			parentPort?.postMessage({
+		if (request && request.kind === 'analyze') {
+			const errorResponse: AnalysisWorkerResponse = {
 				kind: 'error',
-				id: request.id,
+				requestId: request.requestId,
+				docKey: request.docKey,
 				message: err instanceof Error ? err.message : String(err),
-			});
+			};
+			parentPort?.postMessage(errorResponse);
 		}
 	}
 });
