@@ -86,7 +86,7 @@ describe('Round 9 binary VBA engine regressions', () => {
 		cp1251.writeUInt16LE(1251, 0);
 		const cyrillicPath = '*\\CC:\\Проект\\Lib.xlsm';
 		const cyrillicBytes = encodeCodePage(cyrillicPath, 1251);
-		const projBody = Buffer.alloc(4 + cyrillicBytes.length + 4);
+		const projBody = Buffer.alloc(4 + cyrillicBytes.length + 4 + 6);
 		projBody.writeUInt32LE(cyrillicBytes.length, 0);
 		cyrillicBytes.copy(projBody, 4);
 		projBody.writeUInt32LE(0, 4 + cyrillicBytes.length);

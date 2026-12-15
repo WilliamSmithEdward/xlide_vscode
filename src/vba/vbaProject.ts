@@ -40,6 +40,10 @@ const REC_DIR_TERMINATOR = 0x0010;
 const REC_PROJECTCODEPAGE = 0x0003;
 const REC_PROJECTNAME = 0x0004;
 const REC_PROJECTVERSION = 0x0009;
+// [MS-OVBA] 2.3.4.2.2.6: outer Size MUST be ignored on read; Excel writes a
+// character count there while SizeOfLibidAbsolute / SizeOfLibidRelative carry
+// exact MBCS byte counts (e.g. Shift-JIS / cp932 paths).
+const REC_REFERENCEPROJECT = 0x000e;
 // MS-OVBA 2.3.4.2.1.12: the VBE "Conditional Compilation Arguments" project
 // property, as `Name = Value : Name = Value`. The Unicode twin at 0x003C holds
 // the same text, and is preferred because it needs no code page.
@@ -94,6 +98,22 @@ export function readDirRecords(raw: Buffer): DirRecord[] {
 		const size = raw.readUInt32LE(pos);
 		pos += 4;
 		const dataStart = pos;
+		if (id === REC_REFERENCEPROJECT) {
+			let dataEnd = raw.length;
+			if (dataStart + 4 <= raw.length) {
+				const absSize = raw.readUInt32LE(dataStart);
+				const relPos = dataStart + 4 + absSize;
+				if (relPos + 4 <= raw.length) {
+					const relSize = raw.readUInt32LE(relPos);
+					// SizeOfLibidAbsolute (4) + LibidAbsolute + SizeOfLibidRelative (4)
+					// + LibidRelative + MajorVersion (4) + MinorVersion (2).
+					dataEnd = Math.min(raw.length, relPos + 4 + relSize + 6);
+				}
+			}
+			pos = dataEnd;
+			out.push({ id, start, dataStart, dataEnd, end: pos });
+			continue;
+		}
 		const dataEnd = Math.min(raw.length, pos + size);
 		pos = dataEnd;
 		out.push({ id, start, dataStart, dataEnd, end: pos });
