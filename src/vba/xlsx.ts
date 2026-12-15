@@ -680,15 +680,29 @@ export class XlsxWorkbook {
 	}
 
 	private sheetDimensions(path: string): string {
-		const xml = this.zip.read(path).toString('utf8');
+		// `<dimension ref="..."/>` appears in the worksheet header before `<sheetData>`.
+		// Try reading only the prefix first so listing sheets avoids inflating large XMLs.
+		const head = this.zip.readPrefix(path, PART_HEAD_BYTES).toString('utf8');
 		let pos = 0;
 		for (;;) {
-			const tag = nextTag(xml, pos);
+			const tag = nextTag(head, pos);
 			if (!tag) { break; }
 			pos = tag.end;
 			if (tag.name === 'dimension' && tag.attrs['ref']) {
 				// A single-cell used range is reported as "A1:A1", matching how
 				// spreadsheet tooling normalizes a degenerate dimension.
+				const ref = tag.attrs['ref'];
+				return ref.includes(':') ? ref : `${ref}:${ref}`;
+			}
+			if (tag.name === 'sheetData') { break; }
+		}
+		const xml = this.zip.read(path).toString('utf8');
+		pos = 0;
+		for (;;) {
+			const tag = nextTag(xml, pos);
+			if (!tag) { break; }
+			pos = tag.end;
+			if (tag.name === 'dimension' && tag.attrs['ref']) {
 				const ref = tag.attrs['ref'];
 				return ref.includes(':') ? ref : `${ref}:${ref}`;
 			}

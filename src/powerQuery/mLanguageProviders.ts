@@ -468,7 +468,17 @@ export function registerPowerQueryLanguageProviders(
 			if (disposed) { return; }
 			const seen = new Set<string>();
 			const candidates: string[] = [];
-			for (const uri of [...macroUris, ...pqXlsxUris]) {
+			// `findPowerQueryXlsxFiles()` already verified DataMashup asynchronously;
+			// skip redundant synchronous `hasPowerQuery` disk reads for those `.xlsx` files.
+			for (const uri of pqXlsxUris) {
+				const filePath = uri.fsPath;
+				if (!isPowerQueryExcelPath(filePath)) { continue; }
+				const key = projectIdentityKey(filePath);
+				if (seen.has(key)) { continue; }
+				seen.add(key);
+				candidates.push(filePath);
+			}
+			for (const uri of macroUris) {
 				const filePath = uri.fsPath;
 				if (!isPowerQueryExcelPath(filePath)) { continue; }
 				const key = projectIdentityKey(filePath);

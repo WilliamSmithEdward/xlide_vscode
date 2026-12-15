@@ -111,8 +111,54 @@ export class VbaCaretProcedureTracker implements vscode.Disposable {
         if (event.contentChanges.length === 0) { return false; }
         const document = event.document;
         const cached = this._ranges.get(document);
-        if (!cached || cached.version !== document.version - 1 ||
-            cached.lineStructures.length !== document.lineCount) { return false; }
+        if (!cached || cached.version !== document.version - 1) { return false; }
+
+        // Fast path for a single plain newline insertion (Enter key) inside a
+        // procedure body: avoids re-copying and re-scanning the entire module.
+        if (event.contentChanges.length === 1 && cached.lineStructures.length + 1 === document.lineCount) {
+            const change = event.contentChanges[0];
+            const line = change.range.start.line;
+            if (line === change.range.end.line && /^\r?\n[ \t]*$/.test(change.text)) {
+                const previous = cached.lineStructures[line];
+                const top = vbaProcedureLineStructure(document.lineAt(line).text);
+                const bottom = vbaProcedureLineStructure(document.lineAt(line + 1).text);
+                if (!previous?.startsWith('[') && !top.startsWith('[') && !bottom.startsWith('[')) {
+                    cached.lineStructures[line] = top;
+                    cached.lineStructures.splice(line + 1, 0, bottom);
+                    for (let i = 0; i < cached.headerLines.length; i++) {
+                        if (cached.headerLines[i] > line) {
+                            cached.headerLines[i] += 1;
+                        }
+                    }
+                    for (let i = 0; i < cached.ranges.length; i++) {
+                        const r = cached.ranges[i];
+                        if (r.firstLine > line) {
+                            cached.ranges[i] = { ...r, firstLine: r.firstLine + 1, lastLine: r.lastLine + 1 };
+                        } else if (r.lastLine >= line) {
+                            cached.ranges[i] = { ...r, lastLine: r.lastLine + 1 };
+                        }
+                    }
+                    let ownershipChanged = false;
+                    const nextHeaderIdx = cached.headerLines.findIndex(header => header > line);
+                    if (nextHeaderIdx >= 0) {
+                        const floor = nextHeaderIdx === 0 ? 0 : cached.headerLines[nextHeaderIdx - 1] + 1;
+                        let first = cached.headerLines[nextHeaderIdx];
+                        while (first > floor && cached.lineStructures[first - 1] === 'leadIn') { first--; }
+                        if (cached.ranges[nextHeaderIdx].firstLine !== first) {
+                            cached.ranges[nextHeaderIdx] = { ...cached.ranges[nextHeaderIdx], firstLine: first };
+                            if (nextHeaderIdx > 0) {
+                                cached.ranges[nextHeaderIdx - 1] = { ...cached.ranges[nextHeaderIdx - 1], lastLine: first - 1 };
+                            }
+                            ownershipChanged = true;
+                        }
+                    }
+                    cached.version = document.version;
+                    return ownershipChanged;
+                }
+            }
+        }
+
+        if (cached.lineStructures.length !== document.lineCount) { return false; }
         const changes = new Map<number, string>();
         for (const change of event.contentChanges) {
             const line = change.range.start.line;

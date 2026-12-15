@@ -34,6 +34,11 @@ export interface EncapsulateFieldInput {
 }
 
 export function encapsulateField(input: EncapsulateFieldInput): VbaRefactorResult {
+	const charAtOffset = input.offset >= 0 && input.offset < input.source.length ? input.source[input.offset] : '';
+	const charBefore = input.offset > 0 && input.offset <= input.source.length ? input.source[input.offset - 1] : '';
+	if (!/[\p{L}\p{M}\p{N}_]/u.test(charAtOffset) && !/[\p{L}\p{M}\p{N}_]/u.test(charBefore)) {
+		return refuse('Put the caret on a module-level variable to encapsulate it.');
+	}
 	const module: ModuleNode = parseModule(input.source);
 	const found = fieldAt(module, input.offset);
 	if (!found) {

@@ -591,6 +591,7 @@ function accessDesignRename(
 function applyAccessMarkup(
 	filePath: string,
 	designName: string,
+	kind: AccessDesignEntry['kind'],
 	root: MarkupElement,
 ): WriteResult & { applied: string[] } {
 	const writer = new AccessVbaWriter(hostPlatform().readFile(filePath));
@@ -599,12 +600,12 @@ function applyAccessMarkup(
 		const outcome = applyAccessDesignMarkup(
 			design,
 			root,
-			writer.designPrototypesFor(designName),
+			writer.designPrototypesFor(designName, kind),
 			() => hostPlatform().randomBytes(16),
 		);
 		applied = outcome.applied;
 		return outcome.design;
-	});
+	}, new Map(), kind);
 	// Through the one write that cannot forget to invalidate the cache.
 	atomicContainerWrite(filePath, writer.toBuffer());
 	return { ok: true, signatureDropped: false, applied };
@@ -621,6 +622,7 @@ function applyAccessMarkup(
 function applyAccessDesignerOp(
 	filePath: string,
 	designName: string,
+	kind: AccessDesignEntry['kind'],
 	op: FormDesignerOp,
 ): WriteResult & { newName?: string } {
 	const writer = new AccessVbaWriter(hostPlatform().readFile(filePath));
@@ -658,12 +660,12 @@ function applyAccessDesignerOp(
 				newName = nextAccessControlName(design, op.controlKind);
 				return addDesignControl(
 					design, op.controlKind, newName, hostPlatform().randomBytes(16),
-					writer.designPrototypesFor(designName),
+					writer.designPrototypesFor(designName, kind),
 					{ left: twips(op.left), top: twips(op.top) },
 				);
 			}
 		}
-	});
+	}, new Map(), kind);
 	atomicContainerWrite(filePath, writer.toBuffer());
 	return newName === undefined
 		? { ok: true, signatureDropped: false }
@@ -1847,7 +1849,7 @@ export function applyFormMarkup(
 	const root = parseOformsMarkup(markup);
 	const design = accessDesignFor(filePath, moduleName);
 	if (design) {
-		return applyAccessMarkup(filePath, design.entry.name, root);
+		return applyAccessMarkup(filePath, design.entry.name, design.entry.kind, root);
 	}
 	const wb = openContainerForWrite(filePath);
 	const signatureDropped = detectSignature(wb.cfb).present;
@@ -1958,7 +1960,7 @@ export function applyFormDesignerOp(
 	assertProjectAccess(filePath);
 	const design = accessDesignFor(filePath, moduleName);
 	if (design) {
-		return applyAccessDesignerOp(filePath, design.entry.name, op);
+		return applyAccessDesignerOp(filePath, design.entry.name, design.entry.kind, op);
 	}
 	const wb = openContainerForWrite(filePath);
 	const signatureDropped = detectSignature(wb.cfb).present;
@@ -2536,7 +2538,7 @@ export function renameModule(
 	if (design) {
 		const renamed = accessDesignRename(design.entry.kind, newName);
 		const writer = new AccessVbaWriter(hostPlatform().readFile(filePath));
-		writer.renameDesign(design.entry.name, renamed.design);
+		writer.renameDesign(design.entry.name, renamed.design, design.entry.kind);
 		atomicContainerWrite(filePath, writer.toBuffer());
 		return { ok: true, signatureDropped: false, moduleName: renamed.module };
 	}
@@ -2599,7 +2601,7 @@ export function deleteModule(filePath: string, moduleName: string): WriteResult 
 	const design = accessDesignFor(filePath, moduleName);
 	if (design) {
 		const writer = new AccessVbaWriter(hostPlatform().readFile(filePath));
-		writer.deleteDesign(design.entry.name);
+		writer.deleteDesign(design.entry.name, design.entry.kind);
 		atomicContainerWrite(filePath, writer.toBuffer());
 		return { ok: true, signatureDropped: false };
 	}

@@ -303,8 +303,16 @@ export function findActiveOutlineNodeByLine(
 
 /** Tooltip text for an XLIDE Outline row. */
 export function outlineNodeTooltip(node: VbaOutlineNode): string {
+    if (node.id.startsWith('pq-step::')) {
+        return `Step ${node.symbol.name}: ${node.symbol.detail} (line ${node.nameLine + 1})`;
+    }
     if (node.symbol.kind === 'parameter') {
         return `Parameter ${node.symbol.name}: ${node.symbol.detail} (line ${node.nameLine + 1})`;
     }
-    return `${node.symbol.detail} ${node.symbol.name} (line ${node.nameLine + 1})`;
+    const detail = node.symbol.detail;
+    const typeIdx = detail.search(/(?:\(\))? As |\(\)$/);
+    if (typeIdx > 0) {
+        return `${detail.slice(0, typeIdx)} ${node.symbol.name}${detail.slice(typeIdx)} (line ${node.nameLine + 1})`;
+    }
+    return `${detail} ${node.symbol.name} (line ${node.nameLine + 1})`;
 }

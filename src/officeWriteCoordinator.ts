@@ -653,6 +653,11 @@ export async function runWriteWithHostCoordination<T>(
         const { freed, viewLost, wasReadOnly, unsaved, place } = await tryCoordinatedClose(filePath, log, settings);
         if (unsaved) {
             log(`[hostCoord] left it open: the copy in ${appName} holds unsaved work, and closing it would lose that`);
+            if (!freed) {
+                throw new Error(
+                    `XLIDE: "${path.basename(filePath)}" has unsaved changes in ${appName}, so XLIDE did not close it. Save or discard those changes in ${appName}, close the file, and save again.`,
+                );
+            }
         }
         if (!freed) {
             log('[hostCoord] close did not confirm the lock was freed; retrying the write anyway');

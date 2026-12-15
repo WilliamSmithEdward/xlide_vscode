@@ -124,11 +124,19 @@ export class VbaHoverSignatureProvider
 			return undefined;
 		}
 		// Fast single-line pre-gate: avoid copying the full module text on
-		// blank lines or comment-only lines when Space triggers signature help.
-		const linePrefix = document.lineAt(position.line).text.slice(0, position.character).trimStart();
-		const prevContinued = position.line > 0 && document.lineAt(position.line - 1).text.trimEnd().endsWith('_');
-		if (!prevContinued && (!linePrefix || linePrefix.startsWith("'") || /^Rem(?:\s|$)/i.test(linePrefix))) {
-			return undefined;
+		// spaces outside active call sites (blank lines, comments, Dim/End, etc.).
+		if (typeof document.lineAt === 'function' && position.line < document.lineCount) {
+			const rawPrefix = document.lineAt(position.line).text.slice(0, position.character);
+			const linePrefix = rawPrefix.trimStart();
+			const prevContinued = position.line > 0 && document.lineAt(position.line - 1).text.trimEnd().endsWith('_');
+			if (!prevContinued) {
+				if (!linePrefix || linePrefix.startsWith("'") || /^Rem(?:\s|$)/i.test(linePrefix)) {
+					return undefined;
+				}
+				if (!findActiveCallSite(rawPrefix, rawPrefix.length)) {
+					return undefined;
+				}
+			}
 		}
 		const source = analysisSourceForDocument(document);
 		const offset = document.offsetAt(position);

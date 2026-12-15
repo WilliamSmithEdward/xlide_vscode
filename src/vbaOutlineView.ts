@@ -48,6 +48,7 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
 
     private _activeDocumentUri: vscode.Uri | undefined;
     private _cachedKey: string | undefined;
+    private _rootsVersion: number | undefined;
     private _roots: VbaOutlineNode[] = [];
     private _lastRevealedNodeId: string | undefined;
     private _activeExpandedNodeId: string | undefined;
@@ -251,6 +252,9 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
                     return;
                 }
                 if (event.textEditor.document.uri.toString() !== this._activeDocumentUri.toString()) {
+                    return;
+                }
+                if (this._rootsVersion !== undefined && event.textEditor.document.version !== this._rootsVersion) {
                     return;
                 }
                 this._revealActiveCursor(event.textEditor);
@@ -458,6 +462,7 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
 
         this._activeDocumentUri = document.uri;
         this._cachedKey = cacheKey;
+        this._rootsVersion = document.version;
         this._roots = nextRoots;
         this._pruneStaleExpansionIds();
         this._updateViewChrome(document);
@@ -626,6 +631,9 @@ function outlineNodesEqual(a: VbaOutlineNode, b: VbaOutlineNode): boolean {
         || a.fullStartLine !== b.fullStartLine
         || a.fullEndLine !== b.fullEndLine
         || a.nameLine !== b.nameLine
+        || a.nameCharacter !== b.nameCharacter
+        || a.nameEndLine !== b.nameEndLine
+        || a.nameEndCharacter !== b.nameEndCharacter
         || a.children.length !== b.children.length
     ) {
         return false;
