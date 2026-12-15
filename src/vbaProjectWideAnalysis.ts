@@ -156,6 +156,7 @@ export interface ProjectAnalysisWorker {
         }>,
         conditionalConstants?: string,
     ): void;
+    forgetSeedProvider?(projectKey: string): void;
     analyze(request: {
         docKey: string;
         projectKey: string;
@@ -621,7 +622,9 @@ async function runProjectAnalysis(
                 { force: true },
             );
         };
-        const analysisResults = await mapWithConcurrency(
+        let analysisResults: Array<{ problems: ProjectAnalysisProblem[]; suppressedProblems: ProjectAnalysisProblem[] }>;
+        try {
+            analysisResults = await mapWithConcurrency(
             modules,
             PROJECT_MODULE_ANALYSIS_CONCURRENCY,
             async (mod, index) => {
@@ -726,6 +729,11 @@ async function runProjectAnalysis(
                 };
             },
         );
+        } finally {
+            if (workerAvailable && worker) {
+                worker.forgetSeedProvider?.(seedKey);
+            }
+        }
         const problems = analysisResults.flatMap((result) => result.problems);
         const suppressedProblems = analysisResults.flatMap((result) => result.suppressedProblems);
 

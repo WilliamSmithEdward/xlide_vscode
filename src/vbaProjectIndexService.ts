@@ -22,6 +22,9 @@
 import type { ReferencedProjectSurface } from './analyzer/symbols/referencedProjects';
 import * as vscode from 'vscode';
 import * as path from 'path';
+import { evictOldest } from './util/boundedMap';
+
+const MAX_CACHED_PROJECT_RECORDS = 16;
 import {
     XLIDE_SCHEME,
     moduleIdentityKey,
@@ -295,8 +298,15 @@ export class VbaProjectIndexService implements vscode.Disposable {
 
     /** Current cached project facts, with open-editor overlays, without loading from disk. */
     cachedContextForProject(projectPath: string): VbaProjectContext | undefined {
-        const record = this._records.get(projectKey(projectPath));
-        if (!record || Date.now() - record.loadedAt >= PROJECT_INDEX_CONTEXT_TTL_MS) { return undefined; }
+        const key = projectKey(projectPath);
+        const record = this._records.get(key);
+        if (!record) { return undefined; }
+        if (Date.now() - record.loadedAt >= PROJECT_INDEX_CONTEXT_TTL_MS) {
+            this._records.delete(key);
+            return undefined;
+        }
+        this._records.delete(key);
+        this._records.set(key, record);
         this._applyOpenDocumentSources(projectPath, record);
         return record;
     }
@@ -325,6 +335,8 @@ export class VbaProjectIndexService implements vscode.Disposable {
         const key = projectKey(projectPath);
         const cached = this._records.get(key);
         if (cached && Date.now() - cached.loadedAt < PROJECT_INDEX_CONTEXT_TTL_MS) {
+            this._records.delete(key);
+            this._records.set(key, cached);
             return cached;
         }
         const existingLoad = this._loads.get(key);
@@ -336,7 +348,9 @@ export class VbaProjectIndexService implements vscode.Disposable {
         try {
             const record = await load;
             if (this._loads.get(key) === load) {
+                this._records.delete(key);
                 this._records.set(key, record);
+                evictOldest(this._records, MAX_CACHED_PROJECT_RECORDS);
             }
             return record;
         } finally {

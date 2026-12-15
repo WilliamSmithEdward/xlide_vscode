@@ -529,9 +529,19 @@ export class AccessBTree {
 
 	/** The greatest entry under a subtree, which is its separator above. */
 	private subtreeLast(number: number): AccessIndexEntry {
+		const seen = new Set<number>();
 		let page = this.load(number);
 		while (!page.isLeaf) {
-			const child = page.tail ? page.tail : (page.entries[page.entries.length - 1].child ?? 0);
+			if (seen.has(page.number)) {
+				throw new AccessFormatError(`Index page ${page.number} loops back on itself.`);
+			}
+			seen.add(page.number);
+			const child = page.tail
+				? page.tail
+				: (page.entries.length > 0 ? (page.entries[page.entries.length - 1].child ?? 0) : 0);
+			if (!child) {
+				throw new AccessFormatError(`Non-leaf index page ${page.number} has no child pointer.`);
+			}
 			page = this.load(child);
 		}
 		if (page.entries.length === 0) {

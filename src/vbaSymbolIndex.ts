@@ -7,6 +7,9 @@ import { startPerformanceTrace } from './performanceTrace';
 import { yieldToExtensionHost } from './util/async';
 import type { VbaProjectReference } from './vba/vbaProjectReferences';
 import type { WorkbookSheetInfo } from './analyzer/symbols/sheetChanges';
+import { evictOldest } from './util/boundedMap';
+
+const MAX_CACHED_PROJECTS = 16;
 
 export interface VbaModuleSymbols {
     moduleName: string;
@@ -383,10 +386,14 @@ export class VbaSymbolIndex implements vscode.Disposable {
 
     private cachedProject(projectKey: string): CachedProject {
         let wb = this._cache.get(projectKey);
-        if (!wb) {
-            wb = { modules: new Map() };
+        if (wb) {
+            this._cache.delete(projectKey);
             this._cache.set(projectKey, wb);
+            return wb;
         }
+        wb = { modules: new Map() };
+        this._cache.set(projectKey, wb);
+        evictOldest(this._cache, MAX_CACHED_PROJECTS);
         return wb;
     }
 

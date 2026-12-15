@@ -27,7 +27,10 @@ import { importSingleModuleFile } from './moduleImport';
 import { setProjectModuleSyncAutoImportOnSave } from './projectModuleSyncSettings';
 import { moduleIdentityKey, projectIdentityKey } from './projectIdentity';
 import { errorMessage } from './util/errors';
+import { evictOldest } from './util/boundedMap';
 import { readFolderAnnotation } from './vba/folderAnnotation';
+
+const MAX_DRIFT_BASELINES = 128;
 import { normalizeEol } from './vbaSourceScan';
 import { registerXlideCommand } from './xlideCommandRegistration';
 import { outputLogger, statusMessage, type CommandDeps } from './commands/shared';
@@ -49,11 +52,18 @@ export class LinkedExportDriftTracker {
 	}
 
 	recordBaseline(projectPath: string, moduleName: string, liveSource: string): void {
-		this._baselines.set(this._key(projectPath, moduleName), normalizeEol(liveSource));
+		const key = this._key(projectPath, moduleName);
+		this._baselines.delete(key);
+		this._baselines.set(key, normalizeEol(liveSource));
+		evictOldest(this._baselines, MAX_DRIFT_BASELINES);
 	}
 
 	clearBaseline(projectPath: string, moduleName: string): void {
 		this._baselines.delete(this._key(projectPath, moduleName));
+	}
+
+	clearAll(): void {
+		this._baselines.clear();
 	}
 
 	/**
@@ -253,7 +263,17 @@ export function registerLinkedExportSync(deps: CommandDeps): vscode.Disposable[]
 			}
 		}),
 		vscode.workspace.onDidOpenTextDocument((doc) => { void seedBaseline(doc); }),
+		vscode.workspace.onDidCloseTextDocument((doc) => {
+			if (doc.uri.scheme !== 'file') {
+				return;
+			}
+			const owner = linkedExportModuleOwnerOf(doc.uri.fsPath);
+			if (owner) {
+				drift.clearBaseline(owner.projectPath, owner.moduleName);
+			}
+		}),
 		vscode.workspace.onDidSaveTextDocument((doc) => { void handleDocumentSave(doc); }),
+		new vscode.Disposable(() => drift.clearAll()),
 
 		registerXlideCommand('xlide.toggleAutoImportOnSave', async () => {
 			const editor = vscode.window.activeTextEditor;

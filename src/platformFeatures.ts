@@ -100,6 +100,9 @@ export interface PlatformFeatures {
 
 	/** Undefined where there is no temp directory to sweep. */
 	cleanupStaleTempDirs(): Promise<TempDirCleanup | undefined>;
+
+	/** Terminates any active host child processes (such as VBA test sessions) on deactivate. */
+	disposeActiveSessions(): void;
 }
 
 export const platformFeatures: PlatformFeatures = leaf;

@@ -1398,6 +1398,9 @@ class Parser {
 		opener: 'if' | 'for' | 'foreach' | 'do' | 'while' | 'with' | 'select',
 	): BodyNode {
 		const head = this.cursor.next()!;
+		if (this.openStack.length >= 256) {
+			return this.makeStatement(head);
+		}
 		const expected = this.blockCloser(opener);
 		this.openStack.push(expected);
 		const body: BodyNode[] = [];

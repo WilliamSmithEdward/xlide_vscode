@@ -102,7 +102,12 @@ export function refreshProjectStateOnOutsideChange(
     const enqueue = (projectPath: string, step: () => Promise<void>): void => {
         const key = projectIdentityKey(projectPath);
         const run = (queues.get(key) ?? Promise.resolve()).then(step).catch(() => undefined);
-        queues.set(key, run);
+        const tracked = run.finally(() => {
+            if (queues.get(key) === tracked) {
+                queues.delete(key);
+            }
+        });
+        queues.set(key, tracked);
     };
     const takeRoster = async (projectPath: string): Promise<void> => {
         const modules = await deps.bridge.call<Array<{ name: string }>>('listModules', { path: projectPath });
@@ -139,10 +144,26 @@ export function refreshProjectStateOnOutsideChange(
             enqueue(projectPath, () => takeRoster(projectPath));
         }
     };
+    const noteClosed = (document: vscode.TextDocument): void => {
+        const projectPath = document.uri.scheme === XLIDE_SCHEME ? projectPathOf(document.uri) : undefined;
+        if (!projectPath) {
+            return;
+        }
+        const key = projectIdentityKey(projectPath);
+        const stillOpen = vscode.workspace.textDocuments.some(
+            (openDoc) => openDoc !== document
+                && openDoc.uri.scheme === XLIDE_SCHEME
+                && projectIdentityKey(projectPathOf(openDoc.uri) ?? '') === key,
+        );
+        if (!stillOpen) {
+            rosters.delete(key);
+        }
+    };
     vscode.workspace.textDocuments.forEach(noteOpened);
     return vscode.Disposable.from(
         onDidChangeProjectFile((projectPath) => enqueue(projectPath, () => look(projectPath))),
         vscode.workspace.onDidOpenTextDocument(noteOpened),
+        vscode.workspace.onDidCloseTextDocument(noteClosed),
         deps.vbaIndex.onDidChange(({ projectPath }) => {
             if (projectPath) {
                 lastSeen.delete(projectIdentityKey(projectPath));

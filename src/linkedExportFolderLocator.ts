@@ -204,7 +204,11 @@ export function registerLinkedExportFolderLocator(
 	};
 
 	const watcher = vscode.workspace.createFileSystemWatcher('**/*.xlide_settings.json');
-	const reload = (): void => { void loader?.(); };
+	const reload = (): void => {
+		void loader?.().catch((err) => {
+			log?.(`[linkedExport] reload failed: ${err instanceof Error ? err.message : String(err)}`);
+		});
+	};
 	context.subscriptions.push(
 		watcher,
 		watcher.onDidCreate(reload),

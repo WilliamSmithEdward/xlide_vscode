@@ -18,6 +18,7 @@ import {
     XLIDE_ASSERT_MODULE_SOURCE,
 } from './vbaTestSupportModule';
 import { errorMessage } from './util/errors';
+import { revokeVbaProjectAuthorization } from './vba/projectProtection';
 
 export interface VbaTestHostStagingOptions {
     failFast?: boolean;
@@ -91,6 +92,7 @@ export async function stageOwnedReadOnlyTestHost(
         // name, or unicode module and test names in the embedded plan.
         await fs.promises.writeFile(hostScriptPath, '\ufeff' + script, 'utf8');
     } catch (err) {
+        revokeVbaProjectAuthorization(tempFilePath);
         try {
             await fs.promises.rm(hostScriptDir, { recursive: true, force: true });
         } catch {
@@ -105,6 +107,7 @@ export async function stageOwnedReadOnlyTestHost(
             return;
         }
         disposed = true;
+        revokeVbaProjectAuthorization(tempFilePath);
         void fs.promises.rm(hostScriptDir, { recursive: true, force: true }).catch((err) => {
             const message = errorMessage(err);
             options.log(`[runVbaTests] Could not delete temporary host script: ${message}`);

@@ -77,4 +77,8 @@ export const platformFeatures: PlatformFeatures = {
 	async cleanupStaleTempDirs(): Promise<TempDirCleanup | undefined> {
 		return undefined;
 	},
+
+	disposeActiveSessions(): void {
+		/* no local child processes in web */
+	},
 };

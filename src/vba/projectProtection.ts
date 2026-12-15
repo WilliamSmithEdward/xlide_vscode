@@ -129,4 +129,8 @@ export function shareVbaProjectAuthorization(filePath: string, copyPath: string)
     if (fingerprint !== undefined) { authorized.set(projectIdentityKey(copyPath), fingerprint); }
 }
 
+export function revokeVbaProjectAuthorization(filePath: string): void {
+    authorized.delete(projectIdentityKey(filePath));
+}
+
 export function clearVbaProjectAuthorizations(): void { authorized.clear(); }

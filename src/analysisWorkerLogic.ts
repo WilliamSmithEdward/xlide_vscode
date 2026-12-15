@@ -24,6 +24,10 @@ import type { ModuleSymbolKind } from './analyzer/symbols/symbolModel';
 import { parseProjectConditionalConstants, type EventHandlerDocumentType } from './analyzer';
 import type { DiagnosticSeverityOverrides } from './analyzer/diagnostics/analysisContext';
 import { AnalysisCancelled, checkAnalysisCancellation } from './analyzer/diagnostics/analysisCancellation';
+import { evictOldest } from './util/boundedMap';
+
+const MAX_WORKBOOKS = 24;
+const MAX_CACHED_DOCS = 64;
 
 interface ProjectState {
 	generation: number;
@@ -208,10 +212,22 @@ export class AnalysisWorkerState {
 							.map((m) => [m.moduleName.toLowerCase(), m.implicitMembers as WorkerImplicitMember[]]),
 					),
 				});
-				if (this._workbooks.size > 24) {
+				if (this._workbooks.size > MAX_WORKBOOKS) {
 					const oldest = this._workbooks.keys().next().value;
 					if (oldest !== undefined) {
 						this._workbooks.delete(oldest);
+						const oldestPrefix = `${oldest}:`;
+						for (const [docKey, completed] of this._completedByDoc) {
+							if (completed.projectKey === oldest || docKey.startsWith(oldestPrefix)) {
+								this._completedByDoc.delete(docKey);
+								this._incrementalByDoc.delete(docKey);
+							}
+						}
+						for (const docKey of this._incrementalByDoc.keys()) {
+							if (docKey.startsWith(oldestPrefix)) {
+								this._incrementalByDoc.delete(docKey);
+							}
+						}
 					}
 				}
 				return undefined;
@@ -377,7 +393,9 @@ export class AnalysisWorkerState {
 		});
 		checkAnalysisCancellation(cancellation);
 		if (result.rulesIncrementalState) {
+			this._incrementalByDoc.delete(request.docKey);
 			this._incrementalByDoc.set(request.docKey, result.rulesIncrementalState);
+			evictOldest(this._incrementalByDoc, MAX_CACHED_DOCS);
 		}
 		const response: Extract<AnalysisWorkerResponse, { kind: 'result' }> = {
 			kind: 'result',
@@ -389,12 +407,14 @@ export class AnalysisWorkerState {
 			...(result.analysisFailures ? { analysisFailures: result.analysisFailures } : {}),
 		};
 		if (!result.analysisFailures?.length) {
+			this._completedByDoc.delete(request.docKey);
 			this._completedByDoc.set(request.docKey, {
 				projectKey: request.projectKey,
 				source: request.source, fingerprint,
 				activeIncompleteExpressionOffset: request.activeIncompleteExpressionOffset,
 				result: response,
 			});
+			evictOldest(this._completedByDoc, MAX_CACHED_DOCS);
 		} else {
 			this._completedByDoc.delete(request.docKey);
 		}

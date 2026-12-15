@@ -15,6 +15,9 @@ import type {
 } from './analysisWorkerProtocol';
 import type { VbaModuleAnalysisDiagnostic, VbaModuleAnalysisFailure } from './vbaModuleAnalysis';
 import type { WorkbookSheetInfo } from './analyzer/symbols/sheetChanges';
+import { evictOldest } from './util/boundedMap';
+
+const MAX_SEED_PROJECTS = 24;
 
 export interface WorkerAnalyzeRequest {
 	errorsOnly?: boolean;
@@ -106,9 +109,18 @@ export class AnalysisWorkerClient {
 		modules: () => WorkerSeedModule[],
 		conditionalConstants?: string,
 	): void {
+		this._seedProviders.delete(projectKey);
 		this._seedProviders.set(projectKey, () => ({ modules: modules(), conditionalConstants }));
+		evictOldest(this._seedProviders, MAX_SEED_PROJECTS);
+		evictOldest(this._seededGenerations, MAX_SEED_PROJECTS);
 		// Seed immediately before dispatch so queued generations cannot interfere.
 		this._ensureWorker();
+	}
+
+	/** Releases a project's seed provider closure (e.g., after a one-shot project-wide analysis). */
+	forgetSeedProvider(projectKey: string): void {
+		this._seedProviders.delete(projectKey);
+		this._seededGenerations.delete(projectKey);
 	}
 
 	/** False once the worker failed to start or died; callers use the sync path. */
@@ -119,6 +131,8 @@ export class AnalysisWorkerClient {
 	dispose(): void {
 		this._failed = true;
 		this._rejectAll(new Error('Analysis worker disposed.'));
+		this._seedProviders.clear();
+		this._seededGenerations.clear();
 		void this._worker?.terminate();
 		this._worker = undefined;
 	}

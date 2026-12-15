@@ -23,6 +23,7 @@ import {
 } from './officeWriteCoordinator';
 import { HostMacroError, runHostMacro, showAccessDesign } from './officeHostLauncher';
 import { officeHostForPath } from './officeHostApps';
+import { revokeVbaProjectAuthorization } from './vba/projectProtection';
 import { containerAppNameForPath } from './macroContainerUi';
 import { renderWebviewErrorPageHtml } from './webview/page';
 import { accessDesignOfModuleName } from './vba/access/accessVbaWriter';
@@ -438,6 +439,7 @@ export function registerFormPreview(
 				viewStateListener.dispose();
 				messageListener.dispose();
 				setActiveFormDesigner(panelOwner, undefined);
+				revokeVbaProjectAuthorization(scratchPath);
 				try { fs.unlinkSync(scratchPath); } catch { /* already gone */ }
 				void queue.finally(() => fs.promises.unlink(scratchPath).catch(() => undefined));
 			});

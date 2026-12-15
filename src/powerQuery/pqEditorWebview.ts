@@ -2606,6 +2606,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 	dispose(): void {
 		if (this._disposed) { return; }
 		this._disposed = true;
+		cancelActivePowerQueryPreview();
 		const key = projectIdentityKey(this._projectPath);
 		if (openPanels.get(key) === this) {
 			openPanels.delete(key);

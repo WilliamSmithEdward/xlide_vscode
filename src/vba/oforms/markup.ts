@@ -595,13 +595,18 @@ export class FormMarkupError extends Error {
 }
 
 /** Parses the whole document; any error throws and nothing applies. */
+const MAX_MARKUP_DEPTH = 128;
+
 export function parseFormMarkup(text: string): MarkupElement {
 	const tokens = tokenize(text);
 	let index = 0;
-	const parseElement = (): MarkupElement => {
+	const parseElement = (depth: number): MarkupElement => {
 		const open = tokens[index];
 		if (!open || open.kind !== 'open') {
 			throw new FormMarkupError(open?.line ?? 1, 'expected an element');
+		}
+		if (depth > MAX_MARKUP_DEPTH) {
+			throw new FormMarkupError(open.line, `markup nesting exceeds maximum depth (${MAX_MARKUP_DEPTH})`);
 		}
 		index++;
 		const el: MarkupElement = { tag: open.tag, attrs: open.attrs, children: [], line: open.line };
@@ -618,10 +623,10 @@ export function parseFormMarkup(text: string): MarkupElement {
 				index++;
 				return el;
 			}
-			el.children.push(parseElement());
+			el.children.push(parseElement(depth + 1));
 		}
 	};
-	const root = parseElement();
+	const root = parseElement(0);
 	if (index !== tokens.length) {
 		throw new FormMarkupError(tokens[index].line, 'content after the closing </Form>');
 	}

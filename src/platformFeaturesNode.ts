@@ -22,6 +22,7 @@ import type { ProjectExplorer } from './projectExplorer';
 import { registerFormPreview } from './vbaFormPreview';
 import { registerVb6FormDesigner } from './vb6FormDesigner';
 import { cleanupStaleVbaTestHostTempDirsAsync } from './vbaTestTempFiles';
+import { disposeActiveVbaTestHostSessions } from './vbaTestHostSession';
 import type { VbaSymbolIndex } from './vbaSymbolIndex';
 import type { XlideFileSystemProvider } from './xlideFileSystem';
 import type { XlidePowerQueryFileSystemProvider } from './powerQuery/pqFileSystem';
@@ -86,5 +87,9 @@ export const platformFeatures: PlatformFeatures = {
 
 	async cleanupStaleTempDirs(): Promise<TempDirCleanup | undefined> {
 		return cleanupStaleVbaTestHostTempDirsAsync();
+	},
+
+	disposeActiveSessions(): void {
+		disposeActiveVbaTestHostSessions();
 	},
 };

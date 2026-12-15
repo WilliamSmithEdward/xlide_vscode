@@ -2286,7 +2286,42 @@ const NULL_PROPAGATING_RUNTIME_FUNCTIONS: ReadonlySet<string> = new Set([
 	'len', 'lenb', 'left', 'right', 'mid', 'ucase', 'lcase', 'trim', 'ltrim', 'rtrim',
 ]);
 
+const MAX_INFER_EXPRESSION_DEPTH = 64;
+let inferExpressionDepth = 0;
+
 export function inferExpressionType(
+	toks: VbaToken[],
+	sliceStart: number,
+	env: ReadonlyMap<string, string>,
+	moduleSignatures: ReadonlyMap<string, CallableTypeSignature>,
+	sourceNames?: SourceNameScope,
+	source?: string,
+	memberCtx?: MemberCompletionContext,
+	resolveExpressionType?: SourceDeclaredTypeResolver,
+	resolveQualifiedExpressionType?: SourceQualifiedDeclaredTypeResolver,
+): InferredArgumentType | undefined {
+	if (inferExpressionDepth >= MAX_INFER_EXPRESSION_DEPTH) {
+		return undefined;
+	}
+	inferExpressionDepth++;
+	try {
+		return inferExpressionTypeInner(
+			toks,
+			sliceStart,
+			env,
+			moduleSignatures,
+			sourceNames,
+			source,
+			memberCtx,
+			resolveExpressionType,
+			resolveQualifiedExpressionType,
+		);
+	} finally {
+		inferExpressionDepth--;
+	}
+}
+
+function inferExpressionTypeInner(
 	toks: VbaToken[],
 	sliceStart: number,
 	env: ReadonlyMap<string, string>,
@@ -2966,10 +3001,14 @@ export function nonnumericStringArithmeticOperand(
 export function findNonnumericStringInArithmeticExpression(
 	toks: VbaToken[],
 	sliceStart: number,
+	depth = 0,
 ): InferredArgumentType | undefined {
+	if (depth >= MAX_INFER_EXPRESSION_DEPTH) {
+		return undefined;
+	}
 	const unwrapped = unwrapOuterParens(toks);
 	if (unwrapped !== toks) {
-		return findNonnumericStringInArithmeticExpression(unwrapped, sliceStart);
+		return findNonnumericStringInArithmeticExpression(unwrapped, sliceStart, depth + 1);
 	}
 	const parts = splitTopLevelArithmeticOperands(toks);
 	if (parts.length < 2) {
@@ -3002,7 +3041,7 @@ export function findNonnumericStringInArithmeticExpression(
 		}
 	}
 	for (const part of parts) {
-		const nested = findNonnumericStringInArithmeticExpression(part, sliceStart);
+		const nested = findNonnumericStringInArithmeticExpression(part, sliceStart, depth + 1);
 		if (nested) {
 			return nested;
 		}

@@ -83,6 +83,15 @@ interface AbortOptions {
     killHostProcess?: boolean;
 }
 
+const activeOwnedTestHostSessions = new Set<OwnedTestHostSession>();
+
+/** Kills any in-flight VBA test host PowerShell and hidden Office processes on deactivate. */
+export function disposeActiveVbaTestHostSessions(): void {
+    for (const session of [...activeOwnedTestHostSessions]) {
+        session.disposeOnShutdown();
+    }
+}
+
 export function runOwnedTestHostSession(
     options: OwnedTestHostSessionOptions,
 ): Promise<OwnedReadOnlyHostRunResult> {
@@ -118,6 +127,7 @@ class OwnedTestHostSession {
         this.log = options.log;
         this.disposeStaging = options.disposeStaging;
         this.hostNoun = options.hostNoun;
+        activeOwnedTestHostSessions.add(this);
         this.armStartupWatchdog();
         this.hostRun = runPowerShell({
             args: ['-File', options.hostScriptPath],
@@ -359,11 +369,24 @@ class OwnedTestHostSession {
         this.finish(options.hostError);
     }
 
+    /** Terminates the owned Office host and PowerShell runner during extension deactivation. */
+    disposeOnShutdown(): void {
+        if (this.settled) {
+            return;
+        }
+        this.abort({
+            reason: 'runner-error',
+            hostError: 'XLIDE extension deactivated while VBA tests were running.',
+            killHostProcess: true,
+        });
+    }
+
     private finish(hostError?: string): void {
         if (this.settled) {
             return;
         }
         this.settled = true;
+        activeOwnedTestHostSessions.delete(this);
         this.clearAllWatchdogs();
         this.disposeStaging();
         const resultsByName = new Map<string, OwnedReadOnlyHostTestResult>();

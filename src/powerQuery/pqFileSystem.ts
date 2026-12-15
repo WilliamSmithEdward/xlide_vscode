@@ -14,6 +14,9 @@ import { isProjectLockedError, reportProjectLocked } from '../xlideFileSystem';
 import { projectIdentityKey } from '../projectIdentity';
 import { POWER_QUERY_LANGUAGE_ID } from '../languageIds';
 import type { PowerQueryDetail } from '../vba/powerQuery/workbookPowerQuery';
+import { evictOldest } from '../util/boundedMap';
+
+const MAX_PQ_FS_CACHE = 256;
 
 export const XLIDE_PQ_SCHEME = 'xlide-pq';
 export { POWER_QUERY_LANGUAGE_ID };
@@ -105,7 +108,9 @@ export class XlidePowerQueryFileSystemProvider implements vscode.FileSystemProvi
 	private _bumpMtime(key: string): number {
 		const prev = this._mtimes.get(key) ?? 0;
 		const next = Math.max(Date.now(), prev + 1);
+		this._mtimes.delete(key);
 		this._mtimes.set(key, next);
+		evictOldest(this._mtimes, MAX_PQ_FS_CACHE);
 		return next;
 	}
 
@@ -113,13 +118,17 @@ export class XlidePowerQueryFileSystemProvider implements vscode.FileSystemProvi
 		const key = this._cacheKey(projectPath, queryName);
 		const cached = this._readCache.get(key);
 		if (cached && Date.now() - cached.at < 1500) {
+			this._readCache.delete(key);
+			this._readCache.set(key, cached);
 			return cached.formula;
 		}
 		const detail = await this._bridge.call<PowerQueryDetail>('readPowerQuery', {
 			path: projectPath,
 			query: queryName,
 		});
+		this._readCache.delete(key);
 		this._readCache.set(key, { at: Date.now(), formula: detail.formula });
+		evictOldest(this._readCache, MAX_PQ_FS_CACHE);
 		return detail.formula;
 	}
 
