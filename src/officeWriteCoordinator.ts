@@ -630,7 +630,7 @@ export async function runWriteWithHostCoordination<T>(
         // A VB6 project's modules are plain files no application holds open.
         return write();
     }
-    const key = projectKey(filePath);
+    const key = projectIdentityKey(filePath);
     if (coordinatedWritesInFlight.has(key)) {
         return write();
     }
