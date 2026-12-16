@@ -89,6 +89,27 @@ export function decodeCodePage(buf: Buffer, codePage: number): string {
 	return decodeCp1252(buf);
 }
 
+let strictUtf8Decoder: TextDecoderInstance | undefined;
+
+/**
+ * Decodes an exported VBA source file (`.bas`, `.cls`, `.frm`) from disk.
+ * Strips a leading UTF-8 BOM when present, prefers strict UTF-8, and falls back
+ * to the Windows ANSI code page (default cp1252) when the file contains legacy
+ * VBE-exported ANSI bytes so accented characters never become U+FFFD.
+ */
+export function decodeVbaSourceBytes(buf: Buffer, fallbackCodePage = 1252): string {
+	const hasUtf8Bom = buf.length >= 3 && buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf;
+	const slice = hasUtf8Bom ? buf.subarray(3) : buf;
+	if (!strictUtf8Decoder) {
+		strictUtf8Decoder = new TextDecoder('utf-8', { fatal: true });
+	}
+	try {
+		return strictUtf8Decoder.decode(slice);
+	} catch {
+		return decodeCodePage(buf, fallbackCodePage);
+	}
+}
+
 function decodeCp1252(buf: Buffer): string {
 	let out = '';
 	for (const byte of buf) {

@@ -111,14 +111,15 @@ const CLASS_EXPORT_PREAMBLE =
  * standard module (issue #1859).
  */
 function ensureClassExportPreamble(source: string): string {
-    if (/^VERSION\s+\d/i.test(source)) {
-        return source;
+    const clean = source.startsWith('\uFEFF') ? source.slice(1) : source;
+    if (/^VERSION\s+\d/i.test(clean)) {
+        return clean;
     }
-    const eol = !source.includes('\r\n') && source.includes('\n') ? '\n' : '\r\n';
+    const eol = !clean.includes('\r\n') && clean.includes('\n') ? '\n' : '\r\n';
     const preamble = eol === '\n'
         ? CLASS_EXPORT_PREAMBLE.replace(/\r\n/g, '\n')
         : CLASS_EXPORT_PREAMBLE;
-    return `${preamble}${source}`;
+    return `${preamble}${clean}`;
 }
 
 function extensionForModuleType(moduleType: string): string {
