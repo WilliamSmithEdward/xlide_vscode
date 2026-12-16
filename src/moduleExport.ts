@@ -97,6 +97,30 @@ interface ExportModuleResult {
     configPath: string;
 }
 
+const CLASS_EXPORT_PREAMBLE =
+    'VERSION 1.0 CLASS\r\n'
+    + 'BEGIN\r\n'
+    + '  MultiUse = -1  \'True\r\n'
+    + 'END\r\n';
+
+/**
+ * Ensures a normal VBA class module (never a document module such as
+ * ThisWorkbook or a sheet) starts with the VBE's `VERSION 1.0 CLASS / BEGIN /
+ * MultiUse = -1  'True / END` preamble so VBE "Import File...", Rubberduck,
+ * and other tools import the `.cls` file as a class module rather than a
+ * standard module (issue #1859).
+ */
+function ensureClassExportPreamble(source: string): string {
+    if (/^VERSION\s+\d/i.test(source)) {
+        return source;
+    }
+    const eol = !source.includes('\r\n') && source.includes('\n') ? '\n' : '\r\n';
+    const preamble = eol === '\n'
+        ? CLASS_EXPORT_PREAMBLE.replace(/\r\n/g, '\n')
+        : CLASS_EXPORT_PREAMBLE;
+    return `${preamble}${source}`;
+}
+
 function extensionForModuleType(moduleType: string): string {
     // A form is a .frm: that is what the VBE's own exporter writes, and the
     // only name under which its designer sidecar (.frx) can travel with it.
@@ -275,7 +299,8 @@ async function exportModuleFile(
         }
     }
 
-    const moduleSource = source ?? await readFullModuleSource(bridge, filePath, mod.name);
+    const rawSource = source ?? await readFullModuleSource(bridge, filePath, mod.name);
+    const moduleSource = mod.type === 'class' ? ensureClassExportPreamble(rawSource) : rawSource;
     const relativeName = relativeNameForModule(mod, { folderLayout, source: moduleSource });
     const outPath = path.join(exportFolder, relativeName);
     if (!isPathInside(exportFolder, outPath)) {
@@ -321,7 +346,10 @@ async function loadProjectModulesWithSources(
     const sources = new Map<string, string>();
     for (const mod of modules) {
         if (typeof mod.source === 'string') {
-            sources.set(mod.name.toLowerCase(), mod.source);
+            sources.set(
+                mod.name.toLowerCase(),
+                mod.type === 'class' ? ensureClassExportPreamble(mod.source) : mod.source,
+            );
         }
     }
     // A form's file is the composed .frm - designer block plus code - so the
@@ -343,9 +371,16 @@ async function loadProjectModulesWithSources(
     }
     return {
         modules: modules.map(({ name, type, documentType }) => ({ name, type, documentType })),
-        sourceFor: async (moduleName) =>
-            sources.get(moduleName.toLowerCase()) ??
-                readFullModuleSource(bridge, filePath, moduleName),
+        sourceFor: async (moduleName) => {
+            const key = moduleName.toLowerCase();
+            const cached = sources.get(key);
+            if (cached !== undefined) {
+                return cached;
+            }
+            const fetched = await readFullModuleSource(bridge, filePath, moduleName);
+            const mod = modules.find((candidate) => candidate.name.toLowerCase() === key);
+            return mod?.type === 'class' ? ensureClassExportPreamble(fetched) : fetched;
+        },
     };
 }
 
@@ -484,6 +519,7 @@ export {
     type ExportModuleResult,
     type ProjectModulesWithSources,
     computeStaleExportFiles,
+    ensureClassExportPreamble,
     extensionForModuleType,
     folderPathFromRelativeName,
     folderPathToSegments,

@@ -660,5 +660,32 @@ describe('officeWriteCoordinator', () => {
 
             expect(scripts).toEqual([]);
         });
+
+        it('treats nested runWriteWithHostCoordination on the same file as one coordinated batch (close and reopen once)', async () => {
+            const book = 'C:\\flow\\Batch.xlsm';
+            useSettings({ 'officeIntegration.coordinationMode': 'closeTracked', 'officeIntegration.reopenAfterClose': true });
+            markFileOpenedByXlide(book);
+            closeReports('XLIDE_CLOSE|closed=True|locked=False|found=True|wasReadOnly=False|forced=False|unsaved=False');
+            let locked = true;
+            const innerWrites: string[] = [];
+
+            await runWriteWithHostCoordination(book, async () => {
+                for (const name of ['ModA', 'ModB', 'ModC']) {
+                    await runWriteWithHostCoordination(book, async () => {
+                        if (locked) {
+                            locked = false;
+                            throw new Error('EPERM: operation not permitted, rename');
+                        }
+                        innerWrites.push(name);
+                    });
+                }
+            });
+
+            expect(innerWrites).toEqual(['ModA', 'ModB', 'ModC']);
+            // One close script (not three), one reopen call.
+            expect(scripts).toHaveLength(1);
+            expect(openFileInHost).toHaveBeenCalledTimes(1);
+            forgetFileOpenedByXlide(book);
+        });
     });
 });

@@ -92,6 +92,11 @@ function isFileReopenSuppressed(filePath: string): boolean {
 // saves cannot stack concurrent close/reopen passes on the same file.
 const readOnlyRefreshInFlight = new Set<string>();
 
+// Files currently inside an outer runWriteWithHostCoordination call (for
+// example, a multi-module import batch). Nested write calls on the same file
+// run directly so the Office host closes and reopens once for the whole batch.
+const coordinatedWritesInFlight = new Set<string>();
+
 // Session-scoped set of file paths XLIDE itself opened in their application,
 // so closeTracked only ever closes files the user opened through XLIDE.
 const xlideOpenedFiles = new Set<string>();
@@ -625,6 +630,12 @@ export async function runWriteWithHostCoordination<T>(
         // A VB6 project's modules are plain files no application holds open.
         return write();
     }
+    const key = projectKey(filePath);
+    if (coordinatedWritesInFlight.has(key)) {
+        return write();
+    }
+    coordinatedWritesInFlight.add(key);
+    try {
     const attempt = (): Promise<T> => recordProjectWrite(filePath, write);
     try {
         const result = await attempt();
@@ -701,5 +712,8 @@ export async function runWriteWithHostCoordination<T>(
             forgetFileOpenedByXlide(filePath);
         }
         return result;
+    }
+    } finally {
+        coordinatedWritesInFlight.delete(key);
     }
 }
