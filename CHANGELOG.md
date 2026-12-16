@@ -2,6 +2,14 @@
 
 All notable changes to **XLIDE: VBA for VS Code** are documented here.
 
+## [12.0.3] - 2026-12-16
+
+Expands the Power Query M standard library catalog to cover the full Excel runtime surface (eliminating false-positive unknown-member warnings) and hardens VBA import/export interoperability across all four Office hosts.
+
+- **Full Excel Power Query M stdlib catalog (#1864):** Merged 329 additional Excel Power Query runtime members (219 functions including `DateTime.AddZone`, `DateTimeZone.FromText`, `DateTimeZone.ZoneHours`, `DateTime.ToRecord`, `Table.AddRankColumn`, and `BinaryFormat.*`, plus 110 constants/types including `Compression.Brotli`, `ByteOrder.*`, and `BufferMode.*`) into the M analyzer and language providers, eliminating false-positive `pq-unknown-stdlib-member` warnings while adding hover, completion, signature help, and argument-count diagnostics for the full Excel M surface.
+- **Preserve editable `Attribute VB_*` headers on import (#1862):** Importing `.cls` / `.bas` files for normal `class` and `standard` modules now preserves explicit editable module attributes (`VB_PredeclaredId`, `VB_Exposed`, `VB_Description`, `VB_GlobalNameSpace`, `VB_Creatable`) across Excel, Word, PowerPoint, and Access without modifying structural/host attributes or document/UserForm modules, while keeping `'@...` Rubberduck annotations as highest precedence.
+- **VBE export/import interoperability hardening (#1863):** Stripped leading UTF-8 BOMs (`\uFEFF`) on imported `.cls`/`.bas` headers, added strict UTF-8 decoding with Windows-1252 fallback for VBE-exported ANSI files, and ignored `Attribute VB_Base` header differences when comparing normal class modules during sync plans.
+
 ## [12.0.2] - 2026-12-16
 
 Fixes class module `.cls` export headers for VBE and third-party tool compatibility, batches Office host coordination during multi-module imports, and automatically repairs `standard` <-> `class` module-kind mismatches on import across all four Office hosts.
