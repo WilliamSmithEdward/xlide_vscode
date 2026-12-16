@@ -96,7 +96,15 @@ import {
 	removeReferenceRecords,
 	type VbaProjectReference,
 } from './vbaProjectReferences';
-import { attributeValue, joinVbaSource, listModuleMembers, listProcedures, splitVbaSource, type ProcedureEntry } from './moduleSource';
+import {
+	attributeValue,
+	joinVbaSource,
+	listModuleMembers,
+	listProcedures,
+	mergeEditableModuleHeaderAttributes,
+	splitVbaSource,
+	type ProcedureEntry,
+} from './moduleSource';
 import { readFolderAnnotation } from './folderAnnotation';
 import { validateVbaModuleName } from '../vbaSourceScan';
 import { readAttributeAnnotations } from '../analyzer/annotations/attributeAnnotations';
@@ -2476,9 +2484,11 @@ export function writeModule(
 		writeVb6Module(filePath, moduleName, source);
 		return { ok: true, signatureDropped: false };
 	}
-	// Callers may pass a bare body or a full export; strip any incoming header
-	// so the project's own header is always the one that persists.
-	const { body } = splitVbaSource(source);
+	// Callers may pass a bare body or a full export; strip structural headers
+	// so the project's own identity/host header persists, while carrying over
+	// explicit user-editable module attributes (such as VB_PredeclaredId,
+	// VB_Exposed, VB_Description) on normal standard/class modules.
+	const { header: incomingHeader, body } = splitVbaSource(source);
 	const wb = openContainerForWrite(filePath);
 	const signatureDropped = detectSignature(wb.cfb).present;
 	const existing = wb.project.getModule(moduleName);
@@ -2494,15 +2504,19 @@ export function writeModule(
 			&& ((existingType === 'standard' && kind === 'class')
 				|| (existingType === 'class' && kind === 'standard'));
 		if (shouldReplaceKind) {
-			const header = kind === 'class'
+			const baseHeader = kind === 'class'
 				? synthesizeClassHeader(existing.name)
 				: synthesizeStandardHeader(existing.name);
+			const header = mergeEditableModuleHeaderAttributes(baseHeader, incomingHeader, kind);
 			const written = withAnnotatedAttributes(joinVbaSource(header, body));
 			attributeChanges = written.changes;
 			wb.project.deleteModule(existing.name);
 			wb.project.addModule(existing.name, written.text, kind === 'class' ? 'other' : 'standard');
 		} else {
-			const { header } = splitVbaSource(existing.source);
+			const { header: existingHeader } = splitVbaSource(existing.source);
+			const header = (existingType === 'class' || existingType === 'standard')
+				? mergeEditableModuleHeaderAttributes(existingHeader, incomingHeader, existingType)
+				: existingHeader;
 			const written = withAnnotatedAttributes(joinVbaSource(header, body));
 			attributeChanges = written.changes;
 			wb.project.setModuleSource(existing.name, written.text);
@@ -2510,9 +2524,10 @@ export function writeModule(
 	} else {
 		assertValidModuleName(wb.container, moduleName);
 		assertFoldedNameDistinct(wb.project.modules, wb.project.codePage, moduleName);
-		const header = kind === 'class'
+		const baseHeader = kind === 'class'
 			? synthesizeClassHeader(moduleName)
 			: synthesizeStandardHeader(moduleName);
+		const header = mergeEditableModuleHeaderAttributes(baseHeader, incomingHeader, kind);
 		const written = withAnnotatedAttributes(joinVbaSource(header, body));
 		attributeChanges = written.changes;
 		wb.project.addModule(moduleName, written.text, kind === 'class' ? 'other' : 'standard');

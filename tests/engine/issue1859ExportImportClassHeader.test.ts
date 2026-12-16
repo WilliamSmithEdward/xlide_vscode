@@ -9,6 +9,10 @@ import {
 	writeModule,
 } from '../../src/vba/projectService';
 import {
+	attributeValue,
+	mergeEditableModuleHeaderAttributes,
+} from '../../src/vba/moduleSource';
+import {
 	ensureClassExportPreamble,
 	exportProjectModules,
 } from '../../src/moduleExport';
@@ -244,4 +248,116 @@ describe('issue #1859: class export preamble and module-kind mismatch replacemen
 			expect(readModule(copy, 'KindFlipProbe').source).toContain('Public Sub Hello()');
 		},
 	);
+
+	it('mergeEditableModuleHeaderAttributes merges only editable attributes and preserves structural ones', () => {
+		const targetClass = [
+			'Attribute VB_Name = "MyClass"',
+			'Attribute VB_Base = "0{FCFB3D2A-A0FA-1068-A738-08002B3371B5}"',
+			'Attribute VB_GlobalNameSpace = False',
+			'Attribute VB_Creatable = False',
+			'Attribute VB_PredeclaredId = False',
+			'Attribute VB_Exposed = False',
+			'',
+		].join('\r\n');
+		const incomingClass = [
+			'VERSION 1.0 CLASS',
+			'BEGIN',
+			"  MultiUse = -1  'True",
+			'END',
+			'Attribute VB_Name = "SpoofedName"',
+			'Attribute VB_Base = "SpoofedBase"',
+			'Attribute VB_PredeclaredId = True',
+			'Attribute VB_Exposed = True',
+			'Attribute VB_Description = "Singleton factory"',
+			'',
+		].join('\r\n');
+
+		const merged = mergeEditableModuleHeaderAttributes(targetClass, incomingClass, 'class');
+		expect(attributeValue(merged, 'VB_Name')).toBe('MyClass');
+		expect(attributeValue(merged, 'VB_Base')).toBe('0{FCFB3D2A-A0FA-1068-A738-08002B3371B5}');
+		expect(attributeValue(merged, 'VB_PredeclaredId')).toBe('True');
+		expect(attributeValue(merged, 'VB_Exposed')).toBe('True');
+		expect(attributeValue(merged, 'VB_Description')).toBe('Singleton factory');
+
+		// Standard modules only accept VB_Description, never class instancing flags.
+		const mergedStd = mergeEditableModuleHeaderAttributes(
+			'Attribute VB_Name = "Mod1"\r\n',
+			'Attribute VB_Name = "Other"\r\nAttribute VB_PredeclaredId = True\r\nAttribute VB_Description = "Helpers"\r\n',
+			'standard',
+		);
+		expect(attributeValue(mergedStd, 'VB_Name')).toBe('Mod1');
+		expect(attributeValue(mergedStd, 'VB_PredeclaredId')).toBe('');
+		expect(attributeValue(mergedStd, 'VB_Description')).toBe('Helpers');
+	});
+
+	it.each(HOST_FIXTURES)(
+		'preserves raw Attribute VB_* header edits on import across $host ($file) while letting @annotations win',
+		({ file }) => {
+			const dir = makeTempDir(`xlide-header-attrs-${path.parse(file).name}-`);
+			const copy = path.join(dir, file);
+			fs.copyFileSync(path.join(FIXTURES_DIR, file), copy);
+
+			// 1. New class imported with raw Attribute VB_* header (no '@PredeclaredId comment).
+			const rawPredeclaredClass = [
+				'VERSION 1.0 CLASS',
+				'BEGIN',
+				"  MultiUse = -1  'True",
+				'END',
+				'Attribute VB_Name = "FactoryClass"',
+				'Attribute VB_GlobalNameSpace = False',
+				'Attribute VB_Creatable = False',
+				'Attribute VB_PredeclaredId = True',
+				'Attribute VB_Exposed = True',
+				'Attribute VB_Description = "Factory helper"',
+				'Option Explicit',
+				'Public Function Create() As FactoryClass',
+				'    Set Create = New FactoryClass',
+				'End Function',
+				'',
+			].join('\r\n');
+			writeModule(copy, 'FactoryClass', rawPredeclaredClass, 'class');
+
+			const afterCreate = readModule(copy, 'FactoryClass', true).source;
+			expect(attributeValue(afterCreate, 'VB_PredeclaredId')).toBe('True');
+			expect(attributeValue(afterCreate, 'VB_Exposed')).toBe('True');
+			expect(attributeValue(afterCreate, 'VB_Description')).toBe('Factory helper');
+
+			// 2. Explicit flip back to False in the imported .cls header is honored.
+			const flippedFalse = rawPredeclaredClass.replace(
+				'Attribute VB_PredeclaredId = True',
+				'Attribute VB_PredeclaredId = False',
+			);
+			writeModule(copy, 'FactoryClass', flippedFalse, 'class');
+			expect(attributeValue(readModule(copy, 'FactoryClass', true).source, 'VB_PredeclaredId')).toBe('False');
+
+			// 3. Rubberduck '@PredeclaredId annotation still takes precedence over a False header line.
+			const withAnnotation = flippedFalse.replace(
+				'Option Explicit',
+				"'@PredeclaredId\r\nOption Explicit",
+			);
+			writeModule(copy, 'FactoryClass', withAnnotation, 'class');
+			expect(attributeValue(readModule(copy, 'FactoryClass', true).source, 'VB_PredeclaredId')).toBe('True');
+		},
+	);
+
+	it('never overwrites document module headers (ThisWorkbook) from an incoming .cls header', () => {
+		const dir = makeTempDir('xlide-header-attrs-doc-');
+		const copy = path.join(dir, 'SheetsFixture.xlsm');
+		fs.copyFileSync(path.join(FIXTURES_DIR, 'SheetsFixture.xlsm'), copy);
+
+		const incomingDoc = [
+			'Attribute VB_Name = "ThisWorkbook"',
+			'Attribute VB_PredeclaredId = False',
+			'Attribute VB_Exposed = False',
+			'Option Explicit',
+			'Private Sub Workbook_Open()',
+			'End Sub',
+			'',
+		].join('\r\n');
+		writeModule(copy, 'ThisWorkbook', incomingDoc, 'class');
+		const after = readModule(copy, 'ThisWorkbook', true).source;
+		expect(attributeValue(after, 'VB_PredeclaredId')).toBe('True');
+		expect(attributeValue(after, 'VB_Exposed')).toBe('True');
+		expect(listModules(copy).find((m) => m.name === 'ThisWorkbook')?.type).toBe('document');
+	});
 });

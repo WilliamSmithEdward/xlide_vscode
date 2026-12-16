@@ -1,6 +1,11 @@
 import { compress, decompress } from '../ovba';
 import { decodeCodePage, encodeCodePage } from '../codePages';
 import { readDirRecords, VbaProject } from '../vbaProject';
+import {
+	joinVbaSource,
+	mergeEditableModuleHeaderAttributes,
+	splitVbaSource,
+} from '../moduleSource';
 import { accessVbaCfb } from '../accessDatabase';
 import type { Cfb } from '../cfb';
 import { decodeRowValues, isAccessFile, type AccessValue } from './accessFormat';
@@ -358,7 +363,13 @@ export class AccessVbaWriter {
 			['ParentId', folderId], ['Name', 'PropData'], ['Type', TYPE_STREAM],
 			['Lv', PROP_DATA], ['DateCreate', when], ['DateUpdate', when],
 		]));
-		const source = [...attributeLines(name, kind), ...normalizeBody(text)].join('\r\n');
+		const baseHeader = `${attributeLines(name, kind).join('\r\n')}\r\n`;
+		const mergedHeader = mergeEditableModuleHeaderAttributes(
+			baseHeader,
+			splitVbaSource(text).header,
+			kind === 'class' ? 'class' : 'standard',
+		);
+		const source = joinVbaSource(mergedHeader, normalizeBody(text).join('\r\n'));
 		this.storage.insertNamedRow(new Map<string, AccessScalar>([
 			['ParentId', ids.streams], ['Name', streamName], ['Type', TYPE_STREAM],
 			['Lv', compress(encodeCodePage(source, codePage))],
