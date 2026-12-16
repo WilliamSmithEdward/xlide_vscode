@@ -1,0 +1,247 @@
+import { describe, it, expect, afterEach } from 'vitest';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import {
+	listModules,
+	readModule,
+	readModules,
+	writeModule,
+} from '../../src/vba/projectService';
+import {
+	ensureClassExportPreamble,
+	exportProjectModules,
+} from '../../src/moduleExport';
+import {
+	buildExportModuleSyncPlan,
+	buildImportModuleSyncPlan,
+} from '../../src/moduleSyncPlan';
+import type { ProjectEngine } from '../../src/projectEngine';
+
+const FIXTURES_DIR = path.resolve(__dirname, '../fixtures/binaries');
+
+const HOST_FIXTURES = [
+	{ host: 'Excel', file: 'SheetsFixture.xlsm' },
+	{ host: 'Word', file: 'WordFixture.docm' },
+	{ host: 'PowerPoint', file: 'PowerPointFixture.pptm' },
+	{ host: 'Access', file: 'AccessFixture.accdb' },
+] as const;
+
+const tempDirs: string[] = [];
+
+function makeTempDir(prefix: string): string {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+	tempDirs.push(dir);
+	return dir;
+}
+
+function makeDirectBridge(projectPath: string): ProjectEngine {
+	return {
+		call: async (method: string, params: Record<string, unknown>) => {
+			const targetPath = (params.path as string | undefined) ?? projectPath;
+			switch (method) {
+				case 'listModules':
+					return listModules(targetPath);
+				case 'readModules':
+					return readModules(targetPath, Boolean(params.full));
+				case 'readModule':
+					return readModule(targetPath, String(params.module), Boolean(params.full));
+				case 'writeModule':
+					return writeModule(
+						targetPath,
+						String(params.module),
+						String(params.source),
+						params.kind === 'class' ? 'class' : 'standard',
+						Boolean(params.replaceKindMismatch),
+					);
+				default:
+					throw new Error(`Unexpected bridge call in test: ${method}`);
+			}
+		},
+	} as unknown as ProjectEngine;
+}
+
+afterEach(() => {
+	while (tempDirs.length > 0) {
+		const dir = tempDirs.pop()!;
+		fs.rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+describe('issue #1859: class export preamble and module-kind mismatch replacement', () => {
+	it('prepends VERSION 1.0 CLASS preamble idempotently and preserves LF line endings', () => {
+		const rawCrlf = 'Attribute VB_Name = "Widget"\r\nOption Explicit\r\n';
+		const withPreamble = ensureClassExportPreamble(rawCrlf);
+		expect(withPreamble.startsWith("VERSION 1.0 CLASS\r\nBEGIN\r\n  MultiUse = -1  'True\r\nEND\r\nAttribute VB_Name = \"Widget\"\r\n")).toBe(true);
+		expect(ensureClassExportPreamble(withPreamble)).toBe(withPreamble);
+
+		const rawLf = 'Attribute VB_Name = "Widget"\nOption Explicit\n';
+		expect(ensureClassExportPreamble(rawLf)).toBe(
+			"VERSION 1.0 CLASS\nBEGIN\n  MultiUse = -1  'True\nEND\nAttribute VB_Name = \"Widget\"\nOption Explicit\n",
+		);
+	});
+
+	it('exports normal class modules with VERSION 1.0 CLASS but omits it on document and standard modules', async () => {
+		const dir = makeTempDir('xlide-1859-export-');
+		const exportDir = path.join(dir, 'exported');
+		const bridge = {
+			call: async (method: string) => {
+				if (method === 'readModules') {
+					return [
+						{
+							name: 'NormalClass',
+							type: 'class',
+							source: 'Attribute VB_Name = "NormalClass"\r\nAttribute VB_GlobalNameSpace = False\r\nOption Explicit\r\n',
+						},
+						{
+							name: 'ThisWorkbook',
+							type: 'document',
+							documentType: 'workbook',
+							source: 'Attribute VB_Name = "ThisWorkbook"\r\nOption Explicit\r\n',
+						},
+						{
+							name: 'Sheet1',
+							type: 'document',
+							documentType: 'worksheet',
+							source: 'Attribute VB_Name = "Sheet1"\r\nOption Explicit\r\n',
+						},
+						{
+							name: 'Helpers',
+							type: 'standard',
+							source: 'Attribute VB_Name = "Helpers"\r\nOption Explicit\r\n',
+						},
+					];
+				}
+				throw new Error(`Unexpected call: ${method}`);
+			},
+		} as unknown as ProjectEngine;
+
+		const fakeWorkbook = path.join(dir, 'Book.xlsm');
+		await exportProjectModules(bridge, {
+			filePath: fakeWorkbook,
+			exportFolder: exportDir,
+			exportMode: 'updateOnly',
+			folderLayout: 'flat',
+		});
+
+		const normalClassText = fs.readFileSync(path.join(exportDir, 'NormalClass.cls'), 'utf8');
+		const thisWorkbookText = fs.readFileSync(path.join(exportDir, 'ThisWorkbook.cls'), 'utf8');
+		const sheet1Text = fs.readFileSync(path.join(exportDir, 'Sheet1.cls'), 'utf8');
+		const helpersText = fs.readFileSync(path.join(exportDir, 'Helpers.bas'), 'utf8');
+
+		expect(normalClassText.startsWith("VERSION 1.0 CLASS\r\nBEGIN\r\n  MultiUse = -1  'True\r\nEND\r\n")).toBe(true);
+		expect(thisWorkbookText.startsWith('VERSION 1.0 CLASS')).toBe(false);
+		expect(sheet1Text.startsWith('VERSION 1.0 CLASS')).toBe(false);
+		expect(helpersText.startsWith('VERSION 1.0 CLASS')).toBe(false);
+
+		// Export plan and import plan both treat the freshly exported files as unchanged.
+		const exportPlan = await buildExportModuleSyncPlan(bridge, {
+			projectPath: fakeWorkbook,
+			exportFolder: exportDir,
+			folderLayout: 'flat',
+		});
+		expect(exportPlan.items.every((item) => item.status === 'unchanged')).toBe(true);
+
+		const importPlan = await buildImportModuleSyncPlan(bridge, {
+			projectPath: fakeWorkbook,
+			importFolder: exportDir,
+			folderLayout: 'flat',
+		});
+		expect(importPlan.items.every((item) => item.status === 'unchanged')).toBe(true);
+	});
+
+	it('flags standard/class kind mismatches as will-update in buildImportModuleSyncPlan even when bodies match', async () => {
+		const dir = makeTempDir('xlide-1859-mismatch-plan-');
+		const importDir = path.join(dir, 'src');
+		fs.mkdirSync(importDir, { recursive: true });
+		fs.writeFileSync(
+			path.join(importDir, 'MisimportedClass.cls'),
+			"VERSION 1.0 CLASS\r\nBEGIN\r\n  MultiUse = -1  'True\r\nEND\r\nAttribute VB_Name = \"MisimportedClass\"\r\nOption Explicit\r\nPublic Value As Long\r\n",
+			'utf8',
+		);
+		fs.writeFileSync(
+			path.join(importDir, 'MisimportedStd.bas'),
+			'Attribute VB_Name = "MisimportedStd"\r\nOption Explicit\r\nPublic Sub Ping()\r\nEnd Sub\r\n',
+			'utf8',
+		);
+
+		const bridge = {
+			call: async (method: string) => {
+				if (method === 'readModules') {
+					return [
+						{
+							name: 'MisimportedClass',
+							type: 'standard',
+							source: 'Attribute VB_Name = "MisimportedClass"\r\nOption Explicit\r\nPublic Value As Long\r\n',
+						},
+						{
+							name: 'MisimportedStd',
+							type: 'class',
+							source: 'Attribute VB_Name = "MisimportedStd"\r\nOption Explicit\r\nPublic Sub Ping()\r\nEnd Sub\r\n',
+						},
+					];
+				}
+				throw new Error(`Unexpected call: ${method}`);
+			},
+		} as unknown as ProjectEngine;
+
+		const plan = await buildImportModuleSyncPlan(bridge, {
+			projectPath: path.join(dir, 'Book.xlsm'),
+			importFolder: importDir,
+			folderLayout: 'flat',
+		});
+		const clsItem = plan.items.find((item) => item.moduleName === 'MisimportedClass');
+		const stdItem = plan.items.find((item) => item.moduleName === 'MisimportedStd');
+
+		expect(clsItem?.kindMismatch).toBe(true);
+		expect(clsItem?.status).toBe('will-update');
+		expect(clsItem?.moduleType).toBe('class');
+		expect(clsItem?.checked).toBe(true);
+		expect(clsItem?.warning).toMatch(/Kind mismatch/i);
+
+		expect(stdItem?.kindMismatch).toBe(true);
+		expect(stdItem?.status).toBe('will-update');
+		expect(stdItem?.moduleType).toBe('standard');
+		expect(stdItem?.checked).toBe(true);
+		expect(stdItem?.warning).toMatch(/Kind mismatch/i);
+	});
+
+	it.each(HOST_FIXTURES)(
+		'replaces standard <-> class kind mismatches cleanly on $host ($file) and exports class with VERSION 1.0 CLASS',
+		async ({ file }) => {
+			const dir = makeTempDir(`xlide-1859-${path.parse(file).name}-`);
+			const copy = path.join(dir, file);
+			fs.copyFileSync(path.join(FIXTURES_DIR, file), copy);
+
+			// Seed a standard module that should actually be a class module.
+			writeModule(copy, 'KindFlipProbe', 'Option Explicit\r\nPublic Tag As String\r\n', 'standard');
+			expect(listModules(copy).find((m) => m.name === 'KindFlipProbe')?.type).toBe('standard');
+
+			// Default writeModule (replaceKindMismatch = false) preserves existing kind.
+			writeModule(copy, 'KindFlipProbe', 'Option Explicit\r\nPublic Tag As String\r\n', 'class');
+			expect(listModules(copy).find((m) => m.name === 'KindFlipProbe')?.type).toBe('standard');
+
+			// With replaceKindMismatch = true, standard -> class replaces the module as a class.
+			writeModule(copy, 'KindFlipProbe', 'Option Explicit\r\nPublic Tag As String\r\n', 'class', true);
+			expect(listModules(copy).find((m) => m.name === 'KindFlipProbe')?.type).toBe('class');
+
+			// Exporting the class includes VERSION 1.0 CLASS on every Office host (including Access).
+			const exportDir = path.join(dir, 'exported');
+			const bridge = makeDirectBridge(copy);
+			await exportProjectModules(bridge, {
+				filePath: copy,
+				exportFolder: exportDir,
+				exportMode: 'updateOnly',
+				folderLayout: 'flat',
+			});
+			const exportedClass = fs.readFileSync(path.join(exportDir, 'KindFlipProbe.cls'), 'utf8');
+			expect(exportedClass.startsWith("VERSION 1.0 CLASS\r\nBEGIN\r\n  MultiUse = -1  'True\r\nEND\r\n")).toBe(true);
+			expect(exportedClass).toContain('Public Tag As String');
+
+			// And class -> standard works cleanly in reverse too.
+			writeModule(copy, 'KindFlipProbe', 'Option Explicit\r\nPublic Sub Hello()\r\nEnd Sub\r\n', 'standard', true);
+			expect(listModules(copy).find((m) => m.name === 'KindFlipProbe')?.type).toBe('standard');
+			expect(readModule(copy, 'KindFlipProbe').source).toContain('Public Sub Hello()');
+		},
+	);
+});

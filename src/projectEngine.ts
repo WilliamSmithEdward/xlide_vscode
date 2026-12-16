@@ -369,6 +369,7 @@ export class ProjectEngine implements vscode.Disposable {
 					str(p, 'module'),
 					text(p, 'source'),
 					p.kind === 'class' ? 'class' : 'standard',
+					optionalBool(p, 'replaceKindMismatch'),
 				);
 			case 'renameModule':
 				return svc.renameModule(str(p, 'path'), str(p, 'module'), str(p, 'newName'));

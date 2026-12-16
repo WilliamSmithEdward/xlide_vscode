@@ -2469,6 +2469,7 @@ export function writeModule(
 	moduleName: string,
 	source: string,
 	kind: 'standard' | 'class' = 'standard',
+	replaceKindMismatch = false,
 ): WriteResult {
 	assertProjectAccess(filePath);
 	if (isVb6ProjectPath(filePath)) {
@@ -2483,10 +2484,29 @@ export function writeModule(
 	const existing = wb.project.getModule(moduleName);
 	let attributeChanges: string[] = [];
 	if (existing) {
-		const { header } = splitVbaSource(existing.source);
-		const written = withAnnotatedAttributes(joinVbaSource(header, body));
-		attributeChanges = written.changes;
-		wb.project.setModuleSource(existing.name, written.text);
+		const existingType: ModuleType = existing.kind === 'standard'
+			? 'standard'
+			: (() => {
+				const classified = classifyModuleType(existing.name, existing.sourceHeader);
+				return classified === 'standard' ? 'class' : classified;
+			})();
+		const shouldReplaceKind = replaceKindMismatch
+			&& ((existingType === 'standard' && kind === 'class')
+				|| (existingType === 'class' && kind === 'standard'));
+		if (shouldReplaceKind) {
+			const header = kind === 'class'
+				? synthesizeClassHeader(existing.name)
+				: synthesizeStandardHeader(existing.name);
+			const written = withAnnotatedAttributes(joinVbaSource(header, body));
+			attributeChanges = written.changes;
+			wb.project.deleteModule(existing.name);
+			wb.project.addModule(existing.name, written.text, kind === 'class' ? 'other' : 'standard');
+		} else {
+			const { header } = splitVbaSource(existing.source);
+			const written = withAnnotatedAttributes(joinVbaSource(header, body));
+			attributeChanges = written.changes;
+			wb.project.setModuleSource(existing.name, written.text);
+		}
 	} else {
 		assertValidModuleName(wb.container, moduleName);
 		assertFoldedNameDistinct(wb.project.modules, wb.project.codePage, moduleName);

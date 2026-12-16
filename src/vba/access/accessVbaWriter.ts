@@ -1190,16 +1190,34 @@ export function applyAccessVbaProject(data: Buffer, project: Cfb): Buffer {
 	const after = VbaProject.parse(project);
 	const had = new Map(before.modules.map((module) => [module.name.toLowerCase(), module]));
 	const has = new Map(after.modules.map((module) => [module.name.toLowerCase(), module]));
-	const added = [...has.values()].filter((module) => !had.has(module.name.toLowerCase()));
-	const removed = [...had.values()].filter((module) => !has.has(module.name.toLowerCase()));
+	const kindChangedKeys = new Set<string>();
+	for (const module of has.values()) {
+		const key = module.name.toLowerCase();
+		const original = had.get(key);
+		if (original !== undefined && original.kind !== module.kind) {
+			kindChangedKeys.add(key);
+		}
+	}
+	const added = [...has.values()].filter((module) =>
+		!had.has(module.name.toLowerCase()) || kindChangedKeys.has(module.name.toLowerCase()));
+	const removed = [...had.values()].filter((module) =>
+		!has.has(module.name.toLowerCase()) || kindChangedKeys.has(module.name.toLowerCase()));
 	const caseRenamed = [...has.values()].flatMap((module) => {
-		const original = had.get(module.name.toLowerCase());
+		const key = module.name.toLowerCase();
+		if (kindChangedKeys.has(key)) {
+			return [];
+		}
+		const original = had.get(key);
 		return original !== undefined && original.name !== module.name
 			? [{ from: original, to: module }]
 			: [];
 	});
 	const changed = [...has.values()].filter((module) => {
-		const original = had.get(module.name.toLowerCase());
+		const key = module.name.toLowerCase();
+		if (kindChangedKeys.has(key)) {
+			return false;
+		}
+		const original = had.get(key);
 		if (original === undefined) {
 			return false;
 		}

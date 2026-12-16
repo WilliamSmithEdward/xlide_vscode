@@ -275,10 +275,12 @@ export async function writeProjectModule(
         source: string;
         /** VBA module kind for the backend (e.g. 'standard', 'class'). */
         kind?: string;
+        /** When true, replace an existing standard/class module whose kind disagrees with `kind`. */
+        replaceKindMismatch?: boolean;
     },
     options: ProjectModuleOperationOptions = {},
 ): Promise<ProjectModuleMutationResult> {
-    const { filePath, moduleName, source, kind } = request;
+    const { filePath, moduleName, source, kind, replaceKindMismatch } = request;
     // Any other write makes the recorded rename's before-images stale: putting
     // them back would discard whatever this write is about to do. The undo path
     // takes the snapshot before it writes, so it is not tripped by its own
@@ -290,6 +292,7 @@ export async function writeProjectModule(
             module: moduleName,
             source,
             ...(kind !== undefined ? { kind } : {}),
+            ...(replaceKindMismatch ? { replaceKindMismatch: true } : {}),
         }),
     );
     // Defensive: the backend signals failure by rejecting, but an explicit

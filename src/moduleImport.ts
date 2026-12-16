@@ -10,7 +10,9 @@ import * as path from 'path';
 import { splitFrmSource } from './vba/formDesigner';
 import { readFolderAnnotation, setFolderAnnotation } from './vba/folderAnnotation';
 import { classifyModuleType } from './vba/projectService';
-import { folderPathFromRelativeName, withExportFolderLock } from './moduleExport';
+import { ensureClassExportPreamble, folderPathFromRelativeName, withExportFolderLock } from './moduleExport';
+import { runWriteWithHostCoordination } from './officeWriteCoordinator';
+import { PROJECT_LOCKED_ERROR_RE } from './xlideCommandLog';
 import { normalizeEol } from './vbaSourceScan';
 import type { ModuleSyncPlan, ModuleSyncPlanItem } from './moduleSyncPlan';
 import { updateProjectModuleSyncSettings } from './projectModuleSyncSettings';
@@ -90,136 +92,185 @@ export async function applyImportModuleSyncPlan(
     const skipped: ImportSkip[] = [];
     const failed: string[] = [];
 
-    for (const item of selectedModuleSyncItems(plan, selectedIds)) {
-        if (item.status === 'unchanged') {
-            skipped.push({ moduleName: item.moduleName, relativeName: item.relativeName, reason: 'unchanged' });
-            continue;
-        }
-        if (item.status === 'will-remove') {
-            try {
-                log(`[${tag}] Deleting project module ${item.moduleName} during import true-up`);
-                await deleteProjectModule(deps, {
-                    filePath: plan.projectPath,
+    const itemsToApply = selectedModuleSyncItems(plan, selectedIds);
+    const hasMutations = itemsToApply.some(
+        (item) => item.status !== 'unchanged'
+            && item.status !== 'read-error'
+            && item.status !== 'skipping-import'
+            && !(item.unsupportedDirectCreation && !item.existsInProject),
+    );
+    let lastAttemptedItem: ModuleSyncPlanItem | undefined;
+    const runBatch = async (): Promise<void> => {
+        written.length = 0;
+        removed.length = 0;
+        skipped.length = 0;
+        failed.length = 0;
+        lastAttemptedItem = undefined;
+
+        for (const item of itemsToApply) {
+            if (item.status === 'unchanged') {
+                skipped.push({ moduleName: item.moduleName, relativeName: item.relativeName, reason: 'unchanged' });
+                continue;
+            }
+            if (item.status === 'will-remove') {
+                lastAttemptedItem = item;
+                try {
+                    log(`[${tag}] Deleting project module ${item.moduleName} during import true-up`);
+                    await deleteProjectModule(deps, {
+                        filePath: plan.projectPath,
+                        moduleName: item.moduleName,
+                    }, { refreshProjectState: false });
+                    removed.push(item.relativeName);
+                    recordWriteAudit({
+                        command,
+                        operation: 'delete-module',
+                        outcome: 'succeeded',
+                        projectPath: plan.projectPath,
+                        moduleName: item.moduleName,
+                        summary: 'Import true-up: 1 removed',
+                    });
+                } catch (err) {
+                    if (written.length === 0 && removed.length === 0 && PROJECT_LOCKED_ERROR_RE.test(errorMessage(err))) {
+                        throw err;
+                    }
+                    failed.push(item.relativeName);
+                    recordWriteAudit({
+                        command,
+                        operation: 'delete-module',
+                        outcome: 'failed',
+                        projectPath: plan.projectPath,
+                        moduleName: item.moduleName,
+                        summary: 'Import true-up: 0 removed, 1 failed',
+                        error: err,
+                    });
+                    log(`[${tag}] Error deleting ${item.moduleName}: ${errorMessage(err)}`);
+                }
+                continue;
+            }
+            if (item.status === 'read-error') {
+                skipped.push({
                     moduleName: item.moduleName,
-                }, { refreshProjectState: false });
-                removed.push(item.relativeName);
+                    relativeName: item.relativeName,
+                    reason: item.detail ?? 'read error',
+                });
+                continue;
+            }
+            if (item.status === 'skipping-import' || (item.unsupportedDirectCreation && !item.existsInProject)) {
+                skipped.push({
+                    moduleName: item.moduleName,
+                    relativeName: item.relativeName,
+                    reason: `${item.moduleType} cannot be created directly`,
+                });
                 recordWriteAudit({
                     command,
-                    operation: 'delete-module',
+                    operation: 'import-module',
+                    outcome: 'skipped',
+                    projectPath: plan.projectPath,
+                    moduleName: item.moduleName,
+                    sourcePath: item.sourcePath,
+                    summary: 'Import module: 0 changed, 1 skipped',
+                });
+                continue;
+            }
+
+            lastAttemptedItem = item;
+            try {
+                if (!item.sourcePath) {
+                    throw new Error(`Missing source path for ${item.moduleName}.`);
+                }
+                const sourcePath = item.sourcePath;
+                const isFrm = /\.frm$/i.test(item.relativeName);
+                const frxPath = isFrm ? sourcePath.replace(/\.frm$/i, '.frx') : undefined;
+                // Read both .frm and sibling .frx under a single folder lock so a
+                // concurrent export cannot tear the pair between reads.
+                const { rawSource, frx } = await withExportFolderLock(plan.folderPath, async () => {
+                    const text = await fs.promises.readFile(sourcePath, 'utf8');
+                    const sidecar = frxPath && item.existsInProject
+                        ? await fs.promises.readFile(frxPath).catch(() => undefined)
+                        : undefined;
+                    return { rawSource: text, frx: sidecar };
+                });
+                const source = plan.adjustFolderAnnotations && item.folderMismatch
+                    ? setFolderAnnotation(rawSource, item.diskFolder)
+                    : rawSource;
+                const before = options.agentReviewHandled
+                    ? await moduleBefore(deps, plan.projectPath, item.moduleName)
+                    : { before: '', beforeExisted: item.existsInProject };
+                log(`[${tag}] Importing ${item.moduleName} from ${item.relativeName}`);
+                await writeProjectModule(deps, {
+                    filePath: plan.projectPath,
+                    moduleName: item.moduleName,
+                    source,
+                    kind: item.moduleType,
+                    replaceKindMismatch: item.kindMismatch === true,
+                }, { refreshProjectState: false, agentReviewHandled: options.agentReviewHandled });
+                // Record the completed code write before designer import so a
+                // designer failure still refreshes project state and preserves
+                // pending agent review for the code that was already written.
+                written.push({ moduleName: item.moduleName, relativeName: item.relativeName, ...before });
+                // A .frm carries the form's designer in a sibling .frx; when the
+                // pair is present and the form exists, the designer travels too.
+                if (frx && frxPath) {
+                    const designerBlock = splitFrmSource(source)?.designerBlock;
+                    log(`[${tag}] Importing designer for ${item.moduleName} from ${path.basename(frxPath)}`);
+                    await writeProjectFormDesigner(deps, {
+                        filePath: plan.projectPath,
+                        moduleName: item.moduleName,
+                        frx,
+                        frmDesignerBlock: designerBlock,
+                    }, { refreshProjectState: false });
+                }
+                recordWriteAudit({
+                    command,
+                    operation: 'import-module',
                     outcome: 'succeeded',
                     projectPath: plan.projectPath,
                     moduleName: item.moduleName,
-                    summary: 'Import true-up: 1 removed',
+                    sourcePath: item.sourcePath,
+                    summary: 'Import module: 1 changed',
                 });
             } catch (err) {
+                if (written.length === 0 && removed.length === 0 && PROJECT_LOCKED_ERROR_RE.test(errorMessage(err))) {
+                    throw err;
+                }
                 failed.push(item.relativeName);
                 recordWriteAudit({
                     command,
-                    operation: 'delete-module',
+                    operation: 'import-module',
                     outcome: 'failed',
                     projectPath: plan.projectPath,
                     moduleName: item.moduleName,
-                    summary: 'Import true-up: 0 removed, 1 failed',
+                    sourcePath: item.sourcePath,
+                    summary: 'Import module: 0 changed, 1 failed',
                     error: err,
                 });
-                log(`[${tag}] Error deleting ${item.moduleName}: ${errorMessage(err)}`);
+                log(`[${tag}] Error importing ${item.moduleName}: ${errorMessage(err)}`);
             }
-            continue;
         }
-        if (item.status === 'read-error') {
-            skipped.push({
-                moduleName: item.moduleName,
-                relativeName: item.relativeName,
-                reason: item.detail ?? 'read error',
-            });
-            continue;
-        }
-        if (item.status === 'skipping-import' || (item.unsupportedDirectCreation && !item.existsInProject)) {
-            skipped.push({
-                moduleName: item.moduleName,
-                relativeName: item.relativeName,
-                reason: `${item.moduleType} cannot be created directly`,
-            });
-            recordWriteAudit({
-                command,
-                operation: 'import-module',
-                outcome: 'skipped',
-                projectPath: plan.projectPath,
-                moduleName: item.moduleName,
-                sourcePath: item.sourcePath,
-                summary: 'Import module: 0 changed, 1 skipped',
-            });
-            continue;
-        }
+    };
 
-        try {
-            if (!item.sourcePath) {
-                throw new Error(`Missing source path for ${item.moduleName}.`);
-            }
-            const sourcePath = item.sourcePath;
-            const isFrm = /\.frm$/i.test(item.relativeName);
-            const frxPath = isFrm ? sourcePath.replace(/\.frm$/i, '.frx') : undefined;
-            // Read both .frm and sibling .frx under a single folder lock so a
-            // concurrent export cannot tear the pair between reads.
-            const { rawSource, frx } = await withExportFolderLock(plan.folderPath, async () => {
-                const text = await fs.promises.readFile(sourcePath, 'utf8');
-                const sidecar = frxPath && item.existsInProject
-                    ? await fs.promises.readFile(frxPath).catch(() => undefined)
-                    : undefined;
-                return { rawSource: text, frx: sidecar };
-            });
-            const source = plan.adjustFolderAnnotations && item.folderMismatch
-                ? setFolderAnnotation(rawSource, item.diskFolder)
-                : rawSource;
-            const before = options.agentReviewHandled
-                ? await moduleBefore(deps, plan.projectPath, item.moduleName)
-                : { before: '', beforeExisted: item.existsInProject };
-            log(`[${tag}] Importing ${item.moduleName} from ${item.relativeName}`);
-            await writeProjectModule(deps, {
-                filePath: plan.projectPath,
-                moduleName: item.moduleName,
-                source,
-                kind: item.moduleType,
-            }, { refreshProjectState: false, agentReviewHandled: options.agentReviewHandled });
-            // Record the completed code write before designer import so a
-            // designer failure still refreshes project state and preserves
-            // pending agent review for the code that was already written.
-            written.push({ moduleName: item.moduleName, relativeName: item.relativeName, ...before });
-            // A .frm carries the form's designer in a sibling .frx; when the
-            // pair is present and the form exists, the designer travels too.
-            if (frx && frxPath) {
-                const designerBlock = splitFrmSource(source)?.designerBlock;
-                log(`[${tag}] Importing designer for ${item.moduleName} from ${path.basename(frxPath)}`);
-                await writeProjectFormDesigner(deps, {
-                    filePath: plan.projectPath,
-                    moduleName: item.moduleName,
-                    frx,
-                    frmDesignerBlock: designerBlock,
-                }, { refreshProjectState: false });
-            }
-            recordWriteAudit({
-                command,
-                operation: 'import-module',
-                outcome: 'succeeded',
-                projectPath: plan.projectPath,
-                moduleName: item.moduleName,
-                sourcePath: item.sourcePath,
-                summary: 'Import module: 1 changed',
-            });
-        } catch (err) {
-            failed.push(item.relativeName);
-            recordWriteAudit({
-                command,
-                operation: 'import-module',
-                outcome: 'failed',
-                projectPath: plan.projectPath,
-                moduleName: item.moduleName,
-                sourcePath: item.sourcePath,
-                summary: 'Import module: 0 changed, 1 failed',
-                error: err,
-            });
-            log(`[${tag}] Error importing ${item.moduleName}: ${errorMessage(err)}`);
+    try {
+        if (hasMutations) {
+            await runWriteWithHostCoordination(plan.projectPath, runBatch, log);
+        } else {
+            await runBatch();
         }
+    } catch (err) {
+        const target = lastAttemptedItem;
+        const operation = target?.status === 'will-remove' ? 'delete-module' : 'import-module';
+        const label = target?.relativeName ?? path.basename(plan.projectPath);
+        failed.push(label);
+        recordWriteAudit({
+            command,
+            operation,
+            outcome: 'failed',
+            projectPath: plan.projectPath,
+            moduleName: target?.moduleName,
+            sourcePath: target?.sourcePath,
+            summary: `${operation === 'delete-module' ? 'Import true-up: 0 removed' : 'Import module: 0 changed'}, 1 failed`,
+            error: err,
+        });
+        log(`[${tag}] Error importing ${target?.moduleName ?? path.basename(plan.projectPath)}: ${errorMessage(err)}`);
     }
 
     if (written.length > 0 || removed.length > 0) {
@@ -327,7 +378,11 @@ export async function importSingleModuleFile(
     const live = liveModules.find((mod) => mod.name.toLowerCase() === params.moduleName.toLowerCase());
     const existsInProject = Boolean(live);
     const moduleName = live?.name ?? params.moduleName;
-    const moduleType = live?.type ?? inferredType;
+    const kindMismatch = Boolean(
+        live && ((live.type === 'standard' && inferredType === 'class')
+            || (live.type === 'class' && inferredType === 'standard')),
+    );
+    const moduleType = kindMismatch ? inferredType : (live?.type ?? inferredType);
 
     if (!existsInProject && (inferredType === 'document' || inferredType === 'userform')) {
         const reason = `${inferredType === 'document' ? 'Document module' : 'UserForm'} cannot be created directly`;
@@ -349,15 +404,18 @@ export async function importSingleModuleFile(
         };
     }
 
-    if (existsInProject) {
+    if (existsInProject && !kindMismatch) {
         try {
             const current = await deps.bridge.call<{ source: string }>('readModule', {
                 path: params.projectPath,
                 module: moduleName,
                 full: true,
             });
+            const currentComparable = live?.type === 'class'
+                ? ensureClassExportPreamble(current.source)
+                : current.source;
             const comparableSource = ext === '.frm' ? (splitFrmSource(source)?.moduleText ?? source) : source;
-            if (normalizeEol(current.source) === normalizeEol(comparableSource)) {
+            if (normalizeEol(currentComparable) === normalizeEol(comparableSource)) {
                 return {
                     status: 'unchanged',
                     moduleName,
@@ -383,6 +441,7 @@ export async function importSingleModuleFile(
         moduleName,
         source,
         kind: moduleType,
+        replaceKindMismatch: kindMismatch,
     }, { refreshProjectState: false });
 
     try {

@@ -69,6 +69,8 @@ export interface ModuleSyncPlanItem {
     diskFolder?: string;
     annotatedFolder?: string;
     folderMismatch?: boolean;
+    /** True when the project has a standard module and the file is a class (or vice versa). */
+    kindMismatch?: boolean;
     leftTitle: string;
     rightTitle: string;
     leftCode: string;
@@ -294,7 +296,8 @@ export async function buildImportModuleSyncPlan(
     const items = await Promise.all(repoFiles.map(async (repo): Promise<ModuleSyncPlanItem> => {
         const live = liveByName.get(repo.moduleName.toLowerCase());
         const existsInProject = Boolean(live);
-        const moduleType = live?.type ?? repo.inferredType;
+        const kindMismatch = Boolean(live && isReplaceableKindMismatch(live.type, repo.inferredType));
+        const moduleType = kindMismatch ? repo.inferredType : (live?.type ?? repo.inferredType);
         const duplicates = filesByModuleName.get(repo.moduleName.toLowerCase()) ?? [];
         const isDuplicate = duplicates.length > 1;
         const diskFolder = folderLayout === 'folders' ? folderPathFromRelativeName(repo.file) : undefined;
@@ -310,7 +313,7 @@ export async function buildImportModuleSyncPlan(
             : '';
         const repoDisplaySource = editorPreviewSource(effectiveSource);
         const projectDisplaySource = editorPreviewSource(projectSource);
-        const equal = !isDuplicate && existsInProject &&
+        const equal = !isDuplicate && !kindMismatch && existsInProject &&
             moduleSyncSourcesEqual(moduleType, effectiveSource, projectSource);
         const status: ModuleSyncItemStatus = isDuplicate
             ? 'read-error'
@@ -330,9 +333,11 @@ export async function buildImportModuleSyncPlan(
             ? `Duplicate module name "${repo.moduleName}" found in: ${duplicates.join(', ')}. VBA module names must be unique per project.`
             : unsupportedDirectCreation
                 ? `${moduleKindLabel(repo.subtype)} modules cannot be created directly. XLIDE will skip this import unless the module already exists in the project.`
-                : documentLike(moduleType)
-                    ? `${moduleKindLabel(moduleType)} code can be updated because the module already exists in the project.`
-                    : undefined;
+                : kindMismatch && live
+                    ? `Kind mismatch: project has a ${moduleKindLabel(live.type).toLowerCase()}, but "${repo.file}" is a ${moduleKindLabel(repo.inferredType).toLowerCase()}. Importing will replace it as a ${moduleKindLabel(repo.inferredType).toLowerCase()}.`
+                    : documentLike(moduleType)
+                        ? `${moduleKindLabel(moduleType)} code can be updated because the module already exists in the project.`
+                        : undefined;
         const warning = [baseWarning, folderNote].filter(Boolean).join(' ') || undefined;
 
         return {
@@ -346,13 +351,18 @@ export async function buildImportModuleSyncPlan(
             checked: !isDuplicate && (status === 'will-update' || status === 'will-create'),
             selectable: !isDuplicate,
             warning,
-            detail: isDuplicate ? 'Duplicate module name' : statusLabel(status),
+            detail: isDuplicate
+                ? 'Duplicate module name'
+                : kindMismatch
+                    ? `Will replace as ${repo.inferredType} module`
+                    : statusLabel(status),
             existsInProject,
             existsInRepo: true,
             unsupportedDirectCreation,
             diskFolder,
             annotatedFolder,
             folderMismatch,
+            kindMismatch,
             leftTitle: `Repo: ${repo.file}`,
             rightTitle: importProjectTitle(repo.moduleName, status),
             leftCode: repoDisplaySource,
@@ -565,6 +575,11 @@ function importProjectTitle(moduleName: string, status: ModuleSyncItemStatus): s
  * never clears. The stripped comparison is exactly the text the plan's own
  * default diff shows, so the status and the diff always agree.
  */
+function isReplaceableKindMismatch(liveType: string, repoType: string): boolean {
+    return (liveType === 'standard' && repoType === 'class')
+        || (liveType === 'class' && repoType === 'standard');
+}
+
 function moduleSyncSourcesEqual(
     moduleType: string | undefined,
     left: string,
