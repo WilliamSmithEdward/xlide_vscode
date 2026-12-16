@@ -21,6 +21,7 @@ import {
 import { measurePerformance } from './performanceTrace';
 import { isVbaAttributeLine, normalizeEol, vbaHeaderBlockEnd } from './vbaSourceScan';
 import { fileExists } from './util/fs';
+import { decodeVbaSourceBytes } from './vba/codePages';
 import { readFolderAnnotation, setFolderAnnotation } from './vba/folderAnnotation';
 import { classifyModuleType } from './vba/projectService';
 
@@ -147,7 +148,7 @@ export async function buildExportModuleSyncPlan(
         const targetPath = path.join(params.exportFolder, relativeName);
         const existsInRepo = await fileExists(targetPath);
         const repoSource = existsInRepo
-            ? await fs.promises.readFile(targetPath, 'utf8')
+            ? decodeVbaSourceBytes(await fs.promises.readFile(targetPath))
             : '';
         const liveDisplaySource = editorPreviewSource(liveSource);
         const repoDisplaySource = editorPreviewSource(repoSource);
@@ -190,7 +191,7 @@ export async function buildExportModuleSyncPlan(
             const stalePath = path.join(params.exportFolder, relPath);
             let repoSource: string;
             try {
-                repoSource = await fs.promises.readFile(stalePath, 'utf8');
+                repoSource = decodeVbaSourceBytes(await fs.promises.readFile(stalePath));
             } catch {
                 // A concurrent delete between computeStaleExportFiles' existence
                 // check and this read just means there is nothing left to remove;
@@ -580,6 +581,30 @@ function isReplaceableKindMismatch(liveType: string, repoType: string): boolean 
         || (liveType === 'class' && repoType === 'standard');
 }
 
+function stripHeaderVbBase(source: string): string {
+    const normalized = normalizeEol(source);
+    const lines = normalized.split('\n');
+    const headerEnd = vbaHeaderBlockEnd(lines);
+    let i = headerEnd;
+    let changed = false;
+    const out: string[] = lines.slice(0, headerEnd);
+    while (i < lines.length && isVbaAttributeLine(lines[i])) {
+        if (/^\s*Attribute\s+VB_Base\s*=/i.test(lines[i])) {
+            changed = true;
+        } else {
+            out.push(lines[i]);
+        }
+        i++;
+    }
+    if (!changed) {
+        return normalized;
+    }
+    for (; i < lines.length; i++) {
+        out.push(lines[i]);
+    }
+    return out.join('\n');
+}
+
 function moduleSyncSourcesEqual(
     moduleType: string | undefined,
     left: string,
@@ -587,6 +612,9 @@ function moduleSyncSourcesEqual(
 ): boolean {
     if (moduleType === 'userform') {
         return editorPreviewSource(left) === editorPreviewSource(right);
+    }
+    if (moduleType === 'class') {
+        return stripHeaderVbBase(left) === stripHeaderVbBase(right);
     }
     return normalizeEol(left) === normalizeEol(right);
 }
@@ -632,7 +660,7 @@ export function statusLabel(status: ModuleSyncItemStatus): string {
 
 async function readRepoModuleFile(folder: string, file: string): Promise<RepoModuleFile> {
     const sourcePath = path.join(folder, file);
-    const source = await fs.promises.readFile(sourcePath, 'utf8');
+    const source = decodeVbaSourceBytes(await fs.promises.readFile(sourcePath));
     const ext = path.extname(file).toLowerCase();
     const moduleName = sanitizeFileName(path.basename(file, ext)) || path.basename(file, ext);
     // A .frm is a form by its name alone, the way a .bas is standard; only a

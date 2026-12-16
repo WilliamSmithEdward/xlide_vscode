@@ -8,6 +8,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { splitFrmSource } from './vba/formDesigner';
+import { decodeVbaSourceBytes } from './vba/codePages';
 import { readFolderAnnotation, setFolderAnnotation } from './vba/folderAnnotation';
 import { classifyModuleType } from './vba/projectService';
 import { ensureClassExportPreamble, folderPathFromRelativeName, withExportFolderLock } from './moduleExport';
@@ -184,7 +185,7 @@ export async function applyImportModuleSyncPlan(
                 // Read both .frm and sibling .frx under a single folder lock so a
                 // concurrent export cannot tear the pair between reads.
                 const { rawSource, frx } = await withExportFolderLock(plan.folderPath, async () => {
-                    const text = await fs.promises.readFile(sourcePath, 'utf8');
+                    const text = decodeVbaSourceBytes(await fs.promises.readFile(sourcePath));
                     const sidecar = frxPath && item.existsInProject
                         ? await fs.promises.readFile(frxPath).catch(() => undefined)
                         : undefined;
@@ -352,8 +353,8 @@ export async function importSingleModuleFile(
     params: ImportSingleModuleFileParams,
 ): Promise<ImportSingleModuleFileResult> {
     const tag = 'linkedImport';
-    const rawSource = await withExportFolderLock(params.folderPath, () =>
-        fs.promises.readFile(params.sourcePath, 'utf8'));
+    const rawSource = await withExportFolderLock(params.folderPath, async () =>
+        decodeVbaSourceBytes(await fs.promises.readFile(params.sourcePath)));
 
     const diskFolder = folderPathFromRelativeName(params.relativeName);
     const annotatedFolder = readFolderAnnotation(rawSource).folder;

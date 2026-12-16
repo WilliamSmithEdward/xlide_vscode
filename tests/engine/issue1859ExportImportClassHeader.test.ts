@@ -11,7 +11,9 @@ import {
 import {
 	attributeValue,
 	mergeEditableModuleHeaderAttributes,
+	splitVbaSource,
 } from '../../src/vba/moduleSource';
+import { decodeVbaSourceBytes } from '../../src/vba/codePages';
 import {
 	ensureClassExportPreamble,
 	exportProjectModules,
@@ -359,5 +361,90 @@ describe('issue #1859: class export preamble and module-kind mismatch replacemen
 		expect(attributeValue(after, 'VB_PredeclaredId')).toBe('True');
 		expect(attributeValue(after, 'VB_Exposed')).toBe('True');
 		expect(listModules(copy).find((m) => m.name === 'ThisWorkbook')?.type).toBe('document');
+	});
+
+	it('strips UTF-8 BOMs and falls back to cp1252 for VBE-exported ANSI files', () => {
+		// UTF-8 BOM in raw string
+		const bomCls = '\uFEFFVERSION 1.0 CLASS\r\nBEGIN\r\n  MultiUse = -1  \'True\r\nEND\r\nAttribute VB_Name = "BomClass"\r\nOption Explicit\r\n';
+		const split = splitVbaSource(bomCls);
+		expect(split.header.startsWith('VERSION 1.0 CLASS')).toBe(true);
+		expect(split.body).toBe('Option Explicit\r\n');
+		expect(ensureClassExportPreamble(bomCls).startsWith('VERSION 1.0 CLASS')).toBe(true);
+
+		// UTF-8 BOM in raw bytes
+		const utf8BomBytes = Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('Option Explicit\r\n\' Café €\r\n', 'utf8')]);
+		expect(decodeVbaSourceBytes(utf8BomBytes)).toBe('Option Explicit\r\n\' Café €\r\n');
+
+		// Windows-1252 bytes exported directly by VBE (0xE9 = é, 0x80 = €, 0xA3 = £)
+		const cp1252Bytes = Buffer.from([0x27, 0x20, 0x43, 0x61, 0x66, 0xe9, 0x20, 0x80, 0x20, 0xa3]);
+		expect(decodeVbaSourceBytes(cp1252Bytes)).toBe('\' Café € £');
+	});
+
+	it('treats VBE-exported .cls without Attribute VB_Base as unchanged against container class with VB_Base', async () => {
+		const dir = makeTempDir('xlide-vb-base-compare-');
+		const importDir = path.join(dir, 'src');
+		fs.mkdirSync(importDir, { recursive: true });
+		// VBE-exported .cls has VERSION 1.0 CLASS and no Attribute VB_Base
+		const vbeCls = [
+			'VERSION 1.0 CLASS',
+			'BEGIN',
+			"  MultiUse = -1  'True",
+			'END',
+			'Attribute VB_Name = "VbeClass"',
+			'Attribute VB_GlobalNameSpace = False',
+			'Attribute VB_Creatable = False',
+			'Attribute VB_PredeclaredId = False',
+			'Attribute VB_Exposed = False',
+			'Option Explicit',
+			'Public Count As Long',
+			'',
+		].join('\r\n');
+		fs.writeFileSync(path.join(importDir, 'VbeClass.cls'), vbeCls, 'utf8');
+
+		const bridge = {
+			call: async (method: string) => {
+				if (method === 'readModules') {
+					return [
+						{
+							name: 'VbeClass',
+							type: 'class',
+							source: [
+								'Attribute VB_Name = "VbeClass"',
+								'Attribute VB_Base = "0{FCFB3D2A-A0FA-1068-A738-08002B3371B5}"',
+								'Attribute VB_GlobalNameSpace = False',
+								'Attribute VB_Creatable = False',
+								'Attribute VB_PredeclaredId = False',
+								'Attribute VB_Exposed = False',
+								'Option Explicit',
+								'Public Count As Long',
+								'',
+							].join('\r\n'),
+						},
+					];
+				}
+				throw new Error(`Unexpected call: ${method}`);
+			},
+		} as unknown as ProjectEngine;
+
+		const plan = await buildImportModuleSyncPlan(bridge, {
+			projectPath: path.join(dir, 'Book.xlsm'),
+			importFolder: importDir,
+			folderLayout: 'flat',
+		});
+		expect(plan.items).toHaveLength(1);
+		expect(plan.items[0].status).toBe('unchanged');
+
+		// Changing VB_PredeclaredId in the VBE-exported .cls still triggers will-update
+		fs.writeFileSync(
+			path.join(importDir, 'VbeClass.cls'),
+			vbeCls.replace('Attribute VB_PredeclaredId = False', 'Attribute VB_PredeclaredId = True'),
+			'utf8',
+		);
+		const updatedPlan = await buildImportModuleSyncPlan(bridge, {
+			projectPath: path.join(dir, 'Book.xlsm'),
+			importFolder: importDir,
+			folderLayout: 'flat',
+		});
+		expect(updatedPlan.items[0].status).toBe('will-update');
 	});
 });

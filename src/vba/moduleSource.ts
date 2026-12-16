@@ -45,7 +45,8 @@ function visibilityFromModifiers(modifiers: string | undefined, defaultVisibilit
  * of `Attribute VB_*` lines are hidden; the body has leading blank lines removed.
  */
 export function splitVbaSource(source: string): { header: string; body: string } {
-	const lines = source.split(/(?<=\n)/); // keep line endings
+	const clean = source.startsWith('\uFEFF') ? source.slice(1) : source;
+	const lines = clean.split(/(?<=\n)/); // keep line endings
 	let i = 0;
 	if (lines.length > 0 && /^VERSION\s+\d/i.test(lines[0])) {
 		i++;
