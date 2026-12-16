@@ -2,6 +2,21 @@
 
 All notable changes to **XLIDE: VBA for VS Code** are documented here.
 
+## [12.0.1] - 2026-12-15
+
+Six comprehensive rounds of memory-leak, resource-leak, and VS Code Extension Host crash/hang hardening across the analyzer, binary parsers, Power Query engine, webviews, watchers, and Office COM/PowerShell bridges.
+
+- **Extension Host, Webview, Process & Watcher Leak Prevention (#1852, #1853, #1854, #1855, #1856, #1857):**
+  - Bounded long-lived caches across the analysis worker, web primed-file store, project file-change tracker, symbol/semantic token caches, merged host object model cache, VB6 form type table, and code-page decoder cache, and ensured eviction/disposal paths release timers, listeners, and authorization entries.
+  - Hardened PowerShell/COM workers (including Power Query live preview and test host modal watcher) to bind spawned `EXCEL.EXE` processes to kill-on-close Windows Job Objects, release COM objects deterministically, and clamp preview row limits.
+  - Prevented unhandled rejections and disposal races across webviews (including Module Sync clipboard writes), tree/explorer commands, and file system watchers.
+- **Analyzer Stack-Overflow, ReDoS, Infinite-Loop & OOM Hardening (#1852, #1853, #1854, #1855, #1856, #1857):**
+  - Converted deep recursion in AST expression walks, Power Query dependency graph analysis, constant evaluation, and dataflow chains to iterative or depth-guarded traversals, and eliminated exponential blowups on cyclic UDTs and unresolved `Const` DAGs.
+  - Replaced backtracking `Like` regexes (including `#If ... Like ...` conditional compilation) with linear-memory DP matching, escaped dynamic `RegExp` patterns for bracketed VBA identifiers and XML IDs, capped `Replace` and fixed-length `String * N` allocations, and fixed unclosed-parenthesis loop resets.
+  - Eliminated V8 variadic argument-spread (`push(...arr)`, `splice(..., ...lines)`, `Math.max(...arr)`) stack-overflow risks on large modules, diffs, project indexes, and Access tables.
+- **Binary Container & XML Parser Hardening (#1852, #1853, #1854, #1855, #1856, #1857):**
+  - Capped `inflateRaw` pre-allocations and deflate bomb output sizes, rejected malformed MS-OVBA chunks, CFB DIFAT cycles, out-of-bounds Access page slots and zero-length OForms site runs, deep VB6 `.frm` nesting, out-of-range XML numeric entities, and unclosed OOXML tags, and updated `semver` to `7.8.6` (`GHSA-rfgr-cjwv-66j6`).
+
 ## [12.0.0] - 2026-12-14
 
 Introduces full **Power Query (M)** support for Excel workbooks (Explorer tree, XLIDE Outline, modal Power Query Editor with live previews, M IntelliSense, M static analysis, database connectors, and agent tools), alongside 13 rounds of live Office 16.0 VBE Oracle-verified VBA analyzer fixes and wide-ranging stability, performance, and 4-host Office parity improvements.
