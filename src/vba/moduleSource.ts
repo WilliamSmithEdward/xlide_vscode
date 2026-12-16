@@ -141,6 +141,88 @@ export function joinVbaSource(header: string, body: string): string {
 	return `${header.replace(/[\r\n]+$/, '')}\r\n${body}`;
 }
 
+const EDITABLE_CLASS_HEADER_ATTRIBUTES: Readonly<Record<string, string>> = {
+	vb_globalnamespace: 'VB_GlobalNameSpace',
+	vb_creatable: 'VB_Creatable',
+	vb_predeclaredid: 'VB_PredeclaredId',
+	vb_exposed: 'VB_Exposed',
+	vb_description: 'VB_Description',
+};
+
+const EDITABLE_STANDARD_HEADER_ATTRIBUTES: Readonly<Record<string, string>> = {
+	vb_description: 'VB_Description',
+};
+
+const HEADER_ATTR_RE = /^(\s*Attribute\s+)(VB_[A-Za-z_]+)(\s*=\s*)(.*?)(\r?\n)?$/i;
+
+/**
+ * Merges user-editable module-level `Attribute VB_*` lines from an incoming
+ * exported file header into the project's target header for normal `class` or
+ * `standard` modules. Structural/host attributes (`VB_Name`, `VB_Base`,
+ * `VB_TemplateDerived`, `VB_Customizable`) are never overwritten, and callers
+ * should never apply this to `document` or `userform` modules.
+ */
+export function mergeEditableModuleHeaderAttributes(
+	targetHeader: string,
+	incomingHeader: string,
+	moduleType: 'standard' | 'class',
+): string {
+	if (!incomingHeader) {
+		return targetHeader;
+	}
+	const allowed = moduleType === 'class'
+		? EDITABLE_CLASS_HEADER_ATTRIBUTES
+		: EDITABLE_STANDARD_HEADER_ATTRIBUTES;
+	const incoming = new Map<string, { canonical: string; value: string }>();
+	for (const line of incomingHeader.split(/(?<=\n)/)) {
+		const match = HEADER_ATTR_RE.exec(line);
+		if (!match) {
+			continue;
+		}
+		const lower = match[2].toLowerCase();
+		const canonical = allowed[lower];
+		if (!canonical) {
+			continue;
+		}
+		incoming.set(lower, { canonical, value: match[4].trim() });
+	}
+	if (incoming.size === 0) {
+		return targetHeader;
+	}
+
+	const eol = !targetHeader.includes('\r\n') && targetHeader.includes('\n') ? '\n' : '\r\n';
+	const lines = targetHeader ? targetHeader.split(/(?<=\n)/) : [];
+	const updated = new Set<string>();
+	for (let i = 0; i < lines.length; i++) {
+		const match = HEADER_ATTR_RE.exec(lines[i]);
+		if (!match) {
+			continue;
+		}
+		const lower = match[2].toLowerCase();
+		const replacement = incoming.get(lower);
+		if (!replacement) {
+			continue;
+		}
+		const ending = match[5] ?? eol;
+		lines[i] = `${match[1]}${match[2]}${match[3]}${replacement.value}${ending}`;
+		updated.add(lower);
+	}
+
+	const toAppend: string[] = [];
+	for (const [lower, entry] of incoming) {
+		if (!updated.has(lower)) {
+			toAppend.push(`Attribute ${entry.canonical} = ${entry.value}${eol}`);
+		}
+	}
+	if (toAppend.length === 0) {
+		return lines.join('');
+	}
+	if (lines.length > 0 && !lines[lines.length - 1].endsWith('\n')) {
+		lines[lines.length - 1] += eol;
+	}
+	return lines.join('') + toAppend.join('');
+}
+
 /**
  * The value of an `Attribute VB_*` header line.
  *
