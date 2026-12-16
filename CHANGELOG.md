@@ -2,6 +2,14 @@
 
 All notable changes to **XLIDE: VBA for VS Code** are documented here.
 
+## [12.0.2] - 2026-12-16
+
+Fixes class module `.cls` export headers for VBE and third-party tool compatibility, batches Office host coordination during multi-module imports, and automatically repairs `standard` <-> `class` module-kind mismatches on import across all four Office hosts.
+
+- **Normal class `.cls` export preamble (#1859, #1860):** Exported normal class modules (`mod.type === 'class'`) now include the VBE `VERSION 1.0 CLASS / BEGIN / MultiUse = -1  'True / END` preamble (while keeping `ThisWorkbook`, worksheet, and other document modules without it), so VBE "Import File...", Rubberduck, and other VS Code extensions import them as class modules rather than standard modules.
+- **Batch host coordination on `Import Modules` (#1859, #1860):** Multi-module imports now run inside a single coordinated close/reopen cycle when `xlide.officeIntegration.coordinationMode` is set to `closeTracked` or `closeForce` (instead of coordinating once per module).
+- **Automatic `standard` <-> `class` kind-mismatch repair on import (#1859, #1860):** Importing a `.cls` over a module mistakenly stored as a `standard` module (or a `.bas` over a `class` module) now flags the mismatch and replaces the module under the correct kind across Excel, Word, PowerPoint, and Access without altering document or UserForm modules. Also updated `vite` to `8.4.4` (`GHSA-p4f5-76q4-ffq7`).
+
 ## [12.0.1] - 2026-12-15
 
 Six comprehensive rounds of memory-leak, resource-leak, and VS Code Extension Host crash/hang hardening across the analyzer, binary parsers, Power Query engine, webviews, watchers, and Office COM/PowerShell bridges.
