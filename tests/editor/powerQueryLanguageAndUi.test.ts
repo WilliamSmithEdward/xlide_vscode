@@ -579,4 +579,41 @@ describe('Power Query M language intelligence & Excel surface', () => {
 		expect(webviewSrc).toContain('_promptUniqueQueryName');
 		expect(webviewSrc).not.toContain('data-val="');
 	});
+
+	it('recognizes the full Excel Power Query stdlib catalog without false pq-unknown-stdlib-member warnings', () => {
+		const validQuery = [
+			'let',
+			'    Zoned = DateTime.AddZone(DateTime.LocalNow(), -5),',
+			'    Parsed = DateTimeZone.FromText("2026-01-15T10:30:00-05:00"),',
+			'    Hours = DateTimeZone.ZoneHours(Parsed),',
+			'    Rec = DateTime.ToRecord(DateTime.LocalNow()),',
+			'    Compressed = Binary.Compress(Binary.FromText("hi"), Compression.Brotli),',
+			'    Ranked = Table.AddRankColumn(#table({"N"}, {{1}, {2}}), "Rank", {{"N", Order.Descending}})',
+			'in',
+			'    {Zoned, Parsed, Hours, Rec, Compressed, Ranked}',
+		].join('\n');
+		const validDiags = analyzeMFormula(validQuery).filter((d) => d.code === 'pq-unknown-stdlib-member');
+		expect(validDiags).toEqual([]);
+
+		// Genuinely unknown members still warn, and case mismatches suggest the canonical spelling.
+		const badQuery = [
+			'let',
+			'    A = DateTime.NotARealFunction(DateTime.LocalNow()),',
+			'    B = DateTime.addzone(DateTime.LocalNow(), 0)',
+			'in',
+			'    {A, B}',
+		].join('\n');
+		const badDiags = analyzeMFormula(badQuery).filter((d) => d.code === 'pq-unknown-stdlib-member');
+		expect(badDiags).toHaveLength(2);
+		expect(badDiags[0].message).toContain('DateTime.NotARealFunction');
+		expect(badDiags[1].message).toContain("Did you mean 'DateTime.AddZone'?");
+
+		// Newly merged catalog entries also expose full signatures for hover/signature help.
+		expect(M_STDLIB_BY_NAME.get('DateTime.AddZone')?.parameters.map((p) => p.name)).toEqual([
+			'dateTime',
+			'timezoneHours',
+			'timezoneMinutes',
+		]);
+		expect(M_STDLIB_BY_NAME.get('DateTimeZone.FromText')?.returnType).toBe('nullable datetimezone');
+	});
 });

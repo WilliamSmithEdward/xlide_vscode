@@ -5,6 +5,14 @@
 // member detection with suggestions and argument count checks) across the
 // full Excel Power Query surface.
 
+import {
+	RAW_M_CONSTANTS,
+	RAW_M_FUNCTIONS,
+	type RawMConstant,
+	type RawMFunction,
+	type RawMParam,
+} from './mCatalogData';
+
 export interface MParameterInfo {
 	name: string;
 	type: string;
@@ -675,11 +683,90 @@ const TYPES: CompactConstSpec[] = [
 	['Null.Type', 'type', 'Null value type.'],
 ];
 
-export const M_STDLIB_ENTRIES: readonly MLibraryEntry[] = [
-	...FUNCTIONS.map(fn),
-	...CONSTANTS.map((c) => cnst(c, 'constant')),
-	...TYPES.map((t) => cnst(t, 'type')),
-];
+function rawParamType(param: RawMParam): string {
+	const baseType = param[1];
+	const nullable = (param[2] & 2) !== 0;
+	if (!nullable || baseType === 'any' || baseType.startsWith('nullable ')) {
+		return baseType;
+	}
+	return `nullable ${baseType}`;
+}
+
+function entryFromRawFunction(raw: RawMFunction): MLibraryEntry {
+	const [name, category, returnType, minArgs, rawParams] = raw;
+	const dot = name.indexOf('.');
+	const namespace = dot >= 0 ? name.slice(0, dot) : '';
+	const member = dot >= 0 ? name.slice(dot + 1) : name;
+	const parameters: MParameterInfo[] = rawParams.map((param) => ({
+		name: param[0],
+		type: rawParamType(param),
+		optional: (param[2] & 1) !== 0,
+	}));
+	const paramSpec = parameters
+		.map((p) => `${p.optional ? 'optional ' : ''}${p.name} as ${p.type}`)
+		.join(', ');
+	return {
+		name,
+		namespace,
+		member,
+		kind: name.startsWith('#') ? 'intrinsic' : 'function',
+		signature: `${name}(${paramSpec}) as ${returnType}`,
+		parameters,
+		minArgs,
+		maxArgs: parameters.length,
+		returnType,
+		documentation: category
+			? `Excel Power Query ${category} function.`
+			: 'Excel Power Query standard library function.',
+	};
+}
+
+function entryFromRawConstant(raw: RawMConstant): MLibraryEntry {
+	const [name, rawKind, value, typeName] = raw;
+	const dot = name.indexOf('.');
+	const namespace = dot >= 0 ? name.slice(0, dot) : '';
+	const member = dot >= 0 ? name.slice(dot + 1) : name;
+	const kind: MLibraryEntry['kind'] = rawKind === 'type' ? 'type' : 'constant';
+	const displayType = typeName || (kind === 'type' ? 'type' : 'any');
+	return {
+		name,
+		namespace,
+		member,
+		kind,
+		signature: `${name} as ${displayType}`,
+		parameters: [],
+		minArgs: 0,
+		maxArgs: 0,
+		returnType: displayType,
+		documentation: kind === 'type'
+			? `Excel Power Query ${name} type.`
+			: value
+				? `Excel Power Query ${displayType} constant (${value}).`
+				: `Excel Power Query ${displayType} constant.`,
+	};
+}
+
+export const M_STDLIB_ENTRIES: readonly MLibraryEntry[] = (() => {
+	const curated: MLibraryEntry[] = [
+		...FUNCTIONS.map(fn),
+		...CONSTANTS.map((c) => cnst(c, 'constant')),
+		...TYPES.map((t) => cnst(t, 'type')),
+	];
+	const seen = new Set(curated.map((e) => e.name));
+	for (const raw of RAW_M_FUNCTIONS) {
+		if (!seen.has(raw[0])) {
+			curated.push(entryFromRawFunction(raw));
+			seen.add(raw[0]);
+		}
+	}
+	for (const raw of RAW_M_CONSTANTS) {
+		if (!seen.has(raw[0])) {
+			curated.push(entryFromRawConstant(raw));
+			seen.add(raw[0]);
+		}
+	}
+	return curated;
+})();
 
 export const M_STDLIB_BY_NAME: ReadonlyMap<string, MLibraryEntry> = new Map(
 	M_STDLIB_ENTRIES.map((e) => [e.name, e]),
