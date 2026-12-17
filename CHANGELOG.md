@@ -2,6 +2,15 @@
 
 All notable changes to **XLIDE: VBA for VS Code** are documented here.
 
+## [12.0.4] - 2026-12-16
+
+Eliminates Excel COM file locks during Power Query previews, highlights AI-agent Power Query edits in XLIDE Explorer without opening dirty untitled diff tabs, polishes the Power Query Editor layout and resizing UX, and enables VS Code Marketplace OIDC Trusted Publishing.
+
+- **Lock-free Power Query previews and Office COM coordination (#1867):** Live Power Query previews and `xlide_previewQuery` now evaluate against a temporary shadow copy instead of opening the real workbook in Excel, release the COM session when the last Power Query Editor closes, and add Windows Running Object Table (ROT) multi-instance detection with `DisplayAlerts = 0` and immediate COM release in the Office write coordinator.
+- **AI-agent Power Query review highlights in XLIDE Explorer (#1867):** Agent edits to Power Queries now highlight the modified query in the XLIDE tree with Review, Keep, and Revert actions (matching VBA module edits), remove the stray untitled `"let"` diff tab, and sync user edits, renames, and deletes with pending agent reviews.
+- **Power Query Editor UI/UX polish and resizable surfaces (#1868):** Added standard grip-handle sashes (with persisted layout state) for the Queries sidebar, Query Settings sidebar, Formula Bar, and Diagnostics pane; fixed Queries sidebar alignment and indentation; elevated Formula Bar prominence; made clicking an Applied Step both load it into the Formula Bar and preview it; and hid the Explorer Power Query editor glyph until hover while clearing active highlights on editor close.
+- **VS Code Marketplace OIDC Trusted Publishing and CI stability (#1869, #1866):** Added the `marketplace` OIDC Trusted Publishing job to `publish.yml` and cached first-pass formatting results in `vbaFormatterCorpus.test.ts` to prevent slow-runner timeouts.
+
 ## [12.0.3] - 2026-12-16
 
 Expands the Power Query M standard library catalog to cover the full Excel runtime surface (eliminating false-positive unknown-member warnings) and hardens VBA import/export interoperability across all four Office hosts.
