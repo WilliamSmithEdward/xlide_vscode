@@ -63,6 +63,8 @@ describe('Round 11 bug, perf, and UIUX regressions', () => {
 		const agentToolsSrc = fs.readFileSync(path.join(REPO, 'src', 'agentTools.ts'), 'utf8');
 		expect(agentToolsSrc).toContain('findPowerQueryXlsxFiles()');
 		expect(agentToolsSrc).toContain("typeof formula !== 'string'");
-		expect(agentToolsSrc).toContain('preserveFocus: true');
+		expect(agentToolsSrc).toContain('presentAgentModuleWrite(filePath, pqAgentReviewKey(queryName)');
+		const agentDiffSrc = fs.readFileSync(path.join(REPO, 'src', 'xlideAgentDiff.ts'), 'utf8');
+		expect(agentDiffSrc).toContain('preserveFocus: true');
 	});
 });
