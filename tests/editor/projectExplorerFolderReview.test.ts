@@ -5,10 +5,14 @@ vi.mock('vscode', async () => (await import('../helpers/vscodeMock')).vscodeMock
 }));
 import { ProjectExplorer } from '../../src/projectExplorer';
 import {
+    discardPendingAgentReview,
+    hasPendingAgentReview,
     keepAgentChange,
     pqAgentReviewKey,
     presentAgentModuleWrite,
+    renamePendingAgentReview,
     revertAgentChange,
+    trackModuleWriteForAgentReview,
 } from '../../src/xlideAgentDiff';
 import { AgentReviewDecorationProvider, projectDecorationUri } from '../../src/agentReviewDecorations';
 const BOOK = 'C:/work/App.vbp', OTHER = 'C:/work/Other.vbp';
@@ -166,5 +170,29 @@ describe('folder review lookups', () => {
         expect(explorer.getTreeItem(pqQuery).contextValue).toBe('pqQuery');
         expect(explorer.getTreeItem(pqQuery).description).not.toContain('agent edit');
         expect(explorer.getTreeItem(pqFolder).description).not.toContain('agent edit');
+
+        // User follow-up edits, renames, and deletes sync with pending PQ agent reviews.
+        await presentAgentModuleWrite(xlsm, reviewKey, {
+            before: 'let Source = 1 in Source',
+            beforeExisted: true,
+            after: 'let Source = 2 in Source',
+        });
+        trackModuleWriteForAgentReview(xlsm, reviewKey, 'let Source = 3 in Source');
+        expect(hasPendingAgentReview(xlsm, reviewKey)).toBe(true);
+        const renamedKey = pqAgentReviewKey('SalesClean');
+        reviews.push([xlsm, renamedKey]);
+        renamePendingAgentReview(xlsm, reviewKey, renamedKey);
+        expect(hasPendingAgentReview(xlsm, reviewKey)).toBe(false);
+        expect(hasPendingAgentReview(xlsm, renamedKey)).toBe(true);
+        trackModuleWriteForAgentReview(xlsm, renamedKey, 'let Source = 1 in Source');
+        expect(hasPendingAgentReview(xlsm, renamedKey)).toBe(false);
+
+        await presentAgentModuleWrite(xlsm, renamedKey, {
+            before: '',
+            beforeExisted: false,
+            after: 'let Source = 9 in Source',
+        });
+        discardPendingAgentReview(xlsm, renamedKey);
+        expect(hasPendingAgentReview(xlsm, renamedKey)).toBe(false);
     });
 });

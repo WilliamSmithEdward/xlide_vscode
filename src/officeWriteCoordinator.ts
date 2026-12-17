@@ -267,6 +267,21 @@ const HOST_OPEN_FILE_DIALECTS: Record<OfficeHostApp, HostOpenFileDialect> = {
     },
 };
 
+// Fallback lookup in Windows' Running Object Table (ROT) when multiple
+// instances of Excel/Word/PowerPoint are running: Marshal.GetActiveObject only
+// returns the first registered instance, so a workbook open in a second Excel
+// instance was invisible and left locked until force-killed. Enumerating the
+// ROT never launches an application and resolves directly to the open file's
+// COM object across every running instance.
+const ROT_FILE_LOOKUP_HELPER = [
+    'function Find-XlideRotFile([string]$fullPath) {',
+    '  try {',
+    '    Add-Type -TypeDefinition \'using System; using System.Runtime.InteropServices; using System.Runtime.InteropServices.ComTypes; public static class XlideRot { [DllImport("ole32.dll")] static extern int GetRunningObjectTable(uint reserved, out IRunningObjectTable pprot); [DllImport("ole32.dll")] static extern int CreateBindCtx(uint reserved, out IBindCtx ppbc); public static object Find(string path) { IRunningObjectTable rot; if (GetRunningObjectTable(0, out rot) != 0 || rot == null) return null; IBindCtx ctx; if (CreateBindCtx(0, out ctx) != 0 || ctx == null) return null; IEnumMoniker enumMon; rot.EnumRunning(out enumMon); if (enumMon == null) return null; IMoniker[] mon = new IMoniker[1]; while (enumMon.Next(1, mon, IntPtr.Zero) == 0) { string name; try { mon[0].GetDisplayName(ctx, null, out name); } catch { continue; } if (string.Equals(name, path, StringComparison.OrdinalIgnoreCase)) { object obj; if (rot.GetObject(mon[0], out obj) == 0 && obj != null) return obj; } } return null; } }\' -ErrorAction SilentlyContinue',
+    '    return [XlideRot]::Find($fullPath)',
+    '  } catch { return $null }',
+    '}',
+].join('\n');
+
 function targetLines(filePath: string, host: OfficeHostApp): string[] {
     return [
         `$targetPath = ${psSingleQuoted(filePath)}`,
@@ -316,15 +331,33 @@ export function buildCloseFileScript(filePath: string, options: CloseFileScriptO
         '$place = $null',
         'if ($app) {',
         ...dialect.find.map((line) => `  ${line}`),
-        '  if ($file) {',
-        '    $found = $true',
-        `    $wasReadOnly = ${dialect.readOnly}`,
-        '    $unsaved = Test-XlideUnsavedWork $file',
-        '    if (($wasReadOnly -or -not $onlyReadOnlyCopy) -and ($force -or -not $unsaved)) {',
+        '}',
+        ...(host !== 'access' ? [
+            'if (-not $file) {',
+            ROT_FILE_LOOKUP_HELPER,
+            '  $rotFile = Find-XlideRotFile $targetPath',
+            '  if ($rotFile) {',
+            '    $file = $rotFile',
+            '    try { if ($rotFile.Application) { $app = $rotFile.Application } } catch { }',
+            '  }',
+            '}',
+        ] : []),
+        'if ($file) {',
+        '  $found = $true',
+        `  $wasReadOnly = ${dialect.readOnly}`,
+        '  $unsaved = Test-XlideUnsavedWork $file',
+        '  if (($wasReadOnly -or -not $onlyReadOnlyCopy) -and ($force -or -not $unsaved)) {',
         // Read before the close, for the reopen to put back.
-        ...capturePlaceLines(host).map((line) => `      ${line}`),
-        `      try { ${dialect.close}; $closed = $true } catch { }`,
-        '    }',
+        ...capturePlaceLines(host).map((line) => `    ${line}`),
+        ...(host === 'excel' || host === 'word' ? [
+            '    $prevAlerts = $null',
+            '    try { $prevAlerts = $app.DisplayAlerts; $app.DisplayAlerts = 0 } catch { }',
+        ] : []),
+        `    try { ${dialect.close}; $closed = $true } catch { }`,
+        ...(host === 'excel' || host === 'word' ? [
+            '    if ($null -ne $prevAlerts) { try { $app.DisplayAlerts = $prevAlerts } catch { } }',
+        ] : []),
+        '    if ($closed) { try { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($file); $file = $null } catch { } }',
         '  }',
         '}',
         'if (-not $closed) { $place = $null }',
