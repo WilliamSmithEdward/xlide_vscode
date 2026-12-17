@@ -687,5 +687,23 @@ describe('officeWriteCoordinator', () => {
             expect(openFileInHost).toHaveBeenCalledTimes(1);
             forgetFileOpenedByXlide(book);
         });
+
+        it('falls back to Windows ROT enumeration for multi-instance Excel/Word/PowerPoint close and releases the file RCW', () => {
+            const xlScript = buildCloseFileScript('C:\\flow\\Book.xlsm', { force: false });
+            expect(xlScript).toContain('GetRunningObjectTable');
+            expect(xlScript).toContain('Find-XlideRotFile $targetPath');
+            expect(xlScript).toContain('$app.DisplayAlerts = 0');
+            expect(xlScript).toContain('[Runtime.InteropServices.Marshal]::ReleaseComObject($file)');
+
+            const docScript = buildCloseFileScript('C:\\flow\\Doc.docm', { force: false });
+            expect(docScript).toContain('Find-XlideRotFile $targetPath');
+            expect(docScript).toContain('$app.DisplayAlerts = 0');
+
+            const pptScript = buildCloseFileScript('C:\\flow\\Deck.pptm', { force: false });
+            expect(pptScript).toContain('Find-XlideRotFile $targetPath');
+
+            const accdbScript = buildCloseFileScript('C:\\flow\\Db.accdb', { force: false });
+            expect(accdbScript).not.toContain('Find-XlideRotFile');
+        });
     });
 });

@@ -16,6 +16,12 @@ import { ProjectExplorer, type XlideNode } from '../projectExplorer';
 import { registerXlideCommand } from '../xlideCommandRegistration';
 import { runWriteWithHostCoordination } from '../officeWriteCoordinator';
 import { recordXlideWriteAuditEvent } from '../xlideWriteAudit';
+import {
+	discardPendingAgentReview,
+	pqAgentReviewKey,
+	renamePendingAgentReview,
+	trackModuleWriteForAgentReview,
+} from '../xlideAgentDiff';
 import { errorMessage } from '../util/errors';
 import { escapeHtml, randomNonce } from '../webview/html';
 import { projectIdentityKey } from '../projectIdentity';
@@ -40,6 +46,7 @@ import {
 import {
 	cancelActivePowerQueryPreview,
 	computeColumnProfiles,
+	disposeExcelPreviewSession,
 	previewPowerQuery,
 	type PowerQueryPreviewResult,
 } from './pqLivePreview';
@@ -633,6 +640,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 			this._selfWriting = false;
 		}
 		this._explorer.refreshPowerQueries(this._projectPath);
+		trackModuleWriteForAgentReview(this._projectPath, pqAgentReviewKey(queryName), formula);
 	}
 
 	private async _handleMessage(msg: Record<string, unknown>): Promise<void> {
@@ -997,6 +1005,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 						this._selfWriting = false;
 					}
 					this._explorer.refreshPowerQueries(this._projectPath);
+					renamePendingAgentReview(this._projectPath, pqAgentReviewKey(oldName), pqAgentReviewKey(newName));
 					await this.refreshState(`Renamed "${oldName}" to "${newName}".`);
 					return;
 				}
@@ -1027,6 +1036,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 						this._selfWriting = false;
 					}
 					this._explorer.refreshPowerQueries(this._projectPath);
+					discardPendingAgentReview(this._projectPath, pqAgentReviewKey(queryName));
 					await this.refreshState(`Deleted "${queryName}".`);
 					return;
 				}
@@ -2609,10 +2619,14 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 	dispose(): void {
 		if (this._disposed) { return; }
 		this._disposed = true;
-		cancelActivePowerQueryPreview();
 		const key = projectIdentityKey(this._projectPath);
 		if (openPanels.get(key) === this) {
 			openPanels.delete(key);
+		}
+		if (openPanels.size === 0) {
+			void disposeExcelPreviewSession();
+		} else {
+			cancelActivePowerQueryPreview();
 		}
 		for (const d of this._disposables.splice(0)) {
 			d.dispose();
@@ -2728,6 +2742,7 @@ export function registerPowerQueryCommands(
 			);
 			pqFs.notifyQueryChanged(target.projectPath, target.queryName);
 			pqFs.notifyQueryChanged(target.projectPath, newName.trim());
+			renamePendingAgentReview(target.projectPath, pqAgentReviewKey(target.queryName), pqAgentReviewKey(newName.trim()));
 			explorer.refresh();
 		}),
 
@@ -2777,6 +2792,7 @@ export function registerPowerQueryCommands(
 				log,
 			);
 			pqFs.notifyQueryChanged(target.projectPath, target.queryName);
+			discardPendingAgentReview(target.projectPath, pqAgentReviewKey(target.queryName));
 			explorer.refresh();
 		}),
 

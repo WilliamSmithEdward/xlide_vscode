@@ -18,10 +18,26 @@
 
 import * as vscode from 'vscode';
 import { decodeModuleUri, encodeModuleUri, moduleIdentityKey, projectIdentityKey } from './xlideFileSystem';
+import { decodePowerQueryUri, encodePowerQueryUri } from './powerQuery/pqFileSystem';
 import { errorMessage } from './util/errors';
 import { evictOldest } from './util/boundedMap';
 
 export const XLIDE_AGENT_BEFORE_SCHEME = 'xlide-vba-before';
+
+const PQ_AGENT_REVIEW_PREFIX = 'pq:';
+
+/** Namespaces a Power Query name inside the pending-review store so it never collides with a VBA module name. */
+export function pqAgentReviewKey(queryName: string): string {
+    return `${PQ_AGENT_REVIEW_PREFIX}${queryName}`;
+}
+
+export function isPqAgentReviewKey(moduleName: string): boolean {
+    return moduleName.startsWith(PQ_AGENT_REVIEW_PREFIX);
+}
+
+export function pqQueryNameFromReviewKey(moduleName: string): string {
+    return isPqAgentReviewKey(moduleName) ? moduleName.slice(PQ_AGENT_REVIEW_PREFIX.length) : moduleName;
+}
 
 export interface AgentWriteRecord {
     before: string;
@@ -109,12 +125,19 @@ function resolvePendingAgentReview(filePath: string, moduleName: string): void {
  */
 function closeAgentReviewDiffs(filePath: string, moduleName: string): boolean {
     const project = projectIdentityKey(filePath);
-    const module = moduleIdentityKey(moduleName);
+    const isPq = isPqAgentReviewKey(moduleName);
+    const targetName = moduleIdentityKey(isPq ? pqQueryNameFromReviewKey(moduleName) : moduleName);
     const shows = (uri: vscode.Uri): boolean => {
         try {
+            if (isPq) {
+                const decoded = decodePowerQueryUri(uri);
+                return Boolean(decoded)
+                    && projectIdentityKey(decoded!.projectPath) === project
+                    && moduleIdentityKey(decoded!.queryName) === targetName;
+            }
             const decoded = decodeModuleUri(uri);
             return projectIdentityKey(decoded.projectPath) === project
-                && moduleIdentityKey(decoded.moduleName) === module;
+                && moduleIdentityKey(decoded.moduleName) === targetName;
         } catch {
             return false;
         }
@@ -165,6 +188,10 @@ export interface AgentWriteReviewDeps {
     writeModuleSource(filePath: string, moduleName: string, source: string): Promise<void>;
     /** Deletes the module through the normal audited path. */
     deleteModule(filePath: string, moduleName: string): Promise<void>;
+    /** Optional Power Query handlers for pending agent reviews on `.pq` queries. */
+    readPowerQueryFormula?(filePath: string, queryName: string): Promise<string>;
+    writePowerQueryFormula?(filePath: string, queryName: string, formula: string): Promise<void>;
+    deletePowerQuery?(filePath: string, queryName: string): Promise<void>;
 }
 
 /**
@@ -295,12 +322,16 @@ export async function openAgentReviewDiff(filePath: string, moduleName: string):
     if (!record) {
         return;
     }
-    const liveUri = encodeModuleUri(filePath, moduleName);
+    const isPq = isPqAgentReviewKey(moduleName);
+    const displayName = isPq ? `${pqQueryNameFromReviewKey(moduleName)}.pq` : moduleName;
+    const liveUri = isPq
+        ? encodePowerQueryUri(filePath, pqQueryNameFromReviewKey(moduleName))
+        : encodeModuleUri(filePath, moduleName);
     // A fresh URI per view: an older diff tab keeps showing its own frozen
     // before-image instead of silently changing under the reader. The
-    // counter rides the query so the path keeps its .bas extension - the
+    // counter rides the query so the path keeps its .bas/.pq extension - the
     // language association reads the path, and a suffixed extension would
-    // render the before pane without VBA highlighting.
+    // render the before pane without syntax highlighting.
     writeCounter += 1;
     const beforeUri = vscode.Uri.from({
         scheme: XLIDE_AGENT_BEFORE_SCHEME,
@@ -314,7 +345,7 @@ export async function openAgentReviewDiff(filePath: string, moduleName: string):
             'vscode.diff',
             beforeUri,
             liveUri,
-            `${moduleName}: before agent edit ↔ current`,
+            `${displayName}: before agent edit ↔ current`,
             { preview: true, preserveFocus: true },
         );
     } catch {
@@ -347,20 +378,38 @@ export async function revertAgentChange(
     if (!record) {
         return;
     }
+    const isPq = isPqAgentReviewKey(moduleName);
+    const targetName = isPq ? pqQueryNameFromReviewKey(moduleName) : moduleName;
     revertingKeys.add(key);
     try {
-        const current = await deps.readModuleSource(filePath, moduleName);
+        const current = isPq
+            ? await (deps.readPowerQueryFormula
+                ? deps.readPowerQueryFormula(filePath, targetName)
+                : Promise.reject(new Error('Power Query revert is unavailable.')))
+            : await deps.readModuleSource(filePath, moduleName);
         if (pendingReviews.get(key) !== record) {
             return;
         }
         if (normalizeForCompare(current) !== normalizeForCompare(record.after)) {
             void vscode.window.showWarningMessage(
-                `XLIDE: "${moduleName}" changed again after the agent's write, so reverting would ` +
+                `XLIDE: "${targetName}" changed again after the agent's write, so reverting would ` +
                 'discard the newer edit too. Use Review Agent Change to compare, then edit manually.',
             );
             return;
         }
-        if (record.beforeExisted) {
+        if (isPq) {
+            if (record.beforeExisted) {
+                if (!deps.writePowerQueryFormula) {
+                    throw new Error('Power Query revert is unavailable.');
+                }
+                await deps.writePowerQueryFormula(filePath, targetName, record.before);
+            } else {
+                if (!deps.deletePowerQuery) {
+                    throw new Error('Power Query delete is unavailable.');
+                }
+                await deps.deletePowerQuery(filePath, targetName);
+            }
+        } else if (record.beforeExisted) {
             await deps.writeModuleSource(filePath, moduleName, record.before);
         } else {
             await deps.deleteModule(filePath, moduleName);
@@ -371,7 +420,7 @@ export async function revertAgentChange(
         }
     } catch (err) {
         void vscode.window.showErrorMessage(
-            `XLIDE: Could not revert "${moduleName}": ${errorMessage(err)}`,
+            `XLIDE: Could not revert "${targetName}": ${errorMessage(err)}`,
         );
     } finally {
         revertingKeys.delete(key);

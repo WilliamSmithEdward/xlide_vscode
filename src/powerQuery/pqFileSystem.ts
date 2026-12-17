@@ -9,6 +9,7 @@ import * as vscode from 'vscode';
 import { ProjectEngine } from '../projectEngine';
 import { runWriteWithHostCoordination } from '../officeWriteCoordinator';
 import { recordXlideWriteAuditEvent } from '../xlideWriteAudit';
+import { pqAgentReviewKey, trackModuleWriteForAgentReview } from '../xlideAgentDiff';
 import { errorMessage } from '../util/errors';
 import { isProjectLockedError, reportProjectLocked } from '../xlideFileSystem';
 import { projectIdentityKey } from '../projectIdentity';
@@ -216,6 +217,7 @@ export class XlidePowerQueryFileSystemProvider implements vscode.FileSystemProvi
 			});
 			this._onDidChangeFile.fire([{ type: vscode.FileChangeType.Changed, uri }]);
 			this._onDidSaveQuery.fire(decoded);
+			trackModuleWriteForAgentReview(decoded.projectPath, pqAgentReviewKey(decoded.queryName), formula);
 		} catch (err) {
 			const msg = errorMessage(err);
 			recordXlideWriteAuditEvent({
