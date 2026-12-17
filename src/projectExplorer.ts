@@ -24,7 +24,13 @@ import {
     type PowerQuerySummary,
 } from './vba/powerQuery/workbookPowerQuery';
 import type { PowerQueryGroup } from './vba/powerQuery/dataMashup';
-import { hasPendingAgentReview, pendingAgentReviewModules } from './xlideAgentDiff';
+import {
+    hasPendingAgentReview,
+    isPqAgentReviewKey,
+    pendingAgentReviewModules,
+    pqAgentReviewKey,
+    pqQueryNameFromReviewKey,
+} from './xlideAgentDiff';
 import type { GitChangeMarksSource } from './gitChangeMarks';
 import {
     AGENT_REVIEW_COLOR_ID,
@@ -382,6 +388,10 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
      * stays open.
      */
     refreshAgentReviewMarks(filePath: string, moduleName: string): void {
+        if (isPqAgentReviewKey(moduleName)) {
+            this.refreshPowerQueries(filePath);
+            return;
+        }
         const module = this.getModuleNode(filePath, moduleName);
         this.refreshModuleSubs(module?.filePath ?? filePath, module?.moduleName ?? moduleName);
         if (this._view !== 'folders' || !module?.folder) {
@@ -1161,19 +1171,38 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
             }
 
             case 'pqFolder': {
-                item.iconPath = new vscode.ThemeIcon('database');
+                const pqPending = pendingAgentReviewModules(node.filePath).some(isPqAgentReviewKey);
+                item.iconPath = pqPending
+                    ? new vscode.ThemeIcon('database', new vscode.ThemeColor(AGENT_REVIEW_COLOR_ID))
+                    : new vscode.ThemeIcon('database');
                 item.contextValue = 'pqFolder';
                 const count = node.itemCount ?? 0;
-                item.description = count === 1 ? '1 query' : `${count} queries`;
+                const countLabel = count === 1 ? '1 query' : `${count} queries`;
+                item.description = pqPending ? `${countLabel} ● agent edit` : countLabel;
                 item.tooltip = `Power Queries in ${path.basename(node.filePath)}`;
                 break;
             }
 
             case 'pqGroup': {
-                item.iconPath = new vscode.ThemeIcon('folder');
+                const pendingPqNames = new Set(
+                    pendingAgentReviewModules(node.filePath)
+                        .filter(isPqAgentReviewKey)
+                        .map((k) => pqQueryNameFromReviewKey(k).toLowerCase()),
+                );
+                const cachedListing = this._pqListingCache.get(projectNodeKey(node.filePath));
+                const groupId = node.pqGroup?.id ?? node.pqGroupId;
+                const groupHasPending = pendingPqNames.size > 0 && Boolean(groupId) && Boolean(
+                    cachedListing?.queries.some(
+                        (q) => q.groupId === groupId && pendingPqNames.has(q.name.toLowerCase()),
+                    ),
+                );
+                item.iconPath = groupHasPending
+                    ? new vscode.ThemeIcon('folder', new vscode.ThemeColor(AGENT_REVIEW_COLOR_ID))
+                    : new vscode.ThemeIcon('folder');
                 item.contextValue = 'pqGroup';
                 const count = node.itemCount ?? 0;
-                item.description = count === 1 ? '1 query' : `${count} queries`;
+                const countLabel = count === 1 ? '1 query' : `${count} queries`;
+                item.description = groupHasPending ? `${countLabel} ● agent edit` : countLabel;
                 item.tooltip = node.pqGroup?.description
                     ? `${node.label}: ${node.pqGroup.description}`
                     : `Power Query group "${node.label}"`;
@@ -1182,17 +1211,29 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
 
             case 'pqQuery': {
                 const s = node.pqSummary;
-                item.iconPath = new vscode.ThemeIcon(
-                    s?.isFunction ? 'symbol-function' : s?.isParameter ? 'symbol-constant' : 'table',
-                );
-                item.contextValue = 'pqQuery';
+                const pqIconName = s?.isFunction ? 'symbol-function' : s?.isParameter ? 'symbol-constant' : 'table';
+                const pqReviewKey = pqAgentReviewKey(node.pqQueryName ?? node.label);
+                const hasPending = hasPendingAgentReview(node.filePath, pqReviewKey);
+                item.iconPath = hasPending
+                    ? new vscode.ThemeIcon(pqIconName, new vscode.ThemeColor(AGENT_REVIEW_COLOR_ID))
+                    : new vscode.ThemeIcon(pqIconName);
+                item.contextValue = hasPending ? 'pqQuery-agent-pending' : 'pqQuery';
                 const tags: string[] = [];
                 if (s?.isParameter) { tags.push('parameter'); }
                 else if (s?.isFunction) { tags.push('function'); }
                 else if (s) { tags.push(s.stepCount === 1 ? '1 step' : `${s.stepCount} steps`); }
                 if (s?.isPrivate) { tags.push('private'); }
-                item.description = tags.join(', ');
+                const baseDesc = tags.join(', ');
+                item.description = hasPending
+                    ? (baseDesc ? `${baseDesc} ● agent edit` : '● agent edit')
+                    : baseDesc;
+                if (hasPending) {
+                    item.resourceUri = moduleDecorationUri(node.filePath, pqReviewKey);
+                }
                 const tipLines = [`Power Query: ${node.label}`];
+                if (hasPending) {
+                    tipLines.push('', 'An agent edited this Power Query. Review, keep or revert the change with the buttons on this row.');
+                }
                 if (s?.description) { tipLines.push(s.description); }
                 if (s?.dependencies.length) { tipLines.push(`Depends on: ${s.dependencies.join(', ')}`); }
                 tipLines.push('Click to open M code view, or use the inline icon for the Power Query Editor.');

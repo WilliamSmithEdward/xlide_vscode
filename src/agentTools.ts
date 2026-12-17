@@ -19,12 +19,15 @@ import { normalizeIgnorePath } from './xlideIgnore';
 import { canAddVbaProjectTo, containerAppNameForPath } from './macroContainerUi';
 import {
     agentWriteDiffsEnabled,
+    discardPendingAgentReview,
     keepAgentChange,
     onDidChangePendingAgentReviews,
     openAgentReviewDiff,
     pendingAgentReviews,
+    pqAgentReviewKey,
     presentAgentModuleWrite,
     registerAgentDiffProvider,
+    renamePendingAgentReview,
     revertAgentChange,
     type AgentWriteReviewDeps,
 } from './xlideAgentDiff';
@@ -55,7 +58,6 @@ import { registerAgentMcpProvider } from './agentMcpProvider';
 import type { AgentMcpToolManifestEntry } from './agentMcpServer';
 import type { PowerQueryDetail, PowerQueryProjectListing } from './vba/powerQuery/workbookPowerQuery';
 import { previewPowerQuery } from './powerQuery/pqLivePreview';
-import { encodePowerQueryUri } from './powerQuery/pqFileSystem';
 
 // --------------------------------------------------------------------------
 // Input types matching the inputSchema in package.json
@@ -322,6 +324,47 @@ export function registerAgentTools(
                 summary: 'Revert agent change: 1 removed',
             }));
         },
+        readPowerQueryFormula: async (filePath: string, queryName: string): Promise<string> => {
+            const current = await bridge.call<PowerQueryDetail>(
+                'readPowerQuery', { path: filePath, query: queryName },
+            );
+            return current.formula;
+        },
+        writePowerQueryFormula: async (filePath: string, queryName: string, formula: string): Promise<void> => {
+            await withWriteAudit({
+                command: 'xlide.revertAgentChange',
+                operation: 'writePowerQuery',
+                projectPath: filePath,
+                moduleName: queryName,
+                failedSummary: `Revert agent Power Query "${queryName}": 0 changed, 1 failed`,
+            }, async () => {
+                await runWriteWithHostCoordination(filePath, () => bridge.call('writePowerQuery', {
+                    path: filePath,
+                    query: queryName,
+                    formula,
+                }));
+                return { result: true, summary: `Revert agent Power Query "${queryName}": 1 changed` };
+            });
+            pqFsProvider?.notifyQueryChanged(filePath, queryName);
+            explorer.refreshPowerQueries(filePath);
+        },
+        deletePowerQuery: async (filePath: string, queryName: string): Promise<void> => {
+            await withWriteAudit({
+                command: 'xlide.revertAgentChange',
+                operation: 'deletePowerQuery',
+                projectPath: filePath,
+                moduleName: queryName,
+                failedSummary: `Revert agent Power Query "${queryName}": 0 removed, 1 failed`,
+            }, async () => {
+                await runWriteWithHostCoordination(filePath, () => bridge.call('deletePowerQuery', {
+                    path: filePath,
+                    query: queryName,
+                }));
+                return { result: true, summary: `Revert agent Power Query "${queryName}": 1 removed` };
+            });
+            pqFsProvider?.notifyQueryChanged(filePath, queryName);
+            explorer.refreshPowerQueries(filePath);
+        },
     };
     /**
      * Writes a module the way the write tools do, and presents the write for
@@ -455,23 +498,26 @@ export function registerAgentTools(
         onDidChangePendingAgentReviews((change) => {
             explorer.refreshAgentReviewMarks(change.filePath, change.moduleName);
         }),
-        registerXlideCommand('xlide.reviewAgentChange', async (node?: { filePath?: string; moduleName?: string }) => {
-            if (!node?.filePath || !node.moduleName) {
+        registerXlideCommand('xlide.reviewAgentChange', async (node?: { filePath?: string; moduleName?: string; pqQueryName?: string }) => {
+            const targetKey = node?.moduleName ?? (node?.pqQueryName ? pqAgentReviewKey(node.pqQueryName) : undefined);
+            if (!node?.filePath || !targetKey) {
                 return;
             }
-            await openAgentReviewDiff(node.filePath, node.moduleName);
+            await openAgentReviewDiff(node.filePath, targetKey);
         }),
-        registerXlideCommand('xlide.keepAgentChange', (node?: { filePath?: string; moduleName?: string }) => {
-            if (!node?.filePath || !node.moduleName) {
+        registerXlideCommand('xlide.keepAgentChange', (node?: { filePath?: string; moduleName?: string; pqQueryName?: string }) => {
+            const targetKey = node?.moduleName ?? (node?.pqQueryName ? pqAgentReviewKey(node.pqQueryName) : undefined);
+            if (!node?.filePath || !targetKey) {
                 return;
             }
-            keepAgentChange(node.filePath, node.moduleName);
+            keepAgentChange(node.filePath, targetKey);
         }),
-        registerXlideCommand('xlide.revertAgentChange', async (node?: { filePath?: string; moduleName?: string }) => {
-            if (!node?.filePath || !node.moduleName) {
+        registerXlideCommand('xlide.revertAgentChange', async (node?: { filePath?: string; moduleName?: string; pqQueryName?: string }) => {
+            const targetKey = node?.moduleName ?? (node?.pqQueryName ? pqAgentReviewKey(node.pqQueryName) : undefined);
+            if (!node?.filePath || !targetKey) {
                 return;
             }
-            await revertAgentChange(agentDiffDeps, node.filePath, node.moduleName);
+            await revertAgentChange(agentDiffDeps, node.filePath, targetKey);
         }),
         // The buttons above the tree (issue #94): every pending review at
         // once. Revert asks first, since it writes every module back.
@@ -1621,23 +1667,12 @@ export function registerAgentTools(
                 pqFsProvider?.notifyQueryChanged(filePath, queryName);
                 explorer.refreshPowerQueries(filePath);
                 const storedFormula = formula.trim();
-                if (wantsReview && beforeFormula !== storedFormula) {
-                    try {
-                        const afterUri = encodePowerQueryUri(filePath, queryName);
-                        const beforeDoc = await vscode.workspace.openTextDocument({
-                            content: beforeExisted ? beforeFormula : '',
-                            language: 'powerquery',
-                        });
-                        await vscode.commands.executeCommand(
-                            'vscode.diff',
-                            beforeDoc.uri,
-                            afterUri,
-                            `${queryName}.pq (Agent ${beforeExisted ? 'Edit' : 'Created'})`,
-                            { preview: true, preserveFocus: true },
-                        );
-                    } catch {
-                        // Best-effort diff review
-                    }
+                if (wantsReview) {
+                    await presentAgentModuleWrite(filePath, pqAgentReviewKey(queryName), {
+                        before: beforeExisted ? beforeFormula : '',
+                        beforeExisted,
+                        after: storedFormula,
+                    });
                 }
                 return textResult(`${summary}\nPower Query "${queryName}" written successfully. contentToken: ${moduleContentToken(storedFormula)}`);
             },
@@ -1679,6 +1714,7 @@ export function registerAgentTools(
                 );
                 pqFsProvider?.notifyQueryChanged(filePath, queryName);
                 pqFsProvider?.notifyQueryChanged(filePath, newName);
+                renamePendingAgentReview(filePath, pqAgentReviewKey(queryName), pqAgentReviewKey(newName));
                 explorer.refresh();
                 return textResult(`Renamed Power Query "${queryName}" to "${newName}" in "${filePath}".`);
             },
@@ -1714,6 +1750,7 @@ export function registerAgentTools(
                     },
                 );
                 pqFsProvider?.notifyQueryChanged(filePath, queryName);
+                discardPendingAgentReview(filePath, pqAgentReviewKey(queryName));
                 explorer.refresh();
                 return textResult(`Deleted Power Query "${queryName}" from "${filePath}".`);
             },
@@ -1740,6 +1777,7 @@ export function registerAgentTools(
                     maxRows: maxRows ?? 50,
                     ...(stepName ? { stepName } : {}),
                     useDraftFormula: typeof formula === 'string' && formula.trim().length > 0,
+                    keepSessionWarm: false,
                 });
                 return textResult(JSON.stringify(preview, null, 2));
             },

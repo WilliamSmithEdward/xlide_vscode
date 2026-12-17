@@ -157,9 +157,18 @@ describe('Power Query M language intelligence & Excel surface', () => {
 		});
 
 		const script = buildExcelPowerQueryPreviewScript('C:\\Work\\Book.xlsx', 'SalesData', 50);
-		expect(script).toContain('$wb = $excel.Workbooks.Open($targetPath, 0, $true)');
+		expect(script).toContain('[System.IO.File]::Copy($targetPath, $shadowPath, $true)');
+		expect(script).toContain('$wb = $excel.Workbooks.Open($shadowPath, 0, $true)');
+		expect(script).not.toContain('$excel.Workbooks.Open($targetPath');
+		expect(script).toContain('Remove-Item -LiteralPath $shadowPath');
 		expect(script).toContain('Microsoft.Mashup.OleDb.1');
 		expect(script).toContain('$wb.Close($false)');
+
+		const workerScript = buildExcelPreviewWorkerScript();
+		expect(workerScript).toContain('[System.IO.File]::Copy($targetPath, $shadowPath, $true)');
+		expect(workerScript).toContain('$wb = $excel.Workbooks.Open($shadowPath, 0, $true)');
+		expect(workerScript).not.toContain('$excel.Workbooks.Open($targetPath');
+		expect(workerScript).toContain('Remove-Item -LiteralPath $shadowPath');
 	});
 
 	it('registers Power Query language, grammar, commands, and MCP tools in package.json', () => {

@@ -40,6 +40,7 @@ import {
 import {
 	cancelActivePowerQueryPreview,
 	computeColumnProfiles,
+	disposeExcelPreviewSession,
 	previewPowerQuery,
 	type PowerQueryPreviewResult,
 } from './pqLivePreview';
@@ -2609,10 +2610,14 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 	dispose(): void {
 		if (this._disposed) { return; }
 		this._disposed = true;
-		cancelActivePowerQueryPreview();
 		const key = projectIdentityKey(this._projectPath);
 		if (openPanels.get(key) === this) {
 			openPanels.delete(key);
+		}
+		if (openPanels.size === 0) {
+			void disposeExcelPreviewSession();
+		} else {
+			cancelActivePowerQueryPreview();
 		}
 		for (const d of this._disposables.splice(0)) {
 			d.dispose();

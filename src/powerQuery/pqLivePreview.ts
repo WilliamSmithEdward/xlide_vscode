@@ -47,6 +47,12 @@ export interface PowerQueryPreviewOptions {
 	useDraftFormula?: boolean;
 	/** Timeout in milliseconds for Excel COM evaluation (default 45s). */
 	timeoutMs?: number;
+	/**
+	 * When false (used by one-shot agent tool calls), immediately tear down the
+	 * idle warm Excel COM session once the preview completes instead of keeping
+	 * it warm until the idle timeout. Default true for interactive PQ Editor use.
+	 */
+	keepSessionWarm?: boolean;
 }
 
 const WORKER_READY_SENTINEL = 'XLIDE_PQ_WORKER_READY';
@@ -293,13 +299,18 @@ export function buildExcelPowerQueryPreviewScript(
 		...(overrideFormula !== undefined ? [`$overrideFormula = ${psSingleQuoted(overrideFormula)}`] : ['$overrideFormula = $null']),
 		'$excel = $null',
 		'$wb = $null',
+		'$shadowPath = $null',
 		'try {',
+		'  $ext = [System.IO.Path]::GetExtension($targetPath)',
+		'  if (-not $ext) { $ext = ".xlsx" }',
+		'  $shadowPath = Join-Path ([System.IO.Path]::GetTempPath()) ("xlide-pq-preview-" + [Guid]::NewGuid().ToString("N") + $ext)',
+		'  [System.IO.File]::Copy($targetPath, $shadowPath, $true)',
 		'  $excel = New-Object -ComObject Excel.Application',
 		'  $excel.AutomationSecurity = 3',
 		'  $excel.EnableEvents = $false',
 		'  $excel.Visible = $false',
 		'  $excel.DisplayAlerts = $false',
-		'  $wb = $excel.Workbooks.Open($targetPath, 0, $true)',
+		'  $wb = $excel.Workbooks.Open($shadowPath, 0, $true)',
 		'  $found = $null',
 		'  foreach ($q in $wb.Queries) { if ($q.Name -ieq $queryName) { $found = $q; break } }',
 		'  if (-not $found) {',
@@ -325,6 +336,7 @@ export function buildExcelPowerQueryPreviewScript(
 		'  if ($wb) { try { $wb.Close($false) } catch { }; try { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($wb) } catch { } }',
 		'  if ($excel) { try { $excel.Quit() } catch { }; try { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($excel) } catch { } }',
 		'  try { [GC]::Collect(); [GC]::WaitForPendingFinalizers() } catch { }',
+		'  if ($shadowPath -and (Test-Path -LiteralPath $shadowPath)) { try { Remove-Item -LiteralPath $shadowPath -Force -ErrorAction SilentlyContinue } catch { } }',
 		'}',
 	].join('\n');
 }
@@ -347,6 +359,7 @@ export function buildExcelPreviewWorkerScript(): string {
 		'$jobHandle = [IntPtr]::Zero',
 		'$wbPath = ""',
 		'$wbStamp = ""',
+		'$shadowPath = $null',
 		'try {',
 		'  $excel = New-Object -ComObject Excel.Application',
 		'  $excel.AutomationSecurity = 3',
@@ -377,7 +390,12 @@ export function buildExcelPreviewWorkerScript(): string {
 		'      }',
 		'      if (-not $reused) {',
 		'        if ($wb) { try { $wb.Close($false) } catch { }; try { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($wb) } catch { }; $wb = $null }',
-		'        $wb = $excel.Workbooks.Open($targetPath, 0, $true)',
+		'        if ($shadowPath -and (Test-Path -LiteralPath $shadowPath)) { try { Remove-Item -LiteralPath $shadowPath -Force -ErrorAction SilentlyContinue } catch { } }',
+		'        $ext = [System.IO.Path]::GetExtension($targetPath)',
+		'        if (-not $ext) { $ext = ".xlsx" }',
+		'        $shadowPath = Join-Path ([System.IO.Path]::GetTempPath()) ("xlide-pq-preview-" + [Guid]::NewGuid().ToString("N") + $ext)',
+		'        [System.IO.File]::Copy($targetPath, $shadowPath, $true)',
+		'        $wb = $excel.Workbooks.Open($shadowPath, 0, $true)',
 		'        $wbPath = $targetPath',
 		'        $wbStamp = $stamp',
 		'      }',
@@ -442,6 +460,7 @@ export function buildExcelPreviewWorkerScript(): string {
 		'  if ($wb) { try { $wb.Close($false) } catch { }; try { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($wb) } catch { } }',
 		'  if ($excel) { try { $excel.Quit() } catch { }; try { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($excel) } catch { } }',
 		'  try { [GC]::Collect(); [GC]::WaitForPendingFinalizers() } catch { }',
+		'  if ($shadowPath -and (Test-Path -LiteralPath $shadowPath)) { try { Remove-Item -LiteralPath $shadowPath -Force -ErrorAction SilentlyContinue } catch { } }',
 		'  if ($jobHandle -ne [IntPtr]::Zero) { try { [void][XlideWin32]::CloseHandle($jobHandle) } catch { } }',
 		'}',
 	].join('\n');
@@ -650,6 +669,10 @@ class WarmExcelPreviewWorker {
 		return this._pending !== undefined;
 	}
 
+	isIdle(): boolean {
+		return this._pending === undefined && this._activeCount === 0;
+	}
+
 	dispose(force = false): Promise<void> {
 		this._clearIdle();
 		if (this._pending) {
@@ -762,6 +785,9 @@ export async function previewPowerQuery(
 				maxRows,
 				timeoutMs,
 			});
+			if (opts.keepSessionWarm === false && warmWorker.isIdle()) {
+				await warmWorker.dispose(/* force */ false);
+			}
 			const elapsedMs = Date.now() - startedAt;
 			if (res.ok) {
 				const columns = Array.isArray(res.columns) ? res.columns : [];

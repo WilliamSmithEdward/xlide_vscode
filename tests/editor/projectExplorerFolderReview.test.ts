@@ -4,7 +4,13 @@ vi.mock('vscode', async () => (await import('../helpers/vscodeMock')).vscodeMock
     workspace: { findFiles: host.findFiles, workspaceFolders: [{ uri: { fsPath: 'C:/work' } }] },
 }));
 import { ProjectExplorer } from '../../src/projectExplorer';
-import { keepAgentChange, presentAgentModuleWrite } from '../../src/xlideAgentDiff';
+import {
+    keepAgentChange,
+    pqAgentReviewKey,
+    presentAgentModuleWrite,
+    revertAgentChange,
+} from '../../src/xlideAgentDiff';
+import { AgentReviewDecorationProvider, projectDecorationUri } from '../../src/agentReviewDecorations';
 const BOOK = 'C:/work/App.vbp', OTHER = 'C:/work/Other.vbp';
 let explorers: ProjectExplorer[] = [], reviews: Array<[string, string]> = [];
 beforeEach(() => { explorers = []; reviews = []; });
@@ -82,5 +88,83 @@ describe('folder review lookups', () => {
         keepAgentChange(BOOK, 'Ledger');
         expect(badge(explorer, 'Moved').description).not.toContain('agent edit');
         expect(badge(explorer, 'Moved').id).toBe(moved);
+    });
+
+    it('highlights Power Query rows, groups, Power Queries folder, and workbook badge on agent edits and supports Keep/Revert', async () => {
+        const xlsm = 'C:/work/PqBook.xlsm';
+        host.findFiles.mockResolvedValue([{ scheme: 'file', fsPath: xlsm }]);
+        const bridge = {
+            call: vi.fn(async (method: string) => {
+                if (method === 'listModules') { return []; }
+                if (method === 'listSheets') { return []; }
+                if (method === 'listPowerQueries') {
+                    return {
+                        filePath: xlsm,
+                        hasDataMashup: true,
+                        queries: [{
+                            name: 'SalesRaw',
+                            stepCount: 3,
+                            isFunction: false,
+                            isParameter: false,
+                            isPrivate: false,
+                            dependencies: [],
+                            groupId: 'grp-1',
+                        }],
+                        groups: [{ id: 'grp-1', name: 'Staging' }],
+                    };
+                }
+                return [];
+            }),
+        };
+        const explorer = new ProjectExplorer(bridge as unknown as ConstructorParameters<typeof ProjectExplorer>[0]);
+        explorers.push(explorer);
+        const [project] = await explorer.getChildren();
+        const projectChildren = await explorer.getChildren(project);
+        const pqFolder = projectChildren.find((n) => n.kind === 'pqFolder')!;
+        const pqFolderChildren = await explorer.getChildren(pqFolder);
+        const pqGroup = pqFolderChildren.find((n) => n.kind === 'pqGroup')!;
+        const pqGroupChildren = await explorer.getChildren(pqGroup);
+        const pqQuery = pqGroupChildren.find((n) => n.kind === 'pqQuery')!;
+
+        const reviewKey = pqAgentReviewKey('SalesRaw');
+        reviews.push([xlsm, reviewKey]);
+        await presentAgentModuleWrite(xlsm, reviewKey, {
+            before: 'let Source = 1 in Source',
+            beforeExisted: true,
+            after: 'let Source = 2 in Source',
+        });
+
+        const queryItem = explorer.getTreeItem(pqQuery);
+        expect(queryItem.contextValue).toBe('pqQuery-agent-pending');
+        expect(queryItem.description).toContain('agent edit');
+        expect(queryItem.resourceUri).toBeDefined();
+
+        expect(explorer.getTreeItem(pqGroup).description).toContain('agent edit');
+        expect(explorer.getTreeItem(pqFolder).description).toContain('agent edit');
+
+        const decorations = new AgentReviewDecorationProvider();
+        try {
+            const projDeco = decorations.provideFileDecoration(projectDecorationUri(xlsm));
+            expect(projDeco?.badge).toBe('1');
+            const queryDeco = decorations.provideFileDecoration(queryItem.resourceUri!);
+            expect(queryDeco?.badge).toBe('AI');
+        } finally {
+            decorations.dispose();
+        }
+
+        // Revert restores the before-image via writePowerQueryFormula and clears the highlight.
+        const writePowerQueryFormula = vi.fn(async () => undefined);
+        await revertAgentChange({
+            readModuleSource: vi.fn(async () => ''),
+            writeModuleSource: vi.fn(async () => undefined),
+            deleteModule: vi.fn(async () => undefined),
+            readPowerQueryFormula: vi.fn(async () => 'let Source = 2 in Source'),
+            writePowerQueryFormula,
+            deletePowerQuery: vi.fn(async () => undefined),
+        }, xlsm, reviewKey);
+        expect(writePowerQueryFormula).toHaveBeenCalledWith(xlsm, 'SalesRaw', 'let Source = 1 in Source');
+        expect(explorer.getTreeItem(pqQuery).contextValue).toBe('pqQuery');
+        expect(explorer.getTreeItem(pqQuery).description).not.toContain('agent edit');
+        expect(explorer.getTreeItem(pqFolder).description).not.toContain('agent edit');
     });
 });

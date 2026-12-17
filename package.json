@@ -1157,32 +1157,32 @@
         },
         {
           "command": "xlide.pq.openEditor",
-          "when": "view == xlide.explorer && viewItem == pqQuery",
+          "when": "view == xlide.explorer && viewItem =~ /^pqQuery(-agent-pending)?$/",
           "group": "inline@1"
         },
         {
           "command": "xlide.pq.openCode",
-          "when": "view == xlide.explorer && viewItem == pqQuery",
+          "when": "view == xlide.explorer && viewItem =~ /^pqQuery(-agent-pending)?$/",
           "group": "1_pq@1"
         },
         {
           "command": "xlide.pq.previewQuery",
-          "when": "view == xlide.explorer && viewItem == pqQuery",
+          "when": "view == xlide.explorer && viewItem =~ /^pqQuery(-agent-pending)?$/",
           "group": "1_pq@3"
         },
         {
           "command": "xlide.pq.renameQuery",
-          "when": "view == xlide.explorer && viewItem == pqQuery",
+          "when": "view == xlide.explorer && viewItem =~ /^pqQuery(-agent-pending)?$/",
           "group": "2_pq@1"
         },
         {
           "command": "xlide.pq.duplicateQuery",
-          "when": "view == xlide.explorer && viewItem == pqQuery",
+          "when": "view == xlide.explorer && viewItem =~ /^pqQuery(-agent-pending)?$/",
           "group": "2_pq@2"
         },
         {
           "command": "xlide.pq.deleteQuery",
-          "when": "view == xlide.explorer && viewItem == pqQuery",
+          "when": "view == xlide.explorer && viewItem =~ /^pqQuery(-agent-pending)?$/",
           "group": "2_pq@3"
         }
       ],
