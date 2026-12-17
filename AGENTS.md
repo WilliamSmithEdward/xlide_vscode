@@ -44,10 +44,13 @@ tags that commit:
 git tag vX.Y.Z && git push origin vX.Y.Z
 ```
 
-Publish builds the vsix from the tag, scans it, signs its build provenance
-and creates the GitHub release. The Marketplace upload stays with the owner,
-and takes the vsix from that release rather than a local build, so the
-Marketplace serves the signed file:
+Publish builds the vsix from the tag, scans it, signs its build provenance,
+creates the GitHub release, and publishes that exact vsix to the VS Code
+Marketplace via OIDC Trusted Publishing (`environment: marketplace`, restricted
+to `v*.*.*` tags) and to Open VSX (`environment: open-vsx`). Never publish a
+local build; if a manual fallback upload to the VS Code Marketplace is ever
+needed, download the vsix from the GitHub release and publish it with
+`--packagePath`:
 
 ```bash
 gh release download vX.Y.Z --pattern '*.vsix'
