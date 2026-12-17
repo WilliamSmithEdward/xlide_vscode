@@ -1362,34 +1362,57 @@ class PowerQueryEditorPanel implements vscode.Disposable {
   .error-banner { display: none; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px; background: var(--err-bg); border-bottom: 1px solid var(--err-border); color: var(--fg); font-size: 12px; }
   .error-banner.visible { display: flex; }
   .error-banner button { background: transparent; color: var(--fg); border: none; padding: 2px 6px; font-size: 14px; }
-  .formula-bar { display: flex; align-items: flex-start; gap: 8px; padding: 6px 12px; border-bottom: 1px solid var(--border); background: var(--bg); }
-  .fx-badge { font-style: italic; font-weight: 700; color: var(--muted); font-family: Georgia, serif; font-size: 14px; padding-top: 3px; }
-  .formula-input { flex: 1; font-family: var(--vscode-editor-font-family, Consolas, monospace); font-size: 12px; line-height: 1.4; background: var(--input-bg); color: var(--input-fg); border: 1px solid var(--border); border-radius: 3px; padding: 4px 8px; resize: none; overflow-y: hidden; min-height: 26px; }
-  .formula-input.expanded { min-height: 84px; max-height: 220px; overflow-y: auto; resize: vertical; }
+  .formula-bar { display: flex; align-items: flex-start; gap: 8px; padding: 8px 12px; background: var(--side); flex-shrink: 0; }
+  .fx-badge { display: inline-flex; align-items: center; justify-content: center; font-style: italic; font-weight: 700; color: var(--fg); background: var(--bg); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 3px; font-family: Georgia, serif; font-size: 13px; height: 32px; padding: 0 8px; flex-shrink: 0; }
+  #fxStepLabel { display: inline-flex; align-items: center; height: 32px; padding: 0 8px; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex-shrink: 0; font-size: 11px; font-weight: 600; color: var(--fg); background: var(--bg); border: 1px solid var(--border); border-radius: 3px; }
+  #fxStepLabel:empty { display: none; }
+  .formula-input { flex: 1; min-width: 0; font-family: var(--vscode-editor-font-family, Consolas, monospace); font-size: 13px; line-height: 1.45; background: var(--input-bg); color: var(--input-fg); border: 1px solid var(--vscode-input-border, var(--border)); border-radius: 3px; padding: 5px 10px; resize: none; overflow-y: hidden; height: var(--fx-h, 32px); min-height: 32px; max-height: 280px; }
+  .formula-input:focus { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); outline: none; }
+  .formula-input.expanded { overflow-y: auto; }
   .formula-input:disabled { opacity: 0.55; }
-  .workspace { flex: 1; display: grid; grid-template-columns: 230px 1fr 330px; min-height: 0; }
+  .formula-bar button { height: 32px; flex-shrink: 0; }
+  .sash { position: relative; flex-shrink: 0; background: var(--border); display: flex; align-items: center; justify-content: center; user-select: none; touch-action: none; transition: background 0.12s; z-index: 5; }
+  .sash:hover, .sash.dragging, .sash:focus-visible { background: var(--vscode-sash-hoverBorder, var(--focus)); outline: none; }
+  .sash-v { width: 6px; cursor: col-resize; background: transparent; }
+  .sash-v::before { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: var(--border); transform: translateX(-50%); transition: width 0.12s, background 0.12s; }
+  .sash-v:hover::before, .sash-v.dragging::before, .sash-v:focus-visible::before { width: 3px; background: var(--vscode-sash-hoverBorder, var(--focus)); }
+  .sash-h { height: 6px; width: 100%; cursor: row-resize; background: transparent; }
+  .sash-h::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--border); transform: translateY(-50%); transition: height 0.12s, background 0.12s; }
+  .sash-h:hover::before, .sash-h.dragging::before, .sash-h:focus-visible::before { height: 3px; background: var(--vscode-sash-hoverBorder, var(--focus)); }
+  .sash-grip { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; color: var(--muted); opacity: 0.65; pointer-events: none; transition: opacity 0.12s, color 0.12s; }
+  .sash:hover .sash-grip, .sash.dragging .sash-grip, .sash:focus-visible .sash-grip { opacity: 1; color: var(--fg); }
+  body.resizing-col, body.resizing-col * { cursor: col-resize !important; user-select: none !important; }
+  body.resizing-row, body.resizing-row * { cursor: row-resize !important; user-select: none !important; }
+  .workspace { flex: 1; display: grid; grid-template-columns: var(--left-w, 240px) 6px minmax(240px, 1fr) 6px var(--right-w, 320px); min-height: 0; min-width: 0; }
   @media (max-width: 860px) {
-    .workspace { grid-template-columns: 180px 1fr; grid-template-rows: 1fr 220px; }
-    .pane-settings { grid-column: 1 / -1; border-right: none; border-top: 1px solid var(--border); }
+    .workspace { grid-template-columns: minmax(160px, var(--left-w, 200px)) 6px minmax(200px, 1fr); grid-template-rows: 1fr 220px; }
+    #sashRight { display: none; }
+    .pane-settings { grid-column: 1 / -1; border-top: 1px solid var(--border); }
   }
-  .pane { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--border); }
-  .pane:last-child { border-right: none; }
-  .pane-header { padding: 7px 10px; font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); background: var(--side); border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
-  .pane-body { flex: 1; overflow: auto; padding: 6px; }
-  .pane-settings .pane-body { overflow-x: hidden; }
+  .pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; }
+  .pane-header { padding: 7px 10px; font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); background: var(--side); border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-shrink: 0; }
+  .pane-body { flex: 1; overflow: auto; padding: 6px; min-height: 0; min-width: 0; }
+  .pane-queries .pane-body, .pane-settings .pane-body { overflow-x: hidden; }
   .search-box { width: 100%; padding: 4px 7px; margin-bottom: 6px; background: var(--input-bg); color: var(--input-fg); border: 1px solid var(--border); border-radius: 3px; font-size: 12px; }
-  .q-item, .step-item { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 5px 8px; border-radius: 3px; cursor: pointer; margin-bottom: 2px; min-width: 0; }
-  .step-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .q-item, .step-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 8px; border-radius: 3px; cursor: pointer; margin-bottom: 2px; min-width: 0; }
+  .q-item.in-group { padding-left: 20px; position: relative; }
+  .q-item.in-group::before { content: ''; position: absolute; left: 10px; top: 3px; bottom: 3px; width: 1px; background: var(--border); opacity: 0.7; }
+  .q-name, .step-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .q-item:hover, .step-item:hover { background: var(--hover); }
   .q-item.selected, .step-item.selected { background: var(--active); color: var(--active-fg); }
-  .q-meta { font-size: 11px; opacity: 0.75; }
-  .group-hdr { display: flex; align-items: center; justify-content: space-between; gap: 4px; font-size: 11px; font-weight: 600; color: var(--muted); padding: 6px 6px 2px; text-transform: uppercase; user-select: none; }
+  .q-item.selected.in-group::before { background: var(--active-fg); opacity: 0.45; }
+  .q-meta { font-size: 11px; opacity: 0.75; flex-shrink: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .group-hdr { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11px; font-weight: 600; color: var(--muted); padding: 6px 6px 4px; margin-top: 4px; text-transform: uppercase; letter-spacing: 0.03em; user-select: none; min-width: 0; }
+  .group-hdr:first-child { margin-top: 0; }
   .group-hdr.collapsible { cursor: pointer; border-radius: 3px; }
   .group-hdr.collapsible:hover { background: var(--hover); color: var(--fg); }
-  .group-hdr-label { display: flex; align-items: center; gap: 4px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .group-actions { display: flex; gap: 2px; flex-shrink: 0; opacity: 0.7; }
-  .group-hdr:hover .group-actions { opacity: 1; }
-  .group-actions button { padding: 0 4px; font-size: 10px; line-height: 1.3; }
+  .group-hdr-label { display: flex; align-items: center; gap: 5px; flex: 1; min-width: 0; overflow: hidden; }
+  .group-chevron { width: 12px; text-align: center; flex-shrink: 0; font-size: 10px; }
+  .group-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .group-count { flex-shrink: 0; font-weight: 400; opacity: 0.75; font-variant-numeric: tabular-nums; }
+  .group-actions { display: flex; align-items: center; gap: 2px; flex-shrink: 0; opacity: 0; transition: opacity 0.12s; }
+  .group-hdr:hover .group-actions, .group-hdr:focus-within .group-actions { opacity: 1; }
+  .group-actions button { width: 18px; height: 18px; padding: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; line-height: 1; }
   td.cell-empty { color: var(--muted); font-style: italic; }
   .tabs { display: flex; gap: 2px; padding: 0 8px; background: var(--side); border-bottom: 1px solid var(--border); }
   .tab { padding: 7px 12px; cursor: pointer; font-size: 12px; border: none; background: transparent; color: var(--fg); border-bottom: 2px solid transparent; border-radius: 0; opacity: 0.8; }
@@ -1428,8 +1451,9 @@ class PowerQueryEditorPanel implements vscode.Disposable {
   .ctx-hdr { padding: 3px 12px; font-size: 10px; text-transform: uppercase; color: var(--muted); font-weight: 600; }
   .cycle-warn { padding: 6px 10px; margin-bottom: 8px; border-radius: 3px; background: var(--err-bg); border: 1px solid var(--err-border); font-size: 11px; }
   .code-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px; flex-wrap: wrap; }
-  .code-area { width: 100%; flex: 1; min-height: 220px; font-family: var(--vscode-editor-font-family, Consolas, monospace); font-size: 13px; background: var(--input-bg); color: var(--input-fg); border: 1px solid var(--border); border-radius: 3px; padding: 10px; resize: none; tab-size: 4; }
-  .diag-list { margin-top: 6px; max-height: 110px; overflow: auto; border: 1px solid var(--border); border-radius: 3px; background: var(--side); font-size: 11px; }
+  .code-area { width: 100%; flex: 1; min-height: 120px; font-family: var(--vscode-editor-font-family, Consolas, monospace); font-size: 13px; background: var(--input-bg); color: var(--input-fg); border: 1px solid var(--border); border-radius: 3px; padding: 10px; resize: none; tab-size: 4; }
+  .diag-sash { margin: 2px 0; }
+  .diag-list { height: var(--diag-h, 120px); min-height: 60px; max-height: 320px; overflow: auto; border: 1px solid var(--border); border-radius: 3px; background: var(--side); font-size: 11px; flex-shrink: 0; }
   .diag-row { padding: 4px 8px; cursor: pointer; display: flex; gap: 8px; border-bottom: 1px solid var(--border); }
   .diag-row:last-child { border-bottom: none; }
   .diag-row:hover { background: var(--hover); }
@@ -1446,9 +1470,12 @@ class PowerQueryEditorPanel implements vscode.Disposable {
   .prop-row-check label { display: inline; margin: 0; cursor: pointer; }
   .prop-actions { display: flex; gap: 4px; margin-bottom: 12px; }
   .steps-hdr { margin: 0 -6px 6px; }
-  .step-actions { display: flex; gap: 2px; flex-shrink: 0; }
+  .step-actions { display: flex; gap: 2px; flex-shrink: 0; opacity: 0.72; transition: opacity 0.12s; }
+  .step-item:hover .step-actions, .step-item.selected .step-actions, .step-item:focus-within .step-actions { opacity: 1; }
   .step-actions button { padding: 1px 5px; font-size: 11px; }
-  .status-bar { padding: 4px 12px; font-size: 11px; color: var(--muted); background: var(--side); border-top: 1px solid var(--border); display: flex; justify-content: space-between; }
+  .status-bar { padding: 4px 12px; font-size: 11px; color: var(--muted); background: var(--side); border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-shrink: 0; }
+  .status-bar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  #workbookLabel { flex-shrink: 0; max-width: 40%; }
   .empty-state { padding: 24px; color: var(--muted); text-align: center; }
   .empty-actions { display: flex; justify-content: center; gap: 8px; margin-top: 10px; }
   .dep-wrap { overflow: auto; flex: 1; }
@@ -1497,9 +1524,12 @@ class PowerQueryEditorPanel implements vscode.Disposable {
     <button id="btnExpandFx" title="Expand or collapse multi-line formula bar" aria-label="Toggle multi-line formula bar">▾</button>
     <button id="btnApplyFx">Apply Step</button>
   </div>
+  <div id="sashFx" class="sash sash-h" role="separator" aria-orientation="horizontal" aria-label="Resize formula bar" tabindex="0" title="Drag to resize formula bar (double-click to reset)">
+    <span class="sash-grip" aria-hidden="true"><svg width="20" height="6" viewBox="0 0 20 6" fill="currentColor"><circle cx="4" cy="3" r="1.1"/><circle cx="10" cy="3" r="1.1"/><circle cx="16" cy="3" r="1.1"/></svg></span>
+  </div>
 
-  <div class="workspace">
-    <div class="pane">
+  <div class="workspace" id="workspaceGrid">
+    <div class="pane pane-queries">
       <div class="pane-header"><span>Queries</span><span id="queryCount">0</span></div>
       <div class="pane-body">
         <input id="querySearch" class="search-box" aria-label="Filter queries" placeholder="Filter queries..." />
@@ -1507,13 +1537,21 @@ class PowerQueryEditorPanel implements vscode.Disposable {
       </div>
     </div>
 
-    <div class="pane">
+    <div id="sashLeft" class="sash sash-v" role="separator" aria-orientation="vertical" aria-label="Resize Queries sidebar" tabindex="0" title="Drag to resize Queries sidebar (double-click to reset)">
+      <span class="sash-grip" aria-hidden="true"><svg width="6" height="20" viewBox="0 0 6 20" fill="currentColor"><circle cx="3" cy="4" r="1.1"/><circle cx="3" cy="10" r="1.1"/><circle cx="3" cy="16" r="1.1"/></svg></span>
+    </div>
+
+    <div class="pane pane-center">
       <div class="tabs" role="tablist" aria-label="Query views">
         <button class="tab active" role="tab" aria-selected="true" data-tab="preview">Data Preview</button>
         <button class="tab" role="tab" aria-selected="false" data-tab="deps">Dependencies</button>
         <button class="tab" id="tabCode" role="tab" aria-selected="false" data-tab="code">M Formula</button>
       </div>
       <div id="centerContent" class="center-content"></div>
+    </div>
+
+    <div id="sashRight" class="sash sash-v" role="separator" aria-orientation="vertical" aria-label="Resize Query Settings panel" tabindex="0" title="Drag to resize Query Settings panel (double-click to reset)">
+      <span class="sash-grip" aria-hidden="true"><svg width="6" height="20" viewBox="0 0 6 20" fill="currentColor"><circle cx="3" cy="4" r="1.1"/><circle cx="3" cy="10" r="1.1"/><circle cx="3" cy="16" r="1.1"/></svg></span>
     </div>
 
     <div class="pane pane-settings">
@@ -1654,10 +1692,11 @@ class PowerQueryEditorPanel implements vscode.Disposable {
       return;
     }
 
-    const renderRow = (q) => {
+    const renderRow = (q, inGroup) => {
       const sel = state.selectedQuery && state.selectedQuery.name === q.name;
-      const badge = q.isParameter ? 'param' : q.isFunction ? 'fn' : (q.stepCount + ' steps');
-      return '<div class="q-item ' + (sel ? 'selected' : '') + '" role="option" tabindex="0" aria-selected="' + (sel ? 'true' : 'false') + '" data-q="' + esc(q.name) + '" title="' + esc(q.description || q.name) + '"><span>' + esc(q.name) + '</span><span class="q-meta">' + esc(badge) + '</span></div>';
+      const badge = q.isParameter ? 'param' : q.isFunction ? 'fn' : (q.stepCount === 1 ? '1 step' : (q.stepCount + ' steps'));
+      const tip = q.name + ' (' + badge + ')' + (q.description ? '\n' + q.description : '');
+      return '<div class="q-item' + (inGroup ? ' in-group' : '') + (sel ? ' selected' : '') + '" role="option" tabindex="0" aria-selected="' + (sel ? 'true' : 'false') + '" data-q="' + esc(q.name) + '" title="' + esc(tip) + '"><span class="q-name">' + esc(q.name) + '</span><span class="q-meta">' + esc(badge) + '</span></div>';
     };
 
     let html = '';
@@ -1668,20 +1707,20 @@ class PowerQueryEditorPanel implements vscode.Disposable {
       const isCollapsed = !term && collapsedGroups.has(g.id);
       const chevron = isCollapsed ? '▸' : '▾';
       html += '<div class="group-hdr collapsible" data-gid="' + esc(g.id) + '" data-gname="' + esc(g.name) + '" role="button" tabindex="0" aria-expanded="' + (isCollapsed ? 'false' : 'true') + '">'
-        + '<span class="group-hdr-label"><span>' + chevron + '</span><span>' + esc(g.name) + ' (' + members.length + ')</span></span>'
+        + '<span class="group-hdr-label"><span class="group-chevron">' + chevron + '</span><span class="group-name" title="' + esc(g.name) + '">' + esc(g.name) + '</span><span class="group-count">(' + members.length + ')</span></span>'
         + '<span class="group-actions">'
         + '<button data-gop="rename" data-gid="' + esc(g.id) + '" data-gname="' + esc(g.name) + '" title="Rename group" aria-label="Rename group">✎</button>'
         + '<button data-gop="delete" data-gid="' + esc(g.id) + '" data-gname="' + esc(g.name) + '" title="Delete group" aria-label="Delete group">×</button>'
         + '</span></div>';
       if (!isCollapsed) {
-        html += members.map(renderRow).join('');
+        html += members.map(q => renderRow(q, true)).join('');
       }
     }
     const ungrouped = filtered.filter(q => !q.groupId || !groupIds.has(q.groupId));
     if (groups.length > 0 && ungrouped.length > 0) {
-      html += '<div class="group-hdr">Other Queries</div>';
+      html += '<div class="group-hdr"><span class="group-hdr-label"><span class="group-name">Other Queries</span><span class="group-count">(' + ungrouped.length + ')</span></span></div>';
     }
-    html += ungrouped.map(renderRow).join('');
+    html += ungrouped.map(q => renderRow(q, false)).join('');
     container.innerHTML = html;
 
     container.querySelectorAll('.group-hdr.collapsible').forEach(hdr => {
@@ -1730,6 +1769,16 @@ class PowerQueryEditorPanel implements vscode.Disposable {
       el.addEventListener('dblclick', () => {
         vscode.postMessage({ type: 'openCodeView', queryName: qName });
       });
+      el.addEventListener('contextmenu', (ev) => {
+        ev.preventDefault();
+        showContextMenu(ev.clientX, ev.clientY, 'Query: ' + qName, [
+          { label: 'Open M Code (IntelliSense)', run: () => confirmDiscardIfDirty(() => vscode.postMessage({ type: 'openCodeView', queryName: qName })) },
+          { sep: true },
+          { label: 'Rename Query...', run: () => confirmDiscardIfDirty(() => vscode.postMessage({ type: 'renameQuery', queryName: qName })) },
+          { label: 'Duplicate Query...', run: () => confirmDiscardIfDirty(() => vscode.postMessage({ type: 'duplicateQuery', queryName: qName })) },
+          { label: 'Delete Query', run: () => confirmDiscardIfDirty(() => vscode.postMessage({ type: 'deleteQuery', queryName: qName })) },
+        ]);
+      });
       el.addEventListener('keydown', (ev) => {
         if (ev.key === 'Enter' || ev.key === ' ') {
           ev.preventDefault();
@@ -1748,17 +1797,20 @@ class PowerQueryEditorPanel implements vscode.Disposable {
   function renderDiagnosticsPanel() {
     const badge = $('diagBadge');
     const list = $('diagList');
+    const sash = $('sashDiag');
     if (!badge || !list) return;
     const errs = lastDiagnostics.filter(d => d.severity === 'error').length;
     const warns = lastDiagnostics.filter(d => d.severity === 'warning').length;
     if (lastDiagnostics.length === 0) {
       badge.textContent = '0 issues';
       list.classList.add('hidden');
+      if (sash) sash.classList.add('hidden');
       list.innerHTML = '';
       return;
     }
     badge.textContent = errs + ' err, ' + warns + ' warn (' + lastDiagnostics.length + ' total)';
     list.classList.remove('hidden');
+    if (sash) sash.classList.remove('hidden');
     list.innerHTML = lastDiagnostics.map((d, idx) =>
       '<div class="diag-row" data-didx="' + idx + '">'
       + '<span class="diag-sev-' + esc(d.severity) + '">' + esc(d.severity.toUpperCase()) + '</span>'
@@ -2132,7 +2184,9 @@ class PowerQueryEditorPanel implements vscode.Disposable {
       + '<span id="diagBadge" class="badge">0 issues</span>'
       + '</div>'
       + '<textarea id="codeEditor" class="code-area" aria-label="Power Query M formula" spellcheck="false">' + esc(draftFormula) + '</textarea>'
+      + '<div id="sashDiag" class="sash sash-h diag-sash hidden" role="separator" aria-orientation="horizontal" aria-label="Resize diagnostics panel" tabindex="0" title="Drag to resize diagnostics panel (double-click to reset)"><span class="sash-grip" aria-hidden="true"><svg width="20" height="6" viewBox="0 0 20 6" fill="currentColor"><circle cx="4" cy="3" r="1.1"/><circle cx="10" cy="3" r="1.1"/><circle cx="16" cy="3" r="1.1"/></svg></span></div>'
       + '<div id="diagList" class="diag-list hidden"></div>';
+    wireDiagSash();
     const ta = $('codeEditor');
     ta.addEventListener('input', () => {
       draftFormula = ta.value;
@@ -2226,7 +2280,9 @@ class PowerQueryEditorPanel implements vscode.Disposable {
     stepRows.forEach((row, i) => {
       row.addEventListener('click', (ev) => {
         if (ev.target.tagName === 'BUTTON') return;
-        selectedStepIndex = Number(row.getAttribute('data-idx'));
+        const nextIdx = Number(row.getAttribute('data-idx'));
+        const changedStep = nextIdx !== selectedStepIndex;
+        selectedStepIndex = nextIdx;
         stepRows.forEach((r, ri) => {
           const isSel = ri === selectedStepIndex;
           r.classList.toggle('selected', isSel);
@@ -2234,6 +2290,10 @@ class PowerQueryEditorPanel implements vscode.Disposable {
         });
         setFxDirty(false);
         syncFormulaBar();
+        if (changedStep && activeTab === 'preview' && autoRefreshPreview && q.steps[nextIdx]) {
+          const targetStep = q.steps[nextIdx];
+          triggerPreview(targetStep.isResult ? '' : targetStep.name);
+        }
       });
       row.addEventListener('dblclick', (ev) => {
         if (ev.target.tagName === 'BUTTON') return;
@@ -2449,15 +2509,115 @@ class PowerQueryEditorPanel implements vscode.Disposable {
   $('btnSave').addEventListener('click', () => saveCurrent());
   $('btnRefresh').addEventListener('click', () => confirmDiscardIfDirty(() => vscode.postMessage({ type: 'refresh' })));
   $('querySearch').addEventListener('input', (e) => { searchFilter = e.target.value; renderQueries(); });
-  function setFxExpanded(expanded) {
+  const LAYOUT_DEFAULTS = { leftW: 240, rightW: 320, fxH: 32, diagH: 120 };
+  const savedLayout = (() => {
+    try { return Object.assign({}, LAYOUT_DEFAULTS, vscode.getState() || {}); } catch { return { ...LAYOUT_DEFAULTS }; }
+  })();
+  function persistLayout() {
+    try { vscode.setState(savedLayout); } catch {}
+  }
+  function applyLayoutVars() {
+    const root = document.documentElement.style;
+    root.setProperty('--left-w', savedLayout.leftW + 'px');
+    root.setProperty('--right-w', savedLayout.rightW + 'px');
+    root.setProperty('--fx-h', savedLayout.fxH + 'px');
+    root.setProperty('--diag-h', savedLayout.diagH + 'px');
+    const expanded = savedLayout.fxH > 40;
     fxExpanded = expanded;
     const fx = $('fxInput');
     const btn = $('btnExpandFx');
-    if (fx) {
-      fx.classList.toggle('expanded', fxExpanded);
-      fx.rows = fxExpanded ? 4 : 1;
-    }
-    if (btn) btn.textContent = fxExpanded ? '▴' : '▾';
+    if (fx) fx.classList.toggle('expanded', expanded);
+    if (btn) btn.textContent = expanded ? '▴' : '▾';
+  }
+  function bindSash(sashEl, axis, onDelta, onReset) {
+    if (!sashEl) return;
+    let startPos = 0;
+    let dragging = false;
+    sashEl.addEventListener('pointerdown', (ev) => {
+      if (ev.button !== 0) return;
+      ev.preventDefault();
+      dragging = true;
+      startPos = axis === 'x' ? ev.clientX : ev.clientY;
+      sashEl.classList.add('dragging');
+      document.body.classList.add(axis === 'x' ? 'resizing-col' : 'resizing-row');
+      if (sashEl.setPointerCapture) sashEl.setPointerCapture(ev.pointerId);
+    });
+    sashEl.addEventListener('pointermove', (ev) => {
+      if (!dragging) return;
+      const cur = axis === 'x' ? ev.clientX : ev.clientY;
+      const delta = cur - startPos;
+      if (delta === 0) return;
+      startPos = cur;
+      onDelta(delta);
+    });
+    const endDrag = (ev) => {
+      if (!dragging) return;
+      dragging = false;
+      sashEl.classList.remove('dragging');
+      document.body.classList.remove('resizing-col', 'resizing-row');
+      if (ev && sashEl.releasePointerCapture) {
+        try { sashEl.releasePointerCapture(ev.pointerId); } catch {}
+      }
+      persistLayout();
+    };
+    sashEl.addEventListener('pointerup', endDrag);
+    sashEl.addEventListener('pointercancel', endDrag);
+    sashEl.addEventListener('dblclick', () => { onReset(); persistLayout(); });
+    sashEl.addEventListener('keydown', (ev) => {
+      const step = ev.shiftKey ? 32 : 16;
+      if (axis === 'x' && (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight')) {
+        ev.preventDefault();
+        onDelta(ev.key === 'ArrowRight' ? step : -step);
+        persistLayout();
+      } else if (axis === 'y' && (ev.key === 'ArrowUp' || ev.key === 'ArrowDown')) {
+        ev.preventDefault();
+        onDelta(ev.key === 'ArrowDown' ? step : -step);
+        persistLayout();
+      } else if (ev.key === 'Home') {
+        ev.preventDefault();
+        onReset();
+        persistLayout();
+      }
+    });
+  }
+  function wireDiagSash() {
+    bindSash($('sashDiag'), 'y', (dy) => {
+      savedLayout.diagH = Math.max(60, Math.min(320, savedLayout.diagH - dy));
+      applyLayoutVars();
+    }, () => {
+      savedLayout.diagH = LAYOUT_DEFAULTS.diagH;
+      applyLayoutVars();
+    });
+  }
+  bindSash($('sashLeft'), 'x', (dx) => {
+    const maxLeft = Math.max(160, Math.min(480, window.innerWidth - savedLayout.rightW - 260));
+    savedLayout.leftW = Math.max(160, Math.min(maxLeft, savedLayout.leftW + dx));
+    applyLayoutVars();
+  }, () => {
+    savedLayout.leftW = LAYOUT_DEFAULTS.leftW;
+    applyLayoutVars();
+  });
+  bindSash($('sashRight'), 'x', (dx) => {
+    const maxRight = Math.max(220, Math.min(540, window.innerWidth - savedLayout.leftW - 260));
+    savedLayout.rightW = Math.max(220, Math.min(maxRight, savedLayout.rightW - dx));
+    applyLayoutVars();
+  }, () => {
+    savedLayout.rightW = LAYOUT_DEFAULTS.rightW;
+    applyLayoutVars();
+  });
+  bindSash($('sashFx'), 'y', (dy) => {
+    savedLayout.fxH = Math.max(32, Math.min(280, savedLayout.fxH + dy));
+    applyLayoutVars();
+  }, () => {
+    savedLayout.fxH = LAYOUT_DEFAULTS.fxH;
+    applyLayoutVars();
+  });
+  applyLayoutVars();
+
+  function setFxExpanded(expanded) {
+    savedLayout.fxH = expanded ? Math.max(96, savedLayout.fxH > 40 ? savedLayout.fxH : 96) : LAYOUT_DEFAULTS.fxH;
+    applyLayoutVars();
+    persistLayout();
   }
   $('btnExpandFx').addEventListener('click', () => setFxExpanded(!fxExpanded));
   $('btnApplyFx').addEventListener('click', () => applyFormulaBar());
