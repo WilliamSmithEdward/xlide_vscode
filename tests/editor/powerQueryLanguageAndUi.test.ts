@@ -420,7 +420,7 @@ describe('Power Query M language intelligence & Excel surface', () => {
 		);
 		expect(src).toContain('>Query Excel</button>');
 		expect(src).not.toContain('>Preview in Excel</button>');
-		expect(src).toContain('grid-template-columns: 230px 1fr 330px;');
+		expect(src).toContain('grid-template-columns: var(--left-w, 240px) 6px minmax(240px, 1fr) 6px var(--right-w, 320px);');
 		expect(src).toContain('.prop-row-check');
 		expect(src).toContain('.step-label');
 		expect(src).toContain('id="btnNewDbQuery"');
@@ -615,5 +615,29 @@ describe('Power Query M language intelligence & Excel surface', () => {
 			'timezoneMinutes',
 		]);
 		expect(M_STDLIB_BY_NAME.get('DateTimeZone.FromText')?.returnType).toBe('nullable datetimezone');
+	});
+
+	it('wires standard grip-handle resizers across all PQ editor surfaces, sidebar alignment, and step click preview', () => {
+		const webviewSrc = fs.readFileSync(
+			path.resolve(__dirname, '..', '..', 'src', 'powerQuery', 'pqEditorWebview.ts'),
+			'utf8',
+		);
+		// Standard sashes with grip-dot glyphs on formula bar, left sidebar, right settings, and diagnostics panel
+		expect(webviewSrc).toContain('id="sashFx"');
+		expect(webviewSrc).toContain('id="sashLeft"');
+		expect(webviewSrc).toContain('id="sashRight"');
+		expect(webviewSrc).toContain('id="sashDiag"');
+		expect(webviewSrc).toContain('class="sash-grip"');
+		expect(webviewSrc).toContain('cursor: col-resize');
+		expect(webviewSrc).toContain('cursor: row-resize');
+		expect(webviewSrc).toContain('vscode.setState(savedLayout)');
+
+		// Left sidebar alignment: single-line ellipsis on query names, grouped indentation, singular "1 step"
+		expect(webviewSrc).toContain('class="q-name"');
+		expect(webviewSrc).toContain('.q-item.in-group');
+		expect(webviewSrc).toContain('1 step');
+
+		// Clicking an Applied Step both loads the formula bar and previews that step when auto-refresh is on
+		expect(webviewSrc).toContain("triggerPreview(targetStep.isResult ? '' : targetStep.name)");
 	});
 });
