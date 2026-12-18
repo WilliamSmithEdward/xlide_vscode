@@ -25,6 +25,7 @@ import {
 	procedureSymbolFor,
 	type PushFn,
 } from '../analysisContext';
+import { t } from '../../i18n';
 import {
 	declarationNameHit,
 	forEachUndeclaredReferenceSpan,
@@ -132,7 +133,7 @@ export function checkDuplicateProcedures(
 		report: (repeat) =>
 			push(
 				'duplicateProcedure',
-				`Ambiguous name detected: '${repeat.name}' is already declared in this module.`,
+				t('vba.diag.duplicateProcedure', { name: repeat.name }),
 				repeat.nameSpan,
 			),
 	});
@@ -161,7 +162,7 @@ export function checkDuplicateDeclarations(
 		report: (repeat) =>
 			push(
 				'duplicateDeclaration',
-				`Duplicate declaration in current scope: '${repeat.name}'.`,
+				t('vba.diag.duplicateDeclaration', { name: repeat.name }),
 				repeat.nameSpan,
 			),
 	};
@@ -208,7 +209,7 @@ export function checkVariableProcedureNameClash(
 		report: (repeat) =>
 			push(
 				'duplicateProcedure',
-				`Ambiguous name detected: '${repeat.name}' names both a variable and a procedure in this module.`,
+				t('vba.diag.duplicateVariableAndProcedure', { name: repeat.name }),
 				repeat.nameSpan,
 			),
 	});
@@ -232,7 +233,7 @@ export function checkEnumMemberNameClash(
 		report: (repeat) =>
 			push(
 				'duplicateProcedure',
-				`Ambiguous name detected: '${repeat.name}' names an Enum member and another declaration in this module.`,
+				t('vba.diag.duplicateEnumMemberAndDeclaration', { name: repeat.name }),
 				repeat.nameSpan,
 			),
 	});
@@ -250,7 +251,7 @@ export function checkDuplicateModuleMembers(
 		report: (repeat) =>
 			push(
 				'duplicateModuleMember',
-				`Duplicate declaration: '${repeat.name}' is already declared at module level.`,
+				t('vba.diag.duplicateModuleMember', { name: repeat.name }),
 				repeat.nameSpan,
 			),
 	});
@@ -277,7 +278,7 @@ export function checkDuplicateEnumMembers(
 			spanOf: (entry) => entry.span,
 			report: (repeat) => push(
 				'duplicateEnumMember',
-				`Duplicate Enum member '${repeat.name}' in Enum '${member.name}'.`,
+				t('vba.diag.duplicateEnumMember', { name: repeat.name, enumName: member.name }),
 				declarationNameHit(source, repeat.span, repeat.name)?.span ?? repeat.span,
 			),
 		});
@@ -302,7 +303,7 @@ export function checkDuplicateTypeFields(
 			spanOf: (entry) => entry.span,
 			report: (repeat) => push(
 				'duplicateTypeField',
-				`Duplicate field '${repeat.name}' in Type '${member.name}'.`,
+				t('vba.diag.duplicateTypeField', { name: repeat.name, typeName: member.name }),
 				declarationNameHit(source, repeat.span, repeat.name)?.span ?? repeat.span,
 			),
 		});
@@ -397,7 +398,9 @@ export function checkAmbiguousEnumMemberReferences(
 					.join(', ');
 				push(
 					'ambiguousEnumMember',
-					`Ambiguous Enum member reference: '${ref.name}' is defined by multiple visible Enums${owners ? ` (${owners})` : ''}. Qualify the reference with an Enum or module name.`,
+					owners
+						? t('vba.diag.ambiguousEnumMemberWithOwners', { name: ref.name, owners })
+						: t('vba.diag.ambiguousEnumMember', { name: ref.name }),
 					ref.span,
 				);
 			}
@@ -508,8 +511,7 @@ export function checkAmbiguousBareProcedureCalls(
 			if (call && callOwners) {
 				push(
 					'ambiguousProjectProcedure',
-					`Ambiguous name detected: '${call.name}' is exported by ${callOwners.join(' and ')}. ` +
-					'VBA refuses to compile the project until this call is qualified with a module name.',
+					t('vba.diag.ambiguousProjectProcedureCall', { name: call.name, owners: callOwners.join(' and ') }),
 					call.nameSpan,
 				);
 			}
@@ -526,8 +528,7 @@ export function checkAmbiguousBareProcedureCalls(
 					}
 					push(
 						'ambiguousProjectProcedure',
-						`Ambiguous name detected: '${tok.rawText}' is declared Public by ${owners.join(' and ')}. ` +
-						'VBA refuses to compile the project until this name is qualified with a module name.',
+						t('vba.diag.ambiguousProjectPublicName', { name: tok.rawText, owners: owners.join(' and ') }),
 						{ start: at, end: span.start + tok.end },
 					);
 				});

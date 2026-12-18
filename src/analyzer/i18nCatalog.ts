@@ -195,3 +195,59 @@ export const CANONICAL_VBA_REFACTOR_MESSAGES: Readonly<Record<string, string>> =
 	'vba.refactor.moveToModule.usesPrivatePlural': "'{procedureName}' uses {names}, which are Private to {moduleName}.",
 	'vba.refactor.moveToModule.title': "Move '{procedureName}' to {targetModuleName}",
 };
+
+export const CANONICAL_VBA_CORE_DIAG_MESSAGES: Readonly<Record<string, string>> = {
+	// Empty string literal
+	'vba.diag.emptyStringLiteral': 'Empty string literal "" allocates a BSTR; use vbNullString instead.',
+
+	// Dead code & unused symbols
+	'vba.diag.unusedConstant': "Constant '{name}' is declared but never used.",
+	'vba.diag.unusedModuleVariable': "Module-level variable '{name}' is declared but never used.",
+	'vba.diag.unusedLocalVariable': "Local variable '{name}' is declared but never used.",
+	'vba.diag.variableNeverRead': "Variable '{name}' is assigned but its value is never read.",
+	'vba.diag.unusedPrivateProperty': "Private Property '{name}' is never used.",
+	'vba.diag.unusedPrivateProcedure': "Private {kind} '{name}' is never called.",
+	'vba.diag.unreachableCode': "Unreachable code after '{terminator}'.",
+	'vba.diag.unusedLabel': "Label '{name}' is declared but never used.",
+
+	// Declaration order & circular dependencies
+	'vba.diag.constantSelfReference': "'{name}' is defined in terms of itself. This is a VBE compile error: Constant expression required.",
+	'vba.diag.constantForwardReference': "'{name}' is declared further down the module, and a constant expression can only use what is declared above it. This is a VBE compile error: Constant expression required.",
+	'vba.diag.typeSelfMember': "Type '{name}' has a member of its own type. This is a VBE compile error: Circular dependencies between modules.",
+	'vba.diag.typeForwardReference': "Type '{name}' is declared further down the module. This is a VBE compile error: Forward reference to user-defined type.",
+	'vba.diag.circularConstantDependency': "'{name}' depends on itself through '{via}' in another module. This is a VBE compile error: Circular dependencies between modules.",
+	'vba.diag.circularTypeDependency': "Type '{name}' contains itself through {viaModule}.{viaType}. This is a VBE compile error: Circular dependencies between modules.",
+
+	// Duplicates & ambiguities
+	'vba.diag.duplicateProcedure': "Ambiguous name detected: '{name}' is already declared in this module.",
+	'vba.diag.duplicateDeclaration': "Duplicate declaration in current scope: '{name}'.",
+	'vba.diag.duplicateVariableAndProcedure': "Ambiguous name detected: '{name}' names both a variable and a procedure in this module.",
+	'vba.diag.duplicateEnumMemberAndDeclaration': "Ambiguous name detected: '{name}' names an Enum member and another declaration in this module.",
+	'vba.diag.duplicateModuleMember': "Duplicate declaration: '{name}' is already declared at module level.",
+	'vba.diag.duplicateEnumMember': "Duplicate Enum member '{name}' in Enum '{enumName}'.",
+	'vba.diag.duplicateTypeField': "Duplicate field '{name}' in Type '{typeName}'.",
+	'vba.diag.ambiguousEnumMemberWithOwners': "Ambiguous Enum member reference: '{name}' is defined by multiple visible Enums ({owners}). Qualify the reference with an Enum or module name.",
+	'vba.diag.ambiguousEnumMember': "Ambiguous Enum member reference: '{name}' is defined by multiple visible Enums. Qualify the reference with an Enum or module name.",
+	'vba.diag.ambiguousProjectProcedureCall': "Ambiguous name detected: '{name}' is exported by {owners}. VBA refuses to compile the project until this call is qualified with a module name.",
+	'vba.diag.ambiguousProjectPublicName': "Ambiguous name detected: '{name}' is declared Public by {owners}. VBA refuses to compile the project until this name is qualified with a module name.",
+
+	// Option Explicit, undeclared variables, unknown calls, member-not-found
+	'vba.diag.optionExplicitMissing': 'Option Explicit is not specified; variables can be used without being declared. Add "Option Explicit" to the top of the module.',
+	'vba.diag.undeclaredStatementKeyword': "Variable not defined: '{name}'. It opens the {statement} statement, which gives no value. Declare a variable of that name, or remove Option Explicit.",
+	'vba.diag.runtimeNeedsOneArgument': "'{name}' needs an argument, and is named here with none where a value goes. This is a VBE compile error: Argument not optional.",
+	'vba.diag.runtimeNeedsMultipleArguments': "'{name}' needs {count} arguments, and is named here with none where a value goes. This is a VBE compile error: Argument not optional.",
+	'vba.diag.statementUsedAsValue': "'{name}' is a statement, which returns nothing, so it cannot be used as a value. This is a VBE compile error: Expected Function or variable.",
+	'vba.diag.formControlMemberNotFound': "Method or data member not found: '{control}.{member}'. The form's {controlType} has no member of that name.",
+	'vba.diag.privateMemberNotFound': "Method or data member not found: '{owner}.{member}'. It is Private to {owner}, and no reference through an object reaches a Private member, Me included.",
+	'vba.diag.memberNotFound': "Method or data member not found: '{owner}.{member}'.",
+	'vba.diag.moduleCalledAsProcedure': "'{name}' is a module, not a procedure: name the procedure to call, as in '{name}.Bar'. This is a VBE compile error: Expected variable or procedure, not module.",
+	'vba.diag.unknownCallStatement': "Sub or Function not defined: '{name}'.",
+	'vba.diag.cannotCallControlAsVariable': "Cannot call '{name}' because it is {what}, not a Sub or Function. This is a VBE compile error: Expected procedure, not variable.",
+	'vba.diag.cannotCallControlAsProperty': "'{name}' is {what}, and a statement cannot call one. This is a VBE compile error: Invalid use of property.",
+	'vba.diag.nonCallableCallStatement': "Cannot call '{name}' because it resolves to {kind}, not a Sub or Function.",
+	'vba.diag.libraryUsedWithoutDot': "'{name}' names a library or project, which stands only before a dot. This is a VBE compile error: Expected variable or procedure, not project.",
+	'vba.diag.undeclaredVariableAssign': "Variable not defined: '{name}'. Declare it before assigning to it, or remove Option Explicit.",
+	'vba.diag.undeclaredVariableUse': "Variable not defined: '{name}'. Declare it before using it, or remove Option Explicit.",
+	'vba.diag.undeclaredEnumValue': "'{name}' is not defined, and an Enum member's value must be a constant. This is a VBE compile error: Constant expression required.",
+	'vba.diag.undeclaredConstValue': "Variable not defined: '{name}'. Declare it before using it in {context}, or remove Option Explicit.",
+};

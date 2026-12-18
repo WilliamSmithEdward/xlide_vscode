@@ -47,6 +47,7 @@ import type { buildModuleSymbols } from '../../symbols/buildModuleSymbols';
 import { eventHandlerProcedureForName } from '../../completion/eventHandlers';
 import type { PushFn } from '../analysisContext';
 import { procedureSymbolFor, statementTokens } from '../analysisContext';
+import { t } from '../../i18n';
 import {
 	activeModuleMembers,
 	declaredNameSpan,
@@ -224,12 +225,14 @@ function report(
 	push: PushFn,
 ): void {
 	if (references.length === 0) {
-		const what = decl.group.isConst
-			? 'Constant'
-			: decl.scope === 'module' ? 'Module-level variable' : 'Local variable';
+		const message = decl.group.isConst
+			? t('vba.diag.unusedConstant', { name: decl.name })
+			: decl.scope === 'module'
+				? t('vba.diag.unusedModuleVariable', { name: decl.name })
+				: t('vba.diag.unusedLocalVariable', { name: decl.name });
 		push(
 			'unusedVariable',
-			`${what} '${decl.name}' is declared but never used.`,
+			message,
 			decl.nameSpan,
 			{ removeDeclaration: removeDeclarationData(source, decl) },
 		);
@@ -243,7 +246,7 @@ function report(
 	if (everWritten && !everRead) {
 		push(
 			'variableNeverRead',
-			`Variable '${decl.name}' is assigned but its value is never read.`,
+			t('vba.diag.variableNeverRead', { name: decl.name }),
 			decl.nameSpan,
 		);
 	}
@@ -410,8 +413,8 @@ export function checkUnusedPrivateProcedures(
 		push(
 			'unusedProcedure',
 			kind === 'Property'
-				? `Private Property '${proc.name}' is never used.`
-				: `Private ${kind} '${proc.name}' is never called.`,
+				? t('vba.diag.unusedPrivateProperty', { name: proc.name })
+				: t('vba.diag.unusedPrivateProcedure', { kind, name: proc.name }),
 			declaredNameSpan(source, proc.span, proc.name),
 			{
 				markEntryPoint: markEntryPointData(source, proc),
@@ -595,7 +598,7 @@ export function checkUnreachableCode(
 				const keeps = declaresInside || declarations.some((decl) => decl.start < edit.span.end && decl.end > edit.span.start);
 				push(
 					'unreachableCode',
-					`Unreachable code after '${terminator.text}'.`,
+					t('vba.diag.unreachableCode', { terminator: terminator.text }),
 					dead,
 					keeps ? undefined : { removeUnreachableCode: { edit } },
 				);
@@ -849,7 +852,7 @@ export function checkUnusedLabels(
 			const removeLabel = removeLabelData(source, label, span);
 			push(
 				'unusedLabel',
-				`Label '${label.text}' is declared but never used.`,
+				t('vba.diag.unusedLabel', { name: label.text }),
 				span,
 				removeLabel ? { removeLabel } : undefined,
 			);

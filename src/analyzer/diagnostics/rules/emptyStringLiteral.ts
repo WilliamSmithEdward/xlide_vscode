@@ -17,6 +17,7 @@ import { tokenizeCached } from '../../lexer/tokenize';
 import type { ModuleNode, Span } from '../../parser/nodes';
 import type { ConditionalActivityTracker } from '../../conditional/conditionalCompilation';
 import type { PushFn } from '../analysisContext';
+import { t } from '../../i18n';
 
 function offsetInSpans(offset: number, spans: readonly Span[]): boolean {
 	for (const span of spans) {
@@ -164,7 +165,7 @@ export function checkEmptyStringLiterals(
 
 			push(
 				'emptyStringLiteral',
-				'Empty string literal "" allocates a BSTR; use vbNullString instead.',
+				t('vba.diag.emptyStringLiteral'),
 				{ start: token.start, end: token.end },
 			);
 		}
