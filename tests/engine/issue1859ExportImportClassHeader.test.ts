@@ -3,16 +3,23 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import {
+	deleteModule,
 	listModules,
 	readModule,
 	readModules,
+	renameModule,
 	writeModule,
 } from '../../src/vba/projectService';
 import {
 	attributeValue,
+	hasPollutedBinaryClassHeader,
 	mergeEditableModuleHeaderAttributes,
+	sanitizeBinaryClassHeader,
 	splitVbaSource,
 } from '../../src/vba/moduleSource';
+import { serializeProjectStream, VbaProject } from '../../src/vba/vbaProject';
+import { openMacroContainer } from '../../src/vba/macroContainer';
+import { vbaHeaderBlockEnd } from '../../src/vbaSourceScan';
 import { decodeVbaSourceBytes } from '../../src/vba/codePages';
 import {
 	ensureClassExportPreamble,
@@ -446,5 +453,181 @@ describe('issue #1859: class export preamble and module-kind mismatch replacemen
 			folderLayout: 'flat',
 		});
 		expect(updatedPlan.items[0].status).toBe('will-update');
+	});
+
+	it('heals polluted binary class streams (VERSION 1.0 CLASS in vbaProject.bin) and reaches unchanged on re-import without VERSION 1.0 CLASS on disk', async () => {
+		const dir = makeTempDir('xlide-1859-heal-');
+		const copy = path.join(dir, 'SheetsFixture.xlsm');
+		fs.copyFileSync(path.join(FIXTURES_DIR, 'SheetsFixture.xlsm'), copy);
+
+		// Simulate a workbook polluted by v10.0.0-v12.0.4: inject VERSION 1.0 CLASS directly into the CFB class stream.
+		const container = openMacroContainer(fs.readFileSync(copy), copy);
+		const cfb = container.vbaCfb();
+		const proj = VbaProject.parse(cfb);
+		const pollutedSource = [
+			'VERSION 1.0 CLASS',
+			'BEGIN',
+			"  MultiUse = -1  'True",
+			'END',
+			'Attribute VB_Name = "PollutedClass"',
+			'Attribute VB_GlobalNameSpace = False',
+			'Attribute VB_Creatable = False',
+			'Attribute VB_PredeclaredId = False',
+			'Attribute VB_Exposed = False',
+			'Option Explicit',
+			'Public Function Ping() As String',
+			'    Ping = "ok"',
+			'End Function',
+			'',
+		].join('\r\n');
+		proj.addModule('PollutedClass', pollutedSource, 'other');
+		proj.save(cfb);
+		fs.writeFileSync(copy, container.toFileBytes(cfb));
+
+		const rawBefore = readModule(copy, 'PollutedClass', true).source;
+		expect(hasPollutedBinaryClassHeader(rawBefore)).toBe(true);
+
+		// Disk .cls has NO VERSION 1.0 CLASS and HAS VB_Base/VB_TemplateDerived/VB_Customizable (LoganAC34's exact files).
+		const importDir = path.join(dir, 'src');
+		fs.mkdirSync(importDir, { recursive: true });
+		const diskClsNoPreamble = [
+			'Attribute VB_Name = "PollutedClass"',
+			'Attribute VB_Base = "0{FCFB3D2A-A0FA-1068-A738-08002B3371B5}"',
+			'Attribute VB_GlobalNameSpace = False',
+			'Attribute VB_Creatable = False',
+			'Attribute VB_PredeclaredId = False',
+			'Attribute VB_Exposed = False',
+			'Attribute VB_TemplateDerived = False',
+			'Attribute VB_Customizable = False',
+			'Option Explicit',
+			'Public Function Ping() As String',
+			'    Ping = "ok"',
+			'End Function',
+			'',
+		].join('\r\n');
+		fs.writeFileSync(path.join(importDir, 'PollutedClass.cls'), diskClsNoPreamble, 'utf8');
+
+		const bridge = makeDirectBridge(copy);
+		// First import plan flags the polluted binary header for repair.
+		const plan1 = await buildImportModuleSyncPlan(bridge, {
+			projectPath: copy,
+			importFolder: importDir,
+			folderLayout: 'flat',
+		});
+		expect(plan1.items).toHaveLength(1);
+		expect(plan1.items[0].status).toBe('will-update');
+		expect(plan1.items[0].detail).toBe('Will repair class header');
+
+		// Writing via writeModule heals the binary stream.
+		writeModule(copy, 'PollutedClass', diskClsNoPreamble, 'class', false);
+		const rawAfter = readModule(copy, 'PollutedClass', true).source;
+		expect(hasPollutedBinaryClassHeader(rawAfter)).toBe(false);
+		expect(rawAfter).not.toContain('VERSION 1.0 CLASS');
+		expect(rawAfter).toContain('Attribute VB_Base = "0{FCFB3D2A-A0FA-1068-A738-08002B3371B5}"');
+		expect(rawAfter).toContain('Attribute VB_TemplateDerived = False');
+		expect(rawAfter).toContain('Attribute VB_Customizable = False');
+
+		// Immediate re-import plan is now unchanged (no infinite loop), both without AND with VERSION 1.0 CLASS on disk.
+		const plan2 = await buildImportModuleSyncPlan(bridge, {
+			projectPath: copy,
+			importFolder: importDir,
+			folderLayout: 'flat',
+		});
+		expect(plan2.items[0].status).toBe('unchanged');
+
+		fs.writeFileSync(path.join(importDir, 'PollutedClass.cls'), ensureClassExportPreamble(diskClsNoPreamble), 'utf8');
+		const plan3 = await buildImportModuleSyncPlan(bridge, {
+			projectPath: copy,
+			importFolder: importDir,
+			folderLayout: 'flat',
+		});
+		expect(plan3.items[0].status).toBe('unchanged');
+	});
+
+	it('updates PROJECTwm and REC_MODULEPRIVATE when adding, updating, and deleting CFB class modules', () => {
+		const dir = makeTempDir('xlide-1859-cfb-meta-');
+		const copy = path.join(dir, 'SheetsFixture.xlsm');
+		fs.copyFileSync(path.join(FIXTURES_DIR, 'SheetsFixture.xlsm'), copy);
+
+		writeModule(copy, 'PrivateCls', 'Option Explicit\r\nPublic X As Long\r\n', 'class');
+		let cfb = openMacroContainer(fs.readFileSync(copy), copy).vbaCfb();
+		let proj = VbaProject.parse(cfb);
+		expect(proj.getModule('PrivateCls')?.isPrivate).toBe(true);
+		const wmAfterAdd = cfb.getStream('PROJECTwm').toString('latin1');
+		expect(wmAfterAdd).toContain('PrivateCls\0');
+
+		// Exposing the class flips REC_MODULEPRIVATE off.
+		writeModule(
+			copy,
+			'PrivateCls',
+			'Attribute VB_Name = "PrivateCls"\r\nAttribute VB_Exposed = True\r\nOption Explicit\r\nPublic X As Long\r\n',
+			'class',
+		);
+		cfb = openMacroContainer(fs.readFileSync(copy), copy).vbaCfb();
+		proj = VbaProject.parse(cfb);
+		expect(proj.getModule('PrivateCls')?.isPrivate).toBe(false);
+
+		// Deleting removes it from PROJECTwm too.
+		deleteModule(copy, 'PrivateCls');
+		cfb = openMacroContainer(fs.readFileSync(copy), copy).vbaCfb();
+		const wmAfterDelete = cfb.getStream('PROJECTwm').toString('latin1');
+		expect(wmAfterDelete).not.toContain('PrivateCls\0');
+	});
+
+	it('anchors serializeProjectStream immediately after ID= when no module declarations exist (PowerPoint)', () => {
+		const raw = Buffer.from([
+			'ID="{11111111-2222-3333-4444-555555555555}"',
+			'Name="VBAProject"',
+			'HelpContextID="0"',
+			'VersionCompatible32="393222000"',
+			'CMG="0000"',
+			'DPB="0000"',
+			'GC="0000"',
+			'',
+			'[Host Extender Info]',
+			'&H00000001={3832D640-CF90-11CF-8E43-00A0C911005A};VBE;&H00000000',
+			'',
+			'[Workspace]',
+			'',
+		].join('\r\n'), 'latin1');
+
+		const updated = serializeProjectStream(raw, new Map(), {
+			addModules: [['SlideHelper', 'Class']],
+		}).toString('latin1');
+		const lines = updated.split('\r\n');
+		expect(lines.indexOf('Class=SlideHelper')).toBe(lines.indexOf('ID="{11111111-2222-3333-4444-555555555555}"') + 1);
+		expect(lines.indexOf('Class=SlideHelper')).toBeLessThan(lines.indexOf('Name="VBAProject"'));
+	});
+
+	it('handles case-mismatched PROJECTwm/PROJECT entries in Access (AccessFormFixture.accdb basket/Basket)', () => {
+		const dir = makeTempDir('xlide-1859-access-case-');
+		const copy = path.join(dir, 'AccessFormFixture.accdb');
+		fs.copyFileSync(path.join(FIXTURES_DIR, 'AccessFormFixture.accdb'), copy);
+
+		// Rename and delete 'basket' (lowercase in dir, 'Basket' in PROJECTwm).
+		renameModule(copy, 'basket', 'CartItem');
+		expect(listModules(copy).some((m) => m.name === 'CartItem')).toBe(true);
+		deleteModule(copy, 'CartItem');
+		expect(listModules(copy).some((m) => m.name === 'CartItem')).toBe(false);
+	});
+
+	it('skips Object = lines between VERSION and Begin in splitVbaSource and vbaHeaderBlockEnd', () => {
+		const vb6Frm = [
+			'VERSION 5.00',
+			'Object = "{831FDD16-0C5C-11D2-A9FC-0000F8754DA1}#2.0#0"; "MSCOMCTL.OCX"',
+			'Begin VB.Form Form1',
+			'   Caption = "Demo"',
+			'End',
+			'Attribute VB_Name = "Form1"',
+			'Option Explicit',
+			'Private Sub Form_Load()',
+			'End Sub',
+			'',
+		].join('\r\n');
+		const split = splitVbaSource(vb6Frm);
+		expect(split.body).toBe('Option Explicit\r\nPrivate Sub Form_Load()\r\nEnd Sub\r\n');
+		expect(vbaHeaderBlockEnd(vb6Frm.split('\r\n'))).toBe(5);
+		expect(sanitizeBinaryClassHeader('VERSION 1.0 CLASS\r\nBEGIN\r\n  MultiUse = -1  \'True\r\nEND\r\nAttribute VB_Name = "Foo"\r\n', 'Foo'))
+			.toContain('Attribute VB_Base = "0{FCFB3D2A-A0FA-1068-A738-08002B3371B5}"');
 	});
 });

@@ -14,6 +14,7 @@ import { VbaProjectProtection } from './projectProtection';
 import { Cfb } from './cfb';
 import { decodeCodePage, encodeCodePage } from './codePages';
 import { compress, decompress } from './ovba';
+import { CLASS_BASE_CLSID, isModuleExposed } from './moduleSource';
 
 export class VbaProjectError extends Error {}
 
@@ -512,6 +513,9 @@ export class VbaProject {
 			throw new VbaProjectError(`Module not found: ${name}`);
 		}
 		module.source = source;
+		if (module.kind === 'other') {
+			module.isPrivate = !isModuleExposed(source);
+		}
 		this.dirtySources.add(module.name.toLowerCase());
 	}
 
@@ -536,7 +540,7 @@ export class VbaProject {
 			helpContext: 0,
 			cookie: 0xffff,
 			isReadOnly: false,
-			isPrivate: false,
+			isPrivate: kind === 'other' && !isModuleExposed(source),
 			source,
 			sourceHeader: source,
 			prefixBytes: Buffer.alloc(0),
@@ -579,9 +583,14 @@ export class VbaProject {
 			throw new VbaProjectError(`Module not found: ${name}`);
 		}
 		const [module] = this.modules.splice(idx, 1);
+		const lower = module.name.toLowerCase();
+		const addedIdx = this.added.findIndex((a) => a.name.toLowerCase() === lower);
+		if (addedIdx >= 0) {
+			this.added.splice(addedIdx, 1);
+		}
 		this.deleted.add(module.name);
 		this.removedStreams.push(module.streamName || module.name);
-		this.dirtySources.delete(module.name.toLowerCase());
+		this.dirtySources.delete(lower);
 	}
 
 	/** Apply every pending change to the CFB (call cfb.toBytes() afterwards). */
@@ -623,6 +632,19 @@ export class VbaProject {
 				codePage: this.codePage,
 			});
 			cfb.writeStream('PROJECT', updated);
+		}
+		if (cfb.hasStream('PROJECTwm') && (this.renames.size > 0 || this.added.length > 0 || this.deleted.size > 0)) {
+			const wmParts: Buffer[] = [];
+			for (const module of this.modules) {
+				wmParts.push(
+					encodeAnsi(module.name, this.codePage),
+					Buffer.alloc(1),
+					Buffer.from(module.nameUnicode || module.name, 'utf16le'),
+					Buffer.alloc(2),
+				);
+			}
+			wmParts.push(Buffer.alloc(2));
+			cfb.writeStream('PROJECTwm', Buffer.concat(wmParts));
 		}
 
 		// The _VBA_PROJECT performance cache may reference module offsets that a
@@ -667,7 +689,7 @@ export class VbaProject {
 			if (m.isPrivate) { parts.push(rec(REC_MODULEPRIVATE, Buffer.alloc(0))); }
 			parts.push(rec(REC_MODULE_TERMINATOR, Buffer.alloc(0)));
 		}
-		parts.push(rec(REC_DIR_TERMINATOR, Buffer.alloc(0)), Buffer.alloc(4));
+		parts.push(rec(REC_DIR_TERMINATOR, Buffer.alloc(0)));
 		return Buffer.concat(parts);
 	}
 }
@@ -763,8 +785,13 @@ export function serializeProjectStream(
 	if (freshAdds.length > 0) {
 		let insertAt = lastDeclIdx >= 0 ? lastDeclIdx + 1 : outLines.length;
 		if (lastDeclIdx < 0) {
-			const headerIdx = outLines.findIndex((l) => l.trim().startsWith('[') && l.trim().endsWith(']'));
-			insertAt = headerIdx >= 0 ? headerIdx : outLines.length;
+			const idIdx = outLines.findIndex((l) => /^ID\s*=/i.test(l.trim()));
+			if (idIdx >= 0) {
+				insertAt = idIdx + 1;
+			} else {
+				const headerIdx = outLines.findIndex((l) => l.trim().startsWith('[') && l.trim().endsWith(']'));
+				insertAt = headerIdx >= 0 ? headerIdx : outLines.length;
+			}
 		}
 		// A document module is declared with its cookie, which Excel and
 		// Word write as &H00000000 for every module they add.
@@ -840,17 +867,16 @@ export function synthesizeStandardHeader(name: string): string {
 	return `Attribute VB_Name = "${name}"\r\n`;
 }
 
-/** Attribute header VBE emits for a new plain class module. */
+/** Attribute header VBE emits in a binary ModuleStream for a new plain class module. */
 export function synthesizeClassHeader(name: string): string {
 	return (
-		'VERSION 1.0 CLASS\r\n'
-		+ 'BEGIN\r\n'
-		+ '  MultiUse = -1  \'True\r\n'
-		+ 'END\r\n'
-		+ `Attribute VB_Name = "${name}"\r\n`
+		`Attribute VB_Name = "${name}"\r\n`
+		+ `Attribute VB_Base = "${CLASS_BASE_CLSID}"\r\n`
 		+ 'Attribute VB_GlobalNameSpace = False\r\n'
 		+ 'Attribute VB_Creatable = False\r\n'
 		+ 'Attribute VB_PredeclaredId = False\r\n'
 		+ 'Attribute VB_Exposed = False\r\n'
+		+ 'Attribute VB_TemplateDerived = False\r\n'
+		+ 'Attribute VB_Customizable = False\r\n'
 	);
 }

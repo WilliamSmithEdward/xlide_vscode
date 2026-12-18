@@ -300,7 +300,7 @@ export function vbaHeaderBlockEnd(lines: readonly string[]): number {
         return 0;
     }
     index += 1;
-    while (index < lines.length && lines[index].trim() === '') {
+    while (index < lines.length && (lines[index].trim() === '' || /^\s*Object\s*=/i.test(lines[index]))) {
         index += 1;
     }
     if (index >= lines.length || !/^\s*Begin\b/i.test(lines[index])) {

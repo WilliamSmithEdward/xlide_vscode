@@ -48,8 +48,17 @@ export function splitVbaSource(source: string): { header: string; body: string }
 	const clean = source.startsWith('\uFEFF') ? source.slice(1) : source;
 	const lines = clean.split(/(?<=\n)/); // keep line endings
 	let i = 0;
-	if (lines.length > 0 && /^VERSION\s+\d/i.test(lines[0])) {
-		i++;
+	let probe = 0;
+	while (probe < lines.length && lines[probe].trim() === '') {
+		probe++;
+	}
+	if (probe < lines.length && /^\s*VERSION\s+\d/i.test(lines[probe])) {
+		i = probe + 1;
+		// VB6 forms may declare `Object = "{guid}#..."; "x.ocx"` lines between
+		// VERSION and Begin; skip those and blank lines before the block.
+		while (i < lines.length && (lines[i].trim() === '' || /^\s*Object\s*=/i.test(lines[i]))) {
+			i++;
+		}
 		// A class preamble opens with a bare BEGIN; a form's designer block
 		// opens with `Begin {GUID} Name` and can NEST further Begin blocks for
 		// its controls. Both are one balanced block, walked by depth - without
@@ -155,6 +164,69 @@ const EDITABLE_STANDARD_HEADER_ATTRIBUTES: Readonly<Record<string, string>> = {
 };
 
 const HEADER_ATTR_RE = /^(\s*Attribute\s+)(VB_[A-Za-z_]+)(\s*=\s*)(.*?)(\r?\n)?$/i;
+
+export const CLASS_BASE_CLSID = '0{FCFB3D2A-A0FA-1068-A738-08002B3371B5}';
+
+/**
+ * Returns true when a raw binary CFB class module stream contains an exported
+ * `.cls` `VERSION 1.0 CLASS / BEGIN ... END` preamble (which VBE displays as
+ * visible broken code lines inside the module editor).
+ */
+export function hasPollutedBinaryClassHeader(source: string): boolean {
+	const { header } = splitVbaSource(source);
+	return /^\s*VERSION\s+\d/im.test(header);
+}
+
+/**
+ * Normalizes a normal class module's binary stream header by stripping any
+ * stray exported `.cls` `VERSION ... / BEGIN ... END` preamble and ensuring
+ * `VB_Name`, `VB_Base`, `VB_TemplateDerived`, and `VB_Customizable` are
+ * present while preserving all existing user attributes.
+ */
+export function sanitizeBinaryClassHeader(header: string, moduleName: string): string {
+	const clean = header.startsWith('\uFEFF') ? header.slice(1) : header;
+	const eol = !clean.includes('\r\n') && clean.includes('\n') ? '\n' : '\r\n';
+	const attrLines: string[] = [];
+	const seen = new Set<string>();
+	for (const rawLine of clean.split(/(?<=\n)/)) {
+		const match = HEADER_ATTR_RE.exec(rawLine);
+		if (!match) {
+			continue;
+		}
+		const lower = match[2].toLowerCase();
+		const line = rawLine.endsWith('\n') ? rawLine : `${rawLine}${eol}`;
+		attrLines.push(line);
+		seen.add(lower);
+	}
+	if (!seen.has('vb_name')) {
+		attrLines.unshift(`Attribute VB_Name = "${moduleName}"${eol}`);
+		seen.add('vb_name');
+	}
+	if (!seen.has('vb_base')) {
+		const nameIdx = attrLines.findIndex((line) => /^\s*Attribute\s+VB_Name\s*=/i.test(line));
+		const insertAt = nameIdx >= 0 ? nameIdx + 1 : 0;
+		attrLines.splice(insertAt, 0, `Attribute VB_Base = "${CLASS_BASE_CLSID}"${eol}`);
+		seen.add('vb_base');
+	}
+	const defaults: ReadonlyArray<[string, string, string]> = [
+		['vb_globalnamespace', 'VB_GlobalNameSpace', 'False'],
+		['vb_creatable', 'VB_Creatable', 'False'],
+		['vb_predeclaredid', 'VB_PredeclaredId', 'False'],
+		['vb_exposed', 'VB_Exposed', 'False'],
+		['vb_templatederived', 'VB_TemplateDerived', 'False'],
+		['vb_customizable', 'VB_Customizable', 'False'],
+	];
+	for (const [lower, canonical, value] of defaults) {
+		if (!seen.has(lower)) {
+			attrLines.push(`Attribute ${canonical} = ${value}${eol}`);
+		}
+	}
+	return attrLines.join('');
+}
+
+export function isModuleExposed(source: string): boolean {
+	return attributeValue(source, 'VB_Exposed').toLowerCase() === 'true';
+}
 
 /**
  * Merges user-editable module-level `Attribute VB_*` lines from an incoming

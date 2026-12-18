@@ -102,6 +102,7 @@ import {
 	listModuleMembers,
 	listProcedures,
 	mergeEditableModuleHeaderAttributes,
+	sanitizeBinaryClassHeader,
 	splitVbaSource,
 	type ProcedureEntry,
 } from './moduleSource';
@@ -2514,9 +2515,12 @@ export function writeModule(
 			wb.project.addModule(existing.name, written.text, kind === 'class' ? 'other' : 'standard');
 		} else {
 			const { header: existingHeader } = splitVbaSource(existing.source);
-			const header = (existingType === 'class' || existingType === 'standard')
-				? mergeEditableModuleHeaderAttributes(existingHeader, incomingHeader, existingType)
+			const baseHeader = existingType === 'class'
+				? sanitizeBinaryClassHeader(existingHeader, existing.name)
 				: existingHeader;
+			const header = (existingType === 'class' || existingType === 'standard')
+				? mergeEditableModuleHeaderAttributes(baseHeader, incomingHeader, existingType)
+				: baseHeader;
 			const written = withAnnotatedAttributes(joinVbaSource(header, body));
 			attributeChanges = written.changes;
 			wb.project.setModuleSource(existing.name, written.text);

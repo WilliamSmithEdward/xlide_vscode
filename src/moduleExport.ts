@@ -328,6 +328,7 @@ async function readFullModuleSource(
 interface ProjectModulesWithSources {
     modules: ModuleInfo[];
     sourceFor: (moduleName: string) => Promise<string>;
+    rawSourceFor: (moduleName: string) => Promise<string>;
 }
 
 // Full-source batch read in a single project open.
@@ -345,10 +346,13 @@ async function loadProjectModulesWithSources(
         (mod) => !((mod.type === 'accessform' || mod.type === 'accessreport') && typeof mod.source !== 'string'),
     );
     const sources = new Map<string, string>();
+    const rawSources = new Map<string, string>();
     for (const mod of modules) {
         if (typeof mod.source === 'string') {
+            const key = mod.name.toLowerCase();
+            rawSources.set(key, mod.source);
             sources.set(
-                mod.name.toLowerCase(),
+                key,
                 mod.type === 'class' ? ensureClassExportPreamble(mod.source) : mod.source,
             );
         }
@@ -366,6 +370,7 @@ async function loadProjectModulesWithSources(
                 { path: filePath, module: mod.name },
             );
             sources.set(mod.name.toLowerCase(), pair.frm);
+            rawSources.set(mod.name.toLowerCase(), pair.frm);
         } catch {
             // No designer storage: the raw source already in the map stands.
         }
@@ -381,6 +386,14 @@ async function loadProjectModulesWithSources(
             const fetched = await readFullModuleSource(bridge, filePath, moduleName);
             const mod = modules.find((candidate) => candidate.name.toLowerCase() === key);
             return mod?.type === 'class' ? ensureClassExportPreamble(fetched) : fetched;
+        },
+        rawSourceFor: async (moduleName) => {
+            const key = moduleName.toLowerCase();
+            const cached = rawSources.get(key);
+            if (cached !== undefined) {
+                return cached;
+            }
+            return readFullModuleSource(bridge, filePath, moduleName);
         },
     };
 }

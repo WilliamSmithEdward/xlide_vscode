@@ -2,6 +2,7 @@ import { compress, decompress } from '../ovba';
 import { decodeCodePage, encodeCodePage } from '../codePages';
 import { readDirRecords, VbaProject } from '../vbaProject';
 import {
+	isModuleExposed,
 	joinVbaSource,
 	mergeEditableModuleHeaderAttributes,
 	splitVbaSource,
@@ -397,7 +398,10 @@ export class AccessVbaWriter {
 		this.addToContainerListing(ids.modules, name, folder, when);
 		this.writeStream(
 			this.dirRow(rows),
-			compress(addToDir(dirRaw, moduleDirBlock(name, streamName, cookie, kind, codePage))),
+			compress(addToDir(
+				dirRaw,
+				moduleDirBlock(name, streamName, cookie, kind, codePage, kind === 'class' && !isModuleExposed(source)),
+			)),
 		);
 		this.addCatalogRows(name, when);
 		this.invalidateCache(this.rows());
@@ -478,7 +482,7 @@ export class AccessVbaWriter {
 		// already the '?'-folded projection in that line and would never match.
 		let named = false;
 		const renamed = attributes.map((line) => {
-			if (named || !/^Attribute VB_Name = "/.test(line)) {
+			if (named || !/^Attribute\s+VB_Name\s*=\s*"/i.test(line)) {
 				return line;
 			}
 			named = true;
