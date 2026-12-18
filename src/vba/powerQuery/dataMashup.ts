@@ -36,6 +36,10 @@ export interface PowerQueryGroup {
 	name: string;
 	description?: string;
 	order?: number;
+	/** Parent group id for nested Power Query subgroups (`ParentId` / `ParentGroupId`). */
+	parentId?: string;
+	/** Any additional properties on the QueryGroups JSON entry preserved verbatim on writeback. */
+	extraFields?: Record<string, unknown>;
 }
 
 export interface PowerQueryMetadataEntry {
@@ -169,13 +173,25 @@ function parseMetadataXml(xml: string, sectionName: string): {
 				try {
 					const parsed = JSON.parse(groupsRaw.slice(1));
 					if (Array.isArray(parsed)) {
+						const KNOWN_GROUP_KEYS = new Set(['Id', 'Name', 'Description', 'Order', 'ParentId', 'ParentGroupId']);
 						for (const g of parsed) {
 							if (g && typeof g === 'object' && typeof g.Id === 'string' && typeof g.Name === 'string') {
+								const rawParent = typeof g.ParentId === 'string' && g.ParentId
+									? g.ParentId
+									: (typeof g.ParentGroupId === 'string' && g.ParentGroupId ? g.ParentGroupId : undefined);
+								const extraFields: Record<string, unknown> = {};
+								for (const [key, val] of Object.entries(g as Record<string, unknown>)) {
+									if (!KNOWN_GROUP_KEYS.has(key)) {
+										extraFields[key] = val;
+									}
+								}
 								groups.push({
 									id: g.Id,
 									name: g.Name,
 									...(typeof g.Description === 'string' ? { description: g.Description } : {}),
 									...(typeof g.Order === 'number' ? { order: g.Order } : {}),
+									...(rawParent ? { parentId: rawParent } : {}),
+									...(Object.keys(extraFields).length > 0 ? { extraFields } : {}),
 								});
 							}
 						}
@@ -285,10 +301,12 @@ function buildMetadataXml(
 	}
 	if (groups.length > 0) {
 		const json = JSON.stringify(groups.map((g, idx) => ({
+			...(g.extraFields ?? {}),
 			Id: g.id,
 			Name: g.name,
 			Description: g.description ?? '',
 			Order: g.order ?? idx,
+			...(g.parentId ? { ParentId: g.parentId } : {}),
 		})));
 		allEntries.push(`<Entry Type="QueryGroups" Value="${xmlEscapeAttr('s' + json)}" />`);
 	}

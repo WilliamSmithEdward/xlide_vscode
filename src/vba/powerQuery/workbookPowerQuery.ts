@@ -510,7 +510,7 @@ export function deletePowerQuery(filePath: string, queryName: string): void {
 export function managePowerQueryGroupInBuffer(
 	bytes: Buffer,
 	action: 'upsert' | 'delete',
-	group: { id?: string; name?: string; description?: string },
+	group: { id?: string; name?: string; description?: string; parentId?: string | null },
 ): { buffer: Buffer; groups: PowerQueryGroup[] } {
 	const zip = ZipArchive.read(bytes);
 	const part = findDataMashupPart(zip);
@@ -522,7 +522,22 @@ export function managePowerQueryGroupInBuffer(
 		if (!group.id) {
 			throw new DataMashupError('Group id is required to delete a group.');
 		}
-		mashup.groups = mashup.groups.filter((g) => g.id !== group.id);
+		const target = mashup.groups.find((g) => g.id === group.id);
+		const inheritedParentId = target?.parentId;
+		mashup.groups = mashup.groups
+			.filter((g) => g.id !== group.id)
+			.map((g) => {
+				if (g.parentId !== group.id) {
+					return g;
+				}
+				const next = { ...g };
+				if (inheritedParentId && inheritedParentId !== g.id) {
+					next.parentId = inheritedParentId;
+				} else {
+					delete next.parentId;
+				}
+				return next;
+			});
 		for (const meta of mashup.queryMetadata.values()) {
 			if (meta.groupId === group.id) {
 				delete meta.groupId;
@@ -535,11 +550,19 @@ export function managePowerQueryGroupInBuffer(
 		}
 		const id = group.id?.trim() || makeBracedGuid().slice(1, -1).toLowerCase();
 		const existingIdx = mashup.groups.findIndex((g) => g.id === id);
+		const existing = existingIdx >= 0 ? mashup.groups[existingIdx] : undefined;
+		const resolvedParentId = group.parentId === undefined
+			? existing?.parentId
+			: (group.parentId && group.parentId !== id ? group.parentId : undefined);
 		const entry: PowerQueryGroup = {
 			id,
 			name,
-			...(group.description !== undefined ? { description: group.description } : {}),
-			order: existingIdx >= 0 ? mashup.groups[existingIdx].order : mashup.groups.length,
+			...(group.description !== undefined
+				? { description: group.description }
+				: (existing?.description !== undefined ? { description: existing.description } : {})),
+			order: existing ? existing.order : mashup.groups.length,
+			...(resolvedParentId ? { parentId: resolvedParentId } : {}),
+			...(existing?.extraFields ? { extraFields: existing.extraFields } : {}),
 		};
 		if (existingIdx >= 0) {
 			mashup.groups[existingIdx] = entry;
@@ -555,7 +578,7 @@ export function managePowerQueryGroupInBuffer(
 export function managePowerQueryGroup(
 	filePath: string,
 	action: 'upsert' | 'delete',
-	group: { id?: string; name?: string; description?: string },
+	group: { id?: string; name?: string; description?: string; parentId?: string | null },
 ): PowerQueryGroup[] {
 	const res = managePowerQueryGroupInBuffer(hostPlatform().readFile(filePath), action, group);
 	atomicWrite(filePath, res.buffer);

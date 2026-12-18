@@ -522,6 +522,7 @@ export class ProjectEngine implements vscode.Disposable {
 					id: optionalText(p, 'id'),
 					name: optionalText(p, 'name'),
 					description: optionalText(p, 'description'),
+					parentId: p.parentId === null ? null : optionalText(p, 'parentId'),
 				});
 				return { groups };
 			}

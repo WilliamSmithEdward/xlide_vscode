@@ -252,4 +252,46 @@ describe('Power Query binary DataMashup engine', () => {
 		const renamed = renameIdentifierInMExpression(expr, 'Source', 'RawData');
 		expect(renamed).toBe('[Flag = if RawData = null then 0 else 1, Source = 42]');
 	});
+
+	it('preserves nested Power Query subgroups (ParentId and extra fields) across writeback, rename, and group deletion', () => {
+		const buf = fs.readFileSync(path.join(FIXTURES, 'PqFixture.xlsx'));
+		const parentRes = managePowerQueryGroupInBuffer(buf, 'upsert', { name: 'Analytics', description: 'Top level' });
+		const parentId = parentRes.groups[0].id;
+		const childRes = managePowerQueryGroupInBuffer(parentRes.buffer, 'upsert', {
+			name: 'Monthly',
+			description: 'Nested subgroup',
+			parentId,
+		});
+		const childId = childRes.groups.find((g) => g.name === 'Monthly')?.id;
+		expect(childId).toBeTruthy();
+
+		// Write a query into the nested subgroup, then edit its formula without passing groupId.
+		const withQuery = writePowerQueryToBuffer(
+			childRes.buffer,
+			'MonthlyRollup',
+			'let\r\n    Source = 1\r\nin\r\n    Source',
+			{ groupId: childId },
+		);
+		const afterEdit = writePowerQueryToBuffer(
+			withQuery,
+			'MonthlyRollup',
+			'let\r\n    Source = 2\r\nin\r\n    Source',
+		);
+		const batch1 = readAllPowerQueriesFromBuffer(afterEdit);
+		expect(batch1.groups.find((g) => g.id === childId)?.parentId).toBe(parentId);
+		expect(batch1.queries.find((q) => q.name === 'MonthlyRollup')?.groupId).toBe(childId);
+
+		// Renaming the child group preserves its parentId.
+		const afterRename = managePowerQueryGroupInBuffer(afterEdit, 'upsert', {
+			id: childId,
+			name: 'MonthlyReports',
+		});
+		expect(afterRename.groups.find((g) => g.id === childId)?.parentId).toBe(parentId);
+
+		// Deleting the parent group promotes the child subgroup to top-level rather than orphaning it.
+		const afterDeleteParent = managePowerQueryGroupInBuffer(afterRename.buffer, 'delete', { id: parentId });
+		expect(afterDeleteParent.groups.find((g) => g.id === parentId)).toBeUndefined();
+		expect(afterDeleteParent.groups.find((g) => g.id === childId)?.parentId).toBeUndefined();
+		expect(readAllPowerQueriesFromBuffer(afterDeleteParent.buffer).queries.find((q) => q.name === 'MonthlyRollup')?.groupId).toBe(childId);
+	});
 });
