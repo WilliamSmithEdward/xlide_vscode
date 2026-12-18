@@ -2,6 +2,12 @@
 
 All notable changes to **XLIDE: VBA for VS Code** are documented here.
 
+## [12.0.6] - 2026-12-17
+
+Preserves nested Power Query subgroups across workbook writebacks and renders nested subgroup hierarchies in both the XLIDE Explorer tree and the Power Query Editor.
+
+- **Nested Power Query subgroup preservation and rendering (#1873):** Preserved `ParentId` / `ParentGroupId` and extra `QueryGroups` JSON fields verbatim across all Power Query writebacks, renames, and group edits; reparented child subgroups on parent group deletion; nested child `pqGroup` nodes under their parent group in the XLIDE Explorer tree; and rendered indented nested subgroups with subtree counts and `Parent / Child` group picker paths in the Power Query Editor.
+
 ## [12.0.5] - 2026-12-17
 
 Fixes class module binary headers leaking `VERSION 1.0 CLASS` into the VBE code window, self-heals previously affected workbooks on import or save, eliminates the infinite import/export header-diff loop, and automatically initializes `vbaProject.bin` when importing into a document whose VBA project was stripped by Office.
