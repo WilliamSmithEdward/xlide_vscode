@@ -501,6 +501,11 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
             return this._projectNodes.get(projectNodeKey(node.filePath));
         }
         if (node.kind === 'pqGroup') {
+            const parentGroupId = node.pqGroup?.parentId;
+            if (parentGroupId && parentGroupId !== node.pqGroupId) {
+                const parentGroup = this._pqGroupNodes.get(`${projectNodeKey(node.filePath)}::${parentGroupId}`);
+                if (parentGroup) { return parentGroup; }
+            }
             return this._pqFolderNodes.get(projectNodeKey(node.filePath));
         }
         if (node.kind === 'pqQuery') {
@@ -1349,19 +1354,23 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
             if (!listing) { return []; }
             const pKey = projectNodeKey(node.filePath);
             const groupIds = new Set(listing.groups.map((g) => g.id));
-            const groupNodes: XlideNode[] = listing.groups.map((g) => {
-                const count = listing.queries.filter((q) => q.groupId === g.id).length;
+            const makeGroupNode = (g: PowerQueryGroup): XlideNode => {
+                const childGroupCount = listing.groups.filter((child) => child.parentId === g.id && child.id !== g.id).length;
+                const queryCount = listing.queries.filter((q) => q.groupId === g.id).length;
                 const gNode: XlideNode = {
                     kind: 'pqGroup',
                     label: g.name,
                     filePath: node.filePath,
                     pqGroupId: g.id,
                     pqGroup: g,
-                    itemCount: count,
+                    itemCount: childGroupCount + queryCount,
                 };
                 this._pqGroupNodes.set(`${pKey}::${g.id}`, gNode);
                 return gNode;
-            });
+            };
+            const topLevelGroups = listing.groups
+                .filter((g) => !g.parentId || g.parentId === g.id || !groupIds.has(g.parentId))
+                .map(makeGroupNode);
             const ungrouped: XlideNode[] = listing.queries
                 .filter((q) => !q.groupId || !groupIds.has(q.groupId))
                 .map((q) => ({
@@ -1371,12 +1380,29 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
                     pqQueryName: q.name,
                     pqSummary: q,
                 }));
-            return [...groupNodes, ...ungrouped];
+            return [...topLevelGroups, ...ungrouped];
         }
         if (node.kind === 'pqGroup') {
             const listing = await this._getPowerQueryListing(node.filePath);
             if (!listing) { return []; }
-            return listing.queries
+            const pKey = projectNodeKey(node.filePath);
+            const childGroups: XlideNode[] = listing.groups
+                .filter((g) => g.parentId === node.pqGroupId && g.id !== node.pqGroupId)
+                .map((g) => {
+                    const childGroupCount = listing.groups.filter((child) => child.parentId === g.id && child.id !== g.id).length;
+                    const queryCount = listing.queries.filter((q) => q.groupId === g.id).length;
+                    const gNode: XlideNode = {
+                        kind: 'pqGroup',
+                        label: g.name,
+                        filePath: node.filePath,
+                        pqGroupId: g.id,
+                        pqGroup: g,
+                        itemCount: childGroupCount + queryCount,
+                    };
+                    this._pqGroupNodes.set(`${pKey}::${g.id}`, gNode);
+                    return gNode;
+                });
+            const queries: XlideNode[] = listing.queries
                 .filter((q) => q.groupId === node.pqGroupId)
                 .map((q) => ({
                     kind: 'pqQuery',
@@ -1385,6 +1411,7 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
                     pqQueryName: q.name,
                     pqSummary: q,
                 }));
+            return [...childGroups, ...queries];
         }
         if (isShapeRow(node)) {
             return this._shapes.children(node, async () => (await this._getModules(node.filePath))

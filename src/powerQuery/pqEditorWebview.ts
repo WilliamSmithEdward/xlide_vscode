@@ -1692,35 +1692,65 @@ class PowerQueryEditorPanel implements vscode.Disposable {
       return;
     }
 
-    const renderRow = (q, inGroup) => {
+    const renderRow = (q, depth) => {
       const sel = state.selectedQuery && state.selectedQuery.name === q.name;
       const badge = q.isParameter ? 'param' : q.isFunction ? 'fn' : (q.stepCount === 1 ? '1 step' : (q.stepCount + ' steps'));
       const tip = q.name + ' (' + badge + ')' + (q.description ? '\n' + q.description : '');
-      return '<div class="q-item' + (inGroup ? ' in-group' : '') + (sel ? ' selected' : '') + '" role="option" tabindex="0" aria-selected="' + (sel ? 'true' : 'false') + '" data-q="' + esc(q.name) + '" title="' + esc(tip) + '"><span class="q-name">' + esc(q.name) + '</span><span class="q-meta">' + esc(badge) + '</span></div>';
+      const padStyle = depth > 0 ? ' style="padding-left:' + (8 + depth * 12) + 'px"' : '';
+      return '<div class="q-item' + (depth > 0 ? ' in-group' : '') + (sel ? ' selected' : '') + '" role="option" tabindex="0" aria-selected="' + (sel ? 'true' : 'false') + '" data-q="' + esc(q.name) + '" title="' + esc(tip) + '"' + padStyle + '><span class="q-name">' + esc(q.name) + '</span><span class="q-meta">' + esc(badge) + '</span></div>';
     };
 
     let html = '';
     const groupIds = new Set(groups.map(g => g.id));
-    for (const g of groups) {
+    const visitedGroups = new Set();
+    const countSubtreeMembers = (gid, seen) => {
+      if (seen.has(gid)) return 0;
+      seen.add(gid);
+      let total = filtered.filter(q => q.groupId === gid).length;
+      for (const child of groups) {
+        if (child.parentId === gid && child.id !== gid) {
+          total += countSubtreeMembers(child.id, seen);
+        }
+      }
+      return total;
+    };
+    const renderGroup = (g, depth) => {
+      if (visitedGroups.has(g.id)) return;
+      visitedGroups.add(g.id);
       const members = filtered.filter(q => q.groupId === g.id);
-      if (members.length === 0 && term) continue;
+      const childGroups = groups.filter(c => c.parentId === g.id && c.id !== g.id);
+      const subtreeCount = countSubtreeMembers(g.id, new Set());
+      if (subtreeCount === 0 && term) return;
       const isCollapsed = !term && collapsedGroups.has(g.id);
       const chevron = isCollapsed ? '▸' : '▾';
-      html += '<div class="group-hdr collapsible" data-gid="' + esc(g.id) + '" data-gname="' + esc(g.name) + '" role="button" tabindex="0" aria-expanded="' + (isCollapsed ? 'false' : 'true') + '">'
-        + '<span class="group-hdr-label"><span class="group-chevron">' + chevron + '</span><span class="group-name" title="' + esc(g.name) + '">' + esc(g.name) + '</span><span class="group-count">(' + members.length + ')</span></span>'
+      const padStyle = depth > 0 ? ' style="padding-left:' + (6 + depth * 12) + 'px"' : '';
+      html += '<div class="group-hdr collapsible" data-gid="' + esc(g.id) + '" data-gname="' + esc(g.name) + '" role="button" tabindex="0" aria-expanded="' + (isCollapsed ? 'false' : 'true') + '"' + padStyle + '>'
+        + '<span class="group-hdr-label"><span class="group-chevron">' + chevron + '</span><span class="group-name" title="' + esc(g.name) + '">' + esc(g.name) + '</span><span class="group-count">(' + subtreeCount + ')</span></span>'
         + '<span class="group-actions">'
         + '<button data-gop="rename" data-gid="' + esc(g.id) + '" data-gname="' + esc(g.name) + '" title="Rename group" aria-label="Rename group">✎</button>'
         + '<button data-gop="delete" data-gid="' + esc(g.id) + '" data-gname="' + esc(g.name) + '" title="Delete group" aria-label="Delete group">×</button>'
         + '</span></div>';
       if (!isCollapsed) {
-        html += members.map(q => renderRow(q, true)).join('');
+        for (const child of childGroups) {
+          renderGroup(child, depth + 1);
+        }
+        html += members.map(q => renderRow(q, depth + 1)).join('');
+      }
+    };
+    const topLevelGroups = groups.filter(g => !g.parentId || g.parentId === g.id || !groupIds.has(g.parentId));
+    for (const g of topLevelGroups) {
+      renderGroup(g, 0);
+    }
+    for (const g of groups) {
+      if (!visitedGroups.has(g.id)) {
+        renderGroup(g, 0);
       }
     }
     const ungrouped = filtered.filter(q => !q.groupId || !groupIds.has(q.groupId));
     if (groups.length > 0 && ungrouped.length > 0) {
       html += '<div class="group-hdr"><span class="group-hdr-label"><span class="group-name">Other Queries</span><span class="group-count">(' + ungrouped.length + ')</span></span></div>';
     }
-    html += ungrouped.map(q => renderRow(q, false)).join('');
+    html += ungrouped.map(q => renderRow(q, 0)).join('');
     container.innerHTML = html;
 
     container.querySelectorAll('.group-hdr.collapsible').forEach(hdr => {
@@ -2231,8 +2261,20 @@ class PowerQueryEditorPanel implements vscode.Disposable {
     }
     const q = state.selectedQuery;
     const groups = state.listing.groups || [];
+    const groupById = new Map(groups.map(g => [g.id, g]));
+    const groupPathLabel = (g) => {
+      const parts = [g.name];
+      const seen = new Set([g.id]);
+      let cur = g;
+      while (cur.parentId && !seen.has(cur.parentId) && groupById.has(cur.parentId)) {
+        seen.add(cur.parentId);
+        cur = groupById.get(cur.parentId);
+        parts.unshift(cur.name);
+      }
+      return parts.join(' / ');
+    };
     const groupOpts = '<option value="">(None)</option>' + groups.map(g =>
-      '<option value="' + esc(g.id) + '"' + (q.groupId === g.id ? ' selected' : '') + '>' + esc(g.name) + '</option>'
+      '<option value="' + esc(g.id) + '"' + (q.groupId === g.id ? ' selected' : '') + '>' + esc(groupPathLabel(g)) + '</option>'
     ).join('');
 
     let html = ''
