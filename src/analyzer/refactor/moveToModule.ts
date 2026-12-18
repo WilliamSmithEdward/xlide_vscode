@@ -16,6 +16,7 @@ import { tokenizeCached } from '../lexer/tokenize';
 import { ProjectIndex } from '../symbols/projectIndex';
 import type { ModuleSymbolKind } from '../symbols/symbolModel';
 import { attachedCommentsStart } from '../docs/docComment';
+import { t } from '../i18n';
 
 /**
  * Move to Module: a procedure moves from one standard module to another.
@@ -50,35 +51,37 @@ export function moveToModule(input: MoveToModuleInput): VbaRefactorResult {
 	const kinds = new Map(Object.entries(input.moduleKinds ?? {}).map(([name, kind]) => [name.toLowerCase(), kind]));
 	for (const name of [input.moduleName, input.targetModuleName]) {
 		if ((kinds.get(name.toLowerCase()) ?? 'standard') !== 'standard') {
-			return refuse('Move to Module requires standard modules; ' + name + ' is not a standard module.');
+			return refuse(t('vba.refactor.moveToModule.requiresStandardModules', { name }));
 		}
 	}
 	const module: ModuleNode = parseModule(source);
 	const procedure = procedureAtOffset(module, input.offset);
 	if (!procedure) {
-		return refuse('Put the caret in the procedure to move.');
+		return refuse(t('vba.refactor.moveToModule.caretInProcedure'));
 	}
 	if (input.targetModuleName.toLowerCase() === input.moduleName.toLowerCase()) {
-		return refuse(`'${procedure.name}' is already in ${input.moduleName}.`);
+		return refuse(t('vba.refactor.moveToModule.alreadyInModule', { procedureName: procedure.name, moduleName: input.moduleName }));
 	}
 
 	const targetSource = lookupModuleSource(input.otherModuleSources, input.targetModuleName);
 	if (targetSource === undefined) {
-		return refuse(`The project has no module called '${input.targetModuleName}'.`);
+		return refuse(t('vba.refactor.shared.projectMissingModule', { name: input.targetModuleName }));
 	}
 	const target = parseModule(targetSource);
 	if (target.members.some(
 		(member) => member.kind === 'Procedure'
 			&& member.name.toLowerCase() === procedure.name.toLowerCase(),
 	)) {
-		return refuse(`${input.targetModuleName} already has a procedure called '${procedure.name}'.`);
+		return refuse(t('vba.refactor.moveToModule.targetAlreadyHasProcedure', { targetModuleName: input.targetModuleName, procedureName: procedure.name }));
 	}
 
 	const stranded = strandedNames(source, module, procedure);
 	if (stranded.length > 0) {
+		const names = stranded.map((n) => `'${n}'`).join(', ');
 		return refuse(
-			`'${procedure.name}' uses ${stranded.map((n) => `'${n}'`).join(', ')}, `
-			+ `which ${stranded.length === 1 ? 'is' : 'are'} Private to ${input.moduleName}.`,
+			stranded.length === 1
+				? t('vba.refactor.moveToModule.usesPrivateSingle', { procedureName: procedure.name, names, moduleName: input.moduleName })
+				: t('vba.refactor.moveToModule.usesPrivatePlural', { procedureName: procedure.name, names, moduleName: input.moduleName }),
 		);
 	}
 
@@ -136,7 +139,7 @@ export function moveToModule(input: MoveToModuleInput): VbaRefactorResult {
 	}
 
 	return refactor(
-		`Move '${procedure.name}' to ${input.targetModuleName}`,
+		t('vba.refactor.moveToModule.title', { procedureName: procedure.name, targetModuleName: input.targetModuleName }),
 		edits,
 		undefined,
 		otherModules,

@@ -5,6 +5,7 @@ import {
 	DIAGNOSTIC_RULES,
 	STRUCTURAL_DIAGNOSTIC_RULES,
 	diagnosticMetadataForCode,
+	encapsulateField,
 	extractPlaceholders,
 	getAnalyzerMessages,
 	getCanonicalAnalyzerMessages,
@@ -143,6 +144,25 @@ describe('analyzer host-agnostic i18n seam (#1875)', () => {
 		]);
 		const localHover = resolveHover(src, src.lastIndexOf('total') + 1, { moduleName: 'Module1' });
 		expect(localHover?.details).toEqual(['Demo 内のローカル変数']);
+	});
+
+	it('localizes VBA refactor titles and refusal reasons at runtime', () => {
+		setAnalyzerMessages({
+			'vba.refactor.encapsulate.title': "'{name}' をプロパティでカプセル化",
+			'vba.refactor.encapsulate.isConst': "'{name}' は Const のため設定できません。",
+		});
+
+		const okRes = encapsulateField({ source: 'Public Total As Long\r\n', offset: 8 });
+		expect(okRes.ok).toBe(true);
+		if (okRes.ok) {
+			expect(okRes.title).toBe("'Total' をプロパティでカプセル化");
+		}
+
+		const failRes = encapsulateField({ source: 'Public Const Limit As Long = 5\r\n', offset: 14 });
+		expect(failRes.ok).toBe(false);
+		if (!failRes.ok) {
+			expect(failRes.reason).toBe("'Limit' は Const のため設定できません。");
+		}
 	});
 
 	it('validates external locale catalogs for unknown keys, empty templates, and placeholder mismatches', () => {

@@ -5,6 +5,7 @@ import { refactor, refuse, type VbaRefactorResult, type VbaTextEdit } from './re
 import { assignmentAt, localDeclaration, localUsesIn, nameAt } from './shared';
 import { statementRemovalSpan, mergeRemovals } from './shared';
 import { IDENT_RE } from '../lexer/tokenHelpers';
+import { t } from '../i18n';
 
 /**
  * Inline Variable: a local is replaced by what it was assigned, and its
@@ -35,41 +36,41 @@ export function inlineVariable(input: InlineVariableInput): VbaRefactorResult {
 	const { source } = input;
 	const name = nameAt(source, input.offset);
 	if (!name) {
-		return refuse('Put the caret on the variable to inline.');
+		return refuse(t('vba.refactor.inlineVariable.caretOnVariable'));
 	}
 
 	const module: ModuleNode = parseModule(source);
 	const procedure = procedureAtOffset(module, input.offset);
 	if (!procedure) {
-		return refuse('Inline Variable works on a local, inside a procedure.');
+		return refuse(t('vba.refactor.inlineVariable.insideProcedure'));
 	}
 
 	const group = localDeclaration(procedure.body, name);
 	if (!group) {
-		return refuse(`'${name}' is not a local declared in this procedure.`);
+		return refuse(t('vba.refactor.shared.notLocalInProcedure', { name }));
 	}
 	const declSpan = group.span;
 	if (group.isConst) {
-		return refuse(`'${name}' is a Const, which is already its value everywhere.`);
+		return refuse(t('vba.refactor.inlineVariable.isConst', { name }));
 	}
 	if (/^static$/i.test(group.modifier)) {
-		return refuse(`'${name}' is Static, so it keeps its value between calls.`);
+		return refuse(t('vba.refactor.shared.staticKeepsValue', { name }));
 	}
 	if (group.declarations.length > 1) {
-		return refuse(`'${name}' shares its declaration line. Split it first.`);
+		return refuse(t('vba.refactor.shared.sharesDeclarationLine', { name }));
 	}
 	if (group.declarations[0].isArray) {
-		return refuse(`'${name}' is an array, which has no single value to inline.`);
+		return refuse(t('vba.refactor.inlineVariable.isArray', { name }));
 	}
 
 	// Every occurrence inside the procedure, typed. The declaration's own name
 	// is not a use; the one write is the assignment being inlined.
 	const { uses, writes } = localUsesIn(source, procedure, declSpan, name);
 	if (writes.length === 0) {
-		return refuse(`'${name}' is never assigned, so there is no value to inline.`);
+		return refuse(t('vba.refactor.inlineVariable.neverAssigned', { name }));
 	}
 	if (writes.length > 1) {
-		return refuse(`'${name}' is assigned ${writes.length} times, so it has no single value.`);
+		return refuse(t('vba.refactor.inlineVariable.assignedMultipleTimes', { name, count: writes.length }));
 	}
 
 	const assigned = assignmentAt(source, procedure.body, writes[0].offset, name);
@@ -78,17 +79,14 @@ export function inlineVariable(input: InlineVariableInput): VbaRefactorResult {
 	}
 	const { assignment, value } = assigned;
 	if (!isAtomic(value)) {
-		return refuse(
-			`'${name}' is assigned an expression, not a single value. `
-			+ 'Bracketing it to keep precedence would change ByRef arguments to ByVal, so this declines.',
-		);
+		return refuse(t('vba.refactor.inlineVariable.nonAtomicExpression', { name }));
 	}
 	// Every remaining use has to come AFTER the assignment; a read above it
 	// reads the default value, and inlining would silently change it.
 	const reads = uses.filter((occ) => occ.offset !== writes[0].offset);
 	const early = reads.find((occ) => occ.offset < assignment.span.start);
 	if (early) {
-		return refuse(`'${name}' is read before it is assigned, where its value is not '${value}'.`);
+		return refuse(t('vba.refactor.inlineVariable.readBeforeAssigned', { name, value }));
 	}
 
 	const edits: VbaTextEdit[] = [
@@ -114,7 +112,7 @@ export function inlineVariable(input: InlineVariableInput): VbaRefactorResult {
 		}),
 	];
 
-	return refactor(`Inline '${name}'`, mergeRemovals(edits));
+	return refactor(t('vba.refactor.inlineVariable.title', { name }), mergeRemovals(edits));
 }
 
 /**

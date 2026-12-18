@@ -13,6 +13,7 @@ import {
 	CANONICAL_PQ_MESSAGES,
 	CANONICAL_VBA_FIX_MESSAGES,
 	CANONICAL_VBA_HOVER_MESSAGES,
+	CANONICAL_VBA_REFACTOR_MESSAGES,
 } from './i18nCatalog';
 
 export type AnalyzerMessageParams = Readonly<Record<string, string | number | boolean>>;
@@ -30,6 +31,7 @@ const canonicalMessages = new Map<string, string>([
 	...Object.entries(CANONICAL_PQ_MESSAGES),
 	...Object.entries(CANONICAL_VBA_FIX_MESSAGES),
 	...Object.entries(CANONICAL_VBA_HOVER_MESSAGES),
+	...Object.entries(CANONICAL_VBA_REFACTOR_MESSAGES),
 ]);
 let activeOverrides: Readonly<Record<string, string>> | null = null;
 

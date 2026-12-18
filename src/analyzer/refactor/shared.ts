@@ -5,6 +5,7 @@ import type { BodyNode, ModuleNode, ProcedureNode, Span, VariableGroupNode } fro
 import { classifyReferenceKinds } from '../references/referenceKinds';
 import { findIdentifierOccurrences, lineStartAtAnyBreak, lineEndAtOrAfter, wholeLineSpan, type VbaIdentifierOccurrence } from '../../vbaSourceScan';
 import { IDENT_RE } from '../lexer/tokenHelpers';
+import { t } from '../i18n';
 
 /**
  * What the refactorings share: where the caret is, which procedure holds it,
@@ -131,11 +132,11 @@ export function assignmentAt(
 ): { assignment: BodyNode; value: string } | { refusal: string } {
 	const assignment = statementAtOffset(body, offset);
 	if (!assignment) {
-		return { refusal: `Could not find the statement that assigns '${name}'.` };
+		return { refusal: t('vba.refactor.shared.cannotFindAssignment', { name }) };
 	}
 	const value = assignedValue(source, assignment.span, name);
 	if (value === undefined) {
-		return { refusal: `Could not read the value assigned to '${name}'.` };
+		return { refusal: t('vba.refactor.shared.cannotReadAssignedValue', { name }) };
 	}
 	return { assignment, value };
 }
