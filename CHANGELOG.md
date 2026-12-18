@@ -2,6 +2,14 @@
 
 All notable changes to **XLIDE: VBA for VS Code** are documented here.
 
+## [12.0.5] - 2026-12-17
+
+Fixes class module binary headers leaking `VERSION 1.0 CLASS` into the VBE code window, self-heals previously affected workbooks on import or save, eliminates the infinite import/export header-diff loop, and automatically initializes `vbaProject.bin` when importing into a document whose VBA project was stripped by Office.
+
+- **Clean binary class headers & automatic self-healing (#1859, #1871):** Fixed `synthesizeClassHeader` to emit the real 8-line `[MS-OVBA]` binary stream header (`VB_Name`, `VB_Base`, `VB_GlobalNameSpace`, `VB_Creatable`, `VB_PredeclaredId`, `VB_Exposed`, `VB_TemplateDerived`, `VB_Customizable`) without the exported-file `VERSION 1.0 CLASS / BEGIN ... END` preamble, and added automatic header sanitization in `writeModule` and `buildImportModuleSyncPlan` (`Will repair class header`) so workbooks previously affected by `v10.0.0` through `v12.0.4` repair themselves on the next import or save.
+- **Truthful import comparison and auto-initialized `vbaProject.bin` (#1859, #1871):** Import plans now compare against the real binary module stream and normalize `VERSION 1.0 CLASS`, `VB_Base`, `VB_TemplateDerived`, and `VB_Customizable` differences so `.cls` files (with or without `VERSION 1.0 CLASS`) reach `Unchanged` immediately after import. When importing into a macro-enabled document whose `vbaProject.bin` was stripped by Office after deleting all modules, XLIDE now automatically initializes `vbaProject.bin` before importing.
+- **4-host binary VBA writer hardening (#1859, #1871):** Anchored `serializeProjectStream` immediately after `ID=` for empty PowerPoint VBA projects, updated `PROJECTwm` on add/rename/delete across Excel/Word/PowerPoint, synced `REC_MODULEPRIVATE` (`0x0028`) with `VB_Exposed` across CFB and Access, emitted the exact 6-byte `dir` stream terminator, fixed case-insensitive Access `dir`/`PROJECTwm`/`PROJECT`/`DirData` handling (including `AccessFormFixture.accdb`), and handled `Object =` lines in VB6 form headers.
+
 ## [12.0.4] - 2026-12-16
 
 Eliminates Excel COM file locks during Power Query previews, highlights AI-agent Power Query edits in XLIDE Explorer without opening dirty untitled diff tabs, polishes the Power Query Editor layout and resizing UX, and enables VS Code Marketplace OIDC Trusted Publishing.
