@@ -16,6 +16,7 @@ import {
 	M_STDLIB_BY_NAMESPACE,
 	type MLibraryEntry,
 } from './mStdLib';
+import { t } from '../analyzer/i18n';
 
 export type MTokenKind =
 	| 'keyword'
@@ -212,10 +213,10 @@ export function analyzeMFormula(source: string): MDiagnostic[] {
 	for (const tok of allTokens) {
 		if (!tok.unterminated) { continue; }
 		const label = tok.kind === 'comment'
-			? 'Unterminated block comment (missing */).'
+			? t('pq.diag.unterminatedBlockComment')
 			: tok.kind === 'quotedIdent'
-				? 'Unterminated quoted identifier (missing closing ").'
-				: 'Unterminated string literal (missing closing ").';
+				? t('pq.diag.unterminatedQuotedIdentifier')
+				: t('pq.diag.unterminatedStringLiteral');
 		diagnostics.push({ code: 'pq-unterminated', severity: 'error', message: label, start: tok.start, end: tok.end });
 	}
 
@@ -240,7 +241,7 @@ export function analyzeMFormula(source: string): MDiagnostic[] {
 				diagnostics.push({
 					code: 'pq-unmatched-delimiter',
 					severity: 'error',
-					message: `Unexpected '${tok.text}' with no matching opener.`,
+					message: t('pq.diag.unexpectedToken', { token: tok.text }),
 					start: tok.start,
 					end: tok.end,
 				});
@@ -248,7 +249,7 @@ export function analyzeMFormula(source: string): MDiagnostic[] {
 				diagnostics.push({
 					code: 'pq-mismatched-delimiter',
 					severity: 'error',
-					message: `Expected '${top.expected}' to close '${top.open}', found '${tok.text}'.`,
+					message: t('pq.diag.mismatchedDelimiter', { expected: top.expected, open: top.open, actual: tok.text }),
 					start: tok.start,
 					end: tok.end,
 				});
@@ -263,7 +264,7 @@ export function analyzeMFormula(source: string): MDiagnostic[] {
 				diagnostics.push({
 					code: 'pq-stray-in',
 					severity: 'error',
-					message: `Unexpected 'in' without a matching 'let'.`,
+					message: t('pq.diag.unexpectedIn'),
 					start: tok.start,
 					end: tok.end,
 				});
@@ -274,7 +275,7 @@ export function analyzeMFormula(source: string): MDiagnostic[] {
 					diagnostics.push({
 						code: 'pq-trailing-comma',
 						severity: 'error',
-						message: `Trailing comma before 'in' is not valid in Power Query M.`,
+						message: t('pq.diag.trailingCommaBeforeIn'),
 						start: prev.start,
 						end: prev.end,
 					});
@@ -288,7 +289,7 @@ export function analyzeMFormula(source: string): MDiagnostic[] {
 		diagnostics.push({
 			code: 'pq-unclosed-delimiter',
 			severity: 'error',
-			message: `Unclosed '${unclosed.open}' (missing '${unclosed.expected}').`,
+			message: t('pq.diag.unclosedDelimiter', { open: unclosed.open, expected: unclosed.expected }),
 			start: unclosed.start,
 			end: unclosed.end,
 		});
@@ -297,7 +298,7 @@ export function analyzeMFormula(source: string): MDiagnostic[] {
 		diagnostics.push({
 			code: 'pq-unclosed-let',
 			severity: 'error',
-			message: `'let' expression is missing a matching 'in' clause.`,
+			message: t('pq.diag.letMissingIn'),
 			start: unclosedLet.start,
 			end: unclosedLet.end,
 		});
@@ -310,7 +311,7 @@ export function analyzeMFormula(source: string): MDiagnostic[] {
 			diagnostics.push({
 				code: 'pq-empty-let',
 				severity: 'error',
-				message: `'let' expression must contain at least one variable binding before 'in'.`,
+				message: t('pq.diag.letEmptyBindings'),
 				start: tok.start,
 				end: tokens[i + 1].end,
 			});
@@ -324,7 +325,7 @@ export function analyzeMFormula(source: string): MDiagnostic[] {
 				diagnostics.push({
 					code: 'pq-division-by-zero',
 					severity: 'warning',
-					message: `Division by literal zero produces Infinity or NaN in Power Query M.`,
+					message: t('pq.diag.divisionByZero'),
 					start: tok.start,
 					end: tokens[i + 1].end,
 				});
@@ -344,7 +345,7 @@ export function analyzeMFormula(source: string): MDiagnostic[] {
 				diagnostics.push({
 					code: 'pq-duplicate-step',
 					severity: 'error',
-					message: `Duplicate step name '${step.name}' in let expression.`,
+					message: t('pq.diag.duplicateStepName', { name: step.name }),
 					start: step.startOffset,
 					end: step.startOffset + step.rawName.length,
 				});
@@ -417,7 +418,7 @@ export function analyzeMFormula(source: string): MDiagnostic[] {
 							diagnostics.push({
 								code: 'pq-table-buffer-early',
 								severity: 'warning',
-								message: `Step '${buf.step.name}' calls Table.Buffer before '${step.name}', which breaks query folding and forces full table materialization.`,
+								message: t('pq.diag.tableBufferBeforeStep', { bufferStep: buf.step.name, step: step.name }),
 								start: buf.step.startOffset,
 								end: buf.step.startOffset + buf.step.rawName.length,
 							});
@@ -440,7 +441,7 @@ export function analyzeMFormula(source: string): MDiagnostic[] {
 				unusedDiags.push({
 					code: 'pq-unused-step',
 					severity: 'info',
-					message: `Step '${step.name}' is never referenced by a later step or the 'in' result.`,
+					message: t('pq.diag.unusedStep', { name: step.name }),
 					start: step.startOffset,
 					end: step.startOffset + step.rawName.length,
 				});
@@ -476,8 +477,8 @@ export function analyzeMFormula(source: string): MDiagnostic[] {
 						code: 'pq-unknown-stdlib-member',
 						severity: 'warning',
 						message: suggestion
-							? `'${fullName}' is not a known Excel Power Query member. Did you mean '${suggestion}'?`
-							: `'${fullName}' is not a known Excel Power Query member.`,
+							? t('pq.diag.unknownStdlibMemberWithSuggestion', { fullName, suggestion })
+							: t('pq.diag.unknownStdlibMember', { fullName }),
 						start: tok.start,
 						end: memberTok.end,
 					});
@@ -555,7 +556,7 @@ export function analyzePowerQueryGraph(
 					cycles.push({
 						queryName: q.name,
 						cycle: cyclePath,
-						message: `Cyclic query dependency detected: ${cyclePath.join(' -> ')}.`,
+						message: t('pq.diag.cyclicQueryDependency', { cycle: cyclePath.join(' -> ') }),
 					});
 				}
 				break;
@@ -614,7 +615,7 @@ function checkDuplicateRecordKeys(
 					diagnostics.push({
 						code: 'pq-duplicate-record-key',
 						severity: 'error',
-						message: `Duplicate record field '${key}' in record literal.`,
+						message: t('pq.diag.duplicateRecordField', { field: key }),
 						start: tok.start,
 						end: tok.end,
 					});
@@ -662,8 +663,8 @@ function detectCyclicSteps(
 					code: 'pq-cyclic-step',
 					severity: 'error',
 					message: next === top.curr
-						? `Step '${step.name}' references itself without '@${step.name}', causing a cyclic reference error at runtime.`
-						: `Cyclic step dependency detected: ${cycle.join(' -> ')}.`,
+						? t('pq.diag.selfReferencingStep', { name: step.name })
+						: t('pq.diag.cyclicStepDependency', { cycle: cycle.join(' -> ') }),
 					start: step.startOffset,
 					end: step.startOffset + step.rawName.length,
 				});
@@ -704,7 +705,7 @@ function checkHashTableDuplicateColumns(
 			diagnostics.push({
 				code: 'pq-duplicate-table-column',
 				severity: 'error',
-				message: `Duplicate column name '${col}' in #table literal.`,
+				message: t('pq.diag.duplicateTableColumn', { column: col }),
 				start: tok.start,
 				end: tok.end,
 			});
@@ -738,15 +739,15 @@ function checkCallSemantics(
 	if (fullName === 'Web.Contents') {
 		let d = 0;
 		for (let i = openParenIdx + 1; i < closeIdx; i++) {
-			const t = tokens[i].text;
-			if (t === '(' || t === '[' || t === '{') { d++; }
-			else if (t === ')' || t === ']' || t === '}') { d--; }
-			else if (d === 0 && t === ',') { break; } // end of 1st arg
-			else if (t === '&') {
+			const tokText = tokens[i].text;
+			if (tokText === '(' || tokText === '[' || tokText === '{') { d++; }
+			else if (tokText === ')' || tokText === ']' || tokText === '}') { d--; }
+			else if (d === 0 && tokText === ',') { break; } // end of 1st arg
+			else if (tokText === '&') {
 				diagnostics.push({
 					code: 'pq-web-contents-dynamic-url',
 					severity: 'warning',
-					message: `Web.Contents uses dynamic URL concatenation ('&'). Prefer a static base URL with [RelativePath = ..., Query = ...] options for refresh compatibility.`,
+					message: t('pq.diag.dynamicWebContentsUrl'),
 					start: tokens[calleeStartIdx].start,
 					end: tokens[closeIdx].end,
 				});
@@ -763,7 +764,7 @@ function checkCallSemantics(
 			diagnostics.push({
 				code: 'pq-hardcoded-local-path',
 				severity: 'info',
-				message: `Hardcoded user-profile path in ${fullName}. Consider using a Power Query Parameter so the workbook stays portable across machines.`,
+				message: t('pq.diag.hardcodedUserProfilePath', { fullName }),
 				start: firstArg.start,
 				end: firstArg.end,
 			});
@@ -786,10 +787,10 @@ function checkCallSemantics(
 		const seenTargets = new Set<string>();
 		let d2 = 0;
 		for (let i = secondArgStart; i < closeIdx - 3; i++) {
-			const t = tokens[i].text;
-			if (t === '(' || t === '[' || t === '{') { d2++; }
-			else if (t === ')' || t === ']' || t === '}') { d2--; }
-			else if (d2 === 0 && t === ',') { break; } // end of 2nd arg
+			const tokText = tokens[i].text;
+			if (tokText === '(' || tokText === '[' || tokText === '{') { d2++; }
+			else if (tokText === ')' || tokText === ']' || tokText === '}') { d2--; }
+			else if (d2 === 0 && tokText === ',') { break; } // end of 2nd arg
 			if (
 				tokens[i].text === '{'
 				&& tokens[i + 1]?.kind === 'string'
@@ -801,7 +802,7 @@ function checkCallSemantics(
 					diagnostics.push({
 						code: 'pq-duplicate-table-column',
 						severity: 'error',
-						message: `Duplicate target column name '${target}' in Table.RenameColumns.`,
+						message: t('pq.diag.duplicateRenameTargetColumn', { target }),
 						start: tokens[i + 3].start,
 						end: tokens[i + 3].end,
 					});
@@ -863,7 +864,7 @@ function checkExpensiveCountInEach(
 			diagnostics.push({
 				code: 'pq-count-in-each',
 				severity: 'warning',
-				message: `Calling '${fullName}' inside an 'each' row expression can cause O(N^2) evaluation. Precompute counts in a prior step when possible.`,
+				message: t('pq.diag.expensiveCallInEach', { fullName }),
 				start: tok.start,
 				end: tokens[i + 2].end,
 			});
@@ -1118,7 +1119,7 @@ function checkCallArgCount(
 		diagnostics.push({
 			code: 'pq-argument-count',
 			severity: 'error',
-			message: `'${entry.name}' expects ${expected} argument(s), but got ${argCount}.`,
+			message: t('pq.diag.argumentCountMismatch', { name: entry.name, expected, actual: argCount }),
 			start: tokens[openParenIdx].start,
 			end: tokens[closeIdx].end,
 		});

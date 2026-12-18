@@ -269,3 +269,14 @@ export {
 	scanAnalysisSuppressions,
 	ScanAnalysisSuppressionsContext,
 } from './diagnostics/analysisSuppressions';
+export {
+	t,
+	setAnalyzerMessages,
+	resetAnalyzerMessages,
+	getAnalyzerMessages,
+	getCanonicalAnalyzerMessages,
+	extractPlaceholders,
+	validateLocaleCatalog,
+	type AnalyzerMessageParams,
+	type LocaleCatalogValidationIssue,
+} from './i18n';

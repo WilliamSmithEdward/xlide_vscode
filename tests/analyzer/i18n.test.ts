@@ -1,0 +1,178 @@
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+	DIAGNOSTIC_RULES,
+	STRUCTURAL_DIAGNOSTIC_RULES,
+	diagnosticMetadataForCode,
+	extractPlaceholders,
+	getAnalyzerMessages,
+	getCanonicalAnalyzerMessages,
+	resetAnalyzerMessages,
+	setAnalyzerMessages,
+	t,
+	validateLocaleCatalog,
+} from '../../src/analyzer';
+import { analyzeMFormula } from '../../src/powerQuery/mLanguage';
+
+const SRC_ROOT = path.resolve(__dirname, '../../src');
+
+function collectTsFiles(dir: string): string[] {
+	const out: string[] = [];
+	for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+		const full = path.join(dir, entry.name);
+		if (entry.isDirectory()) {
+			out.push(...collectTsFiles(full));
+		} else if (entry.isFile() && entry.name.endsWith('.ts')) {
+			out.push(full);
+		}
+	}
+	return out;
+}
+
+afterEach(() => {
+	resetAnalyzerMessages();
+});
+
+describe('analyzer host-agnostic i18n seam (#1875)', () => {
+	it('interpolates named placeholders, supports reordered clauses, and falls back per-key to en', () => {
+		expect(
+			t('pq.diag.argumentCountMismatch', { name: 'Text.Length', expected: 1, actual: 2 }),
+		).toBe("'Text.Length' expects 1 argument(s), but got 2.");
+
+		// Missing params keep the literal placeholder token rather than producing "undefined".
+		expect(t('pq.diag.unusedStep', {})).toBe("Step '{name}' is never referenced by a later step or the 'in' result.");
+
+		// Inject a partial Japanese catalog with reordered named placeholders.
+		setAnalyzerMessages({
+			'pq.diag.argumentCountMismatch': "{actual} 個の引数が渡されましたが、'{name}' には {expected} 個必要です。",
+			'pq.diag.unusedStep': '', // empty override falls back to canonical en
+		});
+
+		expect(
+			t('pq.diag.argumentCountMismatch', { name: 'Text.Length', expected: 1, actual: 2 }),
+		).toBe("2 個の引数が渡されましたが、'Text.Length' には 1 個必要です。");
+		// Empty override and unprovided keys both fall back to canonical English.
+		expect(t('pq.diag.unusedStep', { name: 'Temp' })).toBe(
+			"Step 'Temp' is never referenced by a later step or the 'in' result.",
+		);
+		expect(t('pq.diag.divisionByZero')).toBe(
+			'Division by literal zero produces Infinity or NaN in Power Query M.',
+		);
+
+		const merged = getAnalyzerMessages();
+		expect(merged['pq.diag.argumentCountMismatch']).toContain('個の引数が渡されましたが');
+		expect(merged['pq.diag.unusedStep']).toBe(getCanonicalAnalyzerMessages()['pq.diag.unusedStep']);
+
+		resetAnalyzerMessages();
+		expect(
+			t('pq.diag.argumentCountMismatch', { name: 'Text.Length', expected: 1, actual: 2 }),
+		).toBe("'Text.Length' expects 1 argument(s), but got 2.");
+	});
+
+	it('localizes diagnostic rule titles dynamically without mutating stable rule codes', () => {
+		const canonical = getCanonicalAnalyzerMessages();
+		const allRules = [
+			...Object.values(DIAGNOSTIC_RULES),
+			...Object.values(STRUCTURAL_DIAGNOSTIC_RULES),
+		];
+		expect(allRules.length).toBeGreaterThan(200);
+		for (const rule of allRules) {
+			expect(canonical[`rule.${rule.code}.title`]).toBe(rule.title);
+		}
+
+		const originalTitle = DIAGNOSTIC_RULES.optionExplicitMissing.title;
+		setAnalyzerMessages({
+			'rule.option-explicit-missing.title': 'Option Explicit がありません',
+		});
+
+		expect(DIAGNOSTIC_RULES.optionExplicitMissing.code).toBe('option-explicit-missing');
+		expect(DIAGNOSTIC_RULES.optionExplicitMissing.title).toBe('Option Explicit がありません');
+		expect(diagnosticMetadataForCode('option-explicit-missing')?.title).toBe('Option Explicit がありません');
+		// Spread / JSON serialization still sees enumerable localized `title`.
+		expect({ ...DIAGNOSTIC_RULES.optionExplicitMissing }.title).toBe('Option Explicit がありません');
+
+		resetAnalyzerMessages();
+		expect(DIAGNOSTIC_RULES.optionExplicitMissing.title).toBe(originalTitle);
+	});
+
+	it('localizes Power Query diagnostics at runtime while preserving stable diagnostic codes', () => {
+		setAnalyzerMessages({
+			'pq.diag.unusedStep': "ステップ '{name}' は後続のステップまたは 'in' 句で参照されていません。",
+			'pq.diag.argumentCountMismatch': "{actual} 個の引数が指定されましたが、'{name}' には {expected} 個必要です。",
+		});
+
+		const diags = analyzeMFormula([
+			'let',
+			'    Source = Text.Length("abc", "extra"),',
+			'    Unused = 123',
+			'in',
+			'    Source',
+		].join('\n'));
+
+		const argDiag = diags.find((d) => d.code === 'pq-argument-count');
+		const unusedDiag = diags.find((d) => d.code === 'pq-unused-step');
+		expect(argDiag?.message).toBe("2 個の引数が指定されましたが、'Text.Length' には 1 個必要です。");
+		expect(unusedDiag?.message).toBe("ステップ 'Unused' は後続のステップまたは 'in' 句で参照されていません。");
+	});
+
+	it('validates external locale catalogs for unknown keys, empty templates, and placeholder mismatches', () => {
+		expect(validateLocaleCatalog({
+			'pq.diag.argumentCountMismatch': "{actual} 個の引数 ('{name}' は {expected} 個必要)",
+			'rule.option-explicit-missing.title': 'Option Explicit がありません',
+		})).toEqual([]);
+
+		const issues = validateLocaleCatalog({
+			'nonexistent.key': 'hello',
+			'pq.diag.divisionByZero': '   ',
+			'pq.diag.argumentCountMismatch': "'{name}' expects {expected}, got {wrongParam}.",
+		});
+		expect(issues).toEqual([
+			{ kind: 'unknown-key', key: 'nonexistent.key' },
+			{ kind: 'empty-template', key: 'pq.diag.divisionByZero' },
+			{
+				kind: 'placeholder-mismatch',
+				key: 'pq.diag.argumentCountMismatch',
+				missingPlaceholders: ['actual'],
+				extraPlaceholders: ['wrongParam'],
+			},
+		]);
+		expect([...extractPlaceholders('{a} and {b} and {a}')].sort()).toEqual(['a', 'b']);
+	});
+
+	it('guardrail: every t(...) key in source exists in canonical en, no non-rule key is orphaned, and no positional placeholders exist', () => {
+		const canonical = getCanonicalAnalyzerMessages();
+		const files = [
+			...collectTsFiles(path.join(SRC_ROOT, 'analyzer')),
+			...collectTsFiles(path.join(SRC_ROOT, 'powerQuery')),
+		];
+		const callRe = /\bt\(\s*(['"])([^'"]+)\1/g;
+		const referenced = new Set<string>();
+		const missingInCatalog: Array<{ file: string; key: string }> = [];
+
+		for (const file of files) {
+			const content = fs.readFileSync(file, 'utf8');
+			callRe.lastIndex = 0;
+			let match: RegExpExecArray | null;
+			while ((match = callRe.exec(content)) !== null) {
+				const key = match[2];
+				referenced.add(key);
+				if (!(key in canonical)) {
+					missingInCatalog.push({ file: path.relative(SRC_ROOT, file), key });
+				}
+			}
+		}
+
+		expect(missingInCatalog).toEqual([]);
+
+		const orphanedNonRuleKeys = Object.keys(canonical).filter(
+			(key) => !key.startsWith('rule.') && !referenced.has(key),
+		);
+		expect(orphanedNonRuleKeys).toEqual([]);
+
+		const positionalTemplates = Object.entries(canonical)
+			.filter(([, value]) => /\{\d+\}/.test(value))
+			.map(([key]) => key);
+		expect(positionalTemplates).toEqual([]);
+	});
+});
