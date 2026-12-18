@@ -18,6 +18,7 @@ import type { VbaToken } from '../../lexer/tokenKinds';
 import type { ModuleNode, Span } from '../../parser/nodes';
 import type { VbaProjectClassMembers } from '../../symbols/symbolModel';
 import type { PushFn } from '../analysisContext';
+import { t } from '../../i18n';
 import {
 	absoluteSpan,
 	activeModuleMembers,
@@ -60,8 +61,8 @@ export function checkDeclarationOrder(
 			push(
 				'declarationForwardReference',
 				self
-					? `'${ref.name}' is defined in terms of itself. This is a VBE compile error: Constant expression required.`
-					: `'${ref.name}' is declared further down the module, and a constant expression can only use what is declared above it. This is a VBE compile error: Constant expression required.`,
+					? t('vba.diag.constantSelfReference', { name: ref.name })
+					: t('vba.diag.constantForwardReference', { name: ref.name }),
 				absoluteSpan(base, ref.token),
 			);
 		}
@@ -103,13 +104,13 @@ export function checkDeclarationOrder(
 				if (target === typeStart) {
 					push(
 						'circularDeclarationDependency',
-						`Type '${member.name}' has a member of its own type. This is a VBE compile error: Circular dependencies between modules.`,
+						t('vba.diag.typeSelfMember', { name: member.name }),
 						absoluteSpan(field.span, asType),
 					);
 				} else {
 					push(
 						'declarationForwardReference',
-						`Type '${asType.rawText}' is declared further down the module. This is a VBE compile error: Forward reference to user-defined type.`,
+						t('vba.diag.typeForwardReference', { name: asType.rawText }),
 						absoluteSpan(field.span, asType),
 					);
 				}
@@ -360,7 +361,7 @@ function checkConstantCyclesAcrossModules(
 			if (via) {
 				push(
 					'circularDeclarationDependency',
-					`'${name}' depends on itself through '${via}' in another module. This is a VBE compile error: Circular dependencies between modules.`,
+					t('vba.diag.circularConstantDependency', { name, via }),
 					span,
 				);
 			}
@@ -429,7 +430,7 @@ function checkTypeCyclesAcrossModules(
 			if (cycle) {
 				push(
 					'circularDeclarationDependency',
-					`Type '${member.name}' contains itself through ${first.moduleName}.${first.name}. This is a VBE compile error: Circular dependencies between modules.`,
+					t('vba.diag.circularTypeDependency', { name: member.name, viaModule: first.moduleName, viaType: first.name }),
 					absoluteSpan(field.span, asType),
 				);
 			}

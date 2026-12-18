@@ -68,6 +68,7 @@ import {
 	type PushFn,
 	type VbaDiagnosticData,
 } from '../analysisContext';
+import { t } from '../../i18n';
 import {
 	type CallArguments,
 	extractCall,
@@ -169,15 +170,21 @@ export function checkBuiltinsReadBare(
 					// value under Option Explicit, each is "Variable not defined".
 					if (runtime.name === 'Line' || runtime.name === 'Name') {
 						if (explicit) {
-							push('undeclaredVariable', `Variable not defined: '${tok.rawText}'. It opens the ${runtime.name} statement, which gives no value. Declare a variable of that name, or remove Option Explicit.`, at);
+							push('undeclaredVariable', t('vba.diag.undeclaredStatementKeyword', { name: tok.rawText, statement: runtime.name }), at);
 						}
 						return;
 					}
 					const required = runtimeRequiredCount(runtime);
 					if (required > 0) {
-						push('argumentCount', `'${tok.rawText}' needs ${required === 1 ? 'an argument' : `${required} arguments`}, and is named here with none where a value goes. This is a VBE compile error: Argument not optional.`, at);
+						push(
+							'argumentCount',
+							required === 1
+								? t('vba.diag.runtimeNeedsOneArgument', { name: tok.rawText })
+								: t('vba.diag.runtimeNeedsMultipleArguments', { name: tok.rawText, count: required }),
+							at,
+						);
 					} else if (runtime.kind === 'statement') {
-						push('subUsedAsValue', `'${tok.rawText}' is a statement, which returns nothing, so it cannot be used as a value. This is a VBE compile error: Expected Function or variable.`, at);
+						push('subUsedAsValue', t('vba.diag.statementUsedAsValue', { name: tok.rawText }), at);
 					}
 				});
 			}
@@ -233,7 +240,11 @@ export function checkMemberNotFound(
 				if (control) {
 					push(
 						'memberNotFound',
-						`Method or data member not found: '${control.name}.${ref.member}'. The form's ${control.type.replace(/^MSForms\./, '')} has no member of that name.`,
+						t('vba.diag.formControlMemberNotFound', {
+							control: control.name,
+							member: ref.member,
+							controlType: control.type.replace(/^MSForms\./, ''),
+						}),
 						ref.memberSpan,
 					);
 					continue;
@@ -244,7 +255,7 @@ export function checkMemberNotFound(
 				if (owner) {
 					push(
 						'memberNotFound',
-						`Method or data member not found: '${owner}.${ref.member}'. It is Private to ${owner}, and no reference through an object reaches a Private member, Me included.`,
+						t('vba.diag.privateMemberNotFound', { owner, member: ref.member }),
 						ref.memberSpan,
 					);
 				}
@@ -252,7 +263,7 @@ export function checkMemberNotFound(
 			}
 			push(
 				'memberNotFound',
-				`Method or data member not found: '${surface.owner}.${ref.member}'.`,
+				t('vba.diag.memberNotFound', { owner: surface.owner, member: ref.member }),
 				ref.memberSpan,
 			);
 		}
@@ -512,8 +523,8 @@ export function checkUnknownCallStatement(
 				push(
 					'unknownCallStatement',
 					namesModule
-						? `'${hit.name}' is a module, not a procedure: name the procedure to call, as in '${hit.name}.Bar'. This is a VBE compile error: Expected variable or procedure, not module.`
-						: `Sub or Function not defined: '${hit.name}'.`,
+						? t('vba.diag.moduleCalledAsProcedure', { name: hit.name })
+						: t('vba.diag.unknownCallStatement', { name: hit.name }),
 					hit.span,
 					call && call.nameSpan.start === hit.span.start && call.nameSpan.end === hit.span.end
 						? createProcedureStubData(source, call)
@@ -558,8 +569,8 @@ function controlCallMessage(
 		}
 		const what = control.type === 'Access.Section' ? 'a section' : 'a control';
 		return asVariable
-			? { rule: 'nonCallableCallStatement', message: `Cannot call '${name}' because it is ${what}, not a Sub or Function. This is a VBE compile error: Expected procedure, not variable.` }
-			: { rule: 'invalidPropertyUse', message: `'${name}' is ${what}, and a statement cannot call one. This is a VBE compile error: Invalid use of property.` };
+			? { rule: 'nonCallableCallStatement', message: t('vba.diag.cannotCallControlAsVariable', { name, what }) }
+			: { rule: 'invalidPropertyUse', message: t('vba.diag.cannotCallControlAsProperty', { name, what }) };
 	};
 }
 
@@ -670,7 +681,7 @@ export function checkNonCallableCallStatement(
 			}
 			push(
 				'nonCallableCallStatement',
-				`Cannot call '${call.name}' because it resolves to ${symbolKindLabel(target)}, not a Sub or Function.`,
+				t('vba.diag.nonCallableCallStatement', { name: call.name, kind: symbolKindLabel(target) }),
 				call.nameSpan,
 			);
 		};
@@ -747,7 +758,7 @@ export function checkOptionExplicit(
 	// painting over a more severe diagnostic.
 	push(
 		'optionExplicitMissing',
-		'Option Explicit is not specified; variables can be used without being declared. Add "Option Explicit" to the top of the module.',
+		t('vba.diag.optionExplicitMissing'),
 		{ start: 0, end: 0 },
 	);
 }
@@ -944,14 +955,16 @@ export function checkUndeclaredVariables(
 				if (isLibraryName(name.toLowerCase())) {
 					push(
 						'undeclaredVariable',
-						`'${name}' names a library or project, which stands only before a dot. This is a VBE compile error: Expected variable or procedure, not project.`,
+						t('vba.diag.libraryUsedWithoutDot', { name }),
 						span,
 					);
 					return;
 				}
 				push(
 					'undeclaredVariable',
-					`Variable not defined: '${name}'. Declare it before ${mode}, or remove Option Explicit.`,
+					mode === 'assigning to it'
+						? t('vba.diag.undeclaredVariableAssign', { name })
+						: t('vba.diag.undeclaredVariableUse', { name }),
 					span,
 					declarationData(name, assignedType?.()),
 				);
@@ -1034,10 +1047,10 @@ export function checkUndeclaredVariables(
 			push(
 				'undeclaredVariable',
 				bareLibrary
-					? `'${name}' names a library or project, which stands only before a dot. This is a VBE compile error: Expected variable or procedure, not project.`
+					? t('vba.diag.libraryUsedWithoutDot', { name })
 					: enumMember
-						? `'${name}' is not defined, and an Enum member's value must be a constant. This is a VBE compile error: Constant expression required.`
-						: `Variable not defined: '${name}'. Declare it before using it in ${what}, or remove Option Explicit.`,
+						? t('vba.diag.undeclaredEnumValue', { name })
+						: t('vba.diag.undeclaredConstValue', { name, context: what }),
 				tokSpan,
 			);
 		}

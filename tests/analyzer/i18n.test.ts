@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
 	DIAGNOSTIC_RULES,
 	STRUCTURAL_DIAGNOSTIC_RULES,
+	analyzeModule,
 	diagnosticMetadataForCode,
 	encapsulateField,
 	extractPlaceholders,
@@ -163,6 +164,30 @@ describe('analyzer host-agnostic i18n seam (#1875)', () => {
 		if (!failRes.ok) {
 			expect(failRes.reason).toBe("'Limit' は Const のため設定できません。");
 		}
+	});
+
+	it('localizes core VBA diagnostic messages at runtime while preserving stable rule codes', () => {
+		setAnalyzerMessages({
+			'vba.diag.optionExplicitMissing': 'Option Explicit が指定されていません。',
+			'vba.diag.unusedLocalVariable': "ローカル変数 '{name}' は宣言されていますが使用されていません。",
+			'vba.diag.emptyStringLiteral': '空文字列リテラル "" の代わりに vbNullString を使用してください。',
+		});
+
+		const diags = analyzeModule([
+			'Public Sub Demo()',
+			'    Dim unusedCount As Long',
+			'    Dim s As String',
+			'    s = ""',
+			'    Debug.Print s',
+			'End Sub',
+		].join('\r\n'));
+
+		expect(diags.find((d) => d.code === 'option-explicit-missing')?.message)
+			.toBe('Option Explicit が指定されていません。');
+		expect(diags.find((d) => d.code === 'unused-variable')?.message)
+			.toBe("ローカル変数 'unusedCount' は宣言されていますが使用されていません。");
+		expect(diags.find((d) => d.code === 'empty-string-literal')?.message)
+			.toBe('空文字列リテラル "" の代わりに vbNullString を使用してください。');
 	});
 
 	it('validates external locale catalogs for unknown keys, empty templates, and placeholder mismatches', () => {
