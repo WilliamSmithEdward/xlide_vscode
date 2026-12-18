@@ -21,6 +21,8 @@
 // Pure data: no `vscode` dependency. The VS Code layer maps `severity` onto
 // `vscode.DiagnosticSeverity` and `code`/`source` onto the diagnostic.
 
+import { registerCanonicalAnalyzerMessages, t } from '../i18n';
+
 /** Severity of a diagnostic, independent of the VS Code enum. */
 export type DiagnosticSeverity = 'error' | 'warning' | 'information';
 
@@ -2725,11 +2727,28 @@ export const STRUCTURAL_DIAGNOSTIC_RULES = {
 	},
 } satisfies Record<string, DiagnosticRuleMetadata>;
 
+const ALL_DIAGNOSTIC_RULE_ENTRIES: DiagnosticRuleMetadata[] = [
+	...Object.values(DIAGNOSTIC_RULES),
+	...Object.values(STRUCTURAL_DIAGNOSTIC_RULES),
+];
+
+// Register every rule's canonical English title under `rule.<code>.title` and
+// replace `rule.title` with an enumerable getter backed by `t(...)` so runtime
+// locale changes take effect immediately with zero startup overhead.
+const canonicalRuleTitles: Record<string, string> = {};
+for (const rule of ALL_DIAGNOSTIC_RULE_ENTRIES) {
+	const key = `rule.${rule.code}.title`;
+	canonicalRuleTitles[key] = rule.title;
+	Object.defineProperty(rule, 'title', {
+		get: () => t(key),
+		enumerable: true,
+		configurable: true,
+	});
+}
+registerCanonicalAnalyzerMessages(canonicalRuleTitles);
+
 const DIAGNOSTIC_METADATA_BY_CODE = new Map<string, DiagnosticRuleMetadata>(
-	[
-		...Object.values(DIAGNOSTIC_RULES),
-		...Object.values(STRUCTURAL_DIAGNOSTIC_RULES),
-	].map((rule) => [rule.code, rule]),
+	ALL_DIAGNOSTIC_RULE_ENTRIES.map((rule) => [rule.code, rule]),
 );
 
 export const XLIDE_DIAGNOSTIC_SOURCE = 'XLIDE';

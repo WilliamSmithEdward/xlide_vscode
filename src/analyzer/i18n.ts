@@ -1,0 +1,134 @@
+// Host-agnostic localization seam for the shared VBA and Power Query analyzer.
+//
+// Pure TypeScript with zero `vscode` and zero Node-builtin dependencies so it
+// runs identically in the VS Code desktop extension host, VS Code Web, and
+// standalone Node.js sidecars such as `xlide_vbide`.
+//
+// Hosts inject a flat `{ [key]: template }` catalog via `setAnalyzerMessages`,
+// and any key absent (or empty) in the injected catalog falls back to the
+// canonical English (`en`) template. Placeholders are always named (`{name}`)
+// so target locales can reorder clauses freely.
+
+import { CANONICAL_PQ_MESSAGES } from './i18nCatalog';
+
+export type AnalyzerMessageParams = Readonly<Record<string, string | number | boolean>>;
+
+export interface LocaleCatalogValidationIssue {
+	kind: 'unknown-key' | 'placeholder-mismatch' | 'empty-template';
+	key: string;
+	missingPlaceholders?: string[];
+	extraPlaceholders?: string[];
+}
+
+const PLACEHOLDER_RE = /\{([A-Za-z_][A-Za-z0-9_]*)\}/g;
+
+const canonicalMessages = new Map<string, string>(Object.entries(CANONICAL_PQ_MESSAGES));
+let activeOverrides: Readonly<Record<string, string>> | null = null;
+
+/**
+ * Registers canonical English (`en`) templates from analyzer submodules (such
+ * as `ruleMetadata.ts`) without creating circular imports or duplicating text.
+ */
+export function registerCanonicalAnalyzerMessages(entries: Readonly<Record<string, string>>): void {
+	for (const [key, template] of Object.entries(entries)) {
+		canonicalMessages.set(key, template);
+	}
+}
+
+/**
+ * Injects a localized message catalog (or `null` to restore canonical English).
+ * Any key omitted or empty in `catalog` automatically falls back to `en`.
+ */
+export function setAnalyzerMessages(catalog: Readonly<Record<string, string>> | null): void {
+	activeOverrides = catalog ? { ...catalog } : null;
+}
+
+/** Restores the default canonical English (`en`) catalog. */
+export function resetAnalyzerMessages(): void {
+	activeOverrides = null;
+}
+
+/** Returns a snapshot of the canonical English (`en`) message catalog. */
+export function getCanonicalAnalyzerMessages(): Readonly<Record<string, string>> {
+	const out: Record<string, string> = {};
+	for (const [key, value] of canonicalMessages) {
+		out[key] = value;
+	}
+	return out;
+}
+
+/** Returns a snapshot of the effective message catalog (`en` merged with active overrides). */
+export function getAnalyzerMessages(): Readonly<Record<string, string>> {
+	const out = getCanonicalAnalyzerMessages() as Record<string, string>;
+	if (activeOverrides) {
+		for (const [key, value] of Object.entries(activeOverrides)) {
+			if (typeof value === 'string' && value.length > 0) {
+				out[key] = value;
+			}
+		}
+	}
+	return out;
+}
+
+/** Extracts the set of named `{placeholder}` identifiers in a message template. */
+export function extractPlaceholders(template: string): Set<string> {
+	const found = new Set<string>();
+	PLACEHOLDER_RE.lastIndex = 0;
+	let match: RegExpExecArray | null;
+	while ((match = PLACEHOLDER_RE.exec(template)) !== null) {
+		found.add(match[1]);
+	}
+	return found;
+}
+
+/**
+ * Translates a message key using the active locale catalog with per-key `en`
+ * fallback and named `{placeholder}` interpolation.
+ */
+export function t(key: string, params?: AnalyzerMessageParams): string {
+	const override = activeOverrides?.[key];
+	const template = (typeof override === 'string' && override.length > 0)
+		? override
+		: (canonicalMessages.get(key) ?? key);
+	if (!params) {
+		return template;
+	}
+	return template.replace(PLACEHOLDER_RE, (whole, name: string) => (
+		Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : whole
+	));
+}
+
+/**
+ * Validates an external locale catalog against the canonical `en` catalog:
+ * flags unknown keys, empty templates, and any key whose `{placeholder}` set
+ * differs from the canonical English template.
+ */
+export function validateLocaleCatalog(
+	catalog: Readonly<Record<string, string>>,
+): LocaleCatalogValidationIssue[] {
+	const issues: LocaleCatalogValidationIssue[] = [];
+	for (const [key, value] of Object.entries(catalog)) {
+		const canonical = canonicalMessages.get(key);
+		if (canonical === undefined) {
+			issues.push({ kind: 'unknown-key', key });
+			continue;
+		}
+		if (typeof value !== 'string' || value.trim().length === 0) {
+			issues.push({ kind: 'empty-template', key });
+			continue;
+		}
+		const expected = extractPlaceholders(canonical);
+		const actual = extractPlaceholders(value);
+		const missing = [...expected].filter((name) => !actual.has(name)).sort();
+		const extra = [...actual].filter((name) => !expected.has(name)).sort();
+		if (missing.length > 0 || extra.length > 0) {
+			issues.push({
+				kind: 'placeholder-mismatch',
+				key,
+				...(missing.length > 0 ? { missingPlaceholders: missing } : {}),
+				...(extra.length > 0 ? { extraPlaceholders: extra } : {}),
+			});
+		}
+	}
+	return issues;
+}
