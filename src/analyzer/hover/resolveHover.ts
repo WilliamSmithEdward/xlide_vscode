@@ -54,6 +54,7 @@ import { VbaDoc, hasDocContent, renderDocMarkdown } from '../docs/docModel';
 import type { VbaProjectClassMembers } from '../symbols/symbolModel';
 import { macroNameStringAt, macroNameStringMayResolveAt, macroNameTarget } from '../completion/macroNames';
 import { commentAnnotationMayHoverAt, resolveCommentAnnotationHover } from '../annotations/commentAnnotations';
+import { t } from '../i18n';
 
 /** A resolved hover description for the identifier under the cursor. */
 export interface HoverInfo {
@@ -204,7 +205,7 @@ export function resolveHover(
 	if (globalType) {
 		return {
 			signature: `${name} As ${bareTypeName(globalType)}`,
-			details: [`${hostDisplayName(ctx.model)} host global`],
+			details: [t('vba.hover.hostGlobal', { host: hostDisplayName(ctx.model) })],
 			span,
 			documentation: externalDocMarkdown(ctx, name),
 		};
@@ -216,7 +217,7 @@ export function resolveHover(
 		const friendly = bareTypeName(codeType);
 		return {
 			signature: `${name} As ${friendly}`,
-			details: [`${friendly} code name`],
+			details: [t('vba.hover.codeName', { type: friendly })],
 			span,
 			documentation: externalDocMarkdown(ctx, name),
 		};
@@ -226,7 +227,7 @@ export function resolveHover(
 	if (runtimeObject) {
 		return {
 			signature: `${runtimeObject.name} As ${bareTypeName(runtimeObject.type)}`,
-			details: ['VBA runtime object'],
+			details: [t('vba.hover.runtimeObject')],
 			span,
 			documentation: externalDocMarkdown(ctx, name),
 		};
@@ -236,7 +237,7 @@ export function resolveHover(
 	if (runtimeConstant) {
 		return {
 			signature: constantSignature(runtimeConstant),
-			details: ['VBA runtime constant'],
+			details: [t('vba.hover.runtimeConstant')],
 			span,
 			documentation: externalDocMarkdown(ctx, name),
 		};
@@ -246,7 +247,7 @@ export function resolveHover(
 	if (hostConstant) {
 		return {
 			signature: constantSignature(hostConstant),
-			details: [`${hostDisplayName(ctx.model)}/Office constant`],
+			details: [t('vba.hover.hostConstant', { host: hostDisplayName(ctx.model) })],
 			span,
 			// The reference describes each enum member ("xlCategory: Axis displays
 			// categories"); a developer override still wins.
@@ -260,7 +261,7 @@ export function resolveHover(
 	if (runtime) {
 		return {
 			signature: runtime.signature,
-			details: [`VBA runtime ${runtime.kind}`],
+			details: [t('vba.hover.runtimeSymbol', { kind: runtime.kind })],
 			span,
 			// A developer-supplied description still overrides the reference
 			// summary, the way it does for every other documented symbol.
@@ -276,7 +277,7 @@ export function resolveHover(
 	if (globalMember) {
 		return {
 			signature: hostGlobalMemberSignature(globalMember),
-			details: [`${hostDisplayName(ctx.model)} host ${globalMember.kind}`],
+			details: [t('vba.hover.hostMember', { host: hostDisplayName(ctx.model), kind: globalMember.kind })],
 			span,
 			documentation: externalDocMarkdown(ctx, name)
 				?? (hasDocContent(globalMember.doc) ? renderDocMarkdown(globalMember.doc) : undefined),
@@ -328,7 +329,7 @@ function resolveImplicitMemberHover(
 	const owner = ctx.meProjectType ?? ctx.moduleName;
 	return {
 		signature: `${member.name} As ${member.type}`,
-		details: [owner ? `Control on the ${owner} form` : 'Control on the form'],
+		details: [owner ? t('vba.hover.controlOnNamedForm', { owner }) : t('vba.hover.controlOnForm')],
 		span,
 		documentation: externalDocMarkdown(ctx, name),
 	};
@@ -364,17 +365,19 @@ function typeSignature(typeRef: ResolvedTypeReference): string {
 function typeDetail(typeRef: ResolvedTypeReference, model?: HostObjectModel): string {
 	switch (typeRef.kind) {
 		case 'primitive':
-			return 'VBA primitive type';
+			return t('vba.hover.primitiveType');
 		case 'host':
 			// The type's own library, not the project's host: `Word.Document`
 			// in an Excel workbook is a Word type (issue #77). The source's
 			// own qualifier is the answer where it has one - `Word.Range`
 			// says Word whatever the bare name resolves to - and the model's
 			// alias answers for a bare name.
-			return `${typeRef.qualifier
-				?? hostLibraryDisplayName(resolveHostAlias(typeRef.name, model), model)} host type`;
+			return t('vba.hover.hostType', {
+				library: typeRef.qualifier
+					?? hostLibraryDisplayName(resolveHostAlias(typeRef.name, model), model),
+			});
 		case 'external':
-			return 'OLE Automation type';
+			return t('vba.hover.externalType');
 		default:
 			return typeRef.detail;
 	}
@@ -409,20 +412,20 @@ function buildMemberHover(
 	if (hostEnum) {
 		return {
 			signature,
-			details: [`${ownerName} enum member`],
+			details: [t('vba.hover.enumMemberOf', { owner: ownerName })],
 			span,
 			documentation,
 		};
 	}
 	const origin = runtimeType
-		? `VBA runtime ${member.kind}`
+		? t('vba.hover.runtimeSymbol', { kind: member.kind })
 		: hostType
-			? `${hostLibraryDisplayName(member.owner, ctx.model)} host ${member.kind}`
-			: `${ownerName} ${member.kind}`;
-	const details = [member.access ? `${origin} (${member.access})` : origin];
+			? t('vba.hover.hostMember', { host: hostLibraryDisplayName(member.owner, ctx.model), kind: member.kind })
+			: t('vba.hover.ownerMember', { owner: ownerName, kind: member.kind });
+	const details = [member.access ? t('vba.hover.memberWithAccess', { origin, access: member.access }) : origin];
 	// A composed description must never read as a transcribed one.
 	if (member.doc?.source === 'derived' && documentation === member.documentation) {
-		details.push('Description derived from the type library');
+		details.push(t('vba.hover.derivedFromTypeLibrary'));
 	}
 	return { signature, details, span, documentation };
 }
@@ -515,24 +518,24 @@ function resolveProjectProcedureHover(
 		return {
 			signature: name,
 			details: [
-				'Ambiguous project procedure',
-				`Candidates: ${matches.map((procedure) => procedure.moduleName).join(', ')}`,
+				t('vba.hover.ambiguousProjectProcedure'),
+				t('vba.hover.candidates', { candidates: matches.map((procedure) => procedure.moduleName).join(', ') }),
 			],
 			span,
 		};
 	}
 	const procedure = matches[0];
 	const details = [
-		`Declared in Module: ${procedure.moduleName}`,
-		`Visibility: ${procedure.visibility ?? 'Public'}`,
+		t('vba.hover.declaredInModule', { moduleName: procedure.moduleName }),
+		t('vba.hover.visibility', { visibility: procedure.visibility ?? 'Public' }),
 	];
 	if (procedure.external) {
-		details.push('External declaration');
+		details.push(t('vba.hover.externalDeclaration'));
 		if (procedure.libName) {
-			details.push(`Lib: ${procedure.libName}`);
+			details.push(t('vba.hover.lib', { libName: procedure.libName }));
 		}
 		if (procedure.aliasName) {
-			details.push(`Alias: ${procedure.aliasName}`);
+			details.push(t('vba.hover.alias', { aliasName: procedure.aliasName }));
 		}
 	}
 	const info: HoverInfo = {
@@ -549,11 +552,11 @@ function resolveProjectProcedureHover(
 }
 
 /** Signature and detail for each module surface a bare name can resolve to. */
-const MODULE_SURFACE_HOVER: Record<string, { signature: (name: string) => string; detail: string }> = {
-	standardModule: { signature: (name) => `Module ${name}`, detail: 'Standard module' },
-	class: { signature: (name) => `Class ${name}`, detail: 'Class module' },
-	document: { signature: (name) => `Document module ${name}`, detail: 'Document module' },
-	userform: { signature: (name) => `UserForm ${name}`, detail: 'UserForm' },
+const MODULE_SURFACE_HOVER: Record<string, { signature: (name: string) => string; detail: () => string }> = {
+	standardModule: { signature: (name) => `Module ${name}`, detail: () => t('vba.hover.standardModule') },
+	class: { signature: (name) => `Class ${name}`, detail: () => t('vba.hover.classModule') },
+	document: { signature: (name) => `Document module ${name}`, detail: () => t('vba.hover.documentModule') },
+	userform: { signature: (name) => `UserForm ${name}`, detail: () => t('vba.hover.userForm') },
 };
 
 function resolveProjectModuleHover(
@@ -578,7 +581,7 @@ function resolveProjectModuleHover(
 		: externalDocMarkdown(ctx, surface.name);
 	return {
 		signature: hover.signature(surface.name),
-		details: [hover.detail],
+		details: [hover.detail()],
 		span,
 		documentation: doc,
 	};
@@ -715,36 +718,36 @@ function buildSymbolHover(
 			signature = `${keyword} ${symbol.name}(${params})${ret}`;
 			PROCEDURE_HOVER_SIGNATURES.set(symbol, signature);
 		}
-		details.push(`Declared in Module: ${moduleName}`);
-		details.push(`Visibility: ${symbol.visibility ?? 'Public'}`);
+		details.push(t('vba.hover.declaredInModule', { moduleName }));
+		details.push(t('vba.hover.visibility', { visibility: symbol.visibility ?? 'Public' }));
 	} else if (symbol.kind === 'declare') {
 		const callable = procedureSignatureFromSymbol(symbol);
 		signature = callable ? procedureDeclarationSignature(callable) : `Declare ${symbol.name}`;
-		details.push(`Declared in Module: ${moduleName}`);
-		details.push(`Visibility: ${symbol.visibility ?? 'Public'}`);
-		details.push('External declaration');
+		details.push(t('vba.hover.declaredInModule', { moduleName }));
+		details.push(t('vba.hover.visibility', { visibility: symbol.visibility ?? 'Public' }));
+		details.push(t('vba.hover.externalDeclaration'));
 		if (symbol.libName) {
-			details.push(`Lib: ${symbol.libName}`);
+			details.push(t('vba.hover.lib', { libName: symbol.libName }));
 		}
 		if (symbol.aliasName) {
-			details.push(`Alias: ${symbol.aliasName}`);
+			details.push(t('vba.hover.alias', { aliasName: symbol.aliasName }));
 		}
 	} else if (symbol.kind === 'enum') {
 		signature = `Enum ${symbol.name}`;
-		details.push(`Declared in Module: ${moduleName}`);
-		details.push(`Visibility: ${symbol.visibility ?? 'Public'}`);
+		details.push(t('vba.hover.declaredInModule', { moduleName }));
+		details.push(t('vba.hover.visibility', { visibility: symbol.visibility ?? 'Public' }));
 	} else if (symbol.kind === 'type') {
 		signature = `Type ${symbol.name}`;
-		details.push(`Declared in Module: ${moduleName}`);
-		details.push(`Visibility: ${symbol.visibility ?? 'Public'}`);
+		details.push(t('vba.hover.declaredInModule', { moduleName }));
+		details.push(t('vba.hover.visibility', { visibility: symbol.visibility ?? 'Public' }));
 	} else if (symbol.kind === 'enumMember') {
 		signature = symbol.name;
-		details.push(`Member of Enum ${symbol.containerName ?? ''}`.trimEnd());
+		details.push(t('vba.hover.memberOfEnum', { container: symbol.containerName ?? '' }).trimEnd());
 	} else if (symbol.kind === 'typeField') {
 		const arraySuffix = symbolArraySuffix(symbol);
 		const as = symbolAsClause(symbol);
 		signature = `${symbol.name}${arraySuffix}${as}`;
-		details.push(`Field of Type ${symbol.containerName ?? ''}`.trimEnd());
+		details.push(t('vba.hover.fieldOfType', { container: symbol.containerName ?? '' }).trimEnd());
 	} else {
 		// Variables, parameters, and constants.
 		const prefix = symbol.kind === 'constant' ? 'Const ' : '';
@@ -755,13 +758,16 @@ function buildSymbolHover(
 		signature = `${prefix}${symbol.name}${arraySuffix}${as}${initializer}`;
 		if (symbol.kind === 'parameter' || symbol.kind === 'localVariable') {
 			if (symbol.containerName) {
-				const role = symbol.kind === 'parameter' ? 'Parameter' : 'Local';
-				details.push(`${role} in ${symbol.containerName}`);
+				details.push(
+					symbol.kind === 'parameter'
+						? t('vba.hover.parameterIn', { container: symbol.containerName })
+						: t('vba.hover.localIn', { container: symbol.containerName }),
+				);
 			}
 		} else {
-			details.push(`Declared in Module: ${moduleName}`);
+			details.push(t('vba.hover.declaredInModule', { moduleName }));
 			if (symbol.visibility) {
-				details.push(`Visibility: ${symbol.visibility}`);
+				details.push(t('vba.hover.visibility', { visibility: symbol.visibility }));
 			}
 		}
 	}
@@ -830,7 +836,7 @@ function findRedimArrayHover(
 			const signature = `${declName}(${bounds})${asType ? ` As ${asType}` : ''}`;
 			return {
 				signature,
-				details: [`Local in ${enclosing.name}`],
+				details: [t('vba.hover.localIn', { container: enclosing.name })],
 				span,
 			};
 		}
