@@ -1,4 +1,4 @@
-import { encodeCodePage } from '../codePages';
+import { decodeCodePage, encodeCodePage } from '../codePages';
 import { dirRecord, readDirRecords } from '../vbaProject';
 import { AccessFormatError } from './accessFormat';
 
@@ -26,6 +26,7 @@ const REC_MODULEDOCSTRING = 0x001c;
 const REC_MODULEHELPCONTEXT = 0x001e;
 const REC_MODULETYPE_PROCEDURAL = 0x0021;
 const REC_MODULETYPE_CLASS = 0x0022;
+const REC_MODULEPRIVATE = 0x0028;
 const REC_MODULEEND = 0x002b;
 const REC_MODULEEND2 = 0x002c;
 const REC_MODULEOFFSET = 0x0031;
@@ -72,18 +73,20 @@ export function attributeLines(name: string, kind: AccessModuleKind): string[] {
 
 /** A module's leading `Attribute` block and everything after it. */
 export function splitModuleSource(text: string): { attributes: string[]; body: string[] } {
-	const lines = text.split(CRLF);
+	const clean = text.startsWith('\uFEFF') ? text.slice(1) : text;
+	const lines = clean.split(CRLF);
 	let at = 0;
-	while (at < lines.length && lines[at].startsWith('Attribute ')) {
+	while (at < lines.length && /^Attribute\s+/i.test(lines[at])) {
 		at += 1;
 	}
 	return { attributes: lines.slice(0, at), body: lines.slice(at) };
 }
 
 /**
- * The eleven records a module contributes to the dir stream. A character the
- * code page cannot hold folds to `?` in the ANSI record and stays exact in the
- * Unicode one beside it, which is what the VBE writes.
+ * The eleven (or twelve with MODULEPRIVATE) records a module contributes to
+ * the dir stream. A character the code page cannot hold folds to `?` in the
+ * ANSI record and stays exact in the Unicode one beside it, which is what the
+ * VBE writes.
  */
 export function moduleDirBlock(
 	name: string,
@@ -91,8 +94,9 @@ export function moduleDirBlock(
 	cookie: Buffer,
 	kind: AccessModuleKind,
 	codePage: number,
+	isPrivate = kind === 'class',
 ): Buffer {
-	return Buffer.concat([
+	const parts: Buffer[] = [
 		dirRecord(REC_MODULENAME, encodeCodePage(name, codePage)),
 		dirRecord(REC_MODULENAME_UNICODE, Buffer.from(name, 'utf16le')),
 		dirRecord(REC_MODULESTREAMNAME, encodeCodePage(streamName, codePage)),
@@ -103,8 +107,12 @@ export function moduleDirBlock(
 		dirRecord(REC_MODULEHELPCONTEXT, Buffer.alloc(4)),
 		dirRecord(REC_MODULEEND2, cookie),
 		dirRecord(kind === 'class' ? REC_MODULETYPE_CLASS : REC_MODULETYPE_PROCEDURAL, Buffer.alloc(0)),
-		dirRecord(REC_MODULEEND, Buffer.alloc(0)),
-	]);
+	];
+	if (isPrivate) {
+		parts.push(dirRecord(REC_MODULEPRIVATE, Buffer.alloc(0)));
+	}
+	parts.push(dirRecord(REC_MODULEEND, Buffer.alloc(0)));
+	return Buffer.concat(parts);
 }
 
 function setModuleCount(dir: Buffer, delta: number): Buffer {
@@ -157,22 +165,41 @@ export function removeFromDir(dir: Buffer, name: string, codePage: number): Buff
 	return setModuleCount(Buffer.concat([dir.subarray(0, start), dir.subarray(end)]), -1);
 }
 
-/** Rewrite a module's two name records. */
+/** Rewrite a module's two name records (case-insensitively, since dir ANSI and Unicode records can differ in case). */
 export function renameInDir(dir: Buffer, oldName: string, newName: string, codePage: number): Buffer {
 	let out = Buffer.from(dir);
-	for (const [id, encode] of [
-		[REC_MODULENAME, (text: string) => encodeCodePage(text, codePage)],
-		[REC_MODULENAME_UNICODE, (text: string) => Buffer.from(text, 'utf16le')],
+	const oldLower = oldName.toLowerCase();
+	const oldFoldedLower = decodeCodePage(encodeCodePage(oldName, codePage), codePage).toLowerCase();
+	for (const [id, encode, decode] of [
+		[
+			REC_MODULENAME,
+			(text: string) => encodeCodePage(text, codePage),
+			(buf: Buffer) => decodeCodePage(buf, codePage),
+		],
+		[
+			REC_MODULENAME_UNICODE,
+			(text: string) => Buffer.from(text, 'utf16le'),
+			(buf: Buffer) => buf.toString('utf16le'),
+		],
 	] as const) {
-		const header = dirRecord(id, encode(oldName));
-		const at = out.indexOf(header);
-		if (at < 0) {
+		let target: { start: number; end: number } | undefined;
+		for (const rec of readDirRecords(out)) {
+			if (rec.id !== id) {
+				continue;
+			}
+			const existing = decode(out.subarray(rec.dataStart, rec.dataEnd)).toLowerCase();
+			if (existing === oldLower || existing === oldFoldedLower) {
+				target = { start: rec.start, end: rec.end };
+				break;
+			}
+		}
+		if (!target) {
 			throw new AccessFormatError(
 				`The dir stream has no 0x${id.toString(16)} record for ${oldName}.`,
 			);
 		}
 		out = Buffer.concat([
-			out.subarray(0, at), dirRecord(id, encode(newName)), out.subarray(at + header.length),
+			out.subarray(0, target.start), dirRecord(id, encode(newName)), out.subarray(target.end),
 		]);
 	}
 	return out;
@@ -207,26 +234,64 @@ export function addToProjectWm(payload: Buffer, name: string, codePage: number):
 	]);
 }
 
+function findProjectWmEntryRange(
+	payload: Buffer,
+	name: string,
+	codePage: number,
+): { start: number; end: number } | undefined {
+	const exact = projectWmEntry(name, codePage);
+	const exactAt = payload.indexOf(exact);
+	if (exactAt >= 0) {
+		return { start: exactAt, end: exactAt + exact.length };
+	}
+	const wantLower = name.toLowerCase();
+	const wantFoldedLower = decodeCodePage(encodeCodePage(name, codePage), codePage).toLowerCase();
+	let pos = 0;
+	while (pos + 2 <= payload.length) {
+		if (payload[pos] === 0 && payload[pos + 1] === 0) {
+			break;
+		}
+		const entryStart = pos;
+		const ansiEnd = payload.indexOf(0, pos);
+		if (ansiEnd < 0) {
+			break;
+		}
+		const ansiName = decodeCodePage(payload.subarray(entryStart, ansiEnd), codePage);
+		let uPos = ansiEnd + 1;
+		while (uPos + 1 < payload.length && !(payload[uPos] === 0 && payload[uPos + 1] === 0)) {
+			uPos += 2;
+		}
+		if (uPos + 1 >= payload.length) {
+			break;
+		}
+		const unicodeName = payload.subarray(ansiEnd + 1, uPos).toString('utf16le');
+		const entryEnd = uPos + 2;
+		if (unicodeName.toLowerCase() === wantLower || ansiName.toLowerCase() === wantFoldedLower) {
+			return { start: entryStart, end: entryEnd };
+		}
+		pos = entryEnd;
+	}
+	return undefined;
+}
+
 export function removeFromProjectWm(payload: Buffer, name: string, codePage: number): Buffer {
-	const want = projectWmEntry(name, codePage);
-	const at = payload.indexOf(want);
-	if (at < 0) {
+	const range = findProjectWmEntryRange(payload, name, codePage);
+	if (!range) {
 		throw new AccessFormatError(`PROJECTwm holds no entry for ${name}.`);
 	}
-	return Buffer.concat([payload.subarray(0, at), payload.subarray(at + want.length)]);
+	return Buffer.concat([payload.subarray(0, range.start), payload.subarray(range.end)]);
 }
 
 export function renameProjectWm(
 	payload: Buffer, oldName: string, newName: string, codePage: number,
 ): Buffer {
-	const want = projectWmEntry(oldName, codePage);
-	const at = payload.indexOf(want);
-	if (at < 0) {
+	const range = findProjectWmEntryRange(payload, oldName, codePage);
+	if (!range) {
 		throw new AccessFormatError(`PROJECTwm holds no entry for ${oldName}.`);
 	}
 	return Buffer.concat([
-		payload.subarray(0, at), projectWmEntry(newName, codePage),
-		payload.subarray(at + want.length),
+		payload.subarray(0, range.start), projectWmEntry(newName, codePage),
+		payload.subarray(range.end),
 	]);
 }
 
@@ -256,13 +321,27 @@ export function addToProject(text: string, name: string, kind: AccessModuleKind)
 		throw new AccessFormatError('PROJECT has neither a module list nor an ID to add beside.');
 	}
 	lines.splice(last + 1, 0, (kind === 'class' ? 'Class=' : 'Module=') + name);
-	if (lines.some((line) => line.trim() === '[Workspace]')) {
-		lines.splice(lines.length - 1, 0, `${name}=38, 38, 1786, 1030, `);
+	const wsIdx = lines.findIndex((line) => line.trim().toLowerCase() === '[workspace]');
+	if (wsIdx >= 0) {
+		let wsEnd = lines.length;
+		for (let i = wsIdx + 1; i < lines.length; i += 1) {
+			const trimmed = lines[i].trim();
+			if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+				wsEnd = i;
+				break;
+			}
+		}
+		while (wsEnd > wsIdx + 1 && lines[wsEnd - 1].trim() === '') {
+			wsEnd -= 1;
+		}
+		lines.splice(wsEnd, 0, `${name}=38, 38, 1786, 1030, `);
 	}
 	return lines.join(CRLF);
 }
 
 export function removeFromProject(text: string, name: string): string {
+	const wantLower = name.toLowerCase();
+	const docPrefixLower = `${DOC_CLASS.toLowerCase()}=${wantLower}/`;
 	let inWorkspace = false;
 	return text.split(CRLF)
 		.filter((line) => {
@@ -271,12 +350,13 @@ export function removeFromProject(text: string, name: string): string {
 				inWorkspace = trimmed.toLowerCase() === '[workspace]';
 				return true;
 			}
+			const lower = line.toLowerCase();
 			if (inWorkspace) {
-				return !line.startsWith(`${name}=`);
+				return !lower.startsWith(`${wantLower}=`);
 			}
-			return line !== `Module=${name}`
-				&& line !== `Class=${name}`
-				&& !line.startsWith(`${DOC_CLASS}=${name}/`);
+			return lower !== `module=${wantLower}`
+				&& lower !== `class=${wantLower}`
+				&& !lower.startsWith(docPrefixLower);
 		})
 		.join(CRLF);
 }
@@ -294,6 +374,8 @@ const DOC_CLASS = 'DocClass';
  * stream's lines end CR LF, so the end anchor has to allow the CR.
  */
 export function renameProject(text: string, oldName: string, newName: string): string {
+	const oldLower = oldName.toLowerCase();
+	const docPrefixLower = `${DOC_CLASS.toLowerCase()}=${oldLower}/`;
 	let inWorkspace = false;
 	return text.split(CRLF)
 		.map((line) => {
@@ -302,16 +384,17 @@ export function renameProject(text: string, oldName: string, newName: string): s
 				inWorkspace = trimmed.toLowerCase() === '[workspace]';
 				return line;
 			}
+			const lower = line.toLowerCase();
 			if (inWorkspace) {
-				return line.startsWith(`${oldName}=`) ? `${newName}${line.slice(oldName.length)}` : line;
+				return lower.startsWith(`${oldLower}=`) ? `${newName}${line.slice(oldName.length)}` : line;
 			}
-			if (line === `Module=${oldName}`) {
+			if (lower === `module=${oldLower}`) {
 				return `Module=${newName}`;
 			}
-			if (line === `Class=${oldName}`) {
+			if (lower === `class=${oldLower}`) {
 				return `Class=${newName}`;
 			}
-			if (line.startsWith(`${DOC_CLASS}=${oldName}/`)) {
+			if (lower.startsWith(docPrefixLower)) {
 				return `${DOC_CLASS}=${newName}${line.slice(`${DOC_CLASS}=${oldName}`.length)}`;
 			}
 			return line;
@@ -512,24 +595,39 @@ export function addToDirData(payload: Buffer, name: string, folder: string): Buf
 	return dirDataIn(payload, accessListOrder(names, [], [name]), entries, tail);
 }
 
+function resolveDirDataKey(entries: ReadonlyMap<string, Buffer>, name: string): string | undefined {
+	if (entries.has(name)) {
+		return name;
+	}
+	const want = name.toLowerCase();
+	for (const key of entries.keys()) {
+		if (key.toLowerCase() === want) {
+			return key;
+		}
+	}
+	return undefined;
+}
+
 /** Drop an entry, its four folder bytes included, leaving the rest as Access orders them. */
 export function removeFromDirData(payload: Buffer, name: string): Buffer {
 	const { names, entries, tail } = dirDataParts(payload);
-	if (!entries.has(name)) {
+	const key = resolveDirDataKey(entries, name);
+	if (!key) {
 		throw new AccessFormatError(`DirData holds no entry for ${name}.`);
 	}
-	return dirDataIn(payload, accessListOrder(names, [name]), entries, tail);
+	return dirDataIn(payload, accessListOrder(names, [key]), entries, tail);
 }
 
 /** Rename an entry, keeping its folder. Access erases and inserts, so the entry moves. */
 export function renameDirData(payload: Buffer, oldName: string, newName: string): Buffer {
 	const { names, entries, tail } = dirDataParts(payload);
-	const old = entries.get(oldName);
-	if (!old) {
+	const key = resolveDirDataKey(entries, oldName);
+	const old = key ? entries.get(key) : undefined;
+	if (!key || !old) {
 		throw new AccessFormatError(`DirData holds no entry for ${oldName}.`);
 	}
 	entries.set(newName, Buffer.concat([dirDataPrefix(newName), old.subarray(old.length - ENTRY_TRAILER)]));
-	return dirDataIn(payload, accessListOrder(names, [oldName], [newName]), entries, tail);
+	return dirDataIn(payload, accessListOrder(names, [key], [newName]), entries, tail);
 }
 
 // --- the container's `PropData` folder list ------------------------------------

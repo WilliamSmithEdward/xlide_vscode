@@ -11,11 +11,11 @@ import { splitFrmSource } from './vba/formDesigner';
 import { decodeVbaSourceBytes } from './vba/codePages';
 import { readFolderAnnotation, setFolderAnnotation } from './vba/folderAnnotation';
 import { classifyModuleType } from './vba/projectService';
-import { ensureClassExportPreamble, folderPathFromRelativeName, withExportFolderLock } from './moduleExport';
+import { hasPollutedBinaryClassHeader } from './vba/moduleSource';
+import { folderPathFromRelativeName, withExportFolderLock } from './moduleExport';
 import { runWriteWithHostCoordination } from './officeWriteCoordinator';
 import { PROJECT_LOCKED_ERROR_RE } from './xlideCommandLog';
-import { normalizeEol } from './vbaSourceScan';
-import type { ModuleSyncPlan, ModuleSyncPlanItem } from './moduleSyncPlan';
+import { importSourcesEqual, type ModuleSyncPlan, type ModuleSyncPlanItem } from './moduleSyncPlan';
 import { updateProjectModuleSyncSettings } from './projectModuleSyncSettings';
 import {
     deleteProjectModule,
@@ -80,6 +80,28 @@ export function selectedModuleSyncItems(
  * settings. One module failing does not stop the others: each is its own
  * audit entry, and the summary counts them all.
  */
+async function ensureVbaProjectInitialized(
+    deps: ProjectModuleOperationDeps,
+    projectPath: string,
+    log: (line: string) => void,
+    tag: string,
+): Promise<void> {
+    let hasProject = true;
+    try {
+        const res = await deps.bridge.call<{ hasVbaProject?: boolean }>('hasVbaProject', { path: projectPath });
+        if (res && res.hasVbaProject === false) {
+            hasProject = false;
+        }
+    } catch {
+        // Mock bridges or containers that do not expose hasVbaProject fall through to writeModule.
+        return;
+    }
+    if (!hasProject) {
+        log(`[${tag}] ${path.basename(projectPath)} has no VBA project yet; initializing vbaProject.bin before import`);
+        await deps.bridge.call<{ ok: boolean; modules: string[] }>('addVbaProject', { path: projectPath });
+    }
+}
+
 export async function applyImportModuleSyncPlan(
     deps: ProjectModuleOperationDeps,
     plan: ModuleSyncPlan,
@@ -107,6 +129,14 @@ export async function applyImportModuleSyncPlan(
         skipped.length = 0;
         failed.length = 0;
         lastAttemptedItem = undefined;
+
+        const willWriteAny = itemsToApply.some(
+            (item) => (item.status === 'will-create' || item.status === 'will-update')
+                && !(item.unsupportedDirectCreation && !item.existsInProject),
+        );
+        if (willWriteAny) {
+            await ensureVbaProjectInitialized(deps, plan.projectPath, log, tag);
+        }
 
         for (const item of itemsToApply) {
             if (item.status === 'unchanged') {
@@ -412,11 +442,9 @@ export async function importSingleModuleFile(
                 module: moduleName,
                 full: true,
             });
-            const currentComparable = live?.type === 'class'
-                ? ensureClassExportPreamble(current.source)
-                : current.source;
+            const needsHeaderRepair = live?.type === 'class' && hasPollutedBinaryClassHeader(current.source);
             const comparableSource = ext === '.frm' ? (splitFrmSource(source)?.moduleText ?? source) : source;
-            if (normalizeEol(currentComparable) === normalizeEol(comparableSource)) {
+            if (!needsHeaderRepair && importSourcesEqual(moduleType, comparableSource, current.source)) {
                 return {
                     status: 'unchanged',
                     moduleName,
@@ -436,6 +464,9 @@ export async function importSingleModuleFile(
             fs.promises.readFile(frxPath).catch(() => undefined))
         : undefined;
 
+    if (!existsInProject) {
+        await ensureVbaProjectInitialized(deps, params.projectPath, params.log, tag);
+    }
     params.log(`[${tag}] Importing ${moduleName} from ${params.relativeName}`);
     await writeProjectModule(deps, {
         filePath: params.projectPath,

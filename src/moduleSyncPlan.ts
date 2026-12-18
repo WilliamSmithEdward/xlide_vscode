@@ -23,6 +23,7 @@ import { isVbaAttributeLine, normalizeEol, vbaHeaderBlockEnd } from './vbaSource
 import { fileExists } from './util/fs';
 import { decodeVbaSourceBytes } from './vba/codePages';
 import { readFolderAnnotation, setFolderAnnotation } from './vba/folderAnnotation';
+import { hasPollutedBinaryClassHeader } from './vba/moduleSource';
 import { classifyModuleType } from './vba/projectService';
 
 export type ModuleSyncDirection = 'export' | 'import';
@@ -270,7 +271,7 @@ export async function buildImportModuleSyncPlan(
     const diffOf = params.withDiffs === false
         ? (): ModuleSyncDiffLine[] => []
         : buildSideBySideDiff;
-    const { modules: liveModules, sourceFor } = await loadProjectModulesWithSources(bridge, params.projectPath);
+    const { modules: liveModules, sourceFor, rawSourceFor } = await loadProjectModulesWithSources(bridge, params.projectPath);
     const liveByName = new Map(liveModules.map((mod) => [mod.name.toLowerCase(), mod]));
     const entries = await listVbaModuleFiles(params.importFolder, { recursive: folderLayout === 'folders' });
     const repoFiles = await Promise.all(entries.map((entry) =>
@@ -310,12 +311,14 @@ export async function buildImportModuleSyncPlan(
         const unsupportedDirectCreation =
             !existsInProject && (repo.subtype === 'document' || repo.subtype === 'userform');
         const projectSource = existsInProject
-            ? await sourceFor(repo.moduleName)
+            ? await rawSourceFor(repo.moduleName)
             : '';
+        const needsHeaderRepair = !isDuplicate && !kindMismatch && existsInProject
+            && moduleType === 'class' && hasPollutedBinaryClassHeader(projectSource);
         const repoDisplaySource = editorPreviewSource(effectiveSource);
         const projectDisplaySource = editorPreviewSource(projectSource);
-        const equal = !isDuplicate && !kindMismatch && existsInProject &&
-            moduleSyncSourcesEqual(moduleType, effectiveSource, projectSource);
+        const equal = !isDuplicate && !kindMismatch && !needsHeaderRepair && existsInProject &&
+            importSourcesEqual(moduleType, effectiveSource, projectSource);
         const status: ModuleSyncItemStatus = isDuplicate
             ? 'read-error'
             : unsupportedDirectCreation
@@ -336,9 +339,11 @@ export async function buildImportModuleSyncPlan(
                 ? `${moduleKindLabel(repo.subtype)} modules cannot be created directly. XLIDE will skip this import unless the module already exists in the project.`
                 : kindMismatch && live
                     ? `Kind mismatch: project has a ${moduleKindLabel(live.type).toLowerCase()}, but "${repo.file}" is a ${moduleKindLabel(repo.inferredType).toLowerCase()}. Importing will replace it as a ${moduleKindLabel(repo.inferredType).toLowerCase()}.`
-                    : documentLike(moduleType)
-                        ? `${moduleKindLabel(moduleType)} code can be updated because the module already exists in the project.`
-                        : undefined;
+                    : needsHeaderRepair
+                        ? 'Project class module has an invalid binary header (for example, a VERSION 1.0 CLASS preamble in the binary stream or missing VB_Base/VB_TemplateDerived/VB_Customizable attributes). Importing will repair it.'
+                        : documentLike(moduleType)
+                            ? `${moduleKindLabel(moduleType)} code can be updated because the module already exists in the project.`
+                            : undefined;
         const warning = [baseWarning, folderNote].filter(Boolean).join(' ') || undefined;
 
         return {
@@ -356,7 +361,9 @@ export async function buildImportModuleSyncPlan(
                 ? 'Duplicate module name'
                 : kindMismatch
                     ? `Will replace as ${repo.inferredType} module`
-                    : statusLabel(status),
+                    : needsHeaderRepair
+                        ? 'Will repair class header'
+                        : statusLabel(status),
             existsInProject,
             existsInRepo: true,
             unsupportedDirectCreation,
@@ -603,6 +610,39 @@ function stripHeaderVbBase(source: string): string {
         out.push(lines[i]);
     }
     return out.join('\n');
+}
+
+function normalizeClassSourceForImportComparison(source: string): string {
+    const normalized = normalizeEol(source.startsWith('\uFEFF') ? source.slice(1) : source);
+    const lines = normalized.split('\n');
+    const headerEnd = vbaHeaderBlockEnd(lines);
+    let i = headerEnd;
+    const out: string[] = [];
+    while (i < lines.length && isVbaAttributeLine(lines[i])) {
+        if (!/^\s*Attribute\s+(?:VB_Base|VB_TemplateDerived|VB_Customizable)\s*=/i.test(lines[i])) {
+            out.push(lines[i]);
+        }
+        i++;
+    }
+    for (; i < lines.length; i++) {
+        out.push(lines[i]);
+    }
+    return out.join('\n');
+}
+
+export function importSourcesEqual(
+    moduleType: string | undefined,
+    repoSource: string,
+    projectSource: string,
+): boolean {
+    if (moduleType === 'userform') {
+        return editorPreviewSource(repoSource) === editorPreviewSource(projectSource);
+    }
+    if (moduleType === 'class') {
+        return normalizeClassSourceForImportComparison(repoSource)
+            === normalizeClassSourceForImportComparison(projectSource);
+    }
+    return normalizeEol(repoSource) === normalizeEol(projectSource);
 }
 
 function moduleSyncSourcesEqual(

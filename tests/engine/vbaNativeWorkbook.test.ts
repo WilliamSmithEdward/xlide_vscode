@@ -238,11 +238,16 @@ describe('native workbook service', () => {
 		expect(fs.readFileSync(target).equals(before)).toBe(true);
 	});
 
-	it('creates class modules with a class header', () => {
+	it('creates class modules with a binary VBE class header (no VERSION 1.0 CLASS)', () => {
 		const target = tempCopy();
 		svc.writeModule(target, 'NativeClass', 'Public Sub Go()\r\nEnd Sub\r\n', 'class');
 		expect(svc.listModules(target).find((m) => m.name === 'NativeClass')?.type).toBe('class');
-		expect(svc.readModule(target, 'NativeClass', true).source).toContain('VERSION 1.0 CLASS');
+		const full = svc.readModule(target, 'NativeClass', true).source;
+		expect(full).not.toContain('VERSION 1.0 CLASS');
+		expect(full).toContain('Attribute VB_Name = "NativeClass"');
+		expect(full).toContain('Attribute VB_Base = "0{FCFB3D2A-A0FA-1068-A738-08002B3371B5}"');
+		expect(full).toContain('Attribute VB_TemplateDerived = False');
+		expect(full).toContain('Attribute VB_Customizable = False');
 	});
 
 	it('lists procedures with body-relative line numbers', () => {
