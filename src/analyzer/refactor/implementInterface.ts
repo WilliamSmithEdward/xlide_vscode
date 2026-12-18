@@ -5,6 +5,7 @@ import { detectEol } from '../../vbaSourceScan';
 import { refactor, refuse, type VbaRefactorResult } from './refactorTypes';
 import { lookupModuleSource } from './shared';
 import { isRefactorObjectType } from './typeKinds';
+import { t } from '../i18n';
 
 /**
  * Implement Interface: a stub for every member an `Implements` promises and
@@ -34,27 +35,27 @@ export interface ImplementInterfaceInput {
 export function implementInterface(input: ImplementInterfaceInput): VbaRefactorResult {
 	const implemented = implementsNames(input.source);
 	if (implemented.length === 0) {
-		return refuse('This class implements no interface. Add an `Implements` statement first.');
+		return refuse(t('vba.refactor.implementInterface.noInterface'));
 	}
 
 	const wanted = input.interfaceName
 		?? (implemented.length === 1 ? implemented[0] : undefined);
 	if (!wanted) {
-		return refuse(`This class implements ${implemented.join(', ')}. Say which one to implement.`);
+		return refuse(t('vba.refactor.implementInterface.multipleInterfaces', { interfaces: implemented.join(', ') }));
 	}
 	const name = implemented.find((n) => n.toLowerCase() === wanted.toLowerCase());
 	if (!name) {
-		return refuse(`This class does not implement '${wanted}'.`);
+		return refuse(t('vba.refactor.implementInterface.doesNotImplement', { name: wanted }));
 	}
 
 	const interfaceSource = lookupModuleSource(input.moduleSources, name);
 	if (interfaceSource === undefined) {
-		return refuse(`The project has no module called '${name}'.`);
+		return refuse(t('vba.refactor.shared.projectMissingModule', { name }));
 	}
 
 	const members = publicMembersOf(interfaceSource);
 	if (members.length === 0) {
-		return refuse(`'${name}' has no public members to implement.`);
+		return refuse(t('vba.refactor.implementInterface.noPublicMembers', { name }));
 	}
 
 	// The refusal checks above do not need the implementing class AST.
@@ -79,12 +80,12 @@ export function implementInterface(input: ImplementInterfaceInput): VbaRefactorR
 		// with a different callable kind. Refuse instead of creating a collision.
 		if (kinds && (member.procKind === 'Sub' || member.procKind === 'Function'
 			|| kinds.has('Sub') || kinds.has('Function'))) {
-			return refuse(`The class already has '${qualifiedName}' as a different procedure kind. Rename or correct it before implementing '${name}'.`);
+			return refuse(t('vba.refactor.implementInterface.memberKindCollision', { qualifiedName, interfaceName: name }));
 		}
 		missing.push(member);
 	}
 	if (missing.length === 0) {
-		return refuse(`'${name}' is already implemented in full.`);
+		return refuse(t('vba.refactor.implementInterface.alreadyImplemented', { name }));
 	}
 
 	const eol = detectEol(input.source);
@@ -94,7 +95,9 @@ export function implementInterface(input: ImplementInterfaceInput): VbaRefactorR
 	const at = input.source.length;
 
 	return refactor(
-		`Implement ${missing.length} member${missing.length === 1 ? '' : 's'} of '${name}'`,
+		missing.length === 1
+			? t('vba.refactor.implementInterface.titleSingle', { name })
+			: t('vba.refactor.implementInterface.titlePlural', { count: missing.length, name }),
 		[{
 			span: { start: at, end: at },
 			newText: (input.source.endsWith(eol) ? '' : eol) + eol + stubs + eol,

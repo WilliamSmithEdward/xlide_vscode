@@ -9,6 +9,7 @@ import { classifyReferenceKinds } from '../references/referenceKinds';
 import { detectEol, findIdentifierOccurrencesForNames, leadingWhitespace, lineStartAtAnyBreak, type VbaIdentifierOccurrence } from '../../vbaSourceScan';
 import { applyVbaTextEdits, refactor, refuse, type VbaRefactorResult, type VbaTextEdit } from './refactorTypes';
 import { procedureContainingSpan, walkBody, statementRemovalSpan, mergeRemovals, escapeForRegExp } from './shared';
+import { t } from '../i18n';
 
 /**
  * Extract Method: selected whole statements become a Private procedure below
@@ -63,24 +64,21 @@ interface LocalUse {
 export function extractMethod(input: ExtractMethodInput): VbaRefactorResult {
 	const { source } = input;
 	if (input.span.end <= input.span.start || !source.slice(input.span.start, input.span.end).trim()) {
-		return refuse('Select the statements to extract.');
+		return refuse(t('vba.refactor.extractMethod.selectStatements'));
 	}
 	if (!/^[ \t]*Option[ \t]+Explicit\b/im.test(source)) {
-		return refuse(
-			'Extract Method needs Option Explicit. Without it an undeclared name would '
-			+ 'become a second, separate variable in the new procedure.',
-		);
+		return refuse(t('vba.refactor.extractMethod.needsOptionExplicit'));
 	}
 
 	const module: ModuleNode = parseModule(source);
 	const procedure = procedureContainingSpan(module, input.span);
 	if (!procedure) {
-		return refuse('Select statements inside one procedure.');
+		return refuse(t('vba.refactor.extractMethod.insideOneProcedure'));
 	}
 
 	const selected = statementsIn(procedure.body, input.span);
 	if (selected.length === 0) {
-		return refuse('Select whole statements to extract.');
+		return refuse(t('vba.refactor.extractMethod.selectWholeStatements'));
 	}
 	const block = { start: lineStartAtAnyBreak(source, selected[0].span.start), end: selected[selected.length - 1].span.end };
 	// The selection has to BE those statements, give or take whitespace: half a
@@ -96,24 +94,24 @@ export function extractMethod(input: ExtractMethodInput): VbaRefactorResult {
 	if (before.trim() !== '' || after.trim() !== '') {
 		return /\bEnd[ \t]+(?:Sub|Function|Property)\b/i.test(after)
 			|| /\b(?:Sub|Function|Property)[ \t]+[\p{L}_]/iu.test(before)
-			? refuse("The selection takes in the procedure's own header or End line.")
-			: refuse('Select whole statements to extract.');
+			? refuse(t('vba.refactor.extractMethod.includesHeaderOrEnd'))
+			: refuse(t('vba.refactor.extractMethod.selectWholeStatements'));
 	}
 	if (block.start <= procedure.span.start || block.end > endOfProcedureBody(source, procedure)) {
-		return refuse("The selection takes in the procedure's own header or End line.");
+		return refuse(t('vba.refactor.extractMethod.includesHeaderOrEnd'));
 	}
 
 	const name = input.name ?? uniqueName('Extracted', module);
 	if (module.members.some(
 		(member) => member.kind === 'Procedure' && member.name.toLowerCase() === name.toLowerCase(),
 	)) {
-		return refuse(`The module already has a procedure called '${name}'.`);
+		return refuse(t('vba.refactor.shared.moduleAlreadyHasProcedure', { name }));
 	}
 
 	const tokens = tokenizeCached(source);
 	for (let i = firstTokenAtOrAfter(tokens, block.start); i < tokens.length && tokens[i].start < block.end; i++) {
 		if (/^Exit$/i.test(tokens[i].rawText) && /^(Sub|Function|Property)$/i.test(tokens[i + 1]?.rawText ?? '')) {
-			return refuse('The selection exits the original procedure. Extract Method cannot move that exit into a helper.');
+			return refuse(t('vba.refactor.extractMethod.exitsOriginalProcedure'));
 		}
 	}
 
@@ -122,24 +120,21 @@ export function extractMethod(input: ExtractMethodInput): VbaRefactorResult {
 	const locals = classifyLocals(source, procedure, block);
 	const paramArray = locals.find(local => local.parameter?.paramArray);
 	if (paramArray) {
-		return refuse(`'${paramArray.name}' is a ParamArray. Extract Method cannot safely forward that binding.`);
+		return refuse(t('vba.refactor.extractMethod.paramArray', { name: paramArray.name }));
 	}
 	const staticLocal = locals.find((local) => local.isStatic);
 	if (staticLocal) {
-		return refuse(
-			`'${staticLocal.name}' is Static, and a Static local keeps its value between `
-			+ 'calls of the procedure it is declared in. Moving it would restart it.',
-		);
+		return refuse(t('vba.refactor.extractMethod.staticLocal', { name: staticLocal.name }));
 	}
 
 	const autoNew = locals.find(local => local.declaration?.decl.isNew);
 	if (autoNew) {
-		return refuse(`'${autoNew.name}' is declared As New. Extracting it would lose automatic object creation.`);
+		return refuse(t('vba.refactor.extractMethod.asNew', { name: autoNew.name }));
 	}
 	const unsupportedArray = locals.find(local => local.declaration?.decl.isArray
 		&& local.declaration.decl.fixedLength !== undefined);
 	if (unsupportedArray) {
-		return refuse(`'${unsupportedArray.name}' is a fixed-length String array. Extract Method cannot preserve its element type in a helper parameter.`);
+		return refuse(t('vba.refactor.extractMethod.fixedLengthStringArray', { name: unsupportedArray.name }));
 	}
 
 	const bindings: LocalUse[] = [], valueLocals: LocalUse[] = [];
@@ -162,7 +157,7 @@ export function extractMethod(input: ExtractMethodInput): VbaRefactorResult {
 	const fixedStringBinding = valueLocals.find(local => local.declaration?.decl.fixedLength !== undefined
 		&& (local.readBeforeWriteInside || (!asFunction && local.writtenInside && local.readAfter)));
 	if (fixedStringBinding) {
-		return refuse(`'${fixedStringBinding.name}' is a fixed-length String. Extract Method cannot preserve its binding in a helper parameter.`);
+		return refuse(t('vba.refactor.extractMethod.fixedLengthString', { name: fixedStringBinding.name }));
 	}
 
 	// A parent's ByVal parameter is already a private variable; ByRef here
@@ -185,7 +180,7 @@ export function extractMethod(input: ExtractMethodInput): VbaRefactorResult {
 	];
 
 	if (params.some(parameter => parameter.argument.replace(/^\[([\s\S]*)\]$/, '$1').toLowerCase() === name.toLowerCase())) {
-		return refuse(`Choose a helper name other than '${name}'; that name is needed for a parameter binding.`);
+		return refuse(t('vba.refactor.extractMethod.helperNameConflictsParam', { name }));
 	}
 
 	const eol = detectEol(source);
@@ -259,7 +254,7 @@ export function extractMethod(input: ExtractMethodInput): VbaRefactorResult {
 	// Edit each declaration group once: siblings may remain in the caller.
 	edits.push(...movedDeclarationEdits(source, moved, block));
 
-	return refactor(`Extract '${name}'`, edits, {
+	return refactor(t('vba.refactor.extractMethod.title', { name }), edits, {
 		start: block.start + call.indexOf(name),
 		end: block.start + call.indexOf(name) + name.length,
 	});
@@ -561,11 +556,11 @@ function functionResultBinding(source: string, procedure: ProcedureNode, block: 
 	}
 	if (references.size === 0) { return undefined; }
 	if (/\(\s*\)\s*$/.test(procedure.returnType ?? '')) {
-		return 'Extract Method cannot preserve assignment to an array-valued Function result yet.';
+		return t('vba.refactor.extractMethod.arrayValuedFunctionResult');
 	}
 	for (let i = firstTokenAtOrAfter(tokens, block.start); i < tokens.length && tokens[i].start <= block.end; i++) {
 		if (/^Exit$/i.test(tokens[i].rawText) && /^(Function|Property)$/i.test(tokens[i + 1]?.rawText ?? '')) {
-			return 'The selection exits the original procedure. Extract Method cannot move that exit into a helper.';
+			return t('vba.refactor.extractMethod.exitsOriginalProcedure');
 		}
 	}
 	// Retain the first letter for module DefType and the declaration suffix.

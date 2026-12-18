@@ -96,3 +96,102 @@ export const CANONICAL_VBA_HOVER_MESSAGES: Readonly<Record<string, string>> = {
 	'vba.hover.parameterIn': 'Parameter in {container}',
 	'vba.hover.localIn': 'Local in {container}',
 };
+
+export const CANONICAL_VBA_REFACTOR_MESSAGES: Readonly<Record<string, string>> = {
+	// Shared refactor refusals
+	'vba.refactor.shared.cannotFindAssignment': "Could not find the statement that assigns '{name}'.",
+	'vba.refactor.shared.cannotReadAssignedValue': "Could not read the value assigned to '{name}'.",
+	'vba.refactor.shared.notLocalInProcedure': "'{name}' is not a local declared in this procedure.",
+	'vba.refactor.shared.staticKeepsValue': "'{name}' is Static, so it keeps its value between calls.",
+	'vba.refactor.shared.sharesDeclarationLine': "'{name}' shares its declaration line. Split it first.",
+	'vba.refactor.shared.moduleAlreadyHasProcedure': "The module already has a procedure called '{name}'.",
+	'vba.refactor.shared.projectMissingModule': "The project has no module called '{name}'.",
+
+	// Encapsulate Field
+	'vba.refactor.encapsulate.caretOnModuleVariable': 'Put the caret on a module-level variable to encapsulate it.',
+	'vba.refactor.encapsulate.isConst': "'{name}' is a Const, which has no value to set.",
+	'vba.refactor.encapsulate.alreadyPrivate': "'{name}' is already Private, so nothing outside the module reads it.",
+	'vba.refactor.encapsulate.withEvents': "'{name}' is declared WithEvents, and a property cannot raise its events.",
+	'vba.refactor.encapsulate.isArray': "'{name}' is an array, and VBA properties cannot return one by reference.",
+	'vba.refactor.encapsulate.sharesDeclarationWith': "'{name}' shares its declaration with {others}. Split the declaration first.",
+	'vba.refactor.encapsulate.continuedAcrossLines': "The declaration of '{name}' is continued across lines. Join it first.",
+	'vba.refactor.encapsulate.moduleAlreadyHasName': "The module already has something called '{name}'.",
+	'vba.refactor.encapsulate.title': "Encapsulate '{name}' behind a property",
+
+	// Extract Method
+	'vba.refactor.extractMethod.selectStatements': 'Select the statements to extract.',
+	'vba.refactor.extractMethod.needsOptionExplicit': 'Extract Method needs Option Explicit. Without it an undeclared name would become a second, separate variable in the new procedure.',
+	'vba.refactor.extractMethod.insideOneProcedure': 'Select statements inside one procedure.',
+	'vba.refactor.extractMethod.selectWholeStatements': 'Select whole statements to extract.',
+	'vba.refactor.extractMethod.includesHeaderOrEnd': "The selection takes in the procedure's own header or End line.",
+	'vba.refactor.extractMethod.exitsOriginalProcedure': 'The selection exits the original procedure. Extract Method cannot move that exit into a helper.',
+	'vba.refactor.extractMethod.paramArray': "'{name}' is a ParamArray. Extract Method cannot safely forward that binding.",
+	'vba.refactor.extractMethod.staticLocal': "'{name}' is Static, and a Static local keeps its value between calls of the procedure it is declared in. Moving it would restart it.",
+	'vba.refactor.extractMethod.asNew': "'{name}' is declared As New. Extracting it would lose automatic object creation.",
+	'vba.refactor.extractMethod.fixedLengthStringArray': "'{name}' is a fixed-length String array. Extract Method cannot preserve its element type in a helper parameter.",
+	'vba.refactor.extractMethod.fixedLengthString': "'{name}' is a fixed-length String. Extract Method cannot preserve its binding in a helper parameter.",
+	'vba.refactor.extractMethod.helperNameConflictsParam': "Choose a helper name other than '{name}'; that name is needed for a parameter binding.",
+	'vba.refactor.extractMethod.arrayValuedFunctionResult': 'Extract Method cannot preserve assignment to an array-valued Function result yet.',
+	'vba.refactor.extractMethod.title': "Extract '{name}'",
+
+	// Extract Variable
+	'vba.refactor.extractVariable.selectExpression': 'Select an expression to extract.',
+	'vba.refactor.extractVariable.insideProcedure': 'Extract Variable works inside a procedure.',
+	'vba.refactor.extractVariable.outsideProcedureBody': 'The selection reaches outside the procedure body.',
+	'vba.refactor.extractVariable.insideSingleStatement': 'Select an expression inside a single statement.',
+	'vba.refactor.extractVariable.declarationStatement': 'A declaration has nothing to extract; VBA cannot initialise a Dim.',
+	'vba.refactor.extractVariable.caseOrElseIfHeader': 'Cannot extract a variable from a Case or ElseIf header.',
+	'vba.refactor.extractVariable.notExpression': 'That selection is not an expression.',
+	'vba.refactor.extractVariable.partialExpression': 'That is part of an expression, not a whole one.',
+	'vba.refactor.extractVariable.title': "Extract '{name}'",
+
+	// Implement Interface
+	'vba.refactor.implementInterface.noInterface': 'This class implements no interface. Add an `Implements` statement first.',
+	'vba.refactor.implementInterface.multipleInterfaces': 'This class implements {interfaces}. Say which one to implement.',
+	'vba.refactor.implementInterface.doesNotImplement': "This class does not implement '{name}'.",
+	'vba.refactor.implementInterface.noPublicMembers': "'{name}' has no public members to implement.",
+	'vba.refactor.implementInterface.memberKindCollision': "The class already has '{qualifiedName}' as a different procedure kind. Rename or correct it before implementing '{interfaceName}'.",
+	'vba.refactor.implementInterface.alreadyImplemented': "'{name}' is already implemented in full.",
+	'vba.refactor.implementInterface.titleSingle': "Implement 1 member of '{name}'",
+	'vba.refactor.implementInterface.titlePlural': "Implement {count} members of '{name}'",
+
+	// Inline Variable
+	'vba.refactor.inlineVariable.caretOnVariable': 'Put the caret on the variable to inline.',
+	'vba.refactor.inlineVariable.insideProcedure': 'Inline Variable works on a local, inside a procedure.',
+	'vba.refactor.inlineVariable.isConst': "'{name}' is a Const, which is already its value everywhere.",
+	'vba.refactor.inlineVariable.isArray': "'{name}' is an array, which has no single value to inline.",
+	'vba.refactor.inlineVariable.neverAssigned': "'{name}' is never assigned, so there is no value to inline.",
+	'vba.refactor.inlineVariable.assignedMultipleTimes': "'{name}' is assigned {count} times, so it has no single value.",
+	'vba.refactor.inlineVariable.nonAtomicExpression': "'{name}' is assigned an expression, not a single value. Bracketing it to keep precedence would change ByRef arguments to ByVal, so this declines.",
+	'vba.refactor.inlineVariable.readBeforeAssigned': "'{name}' is read before it is assigned, where its value is not '{value}'.",
+	'vba.refactor.inlineVariable.title': "Inline '{name}'",
+
+	// Introduce Parameter
+	'vba.refactor.introduceParameter.insideProcedure': 'Introduce Parameter works on a local, inside a procedure.',
+	'vba.refactor.introduceParameter.propertyAccessors': 'Changing this property parameter list also requires updating its assignment sites and paired accessors.',
+	'vba.refactor.introduceParameter.caretOnLocal': 'Put the caret on the local to turn into a parameter.',
+	'vba.refactor.introduceParameter.alreadyParameter': "'{name}' is already a parameter.",
+	'vba.refactor.introduceParameter.isConst': "'{name}' is a Const, which a caller cannot supply.",
+	'vba.refactor.introduceParameter.isArray': "'{name}' is an array, which cannot be passed ByVal.",
+	'vba.refactor.introduceParameter.userDefinedType': "'{name}' is a user-defined Type, which cannot be passed ByVal or Optional.",
+	'vba.refactor.introduceParameter.neverAssigned': "'{name}' is never assigned, so there is no value for a caller to pass.",
+	'vba.refactor.introduceParameter.assignedMultipleTimes': "'{name}' is assigned {count} times, so it has no single initial value.",
+	'vba.refactor.introduceParameter.assignedWithSet': "'{name}' is assigned an object with Set, which cannot be passed ByVal.",
+	'vba.refactor.introduceParameter.strandedNames': "The value '{value}' names {names}, which a caller in another module cannot see.",
+	'vba.refactor.introduceParameter.noParameterBoundary': 'The procedure header has no reliable parameter-list boundary.',
+	'vba.refactor.introduceParameter.unresolvedReceiver': "A member named '{name}' inside this procedure has an unresolved receiver, so its call cannot be updated reliably.",
+	'vba.refactor.introduceParameter.initializerCallsSelf': 'The initializer calls the procedure whose signature would change, so it cannot be moved to its callers.',
+	'vba.refactor.introduceParameter.callOmitsRequiredArg': 'A call omits a required argument, so its parameter binding cannot be preserved.',
+	'vba.refactor.introduceParameter.paramArrayNamedArgs': 'A ParamArray procedure cannot be called with named arguments.',
+	'vba.refactor.introduceParameter.paramArrayEvaluationOrder': 'Moving this initializer ahead of ParamArray arguments could change evaluation order or when conversion fails. Use a literal that safely fits the local type first.',
+	'vba.refactor.introduceParameter.title': "Introduce '{name}' as a parameter",
+
+	// Move to Module
+	'vba.refactor.moveToModule.requiresStandardModules': 'Move to Module requires standard modules; {name} is not a standard module.',
+	'vba.refactor.moveToModule.caretInProcedure': 'Put the caret in the procedure to move.',
+	'vba.refactor.moveToModule.alreadyInModule': "'{procedureName}' is already in {moduleName}.",
+	'vba.refactor.moveToModule.targetAlreadyHasProcedure': "{targetModuleName} already has a procedure called '{procedureName}'.",
+	'vba.refactor.moveToModule.usesPrivateSingle': "'{procedureName}' uses {names}, which is Private to {moduleName}.",
+	'vba.refactor.moveToModule.usesPrivatePlural': "'{procedureName}' uses {names}, which are Private to {moduleName}.",
+	'vba.refactor.moveToModule.title': "Move '{procedureName}' to {targetModuleName}",
+};

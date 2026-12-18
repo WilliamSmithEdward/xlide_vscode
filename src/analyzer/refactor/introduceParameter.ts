@@ -16,6 +16,7 @@ import { firstTokenAtOrAfter, identifiersIn, tokenName, splitTopLevelTokenGroups
 import { numberValue } from '../diagnostics/conditionValue';
 import { dateLiteralSerial } from '../constants/dateLiteral';
 import { tokenize, tokenizeCached } from '../lexer/tokenize';
+import { t } from '../i18n';
 import { blockHeaderLineSpan, rawExpressionTokens } from '../diagnostics/walker';
 import { ProjectIndex } from '../symbols/projectIndex';
 import { resolveMemberDefinitionsAt, privateMemberOwnerAt, type MemberCompletionContext } from '../completion/memberAccess';
@@ -58,38 +59,38 @@ export function introduceParameter(input: IntroduceParameterInput): VbaRefactorR
 	const module: ModuleNode = parseModule(source);
 	const procedure = procedureAtOffset(module, input.offset);
 	if (!procedure) {
-		return refuse('Introduce Parameter works on a local, inside a procedure.');
+		return refuse(t('vba.refactor.introduceParameter.insideProcedure'));
 	}
 
 	if (procedure.procKind === 'PropertyLet' || procedure.procKind === 'PropertySet'
 		|| procedure.procKind === 'PropertyGet' && module.members.some(member => member.kind === 'Procedure' && member !== procedure && member.name.toLowerCase() === procedure.name.toLowerCase() && (member.procKind === 'PropertyLet' || member.procKind === 'PropertySet'))) {
-		return refuse('Changing this property parameter list also requires updating its assignment sites and paired accessors.');
+		return refuse(t('vba.refactor.introduceParameter.propertyAccessors'));
 	}
 
 	const name = nameAt(source, input.offset);
 	if (!name) {
-		return refuse('Put the caret on the local to turn into a parameter.');
+		return refuse(t('vba.refactor.introduceParameter.caretOnLocal'));
 	}
 	if (procedure.params.some((param) => param.name.toLowerCase() === name.toLowerCase())) {
-		return refuse(`'${name}' is already a parameter.`);
+		return refuse(t('vba.refactor.introduceParameter.alreadyParameter', { name }));
 	}
 
 	const declaration = localDeclaration(procedure.body, name);
 	if (!declaration) {
-		return refuse(`'${name}' is not a local declared in this procedure.`);
+		return refuse(t('vba.refactor.shared.notLocalInProcedure', { name }));
 	}
 	if (declaration.isConst) {
-		return refuse(`'${name}' is a Const, which a caller cannot supply.`);
+		return refuse(t('vba.refactor.introduceParameter.isConst', { name }));
 	}
 	if (/^static$/i.test(declaration.modifier)) {
-		return refuse(`'${name}' is Static, so it keeps its value between calls.`);
+		return refuse(t('vba.refactor.shared.staticKeepsValue', { name }));
 	}
 	if (declaration.declarations.length > 1) {
-		return refuse(`'${name}' shares its declaration line. Split it first.`);
+		return refuse(t('vba.refactor.shared.sharesDeclarationLine', { name }));
 	}
 	const decl = declaration.declarations[0];
 	if (decl.isArray) {
-		return refuse(`'${name}' is an array, which cannot be passed ByVal.`);
+		return refuse(t('vba.refactor.introduceParameter.isArray', { name }));
 	}
 	if (decl.asType) {
 		const lowerType = decl.asType.trim().toLowerCase();
@@ -97,16 +98,16 @@ export function introduceParameter(input: IntroduceParameterInput): VbaRefactorR
 			(member) => member.kind === 'Type' && member.name.toLowerCase() === lowerType,
 		);
 		if (isLocalType) {
-			return refuse(`'${name}' is a user-defined Type, which cannot be passed ByVal or Optional.`);
+			return refuse(t('vba.refactor.introduceParameter.userDefinedType', { name }));
 		}
 	}
 
 	const { writes } = localUsesIn(source, procedure, declaration.span, name);
 	if (writes.length === 0) {
-		return refuse(`'${name}' is never assigned, so there is no value for a caller to pass.`);
+		return refuse(t('vba.refactor.introduceParameter.neverAssigned', { name }));
 	}
 	if (writes.length > 1) {
-		return refuse(`'${name}' is assigned ${writes.length} times, so it has no single initial value.`);
+		return refuse(t('vba.refactor.introduceParameter.assignedMultipleTimes', { name, count: writes.length }));
 	}
 
 	const assigned = assignmentAt(source, procedure.body, writes[0].offset, name);
@@ -115,20 +116,20 @@ export function introduceParameter(input: IntroduceParameterInput): VbaRefactorR
 	}
 	const { assignment, value } = assigned;
 	if (source.slice(assignment.span.start, assignment.span.end).trim().match(/^Set\s/i)) {
-		return refuse(`'${name}' is assigned an object with Set, which cannot be passed ByVal.`);
+		return refuse(t('vba.refactor.introduceParameter.assignedWithSet', { name }));
 	}
 
 	const stranded = strandedNames(value, procedure, module);
 	if (stranded.length > 0) {
-		return refuse(
-			`The value '${value}' names ${stranded.map((n) => `'${n}'`).join(', ')}, `
-			+ 'which a caller in another module cannot see.',
-		);
+		return refuse(t('vba.refactor.introduceParameter.strandedNames', {
+			value,
+			names: stranded.map((n) => `'${n}'`).join(', '),
+		}));
 	}
 
 	const type = decl.asType ?? 'Variant';
 	const parameter = parameterInsertion(source, procedure, name, type, value);
-	if (!parameter) { return refuse('The procedure header has no reliable parameter-list boundary.'); }
+	if (!parameter) { return refuse(t('vba.refactor.introduceParameter.noParameterBoundary')); }
 	const edits: VbaTextEdit[] = [
 		parameter,
 		{ span: statementRemovalSpan(source, declaration.span), newText: '' },
@@ -180,8 +181,8 @@ export function introduceParameter(input: IntroduceParameterInput): VbaRefactorR
 		if (target && offset >= assignment.span.start && offset < assignment.span.end) { initializerCallsSelf = true; }
 		return target && !edits.some(edit => edit.newText === '' && offset >= edit.span.start && offset < edit.span.end);
 	} }).filter(site => site.offset >= procedure.span.start && site.offset < procedure.span.end || accepts(input.moduleName, source, site));
-	if (unresolvedReceiver) { return refuse(`A member named '${procedure.name}' inside this procedure has an unresolved receiver, so its call cannot be updated reliably.`); }
-	if (initializerCallsSelf) { return refuse('The initializer calls the procedure whose signature would change, so it cannot be moved to its callers.'); }
+	if (unresolvedReceiver) { return refuse(t('vba.refactor.introduceParameter.unresolvedReceiver', { name: procedure.name })); }
+	if (initializerCallsSelf) { return refuse(t('vba.refactor.introduceParameter.initializerCallsSelf')); }
 	for (const site of here) {
 		const edit = parameterArgumentEdit(source, site, procedure, name, type, value);
 		if (typeof edit === 'string') { return refuse(edit); }
@@ -210,7 +211,7 @@ export function introduceParameter(input: IntroduceParameterInput): VbaRefactorR
 	}
 
 	return refactor(
-		`Introduce '${name}' as a parameter`,
+		t('vba.refactor.introduceParameter.title', { name }),
 		mergeRemovals(edits),
 		undefined,
 		otherModules,
@@ -226,16 +227,16 @@ function parameterArgumentEdit(source: string, site: CallSite, procedure: Proced
 		return [{ span: site.argumentInsert, newText: optional ? site.argumentText(`${name}:=${value}`) : site.argumentText(value, name) }];
 	}
 	if (site.empty) {
-		if (at > 0) { return 'A call omits a required argument, so its parameter binding cannot be preserved.'; }
+		if (at > 0) { return t('vba.refactor.introduceParameter.callOmitsRequiredArg'); }
 		return [{ span: site.argumentInsert, newText: site.argumentText(value) }];
 	}
 	const text = source.slice(site.argumentsSpan.start, site.argumentsSpan.end);
 	const tokens = rawExpressionTokens(text);
 	const groups = splitTopLevelTokenGroups(tokens, 0, ',');
-	if (groups.some(group => group[1]?.rawText === ':=')) { return 'A ParamArray procedure cannot be called with named arguments.'; }
-	if (groups.length < at || groups.slice(0, at).some(group => !group.length)) { return 'A call omits a required argument, so its parameter binding cannot be preserved.'; }
+	if (groups.some(group => group[1]?.rawText === ':=')) { return t('vba.refactor.introduceParameter.paramArrayNamedArgs'); }
+	if (groups.length < at || groups.slice(0, at).some(group => !group.length)) { return t('vba.refactor.introduceParameter.callOmitsRequiredArg'); }
 	if (groups.length > at && !safeLiteralArgument(value, type)) {
-		return 'Moving this initializer ahead of ParamArray arguments could change evaluation order or when conversion fails. Use a literal that safely fits the local type first.';
+		return t('vba.refactor.introduceParameter.paramArrayEvaluationOrder');
 	}
 	if (groups.length === at) { return [{ span: site.argumentInsert, newText: site.argumentText(value) }]; }
 	let insert = groups[at][0]?.start;

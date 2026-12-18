@@ -5,6 +5,7 @@ import { detectEol, leadingWhitespace, lineStartAtAnyBreak } from '../../vbaSour
 import { refactor, refuse, type VbaRefactorResult } from './refactorTypes';
 import { procedureContainingSpan, blankStringLiterals, walkBody } from './shared';
 import { identifiersIn, statementTokensCached, splitTopLevelTokenGroups, tokenName, tokenWord, tokensWithoutLeadingLineNumber } from '../lexer/tokenHelpers';
+import { t } from '../i18n';
 
 /**
  * Extract Variable: a selected expression is declared and assigned above its
@@ -37,43 +38,43 @@ export interface ExtractVariableInput {
 export function extractVariable(input: ExtractVariableInput): VbaRefactorResult {
 	const { source, span } = input;
 	if (span.end <= span.start || !source.slice(span.start, span.end).trim()) {
-		return refuse('Select an expression to extract.');
+		return refuse(t('vba.refactor.extractVariable.selectExpression'));
 	}
 
 	const module: ModuleNode = parseModule(source);
 	const procedure = procedureContainingSpan(module, span);
 	if (!procedure) {
-		return refuse('Extract Variable works inside a procedure.');
+		return refuse(t('vba.refactor.extractVariable.insideProcedure'));
 	}
 	if (span.start < procedure.body[0]?.span.start
 		|| !fullyInside(span, procedure)) {
-		return refuse('The selection reaches outside the procedure body.');
+		return refuse(t('vba.refactor.extractVariable.outsideProcedureBody'));
 	}
 
 	const statement = statementAt(procedure.body, span);
 	if (!statement) {
 		// Either the span sits between statements or it straddles two of them;
 		// both mean there is no single statement to lift the expression out of.
-		return refuse('Select an expression inside a single statement.');
+		return refuse(t('vba.refactor.extractVariable.insideSingleStatement'));
 	}
 	if (statement.kind === 'VariableGroup') {
-		return refuse('A declaration has nothing to extract; VBA cannot initialise a Dim.');
+		return refuse(t('vba.refactor.extractVariable.declarationStatement'));
 	}
 	// Extracting from a `Case` or `ElseIf` arm header would insert a Dim/assignment
 	// between `Select Case` and `Case` (compile error) or into the previous `If` arm.
 	if (statement.kind === 'Statement') {
 		const head = source.slice(statement.span.start, statement.span.end).trimStart();
 		if (/^(?:Case|ElseIf)\b/i.test(head)) {
-			return refuse('Cannot extract a variable from a Case or ElseIf header.');
+			return refuse(t('vba.refactor.extractVariable.caseOrElseIfHeader'));
 		}
 	}
 
 	const typed = resolveExpressionType(source, span, input.typeContext ?? {});
 	if (!typed) {
-		return refuse('That selection is not an expression.');
+		return refuse(t('vba.refactor.extractVariable.notExpression'));
 	}
 	if (!typed.complete) {
-		return refuse('That is part of an expression, not a whole one.');
+		return refuse(t('vba.refactor.extractVariable.partialExpression'));
 	}
 
 	const eol = detectEol(source);
@@ -86,7 +87,7 @@ export function extractVariable(input: ExtractVariableInput): VbaRefactorResult 
 		+ `${indent}${set}${name} = ${source.slice(span.start, span.end).trim()}${eol}`;
 
 	return refactor(
-		`Extract '${name}'`,
+		t('vba.refactor.extractVariable.title', { name }),
 		[
 			{ span: { start: lineStart, end: lineStart }, newText: declaration },
 			{ span, newText: name },

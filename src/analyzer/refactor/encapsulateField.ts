@@ -4,6 +4,7 @@ import { detectEol, wholeLineSpan } from '../../vbaSourceScan';
 import { leadingDocLines } from '../docs/docComment';
 import { refactor, refuse, type VbaRefactorResult } from './refactorTypes';
 import { isRefactorObjectType } from './typeKinds';
+import { t } from '../i18n';
 
 /**
  * Encapsulate Field: a public module variable becomes private behind a
@@ -37,47 +38,46 @@ export function encapsulateField(input: EncapsulateFieldInput): VbaRefactorResul
 	const charAtOffset = input.offset >= 0 && input.offset < input.source.length ? input.source[input.offset] : '';
 	const charBefore = input.offset > 0 && input.offset <= input.source.length ? input.source[input.offset - 1] : '';
 	if (!/[\p{L}\p{M}\p{N}_]/u.test(charAtOffset) && !/[\p{L}\p{M}\p{N}_]/u.test(charBefore)) {
-		return refuse('Put the caret on a module-level variable to encapsulate it.');
+		return refuse(t('vba.refactor.encapsulate.caretOnModuleVariable'));
 	}
 	const module: ModuleNode = parseModule(input.source);
 	const found = fieldAt(module, input.offset);
 	if (!found) {
-		return refuse('Put the caret on a module-level variable to encapsulate it.');
+		return refuse(t('vba.refactor.encapsulate.caretOnModuleVariable'));
 	}
 	const { group, decl } = found;
 
 	if (group.isConst) {
-		return refuse(`'${decl.name}' is a Const, which has no value to set.`);
+		return refuse(t('vba.refactor.encapsulate.isConst', { name: decl.name }));
 	}
 	if (/^private$/i.test(group.modifier)) {
-		return refuse(`'${decl.name}' is already Private, so nothing outside the module reads it.`);
+		return refuse(t('vba.refactor.encapsulate.alreadyPrivate', { name: decl.name }));
 	}
 	if (group.withEvents) {
-		return refuse(`'${decl.name}' is declared WithEvents, and a property cannot raise its events.`);
+		return refuse(t('vba.refactor.encapsulate.withEvents', { name: decl.name }));
 	}
 	if (decl.isArray) {
-		return refuse(`'${decl.name}' is an array, and VBA properties cannot return one by reference.`);
+		return refuse(t('vba.refactor.encapsulate.isArray', { name: decl.name }));
 	}
 	if (group.declarations.length > 1) {
-		return refuse(
-			`'${decl.name}' shares its declaration with `
-			+ `${group.declarations.filter((d) => d !== decl).map((d) => `'${d.name}'`).join(', ')}. `
-			+ 'Split the declaration first.',
-		);
+		return refuse(t('vba.refactor.encapsulate.sharesDeclarationWith', {
+			name: decl.name,
+			others: group.declarations.filter((d) => d !== decl).map((d) => `'${d.name}'`).join(', '),
+		}));
 	}
 	if (declarationSpansLines(input.source, group)) {
-		return refuse(`The declaration of '${decl.name}' is continued across lines. Join it first.`);
+		return refuse(t('vba.refactor.encapsulate.continuedAcrossLines', { name: decl.name }));
 	}
 
 	const backing = `m_${decl.name}`;
 	const taken = takenNames(module);
 	if (taken.has(backing.toLowerCase())) {
-		return refuse(`The module already has something called '${backing}'.`);
+		return refuse(t('vba.refactor.encapsulate.moduleAlreadyHasName', { name: backing }));
 	}
 	const propertyName = decl.name;
 	for (const member of module.members) {
 		if (member.kind === 'Procedure' && member.name.toLowerCase() === propertyName.toLowerCase()) {
-			return refuse(`The module already has a procedure called '${propertyName}'.`);
+			return refuse(t('vba.refactor.shared.moduleAlreadyHasProcedure', { name: propertyName }));
 		}
 	}
 
@@ -126,7 +126,7 @@ export function encapsulateField(input: EncapsulateFieldInput): VbaRefactorResul
 			? `${eol}${eol}`
 			: eol;
 		return refactor(
-			`Encapsulate '${decl.name}' behind a property`,
+			t('vba.refactor.encapsulate.title', { name: decl.name }),
 			[
 				...docEdits,
 				{ span: group.span, newText: `Private ${backing}${asClause(decl)}` },
@@ -142,7 +142,7 @@ export function encapsulateField(input: EncapsulateFieldInput): VbaRefactorResul
 	];
 
 	return refactor(
-		`Encapsulate '${decl.name}' behind a property`,
+		t('vba.refactor.encapsulate.title', { name: decl.name }),
 		[...docEdits, { span: group.span, newText: lines.join(eol) }],
 	);
 }
