@@ -10,6 +10,7 @@ import { detectEol, leadingWhitespace } from '../../vbaSourceScan';
 import { ANALYSIS_SUPPRESSION_DIRECTIVE_CODE, statementLineStart } from '../diagnostics/analysisSuppressions';
 import { diagnosticSuppressionScopesForCode } from '../diagnostics/ruleMetadata';
 import type { VbaDiagnosticData } from '../diagnostics/analyzeModule';
+import { t } from '../i18n';
 
 export interface VbaDiagnosticCodeActionInput {
 	code: string;
@@ -141,7 +142,7 @@ function removeDeclarationActions(
 		return [];
 	}
 	return [{
-		title: `Remove unused declaration of '${data.variableName}'`,
+		title: t('vba.fix.removeUnusedDeclaration', { variableName: data.variableName }),
 		kind: 'quickfix',
 		isPreferred: true,
 		edits: [data.edit],
@@ -156,7 +157,7 @@ function removeUnreachableCodeActions(
 		return [];
 	}
 	return [{
-		title: 'Remove unreachable code',
+		title: t('vba.fix.removeUnreachableCode'),
 		kind: 'quickfix',
 		isPreferred: false,
 		edits: [data.edit],
@@ -171,7 +172,7 @@ function removeLabelActions(
 		return [];
 	}
 	return [{
-		title: `Remove unused label '${data.labelName}'`,
+		title: t('vba.fix.removeUnusedLabel', { labelName: data.labelName }),
 		kind: 'quickfix',
 		isPreferred: true,
 		edits: [data.edit],
@@ -182,7 +183,7 @@ function replaceEmptyStringLiteralActions(
 	diagnostic: VbaDiagnosticCodeActionInput,
 ): VbaDiagnosticCodeAction[] {
 	return [{
-		title: 'Replace "" with vbNullString',
+		title: t('vba.fix.replaceEmptyStringWithVbNullString'),
 		kind: 'quickfix',
 		isPreferred: true,
 		edits: [{ span: diagnostic.span, newText: 'vbNullString' }],
@@ -196,7 +197,7 @@ function unusedProcedureActions(
 	const mark = diagnostic.data?.markEntryPoint;
 	if (mark) {
 		actions.push({
-			title: `Mark '${mark.procedureName}' as '@EntryPoint`,
+			title: t('vba.fix.markEntryPoint', { procedureName: mark.procedureName }),
 			kind: 'quickfix',
 			isPreferred: false,
 			edits: [mark.edit],
@@ -205,7 +206,7 @@ function unusedProcedureActions(
 	const remove = diagnostic.data?.removeProcedure;
 	if (remove) {
 		actions.push({
-			title: `Remove unused procedure '${remove.procedureName}'`,
+			title: t('vba.fix.removeUnusedProcedure', { procedureName: remove.procedureName }),
 			kind: 'quickfix',
 			isPreferred: false,
 			edits: [remove.edit],
@@ -222,7 +223,7 @@ function missingRequiredArgumentPlaceholderActions(
 		return [];
 	}
 	return [{
-		title: `Insert placeholder for missing argument '${data.parameterName}'`,
+		title: t('vba.fix.insertMissingArgumentPlaceholder', { parameterName: data.parameterName }),
 		kind: 'quickfix',
 		isPreferred: false,
 		edits: [data.edit],
@@ -237,7 +238,7 @@ function createProcedureStubActions(
 		return [];
 	}
 	return [{
-		title: `Create Private Sub '${data.procedureName}' in this module`,
+		title: t('vba.fix.createPrivateSub', { procedureName: data.procedureName }),
 		kind: 'quickfix',
 		isPreferred: false,
 		edits: [data.edit],
@@ -260,7 +261,7 @@ function declareVariableActions(
 		return [];
 	}
 	return [{
-		title: `Declare '${data.variableName}' As ${data.declaredType} in this procedure`,
+		title: t('vba.fix.declareVariableInProcedure', { variableName: data.variableName, declaredType: data.declaredType }),
 		kind: 'quickfix',
 		isPreferred: true,
 		edits: [data.edit],
@@ -304,7 +305,7 @@ function suppressFileAction(source: string, code: string): VbaDiagnosticCodeActi
 	const insertAt = optionExplicitInsertOffset(source);
 	const eol = detectEol(source);
 	return {
-		title: `Suppress '${code}' in this file`,
+		title: t('vba.fix.suppressInFile', { code }),
 		kind: 'quickfix',
 		isPreferred: false,
 		edits: [{
@@ -327,7 +328,7 @@ function suppressNextLineAction(
 	const indent = leadingWhitespace(source.slice(line.start, line.end));
 	const eol = detectEol(source);
 	return {
-		title: `Suppress '${diagnostic.code}' on next line`,
+		title: t('vba.fix.suppressOnNextLine', { code: diagnostic.code }),
 		kind: 'quickfix',
 		isPreferred: false,
 		edits: [{
@@ -347,7 +348,7 @@ function callRequiresParensActions(
 		return [];
 	}
 	return [{
-		title: 'Add parentheses to Call argument list',
+		title: t('vba.fix.addCallParens'),
 		kind: 'quickfix',
 		isPreferred: true,
 		edits: [
@@ -390,7 +391,7 @@ function expressionCallRequiresParensActions(
 		return [];
 	}
 	return [{
-		title: 'Add parentheses to function call arguments',
+		title: t('vba.fix.addFunctionCallParens'),
 		kind: 'quickfix',
 		isPreferred: true,
 		edits: [
@@ -409,7 +410,7 @@ function callStatementForbidsParensActions(
 		return [];
 	}
 	return [{
-		title: 'Remove empty parentheses',
+		title: t('vba.fix.removeEmptyParens'),
 		kind: 'quickfix',
 		isPreferred: true,
 		edits: [{ span: call.emptyParensSpan, newText: '' }],
@@ -438,7 +439,7 @@ function invalidExplicitCallTargetActions(
 	}
 
 	return [{
-		title: 'Use bare runtime call syntax',
+		title: t('vba.fix.useBareRuntimeCallSyntax'),
 		kind: 'quickfix',
 		isPreferred: true,
 		edits,
@@ -463,7 +464,7 @@ function missingBlockCloserActions(
 			diagnostic.expectedCloseReplacementSpan.end,
 		);
 		return [{
-			title: `Replace '${current}' with '${expectedClose}'`,
+			title: t('vba.fix.replaceBlockCloser', { current, expectedClose }),
 			kind: 'quickfix',
 			isPreferred: true,
 			edits: [{
@@ -482,7 +483,7 @@ function missingBlockCloserActions(
 	}
 
 	return [{
-		title: `Insert '${expectedClose}'`,
+		title: t('vba.fix.insertBlockCloser', { expectedClose }),
 		kind: 'quickfix',
 		isPreferred: true,
 		edits: [insert],
@@ -560,7 +561,7 @@ function setRequiredActions(
 			newText: 'Set ',
 		};
 	return [{
-		title: letPrefix ? 'Replace Let with Set' : 'Add Set to object assignment',
+		title: letPrefix ? t('vba.fix.replaceLetWithSet') : t('vba.fix.addSetToObjectAssignment'),
 		kind: 'quickfix',
 		isPreferred: true,
 		edits: [edit],
@@ -580,7 +581,7 @@ function setRequiresObjectActions(
 		return [];
 	}
 	return [{
-		title: 'Remove Set from scalar assignment',
+		title: t('vba.fix.removeSetFromScalarAssignment'),
 		kind: 'quickfix',
 		isPreferred: true,
 		edits: [{
@@ -602,7 +603,7 @@ function optionExplicitMissingActions(source: string): VbaDiagnosticCodeAction[]
 	// not at the end of the source, where the blank line would just be padding.
 	const separator = beginsBlankLine(source, insertAt) ? '' : eol;
 	return [{
-		title: 'Add Option Explicit',
+		title: t('vba.fix.addOptionExplicit'),
 		kind: 'quickfix',
 		isPreferred: true,
 		edits: [{
@@ -635,7 +636,7 @@ function optionAfterDeclarationActions(
 
 	const eol = detectEol(source);
 	return [{
-		title: 'Move Option statement before declarations',
+		title: t('vba.fix.moveOptionBeforeDeclarations'),
 		kind: 'quickfix',
 		isPreferred: true,
 		edits: [
@@ -691,7 +692,7 @@ function dimInitializerActions(
 	const eol = detectEol(source);
 	const indent = leadingWhitespace(lineText);
 	return [{
-		title: 'Split declaration initializer',
+		title: t('vba.fix.splitDeclarationInitializer'),
 		kind: 'quickfix',
 		isPreferred: true,
 		edits: [{

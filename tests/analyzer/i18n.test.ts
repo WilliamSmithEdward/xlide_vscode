@@ -9,6 +9,8 @@ import {
 	getAnalyzerMessages,
 	getCanonicalAnalyzerMessages,
 	resetAnalyzerMessages,
+	resolveDiagnosticCodeActions,
+	resolveHover,
 	setAnalyzerMessages,
 	t,
 	validateLocaleCatalog,
@@ -114,6 +116,33 @@ describe('analyzer host-agnostic i18n seam (#1875)', () => {
 		const unusedDiag = diags.find((d) => d.code === 'pq-unused-step');
 		expect(argDiag?.message).toBe("2 個の引数が指定されましたが、'Text.Length' には 1 個必要です。");
 		expect(unusedDiag?.message).toBe("ステップ 'Unused' は後続のステップまたは 'in' 句で参照されていません。");
+	});
+
+	it('localizes VBA quick-fix titles and structural hover labels at runtime', () => {
+		setAnalyzerMessages({
+			'vba.fix.addOptionExplicit': 'Option Explicit を追加',
+			'vba.fix.suppressInFile': "このファイルで '{code}' を抑制",
+			'vba.hover.declaredInModule': '宣言モジュール: {moduleName}',
+			'vba.hover.visibility': '公開範囲: {visibility}',
+			'vba.hover.localIn': '{container} 内のローカル変数',
+		});
+
+		const actions = resolveDiagnosticCodeActions('Sub Demo()\r\nEnd Sub\r\n', {
+			code: 'option-explicit-missing',
+			span: { start: 0, end: 3 },
+			includeSuppressionAction: true,
+		});
+		expect(actions.some((a) => a.title === 'Option Explicit を追加')).toBe(true);
+		expect(actions.some((a) => a.title === "このファイルで 'option-explicit-missing' を抑制")).toBe(true);
+
+		const src = 'Public Sub Demo()\r\n    Dim total As Long\r\n    total = 1\r\nEnd Sub\r\n';
+		const procHover = resolveHover(src, src.indexOf('Demo') + 1, { moduleName: 'Module1' });
+		expect(procHover?.details).toEqual([
+			'宣言モジュール: Module1',
+			'公開範囲: Public',
+		]);
+		const localHover = resolveHover(src, src.lastIndexOf('total') + 1, { moduleName: 'Module1' });
+		expect(localHover?.details).toEqual(['Demo 内のローカル変数']);
 	});
 
 	it('validates external locale catalogs for unknown keys, empty templates, and placeholder mismatches', () => {

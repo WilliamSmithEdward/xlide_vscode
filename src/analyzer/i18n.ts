@@ -9,7 +9,11 @@
 // canonical English (`en`) template. Placeholders are always named (`{name}`)
 // so target locales can reorder clauses freely.
 
-import { CANONICAL_PQ_MESSAGES } from './i18nCatalog';
+import {
+	CANONICAL_PQ_MESSAGES,
+	CANONICAL_VBA_FIX_MESSAGES,
+	CANONICAL_VBA_HOVER_MESSAGES,
+} from './i18nCatalog';
 
 export type AnalyzerMessageParams = Readonly<Record<string, string | number | boolean>>;
 
@@ -22,7 +26,11 @@ export interface LocaleCatalogValidationIssue {
 
 const PLACEHOLDER_RE = /\{([A-Za-z_][A-Za-z0-9_]*)\}/g;
 
-const canonicalMessages = new Map<string, string>(Object.entries(CANONICAL_PQ_MESSAGES));
+const canonicalMessages = new Map<string, string>([
+	...Object.entries(CANONICAL_PQ_MESSAGES),
+	...Object.entries(CANONICAL_VBA_FIX_MESSAGES),
+	...Object.entries(CANONICAL_VBA_HOVER_MESSAGES),
+]);
 let activeOverrides: Readonly<Record<string, string>> | null = null;
 
 /**
