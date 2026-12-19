@@ -2,6 +2,14 @@
 
 All notable changes to **XLIDE: VBA for VS Code** are documented here.
 
+## [12.1.0] - 2026-12-19
+
+Introduces localization support across the shared VBA and Power Query analyzer, ships a complete Japanese (`ja`) language pack, and adds language selection to the XLIDE sidebar, VS Code Settings, Global Settings, and a first-run startup picker.
+
+- **Shared VBA and Power Query analyzer localization (#1875, #1876, #1877, #1878, #1879, #1880):** Added a pure TypeScript, host-agnostic localization runtime (`src/analyzer/i18n.ts`) with named `{placeholder}` interpolation, per-key English fallback, and `validateLocaleCatalog(...)` guardrails, and wired all 1,174 analyzer user-facing strings across VBA diagnostic rules, rule titles, quick fixes, structural hover labels, refactorings, and Power Query M diagnostics.
+- **Japanese (`ja`) language pack and contribution guide (#1875, #1881):** Added `locales/ja.json` covering 100% of canonical analyzer message keys (validated automatically in CI) alongside `locales/README.md` documenting how to contribute and verify translations.
+- **Sidebar language selector, `xlide.language` setting, and startup picker (#1875, #1881):** Added `xlide.language` (`en`, `ja`) in VS Code Settings, Global Settings, and the XLIDE sidebar Settings section; added the `XLIDE: Select Language` command and a non-blocking first-run language picker popup (with a "Don't show this again" option, contribution link, and localized AI-translation disclaimer); and propagated active locale catalogs to off-thread analysis workers with immediate live-diagnostic refresh.
+
 ## [12.0.6] - 2026-12-17
 
 Preserves nested Power Query subgroups across workbook writebacks and renders nested subgroup hierarchies in both the XLIDE Explorer tree and the Power Query Editor.
