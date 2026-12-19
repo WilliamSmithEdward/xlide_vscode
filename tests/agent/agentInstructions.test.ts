@@ -14,6 +14,7 @@ import {
     MCP_EDIT_MIRROR_LABEL,
 } from '../../src/agentInstructions';
 import { fakeConfig } from '../helpers/fakeConfig';
+import { loadPatchedPackageJson } from '../helpers/packageManifestNls';
 import { renderXlideSidebarHtml, XlideSidebarProvider } from '../../src/xlideSidebar';
 import { buildXlideSidebarModel } from '../../src/xlideSidebarModel';
 
@@ -24,7 +25,7 @@ interface Manifest {
     };
 }
 
-const manifest = JSON.parse(readFileSync('package.json', 'utf8')) as Manifest;
+const manifest = loadPatchedPackageJson<Manifest>();
 const tools = manifest.contributes.languageModelTools;
 
 function decodeHtml(text: string): string {

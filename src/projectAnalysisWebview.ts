@@ -39,7 +39,7 @@ import { DebouncedRefresher } from './webview/refresh';
 import { WEBVIEW_BODY_CSS, xlideAccentPaletteCss } from './webview/styles';
 import { renderWebviewTemplate } from './webview/templates';
 import { errorMessage } from './util/errors';
-import { getActiveUiLanguage, getActiveUiTextDirection, hasActiveUiMessages, uiT } from './uiI18n';
+import { getActiveUiLanguage, getActiveUiTextDirection, hasActiveUiMessages, onDidChangeUiLanguage, uiT } from './uiI18n';
 import './uiI18nWebviewsCatalog';
 
 export type ProjectAnalysisSuppressScope = 'block' | 'member' | 'module';
@@ -395,13 +395,17 @@ export function openProjectAnalysisResults(
         if (
             e.affectsConfiguration('xlide.analysis')
             || e.affectsConfiguration('xlide.diagnostics')
-            || e.affectsConfiguration('xlide.language')
         ) {
-            if (e.affectsConfiguration('xlide.language')) {
-                htmlRendered = false;
-            }
             scheduleRefresh();
         }
+    });
+    const languageSub = onDidChangeUiLanguage(() => {
+        if (disposed) {
+            return;
+        }
+        htmlRendered = false;
+        currentModel = buildProjectAnalysisResultsModel(currentResult);
+        refresher.schedule(0);
     });
     const textChangeSub = vscode.workspace.onDidChangeTextDocument((e) => {
         if (isProjectDocument(e.document, currentResult.filePath)) {
@@ -421,6 +425,7 @@ export function openProjectAnalysisResults(
     const panelDisposables = [
         messageSub,
         configSub,
+        languageSub,
         textChangeSub,
         saveSub,
         sidecarWatcher,

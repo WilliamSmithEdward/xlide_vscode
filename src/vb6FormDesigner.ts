@@ -19,6 +19,8 @@ import { openOrCreateEventHandler } from './vbaEventHandlerNavigation';
 import { setActiveFormDesigner } from './vbaFormLaunchTarget';
 import { errorMessage } from './util/errors';
 import { renderWebviewErrorPageHtml } from './webview/page';
+import { getActiveUiLanguage, getActiveUiTextDirection, getUiMessageSlice, onDidChangeUiLanguage } from './uiI18n';
+import './uiI18nWebviewsCatalog';
 
 export const VB6_FORM_DESIGNER_VIEW_TYPE = 'xlideVb6FormDesigner';
 
@@ -146,6 +148,7 @@ export function registerVb6FormDesigner(
 			};
 
 			const pendingOf = (): PendingSidecar | undefined => pendingSidecars.get(key);
+			let showingErrorPage = false;
 
 			const render = async (selected?: string): Promise<void> => {
 				if (disposed) { return; }
@@ -161,17 +164,19 @@ export function registerVb6FormDesigner(
 					});
 					if (disposed) { return; }
 					panel.webview.html = html;
+					showingErrorPage = false;
 					lastRenderedText = text;
 					lastRenderedHeader = currentHeaderOf(text);
 				} catch (err) {
 					lastRenderedText = null;
 					lastRenderedHeader = null;
 					if (disposed) { return; }
-					if (panel.webview.html) {
+					if (panel.webview.html && !showingErrorPage) {
 						// The canvas keeps the last good form; the strip names the problem.
 						void panel.webview.postMessage({ type: 'markupError', message: errorMessage(err) }).then(undefined, () => undefined);
 						return;
 					}
+					showingErrorPage = true;
 					panel.webview.html = renderWebviewErrorPageHtml({
 						title: 'XLIDE Form Designer Error',
 						heading: 'XLIDE Could Not Render This Form',
@@ -328,12 +333,27 @@ export function registerVb6FormDesigner(
 				}
 			});
 
+			const languageListener = onDidChangeUiLanguage(() => {
+				if (disposed) { return; }
+				if (showingErrorPage) {
+					void render();
+					return;
+				}
+				void panel.webview.postMessage({
+					type: 'i18n',
+					lang: getActiveUiLanguage(),
+					dir: getActiveUiTextDirection(),
+					ui: getUiMessageSlice('ui.webviews.formDesigner.'),
+				}).then(undefined, () => undefined);
+			});
+
 			panel.onDidDispose(() => {
 				disposed = true;
 				if (changeTimer) { clearTimeout(changeTimer); }
 				changeListener.dispose();
 				messageListener.dispose();
 				viewStateListener.dispose();
+				languageListener.dispose();
 				setActiveFormDesigner(panelOwner, undefined);
 			});
 

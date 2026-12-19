@@ -241,9 +241,92 @@
             $('status').textContent = text || '';
         }
 
-        let initialValuesJson = '';
+        const shapeKey = (model.filePath || model.fileName || '')
+            + '::' + (model.surface || '')
+            + '::' + (model.shapePath !== undefined ? model.shapePath : (model.shape ? model.shape.name : ''));
+
+        load();
+        let initialValuesJson = JSON.stringify(values());
         function isDirty() {
             return initialValuesJson !== '' && JSON.stringify(values()) !== initialValuesJson;
+        }
+        function syncDirty() {
+            form.dataset.dirty = isDirty() ? 'true' : 'false';
+        }
+        function persistDraftState() {
+            if (typeof vscode.setState === 'function') {
+                vscode.setState({
+                    shapeKey,
+                    draftValues: values(),
+                    scrollY: window.scrollY || 0,
+                });
+            }
+        }
+        function clearDraftState() {
+            if (typeof vscode.setState === 'function') {
+                vscode.setState({
+                    shapeKey,
+                    draftValues: null,
+                    scrollY: 0,
+                });
+            }
+        }
+        function applyDraftValues(draft) {
+            if (!draft || typeof draft !== 'object') { return; }
+            if (model.mode === 'add' && typeof draft.type === 'string' && draft.type) {
+                $('type').value = draft.type;
+            }
+            if (model.surfaces && typeof draft.surface === 'string' && draft.surface) {
+                $('surface').value = draft.surface;
+            }
+            for (const id of ['name', 'altText', 'range', 'left', 'top', 'width', 'height', 'rotation', 'text',
+                'linkedCell', 'inputRange', 'fontName', 'fontSize', 'fillTransparency', 'lineWeight']) {
+                if (typeof draft[id] === 'string') {
+                    $(id).value = draft[id];
+                }
+            }
+            for (const id of ['hidden', 'fontBold', 'fontItalic', 'fontUnderline', 'fontColorFromStyle']) {
+                if (typeof draft[id] === 'boolean') {
+                    $(id).checked = draft[id];
+                }
+            }
+            for (const id of ['fontColor', 'fillColor', 'lineColor']) {
+                if (typeof draft[id] === 'string' && /^#[0-9a-fA-F]{6}$/.test(draft[id])) {
+                    $(id).value = draft[id].toLowerCase();
+                }
+            }
+            if (typeof draft.lineDash === 'string') {
+                $('lineDash').value = draft.lineDash;
+            }
+            if (typeof draft.zOrder === 'string') {
+                $('zOrder').value = draft.zOrder;
+            }
+            if (typeof draft.fillType === 'string') {
+                setRadio('fillType', draft.fillType);
+            }
+            if (typeof draft.lineType === 'string') {
+                setRadio('lineType', draft.lineType);
+            }
+            if (typeof draft.macro === 'string') {
+                fillMacros(draft.macro);
+            }
+        }
+        function requestCancel() {
+            const dirty = isDirty();
+            if (!dirty) {
+                clearDraftState();
+            }
+            vscode.postMessage({ type: 'cancel', dirty });
+        }
+
+        const savedState = typeof vscode.getState === 'function' ? vscode.getState() : undefined;
+        if (savedState && savedState.shapeKey === shapeKey && savedState.draftValues) {
+            applyDraftValues(savedState.draftValues);
+            applyFields();
+            syncDirty();
+            window.scrollTo(0, savedState.scrollY || 0);
+        } else {
+            syncDirty();
         }
 
         form.addEventListener('submit', (event) => {
@@ -253,7 +336,7 @@
             busy(model.mode === 'add' ? 'Adding...' : 'Saving...');
             vscode.postMessage({ type: 'save', values: values() });
         });
-        $('cancel').addEventListener('click', () => vscode.postMessage({ type: 'cancel', dirty: isDirty() }));
+        $('cancel').addEventListener('click', requestCancel);
         $('delete').addEventListener('click', () => {
             clearErrors();
             busy('Deleting...');
@@ -293,7 +376,14 @@
                     }
                 }
             }
+            syncDirty();
+            persistDraftState();
         });
+        form.addEventListener('change', () => {
+            syncDirty();
+            persistDraftState();
+        });
+        window.addEventListener('scroll', persistDraftState, { passive: true });
         window.addEventListener('keydown', (event) => {
             if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 's') {
                 event.preventDefault();
@@ -301,7 +391,7 @@
             } else if (event.key === 'Escape' && !event.defaultPrevented && !event.isComposing && !event.ctrlKey && !event.metaKey && !event.altKey) {
                 if (!$('cancel').disabled) {
                     event.preventDefault();
-                    vscode.postMessage({ type: 'cancel', dirty: isDirty() });
+                    requestCancel();
                 }
             }
         });
@@ -316,8 +406,12 @@
                 showErrors({}, message.error);
             } else if (message.type === 'idle') {
                 busy('');
+            } else if (message.type === 'saved') {
+                busy('');
+                initialValuesJson = JSON.stringify(values());
+                clearDraftState();
+                syncDirty();
+            } else if (message.type === 'clearDraft') {
+                clearDraftState();
             }
         });
-
-        load();
-        initialValuesJson = JSON.stringify(values());

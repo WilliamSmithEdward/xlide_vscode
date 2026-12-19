@@ -28,7 +28,7 @@ import { renderWebviewTemplate } from './webview/templates';
 import { registerXlideCommand } from './xlideCommandRegistration';
 import { errorMessage } from './util/errors';
 import { xlideLanguageOptionFor, type XlideLanguage } from './localizationCore';
-import { getActiveUiLanguage, getActiveUiTextDirection, hasActiveUiMessages, uiT } from './uiI18n';
+import { getActiveUiLanguage, getActiveUiTextDirection, hasActiveUiMessages, onDidChangeUiLanguage, uiT } from './uiI18n';
 import { CANONICAL_UI_WEBVIEWS_MESSAGES } from './uiI18nWebviewsCatalog';
 
 interface XlideGlobalSettingsRuleOption {
@@ -56,6 +56,20 @@ interface XlideGlobalSettingsMessage {
 }
 
 const SETTING_KEY_SET = new Set<string>(XLIDE_GLOBAL_SETTING_KEYS);
+const NON_LANGUAGE_GLOBAL_SETTING_SECTIONS: readonly string[] = [
+    ...XLIDE_GLOBAL_SETTING_KEYS
+        .filter((key) => key !== 'language')
+        .map((key) => `xlide.${key}`),
+    'xlide.excelIntegration',
+    'xlide.attachToRunningExcel',
+];
+
+function affectsNonLanguageXlideSetting(event: vscode.ConfigurationChangeEvent): boolean {
+    if (NON_LANGUAGE_GLOBAL_SETTING_SECTIONS.some((section) => event.affectsConfiguration(section))) {
+        return true;
+    }
+    return event.affectsConfiguration('xlide') && !event.affectsConfiguration('xlide.language');
+}
 
 const SETTING_SECTIONS: ReadonlyArray<{ id: XlideGlobalSettingSection; titleKey: string }> = [
     { id: 'office', titleKey: 'ui.webviews.globalSettings.section.office' },
@@ -150,7 +164,7 @@ function registerXlideGlobalSettingsWebview(out: vscode.OutputChannel): vscode.D
     });
 
     const configWatcher = vscode.workspace.onDidChangeConfiguration((event) => {
-        if (event.affectsConfiguration('xlide') || event.affectsConfiguration('xlide.language')) {
+        if (affectsNonLanguageXlideSetting(event)) {
             if (panel && panel.visible !== false) {
                 render();
             } else if (panel) {
@@ -159,7 +173,18 @@ function registerXlideGlobalSettingsWebview(out: vscode.OutputChannel): vscode.D
         }
     });
 
-    return vscode.Disposable.from(command, configWatcher, {
+    const languageWatcher = onDidChangeUiLanguage(() => {
+        if (!panel) {
+            return;
+        }
+        if (panel.visible === false) {
+            renderDirty = true;
+            return;
+        }
+        render();
+    });
+
+    return vscode.Disposable.from(command, configWatcher, languageWatcher, {
         dispose: () => panel?.dispose(),
     });
 }

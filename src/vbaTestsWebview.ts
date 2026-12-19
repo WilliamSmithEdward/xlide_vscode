@@ -15,7 +15,7 @@ import { WEBVIEW_BODY_CSS, WEBVIEW_PRIMARY_BUTTON_CSS, xlideAccentPaletteCss } f
 import { renderWebviewTemplate } from './webview/templates';
 import { errorMessage } from './util/errors';
 import { XLIDE_SCHEME, decodeModuleUri, projectIdentityKey } from './xlideFileSystem';
-import { getActiveUiLanguage, getActiveUiTextDirection, hasActiveUiMessages, uiT } from './uiI18n';
+import { getActiveUiLanguage, getActiveUiTextDirection, hasActiveUiMessages, onDidChangeUiLanguage, uiT } from './uiI18n';
 import './uiI18nWebviewsCatalog';
 
 export type VbaTestSupportState = 'installed' | 'missing' | 'outdated' | 'blocked' | 'unknown';
@@ -306,16 +306,16 @@ export function openVbaTestsPanel(
             // Not a decodable module URI; ignore.
         }
     });
-    const configSub = vscode.workspace.onDidChangeConfiguration?.((event) => {
-        if (event.affectsConfiguration('xlide.language')) {
-            refresher.schedule();
+    const languageSub = onDidChangeUiLanguage(() => {
+        if (!disposed) {
+            refresher.schedule(0);
         }
     });
     const panelDisposables = [
         messageSub,
         refresher,
         saveSub,
-        ...(configSub ? [configSub] : []),
+        languageSub,
         ...(treeSub ? [treeSub] : []),
     ];
     panel.onDidDispose(() => {

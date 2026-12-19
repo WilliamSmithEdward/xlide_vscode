@@ -987,7 +987,7 @@
   "ui.webviews.pqEditor.newDbQueryTitle": "Power Query Mpya ya Hifadhidata",
   "ui.webviews.pqEditor.newParameterButton": "+ Kigezo Kipya",
   "ui.webviews.pqEditor.newQueryButton": "+ Hoja Mpya",
-  "ui.webviews.pqEditor.noQueriesEmpty": "Hakuna hoja zilizopatikana. Bofya \"+ Hoja\" ili kuunda moja.",
+  "ui.webviews.pqEditor.noQueriesEmpty": "Hakuna hoja zilizopatikana. Bofya \"+ Hoji\" ili kuunda moja.",
   "ui.webviews.pqEditor.noQuerySelectedCenter": "Hakuna Power Query iliyochaguliwa. Unda hoja mpya au kigezo kipya ili kuanza.",
   "ui.webviews.pqEditor.noQuerySelectedRight": "Hakuna hoja iliyochaguliwa.",
   "ui.webviews.pqEditor.noWrap": "Usikunje",

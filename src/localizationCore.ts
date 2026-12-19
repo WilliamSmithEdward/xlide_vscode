@@ -8,30 +8,30 @@ import { WEBVIEW_BODY_CSS, xlideAccentPaletteCss } from './webview/styles';
 import { textDirectionForLanguage } from './uiI18n';
 
 export const XLIDE_LANGUAGE_VALUES = [
-    'id',
-    'de',
-    'en',
-    'es',
-    'fr',
-    'ha',
-    'it',
-    'sw',
-    'pcm',
-    'pt-br',
-    'vi',
-    'ru',
-    'he',
-    'ur',
-    'ar',
-    'arz',
-    'mr',
-    'hi',
     'bn',
-    'te',
-    'ko',
+    'arz',
+    'en',
+    'fr',
+    'de',
+    'ha',
+    'he',
+    'hi',
+    'id',
+    'it',
     'ja',
+    'ko',
     'zh-cn',
     'zh-tw',
+    'mr',
+    'pcm',
+    'pt-br',
+    'ru',
+    'es',
+    'ar',
+    'sw',
+    'te',
+    'ur',
+    'vi',
 ] as const;
 export type XlideLanguage = (typeof XLIDE_LANGUAGE_VALUES)[number];
 
@@ -44,30 +44,30 @@ export interface XlideLanguageOption {
 }
 
 export const XLIDE_LANGUAGE_OPTIONS: readonly XlideLanguageOption[] = [
-    { code: 'id', label: 'Indonesian', nativeLabel: 'Bahasa Indonesia (Indonesian)', enumDescription: 'Bahasa Indonesia (Indonesian) - AI generated', dir: 'ltr' },
-    { code: 'de', label: 'German', nativeLabel: 'Deutsch (German)', enumDescription: 'Deutsch (German) - AI generated', dir: 'ltr' },
-    { code: 'en', label: 'English', nativeLabel: 'English', enumDescription: 'English', dir: 'ltr' },
-    { code: 'es', label: 'Spanish', nativeLabel: 'Español (Spanish)', enumDescription: 'Español (Spanish) - AI generated', dir: 'ltr' },
-    { code: 'fr', label: 'French', nativeLabel: 'Français (French)', enumDescription: 'Français (French) - AI generated', dir: 'ltr' },
-    { code: 'ha', label: 'Hausa', nativeLabel: 'Hausa', enumDescription: 'Hausa - AI generated', dir: 'ltr' },
-    { code: 'it', label: 'Italian', nativeLabel: 'Italiano (Italian)', enumDescription: 'Italiano (Italian) - AI generated', dir: 'ltr' },
-    { code: 'sw', label: 'Swahili', nativeLabel: 'Kiswahili (Swahili)', enumDescription: 'Kiswahili (Swahili) - AI generated', dir: 'ltr' },
-    { code: 'pcm', label: 'Nigerian Pidgin', nativeLabel: 'Naijá (Nigerian Pidgin)', enumDescription: 'Naijá (Nigerian Pidgin) - AI generated', dir: 'ltr' },
-    { code: 'pt-br', label: 'Portuguese', nativeLabel: 'Português (Brasil)', enumDescription: 'Português (Brasil) - AI generated', dir: 'ltr' },
-    { code: 'vi', label: 'Vietnamese', nativeLabel: 'Tiếng Việt (Vietnamese)', enumDescription: 'Tiếng Việt (Vietnamese) - AI generated', dir: 'ltr' },
-    { code: 'ru', label: 'Russian', nativeLabel: 'Русский (Russian)', enumDescription: 'Русский (Russian) - AI generated', dir: 'ltr' },
-    { code: 'he', label: 'Hebrew', nativeLabel: 'עברית (Hebrew)', enumDescription: 'עברית (Hebrew) - AI generated', dir: 'rtl' },
-    { code: 'ur', label: 'Urdu', nativeLabel: 'اردو (Urdu)', enumDescription: 'اردو (Urdu) - AI generated', dir: 'rtl' },
-    { code: 'ar', label: 'Standard Arabic', nativeLabel: 'العربية الفصحى (Standard Arabic)', enumDescription: 'العربية الفصحى (Standard Arabic) - AI generated', dir: 'rtl' },
-    { code: 'arz', label: 'Egyptian Arabic', nativeLabel: 'العربية المصرية (Egyptian Arabic)', enumDescription: 'العربية المصرية (Egyptian Arabic) - AI generated', dir: 'rtl' },
-    { code: 'mr', label: 'Marathi', nativeLabel: 'मराठी (Marathi)', enumDescription: 'मराठी (Marathi) - AI generated', dir: 'ltr' },
-    { code: 'hi', label: 'Hindi', nativeLabel: 'हिन्दी (Hindi)', enumDescription: 'हिन्दी (Hindi) - AI generated', dir: 'ltr' },
     { code: 'bn', label: 'Bengali', nativeLabel: 'বাংলা (Bengali)', enumDescription: 'বাংলা (Bengali) - AI generated', dir: 'ltr' },
-    { code: 'te', label: 'Telugu', nativeLabel: 'తెలుగు (Telugu)', enumDescription: 'తెలుగు (Telugu) - AI generated', dir: 'ltr' },
-    { code: 'ko', label: 'Korean', nativeLabel: '한국어 (Korean)', enumDescription: '한국어 (Korean) - AI generated', dir: 'ltr' },
+    { code: 'arz', label: 'Egyptian Arabic', nativeLabel: 'العربية المصرية (Egyptian Arabic)', enumDescription: 'العربية المصرية (Egyptian Arabic) - AI generated', dir: 'rtl' },
+    { code: 'en', label: 'English', nativeLabel: 'English', enumDescription: 'English', dir: 'ltr' },
+    { code: 'fr', label: 'French', nativeLabel: 'Français (French)', enumDescription: 'Français (French) - AI generated', dir: 'ltr' },
+    { code: 'de', label: 'German', nativeLabel: 'Deutsch (German)', enumDescription: 'Deutsch (German) - AI generated', dir: 'ltr' },
+    { code: 'ha', label: 'Hausa', nativeLabel: 'Hausa', enumDescription: 'Hausa - AI generated', dir: 'ltr' },
+    { code: 'he', label: 'Hebrew', nativeLabel: 'עברית (Hebrew)', enumDescription: 'עברית (Hebrew) - AI generated', dir: 'rtl' },
+    { code: 'hi', label: 'Hindi', nativeLabel: 'हिन्दी (Hindi)', enumDescription: 'हिन्दी (Hindi) - AI generated', dir: 'ltr' },
+    { code: 'id', label: 'Indonesian', nativeLabel: 'Bahasa Indonesia (Indonesian)', enumDescription: 'Bahasa Indonesia (Indonesian) - AI generated', dir: 'ltr' },
+    { code: 'it', label: 'Italian', nativeLabel: 'Italiano (Italian)', enumDescription: 'Italiano (Italian) - AI generated', dir: 'ltr' },
     { code: 'ja', label: 'Japanese', nativeLabel: '日本語 (Japanese)', enumDescription: '日本語 (Japanese) - AI generated', dir: 'ltr' },
+    { code: 'ko', label: 'Korean', nativeLabel: '한국어 (Korean)', enumDescription: '한국어 (Korean) - AI generated', dir: 'ltr' },
     { code: 'zh-cn', label: 'Mandarin Chinese (Simplified)', nativeLabel: '简体中文 (Mandarin Chinese, Simplified)', enumDescription: '简体中文 (Mandarin Chinese, Simplified) - AI generated', dir: 'ltr' },
     { code: 'zh-tw', label: 'Mandarin Chinese (Traditional)', nativeLabel: '繁體中文 (Mandarin Chinese, Traditional)', enumDescription: '繁體中文 (Mandarin Chinese, Traditional) - AI generated', dir: 'ltr' },
+    { code: 'mr', label: 'Marathi', nativeLabel: 'मराठी (Marathi)', enumDescription: 'मराठी (Marathi) - AI generated', dir: 'ltr' },
+    { code: 'pcm', label: 'Nigerian Pidgin', nativeLabel: 'Naijá (Nigerian Pidgin)', enumDescription: 'Naijá (Nigerian Pidgin) - AI generated', dir: 'ltr' },
+    { code: 'pt-br', label: 'Portuguese', nativeLabel: 'Português (Brasil)', enumDescription: 'Português (Brasil) - AI generated', dir: 'ltr' },
+    { code: 'ru', label: 'Russian', nativeLabel: 'Русский (Russian)', enumDescription: 'Русский (Russian) - AI generated', dir: 'ltr' },
+    { code: 'es', label: 'Spanish', nativeLabel: 'Español (Spanish)', enumDescription: 'Español (Spanish) - AI generated', dir: 'ltr' },
+    { code: 'ar', label: 'Standard Arabic', nativeLabel: 'العربية الفصحى (Standard Arabic)', enumDescription: 'العربية الفصحى (Standard Arabic) - AI generated', dir: 'rtl' },
+    { code: 'sw', label: 'Swahili', nativeLabel: 'Kiswahili (Swahili)', enumDescription: 'Kiswahili (Swahili) - AI generated', dir: 'ltr' },
+    { code: 'te', label: 'Telugu', nativeLabel: 'తెలుగు (Telugu)', enumDescription: 'తెలుగు (Telugu) - AI generated', dir: 'ltr' },
+    { code: 'ur', label: 'Urdu', nativeLabel: 'اردو (Urdu)', enumDescription: 'اردو (Urdu) - AI generated', dir: 'rtl' },
+    { code: 'vi', label: 'Vietnamese', nativeLabel: 'Tiếng Việt (Vietnamese)', enumDescription: 'Tiếng Việt (Vietnamese) - AI generated', dir: 'ltr' },
 ];
 
 export const XLIDE_LANGUAGE_ENUM_DESCRIPTIONS: readonly string[] = XLIDE_LANGUAGE_OPTIONS.map((o) => o.enumDescription);
@@ -685,6 +685,26 @@ export function renderLanguagePickerHtml(
 
         select.addEventListener('change', () => {
             applyCopy(select.value);
+        });
+
+        if (dontShowCheckbox) {
+            dontShowCheckbox.addEventListener('change', () => {
+                vscode.postMessage({
+                    type: 'dontShowChanged',
+                    dontShowAgain: dontShowCheckbox.checked,
+                });
+            });
+        }
+
+        window.addEventListener('message', (event) => {
+            const msg = event && event.data;
+            if (!msg || typeof msg !== 'object') {
+                return;
+            }
+            if (msg.type === 'setLanguage' && typeof msg.language === 'string' && COPY[msg.language]) {
+                select.value = msg.language;
+                applyCopy(msg.language);
+            }
         });
 
         document.getElementById('applyBtn').addEventListener('click', () => {

@@ -987,7 +987,7 @@
   "ui.webviews.pqEditor.newDbQueryTitle": "استعلام Power Query جديد لقاعدة بيانات",
   "ui.webviews.pqEditor.newParameterButton": "+ باراميتر جديد",
   "ui.webviews.pqEditor.newQueryButton": "+ استعلام جديد",
-  "ui.webviews.pqEditor.noQueriesEmpty": "مفيش استعلامات. دوس على \"+ Query\" عشان تعمل واحد.",
+  "ui.webviews.pqEditor.noQueriesEmpty": "مفيش استعلامات. دوس على \"+ استعلام\" عشان تعمل واحد.",
   "ui.webviews.pqEditor.noQuerySelectedCenter": "مفيش استعلام Power Query متحدد. اعمل استعلام جديد أو باراميتر عشان تبدأ.",
   "ui.webviews.pqEditor.noQuerySelectedRight": "مفيش استعلام متحدد.",
   "ui.webviews.pqEditor.noWrap": "بدون التفاف",

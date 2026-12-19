@@ -1,7 +1,7 @@
 {
   "name": "xlide",
-  "displayName": "XLIDE: VBA for VS Code",
-  "description": "Office VBA and Visual Basic 6 in VS Code - Excel, Word, PowerPoint, Access and .vbp projects; project tree, module editing, UserForm and VB6 form designers, static analysis, unit tests, AI agent tools",
+  "displayName": "%displayName%",
+  "description": "%description%",
   "version": "12.1.0",
   "publisher": "WilliamSmithE",
   "license": "MIT",
@@ -41,7 +41,7 @@
   "capabilities": {
     "virtualWorkspaces": {
       "supported": "limited",
-      "description": "Editing, analysis and refactoring work on a workbook in a virtual workspace. Running VBA unit tests, opening the file in Excel, Word, PowerPoint or Access, and the git change marks all need a local file and a desktop editor."
+      "description": "%capabilities.virtualWorkspaces.description%"
     }
   },
   "contributes": {
@@ -61,13 +61,13 @@
           "type": "boolean",
           "scope": "machine",
           "default": true,
-          "description": "Windows only: when opening a file or running a macro, try to attach to a running instance of the file's application (Excel, Word or Access) and reuse an already-open copy of the file before opening it again. PowerPoint only ever runs one instance. Turned off, every open and F5 starts another instance, and in Word and Access each one keeps the file locked until you close it."
+          "description": "%config.xlide.officeIntegration.attachToRunning.description%"
         },
         "xlide.attachToRunningExcel": {
           "type": "boolean",
           "scope": "machine",
           "default": true,
-          "description": "Renamed to xlide.officeIntegration.attachToRunning.",
+          "description": "%config.xlide.attachToRunningExcel.description%",
           "deprecationMessage": "Renamed to xlide.officeIntegration.attachToRunning. The value here still applies until that setting is given one."
         },
         "xlide.officeIntegration.coordinationMode": {
@@ -79,7 +79,7 @@
             "closeForce"
           ],
           "default": "block",
-          "description": "Windows only: what XLIDE does when a file is open for editing in its application - Excel, Word, PowerPoint or Access - which locks it, during a module save, add, rename or delete, or F5 Run Macro at Cursor. 'block' (default, safest): refuse and ask you to close it in its application. 'closeTracked': gracefully close the file (without saving the application's stale copy) in instances XLIDE opened, then proceed. 'closeForce': close the file in any running instance, force-quitting the application if it will not close (unsafe; can lose unsaved work in its other open files). Under every mode XLIDE also closes and reopens a READ-ONLY copy, whoever opened it: Word and PowerPoint lock a file even when it is open read-only, so a save while you look at it there depends on it. XLIDE never closes a copy holding unsaved changes, read-only or not, except under 'closeForce': a read-only copy takes edits too, which only Save As can keep."
+          "description": "%config.xlide.officeIntegration.coordinationMode.description%"
         },
         "xlide.excelIntegration.coordinationMode": {
           "type": "string",
@@ -90,20 +90,20 @@
             "closeForce"
           ],
           "default": "block",
-          "description": "Renamed to xlide.officeIntegration.coordinationMode.",
+          "description": "%config.xlide.excelIntegration.coordinationMode.description%",
           "deprecationMessage": "Renamed to xlide.officeIntegration.coordinationMode. The value here still applies until that setting is given one."
         },
         "xlide.officeIntegration.reopenAfterClose": {
           "type": "boolean",
           "scope": "machine",
           "default": true,
-          "description": "Windows only: after XLIDE closes a file in its application to write to it (a module save, add, rename, or delete), reopen the file afterward so your view is restored. Turn off to leave it closed until you reopen it yourself. (F5 Run Macro at Cursor always reopens the file to run, and the Open commands open in the mode you picked; neither is affected by this setting.)"
+          "description": "%config.xlide.officeIntegration.reopenAfterClose.description%"
         },
         "xlide.excelIntegration.reopenAfterClose": {
           "type": "boolean",
           "scope": "machine",
           "default": true,
-          "description": "Renamed to xlide.officeIntegration.reopenAfterClose.",
+          "description": "%config.xlide.excelIntegration.reopenAfterClose.description%",
           "deprecationMessage": "Renamed to xlide.officeIntegration.reopenAfterClose. The value here still applies until that setting is given one."
         },
         "xlide.officeIntegration.reopenMode": {
@@ -115,7 +115,7 @@
             "readWrite"
           ],
           "default": "lastState",
-          "description": "Windows only: how XLIDE reopens a file it closed when 'Reopen After Close' is on. 'lastState' (default) puts it back the way it was, so read-only stays read-only and editable stays editable. 'readOnly' always reopens read-only. 'readWrite' reopens for editing, which locks the file again (the next XLIDE save must close it again). Access has no read-only open, so a database always reopens for editing. F5 always reopens read-only where the application allows it, regardless of this setting."
+          "description": "%config.xlide.officeIntegration.reopenMode.description%"
         },
         "xlide.excelIntegration.reopenMode": {
           "type": "string",
@@ -126,52 +126,52 @@
             "readWrite"
           ],
           "default": "lastState",
-          "description": "Renamed to xlide.officeIntegration.reopenMode.",
+          "description": "%config.xlide.excelIntegration.reopenMode.description%",
           "deprecationMessage": "Renamed to xlide.officeIntegration.reopenMode. The value here still applies until that setting is given one."
         },
         "xlide.officeIntegration.reopenReadOnlyAfterSave": {
           "type": "boolean",
           "scope": "machine",
           "default": true,
-          "description": "Windows only: when a workbook is open READ-ONLY in Excel, a module save still writes the file (a read-only open in Excel does not lock it), but Excel keeps showing its older copy. On (default), XLIDE closes and reopens the read-only copy after each save, in the background, keeping the sheet, selection and scroll you had and without running Workbook_Open again, so Excel follows your edits as you work. Only acts when the file is actually open read-only; never reopens a file you closed, and never affects a file open for editing. Word and PowerPoint lock the file even when it is read-only, so there XLIDE closes and reopens the read-only copy around every save regardless of this setting, keeping your place there too. A read-only copy you have typed into is never closed, here or anywhere."
+          "description": "%config.xlide.officeIntegration.reopenReadOnlyAfterSave.description%"
         },
         "xlide.excelIntegration.reopenReadOnlyAfterSave": {
           "type": "boolean",
           "scope": "machine",
           "default": true,
-          "description": "Renamed to xlide.officeIntegration.reopenReadOnlyAfterSave.",
+          "description": "%config.xlide.excelIntegration.reopenReadOnlyAfterSave.description%",
           "deprecationMessage": "Renamed to xlide.officeIntegration.reopenReadOnlyAfterSave. The value here still applies until that setting is given one."
         },
         "xlide.officeIntegration.trackOpenedFiles": {
           "type": "boolean",
           "scope": "machine",
           "default": true,
-          "description": "Windows only: when the coordination mode is 'closeTracked', only close files XLIDE itself opened. Turn off to close a matching file in any running instance of its application (including ones you opened manually). Ignored for 'block' and 'closeForce'."
+          "description": "%config.xlide.officeIntegration.trackOpenedFiles.description%"
         },
         "xlide.excelIntegration.trackOpenedWorkbooks": {
           "type": "boolean",
           "scope": "machine",
           "default": true,
-          "description": "Renamed to xlide.officeIntegration.trackOpenedFiles.",
+          "description": "%config.xlide.excelIntegration.trackOpenedWorkbooks.description%",
           "deprecationMessage": "Renamed to xlide.officeIntegration.trackOpenedFiles. The value here still applies until that setting is given one."
         },
         "xlide.agent.showWriteDiffs": {
           "type": "boolean",
           "scope": "machine",
           "default": true,
-          "description": "When an AI agent writes a VBA module through the XLIDE tools, open a before/after diff of the change and badge the module in the XLIDE tree with Keep / Revert actions. Agent tool writes never pass through the editor, so without this no diff appears anywhere."
+          "description": "%config.xlide.agent.showWriteDiffs.description%"
         },
         "xlide.agent.mirrorMcpEdits": {
           "type": "boolean",
           "scope": "machine",
           "default": true,
-          "description": "Show the edits the xlide-mcp server makes to a file this window shows the way XLIDE shows its own agent tools' writes: the modules reload, and with xlide.agent.showWriteDiffs on, each module the server wrote gets a before/after diff and Keep / Revert in the XLIDE tree. The server writes in its own process, so without this its edits show no diff and no Revert. The window listens on 127.0.0.1 behind a random token kept in a file only you can read. Turn off to close the port."
+          "description": "%config.xlide.agent.mirrorMcpEdits.description%"
         },
         "xlide.diagnostics.enabled": {
           "type": "boolean",
           "scope": "machine",
           "default": true,
-          "description": "Show live VBA diagnostics (structural block-balance plus high-confidence semantic checks: unterminated strings, duplicate declarations, assignment to a constant, and the Option Explicit reminder)."
+          "description": "%config.xlide.diagnostics.enabled.description%"
         },
         "xlide.analysis.visibleSeverities": {
           "type": "array",
@@ -189,13 +189,13 @@
             "warning",
             "information"
           ],
-          "description": "Global default analysis finding severities for files that do not define a file-specific value for this setting."
+          "description": "%config.xlide.analysis.visibleSeverities.description%"
         },
         "xlide.analysis.ignoreFilesOutsideTree": {
           "type": "boolean",
           "scope": "machine",
           "default": true,
-          "description": "Analyze only the modules the XLIDE tree lists: the ones inside a workbook, document, presentation or database, and the files a VB6 project names. A .bas, .cls or .frm on disk that no project claims, such as an exported copy, is not analyzed, so its findings do not repeat the real module's in the Problems panel. Completion, hover and navigation still work in those files. Turn off to analyze them as standalone modules."
+          "description": "%config.xlide.analysis.ignoreFilesOutsideTree.description%"
         },
         "xlide.analysis.ruleSeverityOverrides": {
           "type": "object",
@@ -208,7 +208,7 @@
               "warning"
             ]
           },
-          "description": "Global default guarded rule severity overrides keyed by analysis rule code. Warning and information rules can be set to 'off'; only rules marked downgrade-safe can be set from error to 'warning'."
+          "description": "%config.xlide.analysis.ruleSeverityOverrides.description%"
         },
         "xlide.analysis.untrackedRules": {
           "type": "array",
@@ -217,7 +217,7 @@
             "type": "string"
           },
           "default": [],
-          "description": "Global default analysis diagnostic rule codes hidden from tracking for files that do not define a file-specific value for this setting."
+          "description": "%config.xlide.analysis.untrackedRules.description%"
         },
         "xlide.editor.blockLayout": {
           "type": "string",
@@ -227,25 +227,25 @@
             "compact"
           ],
           "default": "comfy",
-          "description": "Controls VBA Smart Enter and block-snippet layout. 'comfy' inserts spacer lines around the editable body; 'compact' places the editable body directly above the closer."
+          "description": "%config.xlide.editor.blockLayout.description%"
         },
         "xlide.editor.continueCommentOnNewline": {
           "type": "boolean",
           "scope": "machine",
           "default": true,
-          "description": "When the line above is a VBA comment (starts with an apostrophe), pressing Enter begins the new line with an apostrophe to continue the comment. Turn off for a plain new line with no apostrophe."
+          "description": "%config.xlide.editor.continueCommentOnNewline.description%"
         },
         "xlide.editor.mirrorCommentSpacing": {
           "type": "boolean",
           "scope": "machine",
           "default": true,
-          "description": "When continuing a comment, copy the run of spaces that follows the apostrophe on the line above so the text lines up. Turn off to insert just the apostrophe with no space. Only applies when 'Continue Comment On New Line' is on."
+          "description": "%config.xlide.editor.mirrorCommentSpacing.description%"
         },
         "xlide.explorer.autoExpandCollapse": {
           "type": "boolean",
           "scope": "machine",
           "default": true,
-          "description": "Automatically reveal the active module in the XLIDE explorer and collapse the others as you switch editor tabs (a one-file, one-module accordion). Turn off to leave the tree as you arrange it - switching tabs and expanding nodes will not auto-collapse anything."
+          "description": "%config.xlide.explorer.autoExpandCollapse.description%"
         },
         "xlide.explorer.view": {
           "type": "string",
@@ -255,7 +255,7 @@
           ],
           "scope": "machine",
           "default": "tree",
-          "description": "How the XLIDE explorer arranges a project's modules. Tree lists them flat. Folders groups them by the '@Folder(\"Name.Sub\")' comment in each module's declarations, the Rubberduck convention. The Tree and Folders buttons above the explorer switch it too."
+          "description": "%config.xlide.explorer.view.description%"
         },
         "xlide.explorer.memberSort": {
           "type": "string",
@@ -267,7 +267,7 @@
           ],
           "scope": "machine",
           "default": "code",
-          "description": "The order the XLIDE explorer lists a module's members in. Code keeps the order they are written in. Name sorts them by name. Kind lists Constants, Enums, Types, Subs, Functions, then Properties, each by name. Visibility groups Public, Friend, then Private, each by name. A property's Get, Let and Set stay together in every order. The Sort Members button above the explorer switches it too."
+          "description": "%config.xlide.explorer.memberSort.description%"
         },
         "xlide.outline.sort": {
           "type": "string",
@@ -279,102 +279,102 @@
           ],
           "scope": "machine",
           "default": "code",
-          "description": "The order the XLIDE Outline view lists a module's symbols in. Code keeps the order they are written in. Name sorts them by name. Kind groups Constants, Module Variables, Enums, Types, Events, Declares, Subs, Functions, then Properties, each by name. Visibility groups Public, Friend, then Private, each by name. A property's Get, Let and Set stay together under Name, Kind, and Visibility. The Sort Outline button above the view switches it too."
+          "description": "%config.xlide.outline.sort.description%"
         },
         "xlide.outline.followCursor": {
           "type": "boolean",
           "scope": "machine",
           "default": true,
-          "description": "Automatically highlight the enclosing member in the XLIDE Outline view as you move the cursor through a VBA module. Turn off to leave the outline selection where you clicked it."
+          "description": "%config.xlide.outline.followCursor.description%"
         },
         "xlide.outline.autoExpandCollapse": {
           "type": "boolean",
           "scope": "machine",
           "default": true,
-          "description": "When XLIDE Outline follows the cursor, automatically expand the active Sub, Function, Property, Enum, or Type to show its parameters, locals, or members, and collapse the others. Turn off to leave outline nodes expanded or collapsed as you arrange them."
+          "description": "%config.xlide.outline.autoExpandCollapse.description%"
         },
         "xlide.vb6.codePage": {
           "type": "string",
           "pattern": "^\\d*$",
           "scope": "machine",
           "default": "",
-          "description": "The Windows code page VB6 project files are read and written in, such as 1251 for a project saved on a Russian Windows or 932 for a Japanese one. Leave it empty to use this machine's ANSI code page, which is the one VB6 saves in, or Windows-1252 where there is none to ask. A file with a UTF-8 byte-order mark is read as UTF-8 whatever this says."
+          "description": "%config.xlide.vb6.codePage.description%"
         },
         "xlide.docs.enabled": {
           "type": "boolean",
           "scope": "machine",
           "default": true,
-          "description": "Enrich VBA hovers and call tips with developer-defined XML documentation: '''-comments above your procedures and external metadata files found in the workspace."
+          "description": "%config.xlide.docs.enabled.description%"
         },
         "xlide.docs.metadataGlob": {
           "type": "string",
           "scope": "machine",
           "default": "**/*.vbref.xml",
-          "description": "Glob (relative to each workspace folder) that locates external VBA documentation metadata files. These describe symbols using the same XML vocabulary as '''-comments and override the built-in curated library."
+          "description": "%config.xlide.docs.metadataGlob.description%"
         },
         "xlide.language": {
           "type": "string",
           "scope": "machine",
           "enum": [
-            "id",
-            "de",
+            "bn",
+            "arz",
             "en",
-            "es",
             "fr",
+            "de",
             "ha",
+            "he",
+            "hi",
+            "id",
             "it",
-            "sw",
+            "ja",
+            "ko",
+            "zh-cn",
+            "zh-tw",
+            "mr",
             "pcm",
             "pt-br",
-            "vi",
             "ru",
-            "he",
-            "ur",
+            "es",
             "ar",
-            "arz",
-            "mr",
-            "hi",
-            "bn",
+            "sw",
             "te",
-            "ko",
-            "ja",
-            "zh-cn",
-            "zh-tw"
+            "ur",
+            "vi"
           ],
           "enumDescriptions": [
-            "Bahasa Indonesia (Indonesian) - AI generated",
-            "Deutsch (German) - AI generated",
+            "বাংলা (Bengali) - AI generated",
+            "العربية المصرية (Egyptian Arabic) - AI generated",
             "English",
-            "Español (Spanish) - AI generated",
             "Français (French) - AI generated",
+            "Deutsch (German) - AI generated",
             "Hausa - AI generated",
+            "עברית (Hebrew) - AI generated",
+            "हिन्दी (Hindi) - AI generated",
+            "Bahasa Indonesia (Indonesian) - AI generated",
             "Italiano (Italian) - AI generated",
-            "Kiswahili (Swahili) - AI generated",
+            "日本語 (Japanese) - AI generated",
+            "한국어 (Korean) - AI generated",
+            "简体中文 (Mandarin Chinese, Simplified) - AI generated",
+            "繁體中文 (Mandarin Chinese, Traditional) - AI generated",
+            "मराठी (Marathi) - AI generated",
             "Naijá (Nigerian Pidgin) - AI generated",
             "Português (Brasil) - AI generated",
-            "Tiếng Việt (Vietnamese) - AI generated",
             "Русский (Russian) - AI generated",
-            "עברית (Hebrew) - AI generated",
-            "اردو (Urdu) - AI generated",
+            "Español (Spanish) - AI generated",
             "العربية الفصحى (Standard Arabic) - AI generated",
-            "العربية المصرية (Egyptian Arabic) - AI generated",
-            "मराठी (Marathi) - AI generated",
-            "हिन्दी (Hindi) - AI generated",
-            "বাংলা (Bengali) - AI generated",
+            "Kiswahili (Swahili) - AI generated",
             "తెలుగు (Telugu) - AI generated",
-            "한국어 (Korean) - AI generated",
-            "日本語 (Japanese) - AI generated",
-            "简体中文 (Mandarin Chinese, Simplified) - AI generated",
-            "繁體中文 (Mandarin Chinese, Traditional) - AI generated"
+            "اردو (Urdu) - AI generated",
+            "Tiếng Việt (Vietnamese) - AI generated"
           ],
           "default": "en",
-          "description": "Display language for XLIDE UI, analyzer diagnostics, rule titles, quick fixes, hover labels, and refactorings. Non-English languages are currently AI generated."
+          "description": "%config.xlide.language.description%"
         },
         "xlide.performance.trace": {
           "type": "boolean",
           "scope": "machine",
           "default": false,
-          "description": "Write slow XLIDE performance trace events to the XLIDE output channel. Recent timings are always available from the Copy Performance Snapshot command."
+          "description": "%config.xlide.performance.trace.description%"
         },
         "xlide.formRun.injectShowMacro": {
           "type": "string",
@@ -385,14 +385,14 @@
           ],
           "scope": "machine",
           "default": "ask",
-          "description": "When F5 launches a UserForm in an Excel, Word or PowerPoint file, XLIDE can add a small launcher macro to the file - one sub per form, all in module XlideRun - and run it so the form opens immediately, the way F5 in the VBE does. Ask (default): confirm the first time a form needs its launcher; once that sub exists F5 just runs it, with no prompt. Always: add and show without asking. Never: F5 just opens the file. The subs stay in the file and are safe to delete. An Access form or report needs no launcher: Access opens it by name, so nothing is added to the database."
+          "description": "%config.xlide.formRun.injectShowMacro.description%"
         }
       }
     },
     "colors": [
       {
         "id": "xlide.agentEdit.foreground",
-        "description": "Colour of a module an AI agent edited, and of the project and folders that hold it, in the XLIDE tree until the edit is kept or reverted.",
+        "description": "%color.xlide.agentEdit.foreground.description%",
         "defaults": {
           "dark": "charts.orange",
           "light": "charts.orange",
@@ -420,448 +420,448 @@
     "commands": [
       {
         "command": "xlide.findInTree",
-        "title": "Find / Replace in XLIDE",
+        "title": "%command.xlide.findInTree.title%",
         "category": "XLIDE",
         "icon": "$(search)"
       },
       {
         "command": "xlide.showOutput",
-        "title": "Show Output Channel",
+        "title": "%command.xlide.showOutput.title%",
         "category": "XLIDE"
       },
       {
         "command": "xlide.dev.smoke",
-        "title": "Run Smoke Test",
+        "title": "%command.xlide.dev.smoke.title%",
         "category": "XLIDE"
       },
       {
         "command": "xlide.exportSupportBundle",
-        "title": "Export Support Bundle",
+        "title": "%command.xlide.exportSupportBundle.title%",
         "category": "XLIDE",
         "icon": "$(archive)"
       },
       {
         "command": "xlide.copyDiagnostics",
-        "title": "Copy Diagnostics",
+        "title": "%command.xlide.copyDiagnostics.title%",
         "category": "XLIDE",
         "icon": "$(clippy)"
       },
       {
         "command": "xlide.copyPerformanceSnapshot",
-        "title": "Copy Performance Snapshot",
+        "title": "%command.xlide.copyPerformanceSnapshot.title%",
         "category": "XLIDE",
         "icon": "$(pulse)"
       },
       {
         "command": "xlide.refreshExplorer",
-        "title": "Refresh",
+        "title": "%command.xlide.refreshExplorer.title%",
         "category": "XLIDE",
         "icon": "$(refresh)"
       },
       {
         "command": "xlide.openModule",
-        "title": "Open Module",
+        "title": "%command.xlide.openModule.title%",
         "category": "XLIDE",
         "icon": "$(go-to-file)"
       },
       {
         "command": "xlide.findReferences",
-        "title": "Find All References",
+        "title": "%command.xlide.findReferences.title%",
         "category": "XLIDE",
         "icon": "$(references)"
       },
       {
         "command": "xlide.newModule",
-        "title": "Add Standard Module",
+        "title": "%command.xlide.newModule.title%",
         "category": "XLIDE",
         "icon": "$(add)"
       },
       {
         "command": "xlide.addVbaProject",
-        "title": "Add VBA Project",
+        "title": "%command.xlide.addVbaProject.title%",
         "category": "XLIDE",
         "icon": "$(add)"
       },
       {
         "command": "xlide.newClassModule",
-        "title": "Add Class Module",
+        "title": "%command.xlide.newClassModule.title%",
         "category": "XLIDE",
         "icon": "$(symbol-class)"
       },
       {
         "command": "xlide.newUserForm",
-        "title": "Add UserForm",
+        "title": "%command.xlide.newUserForm.title%",
         "category": "XLIDE",
         "icon": "$(window)"
       },
       {
         "command": "xlide.newAccessForm",
-        "title": "Add Form",
+        "title": "%command.xlide.newAccessForm.title%",
         "category": "XLIDE",
         "icon": "$(window)"
       },
       {
         "command": "xlide.newAccessReport",
-        "title": "Add Report",
+        "title": "%command.xlide.newAccessReport.title%",
         "category": "XLIDE",
         "icon": "$(book)"
       },
       {
         "command": "xlide.addProjectReference",
-        "title": "Add Project Reference",
+        "title": "%command.xlide.addProjectReference.title%",
         "category": "XLIDE",
         "icon": "$(references)"
       },
       {
         "command": "xlide.removeProjectReference",
-        "title": "Remove Project Reference",
+        "title": "%command.xlide.removeProjectReference.title%",
         "category": "XLIDE",
         "icon": "$(trash)"
       },
       {
         "command": "xlide.openFormMarkup",
-        "title": "Open Form Markup",
+        "title": "%command.xlide.openFormMarkup.title%",
         "category": "XLIDE",
         "icon": "$(layout)"
       },
       {
         "command": "xlide.previewForm",
-        "title": "Open Designer",
+        "title": "%command.xlide.previewForm.title%",
         "category": "XLIDE",
         "icon": "$(layout-panel)"
       },
       {
         "command": "xlide.deleteModule",
-        "title": "Delete Module",
+        "title": "%command.xlide.deleteModule.title%",
         "category": "XLIDE"
       },
       {
         "command": "xlide.renameModule",
-        "title": "Rename Module",
+        "title": "%command.xlide.renameModule.title%",
         "category": "XLIDE"
       },
       {
         "command": "xlide.openInOfficeApp",
-        "title": "Open in Office Application",
+        "title": "%command.xlide.openInOfficeApp.title%",
         "category": "XLIDE",
         "icon": "$(link-external)"
       },
       {
         "command": "xlide.openInOfficeAppReadOnly",
-        "title": "Open in Office Application (Read Only)",
+        "title": "%command.xlide.openInOfficeAppReadOnly.title%",
         "category": "XLIDE",
         "icon": "$(link-external)"
       },
       {
         "command": "xlide.reviewAgentChange",
-        "title": "Review Agent Change",
+        "title": "%command.xlide.reviewAgentChange.title%",
         "category": "XLIDE",
         "icon": "$(diff)"
       },
       {
         "command": "xlide.compareModuleWithHead",
-        "title": "Compare Module with Git HEAD",
+        "title": "%command.xlide.compareModuleWithHead.title%",
         "category": "XLIDE",
         "icon": "$(git-compare)"
       },
       {
         "command": "xlide.compareModuleWithRevision",
-        "title": "Compare Module with Git Revision...",
+        "title": "%command.xlide.compareModuleWithRevision.title%",
         "category": "XLIDE",
         "icon": "$(git-compare)"
       },
       {
         "command": "xlide.compareProjectWithHead",
-        "title": "Compare File with Git HEAD",
+        "title": "%command.xlide.compareProjectWithHead.title%",
         "category": "XLIDE",
         "icon": "$(git-compare)"
       },
       {
         "command": "xlide.formatAllModules",
-        "title": "Format All Modules",
+        "title": "%command.xlide.formatAllModules.title%",
         "category": "XLIDE",
         "icon": "$(list-flat)"
       },
       {
         "command": "xlide.restoreModuleFromHead",
-        "title": "Restore Module from Git HEAD",
+        "title": "%command.xlide.restoreModuleFromHead.title%",
         "category": "XLIDE",
         "icon": "$(discard)"
       },
       {
         "command": "xlide.moduleHistory",
-        "title": "Show Module History",
+        "title": "%command.xlide.moduleHistory.title%",
         "category": "XLIDE",
         "icon": "$(history)"
       },
       {
         "command": "xlide.keepAgentChange",
-        "title": "Keep Agent Change",
+        "title": "%command.xlide.keepAgentChange.title%",
         "category": "XLIDE",
         "icon": "$(check)"
       },
       {
         "command": "xlide.revertAgentChange",
-        "title": "Revert Agent Change",
+        "title": "%command.xlide.revertAgentChange.title%",
         "category": "XLIDE",
         "icon": "$(discard)"
       },
       {
         "command": "xlide.keepAllAgentChanges",
-        "title": "Keep All Agent Changes",
+        "title": "%command.xlide.keepAllAgentChanges.title%",
         "category": "XLIDE",
         "icon": "$(check-all)"
       },
       {
         "command": "xlide.revertAllAgentChanges",
-        "title": "Revert All Agent Changes",
+        "title": "%command.xlide.revertAllAgentChanges.title%",
         "category": "XLIDE",
         "icon": "$(discard)"
       },
       {
         "command": "xlide.exportModulesToFolder",
-        "title": "Export All Modules to Folder",
+        "title": "%command.xlide.exportModulesToFolder.title%",
         "category": "XLIDE",
         "icon": "$(export)"
       },
       {
         "command": "xlide.importModulesFromFolder",
-        "title": "Import Modules from Folder",
+        "title": "%command.xlide.importModulesFromFolder.title%",
         "category": "XLIDE",
         "icon": "$(import)"
       },
       {
         "command": "xlide.runMacroAtCursor",
-        "title": "Run Macro at Cursor",
+        "title": "%command.xlide.runMacroAtCursor.title%",
         "category": "XLIDE",
         "icon": "$(run)"
       },
       {
         "command": "xlide.runVbaTests",
-        "title": "Unit Tests",
+        "title": "%command.xlide.runVbaTests.title%",
         "category": "XLIDE",
         "icon": "$(beaker)"
       },
       {
         "command": "xlide.validateProject",
-        "title": "Validate VBA Project",
+        "title": "%command.xlide.validateProject.title%",
         "category": "XLIDE",
         "icon": "$(check)"
       },
       {
         "command": "xlide.analyzeProject",
-        "title": "Analyze Project",
+        "title": "%command.xlide.analyzeProject.title%",
         "category": "XLIDE",
         "icon": "$(checklist)"
       },
       {
         "command": "xlide.analyzeCurrentModule",
-        "title": "Analyze Current Module",
+        "title": "%command.xlide.analyzeCurrentModule.title%",
         "category": "XLIDE",
         "icon": "$(check)"
       },
       {
         "command": "xlide.exportCurrentModuleToFolder",
-        "title": "Export/Sync Current Module",
+        "title": "%command.xlide.exportCurrentModuleToFolder.title%",
         "category": "XLIDE",
         "icon": "$(export)"
       },
       {
         "command": "xlide.importCurrentFileToProject",
-        "title": "Import Current File into Office Project",
+        "title": "%command.xlide.importCurrentFileToProject.title%",
         "category": "XLIDE",
         "icon": "$(cloud-upload)"
       },
       {
         "command": "xlide.toggleAutoImportOnSave",
-        "title": "Toggle Auto-Import on Save",
+        "title": "%command.xlide.toggleAutoImportOnSave.title%",
         "category": "XLIDE",
         "icon": "$(sync)"
       },
       {
         "command": "xlide.newProject",
-        "title": "New Macro-Enabled File",
+        "title": "%command.xlide.newProject.title%",
         "category": "XLIDE",
         "icon": "$(new-file)"
       },
       {
         "command": "xlide.openProjectSettings",
-        "title": "Open Project Settings",
+        "title": "%command.xlide.openProjectSettings.title%",
         "category": "XLIDE",
         "icon": "$(json)"
       },
       {
         "command": "xlide.openGlobalSettings",
-        "title": "Open Global Settings",
+        "title": "%command.xlide.openGlobalSettings.title%",
         "category": "XLIDE",
         "icon": "$(settings-gear)"
       },
       {
         "command": "xlide.selectLanguage",
-        "title": "Select Language",
+        "title": "%command.xlide.selectLanguage.title%",
         "category": "XLIDE",
         "icon": "$(globe)"
       },
       {
         "command": "xlide.undoRename",
-        "title": "Undo Rename",
+        "title": "%command.xlide.undoRename.title%",
         "category": "XLIDE"
       },
       {
         "command": "xlide.launchFormHost",
-        "title": "Launch Project in Host Application",
+        "title": "%command.xlide.launchFormHost.title%",
         "category": "XLIDE"
       },
       {
         "command": "xlide.explorer.showFolders",
-        "title": "Show Folders",
+        "title": "%command.xlide.explorer.showFolders.title%",
         "category": "XLIDE",
         "icon": "$(list-tree)"
       },
       {
         "command": "xlide.explorer.showTree",
-        "title": "Show Tree",
+        "title": "%command.xlide.explorer.showTree.title%",
         "category": "XLIDE",
         "icon": "$(list-flat)"
       },
       {
         "command": "xlide.explorer.sortMembers",
-        "title": "Sort Members...",
+        "title": "%command.xlide.explorer.sortMembers.title%",
         "category": "XLIDE",
         "icon": "$(list-ordered)"
       },
       {
         "command": "xlide.outline.sort",
-        "title": "Sort Outline...",
+        "title": "%command.xlide.outline.sort.title%",
         "category": "XLIDE",
         "icon": "$(list-ordered)"
       },
       {
         "command": "xlide.outline.toggleFollowCursor",
-        "title": "Toggle Outline Follow Cursor",
+        "title": "%command.xlide.outline.toggleFollowCursor.title%",
         "category": "XLIDE",
         "toggled": "xlide.outlineFollowCursor"
       },
       {
         "command": "xlide.outline.toggleAutoExpandCollapse",
-        "title": "Toggle Outline Auto-Expand on Cursor",
+        "title": "%command.xlide.outline.toggleAutoExpandCollapse.title%",
         "category": "XLIDE",
         "toggled": "xlide.outlineAutoExpandCollapse"
       },
       {
         "command": "xlide.outline.revealSymbol",
-        "title": "Go to Outline Symbol",
+        "title": "%command.xlide.outline.revealSymbol.title%",
         "category": "XLIDE"
       },
       {
         "command": "xlide.refactor.extractMethod",
-        "title": "Extract Method",
+        "title": "%command.xlide.refactor.extractMethod.title%",
         "category": "XLIDE"
       },
       {
         "command": "xlide.refactor.extractVariable",
-        "title": "Extract Variable",
+        "title": "%command.xlide.refactor.extractVariable.title%",
         "category": "XLIDE"
       },
       {
         "command": "xlide.refactor.inlineVariable",
-        "title": "Inline Variable",
+        "title": "%command.xlide.refactor.inlineVariable.title%",
         "category": "XLIDE"
       },
       {
         "command": "xlide.refactor.encapsulateField",
-        "title": "Encapsulate Field",
+        "title": "%command.xlide.refactor.encapsulateField.title%",
         "category": "XLIDE"
       },
       {
         "command": "xlide.refactor.implementInterface",
-        "title": "Implement Interface",
+        "title": "%command.xlide.refactor.implementInterface.title%",
         "category": "XLIDE"
       },
       {
         "command": "xlide.refactor.moveToModule",
-        "title": "Move to Module",
+        "title": "%command.xlide.refactor.moveToModule.title%",
         "category": "XLIDE"
       },
       {
         "command": "xlide.refactor.introduceParameter",
-        "title": "Introduce Parameter",
+        "title": "%command.xlide.refactor.introduceParameter.title%",
         "category": "XLIDE"
       },
       {
         "command": "xlide.editShape",
-        "title": "Edit Shape",
+        "title": "%command.xlide.editShape.title%",
         "category": "XLIDE",
         "icon": "$(edit)"
       },
       {
         "command": "xlide.addShape",
-        "title": "Add Shape...",
+        "title": "%command.xlide.addShape.title%",
         "category": "XLIDE",
         "icon": "$(add)"
       },
       {
         "command": "xlide.deleteShape",
-        "title": "Delete Shape",
+        "title": "%command.xlide.deleteShape.title%",
         "category": "XLIDE",
         "icon": "$(trash)"
       },
       {
         "command": "xlide.linkShapeMacro",
-        "title": "Link to Sub...",
+        "title": "%command.xlide.linkShapeMacro.title%",
         "category": "XLIDE",
         "icon": "$(link)"
       },
       {
         "command": "xlide.unlinkShapeMacro",
-        "title": "Unlink Sub",
+        "title": "%command.xlide.unlinkShapeMacro.title%",
         "category": "XLIDE"
       },
       {
         "command": "xlide.goToShapeMacro",
-        "title": "Go to Sub",
+        "title": "%command.xlide.goToShapeMacro.title%",
         "category": "XLIDE",
         "icon": "$(go-to-file)"
       },
       {
         "command": "xlide.pq.openEditor",
-        "title": "Open Power Query Editor",
+        "title": "%command.xlide.pq.openEditor.title%",
         "category": "XLIDE",
         "icon": "$(database)"
       },
       {
         "command": "xlide.pq.openCode",
-        "title": "Open Power Query M Code",
+        "title": "%command.xlide.pq.openCode.title%",
         "category": "XLIDE",
         "icon": "$(code)"
       },
       {
         "command": "xlide.pq.newQuery",
-        "title": "New Power Query",
+        "title": "%command.xlide.pq.newQuery.title%",
         "category": "XLIDE",
         "icon": "$(add)"
       },
       {
         "command": "xlide.pq.renameQuery",
-        "title": "Rename Power Query",
+        "title": "%command.xlide.pq.renameQuery.title%",
         "category": "XLIDE",
         "icon": "$(edit)"
       },
       {
         "command": "xlide.pq.duplicateQuery",
-        "title": "Duplicate Power Query",
+        "title": "%command.xlide.pq.duplicateQuery.title%",
         "category": "XLIDE",
         "icon": "$(files)"
       },
       {
         "command": "xlide.pq.deleteQuery",
-        "title": "Delete Power Query",
+        "title": "%command.xlide.pq.deleteQuery.title%",
         "category": "XLIDE",
         "icon": "$(trash)"
       },
       {
         "command": "xlide.pq.previewQuery",
-        "title": "Preview Power Query in Excel",
+        "title": "%command.xlide.pq.previewQuery.title%",
         "category": "XLIDE",
         "icon": "$(table)"
       }
@@ -869,7 +869,7 @@
     "customEditors": [
       {
         "viewType": "xlideFormDesigner",
-        "displayName": "XLIDE Form Designer",
+        "displayName": "%customEditor.xlideFormDesigner.displayName%",
         "selector": [
           {
             "filenamePattern": "*.form"
@@ -879,7 +879,7 @@
       },
       {
         "viewType": "xlideVb6FormDesigner",
-        "displayName": "XLIDE Form Designer (VB6)",
+        "displayName": "%customEditor.xlideVb6FormDesigner.displayName%",
         "selector": [
           {
             "filenamePattern": "*.frm"
@@ -900,7 +900,7 @@
           "type": "webview",
           "id": "xlide.sidebar",
           "name": "XLIDE",
-          "contextualTitle": "XLIDE Sidebar",
+          "contextualTitle": "%view.xlide.sidebar.contextualTitle%",
           "icon": "$(dashboard)"
         }
       ],
@@ -908,13 +908,13 @@
         {
           "id": "xlide.explorer",
           "name": "XLIDE",
-          "contextualTitle": "VBA Explorer",
+          "contextualTitle": "%view.xlide.explorer.contextualTitle%",
           "icon": "$(file-code)"
         },
         {
           "id": "xlide.outline",
-          "name": "XLIDE Outline",
-          "contextualTitle": "VBA Outline",
+          "name": "%view.xlide.outline.name%",
+          "contextualTitle": "%view.xlide.outline.contextualTitle%",
           "icon": "$(symbol-class)"
         }
       ]
@@ -922,7 +922,7 @@
     "viewsWelcome": [
       {
         "view": "xlide.explorer",
-        "contents": "No macro-enabled Office files (.xlsm, .xlsb, .xlam, .xltm, .xls, .docm, .dotm, .doc, .pptm, .potm, .ppsm, .ppt, .accdb, .mdb, and their template/add-in variants) or Excel workbooks with Power Query (.xlsx) were found in the current workspace.\n[Refresh](command:xlide.refreshExplorer)"
+        "contents": "%viewsWelcome.xlide.explorer.contents%"
       }
     ],
     "menus": {
@@ -1726,7 +1726,7 @@
     "languageModelTools": [
       {
         "name": "xlide_listProjects",
-        "displayName": "List Projects",
+        "displayName": "%tool.xlide_listProjects.displayName%",
         "modelDescription": "Finds all macro-enabled Office files in the current workspace and returns their absolute paths: Excel (.xlsm, .xlsb, .xlam, .xltm, .xls, .xlt, .xla), Word (.docm, .dotm, .doc, .dot), PowerPoint (.pptm, .potm, .ppsm, .ppam, .ppt, .pot, .pps, .ppa), and Access (.accdb, .accda, .mdb, .mda). Visual Basic 6 projects (.vbp) are listed too; their modules are the .bas, .cls and .frm files the manifest names. Call this first when the user has not specified a file path, or when you need to discover which files are available.",
         "toolReferenceName": "xlideListProjects",
         "canBeReferencedInPrompt": true,
@@ -1737,7 +1737,7 @@
       },
       {
         "name": "xlide_getProjectInfo",
-        "displayName": "Get Project Info",
+        "displayName": "%tool.xlide_getProjectInfo.displayName%",
         "modelDescription": "Returns a combined one-shot summary of a macro-enabled Office file: VBA modules (name + type), worksheets (name + used dimensions), and named ranges. Sheets and named ranges are populated for OOXML Excel workbooks only; for Word, PowerPoint, Access, and legacy .xls files those arrays are empty even though the file may have its own non-worksheet content. Treat the file/XLIDE virtual modules as the source of truth for VBA. Use this as the first discovery call instead of calling xlide_listModules and xlide_listSheets separately.",
         "toolReferenceName": "xlideGetProjectInfo",
         "canBeReferencedInPrompt": true,
@@ -1756,7 +1756,7 @@
       },
       {
         "name": "xlide_validateProject",
-        "displayName": "Validate VBA Project",
+        "displayName": "%tool.xlide_validateProject.displayName%",
         "modelDescription": "Checks a macro-enabled Office file's VBA project (Excel, Word, PowerPoint, or Access) for cross-structure inconsistencies and returns {issues: [...]}. An empty issues array means the project is structurally sound. Use this to audit a file before or after edits.",
         "toolReferenceName": "xlideValidateProject",
         "canBeReferencedInPrompt": true,
@@ -1775,7 +1775,7 @@
       },
       {
         "name": "xlide_analyzeProject",
-        "displayName": "Analyze VBA Project",
+        "displayName": "%tool.xlide_analyzeProject.displayName%",
         "modelDescription": "Analyzes every VBA module in a macro-enabled Office file (Excel, Word, PowerPoint, or Access) using XLIDE's VBA syntax and structural analyzer - the SAME high-confidence, false-positive-free rule engine that powers the live editor diagnostics, letting an agent VERIFY THAT ANALYSIS PASSES IN REAL TIME. Returns a JSON report: {filePath, moduleCount, errorCount, warningCount, problems: [{moduleName, moduleType, line, column, severity, code, message}]}. An empty problems array means the file's VBA passes analysis. Use this after writing or editing modules (e.g. after xlide_writeModule) or to audit an entire file. Covers block-balance, unterminated strings, duplicate declarations, Const assignment, malformed procedure headers, argument-count mismatches, unbalanced parentheses, Sub/Function-not-defined and more - each carrying an MS-VBAL spec reference. Complements XLIDE's inline ''' XML doc-comments and external *.vbref.xml metadata files, which enrich hovers and call tips for the symbols this analyzer checks. Pass moduleName to analyze just one module after editing it.",
         "toolReferenceName": "xlideAnalyzeProject",
         "canBeReferencedInPrompt": true,
@@ -1798,7 +1798,7 @@
       },
       {
         "name": "xlide_runVbaTests",
-        "displayName": "Run XLIDE VBA Tests",
+        "displayName": "%tool.xlide_runVbaTests.displayName%",
         "modelDescription": "Runs discovered '@xlide-test' VBA tests through XLIDE's production owned read-only test host in the file's own application (Excel for workbooks, Word for documents, PowerPoint for presentations, Access for databases), writes the same timestamped artifacts/status_for_ci.json as the Tests GUI, and returns JSON {ok, summary, artifacts, report}. Use this after editing VBA to verify tests pass without opening the Tests GUI. Requires the file to have the current XlideAssert.bas support module installed and the matching Office application's COM to be available. Supports narrowing by moduleName, procedureName, testIds, includeTags, excludeTags, and failFast. Set includeHostEvents true only when diagnosing host/oracle behavior.",
         "toolReferenceName": "xlideRunVbaTests",
         "canBeReferencedInPrompt": true,
@@ -1854,7 +1854,7 @@
       },
       {
         "name": "xlide_createProject",
-        "displayName": "Create New Project File or Add-In",
+        "displayName": "%tool.xlide_createProject.displayName%",
         "modelDescription": "Creates a new macro-enabled file with an empty VBA project at the given absolute path: an Excel workbook, template or add-in (.xlsm, .xlsb, .xltm, .xlam), a Word document or template (.docm, .dotm), a PowerPoint presentation or template (.pptm, .potm), or an Access database or add-in (.accdb, .accda, .mdb, .mda). The extension of filePath selects the format; each format comes from a genuine Office-authored template, never a renamed container. Legacy formats (.xls/.doc/.ppt) cannot be created. Fails if the file already exists; it never overwrites an existing file.",
         "toolReferenceName": "xlideCreateProject",
         "canBeReferencedInPrompt": true,
@@ -1873,7 +1873,7 @@
       },
       {
         "name": "xlide_listModules",
-        "displayName": "List VBA Modules",
+        "displayName": "%tool.xlide_listModules.displayName%",
         "modelDescription": "Lists all VBA modules in a macro-enabled Office file (Excel, Word, PowerPoint, or Access) or a Visual Basic 6 project (.vbp). Returns module names and types (standard, class, document, userform; a VB6 project may also list usercontrol, propertypage and designer), and the module's `@Folder` annotation when it carries one. Use this before reading or editing that file's VBA; do not infer module state from exported .bas/.cls repo files, which can be stale, unless the user explicitly asks to work on those export artifacts.",
         "toolReferenceName": "xlideListModules",
         "canBeReferencedInPrompt": true,
@@ -1892,7 +1892,7 @@
       },
       {
         "name": "xlide_listSubs",
-        "displayName": "List VBA Subs and Functions",
+        "displayName": "%tool.xlide_listSubs.displayName%",
         "modelDescription": "Lists all Sub and Function procedures in a specific VBA module. Returns procedure names, kinds (Sub/Function/Property Get/Let/Set), and line numbers.",
         "toolReferenceName": "xlideListSubs",
         "canBeReferencedInPrompt": true,
@@ -1916,7 +1916,7 @@
       },
       {
         "name": "xlide_readModule",
-        "displayName": "Read VBA Module",
+        "displayName": "%tool.xlide_readModule.displayName%",
         "modelDescription": "Canonical way to read VBA source. Reads the full source of a module from the macro-enabled Office file (Excel, Word, PowerPoint, or Access) and returns raw VBA text including Attribute declarations. These files are binary containers, not text - always read VBA through this tool or through the XLIDE virtual file system (modules opened from the XLIDE tree are live module documents at xlide-vba:// URIs), never by opening the container file directly. Do not read exported .bas/.cls/.frm files in the project as a substitute, even when they look current: they are one-way artifacts and can be stale. Read those only when the user explicitly asks about the export artifacts themselves. Returns a contentToken on the first line: pass it back as expectedContentToken when writing so the write is refused if the module changed in the meantime. For a large module, pass ranges (line ranges) or procedures (names) to read only the parts you need, several in one call: each comes under a line naming its lines, ready to name back to xlide_editModule. startLine/endLine read one window.",
         "toolReferenceName": "xlideReadModule",
         "canBeReferencedInPrompt": true,
@@ -1974,7 +1974,7 @@
       },
       {
         "name": "xlide_writeModule",
-        "displayName": "Write VBA Module",
+        "displayName": "%tool.xlide_writeModule.displayName%",
         "modelDescription": "Canonical way to edit VBA. Writes VBA source directly into the macro-enabled Office file (Excel, Word, PowerPoint, or Access; Access runs the compiled project, so a write there takes effect when Access next opens the database and recompiles) and saves automatically. These files are binary containers, so VBA changes persist only through XLIDE. Make every change with this tool, even to a module the user has open: modules opened from the XLIDE tree are live xlide-vba:// documents, and an edit made to one with a generic file-edit tool is saved into the file without XLIDE's review - the user gets no before/after diff and no tree badge for it. Edit such a document directly only when the user asks you to. Never edit the container file with generic file/text tools, and do not write exported .bas/.cls/.frm files in the project as a way of changing VBA - those are one-way artifacts that no host reads back, so editing one changes nothing. Touch them only when the user explicitly asks. Creates the module if it does not exist (optionally pass kind='class'; default is standard). IMPORTANT: Use only ASCII characters to avoid character mangling - no Unicode, emoji, or accented characters. Pass expectedContentToken from the read you based this edit on: without it, a change made by the host application or a user after your read is overwritten silently. After a chat-driven write, XLIDE shows the user a before/after diff and badges the module in its tree with Keep/Revert actions until they decide (xlide.agent.showWriteDiffs). A revert restores the pre-write source, or removes a module this write created, so if the user mentions reverting, re-read the module before editing further.",
         "toolReferenceName": "xlideWriteModule",
         "canBeReferencedInPrompt": true,
@@ -2015,7 +2015,7 @@
       },
       {
         "name": "xlide_editModule",
-        "displayName": "Edit VBA Module",
+        "displayName": "%tool.xlide_editModule.displayName%",
         "modelDescription": "Changes parts of a VBA module in one call and saves the macro-enabled Office file: replaces line ranges, replaces whole procedures by name, and inserts after a line, any number of edits together. Use this for a change to part of a large module; use xlide_writeModule to create a module or rewrite all of it. Every line number means the module as xlide_readModule last showed it, whatever the edits above it add or remove, so read first and pass that read's contentToken as expectedContentToken (required): the call is refused if the module changed since. A procedure's lines are the comment lines directly above its header, the header, through its End line, so text for a procedure edit includes its header and End line; the blank lines between procedures are left alone. Two edits that touch the same lines are refused. The result names the lines each edit now occupies and the module's new contentToken. Like xlide_writeModule, a chat-driven call shows the user a before/after diff and badges the module in the XLIDE tree with Keep/Revert. IMPORTANT: Use only ASCII characters in the text.",
         "toolReferenceName": "xlideEditModule",
         "canBeReferencedInPrompt": true,
@@ -2077,7 +2077,7 @@
       },
       {
         "name": "xlide_renameModule",
-        "displayName": "Rename VBA Module",
+        "displayName": "%tool.xlide_renameModule.displayName%",
         "modelDescription": "Renames a VBA module in a macro-enabled Office file (Excel, Word, PowerPoint, or Access) and saves it. Operates on the live XLIDE module - do not rename the container file or its exported .bas/.cls files to rename a module. Use this to change a module's name. After renaming, any references to the old name in other modules must be updated manually with xlide_writeModule. A document module (ThisWorkbook, a sheet module, ThisDocument) cannot be renamed: its name is also the code name its document keeps.",
         "toolReferenceName": "xlideRenameModule",
         "canBeReferencedInPrompt": true,
@@ -2106,7 +2106,7 @@
       },
       {
         "name": "xlide_deleteModule",
-        "displayName": "Delete VBA Module",
+        "displayName": "%tool.xlide_deleteModule.displayName%",
         "modelDescription": "Permanently deletes a VBA module from a macro-enabled Office file (Excel, Word, PowerPoint, or Access) and saves it. Operates on the live XLIDE module - do not delete the container file or its exported .bas/.cls files to remove a module. This cannot be undone. Only delete standard or class modules; document modules (such as ThisWorkbook, a sheet module, or ThisDocument) cannot be deleted.",
         "toolReferenceName": "xlideDeleteModule",
         "canBeReferencedInPrompt": true,
@@ -2130,7 +2130,7 @@
       },
       {
         "name": "xlide_listSheets",
-        "displayName": "List Excel Sheets",
+        "displayName": "%tool.xlide_listSheets.displayName%",
         "modelDescription": "Lists all worksheet names and their used cell ranges (dimensions) in an Excel file. Call this first whenever the sheet name is unknown before using xlide_readCells, xlide_readFormulas, xlide_writeCells, or xlide_editShape. Returns an array of {name, dimensions} objects where dimensions is in A1 notation (e.g. 'A1:D20') or empty for a blank sheet.",
         "toolReferenceName": "xlideListSheets",
         "canBeReferencedInPrompt": true,
@@ -2149,7 +2149,7 @@
       },
       {
         "name": "xlide_readCells",
-        "displayName": "Read Excel Cells",
+        "displayName": "%tool.xlide_readCells.displayName%",
         "modelDescription": "Reads computed cell values (not formulas) from a worksheet in an Excel file. Returns a 2D array of values (rows x columns). If the sheet name is unknown, call xlide_listSheets first. To read raw formulas instead, use xlide_readFormulas. Formula results are the ones Excel last calculated: after xlide_writeCells, the written formulas read as null and the formulas that depend on changed cells keep their old results until the workbook is next opened in Excel, which recalculates it.",
         "toolReferenceName": "xlideReadCells",
         "canBeReferencedInPrompt": true,
@@ -2178,7 +2178,7 @@
       },
       {
         "name": "xlide_readFormulas",
-        "displayName": "Read Excel Formulas",
+        "displayName": "%tool.xlide_readFormulas.displayName%",
         "modelDescription": "Reads raw cell content including formula strings (e.g. '=SUM(A1:A10)') from a worksheet. Use this instead of xlide_readCells when you need to understand or reproduce spreadsheet logic. Returns a 2D array; formula cells contain the formula string, non-formula cells contain their value. Formulas read as Excel shows them: =XLOOKUP(...) rather than the file's _xlfn.XLOOKUP(...), F2# for a spill range, and each cell of a shared formula with its own references. The cells a dynamic array spills into, and the cells of an array formula after its first, hold values.",
         "toolReferenceName": "xlideReadFormulas",
         "canBeReferencedInPrompt": true,
@@ -2207,7 +2207,7 @@
       },
       {
         "name": "xlide_writeCells",
-        "displayName": "Write Excel Cells",
+        "displayName": "%tool.xlide_writeCells.displayName%",
         "modelDescription": "Writes values to a range of cells in a worksheet in an Excel file. The file is saved automatically. If the sheet name is unknown, call xlide_listSheets first. A string starting with = is a formula, written as you would type it into Excel 365: =XLOOKUP(...), =FILTER(...) and =SEQUENCE(...) work without prefixes, and a formula whose result is an array spills. Each formula is checked as Excel checks a typed one (argument counts, references, sheet and table names), and if Excel would reject any of them nothing is written and the error names the cell and the problem. Written cells keep their formatting, and new cells take their row's or column's. Writing part of an array formula is refused; a value inside a spill range blocks the spill (#SPILL!), as in Excel. Excel recalculates the workbook the next time it opens it. IMPORTANT: Use only ASCII characters (a-z, A-Z, 0-9, and standard ASCII punctuation) to avoid character mangling. Avoid Unicode, emoji, accented characters, and special symbols.",
         "toolReferenceName": "xlideWriteCells",
         "canBeReferencedInPrompt": true,
@@ -2245,7 +2245,7 @@
       },
       {
         "name": "xlide_listReferences",
-        "displayName": "List Project References",
+        "displayName": "%tool.xlide_listReferences.displayName%",
         "modelDescription": "Lists the type libraries a VBA project references, as the VBE Tools > References dialog shows them: the name the project knows each by, whether it is a registered library, another VBA project or a control, and the libid, which carries the library GUID, its version and the path it was registered at. A project that references another Office application can name that application types, so this is what says whether Excel.Application means anything in a Word document; XLIDE analyzes such a module against both object models. Call this to find out which applications a project drives, before reading code that names one. A VB6 project keeps its references in the .vbp manifest and answers with an empty list.",
         "toolReferenceName": "xlideListReferences",
         "canBeReferencedInPrompt": true,
@@ -2264,7 +2264,7 @@
       },
       {
         "name": "xlide_addReference",
-        "displayName": "Add Project Reference",
+        "displayName": "%tool.xlide_addReference.displayName%",
         "modelDescription": "Adds a reference to another Office application's type library to a VBA project, the way the VBE Tools > References dialog does. A project needs one to name that application's types early bound: without it, Dim xl As Excel.Application in a Word document does not compile (\"User-defined type not defined\") and the whole project stops compiling, which is what XLIDE reports as missing-library-reference. Use it when code names a library the project does not reference; call xlide_listReferences first to see what it already has. Late binding - Dim x As Object with CreateObject(\"Excel.Application\") - needs no reference at all, so prefer that where the code should run without one. The libraries that can be added are excel, word, powerpoint, access, scripting (Microsoft Scripting Runtime, for Dictionary and FileSystemObject) and outlook (for Outlook.Application, MailItem and the rest of Outlook early bound). Adding one the project already has changes nothing. A VB6 project keeps its references in the .vbp manifest, which XLIDE does not write.",
         "toolReferenceName": "xlideAddReference",
         "canBeReferencedInPrompt": true,
@@ -2296,7 +2296,7 @@
       },
       {
         "name": "xlide_removeReference",
-        "displayName": "Remove Project Reference",
+        "displayName": "%tool.xlide_removeReference.displayName%",
         "modelDescription": "Removes a type-library reference from a VBA project, as unchecking it in the VBE Tools > References dialog does. Name the library as xlide_listReferences reports it (Excel, Word, PowerPoint, Access, Office, stdole, MSForms, or another project). Code that still names the library early bound stops compiling the moment the reference goes - the VBE reports \"User-defined type not defined\" and the whole project stops compiling - so read the modules first and rewrite them to late binding, or leave the reference alone. Removing one the project does not have changes nothing. Microsoft Forms is refused while the project still has a UserForm, which cannot be instantiated without it. A VB6 project keeps its references in the .vbp manifest, which XLIDE does not write.",
         "toolReferenceName": "xlideRemoveReference",
         "canBeReferencedInPrompt": true,
@@ -2320,7 +2320,7 @@
       },
       {
         "name": "xlide_listShapes",
-        "displayName": "List Shapes",
+        "displayName": "%tool.xlide_listShapes.displayName%",
         "modelDescription": "Lists the shapes on the surfaces of a macro-enabled Office file: a worksheet in Excel, a slide in PowerPoint, or a story in Word (the body, each header and each footer). Covers AutoShapes, text boxes, pictures, charts, groups, PowerPoint placeholders, Word drawing canvases, and Excel form controls (buttons, check boxes, drop-downs, ...) and ActiveX controls. For each shape it returns its name, kind, and when set its geometry, its macro (the Sub a click runs, as Proc or Module.Proc), text, alt text and whether it is hidden; a group or canvas lists its members in shapes. Where its kind has them it also returns how the shape looks: rotation in degrees; fill and line, each of type none, solid or other, with color as #RRGGBB, transparency in percent, weight in points and dash, where automatic means the look comes from the shape's style and the theme; font, the font of its text; and zOrder, its place in the stacking of the surface's top-level shapes, 1 at the back. In Excel each surface also gives codeName, the name of the sheet's module in the VBA project. Excel reports the cells a shape covers as range; Word and PowerPoint report left, top, width and height in points, and Word also reports placement (inline with the text, or anchored). Omit surface to list every surface. Call this before xlide_editShape to learn shape and surface names, and to find which Subs a file wires to its shapes. Word shapes cannot run macros at all, and Excel ActiveX controls run event procedures in the sheet module (such as CommandButton1_Click) rather than a macro.",
         "toolReferenceName": "xlideListShapes",
         "canBeReferencedInPrompt": true,
@@ -2343,7 +2343,7 @@
       },
       {
         "name": "xlide_editShape",
-        "displayName": "Edit Shape",
+        "displayName": "%tool.xlide_editShape.displayName%",
         "modelDescription": "Adds, changes or deletes one shape on a surface of a macro-enabled Office file, and links shapes to macros. The file is saved automatically. Works on an Excel worksheet, a PowerPoint slide, and a Word story (the body, a header or a footer). action add needs type (rectangle, roundedRectangle, oval, textBox, or button for an Excel form-control button) and a position: in Excel, range, the cells the shape covers such as 'B2:D3'; in PowerPoint, left and top in points (width and height default to 120 by 60); in Word, left and top make it a floating shape, and omitting both makes it inline with the text. name, text, macro and altText are optional, and the result gives the name the host would have picked when name is left out. action update changes the named shape: range (Excel) or left, top, width and height (Word and PowerPoint) move or resize it, text sets its text, macro sets the Sub a click runs, linkedCell and inputRange set an Excel form control's cell link and list, altText sets its alt text, newName renames it, hidden hides or shows it, rotation turns it, zOrder restacks it, and fill, line and font restyle it; add takes these too; properties left out stay as they are, and an empty string removes a macro, cell link, list or alt text. action delete removes the named shape. A macro is a Public Sub with no required parameters, given as Proc or Module.Proc, and it must already exist in the VBA project, so write the Sub first with xlide_writeModule. WORD CANNOT RUN A MACRO FROM A SHAPE - its shapes have no OnAction and no ActionSettings, and the file format has nowhere to keep one - so use macro only on Excel and PowerPoint. Pictures and charts are listed, moved, renamed and deleted but cannot be added, since that needs image or data bytes. Call xlide_listShapes first for shape and surface names. Excel ActiveX controls are listed but not edited, and a shape inside a group or a Word drawing canvas is moved or deleted with its container. IMPORTANT: Use only ASCII characters (a-z, A-Z, 0-9, and standard ASCII punctuation) to avoid character mangling. Avoid Unicode, emoji, accented characters, and special symbols.",
         "toolReferenceName": "xlideEditShape",
         "canBeReferencedInPrompt": true,
@@ -2561,7 +2561,7 @@
       },
       {
         "name": "xlide_exportModules",
-        "displayName": "Export VBA Modules to Folder",
+        "displayName": "%tool.xlide_exportModules.displayName%",
         "modelDescription": "Exports all VBA modules from a macro-enabled Office file (Excel, Word, PowerPoint, or Access) to a folder using <file>.xlide_settings.json behavior shared with UI commands. This is a sync/export operation, not the primary agent editing surface: read and write module code through xlide_readModule/xlide_writeModule unless the user explicitly asks to manage exported repo files. Uses live module reads from the file. Supports exportMode exportAll (default: export every module, no deletes) and trueUp (export every module, then remove stale .bas/.cls module files missing from the file).",
         "toolReferenceName": "xlideExportModules",
         "canBeReferencedInPrompt": true,
@@ -2600,7 +2600,7 @@
       },
       {
         "name": "xlide_importModules",
-        "displayName": "Import VBA Modules from Folder",
+        "displayName": "%tool.xlide_importModules.displayName%",
         "modelDescription": "Applies the .bas, .cls and .frm module files in a folder to a macro-enabled Office file (Excel, Word, PowerPoint, or Access), as the Import Modules from Folder command does, and saves the file. Standard and class modules are updated or created from their files; a document module (a sheet, ThisWorkbook, ThisDocument) or a UserForm is updated when the file already has it and skipped otherwise; a file whose code matches the module is skipped as unchanged. This is a sync operation for files the user keeps on disk, not the way to edit VBA: read and write module code through xlide_readModule, xlide_writeModule and xlide_editModule unless the user explicitly asks to import exported files. importFolder defaults to the folder the file's <file>.xlide_settings.json records from its last export. importMode updateOnly (default) updates and creates; trueUpStandardClass also deletes the file's standard and class modules that have no file in the folder. Pass modules to import only those. The confirmation shown to the user says what would be updated, created, deleted and skipped. A chat-driven import shows the user a before/after diff of each module it wrote and badges it in the XLIDE tree with Keep/Revert.",
         "toolReferenceName": "xlideImportModules",
         "canBeReferencedInPrompt": true,
@@ -2650,7 +2650,7 @@
       },
       {
         "name": "xlide_configureExportMode",
-        "displayName": "Configure VBA Export Mode",
+        "displayName": "%tool.xlide_configureExportMode.displayName%",
         "modelDescription": "Sets the persistent per-file exportMode in <file>.xlide_settings.json beside the macro-enabled Office file (Excel, Word, PowerPoint, or Access). Use exportAll by default unless the user explicitly asks to delete stale .bas/.cls module files missing from the file.",
         "toolReferenceName": "xlideConfigureExportMode",
         "canBeReferencedInPrompt": true,
@@ -2678,7 +2678,7 @@
       },
       {
         "name": "xlide_searchModules",
-        "displayName": "Search VBA Modules",
+        "displayName": "%tool.xlide_searchModules.displayName%",
         "modelDescription": "Searches the VBA source of every module in a macro-enabled Office file (Excel, Word, PowerPoint, or Access) and returns the matching lines with their module name and 1-based line number. Use this instead of reading every module to find where a name is declared or used. Case-insensitive by default.",
         "toolReferenceName": "xlideSearchModules",
         "canBeReferencedInPrompt": true,
@@ -2711,11 +2711,11 @@
             "query"
           ]
         },
-        "userDescription": "Search across all VBA modules in a macro-enabled file"
+        "userDescription": "%tool.xlide_searchModules.userDescription%"
       },
       {
         "name": "xlide_gitChanges",
-        "displayName": "VBA Changes Since a Git Revision",
+        "displayName": "%tool.xlide_gitChanges.displayName%",
         "modelDescription": "Lists what changed inside a macro-enabled Office file (Excel, Word, PowerPoint, or Access) since a git revision, HEAD by default: one entry per module that was modified, added, or removed, each with a unified diff of the module's VBA (the committed module on the left, the file on disk on the right). Git itself can only say that the whole file changed, so use this to review a change, summarize it, or write a commit message for a file. Answers with tracked:false and a reason when the file is outside a repository, not tracked by git, or absent at the revision. Pass moduleName to get one module's diff, or revision (a commit hash, tag, or branch) to compare against something other than HEAD.",
         "toolReferenceName": "xlideGitChanges",
         "canBeReferencedInPrompt": true,
@@ -2742,7 +2742,7 @@
       },
       {
         "name": "xlide_listQueries",
-        "displayName": "XLIDE: List Power Queries",
+        "displayName": "%tool.xlide_listQueries.displayName%",
         "canBeReferencedInPrompt": true,
         "toolReferenceName": "xlideListQueries",
         "modelDescription": "List all Power Query M queries and query groups inside an Excel workbook (.xlsx, .xlsm, .xlsb, .xlam, .xltm), including step counts and query dependencies.",
@@ -2761,7 +2761,7 @@
       },
       {
         "name": "xlide_readQuery",
-        "displayName": "XLIDE: Read Power Query",
+        "displayName": "%tool.xlide_readQuery.displayName%",
         "canBeReferencedInPrompt": true,
         "toolReferenceName": "xlideReadQuery",
         "modelDescription": "Read the full M formula, applied steps, dependencies, metadata, and contentToken of a Power Query inside an Excel workbook.",
@@ -2785,7 +2785,7 @@
       },
       {
         "name": "xlide_writeQuery",
-        "displayName": "XLIDE: Write Power Query",
+        "displayName": "%tool.xlide_writeQuery.displayName%",
         "canBeReferencedInPrompt": true,
         "toolReferenceName": "xlideWriteQuery",
         "modelDescription": "Create or update a Power Query M formula in an Excel workbook (.xlsx, .xlsm, .xlsb, .xlam, .xltm), automatically creating DataMashup if absent.",
@@ -2830,7 +2830,7 @@
       },
       {
         "name": "xlide_renameQuery",
-        "displayName": "XLIDE: Rename Power Query",
+        "displayName": "%tool.xlide_renameQuery.displayName%",
         "canBeReferencedInPrompt": true,
         "toolReferenceName": "xlideRenameQuery",
         "modelDescription": "Rename a Power Query in an Excel workbook and optionally update references in dependent queries.",
@@ -2863,7 +2863,7 @@
       },
       {
         "name": "xlide_deleteQuery",
-        "displayName": "XLIDE: Delete Power Query",
+        "displayName": "%tool.xlide_deleteQuery.displayName%",
         "canBeReferencedInPrompt": true,
         "toolReferenceName": "xlideDeleteQuery",
         "modelDescription": "Delete a Power Query from an Excel workbook.",
@@ -2887,7 +2887,7 @@
       },
       {
         "name": "xlide_previewQuery",
-        "displayName": "XLIDE: Preview Power Query",
+        "displayName": "%tool.xlide_previewQuery.displayName%",
         "canBeReferencedInPrompt": true,
         "toolReferenceName": "xlidePreviewQuery",
         "modelDescription": "Evaluate a Power Query via Excel COM on Windows (or offline literal #table preview) and return columns and sample rows.",
@@ -2925,7 +2925,7 @@
     "mcpServerDefinitionProviders": [
       {
         "id": "xlide.agentTools",
-        "label": "XLIDE VBA Tools"
+        "label": "%mcp.xlide.agentTools.label%"
       }
     ]
   },

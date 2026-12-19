@@ -8,7 +8,7 @@ import { webviewHeadHtml } from './webview/page';
 import { DebouncedRefresher, RefreshGate } from './webview/refresh';
 import { renderWebviewTemplate } from './webview/templates';
 import { errorMessage } from './util/errors';
-import { getActiveUiLanguage, getActiveUiTextDirection, hasActiveUiMessages, uiT } from './uiI18n';
+import { getActiveUiLanguage, getActiveUiTextDirection, hasActiveUiMessages, onDidChangeUiLanguage, uiT } from './uiI18n';
 import './uiI18nWebviewsCatalog';
 
 export interface ModuleSyncApplyResult {
@@ -34,7 +34,7 @@ export interface ModuleSyncSettings {
 
 export interface ModuleSyncPreviewOptions {
     onChooseFolder?: (current: ModuleSyncSettings) => Promise<ModuleSyncPlan | undefined>;
-    onRefresh?: (settings: ModuleSyncSettings) => Promise<ModuleSyncPlan>;
+    onRefresh?: (settings: ModuleSyncSettings, context?: { reason?: 'user' | 'language' }) => Promise<ModuleSyncPlan>;
     onReloadProjectSettings?: () => Promise<ModuleSyncPlan | undefined>;
     onSaveSettings?: (settings: ModuleSyncSettings) => Promise<ModuleSyncApplyResult>;
 }
@@ -278,7 +278,7 @@ export function openModuleSyncPreview(
                 try {
                     await measurePerformance('moduleSync.refreshSettings', currentPlan.direction, async () => {
                         await runExclusive(async () => {
-                            const nextPlan = await refresh(settingsFromMessage(currentPlan, message));
+                            const nextPlan = await refresh(settingsFromMessage(currentPlan, message), { reason: 'user' });
                             if (disposed) { return; }
                             updateCurrentPlan(nextPlan);
                             await safePostMessage({
@@ -344,8 +344,22 @@ export function openModuleSyncPreview(
                 await safePostMessage({ type: 'error', error });
             }
         });
-        const configSub = vscode.workspace.onDidChangeConfiguration?.((event) => {
-            if (!event.affectsConfiguration('xlide.language') || disposed) {
+        let pendingLanguageRefresh = false;
+        const runLanguageRefresh = (): void => {
+            if (disposed) {
+                return;
+            }
+            if (gate.inFlight) {
+                if (!pendingLanguageRefresh) {
+                    pendingLanguageRefresh = true;
+                    gate.onceIdle(() => {
+                        if (!pendingLanguageRefresh || disposed) {
+                            return;
+                        }
+                        pendingLanguageRefresh = false;
+                        runLanguageRefresh();
+                    });
+                }
                 return;
             }
             panel.title = currentPlan.direction === 'export'
@@ -354,7 +368,7 @@ export function openModuleSyncPreview(
             const refresh = options.onRefresh;
             if (refresh) {
                 void runExclusive(async () => {
-                    const nextPlan = await refresh(settingsFromPlan(currentPlan));
+                    const nextPlan = await refresh(settingsFromPlan(currentPlan), { reason: 'language' });
                     if (disposed) { return; }
                     updateCurrentPlan(nextPlan);
                     panel.title = currentPlan.direction === 'export'
@@ -365,10 +379,13 @@ export function openModuleSyncPreview(
             } else {
                 panel.webview.html = renderModuleSyncHtml(currentPlan);
             }
+        };
+        const languageSub = onDidChangeUiLanguage(() => {
+            runLanguageRefresh();
         });
         panel.onDidDispose(() => {
             disposed = true;
-            configSub?.dispose();
+            languageSub.dispose();
             folderRefresher.dispose();
             settingsRefresher.dispose();
             disposeFolderWatcher();

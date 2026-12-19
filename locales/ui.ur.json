@@ -987,7 +987,7 @@
   "ui.webviews.pqEditor.newDbQueryTitle": "نئی ڈیٹا بیس Power Query",
   "ui.webviews.pqEditor.newParameterButton": "+ نیا پیرامیٹر",
   "ui.webviews.pqEditor.newQueryButton": "+ نئی کوئری",
-  "ui.webviews.pqEditor.noQueriesEmpty": "کوئی کوئری نہیں ملی۔ نئی بنانے کے لیے \"+ Query\" پر کلک کریں۔",
+  "ui.webviews.pqEditor.noQueriesEmpty": "کوئی کوئری نہیں ملی۔ نئی بنانے کے لیے \"+ کوئیری\" پر کلک کریں۔",
   "ui.webviews.pqEditor.noQuerySelectedCenter": "کوئی Power Query منتخب نہیں ہے۔ شروع کرنے کے لیے نئی کوئری یا پیرامیٹر بنائیں۔",
   "ui.webviews.pqEditor.noQuerySelectedRight": "کوئی کوئری منتخب نہیں ہے۔",
   "ui.webviews.pqEditor.noWrap": "ریپ نہ کریں",

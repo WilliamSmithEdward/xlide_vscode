@@ -25,7 +25,7 @@
   "pq.diag.unterminatedQuotedIdentifier": "未终止的带引号标识符 (缺少右引号 \")。",
   "pq.diag.unterminatedStringLiteral": "未终止的字符串字面量 (缺少右引号 \")。",
   "pq.diag.unusedStep": "步骤 '{name}' 从未被后续步骤或 'in' 结果引用。",
-  "rule.addressof-misuse.title": "在不允许的位置使用了 AddressOf",
+  "rule.addressof-misuse.title": "在 VBE 不允许的位置使用 AddressOf",
   "rule.ambiguous-enum-member.title": "存在歧义的 Enum 成员引用",
   "rule.ambiguous-project-procedure.title": "对两个模块共同导出的名称进行无限定调用存在歧义",
   "rule.analysis-suppression-directive.title": "无效的 XLIDE 分析抑制指令",

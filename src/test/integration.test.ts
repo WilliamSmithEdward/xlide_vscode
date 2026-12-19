@@ -59,3 +59,4 @@ import './liveDiagnosticsPerformance.test';
 
 import './runtimeAssignment.test';
 import './moduleSearch.test';
+import './localizationResponsiveness.test';

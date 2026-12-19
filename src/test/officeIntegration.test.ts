@@ -33,9 +33,12 @@ suite('Office integration', () => {
 		assert.equal(titles.get('xlide.openInOfficeAppReadOnly'), 'Open in Office Application (Read Only)');
 		assert.equal(titles.has('xlide.openWorkbook'), false);
 		assert.deepEqual(
-			declared.filter((entry) => /excel|workbook/i.test(entry.title)).map((entry) => entry.title),
+			declared
+				// Power Query DataMashup (`xlide.pq.*`) only exists in Excel workbooks; VBA commands must stay host-neutral.
+				.filter((entry) => !entry.command.startsWith('xlide.pq.') && /excel|workbook/i.test(entry.title))
+				.map((entry) => entry.title),
 			[],
-			'no command title should name one application',
+			'no VBA command title should name one application',
 		);
 	});
 

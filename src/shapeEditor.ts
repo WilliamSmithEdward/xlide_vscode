@@ -30,7 +30,7 @@ import { isProjectLockedError, projectIdentityKey, reportProjectLocked } from '.
 import { formatChangeSummary, withWriteAudit } from './xlideWriteAudit';
 import type { ShapeEdit, ShapeInfo } from './vba/shapes';
 import { canRunMacro } from './vba/shapeCapabilities';
-import { getActiveUiLanguage, getActiveUiTextDirection, hasActiveUiMessages, uiT } from './uiI18n';
+import { getActiveUiLanguage, getActiveUiTextDirection, hasActiveUiMessages, onDidChangeUiLanguage, uiT } from './uiI18n';
 import './uiI18nWebviewsCatalog';
 
 export interface ShapeEditorDeps {
@@ -128,6 +128,11 @@ export async function openShapeEditor(
 	}
 }
 
+type ShapeEditorWebviewModel = ShapeEditorModel & {
+	filePath?: string;
+	shapePath?: string;
+};
+
 async function createShapeEditor(
 	deps: ShapeEditorDeps,
 	context: vscode.ExtensionContext,
@@ -155,8 +160,14 @@ async function createShapeEditor(
 	}
 	const needsMacros = fresh.host !== 'word' && (!fresh.shape || canRunMacro(fresh.host, fresh.shape.kind));
 	const macros = needsMacros ? await shapeMacros(deps, filePath) : [];
-	const buildModel = (): ShapeEditorModel =>
-		shapeEditorModel(fresh, macros, fresh.shape ? shapeKindLabel(fresh.shape.kind) : undefined);
+	const resolvedShapePath = fresh.shape
+		? JSON.stringify(target.shapePath ?? [fresh.shape.name])
+		: '';
+	const buildModel = (): ShapeEditorWebviewModel => ({
+		...shapeEditorModel(fresh, macros, fresh.shape ? shapeKindLabel(fresh.shape.kind) : undefined),
+		filePath,
+		shapePath: resolvedShapePath,
+	});
 	openShapeEditorPanel(deps, context, filePath, buildModel, key);
 }
 
@@ -164,7 +175,7 @@ function openShapeEditorPanel(
 	deps: ShapeEditorDeps,
 	context: vscode.ExtensionContext,
 	filePath: string,
-	buildModel: () => ShapeEditorModel,
+	buildModel: () => ShapeEditorWebviewModel,
 	key: string,
 ): void {
 	let model = buildModel();
@@ -185,13 +196,20 @@ function openShapeEditorPanel(
 	);
 	openEditors.set(key, panel);
 	panel.webview.html = renderShapeEditorHtml(model);
-	let writePending = false, disposed = false;
-	const configSub = vscode.workspace.onDidChangeConfiguration?.((event) => {
-		if (!disposed && event.affectsConfiguration('xlide.language')) {
-			model = buildModel();
-			panel.title = panelTitleFor(model);
-			panel.webview.html = renderShapeEditorHtml(model);
+	let writePending = false, disposed = false, pendingLanguageRefresh = false;
+	const refreshLanguage = (): void => {
+		if (disposed) { return; }
+		model = buildModel();
+		panel.title = panelTitleFor(model);
+		panel.webview.html = renderShapeEditorHtml(model);
+	};
+	const langSub = onDidChangeUiLanguage(() => {
+		if (disposed) { return; }
+		if (writePending) {
+			pendingLanguageRefresh = true;
+			return;
 		}
+		refreshLanguage();
 	});
 	const messages = panel.webview.onDidReceiveMessage(async (message: { type?: string; values?: ShapeFormValues; macro?: string; dirty?: boolean }) => {
 		if (disposed) { return; }
@@ -232,12 +250,18 @@ function openShapeEditorPanel(
 				await safePostShapeMessage(panel, { type: 'error', error: errorMessage(err) });
 			}
 		} finally {
-			if (writing) { writePending = false; }
+			if (writing) {
+				writePending = false;
+				if (pendingLanguageRefresh && !disposed) {
+					pendingLanguageRefresh = false;
+					refreshLanguage();
+				}
+			}
 		}
 	});
 	panel.onDidDispose(() => {
 		disposed = true;
-		configSub?.dispose();
+		langSub.dispose();
 		messages.dispose();
 		if (openEditors.get(key) === panel) { openEditors.delete(key); }
 	});
@@ -323,7 +347,7 @@ function findByPath(shapes: readonly ShapeInfo[], names: readonly string[]): Sha
 }
 
 /** The editor's page for a model. */
-export function renderShapeEditorHtml(model: ShapeEditorModel): string {
+export function renderShapeEditorHtml(model: ShapeEditorWebviewModel): string {
 	const nonce = randomNonce();
 	const headTitle = model.mode === 'add'
 		? uiT('ui.webviews.shapeEditor.headTitleAdd')

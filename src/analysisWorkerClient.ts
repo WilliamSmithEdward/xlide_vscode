@@ -236,7 +236,11 @@ export class AnalysisWorkerClient {
 
 	/** Propagates the active analyzer message catalog to the worker thread. */
 	setMessages(messages: Readonly<Record<string, string>> | null): void {
-		this._activeMessages = messages ? { ...messages } : null;
+		const next = messages ? (Object.isFrozen(messages) ? messages : { ...messages }) : null;
+		if (next === this._activeMessages) {
+			return;
+		}
+		this._activeMessages = next;
 		if (this._worker && !this._failed) {
 			this._worker.postMessage({ kind: 'setMessages', messages: this._activeMessages } satisfies AnalysisWorkerRequest);
 		}

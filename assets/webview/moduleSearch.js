@@ -3,15 +3,91 @@
     const el = id => document.getElementById(id);
     const projects = new Map(), groups = new Map(), rows = new Map(), previewedRows = new Set();
     let worker, url, activeMatchId, count = 0, selectedCount = 0, complete = false, busy = false, incomplete = false;
+    const savedState = typeof vscode.getState === 'function' ? vscode.getState() : undefined;
+    let pendingRestore = savedState && typeof savedState === 'object' ? savedState : null;
+    let pendingPreviewScrollRestore = null;
+    let currentPreviewState = { active: false, all: false, ids: [] };
     const send = data => vscode.postMessage(data);
+
+    if (savedState && typeof savedState === 'object') {
+        if (typeof savedState.pattern === 'string') { el('pattern').value = savedState.pattern; }
+        if (typeof savedState.replacement === 'string') { el('replacement').value = savedState.replacement; }
+        if (typeof savedState.scope === 'string') { el('scope').value = savedState.scope; }
+        if (typeof savedState.matchCase === 'boolean') { el('matchCase').checked = savedState.matchCase; }
+        if (typeof savedState.wholeWord === 'boolean') { el('wholeWord').checked = savedState.wholeWord; }
+        if (typeof savedState.regex === 'boolean') { el('regex').checked = savedState.regex; }
+    }
+
+    function collectCollapsedKeys() {
+        const collapsed = [];
+        for (const [projectPath, entry] of projects) {
+            if (!entry.details.open) {
+                collapsed.push(JSON.stringify(['project', projectPath]));
+            }
+        }
+        for (const [key, entry] of groups) {
+            if (!entry.details.open) {
+                collapsed.push(key);
+            }
+        }
+        return collapsed;
+    }
+
+    function persistSearchState() {
+        if (typeof vscode.setState !== 'function') {
+            return;
+        }
+        const resultsScrollTop = el('results').scrollTop || 0;
+        const windowScrollY = window.scrollY || 0;
+        vscode.setState({
+            pattern: el('pattern').value,
+            replacement: el('replacement').value,
+            scope: el('scope').value,
+            matchCase: el('matchCase').checked,
+            wholeWord: el('wholeWord').checked,
+            regex: el('regex').checked,
+            hasDraftInputs: true,
+            checkedIds: [...rows].filter(([, row]) => row.check.checked).map(([id]) => id),
+            collapsedKeys: collectCollapsedKeys(),
+            scrollTop: resultsScrollTop || windowScrollY,
+            resultsScrollTop,
+            windowScrollY,
+            previewState: {
+                active: Boolean(currentPreviewState.active),
+                all: Boolean(currentPreviewState.all),
+                ids: Array.isArray(currentPreviewState.ids) ? [...currentPreviewState.ids] : [],
+            },
+        });
+    }
+
+    function applySavedScroll(state) {
+        if (!state || typeof state !== 'object') {
+            return;
+        }
+        const fallback = typeof state.scrollTop === 'number' ? state.scrollTop : 0;
+        const resultsTarget = typeof state.resultsScrollTop === 'number' ? state.resultsScrollTop : fallback;
+        const windowTarget = typeof state.windowScrollY === 'number' ? state.windowScrollY : fallback;
+        const apply = () => {
+            el('results').scrollTop = resultsTarget;
+            window.scrollTo(0, windowTarget);
+        };
+        apply();
+        if (typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame(apply);
+        }
+    }
+
     function resetWorker() {
         if (worker) { worker.terminate(); worker = undefined; }
         if (url) { URL.revokeObjectURL(url); url = undefined; }
     }
-    function clearPreview() {
+    function clearPreview(resetPreviewState = true) {
         for (const row of previewedRows) { row.after.remove(); row.snippet.hidden = false; }
         previewedRows.clear();
         el('apply').hidden = true;
+        if (resetPreviewState) {
+            currentPreviewState = { active: false, all: false, ids: [] };
+        }
     }
     function controls() {
         el('search').disabled = busy;
@@ -28,16 +104,28 @@
         count = 0; selectedCount = 0; complete = false; clearPreview(); controls();
     }
     function invalidate() {
+        pendingRestore = null;
+        pendingPreviewScrollRestore = null;
+        persistSearchState();
         if (!busy && count === 0 && !complete) { return; }
         send({ type: 'invalidate' }); busy = false; clearResults();
         el('status').textContent = 'Search again to update results.';
+        persistSearchState();
     }
     function preview(ids, all = false) {
-        clearPreview(); busy = true; controls();
-        send({ type: 'preview', ids, all, replacement: el('replacement').value });
+        const normalizedIds = Array.isArray(ids) ? [...ids] : [];
+        clearPreview(false);
+        currentPreviewState = { active: true, all: Boolean(all), ids: normalizedIds };
+        busy = true;
+        controls();
+        persistSearchState();
+        send({ type: 'preview', ids: normalizedIds, all: Boolean(all), replacement: el('replacement').value });
     }
     el('search').onclick = () => {
+        pendingRestore = null;
+        pendingPreviewScrollRestore = null;
         clearResults(); el('errors').textContent = ''; busy = true; controls();
+        persistSearchState();
         send({ type: 'search', pattern: el('pattern').value, scope: el('scope').value,
             matchCase: el('matchCase').checked, wholeWord: el('wholeWord').checked, regex: el('regex').checked });
     };
@@ -52,23 +140,24 @@
     window.addEventListener('keydown', event => {
         if (event.key === 'Escape') {
             if (busy) { send({ type: 'stop' }); }
-            else if (!el('apply').hidden) { clearPreview(); send({ type: 'replacementChanged' }); }
+            else if (!el('apply').hidden) { clearPreview(); send({ type: 'replacementChanged' }); persistSearchState(); }
         }
     });
     for (const id of ['pattern', 'scope', 'matchCase', 'wholeWord', 'regex']) { el(id).addEventListener('input', invalidate); }
-    el('replacement').oninput = () => { clearPreview(); send({ type: 'replacementChanged' }); };
+    for (const id of ['scope', 'matchCase', 'wholeWord', 'regex']) { el(id).addEventListener('change', invalidate); }
+    el('replacement').oninput = () => { clearPreview(); send({ type: 'replacementChanged' }); persistSearchState(); };
     el('stop').onclick = () => { send({ type: 'stop' }); };
     el('selectAll').onclick = () => {
         if (busy || !complete || count === 0) { return; }
         for (const row of rows.values()) { row.check.checked = true; }
         selectedCount = rows.size;
-        clearPreview(); send({ type: 'replacementChanged' }); controls();
+        clearPreview(); send({ type: 'replacementChanged' }); controls(); persistSearchState();
     };
     el('clearSelection').onclick = () => {
         if (busy || !complete || selectedCount === 0) { return; }
         for (const row of rows.values()) { row.check.checked = false; }
         selectedCount = 0;
-        clearPreview(); send({ type: 'replacementChanged' }); controls();
+        clearPreview(); send({ type: 'replacementChanged' }); controls(); persistSearchState();
     };
     el('selected').onclick = () => preview([...rows].filter(([, row]) => row.check.checked).map(([id]) => id));
     el('all').onclick = () => preview([], true);
@@ -78,8 +167,20 @@
         if (!(target instanceof HTMLInputElement) || target.type !== 'checkbox') { return; }
         selectedCount += target.checked ? 1 : -1;
         if (selectedCount < 0) { selectedCount = 0; }
-        clearPreview(); send({ type: 'replacementChanged' }); controls();
+        clearPreview(); send({ type: 'replacementChanged' }); controls(); persistSearchState();
     });
+    el('results').addEventListener('toggle', event => {
+        if (event.target instanceof HTMLDetailsElement && !pendingRestore) {
+            persistSearchState();
+        }
+    }, true);
+    const onResultsScroll = () => {
+        if (!pendingRestore) {
+            persistSearchState();
+        }
+    };
+    el('results').addEventListener('scroll', onResultsScroll, { passive: true });
+    window.addEventListener('scroll', onResultsScroll, { passive: true });
     el('results').addEventListener('click', event => {
         const button = event.target instanceof Element ? event.target.closest('button[data-action]') : null;
         if (!button) { return; }
@@ -115,14 +216,27 @@
             project.textContent = data.projectAvailable ? `Project: ${data.project.split(/[\\/]/).pop()}` : 'Selected project';
             project.title = data.project;
             module.textContent = data.moduleAvailable ? `Module: ${data.module}` : 'Selected module';
-            el('scope').value = data.selected;
+            const savedScope = savedState?.hasDraftInputs && typeof savedState.scope === 'string' ? savedState.scope : undefined;
+            const savedScopeOpt = savedScope ? el('scope').querySelector(`[value="${savedScope}"]`) : null;
+            el('scope').value = (savedScopeOpt && !savedScopeOpt.disabled) ? savedScope : data.selected;
             el('pattern').focus();
         }
         if (data.type === 'restoreQuery' && data.query) {
-            el('pattern').value = data.query.pattern || '';
-            el('regex').checked = Boolean(data.query.regex);
-            el('matchCase').checked = Boolean(data.query.matchCase);
-            el('wholeWord').checked = Boolean(data.query.wholeWord);
+            if (!(savedState?.hasDraftInputs && typeof savedState.pattern === 'string')) {
+                el('pattern').value = data.query.pattern || '';
+            }
+            if (!(savedState?.hasDraftInputs && typeof savedState.regex === 'boolean')) {
+                el('regex').checked = Boolean(data.query.regex);
+            }
+            if (!(savedState?.hasDraftInputs && typeof savedState.matchCase === 'boolean')) {
+                el('matchCase').checked = Boolean(data.query.matchCase);
+            }
+            if (!(savedState?.hasDraftInputs && typeof savedState.wholeWord === 'boolean')) {
+                el('wholeWord').checked = Boolean(data.query.wholeWord);
+            }
+            if (savedState && typeof savedState.replacement === 'string') {
+                el('replacement').value = savedState.replacement;
+            }
         }
         if (data.type === 'busy') { busy = true; clearResults(); el('status').textContent = 'Searching…'; }
         if (data.type === 'results') {
@@ -179,6 +293,52 @@
             busy = false; complete = true; incomplete = data.incomplete;
             el('status').textContent = `${data.count} match(es).${incomplete ? ' Search incomplete; Replace All is disabled. Narrow the scope or select individual results.' : ''}`;
             el('errors').textContent = data.errors.join('\n');
+            if (pendingRestore) {
+                const restore = pendingRestore;
+                pendingRestore = null;
+                if (Array.isArray(restore.checkedIds)) {
+                    const wanted = new Set(restore.checkedIds);
+                    let nextSelected = 0;
+                    for (const [id, row] of rows) {
+                        const isChecked = wanted.has(id);
+                        row.check.checked = isChecked;
+                        if (isChecked) { nextSelected++; }
+                    }
+                    selectedCount = nextSelected;
+                }
+                if (Array.isArray(restore.collapsedKeys) && restore.collapsedKeys.length > 0) {
+                    const collapsedSet = new Set(restore.collapsedKeys);
+                    for (const [projectPath, entry] of projects) {
+                        if (collapsedSet.has(JSON.stringify(['project', projectPath])) || collapsedSet.has(projectPath)) {
+                            entry.details.open = false;
+                        }
+                    }
+                    for (const [key, entry] of groups) {
+                        if (collapsedSet.has(key)) {
+                            entry.details.open = false;
+                        }
+                    }
+                }
+                applySavedScroll(restore);
+                if (restore.previewState?.active && count > 0) {
+                    const previewAll = Boolean(restore.previewState.all) && !incomplete;
+                    const validIds = Array.isArray(restore.previewState.ids)
+                        ? restore.previewState.ids.filter(id => rows.has(id))
+                        : [];
+                    if (previewAll || validIds.length > 0) {
+                        pendingPreviewScrollRestore = restore;
+                        currentPreviewState = { active: true, all: previewAll, ids: validIds };
+                        busy = true;
+                        send({
+                            type: 'preview',
+                            ids: validIds,
+                            all: previewAll,
+                            replacement: el('replacement').value,
+                        });
+                    }
+                }
+            }
+            persistSearchState();
         }
         if (data.type === 'preview') {
             busy = false;
@@ -212,16 +372,33 @@
             }
             el('status').textContent = `Preview: ${data.count} replacement(s) in ${data.modules} module(s). Review before applying.`;
             el('apply').hidden = false;
+            if (pendingPreviewScrollRestore) {
+                const scrollState = pendingPreviewScrollRestore;
+                pendingPreviewScrollRestore = null;
+                applySavedScroll(scrollState);
+            }
+            persistSearchState();
         }
         if (data.type === 'error') {
             busy = false;
             el('errors').textContent = data.text;
             if (count === 0) { el('status').textContent = ''; }
             el('apply').hidden = true;
+            currentPreviewState = { active: false, all: false, ids: [] };
+            pendingPreviewScrollRestore = null;
+            persistSearchState();
         }
         if (data.type === 'idle') { busy = false; el('apply').hidden = !data.hasPreview; }
-        if (data.type === 'stopped') { busy = false; clearResults(); el('status').textContent = 'Search stopped. Run Search to refresh.'; }
-        if (data.type === 'applied') { busy = false; clearResults(); el('status').textContent = `${data.count} replacement(s) applied to documents. Normal Save / Auto Save settings apply; use Undo to revert.`; }
+        if (data.type === 'stopped') {
+            pendingRestore = null; pendingPreviewScrollRestore = null;
+            busy = false; clearResults(); el('status').textContent = 'Search stopped. Run Search to refresh.';
+            persistSearchState();
+        }
+        if (data.type === 'applied') {
+            pendingRestore = null; pendingPreviewScrollRestore = null;
+            busy = false; clearResults(); el('status').textContent = `${data.count} replacement(s) applied to documents. Normal Save / Auto Save settings apply; use Undo to revert.`;
+            persistSearchState();
+        }
         controls();
     });
     window.addEventListener('unload', resetWorker);

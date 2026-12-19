@@ -1,6 +1,8 @@
-import { readFileSync, readdirSync } from 'fs';
+import { existsSync, readFileSync, readdirSync } from 'fs';
 import * as path from 'path';
 import { describe, expect, it } from 'vitest';
+import { XLIDE_LANGUAGE_VALUES } from '../src/localizationCore';
+import { loadPatchedPackageJson } from './helpers/packageManifestNls';
 
 // Cross-consistency between package.json contributions and the source that
 // must back them. Each failure mode ships silently without this: a declared
@@ -19,7 +21,8 @@ interface Manifest {
     };
 }
 
-const manifest = JSON.parse(readFileSync('package.json', 'utf8')) as Manifest;
+const rawManifest = JSON.parse(readFileSync('package.json', 'utf8')) as unknown;
+const manifest = loadPatchedPackageJson<Manifest>();
 
 function allSource(): string {
     const parts: string[] = [];
@@ -147,6 +150,67 @@ describe('package manifest consistency', () => {
         // even registered there, so the keys stay free in a web window.
         for (const binding of [open, readOnly]) {
             expect(binding?.when).toBe('!xlide.isWeb');
+        }
+    });
+
+    it('validates package.nls.json and all 23 package.nls.<lang>.json manifest bundles', () => {
+        const enNls = JSON.parse(readFileSync('package.nls.json', 'utf8')) as Record<string, string>;
+        const enKeys = Object.keys(enNls);
+        expect(enKeys.length).toBeGreaterThan(140);
+
+        // Every %...% string in raw package.json must satisfy @vscode/vsce's /^%([\w\d.]+)%$/i regex and resolve in package.nls.json
+        const badTokens: string[] = [];
+        const walk = (node: unknown, jsonPath: string): void => {
+            if (typeof node === 'string') {
+                if (node.startsWith('%') && node.endsWith('%') && node.length > 2) {
+                    const key = node.slice(1, -1);
+                    if (!/^[A-Za-z0-9_.]+$/.test(key) || !(key in enNls)) {
+                        badTokens.push(`${jsonPath}: ${node}`);
+                    }
+                }
+                return;
+            }
+            if (Array.isArray(node)) {
+                node.forEach((item, idx) => walk(item, `${jsonPath}[${idx}]`));
+                return;
+            }
+            if (node && typeof node === 'object') {
+                for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
+                    walk(v, `${jsonPath}.${k}`);
+                }
+            }
+        };
+        walk(rawManifest, 'package');
+        expect(badTokens).toEqual([]);
+
+        const cmdLinkRe = /command:[A-Za-z0-9_.]+/g;
+        const strayControlOrEmDashRe = /[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFD\u2014]/;
+        const invariantBrands = ['XLIDE', 'Excel', 'PowerPoint', 'Power Query', 'VBA', 'VB6', 'VS Code'];
+
+        for (const lang of XLIDE_LANGUAGE_VALUES) {
+            if (lang === 'en') {
+                continue;
+            }
+            const fileName = `package.nls.${lang}.json`;
+            expect(existsSync(fileName), `missing ${fileName}`).toBe(true);
+            const rawText = readFileSync(fileName, 'utf8');
+            expect(strayControlOrEmDashRe.test(rawText), `${fileName} contains control chars or em dashes`).toBe(false);
+            const bundle = JSON.parse(rawText) as Record<string, string>;
+            expect(Object.keys(bundle).sort(), `${fileName} key parity`).toEqual([...enKeys].sort());
+
+            for (const [key, enVal] of Object.entries(enNls)) {
+                const trVal = bundle[key];
+                expect(typeof trVal === 'string' && trVal.trim().length > 0, `${fileName} empty ${key}`).toBe(true);
+                const expCmds = (enVal.match(cmdLinkRe) ?? []).sort();
+                const actCmds = (trVal.match(cmdLinkRe) ?? []).sort();
+                expect(actCmds, `${fileName} command links in ${key}`).toEqual(expCmds);
+                for (const brand of invariantBrands) {
+                    const re = new RegExp(`(?<![A-Za-z0-9_])${brand.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')}(?![A-Za-z0-9_])`);
+                    if (re.test(enVal)) {
+                        expect(trVal.includes(brand), `${fileName} [${key}] missing brand "${brand}"`).toBe(true);
+                    }
+                }
+            }
         }
     });
 });

@@ -18,6 +18,7 @@ import { AGENT_INSTRUCTIONS } from './agentInstructions';
 import {
     setXlideGlobalSettingValue,
     xlideAgentMirrorMcpEditsFromConfig,
+    xlideGlobalSettingManifest,
     xlideLanguageFromConfig,
 } from './globalSettings';
 import {
@@ -207,7 +208,6 @@ class XlideSidebarProvider implements vscode.WebviewViewProvider {
                     'language',
                     payload.language,
                 );
-                this.refresh();
             }
             return;
         }
@@ -287,6 +287,9 @@ class XlideSidebarProvider implements vscode.WebviewViewProvider {
 // resolving the target sees the same pick this sidebar wrote.
 const SELECTED_WORKBOOK_KEY = SELECTED_PROJECT_STATE_KEY;
 
+const NON_LANGUAGE_XLIDE_CONFIG_KEYS = Object.keys(xlideGlobalSettingManifest())
+    .filter((key) => key !== 'xlide.language' && key !== 'xlide.agent.mirrorMcpEdits');
+
 function registerXlideSidebar(options: XlideSidebarOptions = {}): XlideSidebarRegistration {
     const provider = new XlideSidebarProvider(options);
     // No retainContextWhenHidden: webview.html always carries the latest model,
@@ -302,11 +305,17 @@ function registerXlideSidebar(options: XlideSidebarOptions = {}): XlideSidebarRe
         view,
         scheduleRefresh,
         vscode.workspace.onDidChangeConfiguration((event) => {
+            if (!event.affectsConfiguration('xlide')) {
+                return;
+            }
             const mirrorChanged = event.affectsConfiguration('xlide.agent.mirrorMcpEdits');
             if (mirrorChanged) {
                 void provider.postMcpEditMirror();
             }
-            if (event.affectsConfiguration('xlide') && !mirrorChanged) {
+            const languageChanged = event.affectsConfiguration('xlide.language');
+            const otherXlideSettingChanged = (!languageChanged && !mirrorChanged)
+                || NON_LANGUAGE_XLIDE_CONFIG_KEYS.some((key) => event.affectsConfiguration(key));
+            if (otherXlideSettingChanged) {
                 scheduleRefresh();
             }
         }),
@@ -937,6 +946,12 @@ function renderXlideSidebarHtml(sections: readonly XlideSidebarNode[], page: Xli
         // The agent instructions dialog takes the focus until it closes.
         let openDialog = null;
         let dialogReturnFocus = null;
+        function persistViewState() {
+            vscode.setState?.({
+                openDialogId: openDialog ? openDialog.id : null,
+                scrollY: window.scrollY || 0,
+            });
+        }
         function dialogRing() {
             return Array.from(openDialog.querySelectorAll('button, input, textarea')).filter((one) => !one.disabled);
         }
@@ -945,18 +960,22 @@ function renderXlideSidebarHtml(sections: readonly XlideSidebarNode[], page: Xli
             if (!dialog) {
                 return;
             }
-            closeDialog();
+            closeDialog(false);
             dialogReturnFocus = document.activeElement;
             openDialog = dialog;
             dialog.hidden = false;
+            persistViewState();
             (dialog.querySelector('[data-dialog-focus]') ?? dialogRing()[0])?.focus();
         }
-        function closeDialog() {
+        function closeDialog(persist = true) {
             if (!openDialog) {
                 return;
             }
             openDialog.hidden = true;
             openDialog = null;
+            if (persist) {
+                persistViewState();
+            }
             dialogReturnFocus?.focus?.();
         }
         // Mousedown, not click: a drag that starts on the card and releases
@@ -1144,6 +1163,21 @@ function renderXlideSidebarHtml(sections: readonly XlideSidebarNode[], page: Xli
                 button?.focus();
             }
         });
+        const initialViewState = vscode.getState?.();
+        if (initialViewState && typeof initialViewState === 'object') {
+            const savedScrollY = typeof initialViewState.scrollY === 'number' ? initialViewState.scrollY : 0;
+            const savedDialogId = typeof initialViewState.openDialogId === 'string' ? initialViewState.openDialogId : null;
+            if (savedScrollY > 0) {
+                window.scrollTo(0, savedScrollY);
+            }
+            if (savedDialogId) {
+                showDialog(savedDialogId);
+                if (savedScrollY > 0) {
+                    window.scrollTo(0, savedScrollY);
+                }
+            }
+        }
+        window.addEventListener('scroll', persistViewState, { passive: true });
     </script>
 </body>
 </html>`;
