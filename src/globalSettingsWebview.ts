@@ -28,7 +28,7 @@ import { renderWebviewTemplate } from './webview/templates';
 import { registerXlideCommand } from './xlideCommandRegistration';
 import { errorMessage } from './util/errors';
 import { xlideLanguageOptionFor, type XlideLanguage } from './localizationCore';
-import { getActiveUiLanguage, hasActiveUiMessages, uiT } from './uiI18n';
+import { getActiveUiLanguage, getActiveUiTextDirection, hasActiveUiMessages, uiT } from './uiI18n';
 import { CANONICAL_UI_WEBVIEWS_MESSAGES } from './uiI18nWebviewsCatalog';
 
 interface XlideGlobalSettingsRuleOption {
@@ -249,7 +249,7 @@ function renderXlideGlobalSettingsHtml(
         problemBanner: '__XLIDE_SLOT_PROBLEM_BANNER__',
         sections: '__XLIDE_SLOT_SECTIONS__',
         js: '__XLIDE_SLOT_JS__',
-    }).replace('<html lang="en">', () => `<html lang="${escapeAttr(getActiveUiLanguage())}">`);
+    }).replace('<html lang="en">', () => `<html lang="${escapeAttr(getActiveUiLanguage())}" dir="${getActiveUiTextDirection()}">`);
     if (hasActiveUiMessages()) {
         html = html
             .replace('<h1>XLIDE Global Settings</h1>', () => `<h1>${escapeHtml(uiT('ui.webviews.globalSettings.title'))}</h1>`)
@@ -335,9 +335,14 @@ function renderEnumSetting(
             ? xlideLanguageOptionFor(value as XlideLanguage).nativeLabel
             : settingOptionLabel(value)
     );
+    const optionLang = (value: string): string => (
+        key === 'language'
+            ? ` lang="${escapeAttr(value)}"`
+            : ''
+    );
     return renderSettingCard(model, problems, key, title, `
-        <select data-setting-kind="enum" data-setting-key="${escapeAttr(key)}" aria-label="${escapeAttr(title)}">
-            ${values.map((value) => `<option value="${escapeAttr(value)}"${value === current ? ' selected' : ''}>${escapeHtml(optionLabel(value))}</option>`).join('')}
+        <select data-setting-kind="enum" data-setting-key="${escapeAttr(key)}" aria-label="${escapeAttr(title)}"${key === 'language' ? ' dir="ltr"' : ''}>
+            ${values.map((value) => `<option value="${escapeAttr(value)}"${optionLang(value)}${value === current ? ' selected' : ''}>${escapeHtml(optionLabel(value))}</option>`).join('')}
         </select>
     `);
 }
@@ -384,7 +389,7 @@ function renderRulePickerSetting(
     }).join('');
     return renderSettingCard(model, problems, key, title, `
         <div class="ruleTools">
-            <input type="search" id="ruleSearch" aria-label="${escapeAttr(uiT('ui.webviews.globalSettings.searchRulesAria'))}" placeholder="${escapeAttr(uiT('ui.webviews.globalSettings.searchRulesPlaceholder'))}">
+            <input type="search" id="ruleSearch" dir="auto" aria-label="${escapeAttr(uiT('ui.webviews.globalSettings.searchRulesAria'))}" placeholder="${escapeAttr(uiT('ui.webviews.globalSettings.searchRulesPlaceholder'))}">
         </div>
         <div class="ruleList" id="ruleList" aria-label="${escapeAttr(title)}">
             ${rows || `<div class="empty">${escapeHtml(uiT('ui.webviews.globalSettings.noRules'))}</div>`}

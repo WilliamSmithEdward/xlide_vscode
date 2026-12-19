@@ -25,7 +25,7 @@ import {
 import { errorMessage } from '../util/errors';
 import { escapeAttr, escapeHtml, randomNonce, scriptJson } from '../webview/html';
 import { projectIdentityKey } from '../projectIdentity';
-import { getActiveUiLanguage, getUiMessageSlice, hasActiveUiMessages, uiT } from '../uiI18n';
+import { getActiveUiLanguage, getActiveUiTextDirection, getUiMessageSlice, hasActiveUiMessages, uiT } from '../uiI18n';
 import '../uiI18nWebviewsCatalog';
 import {
 	buildLetFormula,
@@ -434,6 +434,16 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 		};
 		this._pqFs.onDidSaveQuery((ev) => onExternalChange(ev, uiT('ui.webviews.pqEditor.sourceMCodeEditor')), null, this._disposables);
 		this._pqFs.onDidNotifyQueryChanged((ev) => onExternalChange(ev, uiT('ui.webviews.pqEditor.sourceWorkbookUpdate')), null, this._disposables);
+		vscode.workspace?.onDidChangeConfiguration?.((event) => {
+			if (this._disposed || !event.affectsConfiguration('xlide.language')) {
+				return;
+			}
+			this._panel.title = uiT(
+				this._isDirty ? 'ui.webviews.pqEditor.panelTitleDirty' : 'ui.webviews.pqEditor.panelTitle',
+				{ fileName: path.basename(this._projectPath) },
+			);
+			this._panel.webview.html = this._renderShellHtml();
+		}, null, this._disposables);
 		void this.refreshState();
 	}
 
@@ -1386,10 +1396,11 @@ export function renderPowerQueryEditorShellHtmlForTest(projectPath: string): str
 		`script-src 'nonce-${nonce}'`,
 	].join('; ');
 	const lang = escapeAttr(getActiveUiLanguage());
+	const dir = getActiveUiTextDirection();
 	const title = escapeHtml(uiT('ui.webviews.pqEditor.htmlTitle', { fileName: path.basename(projectPath) }));
 	const i18nJson = scriptJson(getUiMessageSlice('ui.webviews.pqEditor.'));
 	let markupHtml = `<!DOCTYPE html>
-<html lang="${lang}">
+<html lang="${lang}" dir="${dir}">
 <head>
 <meta charset="UTF-8" />
 <meta http-equiv="Content-Security-Policy" content="${csp}" />
@@ -1420,11 +1431,13 @@ export function renderPowerQueryEditorShellHtmlForTest(projectPath: string): str
     --accent: #217346;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; padding: 0; font-family: var(--vscode-font-family); font-size: 13px; color: var(--fg); background: var(--bg); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+  body { margin: 0; padding: 0; font-family: var(--vscode-font-family); font-size: 13px; line-height: 1.45; color: var(--fg); background: var(--bg); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+  :lang(vi), :lang(hi), :lang(mr), :lang(bn), :lang(te), :lang(ar), :lang(arz) { line-height: 1.6; }
+  :lang(ur) { line-height: 1.78; }
   :focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
   .ribbon { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 12px; background: var(--side); border-bottom: 1px solid var(--border); }
-  .ribbon-group { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding-right: 8px; border-right: 1px solid var(--border); }
-  .ribbon-group:last-child { border-right: none; }
+  .ribbon-group { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding-inline-end: 8px; border-inline-end: 1px solid var(--border); }
+  .ribbon-group:last-child { border-inline-end: none; }
   .ribbon button { white-space: nowrap; }
   button { background: var(--btn-sec-bg); color: var(--btn-sec-fg); border: 1px solid transparent; border-radius: 3px; padding: 4px 8px; cursor: pointer; font-size: 12px; }
   button:hover:not(:disabled) { filter: brightness(1.12); }
@@ -1436,14 +1449,14 @@ export function renderPowerQueryEditorShellHtmlForTest(projectPath: string): str
   .error-banner.visible { display: flex; }
   .error-banner button { background: transparent; color: var(--fg); border: none; padding: 2px 6px; font-size: 14px; }
   .formula-bar { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; padding: 8px 12px; background: var(--side); flex-shrink: 0; min-width: 0; }
-  .fx-badge { display: inline-flex; align-items: center; justify-content: center; font-style: italic; font-weight: 700; color: var(--fg); background: var(--bg); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 3px; font-family: Georgia, serif; font-size: 13px; height: 32px; padding: 0 8px; flex-shrink: 0; }
-  #fxStepLabel { display: inline-flex; align-items: center; height: 32px; padding: 0 8px; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex-shrink: 0; font-size: 11px; font-weight: 600; color: var(--fg); background: var(--bg); border: 1px solid var(--border); border-radius: 3px; }
+  .fx-badge { display: inline-flex; align-items: center; justify-content: center; font-style: italic; font-weight: 700; color: var(--fg); background: var(--bg); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 3px; font-family: Georgia, serif; font-size: 13px; min-height: 32px; height: auto; padding: 4px 8px; flex-shrink: 0; }
+  #fxStepLabel { display: inline-flex; align-items: center; min-height: 32px; height: auto; padding: 4px 8px; padding-block: 4px; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex-shrink: 0; font-size: 11px; font-weight: 600; color: var(--fg); background: var(--bg); border: 1px solid var(--border); border-radius: 3px; }
   #fxStepLabel:empty { display: none; }
   .formula-input { flex: 1 1 180px; min-width: 0; font-family: var(--vscode-editor-font-family, Consolas, monospace); font-size: 13px; line-height: 1.45; background: var(--input-bg); color: var(--input-fg); border: 1px solid var(--vscode-input-border, var(--border)); border-radius: 3px; padding: 5px 10px; resize: none; overflow-y: hidden; height: var(--fx-h, 32px); min-height: 32px; max-height: 280px; }
   .formula-input:focus { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); outline: none; }
   .formula-input.expanded { overflow-y: auto; }
   .formula-input:disabled { opacity: 0.55; }
-  .formula-bar button { height: 32px; flex-shrink: 0; white-space: nowrap; }
+  .formula-bar button { min-height: 32px; height: auto; padding-block: 4px; flex-shrink: 0; white-space: nowrap; }
   .sash { position: relative; flex-shrink: 0; background: var(--border); display: flex; align-items: center; justify-content: center; user-select: none; touch-action: none; transition: background 0.12s; z-index: 5; }
   .sash:hover, .sash.dragging, .sash:focus-visible { background: var(--vscode-sash-hoverBorder, var(--focus)); outline: none; }
   .sash-v { width: 6px; cursor: col-resize; background: transparent; }
@@ -1456,7 +1469,8 @@ export function renderPowerQueryEditorShellHtmlForTest(projectPath: string): str
   .sash:hover .sash-grip, .sash.dragging .sash-grip, .sash:focus-visible .sash-grip { opacity: 1; color: var(--fg); }
   body.resizing-col, body.resizing-col * { cursor: col-resize !important; user-select: none !important; }
   body.resizing-row, body.resizing-row * { cursor: row-resize !important; user-select: none !important; }
-  .workspace { flex: 1; display: grid; grid-template-columns: var(--left-w, 240px) 6px minmax(240px, 1fr) 6px var(--right-w, 320px); min-height: 0; min-width: 0; }
+  .workspace { flex: 1; display: grid; direction: ltr; grid-template-columns: var(--left-w, 240px) 6px minmax(240px, 1fr) 6px var(--right-w, 320px); min-height: 0; min-width: 0; }
+  [dir="rtl"] .pane { direction: rtl; }
   @media (max-width: 860px) {
     .workspace { grid-template-columns: minmax(140px, var(--left-w, 200px)) 6px minmax(200px, 1fr); grid-template-rows: 1fr 220px; }
     #sashRight { display: none; }
@@ -1468,9 +1482,9 @@ export function renderPowerQueryEditorShellHtmlForTest(projectPath: string): str
   .pane-queries .pane-body, .pane-settings .pane-body { overflow-x: hidden; }
   .search-box { width: 100%; padding: 4px 7px; margin-bottom: 6px; background: var(--input-bg); color: var(--input-fg); border: 1px solid var(--border); border-radius: 3px; font-size: 12px; }
   .q-item, .step-item { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 5px 8px; border-radius: 3px; cursor: pointer; margin-bottom: 2px; min-width: 0; }
-  .q-item.in-group { padding-left: 20px; position: relative; }
-  .q-item.in-group::before { content: ''; position: absolute; left: 10px; top: 3px; bottom: 3px; width: 1px; background: var(--border); opacity: 0.7; }
-  .q-name, .step-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .q-item.in-group { padding-inline-start: 20px; position: relative; }
+  .q-item.in-group::before { content: ''; position: absolute; inset-inline-start: 10px; top: 3px; bottom: 3px; width: 1px; background: var(--border); opacity: 0.7; }
+  .q-name, .step-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.5; padding-block: 1px; unicode-bidi: isolate; }
   .q-item:hover, .step-item:hover { background: var(--hover); }
   .q-item.selected, .step-item.selected { background: var(--active); color: var(--active-fg); }
   .q-item.selected.in-group::before { background: var(--active-fg); opacity: 0.45; }
@@ -1481,7 +1495,8 @@ export function renderPowerQueryEditorShellHtmlForTest(projectPath: string): str
   .group-hdr.collapsible:hover { background: var(--hover); color: var(--fg); }
   .group-hdr-label { display: flex; align-items: center; gap: 5px; flex: 1; min-width: 0; overflow: hidden; }
   .group-chevron { width: 12px; text-align: center; flex-shrink: 0; font-size: 10px; }
-  .group-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  [dir="rtl"] .group-chevron { display: inline-block; transform: scaleX(-1); }
+  .group-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; line-height: 1.5; padding-block: 1px; }
   .group-count { flex-shrink: 0; font-weight: 400; opacity: 0.75; font-variant-numeric: tabular-nums; }
   .group-actions { display: flex; align-items: center; gap: 2px; flex-shrink: 0; opacity: 0; transition: opacity 0.12s; }
   .group-hdr:hover .group-actions, .group-hdr:focus-within .group-actions { opacity: 1; }
@@ -1496,13 +1511,15 @@ export function renderPowerQueryEditorShellHtmlForTest(projectPath: string): str
   .preview-tools input, .preview-tools select { background: var(--input-bg); color: var(--input-fg); border: 1px solid var(--border); border-radius: 3px; padding: 3px 6px; font-size: 11px; }
   .preview-tools input { min-width: 140px; flex: 1; max-width: 240px; }
   .preview-tools button { font-size: 11px; padding: 3px 6px; white-space: nowrap; }
-  .badge { display: inline-block; padding: 1px 6px; border-radius: 10px; font-size: 10px; font-weight: 600; background: var(--side); border: 1px solid var(--border); color: var(--fg); }
+  .badge { display: inline-block; line-height: 1.4; padding: 2px 6px; border-radius: 10px; font-size: 10px; font-weight: 600; background: var(--side); border: 1px solid var(--border); color: var(--fg); }
   .badge.excel { border-color: var(--accent); color: #3fb950; }
   .badge.warn { border-color: var(--warn-fg); color: var(--warn-fg); }
-  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--border); border-top-color: var(--focus); border-radius: 50%; animation: spin 0.8s linear infinite; vertical-align: middle; margin-right: 6px; }
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--border); border-top-color: var(--focus); border-radius: 50%; animation: spin 0.8s linear infinite; vertical-align: middle; margin-inline-end: 6px; }
   @keyframes spin { to { transform: rotate(360deg); } }
   table.grid { border-collapse: collapse; width: 100%; font-size: 12px; }
-  table.grid th, table.grid td { border: 1px solid var(--border); padding: 4px 8px; text-align: left; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+  table.grid th, table.grid td { border: 1px solid var(--border); line-height: 1.45; padding: 5px 8px; text-align: start; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+  table.grid td { unicode-bidi: plaintext; }
+  #btnClearPreviewFilter { margin-inline-start: 8px; }
   table.grid.wrap-cells td { white-space: pre-wrap; word-break: break-word; max-width: 420px; }
   .step-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 10px; margin-bottom: 6px; border-radius: 3px; background: var(--side); border: 1px solid var(--focus); font-size: 11px; }
   #btnPreviewFinal, #btnRenameQ { flex-shrink: 0; white-space: nowrap; }
@@ -1548,8 +1565,11 @@ export function renderPowerQueryEditorShellHtmlForTest(projectPath: string): str
   .step-item:hover .step-actions, .step-item.selected .step-actions, .step-item:focus-within .step-actions { opacity: 1; }
   .step-actions button { padding: 1px 5px; font-size: 11px; }
   .status-bar { padding: 4px 12px; font-size: 11px; color: var(--muted); background: var(--side); border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-shrink: 0; }
-  .status-bar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .status-bar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; line-height: 1.5; padding-block: 1px; }
   #workbookLabel { flex-shrink: 0; max-width: 40%; }
+  #propName { unicode-bidi: isolate; }
+  .formula-bar, #fxStepLabel, #fxInput, #codeEditor, .dep-svg, .q-meta, #workbookLabel, .type-pill, .qual-meta, td.rn { direction: ltr; unicode-bidi: isolate; }
+  #fxInput, #codeEditor { text-align: left; }
   .empty-state { padding: 24px; color: var(--muted); text-align: center; }
   .empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; }
   .dep-wrap { overflow: auto; flex: 1; }
@@ -1591,10 +1611,10 @@ export function renderPowerQueryEditorShellHtmlForTest(projectPath: string): str
     <button id="btnCloseError" aria-label="Dismiss error">×</button>
   </div>
 
-  <div class="formula-bar">
+  <div class="formula-bar" dir="ltr">
     <span class="fx-badge" aria-hidden="true">fx</span>
     <span id="fxStepLabel" class="q-meta"></span>
-    <textarea id="fxInput" rows="1" class="formula-input" aria-label="Step M expression" spellcheck="false" placeholder="Select an Applied Step to edit its M expression (Enter to apply, Shift+Enter for newline, Esc to revert)..."></textarea>
+    <textarea id="fxInput" dir="ltr" rows="1" class="formula-input" aria-label="Step M expression" spellcheck="false" placeholder="Select an Applied Step to edit its M expression (Enter to apply, Shift+Enter for newline, Esc to revert)..."></textarea>
     <button id="btnExpandFx" title="Expand or collapse multi-line formula bar" aria-label="Toggle multi-line formula bar">▾</button>
     <button id="btnApplyFx">Apply Step</button>
   </div>
@@ -1835,7 +1855,7 @@ export function renderPowerQueryEditorShellHtmlForTest(projectPath: string): str
       const sel = state.selectedQuery && state.selectedQuery.name === q.name;
       const badge = q.isParameter ? 'param' : q.isFunction ? 'fn' : (q.stepCount === 1 ? i18n('oneStep', '1 step') : (q.stepCount + ' steps'));
       const tip = q.name + ' (' + badge + ')' + (q.description ? '\\n' + q.description : '');
-      const padStyle = depth > 0 ? ' style="padding-left:' + (8 + depth * 12) + 'px"' : '';
+      const padStyle = depth > 0 ? ' style="padding-inline-start:' + (8 + depth * 12) + 'px"' : '';
       return '<div class="q-item' + (depth > 0 ? ' in-group' : '') + (sel ? ' selected' : '') + '" role="option" tabindex="0" aria-selected="' + (sel ? 'true' : 'false') + '" data-q="' + esc(q.name) + '" title="' + esc(tip) + '"' + padStyle + '><span class="q-name">' + esc(q.name) + '</span><span class="q-meta">' + esc(badge) + '</span></div>';
     };
 
@@ -1862,7 +1882,7 @@ export function renderPowerQueryEditorShellHtmlForTest(projectPath: string): str
       if (subtreeCount === 0 && term) return;
       const isCollapsed = !term && collapsedGroups.has(g.id);
       const chevron = isCollapsed ? '▸' : '▾';
-      const padStyle = depth > 0 ? ' style="padding-left:' + (6 + depth * 12) + 'px"' : '';
+      const padStyle = depth > 0 ? ' style="padding-inline-start:' + (6 + depth * 12) + 'px"' : '';
       html += '<div class="group-hdr collapsible" data-gid="' + esc(g.id) + '" data-gname="' + esc(g.name) + '" role="button" tabindex="0" aria-expanded="' + (isCollapsed ? 'false' : 'true') + '"' + padStyle + '>'
         + '<span class="group-hdr-label"><span class="group-chevron">' + chevron + '</span><span class="group-name" title="' + esc(g.name) + '">' + esc(g.name) + '</span><span class="group-count">(' + subtreeCount + ')</span></span>'
         + '<span class="group-actions">'
@@ -2186,7 +2206,7 @@ export function renderPowerQueryEditorShellHtmlForTest(projectPath: string): str
           const ct = $('previewCountText');
           if (tb) {
             if (displayRows.length === 0 && previewRowFilter.trim()) {
-              tb.innerHTML = '<tr><td colspan="' + (p.columns.length + 1) + '" class="q-meta" style="text-align:center;padding:12px;">No rows match &quot;' + esc(previewRowFilter.trim()) + '&quot; <button id="btnClearPreviewFilter" type="button" style="margin-left:8px;">' + esc(i18n('clearFilter', 'Clear filter')) + '</button></td></tr>';
+              tb.innerHTML = '<tr><td colspan="' + (p.columns.length + 1) + '" class="q-meta" style="text-align:center;padding:12px;">No rows match &quot;' + esc(previewRowFilter.trim()) + '&quot; <button id="btnClearPreviewFilter" type="button" style="margin-inline-start:8px;">' + esc(i18n('clearFilter', 'Clear filter')) + '</button></td></tr>';
               const clr = $('btnClearPreviewFilter');
               if (clr) {
                 clr.addEventListener('click', () => {
@@ -2311,12 +2331,12 @@ export function renderPowerQueryEditorShellHtmlForTest(projectPath: string): str
       let svg = '<div class="dep-wrap"><svg class="dep-svg" width="680" height="' + height + '" viewBox="0 0 680 ' + height + '">'
         + '<defs><marker id="depArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="var(--muted)" /></marker></defs>';
       upstream.forEach((_, i) => {
-        const y1 = 56 + i * 56;
-        svg += '<line x1="200" y1="' + y1 + '" x2="258" y2="' + (midY + 16) + '" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#depArrow)" />';
+        const y1 = 58 + i * 56;
+        svg += '<line x1="200" y1="' + y1 + '" x2="258" y2="' + (midY + 18) + '" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#depArrow)" />';
       });
       downstream.forEach((_, i) => {
-        const y2 = 56 + i * 56;
-        svg += '<line x1="420" y1="' + (midY + 16) + '" x2="478" y2="' + y2 + '" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#depArrow)" />';
+        const y2 = 58 + i * 56;
+        svg += '<line x1="420" y1="' + (midY + 18) + '" x2="478" y2="' + y2 + '" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#depArrow)" />';
       });
       for (const n of nodes) {
         const inCycle = cycleNodeNames.has(n.name.toLowerCase());
@@ -2326,8 +2346,8 @@ export function renderPowerQueryEditorShellHtmlForTest(projectPath: string): str
         const label = truncateSvgLabel(n.name, 20);
         svg += '<g class="dep-node" tabindex="0" role="button" data-q="' + esc(n.name) + '">'
           + '<title>' + esc(n.name + (inCycle ? ' (cyclic dependency)' : '')) + '</title>'
-          + '<rect x="' + n.x + '" y="' + n.y + '" width="160" height="32" rx="4" fill="' + fill + '" stroke="' + stroke + '" stroke-width="' + (inCycle ? '2.5' : '1.5') + '" />'
-          + '<text x="' + (n.x + 80) + '" y="' + (n.y + 20) + '" fill="' + textFill + '" text-anchor="middle" font-size="12">' + esc(label) + '</text>'
+          + '<rect x="' + n.x + '" y="' + n.y + '" width="160" height="36" rx="4" fill="' + fill + '" stroke="' + stroke + '" stroke-width="' + (inCycle ? '2.5' : '1.5') + '" />'
+          + '<text x="' + (n.x + 80) + '" y="' + (n.y + 23) + '" fill="' + textFill + '" text-anchor="middle" font-size="12">' + esc(label) + '</text>'
           + '</g>';
       }
       svg += '</svg></div>';
@@ -2353,7 +2373,7 @@ export function renderPowerQueryEditorShellHtmlForTest(projectPath: string): str
       + '</div>'
       + '<span id="diagBadge" class="badge">' + esc(i18n('zeroIssues', '0 issues')) + '</span>'
       + '</div>'
-      + '<textarea id="codeEditor" class="code-area" aria-label="Power Query M formula" spellcheck="false">' + esc(draftFormula) + '</textarea>'
+      + '<textarea id="codeEditor" dir="ltr" class="code-area" aria-label="Power Query M formula" spellcheck="false">' + esc(draftFormula) + '</textarea>'
       + '<div id="sashDiag" class="sash sash-h diag-sash hidden" role="separator" aria-orientation="horizontal" aria-label="Resize diagnostics panel" tabindex="0" title="Drag to resize diagnostics panel (double-click to reset)"><span class="sash-grip" aria-hidden="true"><svg width="20" height="6" viewBox="0 0 20 6" fill="currentColor"><circle cx="4" cy="3" r="1.1"/><circle cx="10" cy="3" r="1.1"/><circle cx="16" cy="3" r="1.1"/></svg></span></div>'
       + '<div id="diagList" class="diag-list hidden"></div>';
     wireDiagSash();

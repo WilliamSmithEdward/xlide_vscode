@@ -30,6 +30,15 @@
         .subtle {
             color: var(--vscode-descriptionForeground);
         }
+        header .subtle,
+        .moduleName,
+        .cell.location,
+        .cell.code,
+        .cell.kind,
+        .settingsTableCode {
+            direction: ltr;
+            unicode-bidi: isolate;
+        }
         .headerActions {
             display: flex;
             gap: 8px;
@@ -72,7 +81,7 @@
             background: var(--xlide-accent-hover-background);
         }
         .filterButton.transient {
-            margin-left: 6px;
+            margin-inline-start: 6px;
         }
         .stats {
             display: flex;
@@ -94,13 +103,16 @@
             display: block;
             font-size: 16px;
             font-weight: 600;
-            line-height: 1.2;
+            line-height: 1.5;
+            padding-block: 1px;
         }
         .stat span {
             display: block;
             color: var(--vscode-descriptionForeground);
             font-size: 12px;
             letter-spacing: 0;
+            line-height: 1.5;
+            padding-block: 1px;
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
@@ -113,7 +125,7 @@
         aside {
             min-width: 0;
             padding: 12px;
-            border-right: 1px solid var(--vscode-panel-border);
+            border-inline-end: 1px solid var(--vscode-panel-border);
             overflow: auto;
         }
         aside h2,
@@ -134,7 +146,7 @@
             grid-template-columns: 1fr auto;
             align-items: center;
             gap: 8px;
-            text-align: left;
+            text-align: start;
         }
         .moduleIdentity {
             min-width: 0;
@@ -155,6 +167,8 @@
             line-height: 1;
         }
         .moduleName {
+            line-height: 1.5;
+            padding-block: 1px;
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
@@ -190,8 +204,7 @@
         .tableHeader,
         .problemRow {
             display: grid;
-            grid-template-columns: 124px minmax(184px, 210px) 150px minmax(132px, 190px) 132px minmax(260px, 1fr);
-            grid-template-columns: 124px minmax(184px, 240px) 150px minmax(132px, 190px) 132px minmax(260px, 1fr);
+            grid-template-columns: minmax(132px, 152px) minmax(184px, 256px) 150px minmax(132px, 190px) 132px minmax(260px, 1fr);
             align-items: stretch;
             min-width: 1120px;
         }
@@ -212,7 +225,7 @@
             gap: 5px;
             color: inherit;
             background: transparent;
-            text-align: left;
+            text-align: start;
             cursor: pointer;
             font-weight: inherit;
         }
@@ -227,6 +240,8 @@
         }
         .sortHeaderText {
             min-width: 0;
+            line-height: 1.5;
+            padding-block: 1px;
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
@@ -260,7 +275,7 @@
             border-bottom: 1px solid var(--vscode-panel-border);
             color: var(--vscode-foreground);
             background: transparent;
-            text-align: left;
+            text-align: start;
             cursor: pointer;
         }
         .problemRow:hover,
@@ -287,13 +302,16 @@
         .cell {
             min-width: 0;
             padding: 8px 10px;
+            line-height: 1.5;
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
         }
+        .cell.message,
         .message {
             white-space: normal;
-            line-height: 1.35;
+            unicode-bidi: plaintext;
+            line-height: 1.45;
         }
         .severity {
             font-weight: 600;
@@ -339,7 +357,7 @@
             padding: 6px 9px;
             color: inherit;
             background: transparent;
-            text-align: left;
+            text-align: start;
             cursor: pointer;
         }
         .contextMenu button:hover,
@@ -376,14 +394,19 @@
             gap: 24px;
         }
         .submenuChevron {
-            margin-left: auto;
+            margin-inline-start: auto;
             color: var(--vscode-descriptionForeground);
+        }
+        [dir="rtl"] .submenuChevron {
+            display: inline-block;
+            transform: scaleX(-1);
         }
         .contextSubmenu {
             position: absolute;
             display: none;
             top: 0;
-            left: calc(100% + 4px);
+            inset-inline-start: calc(100% + 4px);
+            inset-inline-end: auto;
             min-width: 260px;
             max-width: min(420px, calc(100vw - 32px));
             padding: 4px;
@@ -394,12 +417,12 @@
             box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
         }
         .contextSubmenu.flipLeft {
-            right: calc(100% + 4px);
-            left: auto;
+            inset-inline-end: calc(100% + 4px);
+            inset-inline-start: auto;
         }
         .contextSubmenu button {
             white-space: normal;
-            line-height: 1.25;
+            line-height: 1.5;
         }
         .contextItemWithSubmenu.hasQuickFixes:hover > .contextSubmenu {
             display: block;
@@ -534,7 +557,7 @@
             display: flex;
             align-items: center;
             gap: 8px;
-            margin-left: auto;
+            margin-inline-start: auto;
         }
         .settingsRuleControlLabel,
         .settingsRuleFixed {
@@ -543,6 +566,8 @@
             white-space: nowrap;
         }
         .settingsRuleTitle {
+            line-height: 1.5;
+            padding-block: 1px;
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
@@ -550,6 +575,8 @@
         }
         .settingsRuleMeta {
             margin-top: 2px;
+            line-height: 1.5;
+            padding-block: 1px;
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
@@ -558,12 +585,13 @@
         }
         .settingsRuleSelect {
             min-width: 150px;
-            height: 30px;
+            min-height: 30px;
             color: var(--vscode-dropdown-foreground);
             background: var(--vscode-dropdown-background);
             border: 1px solid var(--vscode-dropdown-border);
             border-radius: 4px;
-            padding: 0 8px;
+            padding: 3px 8px;
+            line-height: 1.45;
         }
         .settingsTable {
             width: 100%;
@@ -575,7 +603,7 @@
         .settingsTable td {
             padding: 7px 9px;
             border-bottom: 1px solid var(--vscode-panel-border);
-            text-align: left;
+            text-align: start;
             vertical-align: middle;
         }
         .settingsTable th {
@@ -595,7 +623,7 @@
             width: auto;
             min-width: 96px;
             white-space: nowrap;
-            text-align: right;
+            text-align: end;
         }
         .settingsEmpty {
             color: var(--vscode-descriptionForeground);
@@ -615,7 +643,7 @@
                 grid-template-columns: 1fr;
             }
             aside {
-                border-right: 0;
+                border-inline-end: 0;
                 border-bottom: 1px solid var(--vscode-panel-border);
                 max-height: 180px;
             }

@@ -29,7 +29,7 @@
                 </div>
                 <div class="field">
                     <label for="name">Name</label>
-                    <input id="name" name="name" type="text" autocomplete="off" spellcheck="false">
+                    <input id="name" name="name" type="text" dir="ltr" autocomplete="off" spellcheck="false">
                     <p class="hint" id="nameHint"></p>
                 </div>
                 <div class="field">
@@ -46,29 +46,29 @@
                 <h2 id="positionHeading">Position and size</h2>
                 <div class="field" id="rangeField">
                     <label for="range">Cells it covers</label>
-                    <input id="range" name="range" type="text" autocomplete="off" spellcheck="false" placeholder="B2:D4">
+                    <input id="range" name="range" type="text" dir="ltr" autocomplete="off" spellcheck="false" placeholder="B2:D4">
                 </div>
                 <div class="grid" id="boxFields">
                     <div class="field" id="leftField">
                         <label for="left">Left (pt)</label>
-                        <input id="left" name="left" type="text" inputmode="decimal" autocomplete="off">
+                        <input id="left" name="left" type="text" dir="ltr" inputmode="decimal" autocomplete="off">
                     </div>
                     <div class="field" id="topField">
                         <label for="top">Top (pt)</label>
-                        <input id="top" name="top" type="text" inputmode="decimal" autocomplete="off">
+                        <input id="top" name="top" type="text" dir="ltr" inputmode="decimal" autocomplete="off">
                     </div>
                     <div class="field" id="widthField">
                         <label for="width">Width (pt)</label>
-                        <input id="width" name="width" type="text" inputmode="decimal" autocomplete="off">
+                        <input id="width" name="width" type="text" dir="ltr" inputmode="decimal" autocomplete="off">
                     </div>
                     <div class="field" id="heightField">
                         <label for="height">Height (pt)</label>
-                        <input id="height" name="height" type="text" inputmode="decimal" autocomplete="off">
+                        <input id="height" name="height" type="text" dir="ltr" inputmode="decimal" autocomplete="off">
                     </div>
                 </div>
                 <div class="field" id="rotationField">
                     <label for="rotation">Rotation (degrees clockwise)</label>
-                    <input id="rotation" name="rotation" type="text" inputmode="decimal" autocomplete="off">
+                    <input id="rotation" name="rotation" type="text" dir="ltr" inputmode="decimal" autocomplete="off">
                 </div>
                 <p class="hint" id="positionNote"></p>
             </section>
@@ -77,7 +77,7 @@
                 <h2 id="textHeading">Text</h2>
                 <div class="field">
                     <label for="text" id="textLabel">Text</label>
-                    <textarea id="text" name="text" rows="3"></textarea>
+                    <textarea id="text" name="text" rows="3" dir="auto"></textarea>
                 </div>
             </section>
 
@@ -86,12 +86,12 @@
                 <div class="grid">
                     <div class="field">
                         <label for="fontName">Font</label>
-                        <input id="fontName" name="fontName" type="text" list="fontNames" autocomplete="off" spellcheck="false">
+                        <input id="fontName" name="fontName" type="text" dir="ltr" list="fontNames" autocomplete="off" spellcheck="false">
                         <datalist id="fontNames"></datalist>
                     </div>
                     <div class="field">
                         <label for="fontSize">Size (pt)</label>
-                        <input id="fontSize" name="fontSize" type="text" inputmode="decimal" autocomplete="off">
+                        <input id="fontSize" name="fontSize" type="text" dir="ltr" inputmode="decimal" autocomplete="off">
                     </div>
                 </div>
                 <div class="checks">
@@ -124,7 +124,7 @@
                     </div>
                     <div class="field">
                         <label for="fillTransparency">Transparency (%)</label>
-                        <input id="fillTransparency" name="fillTransparency" type="text" inputmode="decimal" autocomplete="off">
+                        <input id="fillTransparency" name="fillTransparency" type="text" dir="ltr" inputmode="decimal" autocomplete="off">
                     </div>
                 </div>
             </section>
@@ -142,7 +142,7 @@
                     </div>
                     <div class="field">
                         <label for="lineWeight">Weight (pt)</label>
-                        <input id="lineWeight" name="lineWeight" type="text" inputmode="decimal" autocomplete="off">
+                        <input id="lineWeight" name="lineWeight" type="text" dir="ltr" inputmode="decimal" autocomplete="off">
                     </div>
                     <div class="field">
                         <label for="lineDash">Dash</label>
@@ -171,7 +171,7 @@
                 <div class="field" id="macroField">
                     <label for="macro">Runs on a click</label>
                     <div class="inline">
-                        <select id="macro" name="macro"></select>
+                        <select id="macro" name="macro" dir="ltr"></select>
                         <button type="button" class="secondary" id="goToMacro">Go to Sub</button>
                     </div>
                     <p class="hint" id="macroHint"></p>
@@ -183,11 +183,11 @@
                 <h2 id="controlHeading">Form control</h2>
                 <div class="field" id="linkedCellField">
                     <label for="linkedCell">Cell link</label>
-                    <input id="linkedCell" name="linkedCell" type="text" autocomplete="off" spellcheck="false" placeholder="$H$10">
+                    <input id="linkedCell" name="linkedCell" type="text" dir="ltr" autocomplete="off" spellcheck="false" placeholder="$H$10">
                 </div>
                 <div class="field" id="inputRangeField">
                     <label for="inputRange">Input range</label>
-                    <input id="inputRange" name="inputRange" type="text" autocomplete="off" spellcheck="false" placeholder="$J$1:$J$5">
+                    <input id="inputRange" name="inputRange" type="text" dir="ltr" autocomplete="off" spellcheck="false" placeholder="$J$1:$J$5">
                 </div>
             </section>
         </form>

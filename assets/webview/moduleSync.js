@@ -189,7 +189,8 @@
             const tooltipWidth = tooltip.offsetWidth;
             const tooltipHeight = tooltip.offsetHeight;
             const maxLeft = Math.max(pad, window.innerWidth - tooltipWidth - pad);
-            const left = clamp(rect.left, pad, maxLeft);
+            const preferredLeft = document.documentElement.dir === 'rtl' ? rect.right - tooltipWidth : rect.left;
+            const left = clamp(preferredLeft, pad, maxLeft);
             let top = rect.bottom + 6;
             if (top + tooltipHeight > window.innerHeight - pad) {
                 top = Math.max(pad, rect.top - tooltipHeight - 6);

@@ -9,7 +9,7 @@ import { readExtensionTextAsset } from './extensionAssets';
 import { escapeAttr, escapeHtml, randomNonce, scriptJson } from './webview/html';
 import { moduleSearchChangePreview, moduleSearchPreviewer, moduleSearchReplacement, validateModuleSearchMatches,
     type ModuleSearchMatch, type ModuleSearchQuery } from './moduleSearchModel';
-import { getActiveUiLanguage, hasActiveUiMessages, uiT } from './uiI18n';
+import { getActiveUiLanguage, getActiveUiTextDirection, hasActiveUiMessages, uiT } from './uiI18n';
 import './uiI18nWebviewsCatalog';
 
 const MAX_MATCHES = 5000;
@@ -20,6 +20,7 @@ interface Hit {
     id: number;
     uri: vscode.Uri;
     project: string;
+    projectLabel: string;
     module: string;
     source: string;
     match: ModuleSearchMatch;
@@ -59,6 +60,8 @@ export class ModuleSearchPanel implements vscode.Disposable {
     private hits: Hit[] = [];
     private plan: PlannedModule[] = [];
     private query?: ModuleSearchQuery;
+    private lastScope?: string;
+    private lastErrors: string[] = [];
     private incomplete = false;
     private busy = false;
     private disposed = false;
@@ -70,9 +73,13 @@ export class ModuleSearchPanel implements vscode.Disposable {
         const configSub = vscode.workspace.onDidChangeConfiguration?.(event => {
             if (!this.disposed && event.affectsConfiguration('xlide.language')) {
                 this.panel.title = uiT('ui.webviews.moduleSearch.panelTitle');
-                if (!this.busy && this.hits.length === 0) {
-                    this.panel.webview.html = renderModuleSearchHtml();
+                if (this.busy) {
+                    this.invalidate();
+                } else {
+                    this.plan = [];
+                    this.previewGeneration++;
                 }
+                this.panel.webview.html = renderModuleSearchHtml();
             }
         });
         this.disposables.push(this.panel.webview.onDidReceiveMessage(message => {
@@ -90,6 +97,8 @@ export class ModuleSearchPanel implements vscode.Disposable {
         this.hits = [];
         this.plan = [];
         this.query = undefined;
+        this.lastScope = undefined;
+        this.lastErrors = [];
         this.busy = false;
         const pending = this.pending;
         this.pending = undefined;
@@ -119,7 +128,24 @@ export class ModuleSearchPanel implements vscode.Disposable {
         if (m.type === 'ready') {
             this.send({ type: 'scope', project: this.origin?.filePath ?? '', module: this.origin?.moduleName ?? '',
                 projectAvailable: !!this.origin?.filePath, moduleAvailable: !!this.origin?.moduleName,
-                selected: this.origin?.moduleName ? 'module' : this.origin?.filePath ? 'project' : 'all' });
+                selected: this.lastScope ?? (this.origin?.moduleName ? 'module' : this.origin?.filePath ? 'project' : 'all') });
+            if (!this.busy && this.query) {
+                this.send({ type: 'restoreQuery', query: this.query });
+                if (this.hits.length > 0) {
+                    const previewers = new Map<string, ReturnType<typeof moduleSearchPreviewer>>();
+                    const rows = this.hits.map(hit => {
+                        const key = `${hit.project}\0${hit.module}`;
+                        let preview = previewers.get(key);
+                        if (!preview) {
+                            preview = moduleSearchPreviewer(hit.source);
+                            previewers.set(key, preview);
+                        }
+                        return { id: hit.id, project: hit.projectLabel, projectPath: hit.project, module: hit.module, ...preview(hit.match) };
+                    });
+                    this.send({ type: 'results', rows });
+                }
+                this.send({ type: 'done', count: this.hits.length, incomplete: this.incomplete, errors: this.lastErrors });
+            }
         } else if (m.type === 'invalidate') {
             this.invalidate();
         } else if (m.type === 'stop') {
@@ -180,6 +206,7 @@ export class ModuleSearchPanel implements vscode.Disposable {
             : projects.filter(p => originProjectKey !== undefined && projectIdentityKey(p.filePath) === originProjectKey);
         if (!targets.length || (scope === 'module' && !this.origin?.moduleName)) { throw new Error(uiT('ui.webviews.moduleSearch.noMatchingTarget')); }
         this.query = query;
+        this.lastScope = String(scope);
         this.busy = true;
         this.incomplete = false;
         this.send({ type: 'busy' });
@@ -216,7 +243,7 @@ export class ModuleSearchPanel implements vscode.Disposable {
                         if (!matches.length) { continue; }
                         const preview = moduleSearchPreviewer(source);
                         const rows = matches.map(match => {
-                            const hit: Hit = { id: this.hits.length, uri, project: project.filePath, module: module.name, source, match };
+                            const hit: Hit = { id: this.hits.length, uri, project: project.filePath, projectLabel: project.label, module: module.name, source, match };
                             this.hits.push(hit);
                             return { id: hit.id, project: project.label, projectPath: project.filePath, module: module.name, ...preview(match) };
                         });
@@ -229,7 +256,7 @@ export class ModuleSearchPanel implements vscode.Disposable {
                 }
             }
             if (this.hits.length >= MAX_MATCHES) { this.incomplete = true; }
-            if (current()) { this.send({ type: 'done', count: this.hits.length, incomplete: this.incomplete, errors }); }
+            if (current()) { this.lastErrors = errors; this.send({ type: 'done', count: this.hits.length, incomplete: this.incomplete, errors }); }
         } finally { if (current()) { this.busy = false; } }
     }
 
@@ -305,7 +332,7 @@ export function renderModuleSearchHtml(): string {
     const worker = readExtensionTextAsset('assets/webview/moduleSearchWorker.js');
     const ui = localizeModuleSearchScript(readExtensionTextAsset('assets/webview/moduleSearch.js'));
     return localizeModuleSearchHtml(readExtensionTextAsset('assets/webview/moduleSearch.html'))
-        .replace('<html lang="en">', () => `<html lang="${escapeAttr(getActiveUiLanguage())}">`)
+        .replace('<html lang="en">', () => `<html lang="${escapeAttr(getActiveUiLanguage())}" dir="${getActiveUiTextDirection()}">`)
         .replaceAll('{{nonce}}', () => nonce)
         .replace('{{worker}}', () => scriptJson(worker))
         .replace('{{script}}', () => ui);

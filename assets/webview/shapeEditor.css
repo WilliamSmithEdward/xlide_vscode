@@ -28,7 +28,7 @@
         h1 {
             margin: 0;
             font-size: 22px;
-            line-height: 1.25;
+            line-height: 1.35;
         }
         h2 {
             margin: 0 0 12px;
@@ -206,14 +206,14 @@
         }
         .errorSummary ul {
             margin: 0;
-            padding-left: 20px;
+            padding-inline-start: 20px;
         }
         .errorSummary a {
             color: var(--vscode-textLink-foreground);
         }
         .status {
             position: fixed;
-            right: 16px;
+            inset-inline-end: 16px;
             bottom: 64px;
             color: var(--vscode-descriptionForeground);
         }

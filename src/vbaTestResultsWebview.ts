@@ -12,7 +12,7 @@ import {
 import { bridgeWebviewMessages, createWebviewPanelRegistry } from './webview/panelRegistry';
 import { WEBVIEW_BODY_CSS, WEBVIEW_PRIMARY_BUTTON_CSS, xlideAccentPaletteCss } from './webview/styles';
 import { renderWebviewTemplate } from './webview/templates';
-import { getActiveUiLanguage, hasActiveUiMessages, uiT } from './uiI18n';
+import { getActiveUiLanguage, getActiveUiTextDirection, hasActiveUiMessages, uiT } from './uiI18n';
 import './uiI18nWebviewsCatalog';
 
 export interface VbaTestResultsOptions {
@@ -224,7 +224,7 @@ export function renderVbaTestResultsHtml(
         contract: '__XLIDE_SLOT_CONTRACT__',
         toastHtml: '__XLIDE_SLOT_TOAST_HTML__',
         js: '__XLIDE_SLOT_JS__',
-    }).replace('<html lang="en">', () => `<html lang="${escapeAttr(getActiveUiLanguage())}">`);
+    }).replace('<html lang="en">', () => `<html lang="${escapeAttr(getActiveUiLanguage())}" dir="${getActiveUiTextDirection()}">`);
     if (hasActiveUiMessages()) {
         html = html
             .replace('<h1>XLIDE VBA Test Results</h1>', () => `<h1>${escapeHtml(uiT('ui.webviews.vbaTestResults.title'))}</h1>`)
@@ -356,7 +356,7 @@ function testMetadataHtml(metadata: {
 
 // result.error is already cleaned by the execution layer (vbaTestFailureMessages.ts).
 function resultDetailsHtml(result: VbaTestRunItem): string {
-    const details = result.error ? `<div>${escapeHtml(result.error)}</div>` : '';
+    const details = result.error ? `<div class="errorMessage">${escapeHtml(result.error)}</div>` : '';
     const output = result.output?.length
         ? `<div class="testOutput"><div class="outputLabel">${escapeHtml(uiT('ui.webviews.vbaTestResults.outputLabel'))}</div>${result.output
             .map((line) => `<div class="outputLine">${escapeHtml(line)}</div>`)

@@ -13,9 +13,13 @@
             color: var(--vscode-editor-foreground);
             background: var(--vscode-editor-background);
             font: var(--vscode-font-size) var(--vscode-font-family);
+            line-height: 1.45;
             height: 100vh;
             overflow: hidden;
         }
+        :lang(vi) body { line-height: 1.52; }
+        :lang(hi) body, :lang(mr) body, :lang(bn) body, :lang(te) body, :lang(ar) body, :lang(arz) body { line-height: 1.6; }
+        :lang(ur) body { line-height: 1.78; }
         .shell { display: grid; grid-template-rows: auto 1fr auto; height: 100vh; }
         header {
             padding: 12px 16px;
@@ -35,7 +39,7 @@
             font-size: 16px;
             font-weight: 600;
         }
-        .sub { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .sub { color: var(--muted); font-size: 12px; line-height: 1.45; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .settings {
             margin-top: 8px;
             display: grid;
@@ -72,7 +76,8 @@
         .settingMeta {
             color: var(--muted);
             font-size: 11px;
-            min-height: 14px;
+            line-height: 1.45;
+            min-height: 18px;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
@@ -105,11 +110,28 @@
         button:disabled { opacity: .55; cursor: default; }
         main {
             --list-width: 34%;
+            direction: ltr;
             display: grid;
             grid-template-columns: minmax(280px, var(--list-width)) 6px minmax(320px, 1fr);
             min-height: 0;
         }
         aside { min-height: 0; display: grid; grid-template-rows: auto auto 1fr; }
+        [dir="rtl"] main aside {
+            direction: rtl;
+        }
+        #subtitle,
+        #folderValue,
+        .diff-head,
+        .diff,
+        .line,
+        .ln,
+        pre,
+        #leftTitle,
+        #rightTitle,
+        .itemText .name {
+            direction: ltr;
+            unicode-bidi: isolate;
+        }
         .splitter {
             cursor: col-resize;
             background: color-mix(in srgb, var(--border) 45%, transparent);
@@ -156,15 +178,16 @@
             grid-template-columns: 56px minmax(0, 1fr) auto;
             gap: 8px;
             align-items: center;
-            padding: 8px 10px 8px 3px;
+            padding-block: 8px;
+            padding-inline: 3px 10px;
             border-bottom: 1px solid var(--border);
-            border-left: 3px solid transparent;
+            border-inline-start: 3px solid transparent;
             cursor: pointer;
         }
-        .item.status-create { border-left-color: var(--vscode-gitDecoration-addedResourceForeground); }
-        .item.status-remove, .item.status-error { border-left-color: var(--vscode-gitDecoration-deletedResourceForeground); }
-        .item.status-write { border-left-color: var(--vscode-gitDecoration-modifiedResourceForeground); }
-        .item.status-skip { border-left-color: var(--vscode-editorWarning-foreground); }
+        .item.status-create { border-inline-start-color: var(--vscode-gitDecoration-addedResourceForeground); }
+        .item.status-remove, .item.status-error { border-inline-start-color: var(--vscode-gitDecoration-deletedResourceForeground); }
+        .item.status-write { border-inline-start-color: var(--vscode-gitDecoration-modifiedResourceForeground); }
+        .item.status-skip { border-inline-start-color: var(--vscode-editorWarning-foreground); }
         .item:hover, .item.active { background: var(--row); }
         .checkHit {
             width: 52px;
@@ -183,18 +206,18 @@
         }
         .item input:disabled { cursor: default; }
         .itemText { min-width: 0; }
-        .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .meta { color: var(--muted); font-size: 12px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .name { font-weight: 600; line-height: 1.45; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .meta { color: var(--muted); font-size: 12px; line-height: 1.45; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .badge {
             justify-self: end;
             max-width: 156px;
             font-size: 11px;
-            padding: 2px 6px;
+            padding: 3px 7px;
             border-radius: 12px;
             border: 1px solid var(--border);
             white-space: normal;
-            text-align: right;
-            line-height: 1.25;
+            text-align: end;
+            line-height: 1.45;
             word-break: break-word;
         }
         .badge.create { color: var(--vscode-gitDecoration-addedResourceForeground); background: var(--added); }
@@ -236,6 +259,7 @@
             flex: 0 1 auto;
             min-width: 0;
             font-weight: 600;
+            line-height: 1.45;
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
@@ -301,7 +325,7 @@
             background: var(--vscode-editorWidget-background, var(--vscode-editor-background));
             box-shadow: 0 4px 12px color-mix(in srgb, black 35%, transparent);
             font-size: 12px;
-            line-height: 1.35;
+            line-height: 1.45;
             pointer-events: none;
             opacity: 0;
             transform: translateY(2px);

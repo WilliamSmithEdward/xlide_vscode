@@ -30,7 +30,7 @@ import { isProjectLockedError, projectIdentityKey, reportProjectLocked } from '.
 import { formatChangeSummary, withWriteAudit } from './xlideWriteAudit';
 import type { ShapeEdit, ShapeInfo } from './vba/shapes';
 import { canRunMacro } from './vba/shapeCapabilities';
-import { getActiveUiLanguage, hasActiveUiMessages, uiT } from './uiI18n';
+import { getActiveUiLanguage, getActiveUiTextDirection, hasActiveUiMessages, uiT } from './uiI18n';
 import './uiI18nWebviewsCatalog';
 
 export interface ShapeEditorDeps {
@@ -369,7 +369,7 @@ export function renderShapeEditorHtml(model: ShapeEditorModel): string {
 		nonce,
 		css: '__XLIDE_SLOT_CSS__',
 		js: '__XLIDE_SLOT_JS__',
-	}).replace('<html lang="en">', () => `<html lang="${escapeAttr(getActiveUiLanguage())}">`);
+	}).replace('<html lang="en">', () => `<html lang="${escapeAttr(getActiveUiLanguage())}" dir="${getActiveUiTextDirection()}">`);
 	if (hasActiveUiMessages()) {
 		const htmlReplacements: ReadonlyArray<readonly [string, string]> = [
 			['<h2 id="generalHeading">Shape</h2>', `<h2 id="generalHeading">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.shapeHeading'))}</h2>`],

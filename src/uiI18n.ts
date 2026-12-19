@@ -47,9 +47,28 @@ export function resetUiMessages(): void {
     activeUiLanguage = 'en';
 }
 
+const RTL_PRIMARY_SUBTAGS = new Set(['ar', 'arz', 'ur', 'fa', 'he']);
+
+/** Returns `'rtl'` for right-to-left BCP-47 language codes (`ar`, `arz`, `ur`) and `'ltr'` otherwise. */
+export function textDirectionForLanguage(code: string | undefined): 'ltr' | 'rtl' {
+    if (typeof code !== 'string') {
+        return 'ltr';
+    }
+    const normalized = code.trim().toLowerCase().replace(/_/g, '-');
+    const primary = normalized.split('-')[0];
+    return RTL_PRIMARY_SUBTAGS.has(normalized) || (primary !== undefined && RTL_PRIMARY_SUBTAGS.has(primary))
+        ? 'rtl'
+        : 'ltr';
+}
+
 /** Returns the BCP-47 language code currently active for extension UI surfaces (`'en'` by default). */
 export function getActiveUiLanguage(): string {
     return activeUiLanguage;
+}
+
+/** Returns `'ltr'` or `'rtl'` for the currently active extension UI language. */
+export function getActiveUiTextDirection(): 'ltr' | 'rtl' {
+    return textDirectionForLanguage(activeUiLanguage);
 }
 
 /** Returns true when a non-English UI override catalog is currently active. */
