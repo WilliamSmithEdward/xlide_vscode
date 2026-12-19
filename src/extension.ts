@@ -44,6 +44,8 @@ import { setHostCoordinationLog } from './officeWriteCoordinator';
 import { setAnalysisFailureLog } from './analysisFailureLog';
 import { registerXlideGlobalSettingsWebview } from './globalSettingsWebview';
 import { registerXlideLocalization } from './localization';
+import './uiI18nCatalog';
+import { uiT } from './uiI18n';
 import {
     setXlideGlobalSettingValue,
     xlideExplorerAutoExpandCollapseFromConfig,
@@ -187,7 +189,9 @@ export function activate(context: vscode.ExtensionContext): void {
             ? undefined
             : {
                 value: count,
-                tooltip: count === 1 ? '1 agent edit awaiting review' : `${count} agent edits awaiting review`,
+                tooltip: count === 1
+                    ? uiT('ui.extension.agentReviewOne')
+                    : uiT('ui.extension.agentReviewMany', { count }),
             };
         // The Keep All and Revert All buttons above the tree show while there
         // is something to decide.
@@ -257,11 +261,12 @@ export function activate(context: vscode.ExtensionContext): void {
         ),
         log: (line) => out.appendLine(line),
         warnPersistFailed: () => {
+            const reloadBtn = uiT('ui.extension.reloadWindow');
             void vscode.window.showWarningMessage(
-                'XLIDE: the explorer view changed for this window, but could not be saved. Reloading the window restores saving.',
-                'Reload Window',
+                uiT('ui.extension.explorerViewPersistWarning'),
+                reloadBtn,
             ).then((choice) => {
-                if (choice === 'Reload Window') {
+                if (choice === reloadBtn) {
                     void vscode.commands.executeCommand('workbench.action.reloadWindow');
                 }
             });
@@ -307,6 +312,12 @@ export function activate(context: vscode.ExtensionContext): void {
             analysisWorkerClient?.setMessages?.(messages);
             errorWorkerClient?.setMessages?.(messages);
             refreshDiagnostics();
+            explorer.refresh();
+            outlineProvider.refresh();
+            sidebar.refresh();
+            statusBar.refresh();
+            openTargetStatusBar?.refresh();
+            showPendingAgentReviewCount();
         },
     });
     context.subscriptions.push(...localization.disposables);
@@ -387,15 +398,15 @@ export function activate(context: vscode.ExtensionContext): void {
         registerXlideCommand('xlide.explorer.sortMembers', async () => {
             const current = explorer.memberSort;
             const choices: Array<vscode.QuickPickItem & { sort: XlideExplorerMemberSort }> = [
-                { sort: 'code', label: 'As in Code', description: 'the order they are written in' },
-                { sort: 'name', label: 'By Name' },
-                { sort: 'kind', label: 'By Kind', description: 'Constants, Enums, Types, Subs, Functions, then Properties' },
-                { sort: 'visibility', label: 'By Visibility', description: 'Public, Friend, then Private' },
+                { sort: 'code', label: uiT('ui.extension.sort.asInCode'), description: uiT('ui.extension.sort.asInCodeDescription') },
+                { sort: 'name', label: uiT('ui.extension.sort.byName') },
+                { sort: 'kind', label: uiT('ui.extension.sort.byKind'), description: uiT('ui.extension.sort.byKindExplorerDescription') },
+                { sort: 'visibility', label: uiT('ui.extension.sort.byVisibility'), description: uiT('ui.extension.sort.byVisibilityDescription') },
             ];
             for (const choice of choices) {
                 if (choice.sort === current) { choice.label = `$(check) ${choice.label}`; }
             }
-            const picked = await vscode.window.showQuickPick(choices, { placeHolder: 'Sort module members' });
+            const picked = await vscode.window.showQuickPick(choices, { placeHolder: uiT('ui.extension.sort.explorerPlaceholder') });
             if (!picked || picked.sort === current) { return; }
             explorer.setMemberSort(picked.sort);
             try {
@@ -407,15 +418,15 @@ export function activate(context: vscode.ExtensionContext): void {
         registerXlideCommand('xlide.outline.sort', async () => {
             const current = outlineProvider.sortOrder;
             const choices: Array<vscode.QuickPickItem & { sort: XlideExplorerMemberSort }> = [
-                { sort: 'code', label: 'As in Code', description: 'the order they are written in' },
-                { sort: 'name', label: 'By Name' },
-                { sort: 'kind', label: 'By Kind', description: 'Constants, Variables, Enums, Types, Events, Declares, Subs, Functions, then Properties' },
-                { sort: 'visibility', label: 'By Visibility', description: 'Public, Friend, then Private' },
+                { sort: 'code', label: uiT('ui.extension.sort.asInCode'), description: uiT('ui.extension.sort.asInCodeDescription') },
+                { sort: 'name', label: uiT('ui.extension.sort.byName') },
+                { sort: 'kind', label: uiT('ui.extension.sort.byKind'), description: uiT('ui.extension.sort.byKindOutlineDescription') },
+                { sort: 'visibility', label: uiT('ui.extension.sort.byVisibility'), description: uiT('ui.extension.sort.byVisibilityDescription') },
             ];
             for (const choice of choices) {
                 if (choice.sort === current) { choice.label = `$(check) ${choice.label}`; }
             }
-            const picked = await vscode.window.showQuickPick(choices, { placeHolder: 'Sort XLIDE Outline symbols' });
+            const picked = await vscode.window.showQuickPick(choices, { placeHolder: uiT('ui.extension.sort.outlinePlaceholder') });
             if (!picked || picked.sort === current) { return; }
             outlineProvider.setSortOrder(picked.sort);
             try {

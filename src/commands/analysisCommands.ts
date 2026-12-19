@@ -44,6 +44,8 @@ import {
     openModuleDocument,
 } from './shared';
 import { workspaceEditFor } from '../vbaWorkspaceEdit';
+import { uiT } from '../uiI18n';
+import '../uiI18nCommandsCatalog';
 
 function copilotAnalysisPrompt(
     filePath: string,
@@ -168,9 +170,7 @@ export function registerAnalysisCommands(deps: CommandDeps): vscode.Disposable[]
 
     function analysisSourceDrifted(doc: vscode.TextDocument, problem: ProjectAnalysisProblem): boolean {
         if (problem.documentVersion !== undefined && doc.version !== problem.documentVersion) {
-            vscode.window.showWarningMessage(
-                'XLIDE: The module changed since it was analyzed, so this action could land on the wrong location. Re-run analysis, then try again.',
-            );
+            vscode.window.showWarningMessage(uiT('ui.commands.analysis.moduleChangedWarning'));
             return true;
         }
         return false;
@@ -193,7 +193,12 @@ export function registerAnalysisCommands(deps: CommandDeps): vscode.Disposable[]
             (starts[Math.max(0, problem.line - 1)] ?? 0) + Math.max(0, problem.column - 1),
         );
         if (!problem.suppressionScopes.includes(scope)) {
-            throw new Error(`Ignore ${scope} is not valid for '${problem.code ?? 'this analysis finding'}'.`);
+            throw new Error(
+                uiT('ui.commands.analysis.ignoreScopeInvalid', {
+                    scope,
+                    finding: problem.code ?? uiT('ui.commands.analysis.thisFindingFallback'),
+                }),
+            );
         }
         const target = suppressionTargetForProblem(source, starts, problemOffset, scope);
         const code = (problem.code ?? 'all').trim() || 'all';
@@ -211,14 +216,14 @@ export function registerAnalysisCommands(deps: CommandDeps): vscode.Disposable[]
 
         const applied = await vscode.workspace.applyEdit(edit);
         if (!applied) {
-            throw new Error('VS Code rejected the analysis ignore edit.');
+            throw new Error(uiT('ui.commands.analysis.ignoreEditRejected'));
         }
         const editor = await showAnalysisSourceDocument(doc);
         const position = new vscode.Position(target.startLine, 0);
         editor.selection = new vscode.Selection(position, position);
         editor.revealRange(new vscode.Range(position, position), vscode.TextEditorRevealType.InCenterIfOutsideViewport);
         // The directive is visible in the editor at the revealed cursor position.
-        statusMessage(`XLIDE: Added ${scope} analysis ignore directive for '${code}'.`);
+        statusMessage(uiT('ui.commands.analysis.addedIgnoreDirectiveStatus', { scope, code }));
     }
 
     async function askCopilotAboutProjectAnalysisProblem(
@@ -233,9 +238,7 @@ export function registerAnalysisCommands(deps: CommandDeps): vscode.Disposable[]
             await vscode.commands.executeCommand('workbench.action.chat.open', { query: prompt });
         } catch {
             await vscode.env.clipboard.writeText(prompt);
-            vscode.window.showWarningMessage(
-                'XLIDE: Could not open VS Code Chat. The Copilot prompt was copied to the clipboard.',
-            );
+            vscode.window.showWarningMessage(uiT('ui.commands.analysis.chatUnavailableCopiedPrompt'));
         }
     }
 
@@ -363,7 +366,7 @@ export function registerAnalysisCommands(deps: CommandDeps): vscode.Disposable[]
     async function analyzeActiveModule(): Promise<void> {
         const editor = vscode.window.activeTextEditor;
         if (!editor || editor.document.uri.scheme !== XLIDE_SCHEME) {
-            vscode.window.showWarningMessage('XLIDE: Open a VBA module from a macro-enabled file to analyze the current module.');
+            vscode.window.showWarningMessage(uiT('ui.commands.analysis.openModuleToAnalyzeCurrent'));
             return;
         }
 
@@ -380,8 +383,8 @@ export function registerAnalysisCommands(deps: CommandDeps): vscode.Disposable[]
         // The results panel just opened with these exact counts; a popup toast
         // on top of it is pure noise. A transient status-bar line suffices.
         statusMessage(problems.length === 0
-            ? `XLIDE: "${moduleName}" passed analysis (no unsuppressed problems).`
-            : `XLIDE: "${moduleName}" has ${errorCount} error(s) and ${warningCount} warning(s).`);
+            ? uiT('ui.commands.analysis.modulePassedStatus', { moduleName })
+            : uiT('ui.commands.analysis.moduleProblemsStatus', { moduleName, errorCount, warningCount }));
     }
 
     return [
@@ -389,18 +392,22 @@ export function registerAnalysisCommands(deps: CommandDeps): vscode.Disposable[]
         registerXlideCommand('xlide.validateProject', async (node: XlideNode) => {
             const filePath = resolveProjectPath(node);
             if (!filePath) {
-                vscode.window.showWarningMessage('XLIDE: No file selected to validate.');
+                vscode.window.showWarningMessage(uiT('ui.commands.analysis.noFileToValidate'));
                 return;
             }
             const name = path.basename(filePath);
             await vscode.window.withProgress(
-                { location: vscode.ProgressLocation.Notification, title: `XLIDE: Validating "${name}"...`, cancellable: false },
+                {
+                    location: vscode.ProgressLocation.Notification,
+                    title: uiT('ui.commands.analysis.validatingProgress', { name }),
+                    cancellable: false,
+                },
                 async () => {
                     const res = await bridge.call<{ issues: string[] }>('validateProject', { path: filePath });
                     const issues = res.issues ?? [];
                     if (issues.length === 0) {
                         log(`[validate] "${name}": no issues`);
-                        statusMessage(`XLIDE: "${name}" passed validation (no issues).`);
+                        statusMessage(uiT('ui.commands.analysis.validationPassedStatus', { name }));
                         return;
                     }
                     log(`[validate] "${name}": ${issues.length} issue(s):`);
@@ -408,15 +415,15 @@ export function registerAnalysisCommands(deps: CommandDeps): vscode.Disposable[]
                         log(`[validate]   - ${issue}`);
                     }
                     void vscode.window.showWarningMessage(
-                        `XLIDE: "${name}" has ${issues.length} validation issue(s). See XLIDE Output for details.`,
+                        uiT('ui.commands.analysis.validationIssuesWarning', { name, count: issues.length }),
                     );
                 },
             );
-        }, { errorPrefix: 'Validation failed', logTag: 'validate', log }),
+        }, { get errorPrefix() { return uiT('ui.commands.analysis.validationErrorPrefix'); }, logTag: 'validate', log }),
 
         // Analyze the active VBA module using the same source text the editor shows.
         registerXlideCommand('xlide.analyzeCurrentModule', () => analyzeActiveModule(), {
-            errorPrefix: 'Failed to analyze current module',
+            get errorPrefix() { return uiT('ui.commands.analysis.analyzeCurrentModuleErrorPrefix'); },
             logTag: 'analyzeCurrentModule',
             log,
         }),
@@ -425,12 +432,16 @@ export function registerAnalysisCommands(deps: CommandDeps): vscode.Disposable[]
         registerXlideCommand('xlide.analyzeProject', async (node: XlideNode) => {
             const filePath = resolveProjectPath(node);
             if (!filePath) {
-                vscode.window.showWarningMessage('XLIDE: No file selected to analyze.');
+                vscode.window.showWarningMessage(uiT('ui.commands.analysis.noFileToAnalyze'));
                 return;
             }
             const name = path.basename(filePath);
             await vscode.window.withProgress(
-                { location: vscode.ProgressLocation.Notification, title: `XLIDE: Analyzing "${name}"...`, cancellable: true },
+                {
+                    location: vscode.ProgressLocation.Notification,
+                    title: uiT('ui.commands.analysis.analyzingProgress', { name }),
+                    cancellable: true,
+                },
                 async (progress, token) => {
                     try {
                         const result = await analyzeProject(bridge, filePath, {
@@ -441,8 +452,15 @@ export function registerAnalysisCommands(deps: CommandDeps): vscode.Disposable[]
                         // The results panel just opened with these exact counts;
                         // no popup toast on top of it.
                         statusMessage(result.problems.length === 0
-                            ? `XLIDE: "${name}" passed analysis (no problems across ${result.moduleCount} module(s)).`
-                            : `XLIDE: "${name}" has ${result.errorCount} error(s) and ${result.warningCount} warning(s).`);
+                            ? uiT('ui.commands.analysis.projectPassedStatus', {
+                                name,
+                                moduleCount: result.moduleCount,
+                            })
+                            : uiT('ui.commands.analysis.projectProblemsStatus', {
+                                name,
+                                errorCount: result.errorCount,
+                                warningCount: result.warningCount,
+                            }));
                     } catch (err) {
                         const msg = errorMessage(err);
                         if (err instanceof vscode.CancellationError) {
@@ -450,7 +468,7 @@ export function registerAnalysisCommands(deps: CommandDeps): vscode.Disposable[]
                             return;
                         }
                         log(`[analyzeProject] FAILED: ${msg}`);
-                        vscode.window.showErrorMessage(`XLIDE: Analysis failed: ${msg}`);
+                        vscode.window.showErrorMessage(uiT('ui.commands.analysis.analysisFailedError', { error: msg }));
                     }
                 },
             );

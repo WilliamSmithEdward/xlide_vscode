@@ -21,7 +21,7 @@ import {
 import type { ShapeMacro } from './vba/projectService';
 import { shapeKindLabel } from './shapeRows';
 import { runWriteWithHostCoordination } from './officeWriteCoordinator';
-import { randomNonce, scriptJson } from './webview/html';
+import { escapeHtml, randomNonce, scriptJson } from './webview/html';
 import { webviewHeadHtml } from './webview/page';
 import { renderWebviewTemplate } from './webview/templates';
 import { WEBVIEW_BODY_CSS, WEBVIEW_PRIMARY_BUTTON_CSS, xlideAccentPaletteCss } from './webview/styles';
@@ -30,6 +30,8 @@ import { isProjectLockedError, projectIdentityKey, reportProjectLocked } from '.
 import { formatChangeSummary, withWriteAudit } from './xlideWriteAudit';
 import type { ShapeEdit, ShapeInfo } from './vba/shapes';
 import { canRunMacro } from './vba/shapeCapabilities';
+import { hasActiveUiMessages, uiT } from './uiI18n';
+import './uiI18nWebviewsCatalog';
 
 export interface ShapeEditorDeps {
 	bridge: ProjectEngine;
@@ -141,7 +143,11 @@ async function createShapeEditor(
 		const shapes = listing.surfaces[0]?.shapes ?? [];
 		const found = findByPath(shapes, target.shapePath ?? [target.shape.name]);
 		if (!found) {
-			void vscode.window.showWarningMessage(`"${target.shape.name}" is no longer on ${target.surface} in ${path.basename(filePath)}.`);
+			void vscode.window.showWarningMessage(uiT('ui.webviews.shapeEditor.shapeMissingWarning', {
+				shapeName: target.shape.name,
+				surface: target.surface,
+				fileName: path.basename(filePath),
+			}));
 			deps.explorer.refreshShapes(filePath);
 			return;
 		}
@@ -162,7 +168,9 @@ function openShapeEditorPanel(
 ): void {
 	const panel = vscode.window.createWebviewPanel(
 		'xlide.shapeEditor',
-		model.mode === 'add' ? `New Shape - ${model.surface}` : `${model.shape!.name} - Shape`,
+		model.mode === 'add'
+			? uiT('ui.webviews.shapeEditor.panelTitleAdd', { surface: model.surface })
+			: uiT('ui.webviews.shapeEditor.panelTitleEdit', { shapeName: model.shape!.name }),
 		vscode.ViewColumn.Active,
 		{
 			enableScripts: true,
@@ -183,12 +191,14 @@ function openShapeEditorPanel(
 			switch (message.type) {
 				case 'cancel':
 					if (message.dirty) {
+						// Confirm before closing: Discard unsaved shape edits?
+						const discardButton = uiT('ui.webviews.shapeEditor.discardButton');
 						const choice = await vscode.window.showWarningMessage(
-							'Discard unsaved shape edits?',
+							uiT('ui.webviews.shapeEditor.confirmDiscardMessage'),
 							{ modal: true },
-							'Discard',
+							discardButton,
 						);
-						if (disposed || choice !== 'Discard') { return; }
+						if (disposed || choice !== discardButton) { return; }
 					}
 					panel.dispose();
 					return;
@@ -249,7 +259,12 @@ async function saveFromEditor(
 	const name = await writeShapeEdit(deps, filePath, surface, edit, 'xlide.editShape');
 	panel.dispose();
 	vscode.window.setStatusBarMessage(
-		`XLIDE: ${edit.action === 'add' ? 'Added' : 'Saved'} shape "${name}" on ${surface}.`,
+		uiT(
+			edit.action === 'add'
+				? 'ui.webviews.shapeEditor.addedStatus'
+				: 'ui.webviews.shapeEditor.savedStatus',
+			{ name, surface },
+		),
 		6000,
 	);
 }
@@ -260,19 +275,27 @@ async function deleteFromEditor(deps: ShapeEditorDeps, panel: vscode.WebviewPane
 		await safePostShapeMessage(panel, { type: 'idle' });
 		return;
 	}
+	const deleteButton = uiT('ui.webviews.shapeEditor.deleteButton');
 	const choice = await vscode.window.showWarningMessage(
-		`Delete shape "${name}" from ${model.surface} in "${path.basename(filePath)}"?`,
+		uiT('ui.webviews.shapeEditor.confirmDeleteMessage', {
+			name,
+			surface: model.surface,
+			fileName: path.basename(filePath),
+		}),
 		{ modal: true },
-		'Delete',
+		deleteButton,
 	);
 	if (!isOpen()) { return; }
-	if (choice !== 'Delete') {
+	if (choice !== deleteButton) {
 		await safePostShapeMessage(panel, { type: 'idle' });
 		return;
 	}
 	await writeShapeEdit(deps, filePath, model.surface, { action: 'delete', name }, 'xlide.deleteShape');
 	panel.dispose();
-	vscode.window.setStatusBarMessage(`XLIDE: Deleted shape "${name}" from ${model.surface}.`, 6000);
+	vscode.window.setStatusBarMessage(
+		uiT('ui.webviews.shapeEditor.deletedStatus', { name, surface: model.surface }),
+		6000,
+	);
 }
 
 /** A shape found by its name after the names of the groups it is in. */
@@ -290,16 +313,106 @@ function findByPath(shapes: readonly ShapeInfo[], names: readonly string[]): Sha
 /** The editor's page for a model. */
 export function renderShapeEditorHtml(model: ShapeEditorModel): string {
 	const nonce = randomNonce();
-	return renderWebviewTemplate('assets/webview/shapeEditor.html', {
-		head: webviewHeadHtml(nonce, model.mode === 'add' ? 'New Shape' : `${model.shape!.name} - Shape`),
+	const headTitle = model.mode === 'add'
+		? uiT('ui.webviews.shapeEditor.headTitleAdd')
+		: uiT('ui.webviews.shapeEditor.panelTitleEdit', { shapeName: model.shape!.name });
+	const modelJson = scriptJson(model);
+	if (!hasActiveUiMessages()) {
+		return renderWebviewTemplate('assets/webview/shapeEditor.html', {
+			head: webviewHeadHtml(nonce, headTitle),
+			nonce,
+			css: renderWebviewTemplate('assets/webview/shapeEditor.css', {
+				accentCss: xlideAccentPaletteCss(),
+				bodyCss: WEBVIEW_BODY_CSS,
+				buttonCss: WEBVIEW_PRIMARY_BUTTON_CSS,
+			}),
+			js: renderWebviewTemplate('assets/webview/shapeEditor.js', { modelJson }),
+		});
+	}
+
+	const modelPlaceholder = '__XLIDE_SHAPE_EDITOR_MODEL_JSON__';
+	let js = renderWebviewTemplate('assets/webview/shapeEditor.js', { modelJson: modelPlaceholder });
+	const jsLiteral = (key: string): string => JSON.stringify(uiT(key)).replace(/</g, '\\u003c');
+	const jsReplacements: ReadonlyArray<readonly [string, string]> = [
+		["? 'Caption' : 'Text'", `? ${jsLiteral('ui.webviews.shapeEditor.ui.caption')} : ${jsLiteral('ui.webviews.shapeEditor.ui.text')}`],
+		["option(select, '', '(none)')", `option(select, '', ${jsLiteral('ui.webviews.shapeEditor.ui.noneOption')})`],
+		[
+			"'The project has no Public Sub without required parameters to run yet.'",
+			jsLiteral('ui.webviews.shapeEditor.ui.noPublicSubHint'),
+		],
+		["$('title').textContent = 'New shape'", `$('title').textContent = ${jsLiteral('ui.webviews.shapeEditor.ui.newShapeTitle')}`],
+		["$('save').textContent = 'Add Shape'", `$('save').textContent = ${jsLiteral('ui.webviews.shapeEditor.ui.addShape')}`],
+		["general || 'Fix these to save:'", `general || ${jsLiteral('ui.webviews.shapeEditor.ui.fixToSave')}`],
+		["model.mode === 'add' ? 'Adding...' : 'Saving...'", `model.mode === 'add' ? ${jsLiteral('ui.webviews.shapeEditor.ui.adding')} : ${jsLiteral('ui.webviews.shapeEditor.ui.saving')}`],
+		["busy('Deleting...')", `busy(${jsLiteral('ui.webviews.shapeEditor.ui.deleting')})`],
+	];
+	for (const [target, replacement] of jsReplacements) {
+		js = js.replace(target, () => replacement);
+	}
+	js = js.replace(modelPlaceholder, () => modelJson);
+
+	let html = renderWebviewTemplate('assets/webview/shapeEditor.html', {
+		head: webviewHeadHtml(nonce, headTitle),
 		nonce,
 		css: renderWebviewTemplate('assets/webview/shapeEditor.css', {
 			accentCss: xlideAccentPaletteCss(),
 			bodyCss: WEBVIEW_BODY_CSS,
 			buttonCss: WEBVIEW_PRIMARY_BUTTON_CSS,
 		}),
-		js: renderWebviewTemplate('assets/webview/shapeEditor.js', {
-			modelJson: scriptJson(model),
-		}),
+		js,
 	});
+	const htmlReplacements: ReadonlyArray<readonly [string, string]> = [
+		['<h2 id="generalHeading">Shape</h2>', `<h2 id="generalHeading">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.shapeHeading'))}</h2>`],
+		['<label for="type">Type</label>', `<label for="type">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.type'))}</label>`],
+		['<label for="surface">Where</label>', `<label for="surface">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.where'))}</label>`],
+		['<label for="name">Name</label>', `<label for="name">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.name'))}</label>`],
+		['<label for="altText">Alt text</label>', `<label for="altText">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.altText'))}</label>`],
+		['<label for="hidden">Hidden</label>', `<label for="hidden">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.hidden'))}</label>`],
+		['<h2 id="positionHeading">Position and size</h2>', `<h2 id="positionHeading">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.positionHeading'))}</h2>`],
+		['<label for="range">Cells it covers</label>', `<label for="range">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.cellsCovered'))}</label>`],
+		['<label for="left">Left (pt)</label>', `<label for="left">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.leftPt'))}</label>`],
+		['<label for="top">Top (pt)</label>', `<label for="top">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.topPt'))}</label>`],
+		['<label for="width">Width (pt)</label>', `<label for="width">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.widthPt'))}</label>`],
+		['<label for="height">Height (pt)</label>', `<label for="height">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.heightPt'))}</label>`],
+		['<label for="rotation">Rotation (degrees clockwise)</label>', `<label for="rotation">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.rotation'))}</label>`],
+		['<h2 id="textHeading">Text</h2>', `<h2 id="textHeading">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.text'))}</h2>`],
+		['<label for="text" id="textLabel">Text</label>', `<label for="text" id="textLabel">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.text'))}</label>`],
+		['<h2 id="fontHeading">Font</h2>', `<h2 id="fontHeading">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.font'))}</h2>`],
+		['<label for="fontName">Font</label>', `<label for="fontName">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.font'))}</label>`],
+		['<label for="fontSize">Size (pt)</label>', `<label for="fontSize">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.sizePt'))}</label>`],
+		['<label for="fontBold">Bold</label>', `<label for="fontBold">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.bold'))}</label>`],
+		['<label for="fontItalic">Italic</label>', `<label for="fontItalic">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.italic'))}</label>`],
+		['<label for="fontUnderline">Underline</label>', `<label for="fontUnderline">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.underline'))}</label>`],
+		['<label for="fontColor">Color</label>', `<label for="fontColor">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.color'))}</label>`],
+		["<label for=\"fontColorFromStyle\">Use the color the shape's style gives</label>", `<label for="fontColorFromStyle">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.colorFromStyle'))}</label>`],
+		['<h2 id="fillHeading">Fill</h2>', `<h2 id="fillHeading">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.fill'))}</h2>`],
+		['<legend class="visuallyHidden">Fill</legend>', `<legend class="visuallyHidden">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.fill'))}</legend>`],
+		['<label for="fillColor">Color</label>', `<label for="fillColor">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.color'))}</label>`],
+		['<label for="fillTransparency">Transparency (%)</label>', `<label for="fillTransparency">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.transparencyPct'))}</label>`],
+		['<h2 id="lineHeading">Outline</h2>', `<h2 id="lineHeading">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.outline'))}</h2>`],
+		['<legend class="visuallyHidden">Outline</legend>', `<legend class="visuallyHidden">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.outline'))}</legend>`],
+		['<label for="lineColor">Color</label>', `<label for="lineColor">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.color'))}</label>`],
+		['<label for="lineWeight">Weight (pt)</label>', `<label for="lineWeight">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.weightPt'))}</label>`],
+		['<label for="lineDash">Dash</label>', `<label for="lineDash">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.dash'))}</label>`],
+		['<h2 id="arrangeHeading">Arrange</h2>', `<h2 id="arrangeHeading">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.arrange'))}</h2>`],
+		['<label for="zOrder">Stacking</label>', `<label for="zOrder">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.stacking'))}</label>`],
+		['<option value="">Leave where it is</option>', `<option value="">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.leaveWhereItIs'))}</option>`],
+		['<option value="front">Bring to front</option>', `<option value="front">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.bringToFront'))}</option>`],
+		['<option value="forward">Bring forward</option>', `<option value="forward">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.bringForward'))}</option>`],
+		['<option value="backward">Send backward</option>', `<option value="backward">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.sendBackward'))}</option>`],
+		['<option value="back">Send to back</option>', `<option value="back">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.sendToBack'))}</option>`],
+		['<h2 id="macroHeading">Macro</h2>', `<h2 id="macroHeading">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.macro'))}</h2>`],
+		['<label for="macro">Runs on a click</label>', `<label for="macro">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.runsOnClick'))}</label>`],
+		['>Go to Sub</button>', `>${escapeHtml(uiT('ui.webviews.shapeEditor.ui.goToSub'))}</button>`],
+		['<h2 id="controlHeading">Form control</h2>', `<h2 id="controlHeading">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.formControl'))}</h2>`],
+		['<label for="linkedCell">Cell link</label>', `<label for="linkedCell">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.cellLink'))}</label>`],
+		['<label for="inputRange">Input range</label>', `<label for="inputRange">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.inputRange'))}</label>`],
+		['>Delete Shape</button>', `>${escapeHtml(uiT('ui.webviews.shapeEditor.ui.deleteShape'))}</button>`],
+		['>Cancel</button>', `>${escapeHtml(uiT('ui.webviews.shapeEditor.ui.cancel'))}</button>`],
+		['>Save</button>', `>${escapeHtml(uiT('ui.webviews.shapeEditor.ui.save'))}</button>`],
+	];
+	for (const [target, replacement] of htmlReplacements) {
+		html = html.replace(target, () => replacement);
+	}
+	return html;
 }

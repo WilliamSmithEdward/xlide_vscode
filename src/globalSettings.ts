@@ -22,6 +22,8 @@ import {
     XLIDE_LANGUAGE_VALUES,
     type XlideLanguage,
 } from './localizationCore';
+import { uiT } from './uiI18n';
+import './uiI18nWebviewsCatalog';
 
 type XlideGlobalSettingSeverity = 'warning';
 
@@ -519,7 +521,17 @@ function xlideGlobalSettingRegistryKeys(): XlideGlobalSettingKey[] {
 function xlideGlobalSettingCards(): XlideGlobalSettingCard[] {
     return xlideGlobalSettingRegistryKeys().flatMap((key) => {
         const card = XLIDE_GLOBAL_SETTINGS[key].webviewCard;
-        return card ? [{ key, ...card }] : [];
+        if (!card) {
+            return [];
+        }
+        return [{
+            key,
+            ...card,
+            label: uiT(`ui.webviews.globalSettings.card.${key}.label`),
+            ...(card.description !== undefined
+                ? { description: uiT(`ui.webviews.globalSettings.card.${key}.description`) }
+                : {}),
+        }];
     });
 }
 

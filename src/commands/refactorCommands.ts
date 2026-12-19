@@ -22,6 +22,8 @@ import { extractVariableTypeContext } from '../vbaRefactorTypeContext';
 import { statusMessage, type CommandDeps } from './shared';
 import { implementsNames } from '../analyzer/refactor/implementInterface';
 import { refreshProjectState, writeProjectModule } from '../projectModuleOperations';
+import { uiT } from '../uiI18n';
+import '../uiI18nCommandsCatalog';
 
 /**
  * The seven refactorings beyond rename (issue #69), as commands.
@@ -125,7 +127,7 @@ async function runProjectWide(
     if (!editor) { return; }
     const location = moduleLocationOfDocument(editor.document);
     if (!location) {
-        vscode.window.showWarningMessage('XLIDE: this document is not a module of a project.');
+        vscode.window.showWarningMessage(uiT('ui.commands.refactor.notProjectModule'));
         return;
     }
 
@@ -161,7 +163,9 @@ async function runProjectWide(
         }
     } catch (err) {
         vscode.window.showErrorMessage(
-            `XLIDE: could not read the project's modules: ${err instanceof Error ? err.message : String(err)}`,
+            uiT('ui.commands.refactor.couldNotReadProjectModules', {
+                error: err instanceof Error ? err.message : String(err),
+            }),
         );
         return;
     }
@@ -187,12 +191,12 @@ async function applyResult(
     projectPath?: string,
 ): Promise<void> {
     if (!result.ok) {
-        vscode.window.showInformationMessage(`XLIDE: ${result.reason}`);
+        vscode.window.showInformationMessage(uiT('ui.commands.refactor.refusalPrefix', { reason: result.reason }));
         return;
     }
 
     if (!await vscode.workspace.applyEdit(workspaceEditFor(editor.document, result.edits))) {
-        vscode.window.showErrorMessage('XLIDE: the refactoring could not be applied.');
+        vscode.window.showErrorMessage(uiT('ui.commands.refactor.couldNotApply'));
         return;
     }
 
@@ -215,7 +219,7 @@ async function applyResult(
                     if (openDoc?.isDirty) {
                         const applied = await vscode.workspace.applyEdit(workspaceEditFor(openDoc, module.edits));
                         if (!applied) {
-                            throw new Error('VS Code declined to apply the workspace edit to the open document.');
+                            throw new Error(uiT('ui.commands.refactor.workspaceEditDeclined'));
                         }
                         continue;
                     }
@@ -231,9 +235,10 @@ async function applyResult(
                     wroteDiskModule = true;
                 } catch (err) {
                     vscode.window.showErrorMessage(
-                        `XLIDE: '${module.moduleName}' was not updated: `
-                        + `${err instanceof Error ? err.message : String(err)}. `
-                        + 'The other edits were applied; check the project before running it.',
+                        uiT('ui.commands.refactor.otherModuleUpdateFailed', {
+                            moduleName: module.moduleName,
+                            error: err instanceof Error ? err.message : String(err),
+                        }),
                     );
                     return;
                 }
@@ -254,13 +259,13 @@ async function applyResult(
         );
         editor.revealRange(new vscode.Range(at, at));
     }
-    statusMessage(`XLIDE: ${result.title}`);
+    statusMessage(uiT('ui.commands.refactor.appliedStatus', { title: result.title }));
 }
 
 function vbaEditor(): vscode.TextEditor | undefined {
     const editor = vscode.window.activeTextEditor;
     if (!editor || !isVbaDocument(editor.document)) {
-        vscode.window.showWarningMessage('XLIDE: open a VBA module first.');
+        vscode.window.showWarningMessage(uiT('ui.commands.refactor.openModuleFirst'));
         return undefined;
     }
     return editor;
@@ -284,7 +289,7 @@ async function pickInterface(source: string): Promise<{ interfaceName?: string }
         return {};
     }
     const picked = await vscode.window.showQuickPick(names, {
-        title: 'Implement which interface?',
+        title: uiT('ui.commands.refactor.pickInterfaceTitle'),
     });
     return picked ? { interfaceName: picked } : undefined;
 }
@@ -292,8 +297,8 @@ async function pickInterface(source: string): Promise<{ interfaceName?: string }
 async function pickModule(names: string[], exclude: string): Promise<string | undefined> {
     const choices = names.filter((name) => name.toLowerCase() !== exclude.toLowerCase()).sort();
     if (choices.length === 0) {
-        vscode.window.showInformationMessage('XLIDE: the project has no other standard module to move this to.');
+        vscode.window.showInformationMessage(uiT('ui.commands.refactor.noOtherStandardModule'));
         return undefined;
     }
-    return vscode.window.showQuickPick(choices, { title: 'Move the procedure to which module?' });
+    return vscode.window.showQuickPick(choices, { title: uiT('ui.commands.refactor.pickTargetModuleTitle') });
 }

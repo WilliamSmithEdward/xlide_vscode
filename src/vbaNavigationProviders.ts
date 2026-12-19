@@ -57,6 +57,8 @@ import {
     type VbaPresentedSymbol,
     type VbaPresentedWorkspaceSymbol,
 } from './vbaSymbolPresentation';
+import { uiT } from './uiI18n';
+import './uiI18nCommandsCatalog';
 
 function astSymbolKindToVscode(kind: VbaSymbolKind): vscode.SymbolKind {
     switch (kind) {
@@ -598,13 +600,14 @@ export class VbaRenameProvider implements vscode.RenameProvider {
         }
         const location = moduleLocationOfDocument(document);
         if (!location) {
-            throw new Error('XLIDE cannot rename here: this is not a project VBA module.');
+            throw new Error(uiT('ui.commands.rename.notProjectModule'));
         }
         const documentVersion = document.version;
         const wordRange = document.getWordRangeAtPosition(position, VBA_IDENTIFIER_RE);
-        if (!wordRange) { throw new Error('No symbol at cursor.'); }
+        if (!wordRange) { throw new Error(uiT('ui.commands.rename.noSymbolAtCursor')); }
         if (isBangDictionaryKey(document, wordRange)) {
-            throw new Error('Cannot rename a bang (!) dictionary key.');
+            // Canonical message: Cannot rename a bang (!) dictionary key.
+            throw new Error(uiT('ui.commands.rename.cannotRenameBangKey'));
         }
         const word = document.getText(wordRange);
 
@@ -640,7 +643,7 @@ export class VbaRenameProvider implements vscode.RenameProvider {
         }
         const wordStartOffset = document.offsetAt(wordRange.start);
         if (precededByMemberAccessDot(source, wordStartOffset)) {
-            throw new Error(`Cannot rename '${word}': it is not a renameable member in this project.`);
+            throw new Error(uiT('ui.commands.rename.notRenameableMember', { word }));
         }
 
         const scope = project.referenceScope(
@@ -655,14 +658,9 @@ export class VbaRenameProvider implements vscode.RenameProvider {
                 document.offsetAt(wordRange.end),
             );
             if (asModule) {
-                throw new Error(
-                    `'${word}' is a module name here, and a module's name belongs to the `
-                    + 'component rather than to the text of any module. Use Rename Module in the '
-                    + 'XLIDE Explorer: it renames the component and updates every reference, '
-                    + 'including Implements and Interface_Member prefixes.',
-                );
+                throw new Error(uiT('ui.commands.rename.isModuleName', { name: word }));
             }
-            throw new Error(`'${word}' is not a renameable VBA symbol in this project.`);
+            throw new Error(uiT('ui.commands.rename.notRenameableSymbol', { name: word }));
         }
         return { range: wordRange, placeholder: word };
     }
@@ -692,7 +690,7 @@ export class VbaRenameProvider implements vscode.RenameProvider {
         const source = analysisSourceForDocument(document);
         const location = moduleLocationOfDocument(document);
         if (!location) {
-            throw new Error('XLIDE cannot rename here: this is not a project VBA module.');
+            throw new Error(uiT('ui.commands.rename.notProjectModule'));
         }
         const { projectPath, moduleName } = location;
         const navigation = await this._projectIndexService.contextForProject(projectPath, 'strict');
@@ -726,14 +724,9 @@ export class VbaRenameProvider implements vscode.RenameProvider {
                 document.offsetAt(wordRange.end),
             );
             if (asModule) {
-                throw new Error(
-                    `'${oldName}' is a module name here, and a module's name belongs to the `
-                    + 'component rather than to the text of any module. Use Rename Module in the '
-                    + 'XLIDE Explorer: it renames the component and updates every reference, '
-                    + 'including Implements and Interface_Member prefixes.',
-                );
+                throw new Error(uiT('ui.commands.rename.isModuleName', { name: oldName }));
             }
-            throw new Error(`'${oldName}' is not a renameable VBA symbol in this project.`);
+            throw new Error(uiT('ui.commands.rename.notRenameableSymbol', { name: oldName }));
         }
 
         // Nothing is written until the new name is known to be free where the
@@ -757,12 +750,19 @@ export class VbaRenameProvider implements vscode.RenameProvider {
                 .slice(0, 5)
                 .map((span) => `${span.moduleName}:${span.line + 1}`)
                 .join(', ');
-            const more = result.ambiguous.length > 5 ? `, and ${result.ambiguous.length - 5} more` : '';
+            const more = result.ambiguous.length > 5
+                ? uiT('ui.commands.rename.ambiguousMoreSuffix', { extraCount: result.ambiguous.length - 5 })
+                : '';
             void vscode.window.showWarningMessage(
-                `Renamed '${oldName}' to '${newName}', but left ${result.ambiguous.length} `
-                + `unqualified reference${result.ambiguous.length === 1 ? '' : 's'} alone because `
-                + `another module exports the same name and nothing proves which was meant: `
-                + `${where}${more}. Qualify those calls, or check them by hand.`,
+                result.ambiguous.length === 1
+                    ? uiT('ui.commands.rename.ambiguousRefsOne', { oldName, newName, where, more })
+                    : uiT('ui.commands.rename.ambiguousRefsMany', {
+                        oldName,
+                        newName,
+                        count: result.ambiguous.length,
+                        where,
+                        more,
+                    }),
             );
         }
 
@@ -799,11 +799,12 @@ export class VbaRenameProvider implements vscode.RenameProvider {
             // Only worth offering when the rename spanned modules: that is
             // exactly when per-document undo would leave the project half
             // renamed.
+            const undoRenameBtn = uiT('ui.commands.rename.undoRenameButton');
             void vscode.window.showInformationMessage(
-                `Renamed '${oldName}' to '${newName}' across ${touched} modules.`,
-                'Undo Rename',
+                uiT('ui.commands.rename.renamedAcrossModules', { oldName, newName, touched }),
+                undoRenameBtn,
             ).then((choice) => {
-                if (choice === 'Undo Rename') {
+                if (choice === undoRenameBtn) {
                     void vscode.commands.executeCommand('xlide.undoRename');
                 }
             });

@@ -48,6 +48,8 @@ import {
     outputLogger,
     openModuleDocument,
 } from './shared';
+import { uiT } from '../uiI18n';
+import '../uiI18nCommandsCatalog';
 
 interface VbaTestLastFailedRun {
     testIds: string[];
@@ -98,7 +100,7 @@ export function registerVbaTestCommands(deps: CommandDeps): vscode.Disposable[] 
         const failed = lastFailedRunForProject(filePath);
         if (!failed || failed.testIds.length === 0) {
             void vscode.window.showInformationMessage(
-                `XLIDE: No failed VBA tests to rerun for "${path.basename(filePath)}".`,
+                uiT('ui.commands.vbaTest.noFailedToRerun', { name: path.basename(filePath) }),
             );
             return;
         }
@@ -126,7 +128,6 @@ export function registerVbaTestCommands(deps: CommandDeps): vscode.Disposable[] 
     ): Promise<void> {
         const name = path.basename(filePath);
         const selectionDescription = describeVbaTestSelection(options.selection);
-        const runScope = selectionDescription ? ` (${selectionDescription})` : '';
         let resultsPanelRunning = false;
         try {
             const result = await executeVbaTestRun(bridge, filePath, {
@@ -138,7 +139,12 @@ export function registerVbaTestCommands(deps: CommandDeps): vscode.Disposable[] 
                     return vscode.window.withProgress(
                         {
                             location: vscode.ProgressLocation.Notification,
-                            title: `XLIDE: Running VBA tests${runScope} for "${name}"...`,
+                            title: selectionDescription
+                                ? uiT('ui.commands.vbaTest.runningWithScopeProgress', {
+                                    scope: selectionDescription,
+                                    name,
+                                })
+                                : uiT('ui.commands.vbaTest.runningProgress', { name }),
                             cancellable: false,
                         },
                         (progress) => run(progress),
@@ -148,18 +154,20 @@ export function registerVbaTestCommands(deps: CommandDeps): vscode.Disposable[] 
             if (result.kind === 'blocked-support') {
                 openVbaTestsForProject(filePath);
                 void vscode.window.showWarningMessage(
-                    `XLIDE: Install XlideAssert.bas from the Unit Tests GUI before running tests for "${name}".`,
+                    uiT('ui.commands.vbaTest.installSupportFirst', { name }),
                 );
                 return;
             }
             if (result.kind === 'blocked-com') {
                 openVbaTestsForProject(filePath);
-                void vscode.window.showWarningMessage(`XLIDE: ${result.runtime.description}`);
+                void vscode.window.showWarningMessage(
+                    uiT('ui.commands.vbaTest.comBlockedWarning', { description: result.runtime.description }),
+                );
                 return;
             }
             if (result.kind === 'blocked-busy') {
                 void vscode.window.showWarningMessage(
-                    `XLIDE: A VBA test run is already in progress (${result.activeRunDescription}). Wait for it to finish.`,
+                    uiT('ui.commands.vbaTest.alreadyInProgress', { activeRun: result.activeRunDescription }),
                 );
                 return;
             }
@@ -172,7 +180,9 @@ export function registerVbaTestCommands(deps: CommandDeps): vscode.Disposable[] 
                 log(`[runVbaTests] Artifact settings source folder=${settings.artifactFolderSource} retention=${settings.artifactRetentionSource}`);
             } else {
                 log(`[runVbaTests] Artifact write failed: ${result.artifacts.error}`);
-                void vscode.window.showWarningMessage(`XLIDE: VBA test artifacts could not be written: ${result.artifacts.error}`);
+                void vscode.window.showWarningMessage(
+                    uiT('ui.commands.vbaTest.artifactWriteFailed', { error: result.artifacts.error }),
+                );
             }
             updateLastFailedVbaTestRun(report);
             openVbaTestResults(context, report, {
@@ -183,7 +193,7 @@ export function registerVbaTestCommands(deps: CommandDeps): vscode.Disposable[] 
         } catch (err) {
             const msg = errorMessage(err);
             log(`[runVbaTests] FAILED: ${msg}`);
-            vscode.window.showErrorMessage(`XLIDE: VBA tests failed: ${msg}`);
+            vscode.window.showErrorMessage(uiT('ui.commands.vbaTest.runFailedError', { error: msg }));
         } finally {
             if (resultsPanelRunning) {
                 setVbaTestResultsRunning(filePath, false);
@@ -293,7 +303,7 @@ export function registerVbaTestCommands(deps: CommandDeps): vscode.Disposable[] 
     ): Promise<void> {
         if (request.testIds.length === 0) {
             void vscode.window.showInformationMessage(
-                `XLIDE: Select at least one VBA test to run for "${path.basename(filePath)}".`,
+                uiT('ui.commands.vbaTest.selectAtLeastOne', { name: path.basename(filePath) }),
             );
             return;
         }
@@ -316,29 +326,37 @@ export function registerVbaTestCommands(deps: CommandDeps): vscode.Disposable[] 
             const selectionDescription = describeVbaTestSelection(report.discovery.selection);
             if (selectionDescription && report.discovery.unfilteredTestCount > 0) {
                 void vscode.window.showInformationMessage(
-                    `XLIDE: No VBA tests matched ${selectionDescription} in "${label}".`,
+                    uiT('ui.commands.vbaTest.noTestsMatched', { selection: selectionDescription, label }),
                 );
                 return;
             }
             void vscode.window.showInformationMessage(
-                `XLIDE: No VBA tests were discovered in "${label}". Add '@xlide-test' above a no-argument standard-module Sub.`,
+                uiT('ui.commands.vbaTest.noTestsDiscovered', { label }),
             );
             return;
         }
         if (summary.failed > 0 || summary.xpass > 0 || summary.timeout > 0 || summary.hostError > 0) {
             void vscode.window.showWarningMessage(
-                `XLIDE: "${label}" VBA tests finished with ${summary.failed} failed, ${summary.timeout} timed out, ${summary.hostError} host error(s), ${summary.xpass} unexpected passed, ${summary.passed} passed, ${summary.skipped} skipped.`,
+                uiT('ui.commands.vbaTest.finishedWithFailures', {
+                    label,
+                    failed: summary.failed,
+                    timeout: summary.timeout,
+                    hostError: summary.hostError,
+                    xpass: summary.xpass,
+                    passed: summary.passed,
+                    skipped: summary.skipped,
+                }),
             );
             return;
         }
         if (summary.skipped > 0) {
             void vscode.window.showWarningMessage(
-                `XLIDE: "${label}" VBA tests were discovered but ${summary.skipped} were skipped.`,
+                uiT('ui.commands.vbaTest.discoveredButSkipped', { label, skipped: summary.skipped }),
             );
             return;
         }
         void vscode.window.showInformationMessage(
-            `XLIDE: "${label}" passed ${summary.passed} VBA test(s).`,
+            uiT('ui.commands.vbaTest.allPassed', { label, passed: summary.passed }),
         );
     }
 
@@ -346,10 +364,14 @@ export function registerVbaTestCommands(deps: CommandDeps): vscode.Disposable[] 
         const existing = await findVbaTestSupportModule(bridge, filePath);
         if (existing && existing.type !== 'standard') {
             void vscode.window.showErrorMessage(
-                `XLIDE: "${XLIDE_ASSERT_MODULE_NAME}" already exists as a ${existing.type} module. Rename it before installing the test support module.`,
+                uiT('ui.commands.vbaTest.supportExistsWrongType', {
+                    moduleName: XLIDE_ASSERT_MODULE_NAME,
+                    type: existing.type,
+                }),
             );
             return false;
         }
+        const projectName = path.basename(filePath);
         if (existing) {
             const current = await bridge.call<{ source: string }>(
                 'readModule',
@@ -360,16 +382,23 @@ export function registerVbaTestCommands(deps: CommandDeps): vscode.Disposable[] 
                 normalizeVbaTestSupportModuleSource(XLIDE_ASSERT_MODULE_SOURCE)
             ) {
                 void vscode.window.showInformationMessage(
-                    `XLIDE: "${XLIDE_ASSERT_MODULE_NAME}" is already installed in "${path.basename(filePath)}".`,
+                    uiT('ui.commands.vbaTest.supportAlreadyInstalled', {
+                        moduleName: XLIDE_ASSERT_MODULE_NAME,
+                        projectName,
+                    }),
                 );
                 return false;
             }
+            const updateBtn = uiT('ui.commands.vbaTest.updateButton');
             const choice = await vscode.window.showWarningMessage(
-                `Update the existing "${XLIDE_ASSERT_MODULE_NAME}" module in "${path.basename(filePath)}"?`,
+                uiT('ui.commands.vbaTest.confirmUpdateSupport', {
+                    moduleName: XLIDE_ASSERT_MODULE_NAME,
+                    projectName,
+                }),
                 { modal: true },
-                'Update',
+                updateBtn,
             );
-            if (choice !== 'Update') {
+            if (choice !== updateBtn) {
                 return false;
             }
         }
@@ -393,7 +422,15 @@ export function registerVbaTestCommands(deps: CommandDeps): vscode.Disposable[] 
             summary: summaryText,
         });
         void vscode.window.showInformationMessage(
-            `XLIDE: "${XLIDE_ASSERT_MODULE_NAME}" ${existing ? 'updated' : 'installed'} in "${path.basename(filePath)}".`,
+            existing
+                ? uiT('ui.commands.vbaTest.supportUpdatedInfo', {
+                    moduleName: XLIDE_ASSERT_MODULE_NAME,
+                    projectName,
+                })
+                : uiT('ui.commands.vbaTest.supportInstalledInfo', {
+                    moduleName: XLIDE_ASSERT_MODULE_NAME,
+                    projectName,
+                }),
         );
         return true;
     }
@@ -416,7 +453,7 @@ export function registerVbaTestCommands(deps: CommandDeps): vscode.Disposable[] 
         }
         const procedureName = procedureNameAtCursor(active.editor);
         if (!procedureName) {
-            vscode.window.showWarningMessage('XLIDE: Cursor is not inside a VBA procedure.');
+            vscode.window.showWarningMessage(uiT('ui.commands.vbaTest.cursorNotInProcedure'));
             return;
         }
         await runVbaTestsForProject(filePath, {
@@ -435,7 +472,7 @@ export function registerVbaTestCommands(deps: CommandDeps): vscode.Disposable[] 
     } | undefined> {
         const editor = activeLocalVbaEditor();
         if (!editor) {
-            vscode.window.showWarningMessage('XLIDE: Open a local VBA module to run module tests.');
+            vscode.window.showWarningMessage(uiT('ui.commands.vbaTest.openLocalModuleForTests'));
             return undefined;
         }
         let projectPath: string;
@@ -445,19 +482,21 @@ export function registerVbaTestCommands(deps: CommandDeps): vscode.Disposable[] 
         } catch {
             // isLocalXlideDocument verifies the scheme but not the *.bas module
             // shape decodeModuleUri requires, so guard against a non-module URI.
-            vscode.window.showWarningMessage('XLIDE: Open a local VBA module to run module tests.');
+            vscode.window.showWarningMessage(uiT('ui.commands.vbaTest.openLocalModuleForTests'));
             return undefined;
         }
         if (expectedProjectPath && !sameProjectPath(projectPath, expectedProjectPath)) {
             vscode.window.showWarningMessage(
-                `XLIDE: Open a VBA module from "${path.basename(expectedProjectPath)}" before running current-scope tests from this panel.`,
+                uiT('ui.commands.vbaTest.openModuleFromTargetProject', {
+                    projectName: path.basename(expectedProjectPath),
+                }),
             );
             return undefined;
         }
         if (editor.document.isDirty) {
             const saved = await editor.document.save();
             if (!saved) {
-                vscode.window.showWarningMessage('XLIDE: Save the current module before running VBA tests.');
+                vscode.window.showWarningMessage(uiT('ui.commands.vbaTest.saveBeforeRunningTests'));
                 return undefined;
             }
         }
@@ -469,7 +508,7 @@ export function registerVbaTestCommands(deps: CommandDeps): vscode.Disposable[] 
         registerXlideCommand('xlide.runVbaTests', async (node: XlideNode) => {
             const filePath = resolveProjectPath(node);
             if (!filePath) {
-                vscode.window.showWarningMessage('XLIDE: No file selected to test.');
+                vscode.window.showWarningMessage(uiT('ui.commands.vbaTest.noFileSelected'));
                 return;
             }
             await bridge.call('ensureProjectAccess', { path: filePath });

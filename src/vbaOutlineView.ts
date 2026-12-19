@@ -8,6 +8,8 @@
 // Explorer tree across Excel, Word, PowerPoint, Access, VB6, and standalone
 // VBA files.
 
+import './uiI18nViewsCatalog';
+import { uiT } from './uiI18n';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { isVbaDocument } from './xlideFileSystem';
@@ -317,7 +319,7 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
         if (this._activeDocumentUri) {
             item.command = {
                 command: 'xlide.outline.revealSymbol',
-                title: 'Go to Symbol',
+                title: uiT('ui.views.outline.goToSymbolTitle'),
                 arguments: [
                     this._activeDocumentUri,
                     element.nameLine,
@@ -401,7 +403,7 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
         const document = editor.document;
         const previousUri = this._activeDocumentUri?.toString();
         const nextUri = document.uri.toString();
-        const cacheKey = `${nextUri}@${document.version}:${this._sort}`;
+        const cacheKey = `${nextUri}@${document.version}:${this._sort}:${uiT('ui.views.outline.pqResultDetail', { category: '' })}:${uiT('ui.views.symbols.local')}`;
         if (cacheKey === this._cachedKey) {
             this._updateViewChrome(document);
             return false;
@@ -428,7 +430,9 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
                     id: `pq-step::${step.name}::${idx}`,
                     symbol: {
                         name: step.name,
-                        detail: step.isResult ? `${step.category} (result)` : step.category,
+                        detail: step.isResult
+                            ? uiT('ui.views.outline.pqResultDetail', { category: step.category })
+                            : step.category,
                         kind: step.isResult ? 'function' : 'localVariable',
                         moduleName: queryLabel,
                         nameSpan: { start: step.startOffset, end: step.startOffset + step.rawName.length },
@@ -502,17 +506,17 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
         }
         if (!document) {
             this._treeView.description = undefined;
-            this._treeView.message = 'Open a VBA module or Power Query to see its outline.';
+            this._treeView.message = uiT('ui.views.outline.openDocumentMessage');
             return;
         }
         if (isPowerQueryDocument(document)) {
             const decoded = decodePowerQueryUri(document.uri);
             this._treeView.description = decoded?.queryName ?? path.basename(document.fileName || document.uri.path);
-            this._treeView.message = this._roots.length === 0 ? 'No applied steps found in this query.' : undefined;
+            this._treeView.message = this._roots.length === 0 ? uiT('ui.views.outline.noAppliedStepsMessage') : undefined;
             return;
         }
         this._treeView.description = moduleNameFromDocument(document);
-        this._treeView.message = this._roots.length === 0 ? 'No symbols found in this module.' : undefined;
+        this._treeView.message = this._roots.length === 0 ? uiT('ui.views.outline.noSymbolsMessage') : undefined;
     }
 
     private _bumpNodeVersion(nodeId: string): void {

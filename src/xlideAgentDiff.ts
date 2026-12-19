@@ -21,6 +21,8 @@ import { decodeModuleUri, encodeModuleUri, moduleIdentityKey, projectIdentityKey
 import { decodePowerQueryUri, encodePowerQueryUri } from './powerQuery/pqFileSystem';
 import { errorMessage } from './util/errors';
 import { evictOldest } from './util/boundedMap';
+import { uiT } from './uiI18n';
+import './uiI18nCommandsCatalog';
 
 export const XLIDE_AGENT_BEFORE_SCHEME = 'xlide-vba-before';
 
@@ -345,7 +347,7 @@ export async function openAgentReviewDiff(filePath: string, moduleName: string):
             'vscode.diff',
             beforeUri,
             liveUri,
-            `${displayName}: before agent edit ↔ current`,
+            uiT('ui.commands.agentDiff.diffTitle', { displayName }),
             { preview: true, preserveFocus: true },
         );
     } catch {
@@ -385,27 +387,26 @@ export async function revertAgentChange(
         const current = isPq
             ? await (deps.readPowerQueryFormula
                 ? deps.readPowerQueryFormula(filePath, targetName)
-                : Promise.reject(new Error('Power Query revert is unavailable.')))
+                : Promise.reject(new Error(uiT('ui.commands.agentDiff.pqRevertUnavailable'))))
             : await deps.readModuleSource(filePath, moduleName);
         if (pendingReviews.get(key) !== record) {
             return;
         }
         if (normalizeForCompare(current) !== normalizeForCompare(record.after)) {
             void vscode.window.showWarningMessage(
-                `XLIDE: "${targetName}" changed again after the agent's write, so reverting would ` +
-                'discard the newer edit too. Use Review Agent Change to compare, then edit manually.',
+                uiT('ui.commands.agentDiff.changedAfterWriteWarning', { targetName }),
             );
             return;
         }
         if (isPq) {
             if (record.beforeExisted) {
                 if (!deps.writePowerQueryFormula) {
-                    throw new Error('Power Query revert is unavailable.');
+                    throw new Error(uiT('ui.commands.agentDiff.pqRevertUnavailable'));
                 }
                 await deps.writePowerQueryFormula(filePath, targetName, record.before);
             } else {
                 if (!deps.deletePowerQuery) {
-                    throw new Error('Power Query delete is unavailable.');
+                    throw new Error(uiT('ui.commands.agentDiff.pqDeleteUnavailable'));
                 }
                 await deps.deletePowerQuery(filePath, targetName);
             }
@@ -420,7 +421,7 @@ export async function revertAgentChange(
         }
     } catch (err) {
         void vscode.window.showErrorMessage(
-            `XLIDE: Could not revert "${targetName}": ${errorMessage(err)}`,
+            uiT('ui.commands.agentDiff.revertFailedError', { targetName, error: errorMessage(err) }),
         );
     } finally {
         revertingKeys.delete(key);

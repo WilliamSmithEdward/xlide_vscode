@@ -11,6 +11,8 @@
 // tree still says where the edits are. An agent edit outranks a git mark on
 // the same row: it is the one waiting for a decision.
 
+import './uiI18nViewsCatalog';
+import { uiT } from './uiI18n';
 import * as vscode from 'vscode';
 import {
     hasPendingAgentReview,
@@ -122,7 +124,7 @@ export class AgentReviewDecorationProvider implements vscode.FileDecorationProvi
             return {
                 badge: 'AI',
                 color,
-                tooltip: 'An agent edited this module. Keep or revert the change.',
+                tooltip: uiT('ui.views.decorations.agentEditedModuleTooltip'),
             };
         }
         const count = pendingAgentReviewModules(target.filePath).length;
@@ -133,8 +135,8 @@ export class AgentReviewDecorationProvider implements vscode.FileDecorationProvi
             badge: pendingCountBadge(count),
             color,
             tooltip: count === 1
-                ? '1 agent edit awaiting review'
-                : `${count} agent edits awaiting review`,
+                ? uiT('ui.views.decorations.oneAgentEditPending')
+                : uiT('ui.views.decorations.manyAgentEditsPending', { count }),
         };
     }
 
@@ -150,14 +152,14 @@ export class AgentReviewDecorationProvider implements vscode.FileDecorationProvi
                 return {
                     badge: 'M',
                     color: new vscode.ThemeColor('gitDecoration.modifiedResourceForeground'),
-                    tooltip: 'Modified since the last commit',
+                    tooltip: uiT('ui.views.decorations.gitModifiedTooltip'),
                 };
             }
             if (kind === 'added') {
                 return {
                     badge: 'A',
                     color: new vscode.ThemeColor('gitDecoration.addedResourceForeground'),
-                    tooltip: 'Not in the last commit',
+                    tooltip: uiT('ui.views.decorations.gitAddedTooltip'),
                 };
             }
             return undefined;
@@ -169,7 +171,9 @@ export class AgentReviewDecorationProvider implements vscode.FileDecorationProvi
         return {
             badge: changedCountBadge(count),
             color: new vscode.ThemeColor('gitDecoration.modifiedResourceForeground'),
-            tooltip: count === 1 ? '1 module changed since the last commit' : `${count} modules changed since the last commit`,
+            tooltip: count === 1
+                ? uiT('ui.views.decorations.oneModuleChangedSinceCommit')
+                : uiT('ui.views.decorations.manyModulesChangedSinceCommit', { count }),
         };
     }
 

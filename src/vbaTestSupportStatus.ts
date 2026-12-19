@@ -6,6 +6,8 @@ import {
 } from './vbaTestSupportModule';
 import { errorMessage } from './util/errors';
 import { containerAppNameForPath } from './macroContainerUi';
+import { uiT } from './uiI18n';
+import './uiI18nWebviewsCatalog';
 
 export interface VbaTestSupportStatus {
     state: 'missing' | 'blocked' | 'installed' | 'outdated' | 'unknown';
@@ -39,9 +41,9 @@ export async function getVbaTestSupportStatus(
         if (!existing) {
             return {
                 state: 'missing',
-                title: 'XlideAssert.bas Not Installed',
-                description: 'The bundled test support module must be installed before XLIDE can run tests in this file.',
-                actionLabel: 'Install',
+                title: uiT('ui.webviews.vbaTestSupport.missing.title'),
+                description: uiT('ui.webviews.vbaTestSupport.missing.description'),
+                actionLabel: uiT('ui.webviews.vbaTestSupport.missing.action'),
                 canInstall: true,
                 canRun: false,
             };
@@ -49,9 +51,12 @@ export async function getVbaTestSupportStatus(
         if (existing.type !== 'standard') {
             return {
                 state: 'blocked',
-                title: `${XLIDE_ASSERT_MODULE_NAME} Name Conflict`,
-                description: `"${XLIDE_ASSERT_MODULE_NAME}" exists as a ${existing.type} module. Rename it before installing the XLIDE test support module.`,
-                actionLabel: 'Blocked',
+                title: uiT('ui.webviews.vbaTestSupport.blocked.title', { moduleName: XLIDE_ASSERT_MODULE_NAME }),
+                description: uiT('ui.webviews.vbaTestSupport.blocked.description', {
+                    moduleName: XLIDE_ASSERT_MODULE_NAME,
+                    moduleType: existing.type,
+                }),
+                actionLabel: uiT('ui.webviews.vbaTestSupport.blocked.action'),
                 canInstall: false,
                 canRun: false,
             };
@@ -66,18 +71,20 @@ export async function getVbaTestSupportStatus(
         if (installed) {
             return {
                 state: 'installed',
-                title: 'XlideAssert.bas Installed',
-                description: `Tests can run through the XLIDE-owned read-only ${containerAppNameForPath(filePath)} test host.`,
-                actionLabel: 'Installed',
+                title: uiT('ui.webviews.vbaTestSupport.installed.title'),
+                description: uiT('ui.webviews.vbaTestSupport.installed.description', {
+                    hostApp: containerAppNameForPath(filePath),
+                }),
+                actionLabel: uiT('ui.webviews.vbaTestSupport.installed.action'),
                 canInstall: false,
                 canRun: true,
             };
         }
         return {
             state: 'outdated',
-            title: 'XlideAssert.bas Needs Update',
-            description: 'The file has an XlideAssert standard module, but it does not match the bundled XLIDE test support module.',
-            actionLabel: 'Update',
+            title: uiT('ui.webviews.vbaTestSupport.outdated.title'),
+            description: uiT('ui.webviews.vbaTestSupport.outdated.description'),
+            actionLabel: uiT('ui.webviews.vbaTestSupport.outdated.action'),
             canInstall: true,
             canRun: false,
         };
@@ -85,9 +92,9 @@ export async function getVbaTestSupportStatus(
         const message = errorMessage(err);
         return {
             state: 'unknown',
-            title: 'Test Support Unknown',
-            description: `XLIDE could not inspect the test support module: ${message}`,
-            actionLabel: 'Refresh',
+            title: uiT('ui.webviews.vbaTestSupport.unknown.title'),
+            description: uiT('ui.webviews.vbaTestSupport.unknown.description', { message }),
+            actionLabel: uiT('ui.webviews.vbaTestSupport.unknown.action'),
             canInstall: false,
             canRun: false,
         };

@@ -1,3 +1,5 @@
+import './uiI18nViewsCatalog';
+import { uiT } from './uiI18n';
 import * as vscode from 'vscode';
 import * as path from 'path';
 import type { VbaCaretPosition, VbaCaretProcedureTracker } from './vbaCaretProcedure';
@@ -18,9 +20,9 @@ export class XlideStatusBar implements vscode.Disposable {
             vscode.StatusBarAlignment.Left,
             100,
         );
-        this._activeItem.name = 'XLIDE: Active Module or Power Query';
+        this._activeItem.name = uiT('ui.views.statusBar.name');
         this._activeItem.command = 'xlide.refreshExplorer';
-        this._activeItem.tooltip = 'XLIDE: refresh sidebar';
+        this._activeItem.tooltip = uiT('ui.views.statusBar.refreshSidebarTooltip');
 
         this._disposables.push(
             this._activeItem,
@@ -31,12 +33,17 @@ export class XlideStatusBar implements vscode.Disposable {
         this._render(_caret.current);
     }
 
+    refresh(): void {
+        this._render(this._caret.current);
+    }
+
     private _render(position: VbaCaretPosition | undefined): void {
+        this._activeItem.name = uiT('ui.views.statusBar.name');
         const activeUri = vscode.window.activeTextEditor?.document.uri;
         const pq = activeUri ? decodePowerQueryUri(activeUri) : undefined;
         if (pq) {
             this._activeItem.text = `$(database) ${path.basename(pq.projectPath)} | ${pq.queryName}`;
-            this._activeItem.tooltip = `${pq.projectPath} (click to refresh XLIDE explorer)`;
+            this._activeItem.tooltip = uiT('ui.views.statusBar.clickToRefreshExplorerTooltip', { projectPath: pq.projectPath });
             this._activeItem.show();
             return;
         }
@@ -48,7 +55,7 @@ export class XlideStatusBar implements vscode.Disposable {
         }
         this._activeItem.text = '$(file-code) '
             + `${path.basename(position.projectPath)} | ${position.moduleName} | ${position.label}`;
-        this._activeItem.tooltip = `${position.projectPath} (click to refresh XLIDE explorer)`;
+        this._activeItem.tooltip = uiT('ui.views.statusBar.clickToRefreshExplorerTooltip', { projectPath: position.projectPath });
         this._activeItem.show();
     }
 

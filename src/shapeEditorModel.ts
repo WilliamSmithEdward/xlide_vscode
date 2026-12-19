@@ -32,6 +32,8 @@ import {
 	holdsText,
 	type ShapeHost,
 } from './vba/shapeCapabilities';
+import { uiT } from './uiI18n';
+import { CANONICAL_UI_WEBVIEWS_MESSAGES } from './uiI18nWebviewsCatalog';
 
 /** Every value the form holds, as its inputs hold them: text, and checkboxes. */
 export interface ShapeFormValues {
@@ -142,24 +144,26 @@ export function shapeFormFields(host: ShapeHost, kind: ShapeKind, where: { inGro
 	let positionNote: string | undefined;
 	if (host === 'excel') {
 		position = where.inGroup ? 'none' : 'range';
-		if (where.inGroup) { positionNote = 'A shape in a group moves with the group.'; }
+		if (where.inGroup) { positionNote = uiT('ui.webviews.shapeEditor.note.groupMoves'); }
 	} else if (host === 'word' && where.inline && !where.inGroup) {
 		position = 'size';
-		positionNote = 'Inline with the text, so Word places it with the text; set its size here.';
+		positionNote = uiT('ui.webviews.shapeEditor.note.wordInlineSize');
 	} else {
 		position = 'box';
 		if (where.inGroup) {
-			positionNote = host === 'word' ? 'In points inside its canvas.' : 'In points on the slide.';
+			positionNote = host === 'word'
+				? uiT('ui.webviews.shapeEditor.note.pointsInCanvas')
+				: uiT('ui.webviews.shapeEditor.note.pointsOnSlide');
 		} else if (host === 'word' && where.adding) {
-			positionNote = 'Give left and top to make it float; leave them empty to put it inline with the text.';
+			positionNote = uiT('ui.webviews.shapeEditor.note.wordFloatOrInline');
 		}
 	}
 	const macro = canRunMacro(host, kind);
 	let macroNote: string | undefined;
 	if (host === 'word') {
-		macroNote = 'Word cannot run a macro from a shape: its shapes have no OnAction and no action settings.';
+		macroNote = uiT('ui.webviews.shapeEditor.note.wordNoMacro');
 	} else if (kind === 'group') {
-		macroNote = 'A group runs no macro; give the macro to a shape in it.';
+		macroNote = uiT('ui.webviews.shapeEditor.note.groupNoMacro');
 	}
 	const stacks = !where.inGroup && !(host === 'word' && where.inline) && !where.adding;
 	return {
@@ -173,7 +177,11 @@ export function shapeFormFields(host: ShapeHost, kind: ShapeKind, where: { inGro
 		rotation: canFormat(host, kind, 'rotation'),
 		zOrder: stacks,
 		...(!stacks && !where.adding
-			? { zOrderNote: where.inGroup ? 'A shape in a group stacks with the group.' : 'A shape inline with the text does not stack.' }
+			? {
+				zOrderNote: where.inGroup
+					? uiT('ui.webviews.shapeEditor.note.groupStacks')
+					: uiT('ui.webviews.shapeEditor.note.inlineNoStack'),
+			}
 			: {}),
 		fill: canFormat(host, kind, 'fill'),
 		line: canFormat(host, kind, 'line'),
@@ -233,11 +241,19 @@ export function shapeFormValues(shape: ShapeInfo | undefined, defaults: { type?:
 /** The shapes each host can add, as the add form offers them. */
 function addableTypes(host: ShapeHost): Array<{ value: NewShapeType; label: string }> {
 	const shapes = (Object.keys(PRESET_LABELS) as Array<keyof typeof PRESET_LABELS>)
-		.map((value) => ({ value: value as NewShapeType, label: PRESET_LABELS[value] }));
+		.map((value) => {
+			const key = `ui.webviews.shapeEditor.preset.${value}`;
+			return {
+				value: value as NewShapeType,
+				label: Object.prototype.hasOwnProperty.call(CANONICAL_UI_WEBVIEWS_MESSAGES, key)
+					? uiT(key)
+					: PRESET_LABELS[value],
+			};
+		});
 	return [
 		...shapes,
-		{ value: 'textBox', label: 'Text Box' },
-		...(host === 'excel' ? [{ value: 'button' as NewShapeType, label: 'Button (form control)' }] : []),
+		{ value: 'textBox', label: uiT('ui.webviews.shapeEditor.preset.textBox') },
+		...(host === 'excel' ? [{ value: 'button' as NewShapeType, label: uiT('ui.webviews.shapeEditor.preset.button') }] : []),
 	];
 }
 
@@ -317,7 +333,7 @@ export function shapeEditFromForm(model: ShapeEditorModel, values: ShapeFormValu
 		if (!text) { return undefined; }
 		const n = Number(text);
 		if (!Number.isFinite(n)) {
-			errors[key] = `${label} is a number; '${text}' is not one.`;
+			errors[key] = uiT('ui.webviews.shapeEditor.error.notANumber', { label, text });
 			return NaN;
 		}
 		const problem = check?.(n);
@@ -332,7 +348,7 @@ export function shapeEditFromForm(model: ShapeEditorModel, values: ShapeFormValu
 	};
 	const color = (key: keyof ShapeFormValues, label: string): string => {
 		const value = String(values[key]).trim();
-		if (!HEX_COLOR.test(value)) { errors[key] = `${label} is a color as #RRGGBB, such as #FF0000.`; }
+		if (!HEX_COLOR.test(value)) { errors[key] = uiT('ui.webviews.shapeEditor.error.notHexColor', { label }); }
 		return value.toUpperCase();
 	};
 	const textChanged = (key: 'name' | 'altText' | 'range' | 'text' | 'macro' | 'linkedCell' | 'inputRange'): string | undefined => {
@@ -343,7 +359,7 @@ export function shapeEditFromForm(model: ShapeEditorModel, values: ShapeFormValu
 	// What is added, and where.
 	if (adding) {
 		if (!model.types?.some((type) => type.value === values.type)) {
-			errors.type = 'Choose what to add.';
+			errors.type = uiT('ui.webviews.shapeEditor.error.chooseType');
 		}
 		edit.type = values.type as NewShapeType;
 		changed = true;
@@ -352,7 +368,7 @@ export function shapeEditFromForm(model: ShapeEditorModel, values: ShapeFormValu
 	if (adding) {
 		if (name) { edit.name = name; }
 	} else if (!name) {
-		errors.name = 'A shape needs a name.';
+		errors.name = uiT('ui.webviews.shapeEditor.error.nameRequired');
 	} else if (name !== initial.name) {
 		set('newName', name);
 	}
@@ -363,28 +379,37 @@ export function shapeEditFromForm(model: ShapeEditorModel, values: ShapeFormValu
 	if (fields.position === 'range') {
 		const range = values.range.trim();
 		if (adding && !range) {
-			errors.range = 'Give the cells the shape covers, such as B2:D4.';
+			errors.range = uiT('ui.webviews.shapeEditor.error.rangeRequired');
 		} else if (range && !/^\$?[A-Za-z]{1,3}\$?\d+(:\$?[A-Za-z]{1,3}\$?\d+)?$/.test(range)) {
-			errors.range = `'${range}' is not a cell range; give one such as B2:D4.`;
+			errors.range = uiT('ui.webviews.shapeEditor.error.invalidRange', { range });
 		} else if (range && (adding || range.toUpperCase() !== initial.range.toUpperCase())) {
 			set('range', range.toUpperCase());
 		}
 	} else if (fields.position === 'box' || fields.position === 'size') {
-		const positive = (label: string) => (n: number): string | undefined => (n > 0 ? undefined : `${label} is above zero.`);
+		const positive = (label: string) => (n: number): string | undefined => (
+			n > 0 ? undefined : uiT('ui.webviews.shapeEditor.error.aboveZero', { label })
+		);
+		const widthLabel = uiT('ui.webviews.shapeEditor.field.theWidth');
+		const heightLabel = uiT('ui.webviews.shapeEditor.field.theHeight');
 		const keys: Array<['left' | 'top' | 'width' | 'height', string, ((n: number) => string | undefined)?]> = [
-			['width', 'The width', positive('The width')],
-			['height', 'The height', positive('The height')],
+			['width', widthLabel, positive(widthLabel)],
+			['height', heightLabel, positive(heightLabel)],
 		];
-		if (fields.position === 'box') { keys.unshift(['left', 'Left'], ['top', 'Top']); }
+		if (fields.position === 'box') {
+			keys.unshift(
+				['left', uiT('ui.webviews.shapeEditor.field.left')],
+				['top', uiT('ui.webviews.shapeEditor.field.top')],
+			);
+		}
 		for (const [key, label, check] of keys) {
 			const n = numberChanged(key, label, check);
 			if (n !== undefined) { set(key, n); }
 		}
 		if (adding && model.host === 'powerpoint' && (edit.left === undefined || edit.top === undefined)) {
-			errors.left = 'Give left and top, in points from the slide\'s top-left corner.';
+			errors.left = uiT('ui.webviews.shapeEditor.error.pptLeftTopRequired');
 		}
 		if (adding && model.host === 'word' && (edit.left === undefined) !== (edit.top === undefined)) {
-			errors[edit.left === undefined ? 'left' : 'top'] = 'Give both left and top to make the shape float, or neither.';
+			errors[edit.left === undefined ? 'left' : 'top'] = uiT('ui.webviews.shapeEditor.error.wordBothLeftTop');
 		}
 	}
 
@@ -405,12 +430,12 @@ export function shapeEditFromForm(model: ShapeEditorModel, values: ShapeFormValu
 		if (listed !== undefined) { set('inputRange', listed); }
 	}
 	if (fields.rotation) {
-		const rotation = numberChanged('rotation', 'The rotation');
+		const rotation = numberChanged('rotation', uiT('ui.webviews.shapeEditor.field.theRotation'));
 		if (rotation !== undefined && !(adding && rotation === 0)) { set('rotation', rotation); }
 	}
 	if (fields.zOrder && values.zOrder) {
 		if (!Z_ORDER_COMMANDS.includes(values.zOrder)) {
-			errors.zOrder = 'Choose front, back, forward or backward.';
+			errors.zOrder = uiT('ui.webviews.shapeEditor.error.invalidZOrder');
 		} else {
 			set('zOrder', values.zOrder);
 		}
@@ -428,7 +453,11 @@ export function shapeEditFromForm(model: ShapeEditorModel, values: ShapeFormValu
 		const font: FontEdit = {};
 		const fontName = values.fontName.trim();
 		if (fontName && fontName !== initial.fontName.trim()) { font.name = fontName; }
-		const size = numberChanged('fontSize', 'The font size', (n) => (n >= 1 && n <= 409 ? undefined : 'A font size is from 1 to 409 points.'));
+		const size = numberChanged(
+			'fontSize',
+			uiT('ui.webviews.shapeEditor.field.theFontSize'),
+			(n) => (n >= 1 && n <= 409 ? undefined : uiT('ui.webviews.shapeEditor.error.invalidFontSize')),
+		);
 		if (size !== undefined) { font.size = size; }
 		for (const [key, field] of [['bold', 'fontBold'], ['italic', 'fontItalic'], ['underline', 'fontUnderline']] as const) {
 			if (values[field] !== initial[field]) { font[key] = values[field]; }
@@ -438,7 +467,7 @@ export function shapeEditFromForm(model: ShapeEditorModel, values: ShapeFormValu
 				font.color = '';
 			}
 		} else if (initial.fontColorFromStyle || values.fontColor.trim().toUpperCase() !== initial.fontColor.trim().toUpperCase()) {
-			font.color = color('fontColor', 'The font color');
+			font.color = color('fontColor', uiT('ui.webviews.shapeEditor.field.theFontColor'));
 		}
 		if (Object.keys(font).length > 0) { set('font', font); }
 	}
@@ -460,9 +489,12 @@ function fillEdit(values: ShapeFormValues, initial: ShapeFormValues, color: Colo
 		|| values.fillColor.trim().toUpperCase() !== initial.fillColor.trim().toUpperCase()
 		|| Number(values.fillTransparency || 0) !== Number(initial.fillTransparency || 0);
 	if (!changed) { return undefined; }
-	const fillColor = color('fillColor', 'The fill color');
-	const transparency = number('fillTransparency', 'The transparency',
-		(n) => (n >= 0 && n <= 100 ? undefined : 'Transparency is a percentage from 0 to 100.'));
+	const fillColor = color('fillColor', uiT('ui.webviews.shapeEditor.field.theFillColor'));
+	const transparency = number(
+		'fillTransparency',
+		uiT('ui.webviews.shapeEditor.field.theTransparency'),
+		(n) => (n >= 0 && n <= 100 ? undefined : uiT('ui.webviews.shapeEditor.error.invalidTransparency')),
+	);
 	if (errors.fillColor || errors.fillTransparency) { return undefined; }
 	return { type: 'solid', color: fillColor, ...(transparency ? { transparency } : {}) };
 }
@@ -475,16 +507,19 @@ function lineEdit(values: ShapeFormValues, initial: ShapeFormValues, color: Colo
 	const turnedOn = initial.lineType !== 'solid';
 	const out: LineEdit = { type: 'solid' };
 	if (turnedOn || values.lineColor.trim().toUpperCase() !== initial.lineColor.trim().toUpperCase()) {
-		out.color = color('lineColor', 'The outline color');
+		out.color = color('lineColor', uiT('ui.webviews.shapeEditor.field.theOutlineColor'));
 	}
-	const weight = number('lineWeight', 'The outline weight',
-		(n) => (n > 0 && n <= 1584 ? undefined : 'An outline weight is above 0 and up to 1584 points.'));
+	const weight = number(
+		'lineWeight',
+		uiT('ui.webviews.shapeEditor.field.theOutlineWeight'),
+		(n) => (n > 0 && n <= 1584 ? undefined : uiT('ui.webviews.shapeEditor.error.invalidOutlineWeight')),
+	);
 	if (weight !== undefined && !Number.isNaN(weight) && (turnedOn || weight !== Number(initial.lineWeight))) {
 		out.weight = weight;
 	}
 	if (turnedOn || values.lineDash !== initial.lineDash) {
 		if (!(SHAPE_DASHES as readonly string[]).includes(values.lineDash)) {
-			errors.lineDash = 'Choose a dash style.';
+			errors.lineDash = uiT('ui.webviews.shapeEditor.error.chooseDash');
 		} else {
 			out.dash = values.lineDash as ShapeDash;
 		}

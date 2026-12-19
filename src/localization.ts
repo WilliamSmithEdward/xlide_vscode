@@ -13,13 +13,20 @@ import {
     LOCALIZATION_WELCOME_DISMISSED_KEY,
     normalizeXlideLanguage,
     renderLanguagePickerHtml,
+    resolveInitialPopupLanguage,
     type XlideLanguage,
 } from './localizationCore';
+import './uiI18nCatalog';
+import { setUiMessages } from './uiI18n';
 import { registerXlideCommand } from './xlideCommandRegistration';
 
 export interface XlideLocalizationOptions {
     context: vscode.ExtensionContext;
-    onMessagesApplied?: (messages: Readonly<Record<string, string>> | null, language: XlideLanguage) => void;
+    onMessagesApplied?: (
+        analyzerMessages: Readonly<Record<string, string>> | null,
+        language: XlideLanguage,
+        uiMessages: Readonly<Record<string, string>> | null,
+    ) => void;
     log?: (line: string) => void;
     /** Suppresses automatic first-run popup in automated test hosts when desired. */
     suppressAutoPopup?: boolean;
@@ -32,28 +39,21 @@ export interface XlideLocalizationController {
     openLanguagePicker(options?: { showDontShowAgain?: boolean }): void;
 }
 
-const localeCache = new Map<XlideLanguage, Readonly<Record<string, string>>>();
+const analyzerLocaleCache = new Map<XlideLanguage, Readonly<Record<string, string>>>();
+const uiLocaleCache = new Map<XlideLanguage, Readonly<Record<string, string>>>();
 let activePopupPanel: vscode.WebviewPanel | undefined;
 
-async function readLocaleCatalog(
-    extensionUri: vscode.Uri,
-    language: XlideLanguage,
+async function readJsonCatalogFile(
+    uri: vscode.Uri,
+    label: string,
     log?: (line: string) => void,
 ): Promise<Readonly<Record<string, string>> | null> {
-    if (language === DEFAULT_XLIDE_LANGUAGE) {
-        return null;
-    }
-    const cached = localeCache.get(language);
-    if (cached) {
-        return cached;
-    }
-    const localeUri = vscode.Uri.joinPath(extensionUri, 'locales', `${language}.json`);
     try {
-        const bytes = await vscode.workspace.fs.readFile(localeUri);
+        const bytes = await vscode.workspace.fs.readFile(uri);
         const text = new TextDecoder('utf-8').decode(bytes);
         const parsed: unknown = JSON.parse(text);
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-            log?.(`XLIDE: locale file ${language}.json is not a JSON object; falling back to English.`);
+            log?.(`XLIDE: locale file ${label} is not a JSON object; falling back to English.`);
             return null;
         }
         const catalog: Record<string, string> = {};
@@ -62,13 +62,60 @@ async function readLocaleCatalog(
                 catalog[key] = value;
             }
         }
-        localeCache.set(language, catalog);
         return catalog;
     } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
-        log?.(`XLIDE: could not load locale file ${language}.json (${message}); falling back to English.`);
+        log?.(`XLIDE: could not load locale file ${label} (${message}); falling back to English.`);
         return null;
     }
+}
+
+async function readAnalyzerLocaleCatalog(
+    extensionUri: vscode.Uri,
+    language: XlideLanguage,
+    log?: (line: string) => void,
+): Promise<Readonly<Record<string, string>> | null> {
+    if (language === DEFAULT_XLIDE_LANGUAGE) {
+        return null;
+    }
+    const cached = analyzerLocaleCache.get(language);
+    if (cached) {
+        return cached;
+    }
+    const uri = vscode.Uri.joinPath(extensionUri, 'locales', `${language}.json`);
+    const catalog = await readJsonCatalogFile(uri, `${language}.json`, log);
+    if (catalog) {
+        analyzerLocaleCache.set(language, catalog);
+    }
+    return catalog;
+}
+
+async function readUiLocaleCatalog(
+    extensionUri: vscode.Uri,
+    language: XlideLanguage,
+    log?: (line: string) => void,
+): Promise<Readonly<Record<string, string>> | null> {
+    if (language === DEFAULT_XLIDE_LANGUAGE) {
+        return null;
+    }
+    const cached = uiLocaleCache.get(language);
+    if (cached) {
+        return cached;
+    }
+    const uri = vscode.Uri.joinPath(extensionUri, 'locales', `ui.${language}.json`);
+    const catalog = await readJsonCatalogFile(uri, `ui.${language}.json`, log);
+    if (catalog) {
+        uiLocaleCache.set(language, catalog);
+    }
+    return catalog;
+}
+
+function explicitConfiguredLanguage(config: vscode.WorkspaceConfiguration): unknown {
+    if (typeof config.inspect !== 'function') {
+        return undefined;
+    }
+    const inspected = config.inspect<unknown>('language');
+    return inspected?.globalValue ?? inspected?.workspaceValue ?? inspected?.workspaceFolderValue;
 }
 
 export function registerXlideLocalization(options: XlideLocalizationOptions): XlideLocalizationController {
@@ -79,13 +126,17 @@ export function registerXlideLocalization(options: XlideLocalizationOptions): Xl
     async function applyLanguage(language: XlideLanguage): Promise<void> {
         const normalized = normalizeXlideLanguage(language);
         const version = ++applyVersion;
-        const catalog = await readLocaleCatalog(context.extensionUri, normalized, log);
+        const [analyzerCatalog, uiCatalog] = await Promise.all([
+            readAnalyzerLocaleCatalog(context.extensionUri, normalized, log),
+            readUiLocaleCatalog(context.extensionUri, normalized, log),
+        ]);
         if (version !== applyVersion) {
             return;
         }
         currentLanguage = normalized;
-        setAnalyzerMessages(catalog);
-        onMessagesApplied?.(catalog, normalized);
+        setAnalyzerMessages(analyzerCatalog);
+        setUiMessages(uiCatalog);
+        onMessagesApplied?.(analyzerCatalog, normalized, uiCatalog);
     }
 
     function openLanguagePicker(pickerOptions?: { showDontShowAgain?: boolean }): void {
@@ -94,7 +145,11 @@ export function registerXlideLocalization(options: XlideLocalizationOptions): Xl
             activePopupPanel.reveal(vscode.ViewColumn.Active);
             return;
         }
-        const initialLanguage = xlideLanguageFromConfig(vscode.workspace.getConfiguration('xlide')).value;
+        const config = vscode.workspace.getConfiguration('xlide');
+        const initialLanguage = resolveInitialPopupLanguage(
+            explicitConfiguredLanguage(config),
+            vscode.env.language,
+        );
         const initialDismissed = context.globalState.get<boolean>(LOCALIZATION_WELCOME_DISMISSED_KEY, false);
         const panel = vscode.window.createWebviewPanel(
             'xlide.languagePicker',

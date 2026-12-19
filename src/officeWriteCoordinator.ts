@@ -26,6 +26,8 @@ import {
     type OfficeCoordinationMode,
     type OfficeReopenMode,
 } from './globalSettings';
+import { uiT } from './uiI18n';
+import './uiI18nCommandsCatalog';
 
 /**
  * Coordinates XLIDE writes and launches with the file lock an Office
@@ -699,7 +701,10 @@ export async function runWriteWithHostCoordination<T>(
             log(`[hostCoord] left it open: the copy in ${appName} holds unsaved work, and closing it would lose that`);
             if (!freed) {
                 throw new Error(
-                    `XLIDE: "${path.basename(filePath)}" has unsaved changes in ${appName}, so XLIDE did not close it. Save or discard those changes in ${appName}, close the file, and save again.`,
+                    uiT('ui.commands.coordinator.unsavedChangesInApp', {
+                        name: path.basename(filePath),
+                        appName,
+                    }),
                 );
             }
         }

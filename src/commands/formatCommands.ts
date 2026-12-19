@@ -14,6 +14,8 @@ import type { ModuleEntry } from '../vba/projectService';
 import { moduleDocumentUri } from '../vbaDocumentLocation';
 import { errorMessage } from '../util/errors';
 import { resolveProjectPath, statusMessage, type CommandDeps } from './shared';
+import { uiT } from '../uiI18n';
+import '../uiI18nCommandsCatalog';
 
 export interface FormatAllModulesOptions {
 	/** Skip the confirmation; the integration suite has no one to click it. */
@@ -38,53 +40,72 @@ export function registerFormatCommands(deps: CommandDeps): vscode.Disposable[] {
 			async (node?: XlideNode, options: FormatAllModulesOptions = {}) => {
 				const projectPath = resolveProjectPath(node);
 				if (!projectPath) {
-					void vscode.window.showInformationMessage(
-						'XLIDE: Select a file in the XLIDE tree, or open one of its modules, to format its modules.',
-					);
+					void vscode.window.showInformationMessage(uiT('ui.commands.format.selectFilePrompt'));
 					return;
 				}
 				const name = path.basename(projectPath);
 				const modules = (await bridge.call<ModuleEntry[]>('readModules', { path: projectPath }))
 					.filter((module) => module.source !== undefined);
 				const planned = await vscode.window.withProgress(
-					{ location: vscode.ProgressLocation.Notification, title: `XLIDE: Checking ${modules.length} modules in ${name}`, cancellable: true },
+					{
+						location: vscode.ProgressLocation.Notification,
+						title: uiT('ui.commands.format.checkingProgress', { count: modules.length, name }),
+						cancellable: true,
+					},
 					(progress, token) => planFormatting(projectPath, modules, progress, token),
 				);
 				if (!planned) {
 					return;
 				}
 				if (planned.length === 0) {
-					statusMessage(`XLIDE: All ${modules.length} modules in ${name} are already formatted`);
+					statusMessage(uiT('ui.commands.format.allAlreadyFormattedStatus', { count: modules.length, name }));
 					return;
 				}
 				if (!options.withoutPrompt) {
+					const formatBtn = uiT('ui.commands.format.formatButton');
 					const choice = await vscode.window.showInformationMessage(
-						`Format ${planned.length} of ${modules.length} modules in ${name}?`,
+						uiT('ui.commands.format.confirmTitle', {
+							plannedCount: planned.length,
+							totalCount: modules.length,
+							name,
+						}),
 						{
 							modal: true,
-							detail: 'Each module is re-indented, its keywords are cased, and its spacing is normalized. '
-								+ 'A module with unsaved edits is formatted in its editor and left for you to save.',
+							detail: uiT('ui.commands.format.confirmDetail'),
 						},
-						'Format',
+						formatBtn,
 					);
-					if (choice !== 'Format') {
+					if (choice !== formatBtn) {
 						return;
 					}
 				}
 				const { formatted, leftUnsaved, failed } = await vscode.window.withProgress(
-					{ location: vscode.ProgressLocation.Notification, title: `XLIDE: Formatting ${planned.length} modules in ${name}` },
+					{
+						location: vscode.ProgressLocation.Notification,
+						title: uiT('ui.commands.format.formattingProgress', { count: planned.length, name }),
+					},
 					(progress) => applyFormatting(planned, progress, out),
 				);
-				const parts = [`XLIDE: Formatted ${formatted} of ${modules.length} modules in ${name}`];
+				const parts = [
+					uiT('ui.commands.format.formattedSummaryBase', {
+						formatted,
+						totalCount: modules.length,
+						name,
+					}),
+				];
 				if (leftUnsaved > 0) {
-					parts.push(`${leftUnsaved} left unsaved`);
+					parts.push(uiT('ui.commands.format.leftUnsavedPart', { leftUnsaved }));
 				}
 				if (failed > 0) {
-					parts.push(`${failed} failed, see the XLIDE output`);
+					parts.push(uiT('ui.commands.format.failedPart', { failed }));
 				}
 				statusMessage(parts.join(', '));
 			},
-			{ errorPrefix: 'Format All Modules failed', logTag: 'format', log: (line) => out.appendLine(line) },
+			{
+				get errorPrefix() { return uiT('ui.commands.format.errorPrefix'); },
+				logTag: 'format',
+				log: (line) => out.appendLine(line),
+			},
 		),
 	];
 }

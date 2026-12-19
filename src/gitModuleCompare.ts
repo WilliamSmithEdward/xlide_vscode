@@ -39,6 +39,8 @@ import {
 	type GitRunner,
 } from './gitFileHistory';
 import { unifiedDiff } from './util/lineDiff';
+import { uiT } from './uiI18n';
+import './uiI18nCommandsCatalog';
 
 export const XLIDE_GIT_SCHEME = 'xlide-vba-git';
 
@@ -323,6 +325,17 @@ async function snapshotsAt(
 	return modules;
 }
 
+function changeKindLabel(kind: ModuleChangeKind | ModuleHistoryKind): string {
+	switch (kind) {
+		case 'modified':
+			return uiT('ui.commands.git.kindModified');
+		case 'added':
+			return uiT('ui.commands.git.kindAdded');
+		case 'removed':
+			return uiT('ui.commands.git.kindRemoved');
+	}
+}
+
 /** Lists the commits that changed the module and opens the diff of the one picked. */
 export async function moduleHistory(
 	deps: GitModuleCompareDeps,
@@ -338,7 +351,7 @@ export async function moduleHistory(
 	const limit = options.limit ?? DEFAULT_HISTORY_LIMIT;
 	const commits = await gitFileHistory(ref, deps.git, limit);
 	if (commits.length === 0) {
-		void vscode.window.showInformationMessage(`XLIDE: git has no commits for "${name}".`);
+		void vscode.window.showInformationMessage(uiT('ui.commands.git.noCommits', { name }));
 		return;
 	}
 	let entries: ModuleHistoryEntry[];
@@ -346,7 +359,11 @@ export async function moduleHistory(
 		entries = await vscode.window.withProgress(
 			{
 				location: vscode.ProgressLocation.Notification,
-				title: `XLIDE: Reading ${moduleName} out of ${commits.length} commits of ${name}`,
+				title: uiT('ui.commands.git.readingModuleHistoryProgress', {
+					moduleName,
+					count: commits.length,
+					name,
+				}),
 				cancellable: true,
 			},
 			(progress, token) => moduleHistoryEntries(deps, projectPath, ref, moduleName, commits, {
@@ -356,12 +373,16 @@ export async function moduleHistory(
 			}),
 		);
 	} catch (err) {
-		void vscode.window.showErrorMessage(`XLIDE: Could not read the history of "${moduleName}": ${errorMessage(err)}`);
+		void vscode.window.showErrorMessage(
+			uiT('ui.commands.git.readHistoryFailed', { moduleName, error: errorMessage(err) }),
+		);
 		return;
 	}
 	if (entries.length === 0) {
 		void vscode.window.showInformationMessage(
-			`XLIDE: "${moduleName}" did not change in the last ${commits.length} ${commits.length === 1 ? 'commit' : 'commits'} of ${name}.`,
+			commits.length === 1
+				? uiT('ui.commands.git.unchangedInLastCommit', { moduleName, name })
+				: uiT('ui.commands.git.unchangedInLastCommits', { moduleName, count: commits.length, name }),
 		);
 		return;
 	}
@@ -370,7 +391,9 @@ export async function moduleHistory(
 		const prefix = options.commit.toLowerCase();
 		picked = entries.find((entry) => entry.commit.hash.toLowerCase().startsWith(prefix));
 		if (!picked) {
-			void vscode.window.showInformationMessage(`XLIDE: commit ${options.commit} did not change "${moduleName}".`);
+			void vscode.window.showInformationMessage(
+				uiT('ui.commands.git.commitDidNotChangeModule', { commit: options.commit, moduleName }),
+			);
 			return;
 		}
 	} else {
@@ -383,12 +406,23 @@ export async function moduleHistory(
 			entries.map((entry) => ({
 				label: `${icons[entry.kind]} ${entry.commit.shortHash}  ${entry.commit.subject}`,
 				description: `${entry.commit.author}, ${entry.commit.date}`,
-				detail: entry.kind,
+				detail: changeKindLabel(entry.kind),
 				entry,
 			})),
 			{
-				title: `${moduleName}: ${entries.length === 1 ? '1 commit' : `${entries.length} commits`} changed it, of the last ${commits.length} that touched ${name}`,
-				placeHolder: 'Pick a commit to see what it changed in the module',
+				title: entries.length === 1
+					? uiT('ui.commands.git.historyPickerTitleOne', {
+						moduleName,
+						totalCommits: commits.length,
+						name,
+					})
+					: uiT('ui.commands.git.historyPickerTitleMany', {
+						moduleName,
+						changedCount: entries.length,
+						totalCommits: commits.length,
+						name,
+					}),
+				placeHolder: uiT('ui.commands.git.historyPickerPlaceholder'),
 			},
 		);
 		picked = item?.entry;
@@ -403,16 +437,19 @@ export async function moduleHistory(
 async function openHistoryDiff(projectPath: string, moduleName: string, entry: ModuleHistoryEntry): Promise<void> {
 	const livePath = encodeModuleUri(projectPath, moduleName).path;
 	versionCounter += 1;
-	const leftLabel = entry.previousCommit ? entry.previousCommit.shortHash : 'before';
+	const leftQueryLabel = entry.previousCommit ? entry.previousCommit.shortHash : 'before';
+	const leftLabel = entry.previousCommit
+		? entry.previousCommit.shortHash
+		: uiT('ui.commands.git.beforeInitialCommitLabel');
 	const rightLabel = entry.commit.shortHash;
-	const leftUri = committedSourceUri(livePath, `rev=${leftLabel}`, entry.previous ?? '');
+	const leftUri = committedSourceUri(livePath, `rev=${leftQueryLabel}`, entry.previous ?? '');
 	const rightUri = committedSourceUri(livePath, `rev=${rightLabel}`, entry.source ?? '');
 	evictOldest(committedSources, COMMITTED_SOURCE_CAP);
 	const title = entry.kind === 'added'
-		? `${moduleName}: added in ${rightLabel}`
+		? uiT('ui.commands.git.historyDiffAddedTitle', { moduleName, rightLabel })
 		: entry.kind === 'removed'
-			? `${moduleName}: removed in ${rightLabel}`
-			: `${moduleName}: ${leftLabel} ↔ ${rightLabel}`;
+			? uiT('ui.commands.git.historyDiffRemovedTitle', { moduleName, rightLabel })
+			: uiT('ui.commands.git.historyDiffModifiedTitle', { moduleName, leftLabel, rightLabel });
 	await vscode.commands.executeCommand('vscode.diff', leftUri, rightUri, title, { preview: true });
 }
 
@@ -443,43 +480,46 @@ export async function restoreModule(
 	try {
 		committed = snapshotsByName(await deps.modulesAtRevision(projectPath, ref, 'HEAD'));
 	} catch (err) {
-		void vscode.window.showErrorMessage(`XLIDE: Could not read "${name}" at HEAD: ${errorMessage(err)}`);
+		void vscode.window.showErrorMessage(
+			uiT('ui.commands.git.readAtRevisionFailed', { name, revision: 'HEAD', error: errorMessage(err) }),
+		);
 		return;
 	}
 	if (!committed) {
-		void vscode.window.showInformationMessage(`XLIDE: "${name}" is not in HEAD, so there is nothing to restore from.`);
+		void vscode.window.showInformationMessage(uiT('ui.commands.git.notInHeadNothingToRestore', { name }));
 		return;
 	}
 	const before = committed.get(moduleName.toLowerCase());
 	if (!before) {
-		void vscode.window.showInformationMessage(
-			`XLIDE: "${moduleName}" is not in HEAD. It was added since the last commit; delete it from the tree if you want the committed state.`,
-		);
+		void vscode.window.showInformationMessage(uiT('ui.commands.git.moduleNotInHead', { moduleName }));
 		return;
 	}
 	let current: ModuleSnapshot | undefined;
 	try {
 		current = (await deps.currentModules(projectPath)).find((module) => module.name.toLowerCase() === moduleName.toLowerCase());
 	} catch (err) {
-		void vscode.window.showErrorMessage(`XLIDE: Could not read "${name}": ${errorMessage(err)}`);
+		void vscode.window.showErrorMessage(
+			uiT('ui.commands.git.readProjectFailed', { name, error: errorMessage(err) }),
+		);
 		return;
 	}
 	const uri = current?.filePath ? vscode.Uri.file(current.filePath) : encodeModuleUri(projectPath, moduleName);
 	const document = await vscode.workspace.openTextDocument(uri);
 	if (normalize(document.getText()) === normalize(before.source)) {
-		statusMessage(`XLIDE: ${moduleName} already matches HEAD`);
+		statusMessage(uiT('ui.commands.git.alreadyMatchesHeadStatus', { moduleName }));
 		return;
 	}
 	if (!options.withoutPrompt) {
+		const restoreBtn = uiT('ui.commands.git.restoreButton');
 		const choice = await vscode.window.showWarningMessage(
-			`Restore "${moduleName}" from HEAD?`,
+			uiT('ui.commands.git.restoreConfirmTitle', { moduleName }),
 			{
 				modal: true,
-				detail: "The module's current text is replaced by the version in the last commit. Undo in the editor brings it back.",
+				detail: uiT('ui.commands.git.restoreConfirmDetail'),
 			},
-			'Restore',
+			restoreBtn,
 		);
-		if (choice !== 'Restore') {
+		if (choice !== restoreBtn) {
 			return;
 		}
 	}
@@ -489,19 +529,19 @@ export async function restoreModule(
 	const edit = new vscode.WorkspaceEdit();
 	edit.replace(uri, new vscode.Range(document.positionAt(0), document.positionAt(document.getText().length)), restored);
 	if (!(await vscode.workspace.applyEdit(edit))) {
-		void vscode.window.showErrorMessage(`XLIDE: Could not restore "${moduleName}": the editor refused the edit.`);
+		void vscode.window.showErrorMessage(uiT('ui.commands.git.restoreEditRefused', { moduleName }));
 		return;
 	}
 	await vscode.window.showTextDocument(document, { preview: true });
 	if (wasDirty) {
-		statusMessage(`XLIDE: Restored ${moduleName} from HEAD in the editor; save to write it into ${name}`);
+		statusMessage(uiT('ui.commands.git.restoredDirtyStatus', { moduleName, name }));
 		return;
 	}
 	if (!(await document.save())) {
-		void vscode.window.showErrorMessage(`XLIDE: Restored "${moduleName}" in the editor, but it could not be saved.`);
+		void vscode.window.showErrorMessage(uiT('ui.commands.git.restoredSaveFailed', { moduleName }));
 		return;
 	}
-	statusMessage(`XLIDE: Restored ${moduleName} from HEAD`);
+	statusMessage(uiT('ui.commands.git.restoredStatus', { moduleName }));
 }
 
 /** The module a command was invoked on: the tree row, else the active module editor. */
@@ -514,7 +554,7 @@ function moduleTarget(node?: Partial<XlideNode>): { projectPath: string; moduleN
 		try {
 			const decoded = decodeModuleUri(document.uri);
 			if (decoded.face === 'form') {
-				void vscode.window.showInformationMessage('XLIDE: Git module compare and restore apply to VBA code modules, not form markup views.');
+				void vscode.window.showInformationMessage(uiT('ui.commands.git.notFormMarkup'));
 				return undefined;
 			}
 			return { projectPath: decoded.projectPath, moduleName: decoded.moduleName };
@@ -522,14 +562,14 @@ function moduleTarget(node?: Partial<XlideNode>): { projectPath: string; moduleN
 			// Fall through to generic guidance.
 		}
 	}
-	void vscode.window.showInformationMessage('XLIDE: Select a module in the XLIDE tree, or open one, to compare it with git.');
+	void vscode.window.showInformationMessage(uiT('ui.commands.git.selectModulePrompt'));
 	return undefined;
 }
 
 function projectTarget(node?: Partial<XlideNode>): string | undefined {
 	const projectPath = resolveProjectPath(node);
 	if (!projectPath) {
-		void vscode.window.showInformationMessage('XLIDE: Select a file in the XLIDE tree, or open one of its modules, to compare it with git.');
+		void vscode.window.showInformationMessage(uiT('ui.commands.git.selectProjectPrompt'));
 	}
 	return projectPath;
 }
@@ -544,20 +584,20 @@ async function trackedRef(deps: GitModuleCompareDeps, projectPath: string): Prom
 	try {
 		const ref = await gitFileRef(projectPath, deps.git);
 		if (!ref) {
-			void vscode.window.showInformationMessage(`XLIDE: "${name}" is not inside a git repository.`);
+			void vscode.window.showInformationMessage(uiT('ui.commands.git.notInRepo', { name }));
 			return undefined;
 		}
 		if (!(await gitFileIsTracked(ref, deps.git))) {
-			void vscode.window.showInformationMessage(`XLIDE: "${name}" is not tracked by git yet, so there is no committed version to compare with.`);
+			void vscode.window.showInformationMessage(uiT('ui.commands.git.notTracked', { name }));
 			return undefined;
 		}
 		return ref;
 	} catch (err) {
 		if (err instanceof GitUnavailableError) {
-			void vscode.window.showWarningMessage(`XLIDE: ${err.message}. Install git, or set "git.path" in your settings.`);
+			void vscode.window.showWarningMessage(uiT('ui.commands.git.gitUnavailable', { message: err.message }));
 			return undefined;
 		}
-		void vscode.window.showErrorMessage(`XLIDE: git failed for "${name}": ${errorMessage(err)}`);
+		void vscode.window.showErrorMessage(uiT('ui.commands.git.gitFailed', { name, error: errorMessage(err) }));
 		return undefined;
 	}
 }
@@ -567,9 +607,10 @@ async function pickCommit(deps: GitModuleCompareDeps, projectPath: string): Prom
 	if (!ref) {
 		return undefined;
 	}
+	const name = path.basename(projectPath);
 	const commits = await gitFileHistory(ref, deps.git);
 	if (commits.length === 0) {
-		void vscode.window.showInformationMessage(`XLIDE: git has no commits for "${path.basename(projectPath)}".`);
+		void vscode.window.showInformationMessage(uiT('ui.commands.git.noCommits', { name }));
 		return undefined;
 	}
 	const picked = await vscode.window.showQuickPick(
@@ -578,7 +619,10 @@ async function pickCommit(deps: GitModuleCompareDeps, projectPath: string): Prom
 			description: `${commit.author}, ${commit.date}`,
 			commit,
 		})),
-		{ title: `Compare ${path.basename(projectPath)} with a commit`, placeHolder: 'The commit to compare the current module with' },
+		{
+			title: uiT('ui.commands.git.pickCommitTitle', { name }),
+			placeHolder: uiT('ui.commands.git.pickCommitPlaceholder'),
+		},
 	);
 	return picked?.commit;
 }
@@ -595,19 +639,20 @@ export async function compareModule(
 	if (!ref) {
 		return;
 	}
+	const name = path.basename(projectPath);
+	const label = gitRevisionLabel(revision, commit);
 	let committed: Snapshots | undefined;
 	try {
 		committed = snapshotsByName(await deps.modulesAtRevision(projectPath, ref, revision));
 	} catch (err) {
 		void vscode.window.showErrorMessage(
-			`XLIDE: Could not read "${path.basename(projectPath)}" at ${gitRevisionLabel(revision, commit)}: ${errorMessage(err)}`,
+			uiT('ui.commands.git.readAtRevisionFailed', { name, revision: label, error: errorMessage(err) }),
 		);
 		return;
 	}
-	const label = gitRevisionLabel(revision, commit);
 	if (!committed) {
 		void vscode.window.showInformationMessage(
-			`XLIDE: "${path.basename(projectPath)}" is not in ${label}, so there is nothing to compare with.`,
+			uiT('ui.commands.git.notInRevisionNothingToCompare', { name, revision: label }),
 		);
 		return;
 	}
@@ -616,7 +661,7 @@ export async function compareModule(
 	try {
 		current = (await deps.currentModules(projectPath)).find((module) => module.name.toLowerCase() === moduleName.toLowerCase());
 	} catch (err) {
-		void vscode.window.showErrorMessage(`XLIDE: Could not read "${path.basename(projectPath)}": ${errorMessage(err)}`);
+		void vscode.window.showErrorMessage(uiT('ui.commands.git.readProjectFailed', { name, error: errorMessage(err) }));
 		return;
 	}
 	await openDiff(projectPath, moduleName, label, before, current);
@@ -638,16 +683,20 @@ export async function compareProject(deps: GitModuleCompareDeps, projectPath: st
 		committed = snapshotsByName(await deps.modulesAtRevision(projectPath, ref, revision));
 		current = snapshotsByName(await deps.currentModules(projectPath)) ?? new Map();
 	} catch (err) {
-		void vscode.window.showErrorMessage(`XLIDE: Could not compare "${name}" with ${revision}: ${errorMessage(err)}`);
+		void vscode.window.showErrorMessage(
+			uiT('ui.commands.git.compareFailed', { name, revision, error: errorMessage(err) }),
+		);
 		return;
 	}
 	if (!committed) {
-		void vscode.window.showInformationMessage(`XLIDE: "${name}" is not in ${revision}, so there is nothing to compare with.`);
+		void vscode.window.showInformationMessage(
+			uiT('ui.commands.git.notInRevisionNothingToCompare', { name, revision }),
+		);
 		return;
 	}
 	const changes = moduleChanges(committed, current);
 	if (changes.length === 0) {
-		statusMessage(`XLIDE: No VBA changes in ${name} since ${revision}`);
+		statusMessage(uiT('ui.commands.git.noChangesSinceStatus', { name, revision }));
 		return;
 	}
 	const icons: Record<ModuleChangeKind, string> = {
@@ -658,12 +707,18 @@ export async function compareProject(deps: GitModuleCompareDeps, projectPath: st
 	const picked = await vscode.window.showQuickPick(
 		changes.map((change) => ({
 			label: `${icons[change.kind]} ${change.name}`,
-			description: change.kind,
+			description: changeKindLabel(change.kind),
 			change,
 		})),
 		{
-			title: `${name}: ${changes.length === 1 ? '1 module differs' : `${changes.length} modules differ`} from ${revision}`,
-			placeHolder: 'Pick a module to see its diff',
+			title: changes.length === 1
+				? uiT('ui.commands.git.projectChangesPickerTitleOne', { name, revision })
+				: uiT('ui.commands.git.projectChangesPickerTitleMany', {
+					name,
+					count: changes.length,
+					revision,
+				}),
+			placeHolder: uiT('ui.commands.git.projectChangesPickerPlaceholder'),
 		},
 	);
 	if (!picked) {
@@ -792,10 +847,10 @@ async function openDiff(
 	const rightUri = current ? liveUri : committedSourceUri(liveUri.path, 'removed', '');
 	evictOldest(committedSources, COMMITTED_SOURCE_CAP);
 	const title = before && current
-		? `${moduleName}: ${label} ↔ current`
+		? uiT('ui.commands.git.diffModifiedTitle', { moduleName, label })
 		: before
-			? `${moduleName}: ${label} ↔ removed`
-			: `${moduleName}: not in ${label} ↔ current`;
+			? uiT('ui.commands.git.diffRemovedTitle', { moduleName, label })
+			: uiT('ui.commands.git.diffAddedTitle', { moduleName, label });
 	await vscode.commands.executeCommand('vscode.diff', leftUri, rightUri, title, { preview: true });
 }
 

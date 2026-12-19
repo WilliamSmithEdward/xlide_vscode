@@ -5,6 +5,8 @@
 // icons used in the XLIDE Explorer tree, sorts top-level symbols, and finds
 // the enclosing node for cursor tracking.
 
+import './uiI18nViewsCatalog';
+import { uiT } from './uiI18n';
 import { lineStartOffsets } from './vbaSourceScan';
 import type { VbaPresentedSymbol } from './vbaSymbolPresentation';
 import type { VbaSymbolKind } from './analyzer';
@@ -303,16 +305,34 @@ export function findActiveOutlineNodeByLine(
 
 /** Tooltip text for an XLIDE Outline row. */
 export function outlineNodeTooltip(node: VbaOutlineNode): string {
+    const line = node.nameLine + 1;
     if (node.id.startsWith('pq-step::')) {
-        return `Step ${node.symbol.name}: ${node.symbol.detail} (line ${node.nameLine + 1})`;
+        return uiT('ui.views.outline.tooltipStep', {
+            name: node.symbol.name,
+            detail: node.symbol.detail,
+            line,
+        });
     }
     if (node.symbol.kind === 'parameter') {
-        return `Parameter ${node.symbol.name}: ${node.symbol.detail} (line ${node.nameLine + 1})`;
+        return uiT('ui.views.outline.tooltipParameter', {
+            name: node.symbol.name,
+            detail: node.symbol.detail,
+            line,
+        });
     }
     const detail = node.symbol.detail;
     const typeIdx = detail.search(/(?:\(\))? As |\(\)$/);
     if (typeIdx > 0) {
-        return `${detail.slice(0, typeIdx)} ${node.symbol.name}${detail.slice(typeIdx)} (line ${node.nameLine + 1})`;
+        return uiT('ui.views.outline.tooltipTypedSymbol', {
+            head: detail.slice(0, typeIdx),
+            name: node.symbol.name,
+            tail: detail.slice(typeIdx),
+            line,
+        });
     }
-    return `${detail} ${node.symbol.name} (line ${node.nameLine + 1})`;
+    return uiT('ui.views.outline.tooltipSymbol', {
+        detail,
+        name: node.symbol.name,
+        line,
+    });
 }

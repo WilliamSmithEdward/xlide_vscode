@@ -1,3 +1,5 @@
+import './uiI18nViewsCatalog';
+import { uiT } from './uiI18n';
 import * as vscode from 'vscode';
 import * as path from 'path';
 import { ProjectEngine } from './projectEngine';
@@ -10,6 +12,7 @@ import {
     memberRowTooltip,
     memberThemeIconName,
     moduleThemeIconName,
+    moduleTypeLabel,
     orderModuleMembers,
     type MemberVisibility,
     type ModuleMemberEntry,
@@ -575,7 +578,7 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
     private _loadErrorNode(filePath: string, moduleName: string | undefined, err: unknown): XlideNode {
         return {
             kind: 'loadError',
-            label: 'Load failed - click to retry',
+            label: uiT('ui.views.explorer.loadFailedClickToRetry'),
             filePath,
             moduleName,
             errorMessage: String(err),
@@ -591,7 +594,7 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
     private _emptyNode(filePath: string, hasVbaProject: boolean): XlideNode {
         return {
             kind: 'empty',
-            label: hasVbaProject ? 'No modules yet' : 'No VBA in this file yet',
+            label: hasVbaProject ? uiT('ui.views.explorer.noModulesYet') : uiT('ui.views.explorer.noVbaInFileYet'),
             filePath,
             hasVbaProject,
         };
@@ -1052,9 +1055,9 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
                             dark: vscode.Uri.joinPath(this._assetRoot, 'assets', 'icons', 'dark', `file-code-${state}.svg`),
                         };
                     }
-                    badges.push(accessLocked ? 'locked' : 'unlocked for this session');
+                    badges.push(accessLocked ? uiT('ui.views.explorer.badgeLocked') : uiT('ui.views.explorer.badgeUnlockedSession'));
                 }
-                if (node.isSigned) { badges.push('signed'); }
+                if (node.isSigned) { badges.push(uiT('ui.views.explorer.badgeSigned')); }
                 if (badges.length > 0) {
                     const tag = `[${badges.join(', ')}]`;
                     item.description = item.description ? `${item.description}  ${tag}` : tag;
@@ -1065,10 +1068,14 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
                         tip.appendMarkdown(node.filePath);
                     }
                     if (node.isPasswordProtected) {
-                        tip.appendMarkdown(accessLocked ? '\n\n$(lock) VBA project locked' : '\n\n$(unlock) VBA project unlocked for this session');
+                        tip.appendMarkdown(
+                            accessLocked
+                                ? `\n\n$(lock) ${uiT('ui.views.explorer.tooltipProjectLocked')}`
+                                : `\n\n$(unlock) ${uiT('ui.views.explorer.tooltipProjectUnlockedSession')}`,
+                        );
                     }
                     if (node.isSigned) {
-                        tip.appendMarkdown('\n\n$(shield) VBA project is digitally signed (edits will invalidate the signature)');
+                        tip.appendMarkdown(`\n\n$(shield) ${uiT('ui.views.explorer.tooltipProjectSigned')}`);
                     }
                     tip.supportThemeIcons = true;
                     item.tooltip = tip;
@@ -1080,13 +1087,15 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
                 // The annotation that makes the folder, so a nested one reads
                 // as the whole path rather than just its last segment.
                 item.tooltip = `@Folder("${node.folder}")`;
-                const count = node.moduleCount === 1 ? '1 module' : `${node.moduleCount} modules`;
+                const count = node.moduleCount === 1
+                    ? uiT('ui.views.explorer.oneModule')
+                    : uiT('ui.views.explorer.manyModules', { count: node.moduleCount });
                 // A folder row gets no decoration URI: the `folder` theme icon
                 // switches to the file-icon theme once a row has one. The
                 // pending mark goes on the icon and the description instead.
                 if (this._folderHasPendingAgentReview(node)) {
                     item.iconPath = new vscode.ThemeIcon('folder', new vscode.ThemeColor(AGENT_REVIEW_COLOR_ID));
-                    item.description = `${count} ● agent edit`;
+                    item.description = uiT('ui.views.explorer.withAgentEdit', { text: count });
                 } else {
                     item.iconPath = new vscode.ThemeIcon('folder');
                     item.description = count;
@@ -1094,16 +1103,17 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
                 break;
             }
 
-            case 'module':
+            case 'module': {
+                const typeDesc = node.moduleType !== undefined ? moduleTypeLabel(node.moduleType) : undefined;
                 item.iconPath = new vscode.ThemeIcon(moduleThemeIconName(node.moduleType));
-                item.description = node.moduleType;
+                item.description = typeDesc;
                 item.contextValue = `module-${node.moduleType ?? 'standard'}`;
                 if (hasPendingAgentReview(node.filePath, node.moduleName ?? '')) {
                     // An agent wrote this module and nobody has kept or
                     // reverted it yet. The decoration colours the name and
                     // badges it; the tinted icon and the description say the
                     // same thing to a theme that ignores decoration colours.
-                    item.description = `${node.moduleType} ● agent edit`;
+                    item.description = uiT('ui.views.explorer.withAgentEdit', { text: String(typeDesc) });
                     item.contextValue += '-agent-pending';
                     item.iconPath = new vscode.ThemeIcon(
                         moduleThemeIconName(node.moduleType),
@@ -1112,8 +1122,7 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
                     item.resourceUri = moduleDecorationUri(node.filePath, node.moduleName ?? '');
                     // Set, because a row with a resourceUri and no tooltip
                     // shows the URI on hover.
-                    item.tooltip = `${node.label}\n\nAn agent edited this module. `
-                        + 'Review, keep or revert the change with the buttons on this row.';
+                    item.tooltip = uiT('ui.views.explorer.moduleAgentEditedTooltip', { label: node.label });
                 } else {
                     // Changed since the last commit: the decoration badges the
                     // row `M` or `A` in the Explorer's colours. Asking for the
@@ -1122,27 +1131,28 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
                         ?.byModule.get((node.moduleName ?? '').toLowerCase());
                     if (change) {
                         item.resourceUri = moduleDecorationUri(node.filePath, node.moduleName ?? '');
-                        item.tooltip = `${node.label}\n\n${change === 'modified'
-                            ? 'Modified since the last commit.'
-                            : 'Not in the last commit.'} Compare it with Git HEAD from this row's menu.`;
+                        item.tooltip = change === 'modified'
+                            ? uiT('ui.views.explorer.moduleGitModifiedTooltip', { label: node.label })
+                            : uiT('ui.views.explorer.moduleGitAddedTooltip', { label: node.label });
                     }
                 }
                 item.command = {
                     command: 'xlide.openModule',
-                    title: 'Open Module',
+                    title: uiT('ui.views.explorer.openModuleTitle'),
                     arguments: [node],
                 };
                 break;
+            }
 
             case 'designer':
                 // The vbide's arrangement: the design face announces itself as
                 // the form's first child, above the handlers.
                 item.iconPath = new vscode.ThemeIcon('symbol-color');
                 item.contextValue = 'designer';
-                item.tooltip = `Open the designer for ${node.moduleName}`;
+                item.tooltip = uiT('ui.views.explorer.openDesignerTooltip', { moduleName: node.moduleName ?? '' });
                 item.command = {
                     command: 'xlide.previewForm',
-                    title: 'Open Designer',
+                    title: uiT('ui.views.explorer.openDesignerTitle'),
                     arguments: [node],
                 };
                 break;
@@ -1169,7 +1179,7 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
                 item.contextValue = 'sub';
                 item.command = {
                     command: 'xlide.openModule',
-                    title: 'Go to Procedure',
+                    title: uiT('ui.views.explorer.goToProcedureTitle'),
                     arguments: [node],
                 };
                 break;
@@ -1182,9 +1192,11 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
                     : new vscode.ThemeIcon('database');
                 item.contextValue = 'pqFolder';
                 const count = node.itemCount ?? 0;
-                const countLabel = count === 1 ? '1 query' : `${count} queries`;
-                item.description = pqPending ? `${countLabel} ● agent edit` : countLabel;
-                item.tooltip = `Power Queries in ${path.basename(node.filePath)}`;
+                const countLabel = count === 1
+                    ? uiT('ui.views.explorer.oneQuery')
+                    : uiT('ui.views.explorer.manyQueries', { count });
+                item.description = pqPending ? uiT('ui.views.explorer.withAgentEdit', { text: countLabel }) : countLabel;
+                item.tooltip = uiT('ui.views.explorer.powerQueriesInFileTooltip', { fileName: path.basename(node.filePath) });
                 break;
             }
 
@@ -1206,11 +1218,13 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
                     : new vscode.ThemeIcon('folder');
                 item.contextValue = 'pqGroup';
                 const count = node.itemCount ?? 0;
-                const countLabel = count === 1 ? '1 query' : `${count} queries`;
-                item.description = groupHasPending ? `${countLabel} ● agent edit` : countLabel;
+                const countLabel = count === 1
+                    ? uiT('ui.views.explorer.oneQuery')
+                    : uiT('ui.views.explorer.manyQueries', { count });
+                item.description = groupHasPending ? uiT('ui.views.explorer.withAgentEdit', { text: countLabel }) : countLabel;
                 item.tooltip = node.pqGroup?.description
-                    ? `${node.label}: ${node.pqGroup.description}`
-                    : `Power Query group "${node.label}"`;
+                    ? uiT('ui.views.explorer.pqGroupWithDescTooltip', { label: node.label, description: node.pqGroup.description })
+                    : uiT('ui.views.explorer.pqGroupTooltip', { label: node.label });
                 break;
             }
 
@@ -1224,28 +1238,36 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
                     : new vscode.ThemeIcon(pqIconName);
                 item.contextValue = hasPending ? 'pqQuery-agent-pending' : 'pqQuery';
                 const tags: string[] = [];
-                if (s?.isParameter) { tags.push('parameter'); }
-                else if (s?.isFunction) { tags.push('function'); }
-                else if (s) { tags.push(s.stepCount === 1 ? '1 step' : `${s.stepCount} steps`); }
-                if (s?.isPrivate) { tags.push('private'); }
+                if (s?.isParameter) { tags.push(uiT('ui.views.explorer.pqTagParameter')); }
+                else if (s?.isFunction) { tags.push(uiT('ui.views.explorer.pqTagFunction')); }
+                else if (s) {
+                    tags.push(
+                        s.stepCount === 1
+                            ? uiT('ui.views.explorer.oneStep')
+                            : uiT('ui.views.explorer.manySteps', { count: s.stepCount }),
+                    );
+                }
+                if (s?.isPrivate) { tags.push(uiT('ui.views.explorer.pqTagPrivate')); }
                 const baseDesc = tags.join(', ');
                 item.description = hasPending
-                    ? (baseDesc ? `${baseDesc} ● agent edit` : '● agent edit')
+                    ? (baseDesc ? uiT('ui.views.explorer.withAgentEdit', { text: baseDesc }) : uiT('ui.views.explorer.agentEditOnly'))
                     : baseDesc;
                 if (hasPending) {
                     item.resourceUri = moduleDecorationUri(node.filePath, pqReviewKey);
                 }
-                const tipLines = [`Power Query: ${node.label}`];
+                const tipLines = [uiT('ui.views.explorer.pqTooltipHeader', { label: node.label })];
                 if (hasPending) {
-                    tipLines.push('', 'An agent edited this Power Query. Review, keep or revert the change with the buttons on this row.');
+                    tipLines.push('', uiT('ui.views.explorer.pqAgentEditedTooltip'));
                 }
                 if (s?.description) { tipLines.push(s.description); }
-                if (s?.dependencies.length) { tipLines.push(`Depends on: ${s.dependencies.join(', ')}`); }
-                tipLines.push('Click to open M code view, or use the inline icon for the Power Query Editor.');
+                if (s?.dependencies.length) {
+                    tipLines.push(uiT('ui.views.explorer.pqDependsOnTooltip', { deps: s.dependencies.join(', ') }));
+                }
+                tipLines.push(uiT('ui.views.explorer.pqClickHintTooltip'));
                 item.tooltip = tipLines.join('\n');
                 item.command = {
                     command: 'xlide.pq.openCode',
-                    title: 'Open Power Query M Code',
+                    title: uiT('ui.views.explorer.openPqCodeTitle'),
                     arguments: [node],
                 };
                 break;
@@ -1254,10 +1276,13 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
             case 'loadError':
                 item.iconPath = new vscode.ThemeIcon('warning', new vscode.ThemeColor('problemsWarningIcon.foreground'));
                 item.contextValue = 'loadError';
-                item.tooltip = `${node.errorMessage ?? 'The file could not be read.'}\n\nIf the file is open in ${containerAppNameForPath(node.filePath)}, close it (or wait for the save to finish) and click to retry.`;
+                item.tooltip = uiT('ui.views.explorer.loadErrorTooltip', {
+                    error: node.errorMessage ?? uiT('ui.views.explorer.fileCouldNotBeRead'),
+                    app: containerAppNameForPath(node.filePath),
+                });
                 item.command = {
                     command: 'xlide.retryExplorerLoad',
-                    title: 'Retry',
+                    title: uiT('ui.views.explorer.retryTitle'),
                     arguments: [node],
                 };
                 break;
@@ -1270,23 +1295,20 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
                 item.contextValue = node.hasVbaProject ? 'emptyProject'
                     : canAddVbaProjectTo(node.filePath) ? 'noVbaProject' : 'noVbaProjectFixed';
                 if (node.hasVbaProject) {
-                    item.tooltip = 'XLIDE read this file without trouble. Its VBA project has no modules in it'
-                        + " yet; add one from the file's row above.";
+                    item.tooltip = uiT('ui.views.explorer.emptyProjectTooltip');
                 } else if (osPlatform() === 'web' || !canAddVbaProjectTo(node.filePath)) {
                     // The browser cannot read the templates a project starts
                     // from, and a legacy file takes none from XLIDE.
-                    item.tooltip = `XLIDE read this file without trouble. It has no VBA project in it at all,`
-                        + ` which is how ${containerAppNameForPath(node.filePath)} saves a`
-                        + ' macro-enabled file that has never held a macro. Write one macro in'
-                        + ` ${containerAppNameForPath(node.filePath)} and save: the project appears here,`
-                        + ' and everything after that is XLIDE\'s.';
+                    item.tooltip = uiT('ui.views.explorer.noVbaProjectFixedTooltip', {
+                        app: containerAppNameForPath(node.filePath),
+                    });
                 } else {
-                    item.tooltip = `XLIDE read this file without trouble. It has no VBA project in it at all,`
-                        + ` which is how ${containerAppNameForPath(node.filePath)} saves a`
-                        + ' macro-enabled file that has never held a macro. Click to add one.';
+                    item.tooltip = uiT('ui.views.explorer.noVbaProjectAddableTooltip', {
+                        app: containerAppNameForPath(node.filePath),
+                    });
                     item.command = {
                         command: 'xlide.addVbaProject',
-                        title: 'Add VBA Project',
+                        title: uiT('ui.views.explorer.addVbaProjectTitle'),
                         arguments: [node],
                     };
                 }
@@ -1433,7 +1455,7 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
             if (this._disposed) { return []; }
             const pqFolder: XlideNode = {
                 kind: 'pqFolder',
-                label: 'Power Queries',
+                label: uiT('ui.views.explorer.powerQueriesFolder'),
                 filePath: node.filePath,
                 itemCount: pqListing?.queries.length ?? 0,
             };
@@ -1457,7 +1479,7 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
             if (pqListing && pqListing.queries.length > 0) {
                 const pqFolder: XlideNode = {
                     kind: 'pqFolder',
-                    label: 'Power Queries',
+                    label: uiT('ui.views.explorer.powerQueriesFolder'),
                     filePath: node.filePath,
                     itemCount: pqListing.queries.length,
                 };
@@ -1819,7 +1841,10 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
         } catch (err) {
             if (this._disposed) { return []; }
             if (stale()) { return this._getModules(filePath); }
-            vscode.window.showErrorMessage(`XLIDE: Failed to list modules in "${fileNameForDisplay(filePath)}": ${err}`);
+            vscode.window.showErrorMessage(uiT('ui.views.explorer.failedToListModules', {
+                fileName: fileNameForDisplay(filePath),
+                error: String(err),
+            }));
             // Return a retry placeholder, never [] - VS Code caches resolved
             // children, so an empty result would leave the project permanently
             // empty after a transient failure (e.g. Excel holding the file).
@@ -1947,7 +1972,11 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
             if (this._generation !== generation) {
                 return this._getSubs(filePath, moduleName, moduleType);
             }
-            vscode.window.showErrorMessage(`XLIDE: Failed to list procedures in "${moduleName}" (${fileNameForDisplay(filePath)}): ${err}`);
+            vscode.window.showErrorMessage(uiT('ui.views.explorer.failedToListProcedures', {
+                moduleName,
+                fileName: fileNameForDisplay(filePath),
+                error: String(err),
+            }));
             return [this._loadErrorNode(filePath, moduleName, err)];
         }
     }
@@ -1986,7 +2015,7 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
             // xlide vbide arrangement: the design comes before the code that
             // answers it, and a fixed position means the row never moves as
             // procedures are added and renamed.
-            nodes.unshift({ kind: 'designer', label: 'Designer', filePath, moduleName });
+            nodes.unshift({ kind: 'designer', label: uiT('ui.views.explorer.designerLabel'), filePath, moduleName });
         }
         return nodes;
     }
