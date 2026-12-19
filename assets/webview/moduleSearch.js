@@ -19,7 +19,8 @@
         el('selectAll').disabled = busy || !complete || count === 0 || selectedCount === count;
         el('clearSelection').disabled = busy || !complete || selectedCount === 0;
         el('selected').disabled = busy || !complete || selectedCount === 0;
-        el('selected').textContent = selectedCount > 0 ? `Preview selected (${selectedCount})` : 'Preview selected';
+        const previewSelectedLabel = 'Preview selected';
+        el('selected').textContent = selectedCount > 0 ? `${previewSelectedLabel} (${selectedCount})` : previewSelectedLabel;
         el('all').disabled = busy || !complete || !count || incomplete;
     }
     function clearResults() {

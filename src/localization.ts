@@ -135,7 +135,7 @@ export function registerXlideLocalization(options: XlideLocalizationOptions): Xl
         }
         currentLanguage = normalized;
         setAnalyzerMessages(analyzerCatalog);
-        setUiMessages(uiCatalog);
+        setUiMessages(uiCatalog, normalized);
         onMessagesApplied?.(analyzerCatalog, normalized, uiCatalog);
     }
 

@@ -75,6 +75,9 @@ export interface ModuleSyncPlanItem {
     folderMismatch?: boolean;
     /** True when the project has a standard module and the file is a class (or vice versa). */
     kindMismatch?: boolean;
+    leftSource?: 'repo' | 'file';
+    rightSource?: 'repo' | 'file';
+    hasSkippingImportWarning?: boolean;
     leftTitle: string;
     rightTitle: string;
     leftCode: string;
@@ -181,6 +184,9 @@ export async function buildExportModuleSyncPlan(
             existsInProject: true,
             existsInRepo,
             unsupportedDirectCreation: false,
+            leftSource: 'file',
+            rightSource: 'repo',
+            hasSkippingImportWarning: false,
             leftTitle: uiT('ui.webviews.moduleSync.leftFileTitle', { moduleName: mod.name }),
             rightTitle: exportRepoTitle(relativeName, status),
             leftCode: liveDisplaySource,
@@ -221,6 +227,9 @@ export async function buildExportModuleSyncPlan(
                 existsInProject: false,
                 existsInRepo: true,
                 unsupportedDirectCreation: false,
+                leftSource: 'repo',
+                rightSource: 'file',
+                hasSkippingImportWarning: false,
                 leftTitle: uiT('ui.webviews.moduleSync.repoWillRemoveTitle', { relativeName: relPath }),
                 rightTitle: uiT('ui.webviews.moduleSync.fileMissingModuleTitle'),
                 leftCode: repoDisplaySource,
@@ -395,6 +404,9 @@ export async function buildImportModuleSyncPlan(
             annotatedFolder,
             folderMismatch,
             kindMismatch,
+            leftSource: 'repo',
+            rightSource: 'file',
+            hasSkippingImportWarning: unsupportedDirectCreation,
             leftTitle: uiT('ui.webviews.moduleSync.repoFileTitle', { relativeName: repo.file }),
             rightTitle: importProjectTitle(repo.moduleName, status),
             leftCode: repoDisplaySource,
@@ -429,6 +441,9 @@ export async function buildImportModuleSyncPlan(
                 existsInProject: true,
                 existsInRepo: false,
                 unsupportedDirectCreation: false,
+                leftSource: 'repo',
+                rightSource: 'file',
+                hasSkippingImportWarning: false,
                 leftTitle: uiT('ui.webviews.moduleSync.repoMissingFileTitle'),
                 rightTitle: uiT('ui.webviews.moduleSync.fileWillDeleteTitle', { moduleName: mod.name }),
                 leftCode: '',

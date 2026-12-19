@@ -1,5 +1,5 @@
 import './uiI18nViewsCatalog';
-import { uiT } from './uiI18n';
+import { getActiveUiLanguage, uiT } from './uiI18n';
 import { workspaceFiles } from './util/workspaceFiles';
 import { workspaceUriFor } from './util/workspaceUris';
 import { findMacroContainerFiles, onDidChangeXlideIgnore } from './macroContainerDiscovery';
@@ -426,8 +426,9 @@ function renderXlideSidebarHtml(sections: readonly XlideSidebarNode[], page: Xli
         copyFailedStatus: uiT('ui.views.sidebar.dialogCopyFailedStatus'),
         settingChangeFailed: uiT('ui.views.sidebar.dialogSettingChangeFailed'),
     }).replace(/</g, '\\u003c');
+    const lang = escapeAttr(getActiveUiLanguage());
     return `<!DOCTYPE html>
-<html lang="en">
+<html lang="${lang}">
 <head>
     ${webviewHeadHtml(nonce, 'XLIDE')}
     <style nonce="${nonce}">
@@ -468,6 +469,8 @@ function renderXlideSidebarHtml(sections: readonly XlideSidebarNode[], page: Xli
             justify-content: space-between;
             gap: 8px;
             padding: 8px 10px;
+            min-width: 0;
+            overflow-wrap: break-word;
             font-weight: 700;
             color: var(--vscode-sideBarTitle-foreground, var(--vscode-foreground));
             background: var(--vscode-sideBarSectionHeader-background);
@@ -522,13 +525,13 @@ function renderXlideSidebarHtml(sections: readonly XlideSidebarNode[], page: Xli
         .label {
             font-weight: 600;
             color: var(--vscode-foreground);
-            overflow-wrap: anywhere;
+            overflow-wrap: break-word;
             white-space: normal;
         }
         .description {
             margin-top: 1px;
             color: var(--vscode-descriptionForeground);
-            overflow-wrap: anywhere;
+            overflow-wrap: break-word;
             white-space: normal;
         }
         button {
@@ -631,6 +634,12 @@ function renderXlideSidebarHtml(sections: readonly XlideSidebarNode[], page: Xli
         .selectMenu[hidden] {
             display: none;
         }
+        .selectMenu.flipUp {
+            top: auto;
+            bottom: calc(100% + 4px);
+            max-height: min(240px, 60vh);
+            overflow-y: auto;
+        }
         .selectOption {
             width: 100%;
             min-height: 28px;
@@ -641,6 +650,7 @@ function renderXlideSidebarHtml(sections: readonly XlideSidebarNode[], page: Xli
             color: var(--vscode-dropdown-foreground);
             background: transparent;
             text-align: left;
+            overflow-wrap: anywhere;
         }
         .selectOption:hover,
         .selectOption:focus {
@@ -688,13 +698,17 @@ function renderXlideSidebarHtml(sections: readonly XlideSidebarNode[], page: Xli
             display: flex;
             align-items: center;
             justify-content: space-between;
+            gap: 8px;
             padding: 10px 12px 6px;
         }
         .dialogTitle {
+            min-width: 0;
+            overflow-wrap: break-word;
             font-size: 15px;
             font-weight: 600;
         }
         .dialogClose {
+            flex-shrink: 0;
             width: 24px;
             height: 24px;
             min-height: 0;
@@ -722,6 +736,7 @@ function renderXlideSidebarHtml(sections: readonly XlideSidebarNode[], page: Xli
             margin: 0;
             padding: 0 12px 0 30px;
             line-height: 1.5;
+            overflow-wrap: anywhere;
         }
         .agentSteps li + li {
             margin-top: 4px;
@@ -729,6 +744,7 @@ function renderXlideSidebarHtml(sections: readonly XlideSidebarNode[], page: Xli
         .agentSteps code {
             font-family: var(--vscode-editor-font-family, monospace);
             font-size: 0.95em;
+            overflow-wrap: anywhere;
         }
         .agentTextLabel {
             padding: 0 12px;
@@ -756,14 +772,20 @@ function renderXlideSidebarHtml(sections: readonly XlideSidebarNode[], page: Xli
         }
         .agentActions {
             display: flex;
+            flex-wrap: wrap;
             align-items: center;
             gap: 8px;
             padding: 0 12px;
         }
         .agentActions button {
             min-width: 72px;
+            flex-shrink: 0;
+            white-space: nowrap;
         }
         .agentStatus {
+            flex: 1 1 100%;
+            min-width: 0;
+            overflow-wrap: anywhere;
             color: var(--vscode-descriptionForeground);
         }
         /* The mirroring toggle, set apart from the steps above it. */
@@ -775,13 +797,14 @@ function renderXlideSidebarHtml(sections: readonly XlideSidebarNode[], page: Xli
         }
         .agentMirrorToggle {
             display: flex;
-            align-items: center;
+            align-items: flex-start;
             gap: 8px;
             font-weight: 600;
             cursor: pointer;
         }
         .agentMirrorToggle input {
-            margin: 0;
+            flex-shrink: 0;
+            margin: 2px 0 0;
             width: 16px;
             height: 16px;
         }
@@ -835,9 +858,15 @@ function renderXlideSidebarHtml(sections: readonly XlideSidebarNode[], page: Xli
                     return;
                 }
                 menu.hidden = true;
+                menu.classList.remove('flipUp');
                 const button = document.querySelector('[data-select-toggle][aria-controls="' + menu.id + '"]');
                 button?.setAttribute('aria-expanded', 'false');
             });
+        }
+        function positionSelectMenu(toggle, menu) {
+            const rect = toggle.getBoundingClientRect();
+            const flip = (window.innerHeight - rect.bottom < 220) && (rect.top > 160);
+            menu.classList.toggle('flipUp', flip);
         }
         function optionButtons(menu) {
             return Array.from(menu.querySelectorAll('[data-select-option]'));
@@ -993,6 +1022,11 @@ function renderXlideSidebarHtml(sections: readonly XlideSidebarNode[], page: Xli
                 }
                 const open = menu.hidden;
                 closeSelects(open ? menu : undefined);
+                if (open) {
+                    positionSelectMenu(toggle, menu);
+                } else {
+                    menu.classList.remove('flipUp');
+                }
                 menu.hidden = !open;
                 toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
                 if (open) {
@@ -1023,6 +1057,7 @@ function renderXlideSidebarHtml(sections: readonly XlideSidebarNode[], page: Xli
                     return;
                 }
                 closeSelects(menu);
+                positionSelectMenu(toggle, menu);
                 menu.hidden = false;
                 toggle.setAttribute('aria-expanded', 'true');
                 (menu.querySelector('[aria-selected="true"]') ?? menu.querySelector('[data-select-option]'))?.focus();
@@ -1210,6 +1245,9 @@ function renderSelectNode(node: XlideSidebarNode): string {
     const selectedValue = node.value ?? '';
     const selectedOption = options.find((option) => option.value === selectedValue);
     const selectedLabel = selectedOption?.label ?? node.description ?? node.label;
+    const buttonTitle = node.id === 'settings.language'
+        ? selectedLabel
+        : (selectedOption?.description || selectedOption?.value || selectedLabel);
     const menuId = `select-menu-${slugId(node.id)}`;
     return `<div class="${rowClass}" title="${escapeAttr(node.tooltip ?? node.label)}">
         ${showDot ? `<span class="dot ${escapeAttr(status)}" aria-hidden="true"></span>` : ''}
@@ -1224,7 +1262,7 @@ function renderSelectNode(node: XlideSidebarNode): string {
                     aria-haspopup="listbox"
                     aria-expanded="false"
                     aria-controls="${escapeAttr(menuId)}"
-                    title="${escapeAttr(selectedOption?.value || selectedLabel)}"
+                    title="${escapeAttr(buttonTitle)}"
                 >
                     <span class="selectButtonLabel">${escapeHtml(selectedLabel)}</span>
                     <span class="selectChevron" aria-hidden="true">&#9662;</span>
@@ -1246,10 +1284,13 @@ function renderSelectNode(node: XlideSidebarNode): string {
 
 function renderSelectOption(
     selectId: string,
-    option: { label: string; value: string },
+    option: { label: string; value: string; description?: string },
     selectedValue: string,
 ): string {
     const selected = option.value === selectedValue;
+    const optionTitle = selectId === 'settings.language'
+        ? option.label
+        : (option.description || option.value || option.label);
     return `<button
         class="selectOption"
         type="button"
@@ -1258,7 +1299,7 @@ function renderSelectOption(
         data-select-id="${escapeAttr(selectId)}"
         data-select-value="${escapeAttr(option.value)}"
         aria-selected="${selected ? 'true' : 'false'}"
-        title="${escapeAttr(option.value || option.label)}"
+        title="${escapeAttr(optionTitle)}"
     >${escapeHtml(option.label)}</button>`;
 }
 

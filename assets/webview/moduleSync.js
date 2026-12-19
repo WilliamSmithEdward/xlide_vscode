@@ -70,6 +70,12 @@
                 const delta = event.key === 'ArrowLeft' ? -16 : 16;
                 setListWidth(current + delta);
             });
+            window.addEventListener('resize', () => {
+                const current = parseFloat(layout.style.getPropertyValue('--list-width'));
+                if (Number.isFinite(current)) {
+                    setListWidth(current);
+                }
+            });
         }
 
         function selectedFromPlan() {
@@ -93,6 +99,13 @@
             if (hasCode) {
                 return side === 'left' ? 'Copy left code to clipboard.' : 'Copy right code to clipboard.';
             }
+            const source = side === 'left' ? item.leftSource : item.rightSource;
+            if (source === 'repo') {
+                return item.existsInRepo ? 'No repo file code to copy.' : 'Repo file does not exist yet.';
+            }
+            if (source === 'file') {
+                return item.existsInProject ? 'No module code in the file to copy.' : 'The module does not exist in the file yet.';
+            }
             const title = side === 'left' ? item.leftTitle : item.rightTitle;
             if (title.startsWith('Repo:')) {
                 return item.existsInRepo ? 'No repo file code to copy.' : 'Repo file does not exist yet.';
@@ -104,6 +117,15 @@
         }
 
         function shouldShowWarnings() {
+            if (plan.warnings.length === 0) return false;
+            if (Array.isArray(plan.items) && plan.items.some(item => typeof item.hasSkippingImportWarning === 'boolean')) {
+                const skippingItems = plan.items.filter(item => item.hasSkippingImportWarning);
+                if (skippingItems.length === 0) return plan.warnings.length > 0;
+                if (plan.warnings.length > skippingItems.length) return true;
+                return plan.warnings.some(warning =>
+                    !skippingItems.some(item => String(warning).includes(item.moduleName)) &&
+                    !String(warning).includes('skipping import unless the module already exists in the file'));
+            }
             return plan.warnings.some(warning => !warning.includes('skipping import unless the module already exists in the file'));
         }
 
@@ -441,10 +463,21 @@
             probe.remove();
         }
 
+        function visualLineColumns(text) {
+            if (!text) return 0;
+            let cols = 0;
+            for (let i = 0; i < text.length; i++) {
+                const code = text.codePointAt(i);
+                if (code > 0xFFFF) i++;
+                cols += code > 0x2E7F ? 2 : 1;
+            }
+            return cols;
+        }
+
         function estimateDiffHeight(line) {
             const wraps = Math.max(
-                Math.ceil((line.left || '').length / diffCharsPerCol),
-                Math.ceil((line.right || '').length / diffCharsPerCol),
+                Math.ceil(visualLineColumns(line.left) / diffCharsPerCol),
+                Math.ceil(visualLineColumns(line.right) / diffCharsPerCol),
                 1);
             return wraps * diffLineHeight + diffRowPadding;
         }

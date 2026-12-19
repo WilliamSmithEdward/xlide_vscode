@@ -1,0 +1,333 @@
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import * as vm from 'node:vm';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('vscode', async () => (await import('../helpers/vscodeMock')).vscodeMock());
+
+import '../../src/uiI18nCatalog';
+import { fakeConfig } from '../helpers/fakeConfig';
+import { resetAnalyzerMessages, setAnalyzerMessages } from '../../src/analyzer';
+import { resetUiMessages, setUiMessages, uiT } from '../../src/uiI18n';
+import {
+	renderLanguagePickerHtml,
+	XLIDE_LANGUAGE_OPTIONS,
+	XLIDE_LANGUAGE_VALUES,
+	type XlideLanguage,
+} from '../../src/localizationCore';
+import { buildXlideSidebarModel } from '../../src/xlideSidebarModel';
+import { renderXlideSidebarHtml } from '../../src/xlideSidebar';
+import {
+	buildXlideGlobalSettingsModel,
+	renderXlideGlobalSettingsHtml,
+} from '../../src/globalSettingsWebview';
+import { buildProjectAnalysisResultsModel } from '../../src/projectAnalysisResultsModel';
+import { renderProjectAnalysisResultsHtml } from '../../src/projectAnalysisWebview';
+import { renderVbaTestsHtml } from '../../src/vbaTestsWebview';
+import { renderVbaTestResultsHtml } from '../../src/vbaTestResultsWebview';
+import { type ModuleSyncPlan } from '../../src/moduleSyncPlan';
+import { renderModuleSyncHtml } from '../../src/moduleSyncWebview';
+import { renderModuleSearchHtml } from '../../src/moduleSearchPanel';
+import { shapeEditorModel } from '../../src/shapeEditorModel';
+import { renderShapeEditorHtml } from '../../src/shapeEditor';
+import { renderPowerQueryEditorShellHtmlForTest } from '../../src/powerQuery/pqEditorWebview';
+import { renderFormSceneHtml } from '../../src/vba/oforms/preview';
+import { parseFrmHeader } from '../../src/vba/vb6/frmHeader';
+import { sceneOfFrmHeader } from '../../src/vba/vb6/frmScene';
+
+const REPO_ROOT = path.resolve(__dirname, '../..');
+const LOCALES_DIR = path.join(REPO_ROOT, 'locales');
+
+function loadLocalePair(lang: XlideLanguage): {
+	analyzer: Record<string, string> | null;
+	ui: Record<string, string> | null;
+} {
+	if (lang === 'en') {
+		return { analyzer: null, ui: null };
+	}
+	const analyzer = JSON.parse(fs.readFileSync(path.join(LOCALES_DIR, `${lang}.json`), 'utf8')) as Record<string, string>;
+	const ui = JSON.parse(fs.readFileSync(path.join(LOCALES_DIR, `ui.${lang}.json`), 'utf8')) as Record<string, string>;
+	return { analyzer, ui };
+}
+
+function extractScriptBlocks(html: string): string[] {
+	const scripts: string[] = [];
+	const re = /<script\b[^>]*>([\s\S]*?)<\/script>/gi;
+	let match: RegExpExecArray | null;
+	while ((match = re.exec(html)) !== null) {
+		scripts.push(match[1]);
+	}
+	return scripts;
+}
+
+function extractStyleBlocks(html: string): string[] {
+	const styles: string[] = [];
+	const re = /<style\b[^>]*>([\s\S]*?)<\/style>/gi;
+	let match: RegExpExecArray | null;
+	while ((match = re.exec(html)) !== null) {
+		styles.push(match[1]);
+	}
+	return styles;
+}
+
+function stripScriptAndStyle(html: string): string {
+	return html
+		.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
+		.replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '');
+}
+
+afterEach(() => {
+	resetUiMessages();
+	resetAnalyzerMessages();
+});
+
+describe('multi-language UI/UX, HTML/JS syntax, CSS cleanliness, and VSIX bundling audit', () => {
+	it('renders all 10 webview surfaces across all 10 languages with valid <html lang>, valid <script> syntax, clean <style>, and zero double-escaping', () => {
+		const sampleScene = sceneOfFrmHeader(parseFrmHeader([
+			'VERSION 5.00',
+			'Begin VB.Form OrderForm',
+			'   Caption         =   "Customer Order"',
+			'   ClientHeight    =   2400',
+			'   ClientWidth     =   3600',
+			'   Begin VB.CommandButton btnSubmit',
+			'      Caption         =   "Submit"',
+			'      Height          =   375',
+			'      Left            =   120',
+			'      TabIndex        =   0',
+			'      Top             =   120',
+			'      Width           =   1215',
+			'   End',
+			'End',
+			'',
+		].join('\r\n')), { formName: 'OrderForm' });
+
+		for (const lang of XLIDE_LANGUAGE_VALUES) {
+			const { analyzer, ui } = loadLocalePair(lang);
+			setAnalyzerMessages(analyzer);
+			setUiMessages(ui, lang);
+
+			const sidebarModel = buildXlideSidebarModel({
+				language: lang,
+				projectChoices: [{ label: 'Book.xlsm', filePath: 'C:/work/Book.xlsm' }],
+				activeProject: {
+					label: 'Book.xlsm',
+					filePath: 'C:/work/Book.xlsm',
+					settingsPath: 'C:/work/Book.xlide_settings.json',
+					selectionSource: 'sidebar',
+					settingsState: 'missing',
+				},
+			});
+
+			const globalSettingsModel = buildXlideGlobalSettingsModel(fakeConfig({ language: lang }));
+
+			const analysisModel = buildProjectAnalysisResultsModel({
+				filePath: 'C:/work/Book.xlsm',
+				moduleCount: 1,
+				errorCount: 1,
+				warningCount: 0,
+				summary: {
+					byCategory: { semantic: 1 },
+					byDiagnosticKind: { compile: 1 },
+					vbeCompileEquivalentCount: 1,
+					nonVbeCompileEquivalentCount: 0,
+					suppressedCount: 0,
+				},
+				problems: [{
+					moduleName: 'Module1',
+					moduleType: 'standard',
+					line: 4,
+					column: 2,
+					endColumn: 8,
+					severity: 'error',
+					code: 'undeclared-variable',
+					ruleTitle: 'Undeclared variable',
+					category: 'semantic',
+					vbeCompileEquivalent: true,
+					diagnosticKind: 'compile',
+					message: 'Variable is not declared.',
+				}],
+				suppressedProblems: [],
+			});
+
+			const syncPlan: ModuleSyncPlan = {
+				direction: 'export',
+				projectPath: 'C:/work/Book.xlsm',
+				folderPath: 'C:/work/src',
+				exportMode: 'exportAll',
+				folderLayout: 'flat',
+				title: 'Export modules: Book.xlsm',
+				warnings: [],
+				items: [{
+					id: 'Module1',
+					moduleName: 'Module1',
+					relativeFile: 'Module1.bas',
+					moduleKindLabel: 'Standard Module',
+					status: 'will-create',
+					statusLabel: uiT('ui.webviews.moduleSyncPlan.status.willCreate'),
+					detail: 'New module',
+					defaultSelected: true,
+					selectable: true,
+					existsInProject: true,
+					existsInRepo: false,
+					unsupportedDirectCreation: false,
+					leftSource: 'file',
+					rightSource: 'repo',
+					leftTitle: 'File: Module1',
+					rightTitle: 'Repo: Module1.bas',
+					leftCode: 'Option Explicit\n',
+					rightCode: '',
+					leftRawCode: 'Option Explicit\n',
+					rightRawCode: '',
+					diff: [{ leftNumber: 1, left: 'Option Explicit', right: '', kind: 'removed' }],
+					diffWithHeaders: [{ leftNumber: 1, left: 'Option Explicit', right: '', kind: 'removed' }],
+				}],
+			};
+
+			const shapeModel = shapeEditorModel(
+				{ host: 'excel', fileName: 'Book.xlsm', surface: 'Sheet1' },
+				[{ qualifiedName: 'Module1.RunNow', label: 'RunNow' }],
+			);
+
+			const surfaces: ReadonlyArray<readonly [string, string]> = [
+				['languagePicker', renderLanguagePickerHtml(lang, true, false)],
+				['sidebar', renderXlideSidebarHtml(sidebarModel, { mcpEditMirror: true })],
+				['globalSettings', renderXlideGlobalSettingsHtml(globalSettingsModel)],
+				['projectAnalysis', renderProjectAnalysisResultsHtml(analysisModel, {
+					visibleSeverities: ['error', 'warning', 'information'],
+					visibleSeveritiesSource: 'default',
+					untrackedRules: [],
+					untrackedRulesSource: 'default',
+					projectUntrackedRules: [],
+					ruleSeverityOverrides: {},
+					ruleSeverityOverridesSource: 'default',
+				})],
+				['vbaTests', renderVbaTestsHtml({
+					filePath: 'C:/work/Book.xlsm',
+					projectName: 'Book.xlsm',
+					support: {
+						state: 'installed',
+						title: uiT('ui.webviews.vbaTests.support.installedTitle'),
+						description: uiT('ui.webviews.vbaTests.support.installedDesc'),
+						canInstall: false,
+						canRun: true,
+					},
+					runtime: {
+						state: 'installed',
+						title: 'Excel COM Ready',
+						description: 'Ready',
+						canRun: true,
+					},
+					discovery: {
+						totalTests: 1,
+						taggedTests: 1,
+						untaggedTests: 0,
+						tags: [{ name: 'smoke', testCount: 1 }],
+						tests: [{
+							id: 'Tests.TestOne',
+							qualifiedName: 'Tests.TestOne',
+							moduleName: 'Tests',
+							procedureName: 'TestOne',
+							line: 3,
+							tags: ['smoke'],
+						}],
+					},
+				})],
+				['vbaTestResults', renderVbaTestResultsHtml({
+					filePath: 'C:/work/Book.xlsm',
+					projectName: 'Book.xlsm',
+					startedAt: '2026-01-01T00:00:00.000Z',
+					durationMs: 42,
+					discovery: {
+						filePath: 'C:/work/Book.xlsm',
+						tests: [],
+						unfilteredTestCount: 1,
+						modulesScanned: 1,
+						modulesIgnored: 0,
+						contract: 'test',
+					},
+					results: [{
+						test: {
+							id: 'Tests.TestOne',
+							moduleName: 'Tests',
+							procedureName: 'TestOne',
+							qualifiedName: 'Tests.TestOne',
+							line: 3,
+							column: 1,
+							annotationLine: 2,
+							metadata: { tags: ['smoke'] },
+						},
+						status: 'timeout',
+						durationMs: 5000,
+						error: 'Timed out',
+					}],
+				})],
+				['moduleSync', renderModuleSyncHtml(syncPlan)],
+				['moduleSearch', renderModuleSearchHtml()],
+				['shapeEditor', renderShapeEditorHtml(shapeModel)],
+				['pqEditor', renderPowerQueryEditorShellHtmlForTest('C:/work/Book.xlsm')],
+				['formDesigner', renderFormSceneHtml(sampleScene, { editable: true, formName: 'OrderForm' })],
+			];
+
+			for (const [surfaceName, html] of surfaces) {
+				const ctx = `[${lang}] ${surfaceName}`;
+				expect(html, `${ctx} <html lang>`).toContain(`<html lang="${lang}">`);
+
+				const styles = extractStyleBlocks(html);
+				for (const style of styles) {
+					expect(style, `${ctx} leaked JS function into <style>`).not.toContain('function xlideAccentPaletteCss');
+				}
+
+				const markup = stripScriptAndStyle(html);
+				expect(/&amp;(?:quot|apos|lt|gt|amp|#\d+|#x[0-9a-f]+);/i.test(markup), `${ctx} double-escaped HTML entity`).toBe(false);
+
+				const scripts = extractScriptBlocks(html);
+				expect(scripts.length, `${ctx} expected at least 1 <script>`).toBeGreaterThan(0);
+				for (let i = 0; i < scripts.length; i++) {
+					expect(
+						() => new vm.Script(scripts[i], { filename: `${surfaceName}.${lang}.script${i}.js` }),
+						`${ctx} script #${i} failed JS syntax parse`,
+					).not.toThrow();
+				}
+			}
+
+			// Global Settings language dropdown always shows all 10 native language labels, never broken titleCase ("Pt Br", "Zh Cn").
+			const gsHtml = surfaces.find(([name]) => name === 'globalSettings')![1];
+			for (const opt of XLIDE_LANGUAGE_OPTIONS) {
+				expect(gsHtml, `[${lang}] Global Settings missing native label ${opt.nativeLabel}`).toContain(opt.nativeLabel);
+			}
+			expect(gsHtml).not.toContain('>Pt Br<');
+			expect(gsHtml).not.toContain('>Zh Cn<');
+
+			// Sidebar agent instructions step backticks must stay balanced so inline <code> conversion is clean.
+			for (let step = 1; step <= 6; step++) {
+				const text = uiT(`ui.views.sidebar.agentStep${step}`);
+				const tickCount = (text.match(/`/g) ?? []).length;
+				expect(tickCount % 2, `[${lang}] unbalanced backticks in agentStep${step}: ${text}`).toBe(0);
+			}
+		}
+	});
+
+	it('keeps every locale JSON file packaged in the VSIX (.vscodeignore does not exclude locales/*.json)', () => {
+		const vscodeignore = fs.readFileSync(path.join(REPO_ROOT, '.vscodeignore'), 'utf8')
+			.split(/\r?\n/)
+			.map((line) => line.trim())
+			.filter((line) => line.length > 0 && !line.startsWith('#'));
+
+		const excludesLocales = vscodeignore.some((pattern) => (
+			pattern === 'locales' ||
+			pattern === 'locales/' ||
+			pattern === 'locales/**' ||
+			pattern === 'locales/*.json' ||
+			pattern === '**/*.json'
+		));
+		expect(excludesLocales).toBe(false);
+
+		for (const lang of XLIDE_LANGUAGE_VALUES) {
+			if (lang === 'en') {
+				continue;
+			}
+			expect(fs.existsSync(path.join(LOCALES_DIR, `${lang}.json`)), `missing locales/${lang}.json`).toBe(true);
+			expect(fs.existsSync(path.join(LOCALES_DIR, `ui.${lang}.json`)), `missing locales/ui.${lang}.json`).toBe(true);
+		}
+	});
+});

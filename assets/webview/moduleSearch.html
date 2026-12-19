@@ -8,14 +8,16 @@ body { font-family: var(--vscode-font-family); color: var(--vscode-foreground); 
 header { position: sticky; top: 0; background: var(--vscode-editor-background); padding-bottom: 12px; z-index: 1; }
 h1 { font-size: 20px; font-weight: 500; } .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
 input[type=text], select { color: var(--vscode-input-foreground); background: var(--vscode-input-background); border: 1px solid var(--vscode-input-border, transparent); padding: 6px; }
+select { max-width: 100%; min-width: 0; }
+input[type=checkbox] { flex-shrink: 0; }
 input[type=text] { flex: 1; min-width: 150px; } button { cursor: pointer; border: 0; padding: 6px 10px; color: var(--vscode-button-foreground); background: var(--vscode-button-background); }
 button:disabled { opacity: .45; cursor: default; } button:hover:enabled { background: var(--vscode-button-hoverBackground); }
 button.link { background: none; color: var(--vscode-textLink-foreground); padding: 2px; text-align: left; }
 :focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 2px; }
 .match { border-bottom: 1px solid var(--vscode-panel-border); padding: 7px 0; } .snippet, .replacement { font-family: var(--vscode-editor-font-family, monospace); white-space: pre-wrap; overflow-wrap: anywhere; margin: 4px 0 4px 24px; }
 .diff-line { display: flex; gap: 12px; padding: 6px 8px; border-left: 3px solid; }
-.diff-label { flex: 0 0 70px; font-family: var(--vscode-font-family); font-weight: 600; user-select: none; }
-.diff-line code { font-family: inherit; min-width: 0; }
+.diff-label { flex: 0 0 auto; min-width: 84px; white-space: nowrap; font-family: var(--vscode-font-family); font-weight: 600; user-select: none; }
+.diff-line code { font-family: inherit; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .before { background: var(--vscode-diffEditor-removedLineBackground, #ff000018); border-color: var(--vscode-gitDecoration-deletedResourceForeground, #e66); }
 .after { background: var(--vscode-diffEditor-insertedLineBackground, #00ff0018); border-color: var(--vscode-gitDecoration-addedResourceForeground, #6b6); }
 del { background: var(--vscode-diffEditor-removedTextBackground, #ff000055); text-decoration: line-through; }
