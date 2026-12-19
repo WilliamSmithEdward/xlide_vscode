@@ -14,7 +14,7 @@ import { siteName, siteId, siteIsContainer, siteCacheIndex, type SiteModel } fro
 import { controlKindOfSite, type FormPackage } from './formPackage';
 import { decodeArrayStrings, effectiveVariousPropertyBits, formatOleColor } from './markup';
 import { parseStdFont } from './formStream';
-import { getUiMessageSlice, uiT } from '../../uiI18n';
+import { getActiveUiLanguage, getUiMessageSlice, uiT } from '../../uiI18n';
 import '../../uiI18nWebviewsCatalog';
 
 // The Windows default palette, by GetSysColor value - what MSForms actually
@@ -110,12 +110,16 @@ function siteBox(site: SiteModel, record?: ParsedRecord, containerPkg?: FormPack
 	};
 }
 
+function safeFontFace(face: string): string {
+	return esc(face.replace(/['"\\;\r\n]/g, '').trim() || 'Tahoma');
+}
+
 function fontCss(record: ParsedRecord | undefined): string {
 	const tp = record?.textProps;
 	if (!tp) { return ''; }
 	const parts: string[] = [];
 	const name = tp.strings.get('FontName');
-	if (name && recordHas(tp, 'FontName')) { parts.push(`font-family:'${esc(name.text)}',Tahoma,sans-serif;`); }
+	if (name && recordHas(tp, 'FontName')) { parts.push(`font-family:'${safeFontFace(name.text)}',Tahoma,sans-serif;`); }
 	const height = tp.values.get('FontHeight');
 	if (height !== undefined && recordHas(tp, 'FontHeight')) { parts.push(`font-size:${height / 20}pt;`); }
 	const effects = tp.values.get('FontEffects') ?? 0;
@@ -147,7 +151,7 @@ function fontCss(record: ParsedRecord | undefined): string {
 function containerFontCss(inner: FormPackage | undefined): string {
 	const font = inner?.form.fontRaw ? parseStdFont(inner.form.fontRaw) : undefined;
 	if (!font) { return "font-family:Tahoma,sans-serif;font-size:8.25pt;"; }
-	return `font-family:'${esc(font.face)}',Tahoma,sans-serif;`
+	return `font-family:'${safeFontFace(font.face)}',Tahoma,sans-serif;`
 		+ `font-size:${font.heightTenThousandthsPt / 10000}pt;`
 		+ stdFontStyleCss(font);
 }
@@ -599,7 +603,7 @@ export function sceneOfPackage(pkg: FormPackage, options: FormPreviewOptions): F
 	const formZoom = recordHas(record, 'Zoom') ? Math.max(10, Math.min(400, record.values.get('Zoom') ?? 100)) : 100;
 	const stdFont = pkg.form.fontRaw ? parseStdFont(pkg.form.fontRaw) : undefined;
 	const formFont = stdFont
-		? `font-family:'${esc(stdFont.face)}',Tahoma,sans-serif;font-size:${stdFont.heightTenThousandthsPt / 10000}pt;`
+		? `font-family:'${safeFontFace(stdFont.face)}',Tahoma,sans-serif;font-size:${stdFont.heightTenThousandthsPt / 10000}pt;`
 			+ stdFontStyleCss(stdFont)
 		: "font-family:Tahoma,sans-serif;font-size:8.25pt;";
 	const pictures = new Map<string, string>();
@@ -662,9 +666,10 @@ export function renderFormSceneHtml(scene: FormScene, options: FormPreviewOption
 		...MSFORMS_PANE_EDITORS, ...(scene.paneEditors ?? {}),
 	}).replace(/</g, '\\u003c');
 	const designerI18nJson = JSON.stringify(getUiMessageSlice('ui.webviews.formDesigner.')).replace(/</g, '\\u003c');
+	const lang = esc(getActiveUiLanguage());
 	const nonce = previewNonce();
 	return `<!DOCTYPE html>
-<html>
+<html lang="${lang}">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'nonce-${nonce}';">
@@ -678,47 +683,50 @@ export function renderFormSceneHtml(scene: FormScene, options: FormPreviewOption
 	.work { flex: 1 1 auto; min-height: 0; overflow: auto; position: relative; }
 	.toolbar { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; gap: 4px;
 		align-items: center; background: #2d2d2d; color: #ccc; padding: 6px 10px;
-		font: 12px sans-serif; }
+		font: 12px var(--vscode-font-family, sans-serif); }
 	.toolbar .tool { background: #3c3c3c; color: #ddd; border: 1px solid #555; padding: 2px 8px;
-		border-radius: 3px; cursor: pointer; }
+		border-radius: 3px; cursor: pointer; white-space: nowrap; }
 	/* The blue is ROLLOVER feedback, not a latch: an armed tool shows no
 	   fill (the canvas's crosshair announces placing mode instead). */
 	.toolbar .tool:hover { background: #0e639c; color: #fff; border-color: #1177bb; }
-	.toolbar label { display: flex; gap: 4px; align-items: center; margin-left: 8px; }
+	.toolbar label { display: flex; gap: 4px; align-items: center; margin-left: 8px; white-space: nowrap; }
+	.toolbar input[type="checkbox"] { flex-shrink: 0; }
 	.toolbar select { background: #3c3c3c; color: #ddd; border: 1px solid #555;
 		border-radius: 3px; font: inherit; }
 	.main { display: flex; align-items: flex-start; }
 	.stage { padding: 24px; flex: 1; min-width: 0; }
 	/* The pane floats: the aside's gutter wears the designer's own gray, and
 	   the content is a dark card with its own edge and shadow. */
-	.props { width: 240px; flex: none; position: sticky; top: 40px; box-sizing: border-box;
-		max-height: calc(100vh - 48px); overflow-y: auto; background: #808080; color: #ccc;
-		font: 12px sans-serif; padding: 10px; }
+	.props { width: 240px; flex: none; position: sticky; top: var(--toolbar-h, 40px); box-sizing: border-box;
+		max-height: calc(100vh - var(--toolbar-h, 40px) - 8px); overflow-y: auto; background: #808080; color: #ccc;
+		font: 12px var(--vscode-font-family, sans-serif); padding: 10px; }
 	#propsBody { background: #252526; border: 1px solid #3c3c3c; border-radius: 4px;
 		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); overflow: hidden; padding-bottom: 6px; }
 	.props .props-head { padding: 6px 10px; font-weight: bold; background: #2d2d2d;
-		position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; }
+		position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+	.props .props-head span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.props .props-sash { position: absolute; left: 0; top: 0; bottom: 0; width: 5px;
 		cursor: col-resize; z-index: 2; }
 	.props .props-sash:hover { background: rgba(14, 99, 156, 0.4); }
 	.props-collapse { background: none; border: none; color: #ccc; cursor: pointer;
-		font: inherit; padding: 0 2px; }
+		font: inherit; padding: 0 2px; flex-shrink: 0; }
 	.props-collapse:hover { color: #fff; }
 	.props.collapsed { width: 24px !important; overflow: hidden; }
 	.props.collapsed .row, .props.collapsed .props-head span, .props.collapsed .props-sash { display: none; }
-	.props .row { display: grid; grid-template-columns: 45% 55%; align-items: center;
+	.props .row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.22fr); align-items: center;
 		padding: 1px 8px 1px 10px; column-gap: 4px; }
+	.props .row > * { min-width: 0; }
 	.props .row:hover { background: #2a2d2e; }
 	.props label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 		cursor: default; }
-	.props input { width: 100%; box-sizing: border-box; background: #3c3c3c; color: #ddd;
+	.props input { width: 100%; min-width: 0; box-sizing: border-box; background: #3c3c3c; color: #ddd;
 		border: 1px solid transparent; padding: 2px 4px; font: inherit; }
 	.props input:focus { border-color: #0e639c; outline: none; }
 	.props input:disabled { color: #888; }
-	.props select { width: 100%; box-sizing: border-box; background: #3c3c3c; color: #ddd;
+	.props select { width: 100%; min-width: 0; box-sizing: border-box; background: #3c3c3c; color: #ddd;
 		border: 1px solid transparent; padding: 2px 2px; font: inherit; }
 	.props select:focus { border-color: #0e639c; outline: none; }
-	.props .colorcell { display: flex; gap: 4px; align-items: center; }
+	.props .colorcell { display: flex; gap: 4px; align-items: center; min-width: 0; }
 	.props .swatch { width: 16px; height: 16px; flex: none; border: 1px solid #555;
 		cursor: pointer; background: transparent; padding: 0; }
 	.colorpop { position: fixed; z-index: 30; background: #2d2d2d; border: 1px solid #555;
@@ -735,28 +743,30 @@ export function renderFormSceneHtml(scene: FormScene, options: FormPreviewOption
 	.colorpop .sys i { width: 12px; height: 12px; flex: none; border: 1px solid #555;
 		display: inline-block; }
 	.toolbar .cmd { background: #3c3c3c; color: #ddd; border: 1px solid #555; padding: 2px 8px;
-		border-radius: 3px; cursor: pointer; font: inherit; }
+		border-radius: 3px; cursor: pointer; font: inherit; white-space: nowrap; }
 	.toolbar .cmd:hover:not(:disabled) { background: #0e639c; color: #fff; border-color: #1177bb; }
 	.toolbar .cmd:disabled { opacity: 0.45; cursor: default; }
 	.toolbar .sep { width: 1px; align-self: stretch; background: #555; margin: 0 4px; }
 	/* The Tab Order dialog, the VBE's own: one list, Move Up and Move Down. */
 	.taborder { position: fixed; z-index: 40; left: 50%; top: 20%; transform: translateX(-50%);
 		background: #252526; color: #ccc; border: 1px solid #555; border-radius: 4px;
-		box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55); padding: 10px; width: 320px; font: 12px sans-serif; }
-	.taborder h3 { margin: 0 0 8px; font-size: 12px; font-weight: bold; }
+		box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55); padding: 10px; width: min(380px, calc(100vw - 24px));
+		box-sizing: border-box; font: 12px var(--vscode-font-family, sans-serif); }
+	.taborder h3 { margin: 0 0 8px; font-size: 12px; font-weight: bold; overflow-wrap: break-word; }
 	.taborder ol { list-style: none; margin: 0; padding: 0; max-height: 240px; overflow-y: auto;
 		border: 1px solid #3c3c3c; background: #1e1e1e; }
-	.taborder li { padding: 3px 8px; cursor: pointer; display: flex; justify-content: space-between; }
+	.taborder li { padding: 3px 8px; cursor: pointer; display: flex; justify-content: space-between; gap: 8px; }
+	.taborder li > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.taborder li.picked { background: #0e639c; color: #fff; }
-	.taborder li span.at { color: #808080; }
+	.taborder li span.at { color: #808080; flex-shrink: 0; }
 	.taborder li.picked span.at { color: #cfe3f5; }
-	.taborder .row { display: flex; gap: 6px; margin-top: 8px; justify-content: flex-end; }
+	.taborder .row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; justify-content: flex-end; }
 	.taborder button { background: #3c3c3c; color: #ddd; border: 1px solid #555; padding: 3px 10px;
-		border-radius: 3px; cursor: pointer; font: inherit; }
+		border-radius: 3px; cursor: pointer; font: inherit; white-space: nowrap; }
 	.taborder button:hover:not(:disabled) { background: #4a4a4a; }
 	.taborder button:disabled { opacity: 0.45; cursor: default; }
 	.taborder .primary { background: #0e639c; border-color: #1177bb; color: #fff; }
-	.props .fontcell { display: flex; gap: 2px; align-items: center; }
+	.props .fontcell { display: flex; gap: 2px; align-items: center; min-width: 0; }
 	.props .fontdrop { flex: none; width: 16px; align-self: stretch; background: none;
 		border: 1px solid transparent; color: #ccc; cursor: pointer; padding: 0; font-size: 9px; }
 	.props .fontdrop:hover { border-color: #555; }
@@ -910,7 +920,7 @@ export function renderFormSceneHtml(scene: FormScene, options: FormPreviewOption
 		background: #1e1e1e; }
 	.markup-pane.fill { flex: 1 1 auto; }
 	.markup-error { display: none; background: #5a1d1d; color: #f48771; padding: 2px 10px;
-		font: 12px sans-serif; white-space: pre-wrap; }
+		font: 12px var(--vscode-font-family, sans-serif); white-space: pre-wrap; }
 	.markup-editor { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; }
 	#markupText, #markupColor { position: absolute; inset: 0; margin: 0; border: none;
 		box-sizing: border-box; padding: 6px 10px; font: 13px Consolas, 'Courier New', monospace;
@@ -1060,11 +1070,26 @@ ${interactive ? `	<script nonce="${nonce}">
 			let s = UI[k] || fb;
 			if (params) {
 				for (const [pk, pv] of Object.entries(params)) {
-					s = s.replaceAll('{' + pk + '}', String(pv));
+					s = s.replaceAll('{' + pk + '}', () => String(pv));
 				}
 			}
 			return s;
 		};
+
+		const toolbarEl = document.getElementById('toolbar');
+		if (toolbarEl) {
+			const syncToolbarHeight = () => {
+				const h = toolbarEl.offsetHeight;
+				if (h > 0) {
+					document.documentElement.style.setProperty('--toolbar-h', h + 'px');
+				}
+			};
+			syncToolbarHeight();
+			if (typeof ResizeObserver === 'function') {
+				new ResizeObserver(syncToolbarHeight).observe(toolbarEl);
+			}
+			window.addEventListener('resize', syncToolbarHeight);
+		}
 
 		// The panel's identity rides in webview state, so a window reload can
 		// deserialize the designer back onto its form.
@@ -1132,7 +1157,8 @@ ${interactive ? `	<script nonce="${nonce}">
 			}
 			const present = names.filter((face) => {
 				if (used.has(face)) { return true; }
-				try { return document.fonts.check('12px "' + face + '"'); } catch { return true; }
+				const safeFace = face.replace(/["'\\\\]/g, '');
+				try { return document.fonts.check('12px "' + safeFace + '"'); } catch { return true; }
 			});
 			return (present.length ? present : names).sort((a, b) => a.localeCompare(b));
 		})();
@@ -1169,7 +1195,7 @@ ${interactive ? `	<script nonce="${nonce}">
 			for (const face of FONT_FACES) {
 				const b = document.createElement('button');
 				b.textContent = face;
-				b.style.fontFamily = '"' + face + '", Tahoma, sans-serif';
+				b.style.fontFamily = '"' + face.replace(/["'\\\\]/g, '') + '", Tahoma, sans-serif';
 				if (face === current) { b.classList.add('current'); }
 				b.addEventListener('click', () => { apply(face); closeFontPop(); });
 				fontPop.appendChild(b);
@@ -1829,6 +1855,7 @@ ${interactive ? `	<script nonce="${nonce}">
 			const apply = document.createElement('button');
 			apply.className = 'primary';
 			apply.textContent = ui('ok', 'OK');
+			apply.disabled = names.length === 0;
 			apply.addEventListener('click', () => {
 				post({ type: 'tabOrder', container, names });
 				closeTabOrder();

@@ -7,6 +7,7 @@
         const hasTags = {{hasTagsJson}};
         const hasTests = {{hasTestsJson}};
         const hasLastFailed = {{hasLastFailedJson}};
+        const i18n = {{i18nJson}};
         let filterState = initialFilterState();
         let running = false;
         const installInitiallyDisabled = Boolean(document.querySelector('button[data-action="installSupport"]')?.disabled);
@@ -70,16 +71,21 @@
             if (failFast) {
                 failFast.checked = filterState.failFast;
             }
+            const localized = Boolean(i18n.activeLanguage && i18n.activeLanguage !== 'en');
             const summary = document.getElementById('filterSummary');
             if (summary) {
                 const includeCount = filterState.includeTags.length;
                 const excludeCount = filterState.excludeTags.length;
-                summary.textContent = includeCount + ' include, ' + excludeCount + ' exclude';
+                summary.textContent = localized
+                    ? `${i18n.includeTagsLabel}: ${includeCount} \u00b7 ${i18n.excludeTagsLabel}: ${excludeCount}`
+                    : includeCount + ' include, ' + excludeCount + ' exclude';
             }
             const selectedSummary = document.getElementById('selectedTestSummary');
             if (selectedSummary && selectedSummary.dataset.hasError !== 'true') {
                 const count = filterState.selectedTestIds.length;
-                selectedSummary.textContent = count + ' selected, ' + testIds.length + ' discovered';
+                selectedSummary.textContent = localized
+                    ? `${count} / ${i18n.discoveredTemplate.replace('{total}', () => String(testIds.length))}`
+                    : count + ' selected, ' + testIds.length + ' discovered';
             }
             document.querySelectorAll('[data-filter-action], [data-test-action], input[data-filter-kind], input[data-test-id], #failFast').forEach((control) => {
                 control.disabled = running;

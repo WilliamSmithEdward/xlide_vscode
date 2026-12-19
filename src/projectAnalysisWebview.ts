@@ -39,7 +39,7 @@ import { DebouncedRefresher } from './webview/refresh';
 import { WEBVIEW_BODY_CSS, xlideAccentPaletteCss } from './webview/styles';
 import { renderWebviewTemplate } from './webview/templates';
 import { errorMessage } from './util/errors';
-import { hasActiveUiMessages, uiT } from './uiI18n';
+import { getActiveUiLanguage, hasActiveUiMessages, uiT } from './uiI18n';
 import './uiI18nWebviewsCatalog';
 
 export type ProjectAnalysisSuppressScope = 'block' | 'member' | 'module';
@@ -461,6 +461,7 @@ interface ProjectAnalysisClientRow {
     moduleType: string;
     moduleOrder: number;
     severity: ProjectAnalysisResultRow['severity'];
+    severityLabel: string;
     vbeCompileEquivalent: boolean;
     line: number;
     column: number;
@@ -484,6 +485,8 @@ interface ProjectAnalysisRunState {
 }
 
 interface ProjectAnalysisClientModel {
+    activeLanguage: string;
+    sortByTemplate: string;
     lastAnalyzedAt?: string;
     canRunAnalysis: boolean;
     projectName: string;
@@ -525,6 +528,7 @@ function buildProjectAnalysisClientModel(
             moduleType: row.moduleType,
             moduleOrder: moduleOrder.get(row.moduleName.toLowerCase()) ?? 9999,
             severity: row.severity,
+            severityLabel: severityOptionLabel(row.severity),
             vbeCompileEquivalent: row.vbeCompileEquivalent,
             line: row.line,
             column: row.column,
@@ -547,6 +551,8 @@ function buildProjectAnalysisClientModel(
         };
     });
     return {
+        activeLanguage: getActiveUiLanguage(),
+        sortByTemplate: uiT('ui.webviews.projectAnalysis.sortBy', { label: '{column}' }),
         lastAnalyzedAt: runState.lastAnalyzedAt,
         canRunAnalysis: runState.canRunAnalysis === true,
         projectName: model.projectName,
@@ -610,7 +616,7 @@ export function renderProjectAnalysisResultsHtml(
                 data-tracked="${row.tracked ? 'yes' : 'no'}"
                 data-tracking-source="${escapeAttr(row.trackingSource)}"
             >
-                <span class="cell severity">${escapeHtml(row.severity)}</span>
+                <span class="cell severity">${escapeHtml(row.severityLabel)}</span>
                 <span class="cell status">${escapeHtml(row.statusLabel)}</span>
                 <span class="cell location">${escapeHtml(row.location)}</span>
                 <span class="cell code">${escapeHtml(row.rule)}</span>
@@ -646,24 +652,24 @@ export function renderProjectAnalysisResultsHtml(
     ].join('');
 
     const js = renderProjectAnalysisClientJs(modelJson);
-    const html = renderWebviewTemplate('assets/webview/projectAnalysis.html', {
-        head: webviewHeadHtml(nonce, uiT('ui.webviews.projectAnalysis.title')),
-        nonce,
-        css: renderWebviewTemplate('assets/webview/projectAnalysis.css', {
+    const slots: Readonly<Record<string, string>> = {
+        HEAD: webviewHeadHtml(nonce, uiT('ui.webviews.projectAnalysis.title')),
+        CSS: renderWebviewTemplate('assets/webview/projectAnalysis.css', {
             accentPalette: xlideAccentPaletteCss(),
             bodyCss: WEBVIEW_BODY_CSS,
             toastCss: WEBVIEW_TOAST_CSS,
         }),
-        projectName: escapeHtml(model.projectName),
-        lastAnalyzedAt: escapeAttr(clientModel.lastAnalyzedAt ?? ''),
-        lastAnalysisLabel: escapeHtml(clientModel.lastAnalyzedAt
-            ? new Date(clientModel.lastAnalyzedAt).toLocaleString()
+        PROJECT_NAME: escapeHtml(model.projectName),
+        LAST_ANALYZED_AT: escapeAttr(clientModel.lastAnalyzedAt ?? ''),
+        LAST_ANALYSIS_LABEL: escapeHtml(clientModel.lastAnalyzedAt
+            ? new Date(clientModel.lastAnalyzedAt).toLocaleString(
+                hasActiveUiMessages() ? clientModel.activeLanguage : undefined,
+            )
             : uiT('ui.webviews.projectAnalysis.unavailable')),
-        runAnalysisDisabled: clientModel.canRunAnalysis ? '' : 'disabled',
-        summaryStats: summaryStatsHtml,
-        moduleButtons,
-        filterButtons,
-        sortHeaders: [
+        SUMMARY_STATS: summaryStatsHtml,
+        MODULE_BUTTONS: moduleButtons,
+        FILTER_BUTTONS: filterButtons,
+        SORT_HEADERS: [
             sortHeaderHtml('severity', uiT('ui.webviews.projectAnalysis.col.severity')),
             sortHeaderHtml('status', uiT('ui.webviews.projectAnalysis.col.status')),
             sortHeaderHtml('location', uiT('ui.webviews.projectAnalysis.col.location')),
@@ -671,16 +677,39 @@ export function renderProjectAnalysisResultsHtml(
             sortHeaderHtml('evidence', uiT('ui.webviews.projectAnalysis.col.evidence')),
             sortHeaderHtml('message', uiT('ui.webviews.projectAnalysis.col.message')),
         ].join(''),
-        rows: rowsHtml,
-        rulesSourceLabel: rulesSourceIsProject
+        ROWS: rowsHtml,
+        RULES_SOURCE_LABEL: escapeHtml(rulesSourceIsProject
             ? uiT('ui.webviews.projectAnalysis.rulesSource.file')
-            : uiT('ui.webviews.projectAnalysis.rulesSource.none'),
+            : uiT('ui.webviews.projectAnalysis.rulesSource.none')),
+        PROJECT_UNTRACKED_RULES: projectUntrackedRulesHtml,
+        TOAST_HTML: WEBVIEW_TOAST_HTML,
+        JS: js,
+    };
+    let html = renderWebviewTemplate('assets/webview/projectAnalysis.html', {
+        head: '__XLIDE_SLOT_HEAD__',
+        nonce,
+        css: '__XLIDE_SLOT_CSS__',
+        projectName: '__XLIDE_SLOT_PROJECT_NAME__',
+        lastAnalyzedAt: '__XLIDE_SLOT_LAST_ANALYZED_AT__',
+        lastAnalysisLabel: '__XLIDE_SLOT_LAST_ANALYSIS_LABEL__',
+        runAnalysisDisabled: clientModel.canRunAnalysis ? '' : 'disabled',
+        summaryStats: '__XLIDE_SLOT_SUMMARY_STATS__',
+        moduleButtons: '__XLIDE_SLOT_MODULE_BUTTONS__',
+        filterButtons: '__XLIDE_SLOT_FILTER_BUTTONS__',
+        sortHeaders: '__XLIDE_SLOT_SORT_HEADERS__',
+        rows: '__XLIDE_SLOT_ROWS__',
+        rulesSourceLabel: '__XLIDE_SLOT_RULES_SOURCE_LABEL__',
         rulesResetDisabled: rulesSourceIsProject ? '' : 'disabled',
-        projectUntrackedRules: projectUntrackedRulesHtml,
-        toastHtml: WEBVIEW_TOAST_HTML,
-        js,
-    });
-    return hasActiveUiMessages() ? localizeProjectAnalysisStaticHtml(html) : html;
+        projectUntrackedRules: '__XLIDE_SLOT_PROJECT_UNTRACKED_RULES__',
+        toastHtml: '__XLIDE_SLOT_TOAST_HTML__',
+        js: '__XLIDE_SLOT_JS__',
+    }).replace('<html lang="en">', () => `<html lang="${escapeAttr(getActiveUiLanguage())}">`);
+    if (hasActiveUiMessages()) {
+        html = localizeProjectAnalysisStaticHtml(html);
+    }
+    return html.replace(/__XLIDE_SLOT_([A-Z_]+)__/g, (whole, key: string) => (
+        Object.prototype.hasOwnProperty.call(slots, key) ? slots[key] : whole
+    ));
 }
 
 function renderProjectAnalysisClientJs(modelJson: string): string {
@@ -726,6 +755,7 @@ function renderProjectAnalysisClientJs(modelJson: string): string {
         ["showToast('Analysis ignore directive inserted')", `showToast(${jsLiteral('ui.webviews.projectAnalysis.toast.suppressed')})`],
         ["showToast('Quick fix applied')", `showToast(${jsLiteral('ui.webviews.projectAnalysis.toast.quickFixed')})`],
         ["showToast('No quick fix available')", `showToast(${jsLiteral('ui.webviews.projectAnalysis.toast.quickFixUnavailable')})`],
+        ["= 'Rule tracking updated'", `= ${jsLiteral('ui.webviews.projectAnalysis.toast.ruleTrackingUpdated')}`],
         [": 'Rule tracking updated'", `: ${jsLiteral('ui.webviews.projectAnalysis.toast.ruleTrackingUpdated')}`],
         ["|| 'XLIDE action failed'", `|| ${jsLiteral('ui.webviews.projectAnalysis.toast.actionFailed')}`],
     ];
@@ -917,6 +947,19 @@ function severityFilterLabel(severity: AnalysisSeverityFilter): string {
             return escapeHtml(uiT('ui.webviews.projectAnalysis.stat.warnings'));
         case 'information':
             return escapeHtml(uiT('ui.webviews.projectAnalysis.stat.information'));
+    }
+}
+
+function severityOptionLabel(severity: ProjectAnalysisResultRow['severity']): string {
+    switch (severity) {
+        case 'error':
+            return uiT('ui.webviews.globalSettings.option.error');
+        case 'warning':
+            return uiT('ui.webviews.globalSettings.option.warning');
+        case 'information':
+            return uiT('ui.webviews.globalSettings.option.information');
+        default:
+            return String(severity);
     }
 }
 

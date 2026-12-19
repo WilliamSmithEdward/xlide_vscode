@@ -38,12 +38,12 @@
         .runTiming {
             display: grid;
             gap: 4px;
-            min-width: 260px;
+            min-width: min(260px, 100%);
             text-align: right;
         }
         .runTimingRow {
             display: grid;
-            grid-template-columns: 72px 1fr;
+            grid-template-columns: max-content 1fr;
             gap: 10px;
             align-items: baseline;
         }
@@ -55,6 +55,7 @@
         }
         .actions {
             display: flex;
+            flex-wrap: wrap;
             gap: 8px;
             justify-content: flex-end;
         }
@@ -62,11 +63,13 @@
         {{toastCss}}
         .stats {
             display: grid;
-            grid-template-columns: repeat(6, minmax(92px, 1fr));
+            grid-template-columns: repeat(4, minmax(110px, 1fr));
             gap: 10px;
             margin: 20px 0;
         }
         .stat {
+            min-width: 0;
+            overflow-wrap: break-word;
             border: 1px solid var(--vscode-panel-border);
             background: var(--vscode-editorWidget-background, var(--vscode-sideBar-background));
             border-radius: 6px;
@@ -79,6 +82,10 @@
         }
         .stat span {
             color: var(--vscode-descriptionForeground);
+        }
+        .tableWrap {
+            overflow-x: auto;
+            width: 100%;
         }
         table {
             width: 100%;
@@ -127,7 +134,7 @@
         }
         th:nth-child(1),
         td:nth-child(1) {
-            width: 90px;
+            width: 152px;
         }
         th:nth-child(3),
         td:nth-child(3) {
@@ -135,7 +142,7 @@
         }
         th:nth-child(4),
         td:nth-child(4) {
-            width: 84px;
+            width: 104px;
         }
         .testNameLink,
         .meta {
@@ -163,7 +170,11 @@
         }
         .status {
             display: inline-block;
-            min-width: 68px;
+            min-width: 0;
+            max-width: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
             border-radius: 999px;
             padding: 2px 8px;
             text-align: center;

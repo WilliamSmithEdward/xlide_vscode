@@ -1,4 +1,5 @@
-import { escapeHtml, randomNonce } from './html';
+import { escapeAttr, escapeHtml, randomNonce } from './html';
+import { getActiveUiLanguage } from '../uiI18n';
 
 /** Charset/CSP/viewport/title head block shared by all XLIDE webviews. */
 export function webviewHeadHtml(nonce: string, title: string, options: { allowScripts?: boolean } = {}): string {
@@ -19,7 +20,7 @@ export function renderWebviewErrorPageHtml(options: {
 }): string {
     const nonce = randomNonce();
     return /* html */`<!DOCTYPE html>
-<html lang="en">
+<html lang="${escapeAttr(getActiveUiLanguage())}">
 <head>
     ${webviewHeadHtml(nonce, options.title, { allowScripts: false })}
     <style nonce="${nonce}">

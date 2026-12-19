@@ -290,12 +290,17 @@ export function renderLanguagePickerHtml(
 <head>
     ${webviewHeadHtml(nonce, copy.title)}
     <style nonce="${nonce}">
+        :root {
+            ${xlideAccentPaletteCss()}
+        }
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
         ${WEBVIEW_BODY_CSS}
-        ${xlideAccentPaletteCss}
         body {
             margin: 0;
             padding: 20px 24px;
-            max-width: 560px;
+            max-width: 600px;
             color: var(--vscode-foreground);
             background: var(--vscode-editor-background);
             font-family: var(--vscode-font-family);
@@ -310,9 +315,10 @@ export function renderLanguagePickerHtml(
         .banner {
             margin: 0 0 18px;
             padding: 10px 12px;
-            border-left: 3px solid var(--xlide-accent, var(--vscode-focusBorder));
+            border-left: 3px solid var(--xlide-accent-border, var(--vscode-focusBorder));
             background: var(--vscode-textBlockQuote-background, rgba(127, 127, 127, 0.1));
             border-radius: 3px;
+            overflow-wrap: anywhere;
         }
         .field {
             margin: 0 0 16px;
@@ -324,7 +330,8 @@ export function renderLanguagePickerHtml(
         }
         select {
             width: 100%;
-            max-width: 320px;
+            max-width: 360px;
+            min-width: 0;
             padding: 6px 8px;
             border: 1px solid var(--vscode-dropdown-border, var(--vscode-input-border));
             border-radius: 3px;
@@ -337,22 +344,26 @@ export function renderLanguagePickerHtml(
         }
         .checkboxRow {
             display: flex;
-            align-items: center;
+            align-items: flex-start;
             gap: 8px;
             margin: 0 0 18px;
             cursor: pointer;
         }
         .checkboxRow input {
-            margin: 0;
+            flex-shrink: 0;
+            margin: 3px 0 0;
             width: 15px;
             height: 15px;
         }
         .actions {
             display: flex;
+            flex-wrap: wrap;
             gap: 8px;
             margin: 0 0 22px;
         }
         button {
+            flex-shrink: 0;
+            white-space: nowrap;
             padding: 6px 14px;
             border: 1px solid transparent;
             border-radius: 3px;
@@ -379,10 +390,12 @@ export function renderLanguagePickerHtml(
             border-top: 1px solid var(--vscode-panel-border, rgba(127, 127, 127, 0.25));
             font-size: 0.9em;
             color: var(--vscode-descriptionForeground);
+            overflow-wrap: anywhere;
         }
         a {
             color: var(--vscode-textLink-foreground);
             text-decoration: none;
+            overflow-wrap: anywhere;
         }
         a:hover {
             text-decoration: underline;
@@ -419,6 +432,7 @@ export function renderLanguagePickerHtml(
         function applyCopy(lang) {
             const c = COPY[lang] || COPY.en;
             document.documentElement.lang = lang;
+            document.title = c.title;
             document.getElementById('title').textContent = c.title;
             document.getElementById('bannerBefore').textContent = c.bannerBefore;
             document.getElementById('bannerLink').textContent = c.bannerLinkText;

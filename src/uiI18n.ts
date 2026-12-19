@@ -20,6 +20,7 @@ const PLACEHOLDER_RE = /\{([A-Za-z_][A-Za-z0-9_]*)\}/g;
 
 const canonicalUiMessages = new Map<string, string>();
 let activeUiOverrides: Readonly<Record<string, string>> | null = null;
+let activeUiLanguage = 'en';
 
 /**
  * Registers canonical English (`en`) UI templates from extension modules or
@@ -35,13 +36,20 @@ export function registerCanonicalUiMessages(entries: Readonly<Record<string, str
  * Injects a localized UI message catalog (or `null` to restore canonical English).
  * Any key omitted or empty in `catalog` automatically falls back to `en`.
  */
-export function setUiMessages(catalog: Readonly<Record<string, string>> | null): void {
+export function setUiMessages(catalog: Readonly<Record<string, string>> | null, language = 'en'): void {
     activeUiOverrides = catalog ? { ...catalog } : null;
+    activeUiLanguage = catalog ? language : 'en';
 }
 
 /** Restores the default canonical English (`en`) UI catalog. */
 export function resetUiMessages(): void {
     activeUiOverrides = null;
+    activeUiLanguage = 'en';
+}
+
+/** Returns the BCP-47 language code currently active for extension UI surfaces (`'en'` by default). */
+export function getActiveUiLanguage(): string {
+    return activeUiLanguage;
 }
 
 /** Returns true when a non-English UI override catalog is currently active. */

@@ -39,12 +39,13 @@
             runAnalysisButton.setAttribute('aria-busy', String(analysisRunning));
             lastAnalyzedAt.dateTime = model.lastAnalyzedAt ?? '';
             lastAnalyzedAt.textContent = model.lastAnalyzedAt
-                ? new Date(model.lastAnalyzedAt).toLocaleString()
+                ? new Date(model.lastAnalyzedAt).toLocaleString(model.activeLanguage && model.activeLanguage !== 'en' ? model.activeLanguage : undefined)
                 : 'Unavailable';
         }
 
         function applyModel(next) {
             model = next;
+            textCollator = model.activeLanguage ? new Intl.Collator(model.activeLanguage) : new Intl.Collator();
             syncAnalysisRunState();
             if (next.analysisSettingsKey !== analysisSettingsKey) {
                 analysisSettingsKey = next.analysisSettingsKey;
@@ -162,7 +163,7 @@
             button.dataset.suppressionScopes = JSON.stringify(row.suppressionScopes ?? []);
             button.dataset.tracked = row.tracked ? 'yes' : 'no';
             button.dataset.trackingSource = row.trackingSource;
-            button.appendChild(element('span', 'cell severity', row.severity));
+            button.appendChild(element('span', 'cell severity', row.severityLabel || row.severity));
             button.appendChild(element('span', 'cell status', row.statusLabel));
             button.appendChild(element('span', 'cell location', row.location));
             button.appendChild(element('span', 'cell code', row.rule));
@@ -258,13 +259,20 @@
                     shownHidden += 1;
                 }
             }
-            const details = [];
-            if (showHiddenItems) {
-                details.push(`${shownHidden} non-tracked/suppressed visible`);
+            if (model.activeLanguage && model.activeLanguage !== 'en') {
+                const trackedTotal = rows.filter(r => r.dataset.tracked !== 'no' && r.dataset.suppressed !== 'yes').length;
+                visibleCount.textContent = showHiddenItems
+                    ? `${count} / ${trackedTotal} (+${shownHidden})`
+                    : `${count} / ${trackedTotal}`;
+            } else {
+                const details = [];
+                if (showHiddenItems) {
+                    details.push(`${shownHidden} non-tracked/suppressed visible`);
+                }
+                visibleCount.textContent = details.length > 0
+                    ? `${count} shown, ${details.join(', ')}`
+                    : `${count} shown`;
             }
-            visibleCount.textContent = details.length > 0
-                ? `${count} shown, ${details.join(', ')}`
-                : `${count} shown`;
 
             let filterEmpty = table.querySelector('.filterEmpty');
             const allFilteredOut = rows.length > 0 && count === 0 && shownHidden === 0;
@@ -330,7 +338,7 @@
             return left === right ? 0 : left < right ? -1 : 1;
         }
 
-        const textCollator = new Intl.Collator();
+        let textCollator = model.activeLanguage ? new Intl.Collator(model.activeLanguage) : new Intl.Collator();
         function compareText(left, right) {
             return textCollator.compare(String(left ?? ''), String(right ?? ''));
         }
@@ -355,17 +363,27 @@
         }
 
         function syncSortHeaders() {
+            const localized = Boolean(model.activeLanguage && model.activeLanguage !== 'en');
             for (const header of sortHeaders) {
                 const active = header.dataset.sort === sortKey;
                 const sortValue = active
                     ? (sortDirection === 'asc' ? 'ascending' : 'descending')
                     : 'none';
                 const label = header.dataset.sortLabel ?? header.textContent?.trim() ?? 'column';
-                const nextDirection = active && sortDirection === 'asc' ? 'descending' : 'ascending';
                 header.setAttribute('aria-sort', sortValue);
-                header.title = active
-                    ? `Sorted ${sortValue}. Click to sort ${nextDirection}.`
-                    : `Sort by ${label}`;
+                if (localized) {
+                    const baseTitle = model.sortByTemplate
+                        ? model.sortByTemplate.replace('{column}', () => label)
+                        : (header.dataset.sortTitle || header.title.replace(/\s*[\u2191\u2193]$/, ''));
+                    header.dataset.sortTitle = baseTitle;
+                    const arrow = active ? (sortDirection === 'asc' ? ' \u2191' : ' \u2193') : '';
+                    header.title = baseTitle + arrow;
+                } else {
+                    const nextDirection = active && sortDirection === 'asc' ? 'descending' : 'ascending';
+                    header.title = active
+                        ? `Sorted ${sortValue}. Click to sort ${nextDirection}.`
+                        : `Sort by ${label}`;
+                }
             }
         }
 
@@ -438,8 +456,10 @@
             contextMenu.style.left = '0px';
             contextMenu.style.top = '0px';
             const rect = contextMenu.getBoundingClientRect();
-            contextMenu.style.left = Math.max(8, Math.min(x, window.innerWidth - rect.width - 8)) + 'px';
+            const clampedLeft = Math.max(8, Math.min(x, window.innerWidth - rect.width - 8));
+            contextMenu.style.left = clampedLeft + 'px';
             contextMenu.style.top = Math.max(8, Math.min(y, window.innerHeight - rect.height - 8)) + 'px';
+            quickFixSubmenu.classList.toggle('flipLeft', clampedLeft + rect.width + 264 > window.innerWidth - 8);
         }
 
         function contextProblemIndex() {
@@ -691,6 +711,16 @@
             }
         });
 
+        quickFixMenuItem?.addEventListener('mouseenter', () => {
+            if (!quickFixMenuItem.classList.contains('hasQuickFixes')) { return; }
+            quickFixSubmenu.classList.remove('flipLeft');
+            const menuRect = contextMenu.getBoundingClientRect();
+            const subWidth = quickFixSubmenu.offsetWidth || 264;
+            if (menuRect.right + 4 + subWidth > window.innerWidth - 8) {
+                quickFixSubmenu.classList.add('flipLeft');
+            }
+        });
+
         window.addEventListener('scroll', hideContextMenu, true);
 
         runAnalysisButton.addEventListener('click', () => {
@@ -731,11 +761,16 @@
                 showToast('No quick fix available');
             } else if (event.data?.type === 'ruleTrackingChanged') {
                 const code = String(event.data.code ?? '').toLowerCase();
-                const tracked = event.data.tracked === true;
-                const scope = event.data.scope === 'global' ? 'globally' : 'in this file';
-                showToast(code
-                    ? (tracked ? 'Tracked ' : 'Untracked ') + code + ' ' + scope
-                    : 'Rule tracking updated');
+                if (model.activeLanguage && model.activeLanguage !== 'en') {
+                    const updatedLabel = 'Rule tracking updated';
+                    showToast(code ? `${updatedLabel} (${code})` : updatedLabel);
+                } else {
+                    const tracked = event.data.tracked === true;
+                    const scope = event.data.scope === 'global' ? 'globally' : 'in this file';
+                    showToast(code
+                        ? (tracked ? 'Tracked ' : 'Untracked ') + code + ' ' + scope
+                        : 'Rule tracking updated');
+                }
             } else if (event.data?.type === 'error') {
                 showToast(event.data.error || 'XLIDE action failed');
             }

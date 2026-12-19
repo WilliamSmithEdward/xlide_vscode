@@ -25,7 +25,7 @@ import {
 import { errorMessage } from '../util/errors';
 import { escapeAttr, escapeHtml, randomNonce, scriptJson } from '../webview/html';
 import { projectIdentityKey } from '../projectIdentity';
-import { getUiMessageSlice, hasActiveUiMessages, uiT } from '../uiI18n';
+import { getActiveUiLanguage, getUiMessageSlice, hasActiveUiMessages, uiT } from '../uiI18n';
 import '../uiI18nWebviewsCatalog';
 import {
 	buildLetFormula,
@@ -1356,16 +1356,40 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 	}
 
 	private _renderShellHtml(): string {
-		const nonce = randomNonce();
-		const csp = [
-			"default-src 'none'",
-			`style-src 'nonce-${nonce}'`,
-			`script-src 'nonce-${nonce}'`,
-		].join('; ');
-		const title = escapeHtml(uiT('ui.webviews.pqEditor.htmlTitle', { fileName: path.basename(this._projectPath) }));
-		const i18nJson = scriptJson(getUiMessageSlice('ui.webviews.pqEditor.'));
-		let html = `<!DOCTYPE html>
-<html lang="en">
+		return renderPowerQueryEditorShellHtmlForTest(this._projectPath);
+	}
+
+	dispose(): void {
+		if (this._disposed) { return; }
+		this._disposed = true;
+		const key = projectIdentityKey(this._projectPath);
+		if (openPanels.get(key) === this) {
+			openPanels.delete(key);
+		}
+		if (openPanels.size === 0) {
+			void disposeExcelPreviewSession();
+		} else {
+			cancelActivePowerQueryPreview();
+		}
+		for (const d of this._disposables.splice(0)) {
+			d.dispose();
+		}
+		this._panel.dispose();
+	}
+}
+
+export function renderPowerQueryEditorShellHtmlForTest(projectPath: string): string {
+	const nonce = randomNonce();
+	const csp = [
+		"default-src 'none'",
+		`style-src 'nonce-${nonce}'`,
+		`script-src 'nonce-${nonce}'`,
+	].join('; ');
+	const lang = escapeAttr(getActiveUiLanguage());
+	const title = escapeHtml(uiT('ui.webviews.pqEditor.htmlTitle', { fileName: path.basename(projectPath) }));
+	const i18nJson = scriptJson(getUiMessageSlice('ui.webviews.pqEditor.'));
+	let markupHtml = `<!DOCTYPE html>
+<html lang="${lang}">
 <head>
 <meta charset="UTF-8" />
 <meta http-equiv="Content-Security-Policy" content="${csp}" />
@@ -1401,6 +1425,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
   .ribbon { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 12px; background: var(--side); border-bottom: 1px solid var(--border); }
   .ribbon-group { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding-right: 8px; border-right: 1px solid var(--border); }
   .ribbon-group:last-child { border-right: none; }
+  .ribbon button { white-space: nowrap; }
   button { background: var(--btn-sec-bg); color: var(--btn-sec-fg); border: 1px solid transparent; border-radius: 3px; padding: 4px 8px; cursor: pointer; font-size: 12px; }
   button:hover:not(:disabled) { filter: brightness(1.12); }
   button:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -1410,15 +1435,15 @@ class PowerQueryEditorPanel implements vscode.Disposable {
   .error-banner { display: none; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px; background: var(--err-bg); border-bottom: 1px solid var(--err-border); color: var(--fg); font-size: 12px; }
   .error-banner.visible { display: flex; }
   .error-banner button { background: transparent; color: var(--fg); border: none; padding: 2px 6px; font-size: 14px; }
-  .formula-bar { display: flex; align-items: flex-start; gap: 8px; padding: 8px 12px; background: var(--side); flex-shrink: 0; }
+  .formula-bar { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; padding: 8px 12px; background: var(--side); flex-shrink: 0; min-width: 0; }
   .fx-badge { display: inline-flex; align-items: center; justify-content: center; font-style: italic; font-weight: 700; color: var(--fg); background: var(--bg); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 3px; font-family: Georgia, serif; font-size: 13px; height: 32px; padding: 0 8px; flex-shrink: 0; }
   #fxStepLabel { display: inline-flex; align-items: center; height: 32px; padding: 0 8px; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex-shrink: 0; font-size: 11px; font-weight: 600; color: var(--fg); background: var(--bg); border: 1px solid var(--border); border-radius: 3px; }
   #fxStepLabel:empty { display: none; }
-  .formula-input { flex: 1; min-width: 0; font-family: var(--vscode-editor-font-family, Consolas, monospace); font-size: 13px; line-height: 1.45; background: var(--input-bg); color: var(--input-fg); border: 1px solid var(--vscode-input-border, var(--border)); border-radius: 3px; padding: 5px 10px; resize: none; overflow-y: hidden; height: var(--fx-h, 32px); min-height: 32px; max-height: 280px; }
+  .formula-input { flex: 1 1 180px; min-width: 0; font-family: var(--vscode-editor-font-family, Consolas, monospace); font-size: 13px; line-height: 1.45; background: var(--input-bg); color: var(--input-fg); border: 1px solid var(--vscode-input-border, var(--border)); border-radius: 3px; padding: 5px 10px; resize: none; overflow-y: hidden; height: var(--fx-h, 32px); min-height: 32px; max-height: 280px; }
   .formula-input:focus { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); outline: none; }
   .formula-input.expanded { overflow-y: auto; }
   .formula-input:disabled { opacity: 0.55; }
-  .formula-bar button { height: 32px; flex-shrink: 0; }
+  .formula-bar button { height: 32px; flex-shrink: 0; white-space: nowrap; }
   .sash { position: relative; flex-shrink: 0; background: var(--border); display: flex; align-items: center; justify-content: center; user-select: none; touch-action: none; transition: background 0.12s; z-index: 5; }
   .sash:hover, .sash.dragging, .sash:focus-visible { background: var(--vscode-sash-hoverBorder, var(--focus)); outline: none; }
   .sash-v { width: 6px; cursor: col-resize; background: transparent; }
@@ -1433,16 +1458,16 @@ class PowerQueryEditorPanel implements vscode.Disposable {
   body.resizing-row, body.resizing-row * { cursor: row-resize !important; user-select: none !important; }
   .workspace { flex: 1; display: grid; grid-template-columns: var(--left-w, 240px) 6px minmax(240px, 1fr) 6px var(--right-w, 320px); min-height: 0; min-width: 0; }
   @media (max-width: 860px) {
-    .workspace { grid-template-columns: minmax(160px, var(--left-w, 200px)) 6px minmax(200px, 1fr); grid-template-rows: 1fr 220px; }
+    .workspace { grid-template-columns: minmax(140px, var(--left-w, 200px)) 6px minmax(200px, 1fr); grid-template-rows: 1fr 220px; }
     #sashRight { display: none; }
     .pane-settings { grid-column: 1 / -1; border-top: 1px solid var(--border); }
   }
   .pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; }
-  .pane-header { padding: 7px 10px; font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); background: var(--side); border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-shrink: 0; }
+  .pane-header { padding: 7px 10px; font-weight: 600; font-size: 11px; letter-spacing: 0.03em; color: var(--muted); background: var(--side); border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-shrink: 0; min-width: 0; overflow-wrap: break-word; }
   .pane-body { flex: 1; overflow: auto; padding: 6px; min-height: 0; min-width: 0; }
   .pane-queries .pane-body, .pane-settings .pane-body { overflow-x: hidden; }
   .search-box { width: 100%; padding: 4px 7px; margin-bottom: 6px; background: var(--input-bg); color: var(--input-fg); border: 1px solid var(--border); border-radius: 3px; font-size: 12px; }
-  .q-item, .step-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 8px; border-radius: 3px; cursor: pointer; margin-bottom: 2px; min-width: 0; }
+  .q-item, .step-item { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 5px 8px; border-radius: 3px; cursor: pointer; margin-bottom: 2px; min-width: 0; }
   .q-item.in-group { padding-left: 20px; position: relative; }
   .q-item.in-group::before { content: ''; position: absolute; left: 10px; top: 3px; bottom: 3px; width: 1px; background: var(--border); opacity: 0.7; }
   .q-name, .step-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1450,7 +1475,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
   .q-item.selected, .step-item.selected { background: var(--active); color: var(--active-fg); }
   .q-item.selected.in-group::before { background: var(--active-fg); opacity: 0.45; }
   .q-meta { font-size: 11px; opacity: 0.75; flex-shrink: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .group-hdr { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11px; font-weight: 600; color: var(--muted); padding: 6px 6px 4px; margin-top: 4px; text-transform: uppercase; letter-spacing: 0.03em; user-select: none; min-width: 0; }
+  .group-hdr { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11px; font-weight: 600; color: var(--muted); padding: 6px 6px 4px; margin-top: 4px; letter-spacing: 0.02em; user-select: none; min-width: 0; }
   .group-hdr:first-child { margin-top: 0; }
   .group-hdr.collapsible { cursor: pointer; border-radius: 3px; }
   .group-hdr.collapsible:hover { background: var(--hover); color: var(--fg); }
@@ -1462,15 +1487,15 @@ class PowerQueryEditorPanel implements vscode.Disposable {
   .group-hdr:hover .group-actions, .group-hdr:focus-within .group-actions { opacity: 1; }
   .group-actions button { width: 18px; height: 18px; padding: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; line-height: 1; }
   td.cell-empty { color: var(--muted); font-style: italic; }
-  .tabs { display: flex; gap: 2px; padding: 0 8px; background: var(--side); border-bottom: 1px solid var(--border); }
-  .tab { padding: 7px 12px; cursor: pointer; font-size: 12px; border: none; background: transparent; color: var(--fg); border-bottom: 2px solid transparent; border-radius: 0; opacity: 0.8; }
+  .tabs { display: flex; gap: 2px; padding: 0 8px; background: var(--side); border-bottom: 1px solid var(--border); overflow-x: auto; flex-shrink: 0; }
+  .tab { padding: 7px 12px; cursor: pointer; font-size: 12px; border: none; background: transparent; color: var(--fg); border-bottom: 2px solid transparent; border-radius: 0; opacity: 0.8; white-space: nowrap; flex-shrink: 0; }
   .tab.active { border-bottom-color: var(--accent); opacity: 1; font-weight: 600; }
   .center-content { flex: 1; overflow: auto; padding: 10px; display: flex; flex-direction: column; }
   .preview-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px; font-size: 11px; color: var(--muted); }
   .preview-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 6px; }
   .preview-tools input, .preview-tools select { background: var(--input-bg); color: var(--input-fg); border: 1px solid var(--border); border-radius: 3px; padding: 3px 6px; font-size: 11px; }
   .preview-tools input { min-width: 140px; flex: 1; max-width: 240px; }
-  .preview-tools button { font-size: 11px; padding: 3px 6px; }
+  .preview-tools button { font-size: 11px; padding: 3px 6px; white-space: nowrap; }
   .badge { display: inline-block; padding: 1px 6px; border-radius: 10px; font-size: 10px; font-weight: 600; background: var(--side); border: 1px solid var(--border); color: var(--fg); }
   .badge.excel { border-color: var(--accent); color: #3fb950; }
   .badge.warn { border-color: var(--warn-fg); color: var(--warn-fg); }
@@ -1479,24 +1504,25 @@ class PowerQueryEditorPanel implements vscode.Disposable {
   table.grid { border-collapse: collapse; width: 100%; font-size: 12px; }
   table.grid th, table.grid td { border: 1px solid var(--border); padding: 4px 8px; text-align: left; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
   table.grid.wrap-cells td { white-space: pre-wrap; word-break: break-word; max-width: 420px; }
-  .step-banner { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 10px; margin-bottom: 6px; border-radius: 3px; background: var(--side); border: 1px solid var(--focus); font-size: 11px; }
-  .preview-tools label.chk { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); cursor: pointer; }
+  .step-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 10px; margin-bottom: 6px; border-radius: 3px; background: var(--side); border: 1px solid var(--focus); font-size: 11px; }
+  #btnPreviewFinal, #btnRenameQ { flex-shrink: 0; white-space: nowrap; }
+  .preview-tools label.chk { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); cursor: pointer; white-space: nowrap; }
   table.grid th { background: var(--side); position: sticky; top: 0; font-weight: 600; cursor: pointer; user-select: none; z-index: 2; }
   table.grid th:hover { background: var(--hover); }
   table.grid th.rn, table.grid td.rn { color: var(--muted); width: 36px; text-align: right; background: var(--side); cursor: default; }
   .th-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
-  .type-pill { font-size: 9px; font-weight: 700; padding: 0 4px; border-radius: 2px; border: 1px solid var(--border); color: var(--muted); font-family: monospace; }
+  .type-pill { font-size: 9px; font-weight: 700; padding: 0 4px; border-radius: 2px; border: 1px solid var(--border); color: var(--muted); font-family: monospace; flex-shrink: 0; }
   .qual-bar { display: flex; height: 3px; width: 100%; margin-top: 3px; border-radius: 2px; overflow: hidden; background: var(--border); }
   .qual-ok { background: #3fb950; }
   .qual-empty { background: #8b949e; }
   .qual-err { background: var(--err-fg); }
   .qual-meta { font-size: 9px; font-weight: 400; color: var(--muted); margin-top: 2px; }
-  .ctx-menu { position: fixed; z-index: 9999; min-width: 190px; background: var(--vscode-menu-background, var(--side)); color: var(--vscode-menu-foreground, var(--fg)); border: 1px solid var(--vscode-menu-border, var(--border)); border-radius: 4px; box-shadow: 0 4px 14px rgba(0,0,0,0.35); padding: 4px 0; display: none; font-size: 12px; }
+  .ctx-menu { position: fixed; z-index: 9999; min-width: 190px; max-width: calc(100vw - 12px); max-height: calc(100vh - 12px); overflow-y: auto; background: var(--vscode-menu-background, var(--side)); color: var(--vscode-menu-foreground, var(--fg)); border: 1px solid var(--vscode-menu-border, var(--border)); border-radius: 4px; box-shadow: 0 4px 14px rgba(0,0,0,0.35); padding: 4px 0; display: none; font-size: 12px; }
   .ctx-menu.visible { display: block; }
   .ctx-item { padding: 5px 12px; cursor: pointer; display: flex; justify-content: space-between; gap: 10px; }
   .ctx-item:hover { background: var(--active); color: var(--active-fg); }
   .ctx-sep { height: 1px; background: var(--border); margin: 4px 0; }
-  .ctx-hdr { padding: 3px 12px; font-size: 10px; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+  .ctx-hdr { padding: 3px 12px; font-size: 10px; color: var(--muted); font-weight: 600; overflow-wrap: anywhere; }
   .cycle-warn { padding: 6px 10px; margin-bottom: 8px; border-radius: 3px; background: var(--err-bg); border: 1px solid var(--err-border); font-size: 11px; }
   .code-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px; flex-wrap: wrap; }
   .code-area { width: 100%; flex: 1; min-height: 120px; font-family: var(--vscode-editor-font-family, Consolas, monospace); font-size: 13px; background: var(--input-bg); color: var(--input-fg); border: 1px solid var(--border); border-radius: 3px; padding: 10px; resize: none; tab-size: 4; }
@@ -1516,7 +1542,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
   .prop-row-check { display: flex; gap: 6px; align-items: center; }
   .prop-row-check input[type="checkbox"] { width: auto; flex: 0 0 auto; margin: 0; }
   .prop-row-check label { display: inline; margin: 0; cursor: pointer; }
-  .prop-actions { display: flex; gap: 4px; margin-bottom: 12px; }
+  .prop-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 12px; }
   .steps-hdr { margin: 0 -6px 6px; }
   .step-actions { display: flex; gap: 2px; flex-shrink: 0; opacity: 0.72; transition: opacity 0.12s; }
   .step-item:hover .step-actions, .step-item.selected .step-actions, .step-item:focus-within .step-actions { opacity: 1; }
@@ -1525,12 +1551,12 @@ class PowerQueryEditorPanel implements vscode.Disposable {
   .status-bar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   #workbookLabel { flex-shrink: 0; max-width: 40%; }
   .empty-state { padding: 24px; color: var(--muted); text-align: center; }
-  .empty-actions { display: flex; justify-content: center; gap: 8px; margin-top: 10px; }
+  .empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; }
   .dep-wrap { overflow: auto; flex: 1; }
   .dep-svg { display: block; }
   .dep-node { cursor: pointer; }
   .dep-summary { margin-bottom: 8px; font-size: 11px; color: var(--muted); }
-  .code-toolbar-actions { display: flex; gap: 6px; }
+  .code-toolbar-actions { display: flex; flex-wrap: wrap; gap: 6px; }
   .hidden { display: none; }
 </style>
 </head>
@@ -1614,8 +1640,52 @@ class PowerQueryEditorPanel implements vscode.Disposable {
     <span id="statusText">Loading Power Queries...</span>
     <span id="workbookLabel"></span>
   </div>
-
-<script nonce="${nonce}">
+`;
+	if (hasActiveUiMessages()) {
+		const htmlReplacements: ReadonlyArray<readonly [string, string]> = [
+			['aria-label="Power Query actions"', `aria-label="${escapeAttr(uiT('ui.webviews.pqEditor.ribbonAria'))}"`],
+			['>+ Query</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.addQuery'))}</button>`],
+			['>+ Database</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.addDatabase'))}</button>`],
+			['>+ Parameter</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.addParameter'))}</button>`],
+			['>+ Group</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.addGroup'))}</button>`],
+			['>Filter</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.stepFilter'))}</button>`],
+			['>Add Column</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.stepAddColumn'))}</button>`],
+			['>Choose Cols</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.stepChooseCols'))}</button>`],
+			['>Remove Cols</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.stepRemoveCols'))}</button>`],
+			['>Sort</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.stepSort'))}</button>`],
+			['>Group By</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.stepGroupBy'))}</button>`],
+			['>Change Type</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.stepChangeType'))}</button>`],
+			['>+ Custom Step</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.stepCustom'))}</button>`],
+			['>Query Excel</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.queryExcel'))}</button>`],
+			['>Open M Code (IntelliSense)</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.openMCode'))}</button>`],
+			['>Save</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.save'))}</button>`],
+			['>Refresh</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.refresh'))}</button>`],
+			['aria-label="Dismiss error"', `aria-label="${escapeAttr(uiT('ui.webviews.pqEditor.dismissErrorAria'))}"`],
+			['aria-label="Step M expression"', `aria-label="${escapeAttr(uiT('ui.webviews.pqEditor.fxInputAria'))}"`],
+			[
+				'placeholder="Select an Applied Step to edit its M expression (Enter to apply, Shift+Enter for newline, Esc to revert)..."',
+				`placeholder="${escapeAttr(uiT('ui.webviews.pqEditor.fxPlaceholder'))}"`,
+			],
+			['title="Expand or collapse multi-line formula bar"', `title="${escapeAttr(uiT('ui.webviews.pqEditor.expandFxTitle'))}"`],
+			['aria-label="Toggle multi-line formula bar"', `aria-label="${escapeAttr(uiT('ui.webviews.pqEditor.expandFxAria'))}"`],
+			['>Apply Step</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.applyStep'))}</button>`],
+			['<span>Queries</span>', `<span>${escapeHtml(uiT('ui.webviews.pqEditor.queriesHeading'))}</span>`],
+			[
+				'aria-label="Filter queries" placeholder="Filter queries..."',
+				`aria-label="${escapeAttr(uiT('ui.webviews.pqEditor.filterQueriesAria'))}" placeholder="${escapeAttr(uiT('ui.webviews.pqEditor.filterQueriesPlaceholder'))}"`,
+			],
+			['aria-label="Workbook Power Queries"', `aria-label="${escapeAttr(uiT('ui.webviews.pqEditor.queriesListAria'))}"`],
+			['>Data Preview</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.tabDataPreview'))}</button>`],
+			['>Dependencies</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.tabDependencies'))}</button>`],
+			['>M Formula</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.tabMFormula'))}</button>`],
+			['<span>Query Settings</span>', `<span>${escapeHtml(uiT('ui.webviews.pqEditor.querySettingsHeading'))}</span>`],
+			['>Loading Power Queries...</span>', `>${escapeHtml(uiT('ui.webviews.pqEditor.loadingStatus'))}</span>`],
+		];
+		for (const [target, replacement] of htmlReplacements) {
+			markupHtml = markupHtml.replace(target, () => replacement);
+		}
+	}
+	const scriptHtml = `<script nonce="${nonce}">
   const vscode = acquireVsCodeApi();
   const I18N = ${i18nJson};
   const i18n = (k, fb) => I18N[k] || fb;
@@ -1729,6 +1799,25 @@ class PowerQueryEditorPanel implements vscode.Disposable {
     }, 220);
   }
 
+  function truncateSvgLabel(text, maxUnits) {
+    let units = 0;
+    const chars = Array.from(String(text));
+    for (let i = 0; i < chars.length; i++) {
+      const cp = chars[i].codePointAt(0) || 0;
+      const w = cp > 0x2E7F ? 2 : 1;
+      if (units + w > maxUnits) {
+        let outChars = chars.slice(0, i);
+        while (outChars.length > 0 && units + 1 > maxUnits) {
+          const last = outChars.pop();
+          units -= ((last && last.codePointAt(0)) || 0) > 0x2E7F ? 2 : 1;
+        }
+        return outChars.join('') + '…';
+      }
+      units += w;
+    }
+    return String(text);
+  }
+
   function renderQueries() {
     const container = $('queriesList');
     if (!state) { container.innerHTML = ''; return; }
@@ -1745,7 +1834,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
     const renderRow = (q, depth) => {
       const sel = state.selectedQuery && state.selectedQuery.name === q.name;
       const badge = q.isParameter ? 'param' : q.isFunction ? 'fn' : (q.stepCount === 1 ? i18n('oneStep', '1 step') : (q.stepCount + ' steps'));
-      const tip = q.name + ' (' + badge + ')' + (q.description ? '\n' + q.description : '');
+      const tip = q.name + ' (' + badge + ')' + (q.description ? '\\n' + q.description : '');
       const padStyle = depth > 0 ? ' style="padding-left:' + (8 + depth * 12) + 'px"' : '';
       return '<div class="q-item' + (depth > 0 ? ' in-group' : '') + (sel ? ' selected' : '') + '" role="option" tabindex="0" aria-selected="' + (sel ? 'true' : 'false') + '" data-q="' + esc(q.name) + '" title="' + esc(tip) + '"' + padStyle + '><span class="q-name">' + esc(q.name) + '</span><span class="q-meta">' + esc(badge) + '</span></div>';
     };
@@ -1824,7 +1913,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
         ev.preventDefault();
         showContextMenu(ev.clientX, ev.clientY, 'Group: ' + gname, [
           { label: 'Rename Group...', run: () => vscode.postMessage({ type: 'renameGroup', groupId: gid, currentName: gname }) },
-          { label: 'Delete Group', run: () => vscode.postMessage({ type: 'deleteGroup', groupId: gid, groupName: gname }) },
+          { label: i18n('deleteGroupButton', 'Delete Group'), run: () => vscode.postMessage({ type: 'deleteGroup', groupId: gid, groupName: gname }) },
         ]);
       });
     });
@@ -1852,7 +1941,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
       el.addEventListener('contextmenu', (ev) => {
         ev.preventDefault();
         showContextMenu(ev.clientX, ev.clientY, 'Query: ' + qName, [
-          { label: 'Open M Code (IntelliSense)', run: () => confirmDiscardIfDirty(() => vscode.postMessage({ type: 'openCodeView', queryName: qName })) },
+          { label: i18n('openMCode', 'Open M Code (IntelliSense)'), run: () => confirmDiscardIfDirty(() => vscode.postMessage({ type: 'openCodeView', queryName: qName })) },
           { sep: true },
           { label: 'Rename Query...', run: () => confirmDiscardIfDirty(() => vscode.postMessage({ type: 'renameQuery', queryName: qName })) },
           { label: 'Duplicate Query...', run: () => confirmDiscardIfDirty(() => vscode.postMessage({ type: 'duplicateQuery', queryName: qName })) },
@@ -1882,7 +1971,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
     const errs = lastDiagnostics.filter(d => d.severity === 'error').length;
     const warns = lastDiagnostics.filter(d => d.severity === 'warning').length;
     if (lastDiagnostics.length === 0) {
-      badge.textContent = '0 issues';
+      badge.textContent = i18n('zeroIssues', '0 issues');
       list.classList.add('hidden');
       if (sash) sash.classList.add('hidden');
       list.innerHTML = '';
@@ -1972,8 +2061,8 @@ class PowerQueryEditorPanel implements vscode.Disposable {
             if (aEmpty && bEmpty) return 0;
             if (aEmpty) return 1;
             if (bEmpty) return -1;
-            const an = Number(av.replace(/[$,%\s,]/g, ''));
-            const bn = Number(bv.replace(/[$,%\s,]/g, ''));
+            const an = Number(av.replace(/[$,%\\s,]/g, ''));
+            const bn = Number(bv.replace(/[$,%\\s,]/g, ''));
             if (!Number.isNaN(an) && !Number.isNaN(bn)) {
               return (an - bn) * sortDir;
             }
@@ -1992,7 +2081,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
             const sIdx = q.steps.findIndex(s => s.name.toLowerCase() === p.stepName.toLowerCase());
             const posText = sIdx >= 0 ? (' (' + (sIdx + 1) + ' of ' + q.steps.length + ')') : '';
             return '<div class="step-banner"><span>Previewing intermediate step <strong>' + esc(p.stepName) + '</strong>' + posText + '</span>'
-              + '<button id="btnPreviewFinal" class="primary">Preview Final Output</button></div>';
+              + '<button id="btnPreviewFinal" class="primary">' + esc(i18n('previewFinalOutput', 'Preview Final Output')) + '</button></div>';
           })()
         : '';
 
@@ -2013,18 +2102,19 @@ class PowerQueryEditorPanel implements vscode.Disposable {
           + (p.message ? ' | ' + p.message : '');
       };
 
+      const filterPlaceholder = esc(i18n('filterPreviewPlaceholder', 'Filter preview rows...'));
       let html = stepBannerHtml
         + '<div class="preview-tools">'
-        + '<input id="previewFilterInput" placeholder="Filter preview rows..." value="' + esc(previewRowFilter) + '" aria-label="Filter preview rows" />'
+        + '<input id="previewFilterInput" placeholder="' + filterPlaceholder + '" value="' + esc(previewRowFilter) + '" aria-label="' + filterPlaceholder + '" />'
         + '<select id="previewMaxRowsSel" aria-label="Max preview rows">'
         + [50, 100, 200, 500, 1000].map(n => '<option value="' + n + '"' + (previewMaxRows === n ? ' selected' : '') + '>' + n + ' rows</option>').join('')
         + '</select>'
-        + '<button id="btnToggleQuality" title="Toggle column type & quality profiling">' + (showColumnQuality ? 'Hide Quality' : 'Column Quality') + '</button>'
-        + '<button id="btnToggleWrap" title="Toggle wrapping long cell text">' + (wrapGridCells ? 'No Wrap' : 'Wrap Text') + '</button>'
-        + '<label class="chk" title="Automatically re-run Excel live preview after right-click grid transforms"><input id="chkAutoRefresh" type="checkbox"' + (autoRefreshPreview ? ' checked' : '') + ' />Auto-preview</label>'
-        + '<button id="btnCopyTsv" title="Copy visible grid as TSV">Copy TSV</button>'
-        + '<button id="btnCopyCsv" title="Copy visible grid as CSV">Copy CSV</button>'
-        + '<button id="btnCopyMd" title="Copy visible grid as Markdown table">Copy MD</button>'
+        + '<button id="btnToggleQuality" title="Toggle column type & quality profiling">' + esc(showColumnQuality ? i18n('hideQuality', 'Hide Quality') : i18n('columnQuality', 'Column Quality')) + '</button>'
+        + '<button id="btnToggleWrap" title="Toggle wrapping long cell text">' + esc(wrapGridCells ? i18n('noWrap', 'No Wrap') : i18n('wrapText', 'Wrap Text')) + '</button>'
+        + '<label class="chk" title="Automatically re-run Excel live preview after right-click grid transforms"><input id="chkAutoRefresh" type="checkbox"' + (autoRefreshPreview ? ' checked' : '') + ' />' + esc(i18n('autoPreview', 'Auto-preview')) + '</label>'
+        + '<button id="btnCopyTsv" title="Copy visible grid as TSV">' + esc(i18n('copyTsv', 'Copy TSV')) + '</button>'
+        + '<button id="btnCopyCsv" title="Copy visible grid as CSV">' + esc(i18n('copyCsv', 'Copy CSV')) + '</button>'
+        + '<button id="btnCopyMd" title="Copy visible grid as Markdown table">' + esc(i18n('copyMd', 'Copy MD')) + '</button>'
         + '</div>'
         + '<div class="preview-bar">'
         + '<span id="previewCountText">' + esc(countSummary(displayRows)) + '</span>'
@@ -2096,7 +2186,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
           const ct = $('previewCountText');
           if (tb) {
             if (displayRows.length === 0 && previewRowFilter.trim()) {
-              tb.innerHTML = '<tr><td colspan="' + (p.columns.length + 1) + '" class="q-meta" style="text-align:center;padding:12px;">No rows match &quot;' + esc(previewRowFilter.trim()) + '&quot; <button id="btnClearPreviewFilter" type="button" style="margin-left:8px;">Clear filter</button></td></tr>';
+              tb.innerHTML = '<tr><td colspan="' + (p.columns.length + 1) + '" class="q-meta" style="text-align:center;padding:12px;">No rows match &quot;' + esc(previewRowFilter.trim()) + '&quot; <button id="btnClearPreviewFilter" type="button" style="margin-left:8px;">' + esc(i18n('clearFilter', 'Clear filter')) + '</button></td></tr>';
               const clr = $('btnClearPreviewFilter');
               if (clr) {
                 clr.addEventListener('click', () => {
@@ -2143,7 +2233,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
         const tbl = el.querySelector('table.grid');
         if (tbl) { tbl.classList.toggle('wrap-cells', wrapGridCells); }
         const btn = $('btnToggleWrap');
-        if (btn) { btn.textContent = wrapGridCells ? 'No Wrap' : 'Wrap Text'; }
+        if (btn) { btn.textContent = wrapGridCells ? i18n('noWrap', 'No Wrap') : i18n('wrapText', 'Wrap Text'); }
       });
       const chkAuto = $('chkAutoRefresh');
       if (chkAuto) chkAuto.addEventListener('change', (ev) => { autoRefreshPreview = !!ev.target.checked; });
@@ -2233,7 +2323,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
         const fill = n.role === 'current' ? 'var(--accent)' : 'var(--side)';
         const stroke = inCycle ? 'var(--err-border)' : 'var(--border)';
         const textFill = n.role === 'current' ? '#ffffff' : 'var(--fg)';
-        const label = n.name.length > 22 ? (n.name.slice(0, 21) + '…') : n.name;
+        const label = truncateSvgLabel(n.name, 20);
         svg += '<g class="dep-node" tabindex="0" role="button" data-q="' + esc(n.name) + '">'
           + '<title>' + esc(n.name + (inCycle ? ' (cyclic dependency)' : '')) + '</title>'
           + '<rect x="' + n.x + '" y="' + n.y + '" width="160" height="32" rx="4" fill="' + fill + '" stroke="' + stroke + '" stroke-width="' + (inCycle ? '2.5' : '1.5') + '" />'
@@ -2344,10 +2434,11 @@ class PowerQueryEditorPanel implements vscode.Disposable {
         const canUp = idx > 0;
         const canDown = idx < q.steps.length - 1;
         const canDel = q.steps.length > 1;
-        const badges = (step.isResult ? ' <span class="type-pill" title="Query output step">result</span>' : '')
-          + (state.preview && state.preview.stepName === step.name ? ' <span class="type-pill" title="Currently previewed step">preview</span>' : '');
+        const badges = (step.isResult ? '<span class="type-pill" title="Query output step">result</span>' : '')
+          + (state.preview && state.preview.stepName === step.name ? '<span class="type-pill" title="Currently previewed step">preview</span>' : '');
         html += '<div class="step-item ' + (sel ? 'selected' : '') + '" role="option" tabindex="0" aria-selected="' + (sel ? 'true' : 'false') + '" data-idx="' + idx + '" title="Double-click or F2 to rename; Delete to remove; Alt+Up/Down to reorder">'
-          + '<span class="step-label" title="' + esc(step.name) + ' (' + esc(step.category) + ')">' + esc(step.name) + ' <span class="q-meta">(' + esc(step.category) + ')</span>' + badges + '</span>'
+          + '<span class="step-label" title="' + esc(step.name) + ' (' + esc(step.category) + ')">' + esc(step.name) + ' <span class="q-meta">(' + esc(step.category) + ')</span></span>'
+          + badges
           + '<span class="step-actions">'
           + '<button data-op="previewStep" data-idx="' + idx + '" aria-label="Preview data at this step" title="Preview data at this step in Excel">▶</button>'
           + '<button data-op="moveUp" data-idx="' + idx + '" aria-label="Move step up" title="Move Up"' + (canUp ? '' : ' disabled') + '>↑</button>'
@@ -2581,7 +2672,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
   }
 
   function esc(s) {
-    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
   document.querySelectorAll('.tab').forEach(t => {
@@ -2608,10 +2699,27 @@ class PowerQueryEditorPanel implements vscode.Disposable {
   function persistLayout() {
     try { vscode.setState(savedLayout); } catch {}
   }
+  function clampPaneWidths() {
+    const vw = window.innerWidth || 1024;
+    if (vw <= 860) {
+      const maxLeft = Math.max(140, Math.min(480, vw - 220));
+      return { leftW: Math.max(140, Math.min(maxLeft, savedLayout.leftW)), rightW: savedLayout.rightW };
+    }
+    const avail = Math.max(380, vw - 252);
+    let leftW = Math.max(160, Math.min(480, savedLayout.leftW));
+    let rightW = Math.max(220, Math.min(540, savedLayout.rightW));
+    if (leftW + rightW > avail) {
+      const ratio = avail / (leftW + rightW);
+      leftW = Math.max(140, Math.floor(leftW * ratio));
+      rightW = Math.max(180, avail - leftW);
+    }
+    return { leftW, rightW };
+  }
   function applyLayoutVars() {
     const root = document.documentElement.style;
-    root.setProperty('--left-w', savedLayout.leftW + 'px');
-    root.setProperty('--right-w', savedLayout.rightW + 'px');
+    const clamped = clampPaneWidths();
+    root.setProperty('--left-w', clamped.leftW + 'px');
+    root.setProperty('--right-w', clamped.rightW + 'px');
     root.setProperty('--fx-h', savedLayout.fxH + 'px');
     root.setProperty('--diag-h', savedLayout.diagH + 'px');
     const expanded = savedLayout.fxH > 40;
@@ -2621,6 +2729,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
     if (fx) fx.classList.toggle('expanded', expanded);
     if (btn) btn.textContent = expanded ? '▴' : '▾';
   }
+  window.addEventListener('resize', applyLayoutVars);
   function bindSash(sashEl, axis, onDelta, onReset) {
     if (!sashEl) return;
     let startPos = 0;
@@ -2765,12 +2874,16 @@ class PowerQueryEditorPanel implements vscode.Disposable {
       }
       if (msg.activateTab === 'preview' && activeTab !== 'preview') {
         activeTab = 'preview';
-        document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.getAttribute('data-tab') === activeTab));
+        document.querySelectorAll('.tab').forEach(t => {
+          const isAct = t.getAttribute('data-tab') === activeTab;
+          t.classList.toggle('active', isAct);
+          t.setAttribute('aria-selected', isAct ? 'true' : 'false');
+        });
       }
-      renderRibbon();
+      updateRibbonState();
       renderCenter();
       renderSettings();
-      $('status').textContent = msg.statusMessage || '';
+      setStatus(msg.statusMessage || '');
     } else if (msg.type === 'state') {
       const prevName = lastQueryName;
       state = msg.payload;
@@ -2868,70 +2981,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 </script>
 </body>
 </html>`;
-		if (hasActiveUiMessages()) {
-			const htmlReplacements: ReadonlyArray<readonly [string, string]> = [
-				['aria-label="Power Query actions"', `aria-label="${escapeAttr(uiT('ui.webviews.pqEditor.ribbonAria'))}"`],
-				['>+ Query</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.addQuery'))}</button>`],
-				['>+ Database</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.addDatabase'))}</button>`],
-				['>+ Parameter</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.addParameter'))}</button>`],
-				['>+ Group</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.addGroup'))}</button>`],
-				['>Filter</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.stepFilter'))}</button>`],
-				['>Add Column</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.stepAddColumn'))}</button>`],
-				['>Choose Cols</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.stepChooseCols'))}</button>`],
-				['>Remove Cols</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.stepRemoveCols'))}</button>`],
-				['>Sort</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.stepSort'))}</button>`],
-				['>Group By</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.stepGroupBy'))}</button>`],
-				['>Change Type</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.stepChangeType'))}</button>`],
-				['>+ Custom Step</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.stepCustom'))}</button>`],
-				['>Query Excel</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.queryExcel'))}</button>`],
-				['>Open M Code (IntelliSense)</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.openMCode'))}</button>`],
-				['>Save</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.save'))}</button>`],
-				['>Refresh</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.refresh'))}</button>`],
-				['aria-label="Dismiss error"', `aria-label="${escapeAttr(uiT('ui.webviews.pqEditor.dismissErrorAria'))}"`],
-				['aria-label="Step M expression"', `aria-label="${escapeAttr(uiT('ui.webviews.pqEditor.fxInputAria'))}"`],
-				[
-					'placeholder="Select an Applied Step to edit its M expression (Enter to apply, Shift+Enter for newline, Esc to revert)..."',
-					`placeholder="${escapeAttr(uiT('ui.webviews.pqEditor.fxPlaceholder'))}"`,
-				],
-				['title="Expand or collapse multi-line formula bar"', `title="${escapeAttr(uiT('ui.webviews.pqEditor.expandFxTitle'))}"`],
-				['aria-label="Toggle multi-line formula bar"', `aria-label="${escapeAttr(uiT('ui.webviews.pqEditor.expandFxAria'))}"`],
-				['>Apply Step</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.applyStep'))}</button>`],
-				['<span>Queries</span>', `<span>${escapeHtml(uiT('ui.webviews.pqEditor.queriesHeading'))}</span>`],
-				[
-					'aria-label="Filter queries" placeholder="Filter queries..."',
-					`aria-label="${escapeAttr(uiT('ui.webviews.pqEditor.filterQueriesAria'))}" placeholder="${escapeAttr(uiT('ui.webviews.pqEditor.filterQueriesPlaceholder'))}"`,
-				],
-				['aria-label="Workbook Power Queries"', `aria-label="${escapeAttr(uiT('ui.webviews.pqEditor.queriesListAria'))}"`],
-				['>Data Preview</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.tabDataPreview'))}</button>`],
-				['>Dependencies</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.tabDependencies'))}</button>`],
-				['>M Formula</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.tabMFormula'))}</button>`],
-				['<span>Query Settings</span>', `<span>${escapeHtml(uiT('ui.webviews.pqEditor.querySettingsHeading'))}</span>`],
-				['>Loading Power Queries...</span>', `>${escapeHtml(uiT('ui.webviews.pqEditor.loadingStatus'))}</span>`],
-			];
-			for (const [target, replacement] of htmlReplacements) {
-				html = html.replace(target, () => replacement);
-			}
-		}
-		return html;
-	}
-
-	dispose(): void {
-		if (this._disposed) { return; }
-		this._disposed = true;
-		const key = projectIdentityKey(this._projectPath);
-		if (openPanels.get(key) === this) {
-			openPanels.delete(key);
-		}
-		if (openPanels.size === 0) {
-			void disposeExcelPreviewSession();
-		} else {
-			cancelActivePowerQueryPreview();
-		}
-		for (const d of this._disposables.splice(0)) {
-			d.dispose();
-		}
-		this._panel.dispose();
-	}
+	return markupHtml + scriptHtml;
 }
 
 export function openPowerQueryEditor(

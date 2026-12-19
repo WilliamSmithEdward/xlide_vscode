@@ -15,7 +15,7 @@ import { WEBVIEW_BODY_CSS, WEBVIEW_PRIMARY_BUTTON_CSS, xlideAccentPaletteCss } f
 import { renderWebviewTemplate } from './webview/templates';
 import { errorMessage } from './util/errors';
 import { XLIDE_SCHEME, decodeModuleUri, projectIdentityKey } from './xlideFileSystem';
-import { hasActiveUiMessages, uiT } from './uiI18n';
+import { getActiveUiLanguage, hasActiveUiMessages, uiT } from './uiI18n';
 import './uiI18nWebviewsCatalog';
 
 export type VbaTestSupportState = 'installed' | 'missing' | 'outdated' | 'blocked' | 'unknown';
@@ -306,10 +306,16 @@ export function openVbaTestsPanel(
             // Not a decodable module URI; ignore.
         }
     });
+    const configSub = vscode.workspace.onDidChangeConfiguration?.((event) => {
+        if (event.affectsConfiguration('xlide.language')) {
+            refresher.schedule();
+        }
+    });
     const panelDisposables = [
         messageSub,
         refresher,
         saveSub,
+        ...(configSub ? [configSub] : []),
         ...(treeSub ? [treeSub] : []),
     ];
     panel.onDidDispose(() => {
@@ -381,6 +387,13 @@ export function renderVbaTestsHtml(model: VbaTestsPanelModel): string {
     const hasTagsJson = JSON.stringify(hasTagFilters);
     const hasTestsJson = JSON.stringify(hasTests);
     const hasLastFailedJson = JSON.stringify(hasLastFailed);
+    const i18nPlaceholder = '__XLIDE_VBA_TESTS_I18N_JSON__';
+    const i18nJson = scriptJson({
+        activeLanguage: getActiveUiLanguage(),
+        includeTagsLabel: uiT('ui.webviews.vbaTests.includeTags'),
+        excludeTagsLabel: uiT('ui.webviews.vbaTests.excludeTags'),
+        discoveredTemplate: uiT('ui.webviews.vbaTests.discoveredCount', { count: '{total}' }),
+    });
     let js = renderWebviewTemplate('assets/webview/vbaTests.js', {
         toastScript: WEBVIEW_TOAST_SCRIPT,
         projectPathJson,
@@ -390,54 +403,76 @@ export function renderVbaTestsHtml(model: VbaTestsPanelModel): string {
         hasTagsJson,
         hasTestsJson,
         hasLastFailedJson,
+        i18nJson: i18nPlaceholder,
     });
     if (hasActiveUiMessages()) {
         js = js
             .replace(
                 "|| 'XLIDE test action failed'",
-                () => `|| ${JSON.stringify(uiT('ui.webviews.vbaTests.actionFailed')).replace(/</g, '\\u003c')}`,
+                () => `|| ${scriptJson(uiT('ui.webviews.vbaTests.actionFailed'))}`,
             )
             .replace(
                 "showToast('Test support refreshed')",
-                () => `showToast(${JSON.stringify(uiT('ui.webviews.vbaTests.supportRefreshed')).replace(/</g, '\\u003c')})`,
+                () => `showToast(${scriptJson(uiT('ui.webviews.vbaTests.supportRefreshed'))})`,
             );
     }
+    js = js.replace(i18nPlaceholder, () => i18nJson);
 
     const rerunCountSuffix = hasLastFailed ? ` (${failedCount})` : '';
-    let html = renderWebviewTemplate('assets/webview/vbaTests.html', {
-        head: webviewHeadHtml(nonce, uiT('ui.webviews.vbaTests.headTitle')),
-        nonce,
-        css: renderWebviewTemplate('assets/webview/vbaTests.css', {
+    const slots: Readonly<Record<string, string>> = {
+        HEAD: webviewHeadHtml(nonce, uiT('ui.webviews.vbaTests.headTitle')),
+        CSS: renderWebviewTemplate('assets/webview/vbaTests.css', {
             accentPalette: xlideAccentPaletteCss(),
             bodyCss: WEBVIEW_BODY_CSS,
             primaryButtonCss: WEBVIEW_PRIMARY_BUTTON_CSS,
             toastCss: WEBVIEW_TOAST_CSS,
         }),
-        projectName: escapeHtml(model.projectName),
+        PROJECT_NAME: escapeHtml(model.projectName),
+        INSTALL_TITLE: escapeAttr(installTitle),
+        INSTALL_LABEL: escapeHtml(model.support.actionLabel),
+        SUPPORT_TITLE: escapeHtml(model.support.title),
+        SUPPORT_DESCRIPTION: escapeHtml(model.support.description),
+        RUNTIME_TITLE: escapeHtml(model.runtime.title),
+        RUNTIME_DESCRIPTION: escapeHtml(model.runtime.description),
+        SELECTED_RUN_TITLE: escapeAttr(selectedRunTitle),
+        CURRENT_SCOPE_TITLE: escapeAttr(currentScopeTitle),
+        FILTER_RUN_TITLE: escapeAttr(filterRunTitle),
+        RERUN_FAILED_TITLE: escapeAttr(rerunFailedTitle),
+        RUN_HELP: runHelp ? `<p class="helpText">${escapeHtml(runHelp)}</p>` : '',
+        TEST_SELECTION: renderTestSelection(model),
+        TAG_FILTERS: renderTagFilters(model),
+        TOAST_HTML: WEBVIEW_TOAST_HTML,
+        JS: js,
+    };
+    let html = renderWebviewTemplate('assets/webview/vbaTests.html', {
+        head: '__XLIDE_SLOT_HEAD__',
+        nonce,
+        css: '__XLIDE_SLOT_CSS__',
+        projectName: '__XLIDE_SLOT_PROJECT_NAME__',
         supportState: escapeAttr(model.support.state),
-        installTitle: escapeAttr(installTitle),
+        installTitle: '__XLIDE_SLOT_INSTALL_TITLE__',
         installDisabled,
-        installLabel: escapeHtml(model.support.actionLabel),
-        supportTitle: escapeHtml(model.support.title),
-        supportDescription: escapeHtml(model.support.description),
+        installLabel: '__XLIDE_SLOT_INSTALL_LABEL__',
+        supportTitle: '__XLIDE_SLOT_SUPPORT_TITLE__',
+        supportDescription: '__XLIDE_SLOT_SUPPORT_DESCRIPTION__',
         runtimeState: escapeAttr(model.runtime.state),
-        runtimeTitle: escapeHtml(model.runtime.title),
-        runtimeDescription: escapeHtml(model.runtime.description),
+        runtimeTitle: '__XLIDE_SLOT_RUNTIME_TITLE__',
+        runtimeDescription: '__XLIDE_SLOT_RUNTIME_DESCRIPTION__',
         runDisabled,
-        selectedRunTitle: escapeAttr(selectedRunTitle),
+        selectedRunTitle: '__XLIDE_SLOT_SELECTED_RUN_TITLE__',
         selectedRunDisabled,
-        currentScopeTitle: escapeAttr(currentScopeTitle),
-        filterRunTitle: escapeAttr(filterRunTitle),
+        currentScopeTitle: '__XLIDE_SLOT_CURRENT_SCOPE_TITLE__',
+        filterRunTitle: '__XLIDE_SLOT_FILTER_RUN_TITLE__',
         filterRunDisabled,
-        rerunFailedTitle: escapeAttr(rerunFailedTitle),
+        rerunFailedTitle: '__XLIDE_SLOT_RERUN_FAILED_TITLE__',
         rerunFailedDisabled,
         rerunFailedCount: rerunCountSuffix,
-        runHelp: runHelp ? `<p class="helpText">${escapeHtml(runHelp)}</p>` : '',
-        testSelection: renderTestSelection(model),
-        tagFilters: renderTagFilters(model),
-        toastHtml: WEBVIEW_TOAST_HTML,
-        js,
-    });
+        runHelp: '__XLIDE_SLOT_RUN_HELP__',
+        testSelection: '__XLIDE_SLOT_TEST_SELECTION__',
+        tagFilters: '__XLIDE_SLOT_TAG_FILTERS__',
+        toastHtml: '__XLIDE_SLOT_TOAST_HTML__',
+        js: '__XLIDE_SLOT_JS__',
+    }).replace('<html lang="en">', () => `<html lang="${escapeAttr(getActiveUiLanguage())}">`);
     if (hasActiveUiMessages()) {
         const htmlReplacements: ReadonlyArray<readonly [string, string]> = [
             ['<h1>XLIDE Unit Tests</h1>', `<h1>${escapeHtml(uiT('ui.webviews.vbaTests.heading'))}</h1>`],
@@ -455,7 +490,9 @@ export function renderVbaTestsHtml(model: VbaTestsPanelModel): string {
             html = html.replace(target, () => replacement);
         }
     }
-    return html;
+    return html.replace(/__XLIDE_SLOT_([A-Z_]+)__/g, (whole, key: string) => (
+        Object.prototype.hasOwnProperty.call(slots, key) ? slots[key] : whole
+    ));
 }
 
 
@@ -463,7 +500,7 @@ function renderVbaTestsLoadingHtml(projectName: string): string {
     const nonce = randomNonce();
     const title = uiT('ui.webviews.vbaTests.panelTitle', { projectName });
     return /* html */`<!DOCTYPE html>
-<html lang="en">
+<html lang="${escapeAttr(getActiveUiLanguage())}">
 ${webviewHeadHtml(nonce, title, { allowScripts: false })}
 <style nonce="${nonce}">
 body { font-family: var(--vscode-font-family, sans-serif); color: var(--vscode-foreground); padding: 20px; }
@@ -517,7 +554,7 @@ function renderTestChoice(test: VbaTestListItemModel): string {
         : `<span class="subtle">${escapeHtml(uiT('ui.webviews.vbaTests.untagged'))}</span>`;
     return /* html */`<label class="testChoice" title="${escapeAttr(uiT('ui.webviews.vbaTests.testAtLine', { qualifiedName: test.qualifiedName, line: test.line }))}">
         <input type="checkbox" data-test-id="${escapeAttr(test.id)}" checked>
-        <span>
+        <span class="testInfo">
             <span class="testName">${escapeHtml(test.qualifiedName)}</span>
             <span class="testMeta">${escapeHtml(test.moduleName)}:${test.line}</span>
         </span>

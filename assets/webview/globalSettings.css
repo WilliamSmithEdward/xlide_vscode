@@ -88,7 +88,7 @@
         }
         .grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
             gap: 12px;
         }
         .card {
@@ -103,12 +103,17 @@
         }
         .cardHeader {
             display: flex;
+            flex-wrap: wrap;
             justify-content: space-between;
             gap: 12px;
             align-items: flex-start;
             padding: 12px 14px;
             border-bottom: 1px solid var(--vscode-panel-border);
             background: var(--vscode-editorWidget-background, var(--vscode-editor-background));
+        }
+        [data-reset-setting] {
+            flex-shrink: 0;
+            white-space: nowrap;
         }
         .cardBody {
             padding: 14px;
@@ -180,6 +185,11 @@
         }
         .checkRow {
             grid-template-columns: 18px minmax(0, 1fr);
+            align-items: flex-start;
+        }
+        .checkRow input {
+            flex-shrink: 0;
+            margin-top: 2px;
         }
         .severitySet {
             display: flex;
@@ -252,7 +262,6 @@
             .cardHeader {
                 display: grid;
             }
-            .overrideRow,
             .ruleRow {
                 grid-template-columns: 18px minmax(0, 1fr);
             }

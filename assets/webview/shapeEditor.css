@@ -124,7 +124,7 @@
         }
         .check {
             display: flex;
-            align-items: center;
+            align-items: flex-start;
             gap: 8px;
             min-height: 28px;
             margin-bottom: 8px;
@@ -135,22 +135,30 @@
         }
         .check input,
         .radios input {
+            flex-shrink: 0;
             width: 16px;
             height: 16px;
             margin: 0;
+            margin-top: 2px;
         }
         .radios > div {
             display: flex;
-            align-items: center;
+            align-items: flex-start;
             gap: 8px;
             min-height: 28px;
         }
         .inline {
             display: flex;
+            flex-wrap: wrap;
             gap: 8px;
         }
         .inline select {
             flex: 1;
+            min-width: 0;
+        }
+        #goToMacro {
+            flex-shrink: 0;
+            white-space: nowrap;
         }
         .visuallyHidden {
             position: absolute;
@@ -176,6 +184,7 @@
             right: 0;
             bottom: 0;
             display: flex;
+            flex-wrap: wrap;
             gap: 8px;
             padding: 12px 16px;
             border-top: 1px solid var(--vscode-panel-border);

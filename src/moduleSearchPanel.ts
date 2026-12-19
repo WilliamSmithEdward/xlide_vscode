@@ -9,7 +9,7 @@ import { readExtensionTextAsset } from './extensionAssets';
 import { escapeAttr, escapeHtml, randomNonce, scriptJson } from './webview/html';
 import { moduleSearchChangePreview, moduleSearchPreviewer, moduleSearchReplacement, validateModuleSearchMatches,
     type ModuleSearchMatch, type ModuleSearchQuery } from './moduleSearchModel';
-import { hasActiveUiMessages, uiT } from './uiI18n';
+import { getActiveUiLanguage, hasActiveUiMessages, uiT } from './uiI18n';
 import './uiI18nWebviewsCatalog';
 
 const MAX_MATCHES = 5000;
@@ -66,18 +66,20 @@ export class ModuleSearchPanel implements vscode.Disposable {
     constructor(private readonly deps: CommandDeps, private readonly origin?: XlideNode) {
         this.panel = vscode.window.createWebviewPanel('xlide.moduleSearch', uiT('ui.webviews.moduleSearch.panelTitle'),
             vscode.ViewColumn.Beside, { enableScripts: true, localResourceRoots: [], retainContextWhenHidden: true });
-        const nonce = randomNonce();
-        const worker = readExtensionTextAsset('assets/webview/moduleSearchWorker.js');
-        const ui = localizeModuleSearchScript(readExtensionTextAsset('assets/webview/moduleSearch.js'));
-        this.panel.webview.html = localizeModuleSearchHtml(readExtensionTextAsset('assets/webview/moduleSearch.html'))
-            .replaceAll('{{nonce}}', nonce)
-            .replace('{{worker}}', () => scriptJson(worker))
-            .replace('{{script}}', () => ui);
+        this.panel.webview.html = renderModuleSearchHtml();
+        const configSub = vscode.workspace.onDidChangeConfiguration?.(event => {
+            if (!this.disposed && event.affectsConfiguration('xlide.language')) {
+                this.panel.title = uiT('ui.webviews.moduleSearch.panelTitle');
+                if (!this.busy && this.hits.length === 0) {
+                    this.panel.webview.html = renderModuleSearchHtml();
+                }
+            }
+        });
         this.disposables.push(this.panel.webview.onDidReceiveMessage(message => {
             void this.receive(message).catch(error => {
                 if (!this.disposed) { this.send({ type: 'error', text: errorMessage(error) }); }
             });
-        }), this.panel.onDidDispose(() => this.dispose()));
+        }), this.panel.onDidDispose(() => this.dispose()), ...(configSub ? [configSub] : []));
     }
 
     private send(message: object): void { if (!this.disposed) { void this.panel.webview.postMessage(message); } }
@@ -298,6 +300,17 @@ export class ModuleSearchPanel implements vscode.Disposable {
     }
 }
 
+export function renderModuleSearchHtml(): string {
+    const nonce = randomNonce();
+    const worker = readExtensionTextAsset('assets/webview/moduleSearchWorker.js');
+    const ui = localizeModuleSearchScript(readExtensionTextAsset('assets/webview/moduleSearch.js'));
+    return localizeModuleSearchHtml(readExtensionTextAsset('assets/webview/moduleSearch.html'))
+        .replace('<html lang="en">', () => `<html lang="${escapeAttr(getActiveUiLanguage())}">`)
+        .replaceAll('{{nonce}}', () => nonce)
+        .replace('{{worker}}', () => scriptJson(worker))
+        .replace('{{script}}', () => ui);
+}
+
 function localizeModuleSearchHtml(html: string): string {
     if (!hasActiveUiMessages()) {
         return html;
@@ -342,9 +355,12 @@ function localizeModuleSearchScript(js: string): string {
     if (!hasActiveUiMessages()) {
         return js;
     }
-    const jsLiteral = (key: string): string => JSON.stringify(uiT(key)).replace(/</g, '\\u003c');
+    const jsLiteral = (key: string): string => scriptJson(uiT(key));
     const replacements: ReadonlyArray<readonly [string, string]> = [
-        [": 'Preview selected'", `: ${jsLiteral('ui.webviews.moduleSearch.previewSelected')}`],
+        [
+            "const previewSelectedLabel = 'Preview selected'",
+            `const previewSelectedLabel = ${jsLiteral('ui.webviews.moduleSearch.previewSelected')}`,
+        ],
         ["'Search again to update results.'", jsLiteral('ui.webviews.moduleSearch.searchAgainStatus')],
         [": 'Selected project'", `: ${jsLiteral('ui.webviews.moduleSearch.scopeProject')}`],
         [": 'Selected module'", `: ${jsLiteral('ui.webviews.moduleSearch.scopeModule')}`],
