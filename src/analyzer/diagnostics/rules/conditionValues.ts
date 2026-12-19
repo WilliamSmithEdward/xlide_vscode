@@ -23,6 +23,7 @@ import { conditionOperands, type ConditionForm } from '../conditionOperands';
 import { normalizeType } from '../typeInference';
 import { activeModuleMembers, isInactiveNode, statementTokensAfterLeadingLabel } from '../walker';
 import { knownArrayShapesAt, moduleOptionBase } from './arrays';
+import { t } from '../../i18n';
 
 const WHERE: Readonly<Record<ConditionForm, string>> = {
 	condition: 'the condition',
@@ -68,20 +69,20 @@ export function checkConditionValues(
 				const where = WHERE[form];
 				if (collections.has(lower)) {
 					if (form === 'select' || form === 'not' || form === 'logical') {
-						push('collectionOperand', `'${tok.rawText}' is a Collection: its default member Item needs an index, so ${where} has no value to work on. This is a VBE compile error: Argument not optional.`, at);
+						push('collectionOperand', t('vba.diag.conditionValues.isACollectionItsDefaultMember', { tok: tok.rawText, where }), at);
 					} else if (holdsOne(stateNode, lower)) {
-						push('objectDefaultValue', `'${tok.rawText}' is a Collection: its default member Item needs an index, so ${where} has no value to read. This will raise Run-time error '450': Wrong number of arguments or invalid property assignment.`, at);
+						push('objectDefaultValue', t('vba.diag.conditionValues.isACollectionItsDefaultMember2', { tok: tok.rawText, where }), at);
 					}
 				} else if (arrays.has(lower)) {
 					if (form === 'condition' || form === 'select') {
-						push('nonScalarBinaryOperand', `'${tok.rawText}' is declared as an array, which ${where} cannot read as one value. This will fail to compile with 'Type mismatch'.`, at);
+						push('nonScalarBinaryOperand', t('vba.diag.conditionValues.isDeclaredAsAnArrayWhich', { tok: tok.rawText, where }), at);
 					} else if (form === 'iif') {
-						push('variantValueMisuse', `'${tok.rawText}' is an array, which IIf cannot read as its condition. This will raise Run-time error '13': Type mismatch.`, at);
+						push('variantValueMisuse', t('vba.diag.conditionValues.isAnArrayWhichIifCannot', { tok: tok.rawText }), at);
 					}
 				} else if (variants.has(lower) && stateNode !== undefined) {
 					const shape = (shapesAt ??= knownArrayShapesAt(source, symbols, member, activity, optionBase))(stateNode).get(lower);
 					if (shape) {
-						push('variantValueMisuse', `'${tok.rawText}' holds an array from ${shape.origin} here, which ${where} cannot read as one value. This will raise Run-time error '13': Type mismatch.`, at);
+						push('variantValueMisuse', t('vba.diag.conditionValues.holdsAnArrayFromHereWhich', { tok: tok.rawText, origin: shape.origin, where }), at);
 					}
 				}
 			}

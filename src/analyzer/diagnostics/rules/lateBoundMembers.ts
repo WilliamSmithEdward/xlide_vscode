@@ -48,6 +48,7 @@ import {
 } from '../walker';
 import { matchParenFrom, splitTopLevelTokenGroups } from '../../lexer/tokenHelpers';
 import { vbscriptPatternError } from './lateBoundObjects';
+import { t } from '../../i18n';
 
 const COLLECTION_MEMBERS: ReadonlySet<string> = new Set(['add', 'count', 'item', 'remove']);
 
@@ -271,7 +272,7 @@ function checkProgIdObjects(base: number, toks: readonly VbaToken[], held: Reado
 			const literal = arg?.length === 1 && arg[0].kind === 'stringLiteral' ? arg[0] : undefined;
 			const problem = literal ? progIdProblem(stringLiteralValue(literal.rawText)) : undefined;
 			if (literal && problem) {
-				push('runtimeArgumentValue', `${word === 'createobject' ? 'CreateObject' : 'GetObject'}: ${problem}. This will raise Run-time error '429': ActiveX component can't create object.`, at(literal));
+				push('runtimeArgumentValue', t('vba.diag.lateBoundMembers.thisWillRaiseRunTimeError', { arg: word === 'createobject' ? 'CreateObject' : 'GetObject', problem }), at(literal));
 			}
 			continue;
 		}
@@ -286,14 +287,14 @@ function checkProgIdObjects(base: number, toks: readonly VbaToken[], held: Reado
 				const close = matchParenFrom(toks, i + 3);
 				const first = close > i + 4 ? splitTopLevelTokenGroups(toks, i + 4, ',', close)[0] : undefined;
 				if (problem) {
-					push('runtimeArgumentValue', `The pattern "${known.pattern}" has ${problem.text}. This will raise Run-time error ${problem.error}.`, at(toks[i + 2]));
+					push('runtimeArgumentValue', t('vba.diag.lateBoundMembers.thePatternHasThisWillRaise', { pattern: known.pattern, problem: problem.text, error: problem.error }), at(toks[i + 2]));
 				} else if (first?.length === 1 && tokenText(first[0]) === 'null') {
-					push('runtimeArgumentValue', `RegExp.${toks[i + 2].rawText} takes a String, and Null is none. This will raise Run-time error '13': Type mismatch.`, at(first[0]));
+					push('runtimeArgumentValue', t('vba.diag.lateBoundMembers.regexpTakesAStringAndNull', { token: toks[i + 2].rawText }), at(first[0]));
 				}
 			} else if (['global', 'ignorecase', 'multiline'].includes(member) && i === 0 && toks[3]?.rawText === '=' && toks[4]?.kind === 'stringLiteral' && toks.length === 5) {
 				const text = stringLiteralValue(toks[4].rawText);
 				if (!/^\s*(true|false)\s*$/i.test(text) && !/\d/.test(text)) {
-					push('runtimeArgumentValue', `RegExp.${toks[2].rawText} takes True or False, and "${text}" is neither. This will raise Run-time error '13': Type mismatch.`, at(toks[4]));
+					push('runtimeArgumentValue', t('vba.diag.lateBoundMembers.regexpTakesTrueOrFalseAnd', { token: toks[2].rawText, text }), at(toks[4]));
 				}
 			}
 		}
@@ -483,7 +484,7 @@ function checkCollectionItems(
 				continue;
 			}
 			const shown = toks.slice(i, close + 1).map((tok) => tok.rawText).join('');
-			push('runtimeMemberNotFound', `'${shown}' holds a ${known.display} here, which has no member '${memberName}'. This will raise Run-time error '438': Object doesn't support this property or method.`, { start: stmt.span.start + toks[i].start, end: stmt.span.start + toks[close].end });
+			push('runtimeMemberNotFound', t('vba.diag.lateBoundMembers.holdsAHereWhichHasNo', { shown, display: known.display, memberName }), { start: stmt.span.start + toks[i].start, end: stmt.span.start + toks[close].end });
 		}
 	}, activity);
 	const signatures = buildModuleTypeSignatures(symbols);
@@ -502,7 +503,7 @@ function checkCollectionItems(
 			const bare = element.replace(/^\w+\./, '');
 			const label = `the items of '${loop.sourceExpression!.trim()}', each ${/^[AEIOU]/.test(bare) ? 'an' : 'a'} ${bare}`;
 			if (queries.itemIncompatible(expected!, { type: element, label, span: loop.sourceExpressionSpan })) {
-				push('assignmentObjectTypeMismatch', `For Each Sets ${label}, into '${loop.controlVariable}', a ${expected}. This will raise Run-time error '13': Type mismatch.`, loop.sourceExpressionSpan);
+				push('assignmentObjectTypeMismatch', t('vba.diag.lateBoundMembers.forEachSetsIntoAThis', { label, controlVariable: loop.controlVariable, expected }), loop.sourceExpressionSpan);
 				return;
 			}
 		}
@@ -519,11 +520,11 @@ function checkCollectionItems(
 			? objectControl
 			: queries.itemIncompatible(expected, { type: name, label: name, span: loop.sourceExpressionSpan! })));
 		if (position >= 0 && held[position] === HELD_VALUE) {
-			push('assignmentObjectTypeMismatch', `For Each Sets each item of '${loop.sourceExpression!.trim()}' into '${loop.controlVariable}', a ${expected}, and item ${position + 1} is a number or string, no object. This will raise Run-time error '424': Object required.`, loop.sourceExpressionSpan);
+			push('assignmentObjectTypeMismatch', t('vba.diag.lateBoundMembers.forEachSetsEachItemOf', { arg: loop.sourceExpression!.trim(), controlVariable: loop.controlVariable, expected, arg2: position + 1 }), loop.sourceExpressionSpan);
 			return;
 		}
 		if (position >= 0) {
-			push('assignmentObjectTypeMismatch', `For Each Sets each item of '${loop.sourceExpression!.trim()}' into '${loop.controlVariable}', a ${expected}, and item ${position + 1} is a ${held[position]}. This will raise Run-time error '13': Type mismatch.`, loop.sourceExpressionSpan);
+			push('assignmentObjectTypeMismatch', t('vba.diag.lateBoundMembers.forEachSetsEachItemOf2', { arg: loop.sourceExpression!.trim(), controlVariable: loop.controlVariable, expected, arg2: position + 1, arg3: held[position] }), loop.sourceExpressionSpan);
 		}
 	});
 }
@@ -718,7 +719,7 @@ function checkStatement(
 			const functions = name ? queries.worksheetFunctions() : undefined;
 			if (name && functions && !functions.has(name.toLowerCase())
 				&& resolveReceiverTypeAt(source, base + toks[i + 1].end, memberCtx) === 'Excel.WorksheetFunction') {
-				push('runtimeMemberNotFound', `WorksheetFunction has no function '${name}'. The VBE compiles the name; this will raise Run-time error '438': Object doesn't support this property or method.`, { start: base + toks[i + 2].start, end: base + toks[i + 2].end });
+				push('runtimeMemberNotFound', t('vba.diag.lateBoundMembers.worksheetfunctionHasNoFunctionTheVbe', { name }), { start: base + toks[i + 2].start, end: base + toks[i + 2].end });
 			}
 			continue;
 		}
@@ -736,7 +737,7 @@ function checkStatement(
 			const lower = memberName.toLowerCase();
 			const nothing = known.mayBeNothing ? `, or '91' while '${receiver}' is Nothing` : '';
 			if (!known.members.has(lower)) {
-				push('runtimeMemberNotFound', `'${receiver}' holds a ${known.display} here, which has no member '${memberName}'. This will raise Run-time error '438': Object doesn't support this property or method${nothing}.`, at);
+				push('runtimeMemberNotFound', t('vba.diag.lateBoundMembers.holdsAHereWhichHasNo2', { receiver, display: known.display, memberName, nothing }), at);
 				continue;
 			}
 			// A Sub assigned, `o.M = 5`, raises 450, and one read with
@@ -747,50 +748,50 @@ function checkStatement(
 			const target = toks[afterMember]?.rawText === '=' && (i === 0 || (i === 1 && (statementHead === 'set' || statementHead === 'let')));
 			if (known.subs?.has(lower)) {
 				if (target) {
-					push('runtimeMemberNotFound', `'${receiver}' holds a ${known.display} here, whose '${memberName}' is a Sub, which takes no assignment. This will raise Run-time error '450': Wrong number of arguments or invalid property assignment${nothing}.`, at);
+					push('runtimeMemberNotFound', t('vba.diag.lateBoundMembers.holdsAHereWhoseIsA', { receiver, display: known.display, memberName, nothing }), at);
 					continue;
 				}
 				if (i > 0 && toks[i + 3]?.rawText === '(' && statementHead !== 'call') {
-					push('runtimeMemberNotFound', `'${receiver}' holds a ${known.display} here, whose '${memberName}' is a Sub, which gives no value to read. This will raise Run-time error '451': Property let procedure not defined and property get procedure did not return an object${nothing}.`, at);
+					push('runtimeMemberNotFound', t('vba.diag.lateBoundMembers.holdsAHereWhoseIsA2', { receiver, display: known.display, memberName, nothing }), at);
 					continue;
 				}
 			}
 			// `o.S.Add 1` with S a String field (issue #414).
 			const scalarType = known.scalarFields?.get(lower);
 			if (scalarType && toks[i + 3]?.rawText === '.' && tokenName(toks[i + 4])) {
-				push('variantValueMisuse', `'${receiver}' holds a ${known.display} here, whose '${memberName}' is a ${scalarType}, which has no members. This will raise Run-time error '424': Object required${nothing}.`, at);
+				push('variantValueMisuse', t('vba.diag.lateBoundMembers.holdsAHereWhoseIsA3', { receiver, display: known.display, memberName, scalarType, nothing }), at);
 				continue;
 			}
 			// `o.O = New Collection` with no Set, and O a Get and a Set (issue
 			// #685, measured in Excel 16.0).
 			if (target && statementHead !== 'set' && known.noLet?.has(lower)) {
-				push('runtimeMemberNotFound', `'${receiver}' holds a ${known.display} here, whose '${memberName}' has a Property Get and a Property Set and no Property Let, so it takes no value without Set. This will raise Run-time error '438': Object doesn't support this property or method${nothing}.`, at);
+				push('runtimeMemberNotFound', t('vba.diag.lateBoundMembers.holdsAHereWhoseHasA', { receiver, display: known.display, memberName, nothing }), at);
 				continue;
 			}
 			if (!target && known.setOnly?.has(lower) && !(i > 0 && toks[i - 1]?.rawText === '.')) {
-				push('runtimeMemberNotFound', `'${receiver}' holds a ${known.display} here, whose '${memberName}' has a Property Set and no Property Get, so it has no value to read. This will raise Run-time error '450': Wrong number of arguments or invalid property assignment${nothing}.`, at);
+				push('runtimeMemberNotFound', t('vba.diag.lateBoundMembers.holdsAHereWhoseHasA2', { receiver, display: known.display, memberName, nothing }), at);
 				continue;
 			}
 			// The arguments the member refuses (issue #485, measured in Excel 16.0).
 			const params = known.params?.get(lower);
 			const refusal = params ? argumentRefusal(toks, i, params, memberName, known.display === 'Collection' && lower === 'count') : undefined;
 			if (refusal) {
-				push('runtimeMemberNotFound', `'${receiver}' holds a ${known.display} here: ${refusal}${nothing}.`, at);
+				push('runtimeMemberNotFound', t('vba.diag.lateBoundMembers.holdsAHere', { receiver, display: known.display, refusal, nothing }), at);
 				continue;
 			}
 			// `o.RO = 5`, `Let o.Val = 5`, `o.Cell(1) = 5`: a Let into a property.
 			const assigned = target && statementHead !== 'set';
 			if (assigned && closeIdx < 0 && known.readOnly?.has(lower)) {
-				push('runtimeMemberNotFound', `'${receiver}' holds a ${known.display} here, whose '${memberName}' has a Property Get and no Property Let. This will raise Run-time error '451': Property let procedure not defined and property get procedure did not return an object${nothing}.`, at);
+				push('runtimeMemberNotFound', t('vba.diag.lateBoundMembers.holdsAHereWhoseHasA3', { receiver, display: known.display, memberName, nothing }), at);
 			} else if (!assigned && known.writeOnly?.has(lower)) {
-				push('runtimeMemberNotFound', `'${receiver}' holds a ${known.display} here, whose '${memberName}' has a Property Let and no Property Get, so it has no value to read. This will raise Run-time error '450': Wrong number of arguments or invalid property assignment${nothing}.`, at);
+				push('runtimeMemberNotFound', t('vba.diag.lateBoundMembers.holdsAHereWhoseHasA4', { receiver, display: known.display, memberName, nothing }), at);
 			}
 			continue;
 		}
 		if (applicationSurface && receiver.toLowerCase() === 'application' && !applicationSurface.has(memberName.toLowerCase())) {
 			const type = resolveReceiverTypeAt(source, base + toks[i + 1].end, memberCtx);
 			if (type === 'Excel.Application') {
-				push('runtimeMemberNotFound', `Application has no member '${memberName}', and it is not a worksheet function either. The VBE compiles the name because Application is extensible; this will raise Run-time error '438': Object doesn't support this property or method.`, at);
+				push('runtimeMemberNotFound', t('vba.diag.lateBoundMembers.applicationHasNoMemberAndIt', { memberName }), at);
 			}
 		}
 	}
@@ -836,7 +837,7 @@ function checkOpenTypeMembers(
 		const declared = receiver ? normalizeType(env.get(receiver.toLowerCase())) : undefined;
 		if (declared === 'collection' || declared === 'vba.collection') {
 			if (!COLLECTION_SURFACE.has(lower) && !projectTypes.some((type) => type.name.toLowerCase() === 'collection')) {
-				push('runtimeMemberNotFound', `'${receiver}' is a Collection, which has only Add, Count, Item and Remove. The VBE compiles '${name}'; ${MEMBER_NOT_SUPPORTED}`, at);
+				push('runtimeMemberNotFound', t('vba.diag.lateBoundMembers.isACollectionWhichHasOnly', { receiver, name, MEMBER_NOT_SUPPORTED }), at);
 			}
 			continue;
 		}
@@ -844,18 +845,18 @@ function checkOpenTypeMembers(
 			continue;
 		}
 		if ((declared === 'application' || declared === 'excel.application') && !applicationSurface.has(lower)) {
-			push('runtimeMemberNotFound', `'${receiver}' is an Application, which has no member '${name}', and it is not a worksheet function either. The VBE compiles the name because Application is extensible; ${MEMBER_NOT_SUPPORTED}`, at);
+			push('runtimeMemberNotFound', t('vba.diag.lateBoundMembers.isAnApplicationWhichHasNo', { receiver, name, MEMBER_NOT_SUPPORTED }), at);
 			continue;
 		}
 		if (receiver && tokenText(toks[i - 1]) === 'activesheet' && !env.has('activesheet')) {
 			const sheetNames = queries.sheetNames();
 			if (!sheetNames.has(lower)) {
-				push('runtimeMemberNotFound', `ActiveSheet has no member '${name}': neither a Worksheet nor a Chart has one, and no document module of the project declares it. ${MEMBER_NOT_SUPPORTED}`, at);
+				push('runtimeMemberNotFound', t('vba.diag.lateBoundMembers.activesheetHasNoMemberNeitherA', { name, MEMBER_NOT_SUPPORTED }), at);
 			}
 			continue;
 		}
 		if (rangeNames && rangeNames.size > 0 && !rangeNames.has(lower) && resolveReceiverTypeAt(source, base + toks[i].end, memberCtx) === 'Excel.Range') {
-			push('runtimeMemberNotFound', `A Range has no member '${name}'. The VBE compiles the name because Range is extensible; ${MEMBER_NOT_SUPPORTED}`, at);
+			push('runtimeMemberNotFound', t('vba.diag.lateBoundMembers.aRangeHasNoMemberThe', { name, MEMBER_NOT_SUPPORTED }), at);
 		}
 	}
 }

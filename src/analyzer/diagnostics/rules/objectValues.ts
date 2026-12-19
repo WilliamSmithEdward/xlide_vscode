@@ -51,6 +51,7 @@ import {
 	type ProcedureStatementVisitor,
 } from '../walker';
 import { builtinNameBefore, ONE_VALUE_BUILTINS } from './shared';
+import { t } from '../../i18n';
 
 const SCALAR_OPERATORS: ReadonlySet<string> = new Set(['=', '<', '>', '<=', '>=', '<>', '+', '-', '*', '/', '\\', '&', '^']);
 
@@ -198,7 +199,7 @@ export function checkObjectDefaultValues(
 				const lower = hit.rawText.toLowerCase();
 				const type = env.get(lower)!;
 				const nothing = autoInstanced.has(lower) ? '' : `, or '91' while it is Nothing`;
-				push('objectDefaultValue', `'${hit.rawText}' is ${article(type)} ${type}, which has no default member, so it has no value to read here. This will raise Run-time error '438': Object doesn't support this property or method${nothing}.`, { start: stmt.span.start + hit.start, end: stmt.span.start + hit.end });
+				push('objectDefaultValue', t('vba.diag.objectValues.isWhichHasNoDefaultMember', { hit: hit.rawText, type: article(type), type2: type, nothing }), { start: stmt.span.start + hit.start, end: stmt.span.start + hit.end });
 			}
 			for (const span of statementAndBranchSpans(stmt)) {
 				for (const hit of hostChainReads(source, span, memberCtx, (lower) => env.has(lower) || moduleNames.has(lower), isObjectVariable, defaultQueries)) {
@@ -207,9 +208,9 @@ export function checkObjectDefaultValues(
 				for (const hit of collectionArguments(statementTokens(source, span), isCollection, moduleNames)) {
 					const at = { start: span.start + hit.start, end: span.start + hit.end };
 					if (hit.compiles) {
-						push('objectDefaultValue', `${hit.what} is a Collection: its default member Item needs an index, so ${hit.fn} has no value to read. This will raise Run-time error '450': Wrong number of arguments or invalid property assignment.`, at);
+						push('objectDefaultValue', t('vba.diag.objectValues.isACollectionItsDefaultMember', { what: hit.what, fn: hit.fn }), at);
 					} else {
-						push('collectionOperand', `${hit.what} is a Collection: its default member Item needs an index, so ${hit.fn} has no value to take. This is a VBE compile error: Argument not optional.`, at);
+						push('collectionOperand', t('vba.diag.objectValues.isACollectionItsDefaultMember2', { what: hit.what, fn: hit.fn }), at);
 					}
 				}
 				const created = newObjectLetIntoVariant(source, span, env, proc, arrays, (variable, field) => typeFieldDeclaredType(symbols, procedureSymbolFor(symbols, proc), undefined, variable, field));
@@ -218,9 +219,7 @@ export function checkObjectDefaultValues(
 					if (verdict === 'noDefault' || (verdict === 'argument' && normalizeType(created.type) === 'collection')) {
 						push(
 							'objectDefaultValue',
-							verdict === 'noDefault'
-								? `'New ${created.type}' is assigned without Set, so its value is read, and ${created.type} has no default member to give one. This will raise Run-time error '438': Object doesn't support this property or method.`
-								: `'New ${created.type}' is assigned without Set, so its value is read, and a Collection's default member Item needs an index. This will raise Run-time error '450': Wrong number of arguments or invalid property assignment.`,
+							verdict === 'noDefault' ? t('vba.diag.objectValues.newIsAssignedWithoutSetSo', { type: created.type }) : t('vba.diag.objectValues.newIsAssignedWithoutSetSo2', { type: created.type }),
 							created.span,
 						);
 					}
@@ -233,7 +232,7 @@ export function checkObjectDefaultValues(
 					const cls = classOf(lower);
 					const wrongWay = cls && !read.operator && !read.intoTypedValue ? defaultFactsFor(cls).problem : undefined;
 					if (wrongWay) {
-						push('objectDefaultValue', `'${read.tok.rawText}' is ${article(cls!.name)} ${cls!.name}, ${wrongWay}`, { start: span.start + read.tok.start, end: span.start + read.tok.end });
+						push('objectDefaultValue', t('vba.diag.objectValues.is', { token: read.tok.rawText, name: article(cls!.name), name2: cls!.name, wrongWay }), { start: span.start + read.tok.start, end: span.start + read.tok.end });
 						continue;
 					}
 					const verdict = verdictFor(lower);
@@ -245,7 +244,7 @@ export function checkObjectDefaultValues(
 					const daoError = verdict === 'argument' && !read.operator && !read.intoTypedValue ? daoWholeValueError(type) : undefined;
 					if (daoError) {
 						const nothing = autoInstanced.has(lower) ? '' : `, or '91' while it is Nothing`;
-						push('objectDefaultValue', `'${read.tok.rawText}' is ${article(type)} ${type}: read whole, its default member reaches an Item that needs an index, so it has no value to read here. This will raise Run-time error ${daoError}${nothing}.`, { start: span.start + read.tok.start, end: span.start + read.tok.end });
+						push('objectDefaultValue', t('vba.diag.objectValues.isReadWholeItsDefaultMember', { token: read.tok.rawText, type: article(type), type2: type, daoError, nothing }), { start: span.start + read.tok.start, end: span.start + read.tok.end });
 						continue;
 					}
 					// A default member that needs an index raises 450 read as a
@@ -258,9 +257,7 @@ export function checkObjectDefaultValues(
 					const at: Span = { start: span.start + read.tok.start, end: span.start + read.tok.end };
 					push(
 						'objectDefaultValue',
-						verdict === 'noDefault'
-							? `'${read.tok.rawText}' is ${article(type)} ${type}, which has no default member, so it has no value to read here. This will raise Run-time error '438': Object doesn't support this property or method${nothing}.`
-							: `'${read.tok.rawText}' is ${article(type)} ${type}: its default member Item needs an index, so it has no value to read here. This will raise Run-time error '450': Wrong number of arguments or invalid property assignment${nothing}.`,
+						verdict === 'noDefault' ? t('vba.diag.objectValues.isWhichHasNoDefaultMember2', { token: read.tok.rawText, type: article(type), type2: type, nothing }) : t('vba.diag.objectValues.isItsDefaultMemberItemNeeds', { token: read.tok.rawText, type: article(type), type2: type, nothing }),
 						at,
 					);
 				}
@@ -312,7 +309,7 @@ function hostDefaultReads(
 	const targetLower = target?.name.toLowerCase();
 	if (targetLower && typed.get(targetLower) === 'object' && held(targetLower) === 'document' && toks[first]?.rawText !== '.') {
 		const tok = toks.find((candidate) => tokenName(candidate)?.toLowerCase() === targetLower)!;
-		return [{ tok, rule: 'objectDefaultValue', message: `'${tok.rawText}' holds a Document, whose default member Name no Let reaches. This will raise Run-time error '5861': 'Name' is a read only property.` }];
+		return [{ tok, rule: 'objectDefaultValue', message: t('vba.diag.objectValues.holdsADocumentWhoseDefaultMember', { tok: tok.rawText }) }];
 	}
 	for (let i = first; i < toks.length; i++) {
 		const lower = tokenName(toks[i])?.toLowerCase();
@@ -335,9 +332,9 @@ function hostDefaultReads(
 			if (after?.rawText === '(') {
 				// Typed, a Document's index is argument-count's from its type library.
 				if (late && type === 'document') {
-					out.push({ tok: toks[i], rule: 'objectDefaultValue', message: `'${toks[i].rawText}' holds a Document, whose default member Name takes no argument. This will raise Run-time error '451': Property let procedure not defined and property get procedure did not return an object.` });
+					out.push({ tok: toks[i], rule: 'objectDefaultValue', message: t('vba.diag.objectValues.holdsADocumentWhoseDefaultMember2', { token: toks[i].rawText }) });
 				} else if (!late && type === 'application') {
-					out.push({ tok: toks[i], rule: 'argumentCount', message: `'${toks[i].rawText}' is the Application, whose default member Name takes no argument. This is a VBE compile error: Wrong number of arguments or invalid property assignment.` });
+					out.push({ tok: toks[i], rule: 'argumentCount', message: t('vba.diag.objectValues.isTheApplicationWhoseDefaultMember', { token: toks[i].rawText }) });
 				}
 				continue;
 			}
@@ -348,17 +345,17 @@ function hostDefaultReads(
 			const arithmetic = ARITHMETIC.has(op(after)) || ARITHMETIC.has(op(before));
 			const numericCompare = (COMPARISONS.has(op(after)) && numeric(toks[i + 2])) || (COMPARISONS.has(op(before)) && before !== undefined && numeric(toks[i - 2]));
 			if (condition || arithmetic || numericCompare) {
-				out.push({ tok: toks[i], rule: 'assignmentTypeMismatch', message: `'${toks[i].rawText}' ${late ? 'holds' : 'is'} ${named.what}, whose value is ${named.value}, which is not a number. This will raise Run-time error '13': Type mismatch.` });
+				out.push({ tok: toks[i], rule: 'assignmentTypeMismatch', message: t('vba.diag.objectValues.whoseValueIsWhichIsNot', { token: toks[i].rawText, arg: late ? 'holds' : 'is', what: named.what, value: named.value }) });
 			}
 			continue;
 		}
 		// Names.
 		if (op(after) === '&' || op(before) === '&') {
-			out.push({ tok: toks[i], rule: 'objectDefaultValue', message: `'${toks[i].rawText}' is a Names collection, whose default member Item needs its argument, so '&' has no value to join. This is a VBE compile error: Type mismatch.` });
+			out.push({ tok: toks[i], rule: 'objectDefaultValue', message: t('vba.diag.objectValues.isANamesCollectionWhoseDefault', { token: toks[i].rawText }) });
 			continue;
 		}
 		if (i === eq + 1 && i === toks.length - 1 && held(lower!) === 'names') {
-			out.push({ tok: toks[i], rule: 'objectDefaultValue', message: `'${toks[i].rawText}' is a Names collection, whose default member Item needs its argument, so it has no value to read here. This will raise Run-time error '449': Argument not optional.` });
+			out.push({ tok: toks[i], rule: 'objectDefaultValue', message: t('vba.diag.objectValues.isANamesCollectionWhoseDefault2', { token: toks[i].rawText }) });
 		}
 	}
 	return out;
@@ -429,7 +426,7 @@ function checkHeldObjects(
 	const at = (tok: VbaToken): Span => ({ start: stmt.span.start + tok.start, end: stmt.span.start + tok.end });
 	const target = bareAssignmentTarget(source, stmt.span);
 	if (target && lateBound.has(target.name.toLowerCase()) && heldOf(target.name.toLowerCase())?.toLowerCase() === 'collection') {
-		push('objectDefaultValue', `'${target.name}' holds a Collection, whose default member Item needs an index, so a Let cannot reach it. This will raise Run-time error '438': Object doesn't support this property or method.`, target.span);
+		push('objectDefaultValue', t('vba.diag.objectValues.holdsACollectionWhoseDefaultMember', { name: target.name }), target.span);
 		return;
 	}
 	const isLateBound = (name: string): boolean => lateBound.has(name.toLowerCase());
@@ -442,7 +439,7 @@ function checkHeldObjects(
 		const held = lower && isLateBound(lower) ? heldOf(lower) : undefined;
 		const problem = held ? heldValueError(held, defaultQueries) : undefined;
 		if (problem) {
-			push('objectDefaultValue', `'${tok.rawText}' holds ${problem.what}, so it has no value to read here. ${problem.error}`, at(tok));
+			push('objectDefaultValue', t('vba.diag.objectValues.holdsSoItHasNoValue', { tok: tok.rawText, what: problem.what, error: problem.error }), at(tok));
 		}
 	}
 }
@@ -698,16 +695,16 @@ function hostChainReads(
 		if (verdict === 'noDefault') {
 			const what = normalized === 'worksheet or chart' ? 'a Worksheet or a Chart, neither of which has' : `${article(type)} ${type}, which has`;
 			const none = normalized === 'comment' ? ", or '91' where the cell has no comment" : '';
-			out.push({ ...at, rule: 'objectDefaultValue', message: `'${shown}' is ${what} no default member, so it has no value to read here. This will raise Run-time error '438': Object doesn't support this property or method${none}.` });
+			out.push({ ...at, rule: 'objectDefaultValue', message: t('vba.diag.objectValues.isNoDefaultMemberSoIt', { shown, what, none }) });
 		} else if (normalized === 'names') {
 			out.push(whole || late
-				? { ...at, rule: 'objectDefaultValue', message: `'${shown}' is a Names collection, whose default member Item needs its argument, so it has no value to read here. This will raise Run-time error '449': Argument not optional.` }
-				: { ...at, rule: 'objectDefaultValue', message: `'${shown}' is a Names collection, whose default member Item needs its argument, so it has no value to take here. This is a VBE compile error: Type mismatch.` });
+				? { ...at, rule: 'objectDefaultValue', message: t('vba.diag.objectValues.isANamesCollectionWhoseDefault3', { shown }) }
+				: { ...at, rule: 'objectDefaultValue', message: t('vba.diag.objectValues.isANamesCollectionWhoseDefault4', { shown }) });
 		} else if (verdict === 'argument' && (normalized === 'sheets' || late)) {
 			const what = normalized === 'sheets' ? 'a Sheets collection' : `${article(type)} ${type}`;
 			out.push(whole || late
-				? { ...at, rule: 'objectDefaultValue', message: `'${shown}' is ${what}, whose default member Item needs an index, so it has no value to read here. This will raise Run-time error '450': Wrong number of arguments or invalid property assignment.` }
-				: { ...at, rule: 'collectionOperand', message: `'${shown}' is ${what}, whose default member Item needs an index, so it has no value to take here. This is a VBE compile error: Argument not optional.` });
+				? { ...at, rule: 'objectDefaultValue', message: t('vba.diag.objectValues.isWhoseDefaultMemberItemNeeds', { shown, what }) }
+				: { ...at, rule: 'collectionOperand', message: t('vba.diag.objectValues.isWhoseDefaultMemberItemNeeds2', { shown, what }) });
 		}
 	}
 	return out;
@@ -824,7 +821,7 @@ function indexedWithoutDefault(
 		const lower = tokenName(toks[i])?.toLowerCase();
 		const cls = lower && toks[i + 1].rawText === '(' && toks[i - 1]?.rawText !== '.' && toks[i - 1]?.rawText !== '!' ? classOf(lower) : undefined;
 		if (cls && !hasDefault(cls)) {
-			out.push({ tok: toks[i], message: `'${toks[i].rawText}' is ${article(cls.name)} ${cls.name}, which has no default member to take an index. This will raise Run-time error '438': Object doesn't support this property or method.` });
+			out.push({ tok: toks[i], message: t('vba.diag.objectValues.isWhichHasNoDefaultMember3', { token: toks[i].rawText, name: article(cls.name), name2: cls.name }) });
 		}
 	}
 	return out;
@@ -848,9 +845,9 @@ function checkForEachEnumerators(
 			const enumerator = cls ? enumeratorFor(cls) : undefined;
 			const returns = normalizeType(enumerator?.returns);
 			if (cls && !enumerator) {
-				push('objectDefaultValue', `'${over}' is ${article(cls.name)} ${cls.name}, which has no member marked VB_UserMemId = -4 for For Each to ask for its elements. This will raise Run-time error '438': Object doesn't support this property or method.`, node.sourceExpressionSpan);
+				push('objectDefaultValue', t('vba.diag.objectValues.isWhichHasNoMemberMarked', { over, name: article(cls.name), name2: cls.name }), node.sourceExpressionSpan);
 			} else if (cls && enumerator && returns === 'collection') {
-				push('objectDefaultValue', `'${over}' is ${article(cls.name)} ${cls.name}, whose enumerator ${enumerator.name} returns a Collection, not the enumerator object For Each needs. This will raise Run-time error '451': Property let procedure not defined and property get procedure did not return an object.`, node.sourceExpressionSpan);
+				push('objectDefaultValue', t('vba.diag.objectValues.isWhoseEnumeratorReturnsACollection', { over, name: article(cls.name), name2: cls.name, name3: enumerator.name }), node.sourceExpressionSpan);
 			}
 		}
 		if (node.kind === 'IfBlock') {

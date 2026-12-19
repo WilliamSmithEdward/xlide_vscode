@@ -46,6 +46,7 @@ import {
 } from '../walker';
 import { splitTopLevelTokenGroups } from '../../lexer/tokenHelpers';
 import { wholeNumberArguments } from './runtimeValues';
+import { t } from '../../i18n';
 
 const NARROW: ReadonlySet<string> = new Set(['long', 'integer', 'byte', 'currency']);
 const WIDE: ReadonlySet<string> = new Set(['longlong', 'longptr']);
@@ -92,7 +93,7 @@ export function checkLongLongNarrowing(
 				return;
 			}
 			reported.add(key);
-			push('longLongNarrowing', `${value.map((tok) => tok.rawText).join(' ')} is a LongLong in 64-bit VBA, and ${where} takes no LongLong without a conversion such as CLng. This is a VBE compile error: Type mismatch.`, {
+			push('longLongNarrowing', t('vba.diag.longLongNarrowing.isALonglongIn64Bit', { list: value.map((tok) => tok.rawText).join(' '), where }), {
 				start,
 				end,
 			});

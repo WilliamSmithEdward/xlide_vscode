@@ -95,6 +95,7 @@ import {
 	tokenName,
 	tokenText,
 } from '../walker';
+import { t } from '../../i18n';
 
 /** What a variable holds, as far as these rules care. */
 type Category = 'variant' | 'number' | 'date' | 'string' | 'boolean' | 'object' | 'udt' | 'class';
@@ -181,7 +182,7 @@ export function checkStatementTypes(
 				if (param.paramArray && (param.byVal || param.byRef)) {
 					push(
 						'paramArrayPassingMode',
-						`A ParamArray is always passed ByRef, and takes neither ByVal nor ByRef: '${param.name}'. This is a VBE compile error: Expected: identifier.`,
+						t('vba.diag.statementTypes.aParamarrayIsAlwaysPassedByref', { name: param.name }),
 						param.nameSpan ?? param.span,
 					);
 				}
@@ -1237,7 +1238,7 @@ function checkOperandTypes(ctx: Context, procSym: VbaSymbol | undefined, toks: r
 	const stringTarget = (operand: readonly VbaToken[], statement: string, verb: string, typeReported: boolean): void => {
 		const target = operand.length > 0 ? operandOf(ctx, procSym, operand) : undefined;
 		if (target && target.kind !== 'string' && target.kind !== 'variant' && !(typeReported && target.kind === 'udt' && operand.length === 1)) {
-			report(operand, `${statement} ${verb} a String or a Variant, and '${display(operand)}' is ${describe(target)}. This is a VBE compile error: Type mismatch.`);
+			report(operand, t('vba.diag.statementTypes.aStringOrAVariantAnd', { statement, verb, arg: display(operand), detail: describe(target) }));
 		}
 	};
 
@@ -1279,7 +1280,7 @@ function checkOperandTypes(ctx: Context, procSym: VbaSymbol | undefined, toks: r
 		// A whole array is no object, even one of objects.
 		if (literal || (target && target.kind !== 'variant' && target.kind !== 'object' && target.kind !== 'class')) {
 			const word = head === 'load' ? 'Load' : 'Unload';
-			report(operand, `${word} takes an object, such as a UserForm, and '${display(operand)}' is ${literal ? 'a literal' : describe(target!)}. This is a VBE compile error: Type mismatch.`);
+			report(operand, t('vba.diag.statementTypes.takesAnObjectSuchAsA', { word, arg: display(operand), arg2: literal ? 'a literal' : describe(target!) }));
 		}
 		return;
 	}

@@ -46,6 +46,7 @@ import { activeModuleMembers, matchParenFrom, pluralizeCount, rawExpressionToken
 import { moduleOptionBase, shapeSubscriptViolation, type FixedArrayBound } from './arrays';
 import { isBareOrVbaQualifiedIntrinsicCall } from './shared';
 import { resolveRuntimeFunction } from '../../runtime/vbaRuntime';
+import { t } from '../../i18n';
 
 const SUBSCRIPT_ERROR = `This will raise Run-time error '9': Subscript out of range.`;
 
@@ -120,7 +121,7 @@ function chainViolation(
 			: isArrayBounds(state) ? { ...state, name: step.display } : undefined;
 		if (step.open !== undefined) {
 			if (state === 'unallocated') {
-				return { span: { start: span.start + toks[start].start, end: span.start + toks[step.close!].end }, message: `'${step.display}' ${NO_ELEMENTS}` };
+				return { span: { start: span.start + toks[start].start, end: span.start + toks[step.close!].end }, message: t('vba.diag.typeFieldArrays.message', { display: step.display, NO_ELEMENTS }) };
 			}
 			const hit = shape ? shapeSubscriptViolation(span, toks, shape, step.open, lookup) : undefined;
 			if (hit) {
@@ -151,7 +152,7 @@ function boundViolation(
 	}
 	const name = toks[start - 2].rawText;
 	if (shape === 'unallocated') {
-		return { span: { start: span.start + toks[start].start, end: span.start + toks[step.at].end }, message: `${name} reads the bounds of '${step.display}', which ${NO_ELEMENTS}` };
+		return { span: { start: span.start + toks[start].start, end: span.start + toks[step.at].end }, message: t('vba.diag.typeFieldArrays.readsTheBoundsOfWhich', { name, display: step.display, NO_ELEMENTS }) };
 	}
 	const close = matchParenFrom(toks, start - 1);
 	const dimension = after === ',' && close > step.at + 2 ? toks.slice(step.at + 2, close) : [];
@@ -165,7 +166,7 @@ function boundViolation(
 	}
 	return {
 		span: { start: span.start + dimension[0].start, end: span.start + dimension[0].end },
-		message: `${name} asks for dimension ${value} of '${step.display}', which has ${pluralizeCount(shape.dims.length, 'dimension')}. ${SUBSCRIPT_ERROR}`,
+		message: t('vba.diag.typeFieldArrays.asksForDimensionOfWhichHas', { name, value, display: step.display, count: pluralizeCount(shape.dims.length, 'dimension'), SUBSCRIPT_ERROR }),
 	};
 }
 
@@ -207,14 +208,14 @@ function lenOfArrays(
 		const array = arrayNamed(toks, from, to, symbols, proc, types, subject);
 		const at = { start: span.start + toks[from].start, end: span.start + toks[to].end };
 		if (array && toks[i - 1]?.rawText !== '.') {
-			out.push({ span: at, rule: 'variableRequired', message: `'${array.display}' is an array, which ${toks[i].rawText} cannot take. This is a VBE compile error: Variable required - can't assign to this expression.` });
+			out.push({ span: at, rule: 'variableRequired', message: t('vba.diag.typeFieldArrays.isAnArrayWhichCannotTake', { display: array.display, token: toks[i].rawText }) });
 		} else if (!array && toks[i - 1]?.rawText !== '.') {
 			const type = nonStringValueType(toks.slice(from, to + 1), symbols, proc, valueType);
 			if (type) {
-				out.push({ span: at, rule: 'variableRequired', message: `${toks[i].rawText} of ${/^[AEIOU]/.test(type) ? 'an' : 'a'} ${type} reports a variable's storage size, and '${toks.slice(from, to + 1).map((tok) => tok.rawText).join('')}' is no variable. This is a VBE compile error: Variable required - can't assign to this expression.` });
+				out.push({ span: at, rule: 'variableRequired', message: t('vba.diag.typeFieldArrays.ofReportsAVariableSStorage', { token: toks[i].rawText, type: /^[AEIOU]/.test(type) ? 'an' : 'a', type2: type, list: toks.slice(from, to + 1).map((tok) => tok.rawText).join('') }) });
 			}
 		} else if (array && array.elementType !== 'byte') {
-			out.push({ span: at, rule: 'variantValueMisuse', message: `'${array.display}' is an array, and not of Byte, so VBA.${toks[i].rawText} cannot convert it to a string. This will raise Run-time error '13': Type mismatch.` });
+			out.push({ span: at, rule: 'variantValueMisuse', message: t('vba.diag.typeFieldArrays.isAnArrayAndNotOf', { display: array.display, token: toks[i].rawText }) });
 		}
 	}
 	return out;

@@ -39,6 +39,7 @@ import {
 	tokenText,
 } from '../walker';
 import { namesIn } from './shared';
+import { t } from '../../i18n';
 
 /** Word collections whose Add refuses a name already in, by lowercased member. */
 const WORD_NAMED: ReadonlyMap<string, { error: string; noun: string }> = new Map([
@@ -101,7 +102,7 @@ export function checkDocumentNames(
 			const taken = holder(key, lower);
 			if (taken !== undefined) {
 				const who = taken.startsWith('#') ? 'a slide the code added' : `'${taken}', another slide the code added`;
-				push('hostArgumentOutOfRange', `"${name}" is the name of ${who}, and slide names ignore case. This will raise Run-time error '-2147188160': Another slide already has this name.`, at(nameAt));
+				push('hostArgumentOutOfRange', t('vba.diag.documentNames.isTheNameOfAndSlide', { name, who }), at(nameAt));
 			}
 			state.set(key, new Set([lower]));
 		};
@@ -133,7 +134,7 @@ export function checkDocumentNames(
 				const actualDocument = collection > 0 && resolveReceiverTypeAt(source, node.span.start + toks[collection - 1].end, memberCtx) === 'Word.Document';
 				const add = actualDocument ? candidate : undefined;
 				if (add && add.name === '' && add.key.endsWith('.customdocumentproperties')) {
-					push('hostArgumentOutOfRange', `A custom property needs a name, and "" is none. This will raise Run-time error '-2147418113': Automation error.`, at(add.nameToken));
+					push('hostArgumentOutOfRange', t('vba.diag.documentNames.aCustomPropertyNeedsAName'), at(add.nameToken));
 				}
 				if (add) {
 					// Arguments can invoke helpers/getters before Add runs.
@@ -147,7 +148,7 @@ export function checkDocumentNames(
 					const name = add.name.toLowerCase();
 					if (held.has(name)) {
 						const kind = WORD_NAMED.get(add.key.slice(add.key.lastIndexOf('.') + 1))!;
-						push('hostArgumentOutOfRange', `The ${kind.noun} "${add.name}" was already added to ${add.chain}, and the names ignore case. This will raise Run-time error ${kind.error}.`, at(add.nameToken));
+						push('hostArgumentOutOfRange', t('vba.diag.documentNames.theWasAlreadyAddedToAnd', { noun: kind.noun, name: add.name, chain: add.chain, error: kind.error }), at(add.nameToken));
 					}
 					forget([...namesIn(source, node.span)].filter((lower) => lower !== add.key.split('.')[0]));
 					held.add(name);

@@ -27,6 +27,7 @@ import { typeMemberStatesAt, type MemberStatesAt } from '../typeMemberState';
 import { isKnownObjectAssignmentType, isKnownScalarType, normalizeType } from '../typeInference';
 import { activeModuleMembers, isInactiveNode, matchParenFrom, statementTokens, statementTokensAfterLeadingLabel, tokenName, tokenText } from '../walker';
 import { moduleOptionBase, redimTargetBounds } from './arrays';
+import { t } from '../../i18n';
 
 const NOT_SET = `This will raise Run-time error '91': Object variable or With block variable not set.`;
 
@@ -160,7 +161,7 @@ function fieldUseMisuse(
 	if (!step.field.isArray && toks[step.at + 1]?.rawText === '(') {
 		const type = step.field.type;
 		if (type && (types.has(type) || (normalizeType(type) !== 'variant' && isKnownScalarType(normalizeType(type) ?? '')))) {
-			return { rule: 'scalarIndexed', message: `'${shown}' is declared As ${declared}, which is no array to index. This is a VBE compile error: Expected array.`, span: at };
+			return { rule: 'scalarIndexed', message: t('vba.diag.typeMembers.isDeclaredAsWhichIsNo', { shown, declared }), span: at };
 		}
 		return undefined;
 	}
@@ -170,10 +171,10 @@ function fieldUseMisuse(
 	}
 	const wholeArgument = (after === undefined || after.rawText === ')' || after.rawText === ',') ;
 	if (before?.rawText === '(' && ['ubound', 'lbound'].includes(word(toks[start - 2])) && wholeArgument && kind !== 'array' && kind !== 'variant') {
-		return { rule: 'arrayBoundRequiresArray', message: `${toks[start - 2].rawText} takes an array, and '${shown}' is declared As ${declared}. This is a VBE compile error: Expected array.`, span: at };
+		return { rule: 'arrayBoundRequiresArray', message: t('vba.diag.typeMembers.takesAnArrayAndIsDeclared', { token: toks[start - 2].rawText, shown, declared }), span: at };
 	}
 	if ((word(after) === 'is' || (word(before) === 'is' && word(toks[start - 2]) !== 'typeof')) && (kind === 'scalar' || kind === 'udt' || kind === 'array')) {
-		return { rule: 'isOperatorNonObject', message: `The 'Is' operator requires object operands, but '${shown}' is ${kind === 'array' ? 'an array' : `declared As ${declared}`}. This is a VBE compile error: Type mismatch.`, span: at };
+		return { rule: 'isOperatorNonObject', message: t('vba.diag.typeMembers.theIsOperatorRequiresObjectOperands', { shown, arg: kind === 'array' ? 'an array' : `declared As ${declared}` }), span: at };
 	}
 	const head = word(toks[0]);
 	const target = (start === 0 || (start === 1 && head === 'let')) && after?.rawText === '=';
@@ -185,22 +186,22 @@ function fieldUseMisuse(
 	const elementType = normalizeType(step.field.type);
 	const stringValue = value.length === 1 && value[0].kind === 'stringLiteral' && elementType !== 'byte';
 	if (target && kind === 'array' && (isFixedArrayField(step.field) || numberValue || stringValue)) {
-		return { rule: 'arrayTargetAssignment', message: `'${shown}' is an array, which a value cannot be assigned to whole. This is a VBE compile error: Can't assign to array.`, span: at };
+		return { rule: 'arrayTargetAssignment', message: t('vba.diag.typeMembers.isAnArrayWhichAValue', { shown }), span: at };
 	}
 	// `t.f = Split("a b")` gives a String array to a number array: 13
 	// (issue #604, measured in Excel 16.0).
 	if (target && kind === 'array' && elementType !== undefined && isKnownScalarType(elementType) && !['string', 'byte', 'boolean', 'date'].includes(elementType)
 		&& word(value[0]) === 'split' && value[1]?.rawText === '(' && matchParenFrom(value, 1) === value.length - 1) {
-		return { rule: 'assignmentTypeMismatch', message: `'${shown}' is an array of ${declared.replace(/\(\)$/, '')}, and Split gives an array of String. This will raise Run-time error '13': Type mismatch.`, span: at };
+		return { rule: 'assignmentTypeMismatch', message: t('vba.diag.typeMembers.isAnArrayOfAndSplit', { shown, arg: declared.replace(/\(\)$/, '') }), span: at };
 	}
 	if (target && kind === 'udt' && value.length === 1 && ['integerLiteral', 'floatLiteral', 'stringLiteral'].includes(value[0].kind)) {
-		return { rule: 'udtValueMismatch', message: `'${shown}' is a ${declared}, which ${value[0].rawText} cannot be assigned to. This is a VBE compile error: Type mismatch.`, span: at };
+		return { rule: 'udtValueMismatch', message: t('vba.diag.typeMembers.isAWhichCannotBeAssigned', { shown, declared, token: value[0].rawText }), span: at };
 	}
 	if (start === 1 && head === 'set' && after?.rawText === '=' && kind === 'array') {
-		return { rule: 'arrayTargetAssignment', message: `'${shown}' is an array, which Set cannot assign to. This is a VBE compile error: Can't assign to array.`, span: at };
+		return { rule: 'arrayTargetAssignment', message: t('vba.diag.typeMembers.isAnArrayWhichSetCannot', { shown }), span: at };
 	}
 	if (start === 1 && head === 'set' && after?.rawText === '=' && kind === 'udt') {
-		return { rule: 'setRequiresObject', message: `'${shown}' is a ${declared}, no object variable for Set. This is a VBE compile error: Object required.`, span: at };
+		return { rule: 'setRequiresObject', message: t('vba.diag.typeMembers.isANoObjectVariableFor', { shown, declared }), span: at };
 	}
 	const nonAssignHead = head === 'if' || head === 'elseif' || head === 'do' || head === 'while' || head === 'select' || head === 'case';
 	const assignAt = nonAssignHead ? -1 : toks.findIndex((tok) => tok.rawText === '=');
@@ -208,17 +209,17 @@ function fieldUseMisuse(
 	const operatorAfter = after !== undefined && VALUE_OPERATORS.has(word(after)) && !target && end + 1 !== assignAt;
 	if (operatorBefore || operatorAfter) {
 		if ((kind === 'array' || kind === 'udt') && !uncheckedAggregateOperators(toks, start - 1, operatorBefore, end + 1, operatorAfter)) {
-			return { rule: 'nonScalarBinaryOperand', message: `The '${(operatorAfter ? after : before)!.rawText}' operator requires a scalar operand, but '${shown}' is ${kind === 'array' ? 'an array' : `a ${declared}`}. This is a VBE compile error: Type mismatch.`, span: at };
+			return { rule: 'nonScalarBinaryOperand', message: t('vba.diag.typeMembers.theOperatorRequiresAScalarOperand', { token: (operatorAfter ? after : before)!.rawText, shown, arg: kind === 'array' ? 'an array' : `a ${declared}` }), span: at };
 		}
 		if (kind === 'object' && normalizeType(step.field.type) === 'collection') {
-			return { rule: 'collectionOperand', message: `'${shown}' is a Collection: its default member Item needs an index, so '${(operatorAfter ? after : before)!.rawText}' has no value to work on. This is a VBE compile error: Argument not optional.`, span: at };
+			return { rule: 'collectionOperand', message: t('vba.diag.typeMembers.isACollectionItsDefaultMember', { shown, token: (operatorAfter ? after : before)!.rawText }), span: at };
 		}
 	}
 	if (kind === 'object' && normalizeType(step.field.type) === 'collection' && before?.rawText === '(' && word(toks[start - 2]) === 'len' && after?.rawText === ')') {
-		return { rule: 'collectionOperand', message: `'${shown}' is a Collection: its default member Item needs an index, so Len has no value to take. This is a VBE compile error: Argument not optional.`, span: at };
+		return { rule: 'collectionOperand', message: t('vba.diag.typeMembers.isACollectionItsDefaultMember2', { shown }), span: at };
 	}
 	if (kind === 'array' && after?.rawText === '.' && tokenName(toks[end + 2])) {
-		return { rule: 'scalarMemberAccess', message: `Member access on '${shown}' is invalid because it is an array. This is a VBE compile error: Invalid qualifier.`, span: { start: at.start, end: span.start + toks[end + 2].end } };
+		return { rule: 'scalarMemberAccess', message: t('vba.diag.typeMembers.memberAccessOnIsInvalidBecause', { shown }), span: { start: at.start, end: span.start + toks[end + 2].end } };
 	}
 	// A Type read whole into a Variant: `Main = t.f`.
 	if (kind === 'udt' && assignAt === 1 && start === 2 && after === undefined) {
@@ -226,7 +227,7 @@ function fieldUseMisuse(
 		const local = lhs ? variableSymbolIn(symbols, proc, lhs) : undefined;
 		const intoVariant = lhs === proc.name.toLowerCase() ? !proc.returnType || normalizeType(proc.returnType) === 'variant' : local !== undefined && !local.isArray && (!local.asType || normalizeType(local.asType) === 'variant');
 		if (intoVariant) {
-			return { rule: 'udtVariantCoercion', message: `'${shown}' is a ${declared}, which a Variant cannot hold. This is a VBE compile error: Only user-defined types defined in public object modules can be coerced to or from a variant or passed to late-bound functions.`, span: at };
+			return { rule: 'udtVariantCoercion', message: t('vba.diag.typeMembers.isAWhichAVariantCannot', { shown, declared }), span: at };
 		}
 	}
 	// An argument of a call statement to a procedure of the module: `TakeV t.f`.
@@ -246,10 +247,10 @@ function fieldUseMisuse(
 		const paramType = normalizeType(param?.asType);
 		if (param && !param.paramArray && !param.isArray) {
 			if (kind === 'udt' && param.byVal && (!paramType || paramType === 'variant')) {
-				return { rule: 'udtVariantCoercion', message: `'${shown}' is a ${declared}, which the ByVal Variant '${param.name}' of '${procedure.name}' cannot take. This is a VBE compile error: Only user-defined types defined in public object modules can be coerced to or from a variant or passed to late-bound functions.`, span: at };
+				return { rule: 'udtVariantCoercion', message: t('vba.diag.typeMembers.isAWhichTheByvalVariant', { shown, declared, name: param.name, name2: procedure.name }), span: at };
 			}
 			if (!byValCopy && !param.byVal && paramType && paramType !== 'variant' && (kind === 'array' || ((kind === 'udt' || kind === 'variant') && paramType !== normalizeType(step.field.type)))) {
-				return { rule: 'byRefArgumentTypeMismatch', message: `ByRef argument '${param.name}' of '${procedure.name}' expects ${param.asType}, but '${shown}' is ${kind === 'array' ? 'an array' : `declared As ${declared}`}. This is a VBE compile error: ByRef argument type mismatch.`, span: at };
+				return { rule: 'byRefArgumentTypeMismatch', message: t('vba.diag.typeMembers.byrefArgumentOfExpectsButIs', { name: param.name, name2: procedure.name, asType: param.asType, shown, arg: kind === 'array' ? 'an array' : `declared As ${declared}` }), span: at };
 			}
 		}
 	}
@@ -298,31 +299,31 @@ function heldValueMisuse(
 	const call = before?.rawText === '(' && after?.rawText === ')' ? tokenText(toks[start - 2]) : '';
 	const isOperand = tokenText(after) === 'is' || (tokenText(before) === 'is' && tokenText(toks[start - 2]) !== 'typeof');
 	if (state === 'nothing' && (operatorBefore || operatorAfter || letRead || call === 'len' || call === 'lenb')) {
-		return { rule: 'objectVariableNotSet', message: `'${shown}' is an object member that nothing has Set here, so it has no value to read. ${NOT_SET}`, span: at };
+		return { rule: 'objectVariableNotSet', message: t('vba.diag.typeMembers.isAnObjectMemberThatNothing', { shown, NOT_SET }), span: at };
 	}
 	if (state === 'empty' && (call === 'ubound' || call === 'lbound')) {
-		return { rule: 'variantValueMisuse', message: `'${shown}' is a Variant that still holds Empty, which is no array for ${toks[start - 2].rawText}. This will raise Run-time error '13': Type mismatch.`, span: at };
+		return { rule: 'variantValueMisuse', message: t('vba.diag.typeMembers.isAVariantThatStillHolds', { shown, token: toks[start - 2].rawText }), span: at };
 	}
 	if (state === 'empty' && isOperand) {
-		return { rule: 'variantValueMisuse', message: `'${shown}' is a Variant that still holds Empty, not an object, so Is cannot compare it. This will raise Run-time error '424': Object required.`, span: at };
+		return { rule: 'variantValueMisuse', message: t('vba.diag.typeMembers.isAVariantThatStillHolds2', { shown }), span: at };
 	}
 	if (state === 'emptyCollection' && letRead) {
-		return { rule: 'objectDefaultValue', message: `'${shown}' is a Collection: its default member Item needs an index, so it has no value to read here. This will raise Run-time error '450': Wrong number of arguments or invalid property assignment.`, span: at };
+		return { rule: 'objectDefaultValue', message: t('vba.diag.typeMembers.isACollectionItsDefaultMember3', { shown }), span: at };
 	}
 	if (state === 'emptyCollection' && after?.rawText === '(') {
-		return { rule: 'collectionIndexOutOfRange', message: `'${shown}' holds nothing here, so no index reaches an element. This will raise Run-time error '5': Invalid procedure call or argument.`, span: at };
+		return { rule: 'collectionIndexOutOfRange', message: t('vba.diag.typeMembers.holdsNothingHereSoNoIndex', { shown }), span: at };
 	}
 	const numberAt = operatorAfter && ARITHMETIC.has(tokenText(after)) ? end + 2 : operatorBefore && ARITHMETIC.has(tokenText(before)) ? start - 2 : -1;
 	const number = toks[numberAt];
 	if (state === 'emptyString' && number && (number.kind === 'integerLiteral' || number.kind === 'floatLiteral')) {
 		const held = step.field.fixedLength === undefined ? 'holds ""' : 'holds only spaces';
-		return { rule: 'stringArithmeticCoercion', message: `Operator '${(numberAt > end ? after : before)!.rawText}' coerces '${shown}', which ${held}, to a number. This will raise Run-time error '13': Type mismatch.`, span: at };
+		return { rule: 'stringArithmeticCoercion', message: t('vba.diag.typeMembers.operatorCoercesWhichToANumber', { token: (numberAt > end ? after : before)!.rawText, shown, held }), span: at };
 	}
 	if (state === 'empty' && after?.rawText === '(') {
-		return { rule: 'variantValueMisuse', message: `'${shown}' is a Variant that still holds Empty, which takes no index. This will raise Run-time error '13': Type mismatch.`, span: at };
+		return { rule: 'variantValueMisuse', message: t('vba.diag.typeMembers.isAVariantThatStillHolds3', { shown }), span: at };
 	}
 	if (state === 'empty' && after?.rawText === '.' && tokenName(toks[end + 2])) {
-		return { rule: 'variantValueMisuse', message: `'${shown}' is a Variant that still holds Empty, not an object, so it has no ${toks[end + 2].rawText}. This will raise Run-time error '424': Object required.`, span: at };
+		return { rule: 'variantValueMisuse', message: t('vba.diag.typeMembers.isAVariantThatStillHolds4', { shown, token: toks[end + 2].rawText }), span: at };
 	}
 	return undefined;
 }
@@ -349,7 +350,7 @@ function checkEraseOfEmpty(
 			continue;
 		}
 		if (statesAt(stmt, stmt.span.start + toks[i].start).get(step.path) === 'empty') {
-			push('variantValueMisuse', `'${step.display}' is a Variant that still holds Empty, which is not an array for Erase to act on. This will raise Run-time error '13': Type mismatch.`, { start: stmt.span.start + toks[i].start, end: stmt.span.start + toks[step.at].end });
+			push('variantValueMisuse', t('vba.diag.typeMembers.isAVariantThatStillHolds5', { display: step.display }), { start: stmt.span.start + toks[i].start, end: stmt.span.start + toks[step.at].end });
 		}
 	}
 }
@@ -378,13 +379,13 @@ function checkForEachFields(
 			const kind = step && (step.close ?? step.at) === toks.length - 1 ? fieldKind(step, types, isObjectType) : undefined;
 			const state = step?.path && kind ? statesAt(node, span.start).get(step.path) : undefined;
 			if (step && (kind === 'scalar' || kind === 'udt')) {
-				push('forEachSourceType', `For Each source '${step.display}' must be a collection object or array, but it is declared As ${step.field.typeName}. This is a VBE compile error: For Each may only iterate over a collection object or an array.`, span);
+				push('forEachSourceType', t('vba.diag.typeMembers.forEachSourceMustBeA', { display: step.display, typeName: step.field.typeName }), span);
 			} else if (step && state === 'nothing') {
-				push('objectVariableNotSet', `'${step.display}' is an object member that nothing has Set here, so it is Nothing when For Each asks it for its elements. This will raise Run-time error '424': Object required.`, span);
+				push('objectVariableNotSet', t('vba.diag.typeMembers.isAnObjectMemberThatNothing2', { display: step.display }), span);
 			} else if (step && state === 'unallocated') {
-				push('unallocatedDynamicArrayAccess', `Dynamic array '${step.display}' is not allocated when For Each asks it for its elements. This will raise Run-time error '92': For loop not initialized.`, span);
+				push('unallocatedDynamicArrayAccess', t('vba.diag.typeMembers.dynamicArrayIsNotAllocatedWhen', { display: step.display }), span);
 			} else if (step && state === 'empty') {
-				push('variantValueMisuse', `'${step.display}' is a Variant that still holds Empty, which For Each cannot step through. This will raise Run-time error '13': Type mismatch.`, span);
+				push('variantValueMisuse', t('vba.diag.typeMembers.isAVariantThatStillHolds6', { display: step.display }), span);
 			}
 		}
 		if ('body' in node && Array.isArray(node.body)) {
@@ -407,7 +408,7 @@ function scalarQualifier(
 		if (value && type && isKnownScalarType(type) && toks[end + 1]?.rawText === '.') {
 			return {
 				rule: 'scalarMemberAccess',
-				message: `Member access on '${step.display}' is invalid because it is declared as ${step.field.typeName}. This is a VBE compile error: Invalid qualifier.`,
+				message: t('vba.diag.typeMembers.memberAccessOnIsInvalidBecause2', { display: step.display, typeName: step.field.typeName }),
 				span: { start: span.start + toks[start].start, end: span.start + toks[end + 1].end },
 			};
 		}
@@ -433,7 +434,7 @@ function nothingAccess(
 		if (statesAt(stmt, span.start + toks[start].start).get(step.path) === 'nothing') {
 			return {
 				rule: 'objectVariableNotSet',
-				message: `'${step.display}' is an object member that nothing has Set here, so it is Nothing. ${NOT_SET}`,
+				message: t('vba.diag.typeMembers.isAnObjectMemberThatNothing3', { display: step.display, NOT_SET }),
 				span: { start: span.start + toks[start].start, end: span.start + toks[step.at].end },
 			};
 		}
@@ -460,7 +461,7 @@ function checkWithObject(
 		if (statesAt(stmt, stmt.span.start + toks[i].start).get(subject.path) === 'nothing') {
 			push(
 				'objectVariableNotSet',
-				`The With object '${subject.display}' is an object member that nothing has Set, so it is Nothing here. ${NOT_SET}`,
+				t('vba.diag.typeMembers.theWithObjectIsAnObject', { display: subject.display, NOT_SET }),
 				{ start: stmt.span.start + toks[i].start, end: stmt.span.start + toks[i + 1].end },
 			);
 		}
@@ -497,7 +498,7 @@ function checkResizes(
 			const variable = variableSymbolIn(symbols, proc, tokenName(group[0])?.toLowerCase() ?? '');
 			const type = variable && !variable.isArray ? typeKey(variable.asType) : undefined;
 			if (type && types.has(type)) {
-				push('eraseRequiresArray', `Erase target '${group[0].rawText}' is a user-defined type, not an array. This is a VBE compile error: Expected array.`, at(group[0]));
+				push('eraseRequiresArray', t('vba.diag.typeMembers.eraseTargetIsAUserDefined', { token: group[0].rawText }), at(group[0]));
 			}
 			continue;
 		}
@@ -511,11 +512,11 @@ function checkResizes(
 		const notArray = !step.field.isArray && step.field.type !== undefined && normalizeType(step.field.type) !== 'variant'
 			&& (isKnownScalarType(normalizeType(step.field.type) ?? '') || types.has(step.field.type) || isObjectType(step.field.type));
 		if (head === 'redim' && isFixedArrayField(step.field) && step.open !== undefined) {
-			push('fixedArrayRedim', `'${step.display}' is a fixed-size array member, which ReDim cannot resize. This is a VBE compile error: Array already dimensioned.`, at(group[step.at]));
+			push('fixedArrayRedim', t('vba.diag.typeMembers.isAFixedSizeArrayMember', { display: step.display }), at(group[step.at]));
 		} else if (head === 'redim' && notArray && group[step.at + 1]?.rawText === '(') {
-			push('scalarRedim', `ReDim target '${step.display}' must be an array or Variant, but it is declared As ${step.field.typeName}. This is a VBE compile error: Expected array.`, at(group[step.at]));
+			push('scalarRedim', t('vba.diag.typeMembers.redimTargetMustBeAnArray', { display: step.display, typeName: step.field.typeName }), at(group[step.at]));
 		} else if (head === 'erase' && notArray && step.at === group.length - 1) {
-			push('eraseRequiresArray', `Erase target '${step.display}' must be an array or Variant, but it is declared As ${step.field.typeName}. This is a VBE compile error: Expected array.`, at(group[step.at]));
+			push('eraseRequiresArray', t('vba.diag.typeMembers.eraseTargetMustBeAnArray', { display: step.display, typeName: step.field.typeName }), at(group[step.at]));
 		} else if (head === 'erase' && step.field.isArray && step.open !== undefined && step.close === group.length - 1 && step.close > step.open + 1
 			&& step.field.type !== undefined && normalizeType(step.field.type) !== 'variant'
 			&& !group.slice(step.open + 1, step.close).some((tok, i, inner) => (tokenText(tok) === 'to' && inner[i - 1]?.rawText !== '.' && inner[i - 1]?.rawText !== '!')
@@ -529,7 +530,7 @@ function checkResizes(
 			// The subscript as written, a space inside it where the source has one.
 			const element = step.display + group.slice(step.open, step.close + 1)
 				.map((tok, i, all) => (i > 0 && tok.start > all[i - 1].end ? ' ' : '') + tok.rawText).join('');
-			push('eraseRequiresArray', `Erase target '${element}' is one element of the array member '${step.display}', and Erase takes the whole array, as in Erase ${step.display}. This is a VBE compile error: Expected array.`, at(group[step.close]));
+			push('eraseRequiresArray', t('vba.diag.typeMembers.eraseTargetIsOneElementOf', { element, display: step.display }), at(group[step.close]));
 		}
 	}
 }

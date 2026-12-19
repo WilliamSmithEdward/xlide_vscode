@@ -40,6 +40,7 @@ import {
 import { lateBoundReceiver, memberAssignmentTarget } from './assignments';
 import { resolveExactMemberCompletion } from '../typeInference';
 import { isParenlessArgumentStart } from './expressions';
+import { t } from '../../i18n';
 
 /**
  * Whether the statement assigns to a member or an array element that takes any
@@ -295,7 +296,7 @@ export function checkStatementForms(
 				const calleeName = target === undefined ? tokenName(toks[callee])?.toLowerCase() : undefined;
 				if (calleeName && toks[callee + 1]?.rawText !== '.' && toks[callee + 1]?.rawText !== '=' && otherModules.has(calleeName)
 					&& !locals.has(calleeName) && !ownNames.has(calleeName) && !isLabel(callee)) {
-					push('malformedStatement', `'${toks[callee].rawText}' names a module of this project before any procedure in it, so it cannot be called bare from another module; write ${toks[callee].rawText}.${toks[callee].rawText}. This is a VBE compile error: Expected variable or procedure, not module.`, at(callee));
+					push('malformedStatement', t('vba.diag.statementForms.namesAModuleOfThisProject', { token: toks[callee].rawText }), at(callee));
 				}
 				// `Range("A1").Value = c`, `k.w = c`, `a(0) = c`: an assignment to a
 				// member or an element that holds a Variant, or whose receiver binds
@@ -347,7 +348,7 @@ export function checkStatementForms(
 						&& toks[i - 1]?.rawText === '.' && toks[i + 1]?.rawText !== '.' && tokenText(toks[i - 3]) !== 'addressof'
 						&& mightBeClassSub(name)
 						&& projectClassMemberAt(source, span.start + toks[i - 1].end, name, memberCtx)?.sub) {
-						push('subUsedAsValue', `'${name}' is a Sub of the class, which returns nothing, so it cannot be used as a value. This is a VBE compile error: Expected Function or variable.`, at(i));
+						push('subUsedAsValue', t('vba.diag.statementForms.isASubOfTheClass', { name }), at(i));
 						continue;
 					}
 					// `Main = F`, `MsgBox F`, `Debug.Print F`, `If F = "" Then`,
@@ -384,7 +385,7 @@ export function checkStatementForms(
 						// error that expression-call-requires-parens reports (issue #1726).
 						&& !bareArgumentStart
 						&& !isLabel(i)) {
-						push('argumentCount', `'${name}' needs an argument, and is read here with none. This is a VBE compile error: Argument not optional.`, at(i));
+						push('argumentCount', t('vba.diag.statementForms.needsAnArgumentAndIsRead', { name }), at(i));
 						continue;
 					}
 					if (!name || toks[i - 1]?.rawText === '.' || toks[i - 1]?.rawText === '!' || toks[i + 1]?.rawText === ':=' || i === eq - 1) {
@@ -393,7 +394,7 @@ export function checkStatementForms(
 					// `Main = Foo()` reads the module Foo too (issue #369).
 					const nameLower = name.toLowerCase();
 					if (i !== callee && toks[i + 1]?.rawText !== '.' && otherModules.has(nameLower) && !locals.has(nameLower) && !ownNames.has(nameLower) && !isLabel(i)) {
-						push('malformedStatement', `'${name}' names a module of this project before any procedure in it, so it cannot be used bare from another module; write ${name}.${name}. This is a VBE compile error: Expected variable or procedure, not module.`, at(i));
+						push('malformedStatement', t('vba.diag.statementForms.namesAModuleOfThisProject2', { name }), at(i));
 						continue;
 					}
 					// `Main = E` reads an Enum type as a value (issue #436, measured
@@ -401,7 +402,7 @@ export function checkStatementForms(
 					// So does TypeName(E) (issue #639).
 					const typeNameArgument = tokenText(toks[i - 2]) === 'typename' && toks[i - 1]?.rawText === '(' && toks[i + 1]?.rawText === ')';
 					if (((target && i === eq + 1 && toks.length === eq + 2) || typeNameArgument) && ownEnums.has(nameLower) && !locals.has(nameLower)) {
-						push('malformedStatement', `'${name}' names an Enum type, which has no value; name one of its members, as in ${name}.Member. This is a VBE compile error: Expected variable or procedure, not enum type.`, at(i));
+						push('malformedStatement', t('vba.diag.statementForms.namesAnEnumTypeWhichHas', { name }), at(i));
 						continue;
 					}
 					// `AddressOf TimerProc` takes the procedure's address, not its value.
@@ -419,7 +420,7 @@ export function checkStatementForms(
 						const through = argumentlessHostDefault(env.get(lower), memberCtx);
 						if (through) {
 							const typeName = env.get(lower)!;
-							push('argumentCount', `'${name}' is ${/^[aeiou]/i.test(typeName) ? 'an' : 'a'} ${typeName}, whose default member ${through} takes no argument. This is a VBE compile error: Wrong number of arguments or invalid property assignment.`, at(i));
+							push('argumentCount', t('vba.diag.statementForms.isWhoseDefaultMemberTakesNo', { name, arg: /^[aeiou]/i.test(typeName) ? 'an' : 'a', typeName, through }), at(i));
 							continue;
 						}
 					}
@@ -429,19 +430,19 @@ export function checkStatementForms(
 						const typeName = env.get(lower)!;
 						// A Collection's is builtin-arguments' (issue #242).
 						if (valueCall && normalizeType(typeName) !== 'collection') {
-							push('collectionOperand', `'${name}' is ${/^[aeiou]/i.test(typeName) ? 'an' : 'a'} ${typeName}: its default member Item needs an index, so ${toks[i - 2].rawText} has no value to take. This is a VBE compile error: Argument not optional.`, at(i));
+							push('collectionOperand', t('vba.diag.statementForms.isItsDefaultMemberItemNeeds', { name, arg: /^[aeiou]/i.test(typeName) ? 'an' : 'a', typeName, token: toks[i - 2].rawText }), at(i));
 							continue;
 						}
 						const previous = i - 1 === eq ? undefined : toks[i - 1];
 						const operator = [toks[i + 1], previous].find((tok) => tok && ((tok.kind === 'operator' && SCALAR_OPERATORS.has(tok.rawText)) || tokenText(tok) === 'mod'));
 						if (operator) {
-							push('collectionOperand', `'${name}' is ${/^[aeiou]/i.test(typeName) ? 'an' : 'a'} ${typeName}: its default member Item needs an index, so '${operator.rawText}' has no value to work on. This is a VBE compile error: Argument not optional.`, at(i));
+							push('collectionOperand', t('vba.diag.statementForms.isItsDefaultMemberItemNeeds2', { name, arg: /^[aeiou]/i.test(typeName) ? 'an' : 'a', typeName, operator: operator.rawText }), at(i));
 							continue;
 						}
 						// `s = c` with s a String: the whole value of a Let into a
 						// typed value (issue #221).
 						if (target && i === eq + 1 && toks.length === eq + 2 && typedValue(target.name.toLowerCase())) {
-							push('collectionOperand', `'${name}' is ${/^[aeiou]/i.test(typeName) ? 'an' : 'a'} ${typeName}: its default member Item needs an index, so it has no value for '${target.name}' to take. This is a VBE compile error: Argument not optional.`, at(i));
+							push('collectionOperand', t('vba.diag.statementForms.isItsDefaultMemberItemNeeds3', { name, arg: /^[aeiou]/i.test(typeName) ? 'an' : 'a', typeName, name2: target.name }), at(i));
 							continue;
 						}
 					}
@@ -454,16 +455,16 @@ export function checkStatementForms(
 						const operator = [toks[i + 1], previous].find((tok) => tok && ((tok.kind === 'operator' && SCALAR_OPERATORS.has(tok.rawText)) || tokenText(tok) === 'mod'));
 						const intoTyped = !operator && target && i === eq + 1 && toks.length === eq + 2 && typedValue(target.name.toLowerCase());
 						if (valueCall) {
-							push('collectionOperand', `'${name}' is ${/^[aeiou]/i.test(typeName) ? 'an' : 'a'} ${typeName}: its default member ${holding.name} holds an object (${holding.returns}), so ${toks[i - 2].rawText} has no value to take. This is a VBE compile error: ${valueCall === 'len' ? "Variable required - can't assign to this expression" : 'Type mismatch'}.`, at(i));
+							push('collectionOperand', t('vba.diag.statementForms.isItsDefaultMemberHoldsAn', { name, arg: /^[aeiou]/i.test(typeName) ? 'an' : 'a', typeName, name2: holding.name, returns: holding.returns, token: toks[i - 2].rawText, type: valueCall === 'len' ? "Variable required - can't assign to this expression" : 'Type mismatch' }), at(i));
 							continue;
 						}
 						if (operator || intoTyped) {
-							push('collectionOperand', `'${name}' is ${/^[aeiou]/i.test(typeName) ? 'an' : 'a'} ${typeName}: its default member ${holding.name} holds an object (${holding.returns}), so ${operator ? `'${operator.rawText}' has no value to work on` : `it has no value for '${target!.name}' to take`}. This is a VBE compile error: Type mismatch.`, at(i));
+							push('collectionOperand', t('vba.diag.statementForms.isItsDefaultMemberHoldsAn2', { name, arg: /^[aeiou]/i.test(typeName) ? 'an' : 'a', typeName, name2: holding.name, returns: holding.returns, name3: operator ? `'${operator.rawText}' has no value to work on` : `it has no value for '${target!.name}' to take` }), at(i));
 							continue;
 						}
 					}
 					if (inExpr && !bareArgumentStart && subs.has(lower) && !notSubs.has(lower) && !locals.has(lower) && !env.has(lower) && !isLabel(i)) {
-						push('subUsedAsValue', `'${name}' is a Sub, which returns nothing, so it cannot be used as a value. This is a VBE compile error: Expected Function or variable.`, at(i));
+						push('subUsedAsValue', t('vba.diag.statementForms.isASubWhichReturnsNothing', { name }), at(i));
 					}
 				}
 			}
@@ -708,7 +709,7 @@ function checkRemPlacement(
 		// one-line If: `If x Then Rem note`, and `ElseIf x Then Rem note`.
 		const word = then > head ? toks[then + 1] : undefined;
 		if (word && tokenText(word) === 'rem' && !activity?.isInactive(word)) {
-			push('remAfterThen', "'Rem' cannot follow 'Then' on one line: a Rem comment starts only at the start of a statement. This is a VBE compile error: Syntax error.", remWord(word));
+			push('remAfterThen', t('vba.diag.statementForms.remCannotFollowThenOnOne'), remWord(word));
 		}
 		if (!oneLineIf && opener === 'if') {
 			if (then > head && then < toks.length - 1) {
@@ -728,7 +729,7 @@ function checkRemPlacement(
 			return;
 		}
 		const error = inBody(rem.start) ? 'Syntax error' : 'Expected: end of statement';
-		push('remAfterStatement', `'Rem' starts a comment only at the start of a statement, after a line number, a label or Else, or in a one-line If. Put a colon before it, or use an apostrophe. This is a VBE compile error: ${error}.`, remWord(rem));
+		push('remAfterStatement', t('vba.diag.statementForms.remStartsACommentOnlyAt', { error }), remWord(rem));
 	};
 	for (const token of tokenizeCached(source)) {
 		if (token.kind === 'newline' || token.kind === 'colon') {

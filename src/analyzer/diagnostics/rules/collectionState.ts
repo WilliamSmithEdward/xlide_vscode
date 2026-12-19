@@ -53,6 +53,7 @@ import {
 } from '../walker';
 import { bankersRound, nameMentions, namesIn } from './shared';
 import { arrayValueShape, moduleOptionBase, shapeSubscriptViolation, type FixedArrayBound } from './arrays';
+import { t } from '../../i18n';
 
 interface CollectionContents {
 	/** Keys in element order; undefined for an element added without a key. */
@@ -206,7 +207,7 @@ export function checkCollectionState(
 				if (item && (item.held === 'number' || item.held === 'string')) {
 					const first = value[0];
 					const last = value[value.length - 1];
-					push('variantValueMisuse', `'${value.map((tok) => tok.rawText).join('')}' holds a ${item.held}, not an object, so Set has nothing to assign. This will raise Run-time error '424': Object required.`, { start: node.span.start + first.start, end: node.span.start + last.end });
+					push('variantValueMisuse', t('vba.diag.collectionState.holdsANotAnObjectSo', { list: value.map((tok) => tok.rawText).join(''), held: item.held }), { start: node.span.start + first.start, end: node.span.start + last.end });
 				}
 				forgetCollection(states, lower);
 				for (const tok of value) {
@@ -369,7 +370,7 @@ export function replayedDiagnostic(base: Span, toks: readonly VbaToken[], lower:
 		const tight = i === 0 || tok.rawText === '.' || tok.rawText === ',' || tok.rawText === ')' || call[i - 1].rawText === '.' || call[i - 1].rawText === '(';
 		text += (tight ? '' : ' ') + tok.rawText;
 	});
-	return { rule: raised.rule, message: `'${toks[at].rawText}' runs ${text} here. ${raised.message}`, span: { start: base.start + arg.start, end: base.start + arg.end } };
+	return { rule: raised.rule, message: t('vba.diag.collectionState.runsHere', { token: toks[at].rawText, text, message: raised.message }), span: { start: base.start + arg.start, end: base.start + arg.end } };
 }
 
 /** A With block's subject: a name, or the tokens of an element, `c ( 1 )`. */
@@ -417,7 +418,7 @@ function checkScalarElements(source: string, node: BodyNode, states: ReadonlyMap
 		const isOperand = (tokenText(toks[at + 1]) === 'is' && tokenText(toks[at - 1]) !== 'typeof') || (tokenText(toks[at - 1]) === 'is' && tokenText(toks[at - 2]) !== 'typeof');
 		const member = toks[at + 1]?.rawText === '.' && tokenName(toks[at + 2]) !== undefined;
 		if (isOperand || member) {
-			push('variantValueMisuse', `'${toks[at].rawText}' holds an element of '${node.sourceExpression.trim()}', each a number or a string, not an object${member ? ' with members' : ' for Is to compare'}. This will raise Run-time error '424': Object required.`, { start: child.span.start + toks[at].start, end: child.span.start + toks[at].end });
+			push('variantValueMisuse', t('vba.diag.collectionState.holdsAnElementOfEachA', { token: toks[at].rawText, arg: node.sourceExpression.trim(), arg2: member ? ' with members' : ' for Is to compare' }), { start: child.span.start + toks[at].start, end: child.span.start + toks[at].end });
 		}
 		return;
 	}
@@ -707,7 +708,7 @@ function simulateFillingLoop(
 			if (key !== undefined && contents.keysKnown && contents.items.includes(key)) {
 				if (passes > 1) {
 					const keyToks = change.add!.keyToks!;
-					push('collectionKeyInUse', `On the pass of the For loop where '${node.controlVariable}' is ${typeof value === 'string' ? JSON.stringify(value) : value}, '${change.display}' already has an element with the key ${keyToks[0].rawText} from an earlier pass. This will raise Run-time error '457': This key is already associated with an element of this collection.`, { start: change.base + keyToks[0].start, end: change.base + keyToks[keyToks.length - 1].end });
+					push('collectionKeyInUse', t('vba.diag.collectionState.onThePassOfTheFor', { controlVariable: node.controlVariable, value: typeof value === 'string' ? JSON.stringify(value) : value, display: change.display, token: keyToks[0].rawText }), { start: change.base + keyToks[0].start, end: change.base + keyToks[keyToks.length - 1].end });
 				}
 				return undefined;
 			}
@@ -1082,21 +1083,21 @@ function literalKeyText(arg: readonly VbaToken[]): string | undefined {
 
 function reportIndex(name: string, state: CollectionContents, index: number, span: Span, push: PushFn): void {
 	if (state.items.length === 0) {
-		push('collectionIndexOutOfRange', `'${name}' holds nothing here, so no index reaches an element. This will raise Run-time error '5': Invalid procedure call or argument.`, span);
+		push('collectionIndexOutOfRange', t('vba.diag.collectionState.holdsNothingHereSoNoIndex', { name }), span);
 		return;
 	}
 	if (index < 1 || index > state.items.length) {
-		push('collectionIndexOutOfRange', `'${name}' holds ${state.items.length} element${state.items.length === 1 ? '' : 's'} here, indexed 1 to ${state.items.length}; ${index} is outside that. This will raise Run-time error '9': Subscript out of range.`, span);
+		push('collectionIndexOutOfRange', t('vba.diag.collectionState.holdsElementHereIndexed1To', { name, count: state.items.length, count2: state.items.length === 1 ? '' : 's', index }), span);
 	}
 }
 
 function reportKey(name: string, state: CollectionContents, key: string, span: Span, push: PushFn): boolean {
 	if (state.items.length === 0) {
-		push('collectionKeyNotFound', `'${name}' holds nothing here, so no key reaches an element. This will raise Run-time error '5': Invalid procedure call or argument.`, span);
+		push('collectionKeyNotFound', t('vba.diag.collectionState.holdsNothingHereSoNoKey', { name }), span);
 		return true;
 	}
 	if (state.keysKnown && !state.items.includes(key.toLowerCase())) {
-		push('collectionKeyNotFound', `No element of '${name}' was added with the key "${key}". This will raise Run-time error '5': Invalid procedure call or argument.`, span);
+		push('collectionKeyNotFound', t('vba.diag.collectionState.noElementOfWasAddedWith', { name, key }), span);
 		return true;
 	}
 	return false;
@@ -1137,36 +1138,36 @@ function addRefusal(name: string, state: CollectionContents, byName: ReadonlyMap
 		|| (keyLiteral.length === 1 && (tokenText(keyLiteral[0]) === 'true' || tokenText(keyLiteral[0]) === 'false')));
 	const emptyKey = keyLiteral.length === 1 && isEmpty(tokenName(keyLiteral[0])?.toLowerCase() ?? '');
 	if (emptyKey) {
-		return { rule: 'collectionAddArgument', message: `The key of '${name}.Add' is '${keyLiteral[0].rawText}', which is never assigned and so is Empty, not a string. This will raise Run-time error '13': Type mismatch.`, span: spanOf(keyLiteral) };
+		return { rule: 'collectionAddArgument', message: t('vba.diag.collectionState.theKeyOfAddIsWhich', { name, token: keyLiteral[0].rawText }), span: spanOf(keyLiteral) };
 	}
 	if (nonString) {
-		return { rule: 'collectionAddArgument', message: `The key of '${name}.Add' is ${keyLiteral.map((t) => t.rawText).join('')}, not a string. This will raise Run-time error '13': Type mismatch.`, span: spanOf(keyLiteral) };
+		return { rule: 'collectionAddArgument', message: t('vba.diag.collectionState.theKeyOfAddIsNot', { name, list: keyLiteral.map((t) => t.rawText).join('') }), span: spanOf(keyLiteral) };
 	}
 	// `k = 5` then `c.Add 1, k`: a local known to hold a number (issue #349).
 	const heldNumber = keyLiteral.length === 1 && tokenName(keyLiteral[0]) ? indexOf(keyLiteral) : undefined;
 	if (heldNumber !== undefined) {
-		return { rule: 'collectionAddArgument', message: `The key of '${name}.Add' is '${keyLiteral[0].rawText}', which holds the number ${heldNumber}, not a string. This will raise Run-time error '13': Type mismatch.`, span: spanOf(keyLiteral) };
+		return { rule: 'collectionAddArgument', message: t('vba.diag.collectionState.theKeyOfAddIsWhich2', { name, token: keyLiteral[0].rawText, heldNumber }), span: spanOf(keyLiteral) };
 	}
 	const before = byName.get('before');
 	const after = byName.get('after');
 	if (before && after) {
-		return { rule: 'collectionAddArgument', message: `'${name}.Add' is given both Before and After. This will raise Run-time error '5': Invalid procedure call or argument.`, span: spanOf(after) };
+		return { rule: 'collectionAddArgument', message: t('vba.diag.collectionState.addIsGivenBothBeforeAnd', { name }), span: spanOf(after) };
 	}
 	const position = before ?? after;
 	if (!position) {
 		return undefined;
 	}
 	if (state.items.length === 0) {
-		return { rule: 'collectionIndexOutOfRange', message: `'${name}' holds nothing here, so ${before ? 'Before' : 'After'} names no element. This will raise Run-time error '5': Invalid procedure call or argument.`, span: spanOf(position) };
+		return { rule: 'collectionIndexOutOfRange', message: t('vba.diag.collectionState.holdsNothingHereSoNamesNo', { name, arg: before ? 'Before' : 'After' }), span: spanOf(position) };
 	}
 	// `c.Add 2, "b", "zz"`: Before names a key no element has (issue #349).
 	const positionKey = literalKey(position);
 	if (positionKey !== undefined && state.keysKnown && !state.items.includes(positionKey)) {
-		return { rule: 'collectionAddArgument', message: `No element of '${name}' was added with the key ${position[0].rawText}, which ${before ? 'Before' : 'After'} names. This will raise Run-time error '5': Invalid procedure call or argument.`, span: spanOf(position) };
+		return { rule: 'collectionAddArgument', message: t('vba.diag.collectionState.noElementOfWasAddedWith2', { name, token: position[0].rawText, arg: before ? 'Before' : 'After' }), span: spanOf(position) };
 	}
 	const index = indexOf(position);
 	if (index !== undefined && (index < 1 || index > state.items.length)) {
-		return { rule: 'collectionIndexOutOfRange', message: `'${name}' holds ${state.items.length} element${state.items.length === 1 ? '' : 's'} here, indexed 1 to ${state.items.length}; ${before ? 'Before' : 'After'} is ${index}. This will raise Run-time error '9': Subscript out of range.`, span: spanOf(position) };
+		return { rule: 'collectionIndexOutOfRange', message: t('vba.diag.collectionState.holdsElementHereIndexed1To2', { name, count: state.items.length, count2: state.items.length === 1 ? '' : 's', arg: before ? 'Before' : 'After', index }), span: spanOf(position) };
 	}
 	return undefined;
 }
@@ -1192,7 +1193,7 @@ function add(name: string, state: CollectionContents, rawArgs: VbaToken[][], bas
 		state.keysKnown = false;
 	}
 	if (key !== undefined && state.keysKnown && state.items.includes(key)) {
-		push('collectionKeyInUse', `'${name}' already has an element with the key "${stringLiteralValue(keyArg[0].rawText)}" (keys compare without case). This will raise Run-time error '457': This key is already associated with an element of this collection.`, { start: base.start + keyArg[0].start, end: base.start + keyArg[keyArg.length - 1].end });
+		push('collectionKeyInUse', t('vba.diag.collectionState.alreadyHasAnElementWithThe', { name, arg: stringLiteralValue(keyArg[0].rawText) }), { start: base.start + keyArg[0].start, end: base.start + keyArg[keyArg.length - 1].end });
 		return;
 	}
 	if (args.length > 2 && args.slice(2).some((arg) => arg.length > 0)) {

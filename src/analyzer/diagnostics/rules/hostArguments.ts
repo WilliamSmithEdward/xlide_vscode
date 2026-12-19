@@ -91,6 +91,7 @@ import {
 } from '../walker';
 import { worksheetFunctionRefusal } from './worksheetFunctionArguments';
 import { WORD_BUILTIN_STYLES } from '../../host/wordBuiltinStyles';
+import { t } from '../../i18n';
 
 /**
  * Range members whose arguments are a cell address, a row and column, an
@@ -335,9 +336,9 @@ function checkSheetFacts(span: Span, toks: readonly VbaToken[], facts: SheetFact
 			// Intersect raises it too (issue #680, measured in Excel 16.0).
 			if (a.sheet !== b.sheet && facts?.distinct.has([a.sheet, b.sheet].sort().join('|'))) {
 				const method = word === 'union' ? 'Union' : 'Intersect';
-				push('hostArgumentOutOfRange', `${method} takes ranges of one sheet, and '${a.sheet}' and '${b.sheet}' are different sheets. This will raise Run-time error '1004': Method '${method}' of object '${owner}' failed.`, at(i, close));
+				push('hostArgumentOutOfRange', t('vba.diag.hostArguments.takesRangesOfOneSheetAnd', { method, sheet: a.sheet, sheet2: b.sheet, owner }), at(i, close));
 			} else if (word === 'intersect' && a.sheet === b.sheet && toks[close + 1]?.rawText === '.' && !overlaps(a.area, b.area)) {
-				push('hostArgumentOutOfRange', `${toks.slice(i + 2, close).map((tok) => tok.rawText).join('')} do not meet, so Intersect is Nothing and has no '.${toks[close + 2]?.rawText ?? ''}'. This will raise Run-time error '91': Object variable or With block variable not set.`, at(i, close));
+				push('hostArgumentOutOfRange', t('vba.diag.hostArguments.doNotMeetSoIntersectIs', { list: toks.slice(i + 2, close).map((tok) => tok.rawText).join(''), arg: toks[close + 2]?.rawText ?? '' }), at(i, close));
 			}
 			continue;
 		}
@@ -497,7 +498,7 @@ function checkProtectedSheets(source: string, proc: ProcedureNode, activity: Con
 				if ((words[i] === 'worksheets' || words[i] === 'sheets') && words[i + 1] === '.' && words[i + 2] === 'add') {
 					const book = words[i - 1] === '.' ? (books.has(words[i - 2]) && words[i - 3] !== '.' ? words[i - 2] : undefined) : 'activeworkbook';
 					if (book && protectedBooks.has(book)) {
-						push('hostArgumentOutOfRange', `${book === 'activeworkbook' && words[i - 1] !== '.' ? 'The active workbook' : `'${toks[i - 2].rawText}'`} has its structure protected here, so no sheet can be added. This will raise Run-time error '1004': ${STRUCTURE_ERRORS.add}.`, at(words[i - 1] === '.' ? i - 2 : i, i + 2));
+						push('hostArgumentOutOfRange', t('vba.diag.hostArguments.hasItsStructureProtectedHereSo', { arg: book === 'activeworkbook' && words[i - 1] !== '.' ? 'The active workbook' : `'${toks[i - 2].rawText}'`, add: STRUCTURE_ERRORS.add }), at(words[i - 1] === '.' ? i - 2 : i, i + 2));
 					}
 				}
 			}
@@ -534,7 +535,7 @@ function checkProtectedSheets(source: string, proc: ProcedureNode, activity: Con
 					// Another variable may name the same workbook or one of its sheets.
 					forgetAll();
 					if (held !== undefined && held !== '' && password !== undefined && password !== held && passwordArg) {
-						push('hostArgumentOutOfRange', `'${toks[0].rawText}' was protected with another password, which Unprotect must match. This will raise Run-time error '1004': The password you supplied is not correct.`, at(2, toks.length - 1));
+						push('hostArgumentOutOfRange', t('vba.diag.hostArguments.wasProtectedWithAnotherPasswordWhich', { token: toks[0].rawText }), at(2, toks.length - 1));
 						continue;
 					}
 					protectedBooks.delete(sheet);
@@ -548,7 +549,7 @@ function checkProtectedSheets(source: string, proc: ProcedureNode, activity: Con
 					: words[2] === 'delete' && toks.length === 3 ? 'delete'
 						: words[2] === 'copy' ? 'copy' : undefined;
 				if (change) {
-					push('hostArgumentOutOfRange', `'${toks[0].rawText}' is a sheet of a workbook whose structure is protected here, so its sheets cannot be changed. This will raise Run-time error '1004': ${STRUCTURE_ERRORS[change]}.`, at(0, 2));
+					push('hostArgumentOutOfRange', t('vba.diag.hostArguments.isASheetOfAWorkbook', { token: toks[0].rawText, arg: STRUCTURE_ERRORS[change] }), at(0, 2));
 					continue;
 				}
 			}
@@ -567,7 +568,7 @@ function checkProtectedSheets(source: string, proc: ProcedureNode, activity: Con
 					forgetAll();
 					// A sheet protected with no password takes any (issue #684).
 					if (held !== undefined && held !== '' && password !== undefined && password !== held && passwordArg) {
-						push('hostArgumentOutOfRange', `'${toks[0].rawText}' was protected with another password, which Unprotect must match. This will raise Run-time error '1004': The password you supplied is not correct.`, at(2, toks.length - 1));
+						push('hostArgumentOutOfRange', t('vba.diag.hostArguments.wasProtectedWithAnotherPasswordWhich', { token: toks[0].rawText }), at(2, toks.length - 1));
 						continue;
 					}
 					protectedSheets.delete(sheet);
@@ -618,7 +619,7 @@ function checkSpan(
 			// Out-of-grid spellings such as A0 or XFE1 can be defined names
 			// referring to multiple areas; a source-defined Range can do so too.
 			if (excelRange && parseA1Address(address)?.valid === true && /^\$?[A-Za-z]{1,3}\$?\d+(?::\$?[A-Za-z]{1,3}\$?\d+)?$/.test(address) && index > 1) {
-				push('hostArgumentOutOfRange', `Range("${address}") is one area, so Areas(${index}) names none. This will raise Run-time error '1004': Application-defined or object-defined error.`, at(i + 7, i + 7));
+				push('hostArgumentOutOfRange', t('vba.diag.hostArguments.rangeIsOneAreaSoAreas', { address, index }), at(i + 7, i + 7));
 			}
 		}
 		checkBeforeAndAfter(source, span, toks, memberCtx, push);
@@ -644,7 +645,7 @@ function checkSpan(
 				const error = collectionIndexError(host, collection, model);
 				push(
 					'hostArgumentOutOfRange',
-					`Index ${index} is never an element: ${host} collections start at 1. This will raise Run-time error '${error.number}': ${error.text}.`,
+					t('vba.diag.hostArguments.indexIsNeverAnElementCollections', { index, host, number: error.number, error: error.text }),
 					at(callee.openIndex + 1, callee.closeIndex - 1),
 				);
 				continue;
@@ -657,7 +658,7 @@ function checkSpan(
 				const error = collectionIndexError(host, collection, model);
 				push(
 					'hostArgumentOutOfRange',
-					`${chain}.Count + ${past} is past the last element of ${chain}. This will raise Run-time error '${error.number}': ${error.text}.`,
+					t('vba.diag.hostArguments.countIsPastTheLastElement', { chain, past, number: error.number, error: error.text }),
 					at(callee.openIndex + 1, callee.closeIndex - 1),
 				);
 				continue;
@@ -679,7 +680,7 @@ function checkSpan(
 				if (bad) {
 					push(
 						'hostArgumentOutOfRange',
-						`Document.Range takes character positions from 0, with End at or after Start. This will raise Run-time error '4608': Value out of range.`,
+						t('vba.diag.hostArguments.documentRangeTakesCharacterPositionsFrom'),
 						at(callee.openIndex + 1, callee.closeIndex - 1),
 					);
 				}
@@ -829,7 +830,7 @@ function checkArgumentLimits(
 		}
 		push(
 			'hostArgumentOutOfRange',
-			`${callee.receiver.slice(callee.receiver.indexOf('.') + 1)}.${callee.name} takes ${limit.parameter} ${limit.runs}; ${value} is outside that. This will raise Run-time error '${limit.error.number}': ${limit.error.text}.`,
+			t('vba.diag.hostArguments.takesIsOutsideThatThisWill', { text: callee.receiver.slice(callee.receiver.indexOf('.') + 1), name: callee.name, parameter: limit.parameter, runs: limit.runs, value, number: limit.error.number, token: limit.error.text }),
 			argSpan(span, arg!),
 		);
 	}
@@ -860,14 +861,14 @@ function checkWordNames(
 	if (callee.receiver === 'Word.Bookmarks') {
 		const why = name === '' ? 'is empty' : /^\d/.test(name) ? 'starts with a digit' : /[^\p{L}\p{N}_]/u.test(name) ? 'holds a character other than a letter, a digit or _' : undefined;
 		if (why) {
-			push('hostArgumentOutOfRange', `The bookmark name "${name}" ${why}: a bookmark name starts with a letter and holds letters, digits and _. This will raise Run-time error '5828': Bad bookmark name.`, argSpan(span, arg!));
+			push('hostArgumentOutOfRange', t('vba.diag.hostArguments.theBookmarkNameABookmarkName', { name, why }), argSpan(span, arg!));
 		}
 	} else if (callee.receiver === 'Word.Styles' && name.trim() === '') {
-		push('hostArgumentOutOfRange', `A style needs a name, and "${name}" is none. This will raise Run-time error '5167': This is not a valid style name.`, argSpan(span, arg!));
+		push('hostArgumentOutOfRange', t('vba.diag.hostArguments.aStyleNeedsANameAnd', { name }), argSpan(span, arg!));
 	} else if (callee.receiver === 'Word.Styles' && WORD_BUILTIN_STYLES.has(name.toLowerCase())) {
-		push('hostArgumentOutOfRange', `"${name}" is the name of a built-in style, which a style the code adds cannot take, in any case. This will raise Run-time error '5173': This style name already exists or is reserved for a built-in style.`, argSpan(span, arg!));
+		push('hostArgumentOutOfRange', t('vba.diag.hostArguments.isTheNameOfABuilt', { name }), argSpan(span, arg!));
 	} else if (callee.receiver === 'Word.Variables' && name === '') {
-		push('hostArgumentOutOfRange', `A document variable needs a name, and "" is none. This will raise Run-time error '-2147467259': Method 'Add' of object 'Variables' failed.`, argSpan(span, arg!));
+		push('hostArgumentOutOfRange', t('vba.diag.hostArguments.aDocumentVariableNeedsAName'), argSpan(span, arg!));
 	}
 }
 
@@ -896,7 +897,7 @@ function checkExcelMethodArguments(
 		const holds = from && to && to.row <= from.row && to.column <= from.column && to.row + to.rows >= from.row + from.rows && to.column + to.width >= from.column + from.width;
 		const same = holds && to.rows === from.rows && to.width === from.width;
 		if (from && to && (!holds || same)) {
-			push('hostArgumentOutOfRange', `AutoFill fills from ${from.text} into ${to.text}, which ${same ? 'is the source itself' : 'does not take it in'}: the destination must hold the source and reach past it. This will raise Run-time error '1004': AutoFill method of Range class failed.`, argSpan(span, destination!));
+			push('hostArgumentOutOfRange', t('vba.diag.hostArguments.autofillFillsFromIntoWhichThe', { from: from.text, to: to.text, arg: same ? 'is the source itself' : 'does not take it in' }), argSpan(span, destination!));
 		}
 		return;
 	}
@@ -909,7 +910,7 @@ function checkExcelMethodArguments(
 			const key = given(name, position);
 			const at = key ? literalRangeArgument(key) : undefined;
 			if (at && (at.column + at.width <= block.column || at.column >= block.column + block.width)) {
-				push('hostArgumentOutOfRange', `${name} ${at.text} lies outside the columns of ${block.text}, which is what is sorted. This will raise Run-time error '1004': The sort reference is not valid.`, argSpan(span, key!));
+				push('hostArgumentOutOfRange', t('vba.diag.hostArguments.liesOutsideTheColumnsOfWhich', { name, at: at.text, block: block.text }), argSpan(span, key!));
 				return;
 			}
 		}
@@ -920,7 +921,7 @@ function checkExcelMethodArguments(
 		const name = arg ? stringOf(arg) : undefined;
 		const why = name === undefined ? undefined : refusedName(name);
 		if (why) {
-			push('hostArgumentOutOfRange', `"${name}" ${why}, so Excel holds no name of that spelling. This will raise Run-time error '1004': The syntax of this name isn't correct.`, argSpan(span, arg!));
+			push('hostArgumentOutOfRange', t('vba.diag.hostArguments.soExcelHoldsNoNameOf', { name, why }), argSpan(span, arg!));
 		}
 	}
 }
@@ -979,7 +980,7 @@ function checkBeforeAndAfter(source: string, span: Span, toks: readonly VbaToken
 		}
 		const parts = (resolveReceiverTypeAt(source, span.start + toks[i - 1].end, memberCtx) ?? '').replace(/^union:/, '').split('|');
 		if (parts.every((part) => BEFORE_AND_AFTER_TYPES.has(part))) {
-			push('hostArgumentOutOfRange', `${toks[i].rawText} takes Before or After, not both: a sheet goes before one sheet or after one. This will raise Run-time error '1004': Method '${toks[i].rawText}' failed.`, { start: span.start + toks[i].start, end: span.start + toks[close === toks.length ? close - 1 : close].end });
+			push('hostArgumentOutOfRange', t('vba.diag.hostArguments.takesBeforeOrAfterNotBoth', { token: toks[i].rawText }), { start: span.start + toks[i].start, end: span.start + toks[close === toks.length ? close - 1 : close].end });
 		}
 	}
 }
@@ -1017,7 +1018,7 @@ function checkInsertionPosition(
 		const type = callee.receiver.slice(callee.receiver.indexOf('.') + 1);
 		push(
 			'hostArgumentOutOfRange',
-			`${type}.${callee.name} puts the new ${insertion.noun} at ${insertion.parameter}, from 1 to Count + 1; ${shown} is outside that. This will raise Run-time error '${insertion.error.number}': ${insertion.error.text}.`,
+			t('vba.diag.hostArguments.putsTheNewAtFrom1', { type, name: callee.name, noun: insertion.noun, parameter: insertion.parameter, shown, number: insertion.error.number, token: insertion.error.text }),
 			argSpan(span, arg),
 		);
 	}
@@ -1234,7 +1235,7 @@ function checkExcelCallee(
 	if (callee.receiver === 'Excel.WorksheetFunction') {
 		const why = worksheetFunctionRefusal(lower, callee.args);
 		if (why) {
-			push('hostArgumentOutOfRange', `WorksheetFunction.${callee.name}: ${why}. The worksheet error is raised as Run-time error '1004': Unable to get the ${callee.name} property of the WorksheetFunction class.`, argsSpan);
+			push('hostArgumentOutOfRange', t('vba.diag.hostArguments.worksheetfunctionTheWorksheetErrorIsRaised', { name: callee.name, why }), argsSpan);
 		}
 		return;
 	}
@@ -1256,7 +1257,7 @@ function checkExcelCallee(
 			const columns = next.width === 1 ? `column ${next.column}` : `columns ${next.column} to ${next.column + next.width - 1}`;
 			push(
 				'hostArgumentOutOfRange',
-				`${callee.name}(${callee.args.map((arg) => (arg.length === 0 ? '' : valueOf(arg) ?? '...')).join(', ')}) on ${block.text} reaches ${rows}, ${columns}, off the sheet. This will raise Run-time error '1004': Application-defined or object-defined error.`,
+				t('vba.diag.hostArguments.onReachesOffTheSheetThis', { name: callee.name, list: callee.args.map((arg) => (arg.length === 0 ? '' : valueOf(arg) ?? '...')).join(', '), block: block.text, rows, columns }),
 				argsSpan,
 			);
 			return;
@@ -1282,9 +1283,7 @@ function checkExcelCallee(
 				const digits = /\d/.test(text);
 				push(
 					'hostArgumentOutOfRange',
-					digits
-						? `Cells takes a column as a number or its letters, and "${text}" is neither. This will raise Run-time error '1004': Application-defined or object-defined error.`
-						: `"${text}" names no column: the letters run A to XFD. This will raise Run-time error '13': Type mismatch.`,
+					digits ? t('vba.diag.hostArguments.cellsTakesAColumnAsA', { text }) : t('vba.diag.hostArguments.namesNoColumnTheLettersRun', { text }),
 					argSpan(span, column),
 				);
 				return;
@@ -1293,7 +1292,7 @@ function checkExcelCallee(
 		for (const arg of callee.args) {
 			const value = valueOf(arg);
 			if (value !== undefined && value < 1) {
-				push('hostArgumentOutOfRange', `Cells takes a row and a column of at least 1; ${value} names no cell. This will raise Run-time error '1004': Application-defined or object-defined error.`, argSpan(span, arg));
+				push('hostArgumentOutOfRange', t('vba.diag.hostArguments.cellsTakesARowAndA', { value }), argSpan(span, arg));
 				return;
 			}
 		}
@@ -1302,7 +1301,7 @@ function checkExcelCallee(
 			const column = valueOf(callee.args[1]);
 			const edge = pastSheetEdge(row === undefined ? undefined : fromRow + row - 1, column === undefined ? undefined : fromColumn + column - 1);
 			if (edge) {
-				push('hostArgumentOutOfRange', `Cells(${row ?? '...'}, ${column ?? '...'})${from} ${edge}. This will raise Run-time error '1004': Application-defined or object-defined error.`, argsSpan);
+				push('hostArgumentOutOfRange', t('vba.diag.hostArguments.cellsThisWillRaiseRunTime', { arg: row ?? '...', arg2: column ?? '...', from, edge }), argsSpan);
 			}
 		}
 		return;
@@ -1312,13 +1311,13 @@ function checkExcelCallee(
 		// measured in Excel 16.0: 13).
 		const letters = lower === 'columns' ? stringOf(callee.args[0]) : undefined;
 		if (letters !== undefined && /^[A-Za-z]{1,3}$/.test(letters) && fromColumn + columnNumber(letters) - 1 > EXCEL_MAX_COLUMN) {
-			push('hostArgumentOutOfRange', `Columns("${letters}")${from} names a column past XFD, the last. This will raise Run-time error '13': Type mismatch.`, argsSpan);
+			push('hostArgumentOutOfRange', t('vba.diag.hostArguments.columnsNamesAColumnPastXfd', { letters, from }), argsSpan);
 			return;
 		}
 		const index = valueOf(callee.args[0]);
 		const edge = index === undefined ? undefined : lower === 'rows' ? pastSheetEdge(fromRow + index - 1, undefined) : pastSheetEdge(undefined, fromColumn + index - 1);
 		if (edge) {
-			push('hostArgumentOutOfRange', `${callee.name}(${index})${from} ${edge}. This will raise Run-time error '1004': Application-defined or object-defined error.`, argsSpan);
+			push('hostArgumentOutOfRange', t('vba.diag.hostArguments.thisWillRaiseRunTimeError', { name: callee.name, index, from, edge }), argsSpan);
 		} else if (index !== undefined && index >= 1) {
 			// A whole row or column is many cells (issue #454).
 			checkMultiCellAsScalar(source, span, toks, callee, `${callee.name}(${index})`, env, arrays, push);
@@ -1329,7 +1328,7 @@ function checkExcelCallee(
 		for (const arg of callee.args) {
 			const value = valueOf(arg);
 			if (value !== undefined && value < 1) {
-				push('hostArgumentOutOfRange', `Resize needs at least one row and one column; ${value} gives none. This will raise Run-time error '1004': Application-defined or object-defined error.`, argSpan(span, arg));
+				push('hostArgumentOutOfRange', t('vba.diag.hostArguments.resizeNeedsAtLeastOneRow', { value }), argSpan(span, arg));
 				return;
 			}
 		}
@@ -1337,7 +1336,7 @@ function checkExcelCallee(
 		const columns = callee.args[1] ? valueOf(callee.args[1]) : undefined;
 		const edge = pastSheetEdge(rows === undefined ? undefined : fromRow + rows - 1, columns === undefined ? undefined : fromColumn + columns - 1);
 		if (edge) {
-			push('hostArgumentOutOfRange', `Resize(${callee.args.map((arg) => valueOf(arg) ?? '...').join(', ')})${from} ${edge}. This will raise Run-time error '1004': Application-defined or object-defined error.`, argsSpan);
+			push('hostArgumentOutOfRange', t('vba.diag.hostArguments.resizeThisWillRaiseRunTime', { list: callee.args.map((arg) => valueOf(arg) ?? '...').join(', '), from, edge }), argsSpan);
 		}
 		return;
 	}
@@ -1354,7 +1353,7 @@ function checkExcelCallee(
 		const row = origin.row + rowOffset;
 		const column = origin.column + columnOffset;
 		if (row < 1 || column < 1 || row > EXCEL_MAX_ROW || column > EXCEL_MAX_COLUMN) {
-			push('hostArgumentOutOfRange', `Offset(${rowOffset}, ${columnOffset}) from ${origin.text} lands at row ${row}, column ${column}, off the sheet. This will raise Run-time error '1004': Application-defined or object-defined error.`, argsSpan);
+			push('hostArgumentOutOfRange', t('vba.diag.hostArguments.offsetFromLandsAtRowColumn', { rowOffset, columnOffset, origin: origin.text, row, column }), argsSpan);
 		}
 		return;
 	}
@@ -1366,11 +1365,11 @@ function checkExcelCallee(
 		for (let k = 0; k < callee.args.length; k++) {
 			const area = areas[k];
 			if (area?.blank) {
-				push('hostArgumentOutOfRange', `Range takes an address or a name, and "${area.text}" is blank. This will raise Run-time error '1004': Method 'Range' of object failed.`, argSpan(span, callee.args[k]));
+				push('hostArgumentOutOfRange', t('vba.diag.hostArguments.rangeTakesAnAddressOrA', { area: area.text }), argSpan(span, callee.args[k]));
 				return;
 			}
 			if (area && !area.valid && !area.mayBeName) {
-				push('hostArgumentOutOfRange', `"${area.text}" is not a cell address Excel accepts: rows run 1 to ${EXCEL_MAX_ROW} and columns A to XFD. This will raise Run-time error '1004': Method 'Range' of object failed.`, argSpan(span, callee.args[k]));
+				push('hostArgumentOutOfRange', t('vba.diag.hostArguments.isNotACellAddressExcel', { area: area.text, EXCEL_MAX_ROW }), argSpan(span, callee.args[k]));
 				return;
 			}
 		}
@@ -1579,7 +1578,7 @@ function checkSheetNameAssignment(
 		problem = 'a sheet name cannot start or end with an apostrophe';
 	}
 	if (problem) {
-		push('sheetNameInvalid', `Excel refuses this name: ${problem}. This will raise Run-time error '1004': ${error}`, { start: span.start + toks[eq + 1].start, end: span.start + toks[n - 1].end });
+		push('sheetNameInvalid', t('vba.diag.hostArguments.excelRefusesThisNameThisWill', { problem, error }), { start: span.start + toks[eq + 1].start, end: span.start + toks[n - 1].end });
 	}
 }
 
@@ -1932,7 +1931,7 @@ function checkBeforeRange(
 		const where = row !== undefined && row < 1 ? `row ${row}, above row 1` : `column ${column}, left of column A`;
 		push(
 			'hostArgumentOutOfRange',
-			`${callee.name}(${values.map((value) => value ?? '...').join(', ')}) counts from the top-left cell of ${block.text} and lands at ${where}. This will raise Run-time error '1004': Application-defined or object-defined error.`,
+			t('vba.diag.hostArguments.countsFromTheTopLeftCell', { name: callee.name, list: values.map((value) => value ?? '...').join(', '), block: block.text, where }),
 			{ start: span.start + toks[callee.openIndex + 1].start, end: span.start + toks[callee.closeIndex - 1].end },
 		);
 	}

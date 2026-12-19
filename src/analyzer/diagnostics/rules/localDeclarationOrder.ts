@@ -27,6 +27,7 @@ import type { VbaSymbol } from '../../symbols/symbolModel';
 import type { PushFn } from '../analysisContext';
 import { sourceIdentifierBinding } from '../typeInference';
 import { activeModuleMembers, blockHeaderLineSpan, forEachVariableGroup, isInactiveNode, tokenName, tokenText } from '../walker';
+import { t } from '../../i18n';
 
 interface LocalDeclaration {
 	name: string;
@@ -123,19 +124,19 @@ export function checkLocalDeclarationOrder(
 			if (optionExplicit && outer.scope === 'unresolved') {
 				push(
 					'undeclaredVariable',
-					`Variable not defined: '${tok.rawText}'. It is declared further down the procedure, and a declaration covers only the lines after it; move the ${declaration.isConst ? 'Const' : 'declaration'} above this line.`,
+					t('vba.diag.localDeclarationOrder.variableNotDefinedItIsDeclared', { tok: tok.rawText, arg: declaration.isConst ? 'Const' : 'declaration' }),
 					{ start: tok.start, end: tok.end },
 				);
 			} else if (!optionExplicit && outer.scope === 'unresolved' && inConstValue(tok.start)) {
 				push(
 					'constValueNotConstant',
-					`'${tok.rawText}' is declared further down the procedure, so here it is an implicit variable, which a Const cannot take its value from. This is a VBE compile error: Constant expression required.`,
+					t('vba.diag.localDeclarationOrder.isDeclaredFurtherDownTheProcedure', { tok: tok.rawText }),
 					{ start: tok.start, end: tok.end },
 				);
 			} else {
 				push(
 					'duplicateDeclaration',
-					`'${declaration.name}' is used above this declaration, where it ${outer.scope === 'unresolved' ? 'became an implicit variable' : 'named the module\'s declaration'}. This is a VBE compile error: Duplicate declaration in current scope.`,
+					t('vba.diag.localDeclarationOrder.isUsedAboveThisDeclarationWhere', { name: declaration.name, arg: outer.scope === 'unresolved' ? 'became an implicit variable' : 'named the module\'s declaration' }),
 					declaration.nameSpan,
 				);
 			}

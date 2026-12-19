@@ -24,6 +24,7 @@ import {
 	tokenName,
 	type ProcedureStatementVisitor,
 } from '../walker';
+import { t } from '../../i18n';
 
 /** Declared types whose members can only be reached through IDispatch. */
 const LATE_BOUND_TYPES = new Set(['variant', 'object']);
@@ -75,10 +76,7 @@ export function checkLateBoundFriendMember(
 				if (!owners) { continue; }
 				push(
 					'lateBoundFriendMember',
-					`'${access.member}' is a Friend member of ${describeOwners(owners)}, so it is not on the `
-					+ `dispatch interface. ${access.receiverDescription} is late bound (${access.receiverType}), `
-					+ 'so this raises run-time error 438 at run time even though it compiles. '
-					+ 'Assign to a variable of the class type first, then access the member through that.',
+					t('vba.diag.lateBinding.isAFriendMemberOfSo', { member: access.member, detail: describeOwners(owners), receiverDescription: access.receiverDescription, receiverType: access.receiverType }),
 					{ start: stmt.span.start + access.token.start, end: stmt.span.start + access.token.end },
 				);
 			}

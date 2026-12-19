@@ -93,6 +93,7 @@ import {
 	tokenText,
 	topLevelOperatorIndex,
 } from '../walker';
+import { t } from '../../i18n';
 
 /** Access/storage modifiers that may lead a procedure declaration. */
 const PROC_MODIFIERS = new Set([
@@ -131,7 +132,7 @@ export function checkProcedureHeader(
 		// identifier" at Global (measured in Excel 16.0). The block matcher
 		// still reads the header, so its End Sub does not report as well.
 		if (toks[0]?.rawText.toLowerCase() === 'static' && toks[1]?.rawText.toLowerCase() === 'global') {
-			push('invalidProcedureHeader', "'Global' cannot follow 'Static' in a procedure header. This is a VBE compile error: Expected: identifier.", {
+			push('invalidProcedureHeader', t('vba.diag.declarations.globalCannotFollowStaticInA'), {
 				start: headerStart + toks[1].start,
 				end: headerStart + toks[1].end,
 			});
@@ -180,7 +181,7 @@ export function checkProcedureHeader(
 		}
 		push(
 			'invalidProcedureHeader',
-			`Unexpected '${r}' after procedure name '${stripHeaderBrackets(nameTok.rawText)}'; a procedure name must be a single identifier.`,
+			t('vba.diag.declarations.unexpectedAfterProcedureNameAProcedure', { r, arg: stripHeaderBrackets(nameTok.rawText) }),
 			{ start: headerStart + next.start, end: headerStart + next.end },
 		);
 	}
@@ -200,19 +201,19 @@ export function checkInvalidIdentifierStarts(
 		if (hit.reason === 'digit') {
 			push(
 				'invalidIdentifierStart',
-				`Invalid ${kind} name '${hit.name}': identifiers cannot start with a digit.`,
+				t('vba.diag.declarations.invalidNameIdentifiersCannotStartWith', { kind, name: hit.name }),
 				hit.span,
 			);
 		} else if (hit.reason === 'underscore') {
 			push(
 				'invalidIdentifierStart',
-				`Invalid ${kind} name '${hit.name}': identifiers cannot start with an underscore.`,
+				t('vba.diag.declarations.invalidNameIdentifiersCannotStartWith2', { kind, name: hit.name }),
 				hit.span,
 			);
 		} else {
 			push(
 				'invalidIdentifierCharacter',
-				`Invalid ${kind} name '${hit.name}': '${hit.reason === 'hyphen' ? '-' : '.'}' is not allowed in an identifier.`,
+				t('vba.diag.declarations.invalidNameIsNotAllowedIn', { kind, name: hit.name, arg: hit.reason === 'hyphen' ? '-' : '.' }),
 				hit.span,
 			);
 		}
@@ -440,7 +441,7 @@ export function checkModuleDeclarationsInProcedureBodies(
 		}
 		push(
 			'moduleDeclarationInProcedure',
-			`${hit.label} must appear in the module declarations section, not inside a procedure.`,
+			t('vba.diag.declarations.mustAppearInTheModuleDeclarations', { label: hit.label }),
 			hit.span,
 		);
 	};
@@ -566,7 +567,7 @@ export function checkModuleLevelStatementsOutsideProcedures(
 		}
 		push(
 			'statementOutsideProcedure',
-			`${hit.label} is invalid outside a Sub, Function, or Property procedure.`,
+			t('vba.diag.declarations.isInvalidOutsideASubFunction', { label: hit.label }),
 			hit.span,
 		);
 	}
@@ -773,9 +774,7 @@ export function checkModuleName(source: string, moduleName: string | undefined, 
 	const end = attribute ? start + attribute[1].length + 2 : Math.max(0, source.search(/\r?\n|$/));
 	push(
 		'invalidDeclarationName',
-		library
-			? `'${moduleName}' names an object library every project here references, so it cannot name a module: the VBE refuses the name ("Name conflicts with existing module, project, or object library").`
-			: `Reserved VBA keyword '${moduleName}' cannot name a module: the VBE refuses to add one, and a call through the name, ${moduleName}.Proc, does not compile.`,
+		library ? t('vba.diag.declarations.namesAnObjectLibraryEveryProject', { moduleName }) : t('vba.diag.declarations.reservedVbaKeywordCannotNameA', { moduleName }),
 		{ start, end },
 	);
 }
@@ -800,7 +799,7 @@ export function checkReservedDeclarationNames(
 		}
 		push(
 			'invalidDeclarationName',
-			`Reserved VBA keyword '${hit.name}' cannot be used as a ${kind} name.`,
+			t('vba.diag.declarations.reservedVbaKeywordCannotBeUsed', { name: hit.name, kind }),
 			hit.span,
 		);
 	};
@@ -885,7 +884,7 @@ export function checkPropertySetterValueParameters(
 			const label = member.procKind === 'PropertyLet' ? 'Property Let' : 'Property Set';
 			push(
 				'propertySetterReturnType',
-				`${label} '${member.name}' cannot declare a return type; use the final value parameter for the assigned value.`,
+				t('vba.diag.declarations.cannotDeclareAReturnTypeUse', { label, name: member.name }),
 				propertySetterReturnTypeSpan(source, member),
 			);
 		}
@@ -897,13 +896,13 @@ export function checkPropertySetterValueParameters(
 				if (valueParam.isArray) {
 					push(
 						'propertySetScalarValue',
-						`Property Set '${member.name}' final value parameter '${valueParam.name}' must be an object reference, not an array.`,
+						t('vba.diag.declarations.propertySetFinalValueParameterMust', { name: member.name, name2: valueParam.name }),
 						declaredNameSpan(source, valueParam.span, valueParam.name),
 					);
 				} else if (valueParam.typeSuffix) {
 					push(
 						'propertySetScalarValue',
-						`Property Set '${member.name}' final value parameter '${valueParam.name}' must be an object reference, not a typed scalar ('${valueParam.typeSuffix}').`,
+						t('vba.diag.declarations.propertySetFinalValueParameterMust2', { name: member.name, name2: valueParam.name, typeSuffix: valueParam.typeSuffix }),
 						declaredNameSpan(source, valueParam.span, valueParam.name),
 					);
 				} else {
@@ -922,7 +921,7 @@ export function checkPropertySetterValueParameters(
 					if (nonObjectType) {
 						push(
 							'propertySetScalarValue',
-							`Property Set '${member.name}' final value parameter '${valueParam.name}' must be an object reference, but it is declared As ${valueParam.asType}.`,
+							t('vba.diag.declarations.propertySetFinalValueParameterMust3', { name: member.name, name2: valueParam.name, asType: valueParam.asType }),
 							declaredNameSpan(source, valueParam.span, valueParam.name),
 						);
 					}
@@ -938,9 +937,7 @@ export function checkPropertySetterValueParameters(
 		const label = member.procKind === 'PropertyLet' ? 'Property Let' : 'Property Set';
 		push(
 			'propertySetterMissingValue',
-			member.params.length > 0
-				? `${label} '${member.name}' must take its value in a parameter after its ParamArray. This is a VBE compile error: Argument not optional.`
-				: `${label} '${member.name}' must include a final value parameter.`,
+			member.params.length > 0 ? t('vba.diag.declarations.mustTakeItsValueInA', { label, name: member.name }) : t('vba.diag.declarations.mustIncludeAFinalValueParameter', { label, name: member.name }),
 			declaredNameSpan(source, member.span, member.name),
 		);
 	}
@@ -1042,7 +1039,7 @@ export function checkPropertyAccessorSignatures(
 			if (reason) {
 				push(
 					'propertyAccessorSignatureMismatch',
-					`${propertyProcedureLabel(second.procKind)} '${second.name}' argument list must match ${propertyProcedureLabel(first.procKind)} '${first.name}' before the final value parameter. ${reason}`,
+					t('vba.diag.declarations.argumentListMustMatchBeforeThe', { detail: propertyProcedureLabel(second.procKind), name: second.name, detail2: propertyProcedureLabel(first.procKind), name2: first.name, reason }),
 					declaredNameSpan(source, second.span, second.name),
 				);
 			}
@@ -1064,7 +1061,7 @@ export function checkPropertyAccessorSignatures(
 			if (reason) {
 				push(
 					'propertyAccessorSignatureMismatch',
-					`${propertyProcedureLabel(setter.procKind)} '${setter.name}' argument list must match Property Get '${getter.name}' before the final value parameter. ${reason}`,
+					t('vba.diag.declarations.argumentListMustMatchPropertyGet', { detail: propertyProcedureLabel(setter.procKind), name: setter.name, name2: getter.name, reason }),
 					declaredNameSpan(source, setter.span, setter.name),
 				);
 				continue;
@@ -1094,7 +1091,7 @@ export function checkPropertyAccessorSignatures(
 			if (getType !== undefined && valueType !== undefined && !sameQualifiedType && !valueParam.isArray && !objectGetVariantLet) {
 				push(
 					'propertyAccessorSignatureMismatch',
-					`${propertyProcedureLabel(setter.procKind)} '${setter.name}' takes its value As ${valueParam.asType ?? 'Variant'}, but Property Get '${getter.name}' returns ${getter.returnType ?? 'Variant'}; the definitions of a property's procedures must agree.`,
+					t('vba.diag.declarations.takesItsValueAsButProperty', { detail: propertyProcedureLabel(setter.procKind), name: setter.name, arg: valueParam.asType ?? 'Variant', name2: getter.name, arg2: getter.returnType ?? 'Variant' }),
 					declaredNameSpan(source, valueParam.span, valueParam.name),
 				);
 			}
@@ -1262,7 +1259,7 @@ export function checkDimInitializer(
 		if (at !== undefined) {
 			push(
 				'dimInitializer',
-				'A variable declaration cannot include an initializer in VBA; assign the value in a separate statement.',
+				t('vba.diag.declarations.aVariableDeclarationCannotIncludeAn'),
 				{ start: at, end: at + 1 },
 			);
 		}
@@ -1301,7 +1298,7 @@ export function checkUnexpectedDeclarationTokens(
 		}
 		push(
 			'unexpectedDeclarationToken',
-			`Unexpected token '${hit.text}' after a complete declaration type; this will fail to compile as a syntax error.`,
+			t('vba.diag.declarations.unexpectedTokenAfterACompleteDeclaration', { hit: hit.text }),
 			hit.span,
 		);
 	};
@@ -1316,7 +1313,7 @@ export function checkUnexpectedDeclarationTokens(
 			if (junk) {
 				push(
 					'unexpectedDeclarationToken',
-					`Unexpected '${junk.text}' after '${decl.name}': ${junk.why}. This is a VBE compile error: ${junk.error ?? error}.`,
+					t('vba.diag.declarations.unexpectedAfterThisIsAVbe', { junk: junk.text, name: decl.name, why: junk.why, arg: junk.error ?? error }),
 					junk.span,
 				);
 			} else {
@@ -1332,7 +1329,7 @@ export function checkUnexpectedDeclarationTokens(
 	const inspectExpressions = (span: Span, error: string): void => {
 		const missing = incompleteExpression(statementTokens(source, span), span.start);
 		if (missing) {
-			push('unexpectedDeclarationToken', `${missing.why} This is a VBE compile error: ${error}.`, missing.span);
+			push('unexpectedDeclarationToken', t('vba.diag.addressOfUse.thisIsAVbeCompileError', { why: missing.why, error }), missing.span);
 		}
 	};
 
@@ -1358,7 +1355,7 @@ export function checkUnexpectedDeclarationTokens(
 			if (fixedResult) {
 				push(
 					'unexpectedDeclarationToken',
-					`A ${member.procKind === 'PropertyGet' ? 'Property Get' : 'Function'} cannot return a fixed-length String; '${member.name}' ends at its String. This is a VBE compile error: Expected: end of statement.`,
+					t('vba.diag.declarations.aCannotReturnAFixedLength', { arg: member.procKind === 'PropertyGet' ? 'Property Get' : 'Function', name: member.name }),
 					fixedResult,
 				);
 			}
@@ -1423,14 +1420,14 @@ export function checkTypeDeclarationCharacterAsClause(
 		}
 		push(
 			'typeDeclarationCharacterAsClause',
-			`${label} '${node.name}' combines type-declaration character '${node.typeSuffix}' with an As clause; use only one type declaration form.`,
+			t('vba.diag.declarations.combinesTypeDeclarationCharacterWithAn', { label, name: node.name, typeSuffix: node.typeSuffix }),
 			node.typeSuffixSpan ?? node.span,
 		);
 	};
 
 	const inspectGroup = (group: VariableGroupNode): void => {
 		for (const decl of group.declarations) {
-			report(decl, group.isConst ? 'Const declaration' : 'Declaration');
+			report(decl, group.isConst ? t('vba.diag.declarations.constDeclaration') : t('vba.diag.declarations.declaration'));
 		}
 	};
 
@@ -1441,22 +1438,22 @@ export function checkTypeDeclarationCharacterAsClause(
 		}
 		if (member.kind === 'Type') {
 			for (const field of member.fields) {
-				report(field, 'Type field');
+				report(field, t('vba.diag.declarations.typeField'));
 			}
 			continue;
 		}
 		if (member.kind === 'Declare') {
 			for (const param of member.params) {
-				report(param, 'Parameter');
+				report(param, t('vba.diag.declarations.parameter'));
 			}
 			continue;
 		}
 		if (member.kind === 'Procedure') {
 			if (member.procKind === 'Function') {
-				report(member, 'Function');
+				report(member, t('vba.diag.declarations.function'));
 			}
 			for (const param of member.params) {
-				report(param, 'Parameter');
+				report(param, t('vba.diag.declarations.parameter'));
 			}
 			forEachVariableGroup(member.body, inspectGroup, activity);
 		}
@@ -1497,7 +1494,7 @@ export function checkFixedLengthStringBounds(
 		}
 		push(
 			'fixedLengthStringSize',
-			`Fixed-length String size must be between ${FIXED_LENGTH_STRING_MIN} and ${FIXED_LENGTH_STRING_MAX} characters; got ${value}.`,
+			t('vba.diag.declarations.fixedLengthStringSizeMustBe', { FIXED_LENGTH_STRING_MIN, FIXED_LENGTH_STRING_MAX, value }),
 			fixedLengthStringLengthSpan(source, decl.span) ?? decl.span,
 		);
 	};
@@ -1771,13 +1768,11 @@ function memberAfterTypeName(
 	const start = (ref.qualifierSpan ?? ref.fullSpan ?? ref.span).start;
 	const end = Math.max(ref.span.end, ref.fullSpan?.end ?? 0);
 	const mismatch = (typeName: string, to: number) => ({
-		message: `'${typeName}' is a class or Enum of a library this project has, and no type is named inside one, so '${source.slice(start, to)}' is no type. `
-			+ 'To read a member of a new object, create the object first. This is a VBE compile error: Type mismatch.',
+		message: t('vba.diag.declarations.isAClassOrEnumOf', { typeName, text: source.slice(start, to) }),
 		span: { start, end: to },
 	});
 	const undefinedType = (typeName: string, to: number) => ({
-		message: `'${typeName}' is a module or type of this project, and no type is named inside one, so '${source.slice(start, to)}' is no type. `
-			+ 'This is a VBE compile error: User-defined type not defined.',
+		message: t('vba.diag.declarations.isAModuleOrTypeOf', { typeName, text: source.slice(start, to) }),
 		span: { start, end: to },
 	});
 	const qualifier = ref.qualifier.toLowerCase();
@@ -1804,8 +1799,7 @@ function memberAfterTypeName(
 	const kind = libraryTypeKind(ref.qualifier, opts);
 	if (kind === 'module') {
 		return {
-			message: `'${ref.qualifier}' is a module of the VBA library, not a type, so '${source.slice(start, end)}' is no type. `
-				+ 'This is a VBE compile error: Automation type not supported in Visual Basic.',
+			message: t('vba.diag.declarations.isAModuleOfTheVba', { qualifier: ref.qualifier, text: source.slice(start, end) }),
 			span: { start, end },
 		};
 	}
@@ -1847,7 +1841,7 @@ export function checkInvalidAsTypeNames(
 			ownTypes ??= activeTypeNames(mod, activity);
 			if (standardModules.has(lower) && !ownTypes.has(lower)
 				&& !(selfReportingDeclarationSpans ??= collectSelfReportingDeclarationSpans(mod, activity)).some((span) => containsSpan(span, ref.span))) {
-				push('invalidAsTypeName', `'${ref.name}' is a standard module of this project, and a module is not a type. This is a VBE compile error: A module is not a valid type.`, ref.span);
+				push('invalidAsTypeName', t('vba.diag.declarations.isAStandardModuleOfThis', { name: ref.name }), ref.span);
 				continue;
 			}
 		}
@@ -1861,7 +1855,7 @@ export function checkInvalidAsTypeNames(
 		}
 		const qualifiedSourceEnum = ref.kind === 'declaration' && ref.qualifier && qualifiedEnumTypes?.has(lookupName.toLowerCase());
 		if (qualifiedSourceEnum && !resolveTypeName(lookupName, {model:opts.hostModel})) {
-			push('invalidAsTypeName', `'${lookupName}' qualifies a source Enum with its module name. Use '${ref.name}' as the type name. This is a VBE compile error: User-defined type not defined.`, ref.span);
+			push('invalidAsTypeName', t('vba.diag.declarations.qualifiesASourceEnumWithIts', { lookupName, name: ref.name }), ref.span);
 			continue;
 		}
 		const resolved = resolveTypeName(lookupName, {
@@ -1871,7 +1865,7 @@ export function checkInvalidAsTypeNames(
 		if (resolved?.kind === 'ambiguous') {
 			push(
 				'invalidAsTypeName',
-				`'${ref.name}' is ambiguous because multiple visible project types use that name.`,
+				t('vba.diag.declarations.isAmbiguousBecauseMultipleVisibleProject', { name: ref.name }),
 				ref.span,
 			);
 			continue;
@@ -1895,7 +1889,7 @@ export function checkInvalidAsTypeNames(
 		if (!ref.qualifier && PRINT_LIST_KEYWORDS.has(ref.name.toLowerCase())) {
 			push(
 				'invalidAsTypeName',
-				`'${ref.name}' is a keyword of the Print statement, not a type name. This is a VBE compile error: Syntax error.`,
+				t('vba.diag.declarations.isAKeywordOfThePrint', { name: ref.name }),
 				ref.span,
 			);
 			continue;
@@ -1914,7 +1908,7 @@ export function checkInvalidAsTypeNames(
 			}
 			push(
 				'invalidNewTypeName',
-				`'${ref.name}' is ${typeKindLabelForNew(resolved.kind)} and cannot be used with New. New can create project classes and UserForms only.`,
+				t('vba.diag.declarations.isAndCannotBeUsedWith', { name: ref.name, type: typeKindLabelForNew(resolved.kind) }),
 				ref.span,
 			);
 			continue;
@@ -1930,7 +1924,7 @@ export function checkInvalidAsTypeNames(
 			&& (libraries ??= referencedTypeNames(opts))?.every((names) => names !== undefined && !names.has(ref.name.toLowerCase()))) {
 			push(
 				'invalidAsTypeName',
-				`'${ref.name}' is a type of the Office library, which this project does not reference. Add a reference to the Microsoft Office Object Library, or declare it As Object. This is a VBE compile error: User-defined type not defined.`,
+				t('vba.diag.declarations.isATypeOfTheOffice', { name: ref.name }),
 				ref.span,
 			);
 			continue;
@@ -1946,7 +1940,7 @@ export function checkInvalidAsTypeNames(
 			&& !(ref.kind === 'newDeclaration' && withEventsNewDeclarationSpans.some((span) => containsSpan(span, ref.span)))) {
 			push(
 				'invalidNewTypeName',
-				`'${lookupName}' is a class of the VBA project ${referenced.project.name}, which another project cannot create. This is a VBE compile error: Invalid use of New keyword.`,
+				t('vba.diag.declarations.isAClassOfTheVba', { lookupName, name: referenced.project.name }),
 				ref.span,
 			);
 			continue;
@@ -1956,7 +1950,7 @@ export function checkInvalidAsTypeNames(
 		if (ref.kind === 'typeOfIs' && ref.qualifier && referenced && !referenced.offered) {
 			push(
 				'invalidAsTypeName',
-				`'${referenced.project.name}' is a VBA project this project references, and it offers no type '${ref.name}'. This is a VBE compile error: User-defined type not defined.`,
+				t('vba.diag.declarations.isAVbaProjectThisProject', { name: referenced.project.name, name2: ref.name }),
 				ref.span,
 			);
 			continue;
@@ -1965,17 +1959,17 @@ export function checkInvalidAsTypeNames(
 		// name qualified by a variable, are no type here (issue #490, measured
 		// in Excel 16.0).
 		if (opts.hiddenTypeNames?.has(lookupName.toLowerCase())) {
-			push('invalidAsTypeName', `'${lookupName}' is Private to the module that declares it, so this module cannot use it as a type. This is a VBE compile error: User-defined type not defined.`, ref.span);
+			push('invalidAsTypeName', t('vba.diag.declarations.isPrivateToTheModuleThat', { lookupName }), ref.span);
 			continue;
 		}
 		if (ref.qualifier && (variables ??= declaredVariableScopes(mod, activity)).hasInScope(ref.qualifier.toLowerCase(), ref.span.start)) {
-			push('invalidAsTypeName', `'${ref.qualifier}' is a variable, and a variable never qualifies a type. This is a VBE compile error: User-defined type not defined.`, ref.span);
+			push('invalidAsTypeName', t('vba.diag.declarations.isAVariableAndAVariable', { qualifier: ref.qualifier }), ref.span);
 			continue;
 		}
 		if (isReservedIdentifier(ref.name)) {
 			push(
 				'invalidAsTypeName',
-				`'${ref.name}' is a reserved VBA identifier, not a valid type name.`,
+				t('vba.diag.declarations.isAReservedVbaIdentifierNot', { name: ref.name }),
 				ref.span,
 			);
 			continue;
@@ -1986,7 +1980,7 @@ export function checkInvalidAsTypeNames(
 		if (resolveRuntimeFunction(ref.name) && (!ref.qualifier || ref.qualifier.toLowerCase() === 'vba')) {
 			push(
 				'invalidAsTypeName',
-				`'${ref.name}' is a VBA runtime function, not a valid type name.`,
+				t('vba.diag.declarations.isAVbaRuntimeFunctionNot', { name: ref.name }),
 				ref.span,
 			);
 			continue;
@@ -1994,7 +1988,7 @@ export function checkInvalidAsTypeNames(
 		if (opts.knownNonTypeNames?.has(ref.name.toLowerCase())) {
 			push(
 				'invalidAsTypeName',
-				`'${ref.name}' resolves to a project declaration, but that declaration is not a type.`,
+				t('vba.diag.declarations.resolvesToAProjectDeclarationBut', { name: ref.name }),
 				ref.span,
 			);
 			continue;
@@ -2009,7 +2003,7 @@ export function checkInvalidAsTypeNames(
 		if (!ref.qualifier && !SCRIPTING_TYPE_NAMES.has(ref.name.toLowerCase()) && !ownTypes.has(ref.name.toLowerCase()) && libraries !== undefined && libraries.length > 0 && libraries.every((names) => names !== undefined && !names.has(ref.name.toLowerCase()))) {
 			push(
 				'invalidAsTypeName',
-				`No type of this project and none of the libraries it references is named '${ref.name}'. This is a VBE compile error: User-defined type not defined.`,
+				t('vba.diag.declarations.noTypeOfThisProjectAnd', { name: ref.name }),
 				ref.span,
 			);
 		}
@@ -2214,7 +2208,7 @@ export function checkParameterOrder(
 			if (arrayAsType) {
 				push(
 					'parameterArrayAsTypeSyntax',
-					`Array parameter '${p.name}' must place parentheses after the parameter name, before the As clause; use '${p.name}() As ${arrayAsType.typeName}'.`,
+					t('vba.diag.declarations.arrayParameterMustPlaceParenthesesAfter', { name: p.name, typeName: arrayAsType.typeName }),
 					arrayAsType.span,
 				);
 				if (p.optional) {
@@ -2227,26 +2221,26 @@ export function checkParameterOrder(
 				if (p.asType && normalizeType(p.asType) !== 'variant') {
 					push(
 						'paramArrayNonVariant',
-						`ParamArray '${p.name}' elements must be Variant, but this parameter is declared As ${p.asType}.`,
+						t('vba.diag.declarations.paramarrayElementsMustBeVariantBut', { name: p.name, asType: p.asType }),
 						declaredNameSpan(source, p.span, p.name),
 					);
 				} else if (p.typeSuffix) {
 					push(
 						'paramArrayNonVariant',
-						`ParamArray '${p.name}' elements must be Variant, not typed with '${p.typeSuffix}'.`,
+						t('vba.diag.declarations.paramarrayElementsMustBeVariantNot', { name: p.name, typeSuffix: p.typeSuffix }),
 						declaredNameSpan(source, p.span, p.name),
 					);
 				} else if (impliedDefType && normalizeType(impliedDefType) !== 'variant') {
 					push(
 						'paramArrayNonVariant',
-						`ParamArray '${p.name}' elements must be Variant, but DefType types it as ${impliedDefType}.`,
+						t('vba.diag.declarations.paramarrayElementsMustBeVariantBut2', { name: p.name, impliedDefType }),
 						declaredNameSpan(source, p.span, p.name),
 					);
 				}
 				if (hasOptional) {
 					push(
 						'paramArrayWithOptional',
-						`ParamArray '${p.name}' cannot be used in the same parameter list as Optional arguments.`,
+						t('vba.diag.declarations.paramarrayCannotBeUsedInThe', { name: p.name }),
 						declaredNameSpan(source, p.span, p.name),
 					);
 				}
@@ -2256,7 +2250,7 @@ export function checkParameterOrder(
 				if (i !== params.length - 1 && !(lastIsValueParameter && i === params.length - 2)) {
 					push(
 						'paramArrayNotLast',
-						`ParamArray '${p.name}' must be the last parameter.`,
+						t('vba.diag.declarations.paramarrayMustBeTheLastParameter', { name: p.name }),
 						declaredNameSpan(source, p.span, p.name),
 					);
 				}
@@ -2269,7 +2263,7 @@ export function checkParameterOrder(
 			if (optionalSeen && !(lastIsValueParameter && i === params.length - 1)) {
 				push(
 					'requiredParamAfterOptional',
-					`Parameter '${p.name}' must be Optional because it follows an Optional parameter.`,
+					t('vba.diag.declarations.parameterMustBeOptionalBecauseIt', { name: p.name }),
 					declaredNameSpan(source, p.span, p.name),
 				);
 			}
@@ -2346,7 +2340,7 @@ export function checkParameterDefaultValues(
 			}
 			push(
 				'parameterDefaultTypeMismatch',
-				`Optional parameter '${param.name}' expects ${parameterDefaultExpectedLabel(param)}, but its default value is ${actual.label}. ${reason}`,
+				t('vba.diag.declarations.optionalParameterExpectsButItsDefault', { name: param.name, detail: parameterDefaultExpectedLabel(param), label: actual.label, reason }),
 				defaultTokens.span,
 			);
 		}
@@ -2386,7 +2380,7 @@ export function checkNonConstantParameterDefaults(
 			}
 			push(
 				'parameterDefaultNotConstant',
-				`Optional parameter '${param.name}' default must be a constant expression; ${nonConstant.label} is not constant.`,
+				t('vba.diag.declarations.optionalParameterDefaultMustBeA', { name: param.name, label: nonConstant.label }),
 				nonConstant.span,
 			);
 		}
@@ -2473,7 +2467,7 @@ export function checkNonConstantConstValues(
 				const at = valueTokens.tokens.find((tok) => tokenText(tok) === 'nothing')!;
 				push(
 					'constValueNotConstant',
-					`Const '${decl.name}' cannot be Nothing, which is an object reference. This is a VBE compile error: ${nothing}.`,
+					t('vba.diag.declarations.constCannotBeNothingWhichIs', { name: decl.name, nothing }),
 					{ start: decl.span.start + at.start, end: decl.span.start + at.end },
 				);
 				continue;
@@ -2485,7 +2479,7 @@ export function checkNonConstantConstValues(
 			}
 			push(
 				'constValueNotConstant',
-				`Const '${decl.name}' value must be a constant expression; ${nonConstant.label} is not constant.`,
+				t('vba.diag.declarations.constValueMustBeAConstant', { name: decl.name, label: nonConstant.label }),
 				nonConstant.span,
 			);
 		}
@@ -2563,7 +2557,7 @@ export function checkNonConstantEnumMemberValues(
 			if (nonConstant) {
 				push(
 					'enumMemberNotConstant',
-					`Enum member '${enumMember.name}' value must be a constant expression; ${nonConstant.label} is not constant.`,
+					t('vba.diag.declarations.enumMemberValueMustBeA', { name: enumMember.name, label: nonConstant.label }),
 					nonConstant.span,
 				);
 				continue;
@@ -2572,7 +2566,7 @@ export function checkNonConstantEnumMemberValues(
 			if (text !== undefined && stringIsNeverNumeric(text)) {
 				push(
 					'enumMemberTypeMismatch',
-					`Enum member '${enumMember.name}' is the string "${text}", and an Enum member is a Long. This is a VBE compile error: Type mismatch.`,
+					t('vba.diag.declarations.enumMemberIsTheStringAnd', { name: enumMember.name, text }),
 					valueTokens.span,
 				);
 			}
@@ -2831,13 +2825,13 @@ export function checkOptionPlacement(
 			if (compiledWith(proceduresAbove, member.span)) {
 				push(
 					'optionAfterDeclaration',
-					'Option statements must appear before the first procedure; only comments may follow End Sub, End Function, or End Property.',
+					t('vba.diag.declarations.optionStatementsMustAppearBeforeThe'),
 					firstTokenSpan(source, member.span),
 				);
 			} else if (/^base\b/i.test(member.optionText.trim()) && compiledWith(arraysAbove, member.span)) {
 				push(
 					'optionAfterDeclaration',
-					"'Option Base' must come before any array declaration: an array above it is already dimensioned.",
+					t('vba.diag.declarations.optionBaseMustComeBeforeAny'),
 					firstTokenSpan(source, member.span),
 				);
 			}
@@ -2873,7 +2867,7 @@ export function checkEmptyType(
 		}
 		push(
 			'emptyType',
-			`Type '${member.name}' must declare at least one member.`,
+			t('vba.diag.declarations.typeMustDeclareAtLeastOne', { name: member.name }),
 			member.nameSpan ?? member.span,
 		);
 	}
@@ -2907,7 +2901,7 @@ export function checkDuplicateOptions(
 		spanOf: (member) => member.span,
 		report: (repeat) => push(
 			'duplicateOption',
-			`Duplicate Option statement; only one 'Option ${optionCategory(repeat)}' is allowed per module.`,
+			t('vba.diag.declarations.duplicateOptionStatementOnlyOneOption', { arg: optionCategory(repeat) }),
 			firstTokenSpan(source, repeat.span),
 		),
 	});
@@ -2969,7 +2963,7 @@ export function checkOptionStatementForm(
 		/** True when the statement ends where the directive's form says it should. */
 		const endsHere = (index: number, form: string): boolean => {
 			if (toks.length > index) {
-				report(index, `'${form}' is complete here; VBA expects the statement to end.`);
+				report(index, t('vba.diag.declarations.isCompleteHereVbaExpectsThe', { form }));
 				return false;
 			}
 			return true;
@@ -2980,7 +2974,7 @@ export function checkOptionStatementForm(
 		// toks[0] is `Option` itself; the directive it names follows it.
 		const directive = argument(1);
 		if (directive === undefined) {
-			report(0, "'Option' names no directive; VBA expects Base, Compare, Explicit or Private.");
+			report(0, t('vba.diag.declarations.optionNamesNoDirectiveVbaExpects'));
 			continue;
 		}
 		switch (directive) {
@@ -2990,7 +2984,7 @@ export function checkOptionStatementForm(
 			case 'base': {
 				const arg = argument(2);
 				if (arg !== '0' && arg !== '1') {
-					report(arg === undefined ? 1 : 2, "'Option Base' takes 0 or 1.");
+					report(arg === undefined ? 1 : 2, t('vba.diag.declarations.optionBaseTakes0Or1'));
 					break;
 				}
 				endsHere(3, 'Option Base');
@@ -3000,11 +2994,11 @@ export function checkOptionStatementForm(
 				const arg = argument(2);
 				if (arg === 'database') {
 					if (host !== undefined && host !== 'access') {
-						report(2, "'Option Compare Database' is an Access directive; this project's host takes Binary or Text.");
+						report(2, t('vba.diag.declarations.optionCompareDatabaseIsAnAccess'));
 						break;
 					}
 				} else if (arg !== 'binary' && arg !== 'text') {
-					report(arg === undefined ? 1 : 2, "'Option Compare' takes Binary or Text.");
+					report(arg === undefined ? 1 : 2, t('vba.diag.declarations.optionCompareTakesBinaryOrText'));
 					break;
 				}
 				endsHere(3, 'Option Compare');
@@ -3014,13 +3008,13 @@ export function checkOptionStatementForm(
 				if (argument(2) === 'module' && isObjectModuleKind(opts.moduleKind)) {
 					// Measured in Excel 16.0 (issue #124): "Option Private Module
 					// not permitted in an object module".
-					report(2, "'Option Private Module' is not permitted in a class, document or UserForm module.");
+					report(2, t('vba.diag.declarations.optionPrivateModuleIsNotPermitted'));
 					break;
 				}
 				if (argument(2) !== 'module') {
 					report(
 						argument(2) === undefined ? 1 : 2,
-						"'Option Private' is written 'Option Private Module'.",
+						t('vba.diag.declarations.optionPrivateIsWrittenOptionPrivate'),
 					);
 					break;
 				}
@@ -3029,8 +3023,7 @@ export function checkOptionStatementForm(
 			default:
 				report(
 					1,
-					`'Option ${toks[1].canonicalText ?? toks[1].rawText}' is not an Option statement; `
-					+ 'VBA expects Base, Compare, Explicit or Private.',
+					t('vba.diag.declarations.optionIsNotAnOptionStatement', { arg: toks[1].canonicalText ?? toks[1].rawText }),
 				);
 				break;
 		}
@@ -3069,7 +3062,7 @@ export function checkTooManyParameters(
 		const subject = moduleKind === 'class' ? `In a class module, ${what}` : `${what[0].toUpperCase()}${what.slice(1)}`;
 		push(
 			'tooManyParameters',
-			`${subject} may have at most ${limit} parameters; '${member.name}' declares ${member.params.length}.`,
+			t('vba.diag.declarations.mayHaveAtMostParametersDeclares', { subject, limit, name: member.name, count: member.params.length }),
 			member.nameSpan ?? member.span,
 		);
 	}
@@ -3094,7 +3087,7 @@ export function checkIdentifierTooLong(
 		}
 		push(
 			'identifierTooLong',
-			`Identifier '${name.slice(0, 24)}...' is ${name.length} characters; VBA allows at most ${MAX_IDENTIFIER_LENGTH}.`,
+			t('vba.diag.declarations.identifierIsCharactersVbaAllowsAt', { text: name.slice(0, 24), nameCount: name.length, MAX_IDENTIFIER_LENGTH }),
 			span,
 		);
 	};
@@ -3166,13 +3159,13 @@ export function checkUdtParameterConstraints(
 			if (param.optional) {
 				push(
 					'optionalUdtParameter',
-					`Optional parameter '${param.name}' cannot be a user-defined type ('${param.asType}').`,
+					t('vba.diag.declarations.optionalParameterCannotBeAUser', { name: param.name, asType: param.asType }),
 					param.nameSpan ?? param.span,
 				);
 			} else if (param.byVal) {
 				push(
 					'byvalUdtParameter',
-					`User-defined type parameter '${param.name}' ('${param.asType}') cannot be passed ByVal; pass it ByRef.`,
+					t('vba.diag.declarations.userDefinedTypeParameterCannotBe', { name: param.name, asType: param.asType }),
 					param.nameSpan ?? param.span,
 				);
 			}

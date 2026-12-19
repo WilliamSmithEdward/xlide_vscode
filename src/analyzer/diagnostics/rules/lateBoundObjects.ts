@@ -38,6 +38,7 @@ import { activeModuleMembers, forEachVariableGroup, matchParenFrom, setAssignmen
 import { splitTopLevelTokenGroups } from '../../lexer/tokenHelpers';
 import { namesIn } from './shared';
 import { foldStringExpression } from '../knownStringCalls';
+import { t } from '../../i18n';
 
 /** The text constants an Execute subject is built with (issue #685). */
 const SUBJECT_CONSTANTS: Readonly<Record<string, string>> = {
@@ -317,12 +318,12 @@ function checkMembers(base: Span, toks: readonly VbaToken[], states: Map<string,
 		const assigned = i === 0 && toks[3]?.rawText === '=' ? toks.slice(4) : undefined;
 		if (state.kind === 'textstream') {
 			if (state.closed && memberName !== 'close') {
-				push('objectVariableNotSet', `'${toks[i].rawText}' was closed, so its ${memberTok.rawText} has no stream to reach. This will raise Run-time error '91': Object variable or With block variable not set.`, at(memberTok));
+				push('objectVariableNotSet', t('vba.diag.lateBoundObjects.wasClosedSoItsHasNo', { token: toks[i].rawText, memberTok: memberTok.rawText }), at(memberTok));
 				ended.add(lower!);
 			} else if ((state.mode === 'write' && READS.has(memberName)) || (state.mode === 'read' && WRITES.has(memberName))) {
-				push('fileModeMismatch', `'${toks[i].rawText}' was opened to ${state.mode === 'read' ? 'read' : 'write'}, so ${memberTok.rawText} cannot use it. This will raise Run-time error '54': Bad file mode.`, at(memberTok));
+				push('fileModeMismatch', t('vba.diag.lateBoundObjects.wasOpenedToSoCannotUse', { token: toks[i].rawText, arg: state.mode === 'read' ? 'read' : 'write', memberTok: memberTok.rawText }), at(memberTok));
 			} else if (state.empty && READS.has(memberName)) {
-				push('fileModeMismatch', `'${toks[i].rawText}' reads a file this procedure left empty, so ${memberTok.rawText} reads past its end. This will raise Run-time error '62': Input past end of file.`, at(memberTok));
+				push('fileModeMismatch', t('vba.diag.lateBoundObjects.readsAFileThisProcedureLeft', { token: toks[i].rawText, memberTok: memberTok.rawText }), at(memberTok));
 			} else if (WRITES.has(memberName) && state.file !== undefined) {
 				for (const other of states.values()) {
 					if (other.kind === 'fso') {
@@ -343,7 +344,7 @@ function checkMembers(base: Span, toks: readonly VbaToken[], states: Map<string,
 				state.open = false;
 				state.closed = true;
 			} else if (!state.open && CLOSED_RECORDSET.has(memberName)) {
-				push('lateBoundObjectState', `'${toks[i].rawText}' ${state.closed ? 'was closed above' : 'was never opened'}, so ${memberTok.rawText} has no records to work on. This will raise Run-time error '3704': Operation is not allowed when the object is closed.`, at(memberTok));
+				push('lateBoundObjectState', t('vba.diag.lateBoundObjects.soHasNoRecordsToWork', { token: toks[i].rawText, arg: state.closed ? 'was closed above' : 'was never opened', memberTok: memberTok.rawText }), at(memberTok));
 			}
 			continue;
 		}
@@ -472,14 +473,14 @@ function matchIndexFault(
 		}
 	}
 	if (index.value >= matches.length) {
-		return { at: close + 2, message: `The pattern finds ${matches.length === 0 ? 'no match' : `${matches.length} match${matches.length === 1 ? '' : 'es'}`} in ${JSON.stringify(subject)}, so match ${index.value} is past them. This will raise Run-time error '5': Invalid procedure call or argument.` };
+		return { at: close + 2, message: t('vba.diag.lateBoundObjects.thePatternFindsInSoMatch', { count: matches.length === 0 ? 'no match' : `${matches.length} match${matches.length === 1 ? '' : 'es'}`, arg: JSON.stringify(subject), value: index.value }) };
 	}
 	const after = index.end + 1;
 	if (toks[after]?.rawText === '.' && tokenText(toks[after + 1]) === 'submatches') {
 		const group = literalIndexAt(toks, after + 2);
 		const groups = matches[index.value].length - 1;
 		if (group && group.value >= groups) {
-			return { at: after + 3, message: `The pattern has ${groups} group${groups === 1 ? '' : 's'}, so SubMatches(${group.value}) is past them. This will raise Run-time error '5': Invalid procedure call or argument.` };
+			return { at: after + 3, message: t('vba.diag.lateBoundObjects.thePatternHasGroupSoSubmatches', { groups, arg: groups === 1 ? '' : 's', value: group.value }) };
 		}
 	}
 	return undefined;
@@ -512,7 +513,7 @@ function fileOperation(
 		const mode = ioMode(toks, i + 3);
 		if (typeof mode === 'number' && mode !== 1 && mode !== 2 && mode !== 8) {
 			const arg = splitTopLevelTokenGroups(toks, i + 4, ',', matchParenFrom(toks, i + 3))[1];
-			push('runtimeArgumentValue', `OpenTextFile's IOMode is 1 to read, 2 to write or 8 to append, and ${mode} is none of them. This will raise Run-time error '5': Invalid procedure call or argument.`, at(arg[0]));
+			push('runtimeArgumentValue', t('vba.diag.lateBoundObjects.opentextfileSIomodeIs1To', { mode }), at(arg[0]));
 		}
 	}
 	const parens = toks[i + 3]?.rawText === '(';
@@ -532,7 +533,7 @@ function fileOperation(
 	};
 	if (member === 'createtextfile') {
 		if (literal(1) === 'false' && (fact === 'empty' || fact === 'full')) {
-			push('runtimeArgumentValue', `${memberTok.rawText} with Overwrite False finds ${shown}, which this procedure made. This will raise Run-time error '58': File already exists.`, at(memberTok));
+			push('runtimeArgumentValue', t('vba.diag.lateBoundObjects.withOverwriteFalseFindsWhichThis', { memberTok: memberTok.rawText, shown }), at(memberTok));
 		}
 		state.files[file] = 'empty';
 		return;
@@ -548,7 +549,7 @@ function fileOperation(
 		const create = createArg === 'true' || createArg === '-1' || createArg === '1';
 		const definitelyNoCreate = args.length < 3 || createArg === 'false' || createArg === '0';
 		if (fact === 'absent' && definitelyNoCreate && (mode === 'none' || mode === 1 || mode === 8)) {
-			push('runtimeArgumentValue', `${memberTok.rawText} finds no ${shown}, which this procedure deleted. This will raise Run-time error '53': File not found.`, at(memberTok));
+			push('runtimeArgumentValue', t('vba.diag.lateBoundObjects.findsNoWhichThisProcedureDeleted', { memberTok: memberTok.rawText, shown }), at(memberTok));
 		}
 		if (mode === 2 && (create || fact !== 'absent')) {
 			state.files[file] = 'empty';
@@ -558,7 +559,7 @@ function fileOperation(
 		return;
 	}
 	if (fact === 'absent') {
-		push('runtimeArgumentValue', `${memberTok.rawText} finds no ${shown}, which this procedure deleted. This will raise Run-time error '53': File not found.`, at(memberTok));
+		push('runtimeArgumentValue', t('vba.diag.lateBoundObjects.findsNoWhichThisProcedureDeleted', { memberTok: memberTok.rawText, shown }), at(memberTok));
 	}
 	if (member === 'deletefile') {
 		state.files[file] = 'absent';
@@ -606,19 +607,19 @@ function checkDocument(
 	if (memberName === 'documentelement' && state.root === null) {
 		const next = reached(i + 3);
 		if (next) {
-			push('objectVariableNotSet', `'${toks[i].rawText}' holds no element, as it is new or was loaded from malformed XML, so its DocumentElement is Nothing and '.${next.rawText}' has no object to reach. This will raise Run-time error '91': Object variable or With block variable not set.`, at(next));
+			push('objectVariableNotSet', t('vba.diag.lateBoundObjects.holdsNoElementAsItIs', { token: toks[i].rawText, next: next.rawText }), at(next));
 		}
 		return;
 	}
 	if ((memberName === 'selectsinglenode' || memberName === 'selectnodes') && toks[i + 3]?.rawText === '(' && toks[i + 4]?.kind === 'stringLiteral' && toks[i + 5]?.rawText === ')') {
 		const path = stringLiteralValue(toks[i + 4].rawText);
 		if (/(^|\/)\[/.test(path)) {
-			push('runtimeArgumentValue', `The XPath '${path}' has a step with no node test before its '['. This will raise Run-time error '-2147467259': NodeTest expected here.`, at(toks[i + 4]));
+			push('runtimeArgumentValue', t('vba.diag.lateBoundObjects.theXpathHasAStepWith', { path }), at(toks[i + 4]));
 			return;
 		}
 		const next = memberName === 'selectsinglenode' ? reached(i + 6) : undefined;
 		if (next && (state.root === null || pathFinds(state.root, path) === false)) {
-			push('objectVariableNotSet', `No element of '${toks[i].rawText}' is on the path '${path}', so SelectSingleNode gives Nothing and '.${next.rawText}' has no object to reach. This will raise Run-time error '91': Object variable or With block variable not set.`, at(next));
+			push('objectVariableNotSet', t('vba.diag.lateBoundObjects.noElementOfIsOnThe', { token: toks[i].rawText, path, next: next.rawText }), at(next));
 		}
 	}
 }

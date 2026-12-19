@@ -52,6 +52,7 @@ import {
 	tokenName,
 	tokenText,
 } from '../walker';
+import { t } from '../../i18n';
 
 /** One top-level entry of a procedure body: a leaf statement or an opaque block. */
 interface TopLevelEntry {
@@ -214,7 +215,7 @@ function checkFallThroughIntoTargets(
 			if (reraise && !guardedBefore) {
 				push(
 					'handlerFallThrough',
-					`Execution falls into error handler '${handler.text}' with no error pending, and 'Err.Raise Err.Number' then raises with Err.Number 0. This will raise Run-time error '5': Invalid procedure call or argument. Put an Exit ${procedureWord(proc)} before the label.`,
+					t('vba.diag.handlerFlow.executionFallsIntoErrorHandlerWith', { handler: handler.text, arg: procedureWord(proc) }),
 					handler.span,
 				);
 			}
@@ -227,7 +228,7 @@ function checkFallThroughIntoTargets(
 			if (returns && !guardedBefore) {
 				push(
 					'returnWithoutGosub',
-					`Execution falls into GoSub target '${target.text}' from the statement above it, and its Return then has no GoSub to return to. This will raise Run-time error '3': Return without GoSub. Put an Exit ${procedureWord(proc)} before the label.`,
+					t('vba.diag.handlerFlow.executionFallsIntoGosubTargetFrom', { target: target.text, arg: procedureWord(proc) }),
 					target.span,
 				);
 			}
@@ -318,7 +319,7 @@ function checkResumeWithoutError(
 	for (const span of resumes) {
 		push(
 			'resumeWithoutError',
-			`'Resume' runs with no error handler installed in this procedure, so no error is pending. This will raise Run-time error '20': Resume without error.`,
+			t('vba.diag.handlerFlow.resumeRunsWithNoErrorHandler'),
 			span,
 		);
 	}
@@ -504,7 +505,7 @@ function checkRecursiveProperty(
 					&& ((proc.params.length === 0 && toks[i + 3]?.rawText !== '(') || sameArguments)) {
 					push(
 						'recursivePropertyAccessor',
-						`Property Get '${proc.name}' reads 'Me.${proc.name}', which is itself: the call never returns. This will raise Run-time error '28': Out of stack space.`,
+						t('vba.diag.handlerFlow.propertyGetReadsMeWhichIs', { name: proc.name }),
 						absoluteRange(entry.leaf.span, toks[i], toks[i + 2]),
 					);
 				}
@@ -514,7 +515,7 @@ function checkRecursiveProperty(
 					&& proc.params.length === 0) {
 					push(
 						'recursivePropertyAccessor',
-						`Property Get '${proc.name}' calls '${proc.name}()', which is itself: the call never returns. This will raise Run-time error '28': Out of stack space.`,
+						t('vba.diag.handlerFlow.propertyGetCallsWhichIsItself', { name: proc.name }),
 						absoluteRange(entry.leaf.span, toks[i], toks[i + 2]),
 					);
 				}
@@ -529,7 +530,7 @@ function checkRecursiveProperty(
 			&& toks[meAt + 3]?.rawText === '=' && setForm === (proc.procKind === 'PropertySet') && proc.params.length === 1) {
 			push(
 				'recursivePropertyAccessor',
-				`${proc.procKind === 'PropertyLet' ? 'Property Let' : 'Property Set'} '${proc.name}' assigns 'Me.${proc.name}', which is itself: the call never returns. This will raise Run-time error '28': Out of stack space.`,
+				t('vba.diag.handlerFlow.assignsMeWhichIsItselfThe', { arg: proc.procKind === 'PropertyLet' ? 'Property Let' : 'Property Set', name: proc.name }),
 				absoluteRange(entry.leaf.span, toks[meAt], toks[meAt + 2]),
 			);
 			continue;
@@ -541,7 +542,7 @@ function checkRecursiveProperty(
 		if (target && target.name.toLowerCase() === lower && proc.params.length === 1) {
 			push(
 				'recursivePropertyAccessor',
-				`${proc.procKind === 'PropertyLet' ? 'Property Let' : 'Property Set'} '${proc.name}' assigns '${proc.name}', which is itself: the call never returns. This will raise Run-time error '28': Out of stack space.`,
+				t('vba.diag.handlerFlow.assignsWhichIsItselfTheCall', { arg: proc.procKind === 'PropertyLet' ? 'Property Let' : 'Property Set', name: proc.name }),
 				{ start: entry.leaf.span.start + toks[first].start, end: entry.leaf.span.start + toks[first].end },
 			);
 		}
@@ -618,7 +619,7 @@ function checkUnboundedRecursion(
 		const through = path.length === 1 ? 'calls itself' : `calls ${chain.join(', which calls ')},`;
 		push(
 			'unboundedRecursion',
-			`'${name}' ${through} before anything could make it return: the calls never end. This will raise Run-time error '28': Out of stack space.`,
+			t('vba.diag.handlerFlow.beforeAnythingCouldMakeItReturn', { name, through }),
 			call.span,
 		);
 	}

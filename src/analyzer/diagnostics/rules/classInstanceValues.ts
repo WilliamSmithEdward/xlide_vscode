@@ -28,6 +28,7 @@ import type { VbaProjectClassMember, VbaProjectClassMembers, VbaSymbol } from '.
 import { procedureSymbolFor, type PushFn } from '../analysisContext';
 import { normalizeType } from '../typeInference';
 import { activeModuleMembers, forEachStatementWithHeaders, matchParenFrom, statementAndBranchSpans, statementTokensAfterLeadingLabel, tokenName, tokenText } from '../walker';
+import { t } from '../../i18n';
 
 /** Operators that read a value: beside one, an object member gives its default. */
 const VALUE_OPERATORS: ReadonlySet<string> = new Set(['&', '+', '-', '*', '/', '\\', '^', 'mod', '<', '>', '<=', '>=', '<>']);
@@ -186,21 +187,21 @@ function checkStatement(span: Span, toks: readonly VbaToken[], instances: Readon
 		if (member.knownValue === 'nothing' && !fieldAssigned && !target) {
 			const operand = (after && VALUE_OPERATORS.has(tokenText(after) || after.rawText)) || (before && VALUE_OPERATORS.has(tokenText(before) || before.rawText));
 			if (memberOf || indexesResult || (operand && isObjectType(member, 'object')) || (plainRead && member.kind === 'method')) {
-				push('objectVariableNotSet', `${shown} is Nothing here: ${member.kind === 'method' ? `the Function ${member.name} returns nothing else` : `nothing in ${instance.type.name} sets ${member.name}`}. This will raise Run-time error '91': Object variable or With block variable not set.`, at);
+				push('objectVariableNotSet', t('vba.diag.classInstanceValues.isNothingHereThisWillRaise', { shown, name: member.kind === 'method' ? `the Function ${member.name} returns nothing else` : `nothing in ${instance.type.name} sets ${member.name}` }), at);
 				continue;
 			}
 		}
 		if (member.knownValue === 'empty' && member.signature === undefined && !fieldAssigned && memberOf) {
-			push('variantValueMisuse', `${shown} is Empty here: nothing in ${instance.type.name} assigns ${member.name}, so it has no members. This will raise Run-time error '424': Object required.`, at);
+			push('variantValueMisuse', t('vba.diag.classInstanceValues.isEmptyHereNothingInAssigns', { shown, name: instance.type.name, name2: member.name }), at);
 			continue;
 		}
 		if (member.knownValue === 'scalar') {
 			if (indexesResult && (target || !memberOf)) {
-				push('variantValueMisuse', `${member.name} gives a single value, so ${shown} has no element to ${target ? 'assign' : 'read'}. This will raise Run-time error '13': Type mismatch.`, at);
+				push('variantValueMisuse', t('vba.diag.classInstanceValues.givesASingleValueSoHas', { name: member.name, shown, arg: target ? 'assign' : 'read' }), at);
 				continue;
 			}
 			if (setRead && !indexesResult) {
-				push('variantValueMisuse', `${member.name} gives a single value, not an object, so Set has nothing to assign. This will raise Run-time error '424': Object required.`, at);
+				push('variantValueMisuse', t('vba.diag.classInstanceValues.givesASingleValueNotAn', { name: member.name }), at);
 				continue;
 			}
 		}

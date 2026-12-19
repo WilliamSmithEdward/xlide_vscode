@@ -74,6 +74,7 @@ import {
 	tokenText,
 } from '../walker';
 import { trackedLocalsNamedWhole } from '../dataflow';
+import { t } from '../../i18n';
 
 type NumericType = 'byte' | 'integer' | 'long' | 'longlong' | 'single' | 'double' | 'currency' | 'date';
 
@@ -1940,7 +1941,7 @@ function checkByValArguments(
 					}
 					const kept = storedValue(folded, type);
 					if (!inRange(kept.value, type, kept.exact)) {
-						push('arithmeticOverflow', `Argument '${param.name}' of '${signature.name}' is ${param.byRef === false ? 'ByVal' : 'ByRef'} ${RANGES[type].label}, and ${value.map((tok) => tok.rawText).join('')} is ${showNumber(kept.value)}, outside its range ${rangeText(type)}. This will raise Run-time error '6': Overflow.`, {
+						push('arithmeticOverflow', t('vba.diag.overflow.argumentOfIsAndIsOutside', { name: param.name, name2: signature.name, arg: param.byRef === false ? 'ByVal' : 'ByRef', label: RANGES[type].label, list: value.map((tok) => tok.rawText).join(''), value: showNumber(kept.value), type: rangeText(type) }), {
 							start: span.start + value[0].start,
 							end: span.start + value[value.length - 1].end,
 						});
@@ -2109,7 +2110,7 @@ function accumulateFor(
 			}
 			push(
 				'arithmeticOverflow',
-				`On the pass of the For loop where '${node.controlVariable}' is ${c}, '${step.text}' makes '${step.name}' ${value}, which does not fit ${article(RANGES[step.type].label)} ${RANGES[step.type].label}. This will raise Run-time error '6': Overflow.`,
+				t('vba.diag.overflow.onThePassOfTheFor', { controlVariable: node.controlVariable, c, step: step.text, name: step.name, value, type: article(RANGES[step.type].label), label: RANGES[step.type].label }),
 				{ start: step.span.start, end: step.span.start + source.slice(step.span.start, step.span.end).trimEnd().length },
 			);
 			return;
@@ -2191,7 +2192,7 @@ function endlessStep(
 	}
 	push(
 		'arithmeticOverflow',
-		`'${step.name}' is ${article(range.label)} ${range.label}, and ${reason}, so '${step.text}' runs until it does not fit. This will raise Run-time error '6': Overflow.`,
+		t('vba.diag.overflow.isAndSoRunsUntilIt', { name: step.name, arg: article(range.label), label: range.label, reason, step: step.text }),
 		{ start: step.span.start, end: step.span.start + source.slice(step.span.start, step.span.end).trimEnd().length },
 	);
 }
@@ -2222,16 +2223,16 @@ function checkConstDeclarations(
 				divided ??= span;
 			}).fold();
 			if (divided) {
-				push('constEvaluationError', `Const '${decl.name}' divides by zero while it is evaluated. This is a VBE compile error: Division by zero.`, divided);
+				push('constEvaluationError', t('vba.diag.overflow.constDividesByZeroWhileIt', { name: decl.name }), divided);
 				continue;
 			}
 			const refused = stringConstRefusal(value, decl.asType, decl.span.start);
 			if (refused) {
-				push(refused.overflow ? 'constOverflow' : 'constEvaluationError', `Const '${decl.name}': ${refused.detail}. This is a VBE compile error: ${refused.overflow ? 'Overflow' : 'Type mismatch'}.`, refused.span);
+				push(refused.overflow ? 'constOverflow' : 'constEvaluationError', t('vba.diag.overflow.constThisIsAVbeCompile', { name: decl.name, detail: refused.detail, type: refused.overflow ? 'Overflow' : 'Type mismatch' }), refused.span);
 				continue;
 			}
 			if (isOverflow(folded)) {
-				push('constOverflow', `Const '${decl.name}' overflows while it is evaluated: ${folded.detail}. This is a VBE compile error: Overflow.`, folded.span);
+				push('constOverflow', t('vba.diag.overflow.constOverflowsWhileItIsEvaluated', { name: decl.name, detail: folded.detail }), folded.span);
 				continue;
 			}
 			const declared = numericTypeOf(decl.asType);
@@ -2239,7 +2240,7 @@ function checkConstDeclarations(
 			if (folded && declared && kept && !inRange(kept.value, declared, kept.exact)) {
 				const label = normalizeType(decl.asType) === 'longptr' ? 'LongPtr' : RANGES[declared].label;
 				const shown = folded.exact !== undefined ? String(folded.exact) : String(folded.value);
-				push('constOverflow', `Const '${decl.name}' is declared As ${label} but its value ${shown} is outside ${label === 'LongPtr' ? "even a LongLong's range" : 'that range'}. This is a VBE compile error: Overflow.`, { start: decl.span.start + value[0].start, end: decl.span.start + value[value.length - 1].end });
+				push('constOverflow', t('vba.diag.overflow.constIsDeclaredAsButIts', { name: decl.name, label, shown, arg: label === 'LongPtr' ? "even a LongLong's range" : 'that range' }), { start: decl.span.start + value[0].start, end: decl.span.start + value[value.length - 1].end });
 			}
 		}
 	}
@@ -2573,7 +2574,7 @@ function checkStatement(
 		const key = `${folded.span.start}:${folded.span.end}`;
 		if (!reported.has(key)) {
 			reported.add(key);
-			push('arithmeticOverflow', `${folded.detail}. This will raise Run-time error '6': Overflow.`, folded.span);
+			push('arithmeticOverflow', t('vba.diag.overflow.thisWillRaiseRunTimeError', { detail: folded.detail }), folded.span);
 		}
 	};
 	let stored: { name: string; value: Typed } | undefined;
@@ -2604,7 +2605,7 @@ function checkStatement(
 				// A Variant's number past the Date range is a Type mismatch, where
 				// a typed one's is an Overflow (issue #329, measured in Excel 16.0).
 				const variantDate = target === 'date' && folded.variant === true;
-				push(variantDate ? 'assignmentTypeMismatch' : 'arithmeticOverflow', `Assignment to ${into} stores ${shown}${rounded} in ${article(label)} ${label}, whose range is ${rangeText(target)}. This will raise Run-time error ${variantDate ? "'13': Type mismatch" : "'6': Overflow"}.`, {
+				push(variantDate ? 'assignmentTypeMismatch' : 'arithmeticOverflow', t('vba.diag.overflow.assignmentToStoresInWhoseRange', { into, shown, rounded, arg: article(label), label, arg2: rangeText(target), type: variantDate ? "'13': Type mismatch" : "'6': Overflow" }), {
 					start: span.start + value[0].start,
 					end: span.start + value[value.length - 1].end,
 				});
@@ -2636,7 +2637,7 @@ function checkStatement(
 		const key = `${at.start}:${at.end}`;
 		if (!reported.has(key)) {
 			reported.add(key);
-			push('runtimeArgumentValue', `${folded.pastDate} is ${showNumber(folded.value)}, a Date outside the Date range that VBA holds without raising; reading it here as text or as a date raises Run-time error '5': Invalid procedure call or argument.`, at);
+			push('runtimeArgumentValue', t('vba.diag.overflow.isADateOutsideTheDate', { pastDate: folded.pastDate, value: showNumber(folded.value) }), at);
 		}
 	};
 	checkParts(toks, span.start, names, report, reportPastDate);
@@ -2813,7 +2814,7 @@ function checkForCounter(
 			}
 			push(
 				'forCounterOverflow',
-				`Counter '${node.controlVariable}' is ${RANGES[type].label}, and the For line converts its ${which} ${folded.value} to ${RANGES[type].label} as it starts, which does not fit. This will raise Run-time error '6': Overflow.`,
+				t('vba.diag.overflow.counterIsAndTheForLine', { controlVariable: node.controlVariable, label: RANGES[type].label, which, value: folded.value }),
 				{ start: header.start + value[0].start, end: header.start + value[value.length - 1].end },
 			);
 			return;
@@ -2863,7 +2864,7 @@ function checkForCounter(
 	}
 	push(
 		'forCounterOverflow',
-		`Counter '${node.controlVariable}' is ${range.label}; after its last pass at ${lastShown} the loop adds ${stepValue.value}, which does not fit. This will raise Run-time error '6': Overflow.`,
+		t('vba.diag.overflow.counterIsAfterItsLastPass', { controlVariable: node.controlVariable, label: range.label, lastShown, value: stepValue.value }),
 		{ start: header.start + limitToks[0].start, end: header.start + limitToks[limitToks.length - 1].end },
 	);
 }

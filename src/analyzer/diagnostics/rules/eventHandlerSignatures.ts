@@ -37,6 +37,7 @@ import type { ModuleSymbolKind } from '../../symbols/symbolModel';
 import type { AnalyzeModuleOptions, PushFn } from '../analysisContext';
 import { normalizeType, sameByRefType } from '../typeInference';
 import { activeModuleMembers } from '../walker';
+import { t } from '../../i18n';
 
 /** The events of each class, by lowercased qualified name, read once. */
 const EVENTS_BY_CLASS = new Map<string, { name: string; events: Map<string, { name: string; params: string }> }>();
@@ -175,7 +176,7 @@ export function checkEventHandlerSignatures(
 			if (problem) {
 				push(
 					'eventHandlerSignature',
-					`'${proc.name}' does not match the event ${projectSource.owner}.${projectEvent.name}(${projectEvent.params}): ${problem}. This is a VBE compile error: Procedure declaration does not match description of event or procedure having the same name.`,
+					t('vba.diag.eventHandlerSignatures.doesNotMatchTheEventThis', { name: proc.name, owner: projectSource.owner, name2: projectEvent.name, params: projectEvent.params, problem }),
 					proc.nameSpan ?? proc.span,
 				);
 			}
@@ -193,7 +194,7 @@ export function checkEventHandlerSignatures(
 			const owner = found.owner.name.slice(found.owner.name.indexOf('.') + 1);
 			push(
 				'eventHandlerSignature',
-				`'${proc.name}' does not match the event ${owner}.${found.event.name}(${found.event.params}): ${problem}. This is a VBE compile error: Procedure declaration does not match description of event or procedure having the same name.`,
+				t('vba.diag.eventHandlerSignatures.doesNotMatchTheEventThis', { name: proc.name, owner, name2: found.event.name, params: found.event.params, problem }),
 				proc.nameSpan ?? proc.span,
 			);
 		}

@@ -41,6 +41,7 @@ import {
 import { replayedCalls, replayedDiagnostic, withReceiver, type Replayed } from './collectionState';
 import { calleeMemberCalls } from '../calleeArguments';
 import { namesIn } from './shared';
+import { t } from '../../i18n';
 
 /** The name a `With CreateObject("Scripting.Dictionary")` block's Dictionary is followed under. */
 const NEW_WITH_DICTIONARY = 'New Dictionary';
@@ -115,7 +116,7 @@ export function checkDictionaryState(
 				// (issue #306, measured in Excel 16.0).
 				const item = valueRead(value, states);
 				if (item) {
-					push('variantValueMisuse', `'${value.map((tok) => tok.rawText).join('')}' holds a ${item}, not an object, so Set has nothing to assign. This will raise Run-time error '424': Object required.`, { start: node.span.start + value[0].start, end: node.span.start + value[value.length - 1].end });
+					push('variantValueMisuse', t('vba.diag.dictionaryState.holdsANotAnObjectSo', { list: value.map((tok) => tok.rawText).join(''), item }), { start: node.span.start + value[0].start, end: node.span.start + value[value.length - 1].end });
 				}
 				forget(namesIn(source, node.span));
 				if (locals.has(lower) && createsDictionary(value)) {
@@ -299,7 +300,7 @@ function checkStatement(base: Span, toks: readonly VbaToken[], states: Map<strin
 		// The mode it already has is no change, and runs (issue #556).
 		const changes = (text && !state.textCompare) || (binary && state.textCompare === true);
 		if (state.keys.length > 0 && changes) {
-			push('collectionAddArgument', `Dictionary '${toks[0].rawText}' already holds ${state.keys.length} key${state.keys.length === 1 ? '' : 's'}, so its CompareMode cannot change. This will raise Run-time error '5': Invalid procedure call or argument.`, at(toks[2], toks[toks.length - 1]));
+			push('collectionAddArgument', t('vba.diag.dictionaryState.dictionaryAlreadyHoldsKeySoIts', { token: toks[0].rawText, count: state.keys.length, count2: state.keys.length === 1 ? '' : 's' }), at(toks[2], toks[toks.length - 1]));
 			return;
 		}
 		if (text || binary) {
@@ -319,11 +320,11 @@ function checkStatement(base: Span, toks: readonly VbaToken[], states: Map<strin
 			return;
 		}
 		if (!state.keys.includes(from)) {
-			push('collectionKeyNotFound', `Dictionary '${toks[0].rawText}' holds no key ${shownKey(from)} to rename. This will raise Run-time error '32811': Application-defined or object-defined error.`, at(toks[4], toks[eq - 2]));
+			push('collectionKeyNotFound', t('vba.diag.dictionaryState.dictionaryHoldsNoKeyToRename', { token: toks[0].rawText, arg: shownKey(from) }), at(toks[4], toks[eq - 2]));
 			return;
 		}
 		if (state.keys.includes(to) && to !== from) {
-			push('collectionKeyInUse', `Dictionary '${toks[0].rawText}' already holds the key ${shownKey(to)}. This will raise Run-time error '457': This key is already associated with an element of this collection.`, at(toks[eq + 1], toks[toks.length - 1]));
+			push('collectionKeyInUse', t('vba.diag.dictionaryState.dictionaryAlreadyHoldsTheKeyThis', { token: toks[0].rawText, arg: shownKey(to) }), at(toks[eq + 1], toks[toks.length - 1]));
 			return;
 		}
 		state.keys[state.keys.indexOf(from)] = to;
@@ -344,7 +345,7 @@ function checkStatement(base: Span, toks: readonly VbaToken[], states: Map<strin
 		if (method === 'add' && args.length === 2 && tokenText(args[0][0]) === 'array' && args[0][1]?.rawText === '(' && matchParenFrom(args[0], 1) === args[0].length - 1) {
 			// Argument evaluation may still change other tracked dictionaries.
 			states.clear();
-			push('collectionAddArgument', `The key of '${toks[0].rawText}.Add' is an array, which a Dictionary takes as no key. This will raise Run-time error '5': Invalid procedure call or argument.`, at(args[0][0], args[0][args[0].length - 1]));
+			push('collectionAddArgument', t('vba.diag.dictionaryState.theKeyOfAddIsAn', { token: toks[0].rawText }), at(args[0][0], args[0][args[0].length - 1]));
 			return;
 		}
 		if (method === 'add' && args.length === 2 && (!key || !literalItemArgument(args[1]))) {
@@ -357,7 +358,7 @@ function checkStatement(base: Span, toks: readonly VbaToken[], states: Map<strin
 		}
 		if (method === 'add' && args.length === 2 && key) {
 			if (state.keys.includes(key)) {
-				push('collectionKeyInUse', `Dictionary '${toks[0].rawText}' already holds the key ${shownKey(key)}. This will raise Run-time error '457': This key is already associated with an element of this collection.`, at(args[0][0], args[0][args[0].length - 1]));
+				push('collectionKeyInUse', t('vba.diag.dictionaryState.dictionaryAlreadyHoldsTheKeyThis', { token: toks[0].rawText, arg: shownKey(key) }), at(args[0][0], args[0][args[0].length - 1]));
 				return;
 			}
 			state.keys.push(key);
@@ -367,7 +368,7 @@ function checkStatement(base: Span, toks: readonly VbaToken[], states: Map<strin
 		if (method === 'remove' && args.length === 1 && key) {
 			const index = state.keys.indexOf(key);
 			if (index < 0) {
-				push('collectionKeyNotFound', `Dictionary '${toks[0].rawText}' holds no key ${shownKey(key)} to remove. This will raise Run-time error '32811': Application-defined or object-defined error.`, at(args[0][0], args[0][args[0].length - 1]));
+				push('collectionKeyNotFound', t('vba.diag.dictionaryState.dictionaryHoldsNoKeyToRemove', { token: toks[0].rawText, arg: shownKey(key) }), at(args[0][0], args[0][args[0].length - 1]));
 				return;
 			}
 			state.keys.splice(index, 1);
@@ -396,7 +397,7 @@ function checkStatement(base: Span, toks: readonly VbaToken[], states: Map<strin
 			const index = close === i + (negative ? 8 : 7) && digits?.kind === 'integerLiteral' && /^\d+$/.test(digits.rawText) ? Number(digits.rawText) * (negative ? -1 : 1) : undefined;
 			if (index !== undefined && (index < 0 || index >= read.keys.length)) {
 				const held = read.keys.length === 0 ? 'holds no keys' : `holds ${read.keys.length} key${read.keys.length === 1 ? '' : 's'}, indexed 0 to ${read.keys.length - 1}`;
-				push('collectionIndexOutOfRange', `Dictionary '${toks[i].rawText}' ${held} here; ${index} is outside that. This will raise Run-time error '9': Subscript out of range.`, at(toks[i + 6], digits));
+				push('collectionIndexOutOfRange', t('vba.diag.dictionaryState.dictionaryHereIsOutsideThatThis', { token: toks[i].rawText, held, index }), at(toks[i + 6], digits));
 			}
 			continue;
 		}
@@ -418,7 +419,7 @@ function checkStatement(base: Span, toks: readonly VbaToken[], states: Map<strin
 			// `d("k") = New Collection`: the Let reads the Collection's value
 			// (issue #306, measured in Excel 16.0).
 			if (value.length === 2 && tokenText(value[0]) === 'new' && tokenText(value[1]) === 'collection') {
-				push('objectDefaultValue', `'New Collection' is assigned to '${toks.slice(0, close + 1).map((tok) => tok.rawText).join('')}' without Set, so its value is read, and a Collection's default member Item needs an index. This will raise Run-time error '450': Wrong number of arguments or invalid property assignment.`, at(value[0], value[1]));
+				push('objectDefaultValue', t('vba.diag.dictionaryState.newCollectionIsAssignedToWithout', { list: toks.slice(0, close + 1).map((tok) => tok.rawText).join('') }), at(value[0], value[1]));
 			}
 		}
 		if (key) {
@@ -429,7 +430,7 @@ function checkStatement(base: Span, toks: readonly VbaToken[], states: Map<strin
 				// `d("k").Count` with no "k": the read adds it with an Empty
 				// item, which has no members (issue #349, measured).
 				if (toks[close + 1]?.rawText === '.') {
-					push('variantValueMisuse', `Dictionary '${toks[i].rawText}' holds no key ${shownKey(key)}, so the read adds it with an Empty item, which has no ${toks[close + 2]?.rawText ?? 'member'}. This will raise Run-time error '424': Object required.`, at(toks[i], toks[close]));
+					push('variantValueMisuse', t('vba.diag.dictionaryState.dictionaryHoldsNoKeySoThe', { token: toks[i].rawText, arg: shownKey(key), arg2: toks[close + 2]?.rawText ?? 'member' }), at(toks[i], toks[close]));
 				}
 				read.keys.push(key);
 			}

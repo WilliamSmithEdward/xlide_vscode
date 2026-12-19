@@ -22,6 +22,7 @@ import { drawingFormAt } from '../drawingForms';
 import type { VbaToken } from '../../lexer/tokenKinds';
 import type { PushFn } from '../analysisContext';
 import { tokenText } from '../walker';
+import { t } from '../../i18n';
 
 const MAX_LINE_LENGTH = 1023;
 
@@ -85,13 +86,13 @@ export function checkStrayCharacters(
 			if (/^[\u00A0]+$/.test(text)) {
 				push(
 					'strayCharacter',
-					'A non-breaking space (U+00A0) is not whitespace in VBA: the VBE reads it as part of a name or refuses the line. Replace it with an ordinary space. This is a VBE compile error.',
+					t('vba.diag.strayTokens.aNonBreakingSpaceU00a0'),
 					span,
 				);
 			} else {
 				push(
 					'strayCharacter',
-					`'${text}' is not a character VBA uses here. This is a VBE compile error: Syntax error.`,
+					t('vba.diag.strayTokens.isNotACharacterVbaUses', { text }),
 					span,
 				);
 			}
@@ -103,7 +104,7 @@ export function checkStrayCharacters(
 			if (!PRINT_LIKE.has(head) && drawingFormAt(source, tok.start)?.method !== 'print') {
 				push(
 					'strayCharacter',
-					"A ';' ends no VBA statement: it separates items only in a Print or Write list. Remove it. This is a VBE compile error: Syntax error.",
+					t('vba.diag.strayTokens.aEndsNoVbaStatementIt'),
 					span,
 				);
 			}
@@ -136,7 +137,7 @@ export function checkStrayCharacters(
 			if (crosses && !activity?.isInactive(span)) {
 				push(
 					'lineTooLong',
-					`Line ${lineIndex + 1} is ${length} characters long. The VBE reads a line in pieces of ${MAX_LINE_LENGTH} characters, and this line's code runs past the end of one. Break it with a line continuation. This is a VBE compile error.`,
+					t('vba.diag.strayTokens.lineIsCharactersLongTheVbe', { arg: lineIndex + 1, length, MAX_LINE_LENGTH }),
 					span,
 				);
 			}

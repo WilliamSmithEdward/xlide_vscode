@@ -67,6 +67,7 @@ import {
 	tokenText,
 	type ProcedureStatementVisitor,
 } from '../walker';
+import { t } from '../../i18n';
 
 const NO_COUNTER_VALUES: ReadonlyMap<string, number> = new Map();
 
@@ -376,7 +377,7 @@ function dateDiffPastDateRange(
 			continue;
 		}
 		out.push({
-			message: `CDate cannot convert ${value}, the Variant DateDiff gives here, to a date: it is past the range of dates. This will raise Run-time error '13': Type mismatch.`,
+			message: t('vba.diag.runtimeValues.cdateCannotConvertTheVariantDatediff', { value }),
 			span: { start: span.start + arg[0].start, end: span.start + arg[arg.length - 1].end },
 		});
 	}
@@ -422,9 +423,9 @@ function runtimeStatementValueHits(
 		const indexSpan = { start: span.start + index[0].start, end: span.start + index[index.length - 1].end };
 		const shown = toks.slice(1, jump).map((tok) => tok.rawText).join(' ');
 		if (value !== undefined && (value < 0 || value > 255)) {
-			out.push({ message: `On ${tokenText(toks[jump]) === 'goto' ? 'GoTo' : 'GoSub'} takes an index from 0 to 255, and ${shown} is ${value}. This will raise Run-time error '5': Invalid procedure call or argument.`, span: indexSpan });
+			out.push({ message: t('vba.diag.runtimeValues.onTakesAnIndexFrom0', { arg: tokenText(toks[jump]) === 'goto' ? 'GoTo' : 'GoSub', shown, value }), span: indexSpan });
 		} else if (value === undefined && text !== undefined && !/\d/.test(text)) {
-			out.push({ message: `On ${tokenText(toks[jump]) === 'goto' ? 'GoTo' : 'GoSub'} takes a number for its index, and ${shown} holds "${text}". This will raise Run-time error '13': Type mismatch.`, span: indexSpan });
+			out.push({ message: t('vba.diag.runtimeValues.onTakesANumberForIts', { arg: tokenText(toks[jump]) === 'goto' ? 'GoTo' : 'GoSub', shown, text }), span: indexSpan });
 		}
 	}
 	// `Mid(s, 5, 1) = "x"` with s holding "abc": the statement form starts
@@ -450,9 +451,7 @@ function runtimeStatementValueHits(
 				const form = bytes ? 'MidB' : 'Mid';
 				const unit = bytes ? 'byte(s)' : 'character(s)';
 				out.push({
-					message: fixed === undefined
-						? `${form} statement start ${start} is past the end of ${split.slots[0][0].rawText}, which is ${length} ${unit} long. This will raise Run-time error '5': Invalid procedure call or argument.`
-						: `${form} statement start ${start} is past the end of ${split.slots[0].map((tok) => tok.rawText).join('')}, a fixed-length string of ${length} ${unit}. This will raise Run-time error '5': Invalid procedure call or argument.`,
+					message: fixed === undefined ? t('vba.diag.runtimeValues.statementStartIsPastTheEnd', { form, start, token: split.slots[0][0].rawText, length, unit }) : t('vba.diag.runtimeValues.statementStartIsPastTheEnd2', { form, start, list: split.slots[0].map((tok) => tok.rawText).join(''), length, unit }),
 					span: split.spans[1] ?? at(toks[0]),
 				});
 			}
@@ -481,7 +480,7 @@ function runtimeStatementValueHits(
 		if (invalid) {
 			const valid = form === 'Err.Raise' ? '1 to 65535, or a negative Long such as vbObjectError + n' : '1 to 65535';
 			out.push({
-				message: `${form} ${value} is not an error number: valid numbers are ${valid}. This will raise Run-time error '5': Invalid procedure call or argument.`,
+				message: t('vba.diag.runtimeValues.isNotAnErrorNumberValid', { form, value, valid }),
 				span: { start: span.start + group![0].start, end: span.start + group![group!.length - 1].end },
 			});
 		}
@@ -511,9 +510,9 @@ function runtimeStatementValueHits(
 			const exponent = numericOperandAfter(toks, i) ?? named(toks[i + 1], toks[i + 2]);
 			if (base !== undefined && exponent !== undefined) {
 				if (base < 0 && !Number.isInteger(exponent)) {
-					out.push({ message: `A negative number raised to the fractional power ${exponent} has no real value. This will raise Run-time error '5': Invalid procedure call or argument.`, span: at(tok) });
+					out.push({ message: t('vba.diag.runtimeValues.aNegativeNumberRaisedToThe', { exponent }), span: at(tok) });
 				} else if (base === 0 && exponent < 0) {
-					out.push({ message: `Zero raised to the negative power ${exponent} divides by zero. This will raise Run-time error '5': Invalid procedure call or argument.`, span: at(tok) });
+					out.push({ message: t('vba.diag.runtimeValues.zeroRaisedToTheNegativePower', { exponent }), span: at(tok) });
 				}
 			}
 			continue;
@@ -526,7 +525,7 @@ function runtimeStatementValueHits(
 			// compare, so the string matched decides it (issue #193).
 			const subject = likeSubject(toks, i, knownStrings);
 			if (problem && subject !== undefined && likeReachesBadList(subject, pattern, compareText)) {
-				out.push({ message: `The Like pattern ${toks[i + 1].rawText} ${problem}, and matching ${JSON.stringify(subject)} reaches it. This will raise Run-time error '93': Invalid pattern string.`, span: at(toks[i + 1]) });
+				out.push({ message: t('vba.diag.runtimeValues.theLikePatternAndMatchingReaches', { token: toks[i + 1].rawText, problem, arg: JSON.stringify(subject) }), span: at(toks[i + 1]) });
 			}
 		}
 	}
@@ -540,7 +539,7 @@ function runtimeStatementValueHits(
 		settingNames.forEach((name, k) => {
 			const arg = args[k]?.filter((tok) => tok.kind !== 'comment');
 			if (arg?.length === 1 && (arg[0].rawText === '""' || tokenText(arg[0]) === 'vbnullstring')) {
-				out.push({ message: `Argument '${name}' of '${settings === 'savesetting' ? 'SaveSetting' : 'DeleteSetting'}' is ${arg[0].rawText}; this will raise Run-time error '5': Invalid procedure call or argument.`, span: at(arg[0]) });
+				out.push({ message: t('vba.diag.runtimeValues.argumentOfIsThisWillRaise', { name, arg: settings === 'savesetting' ? 'SaveSetting' : 'DeleteSetting', token: arg[0].rawText }), span: at(arg[0]) });
 			}
 		});
 	}
@@ -912,7 +911,7 @@ function runtimeArgumentValueHits(
 				displayName: call.displayName,
 				parameterName: 'Start',
 				value: 'Null',
-				message: `InStr's Start is Null here, which is no position. This will raise Run-time error '94': Invalid use of Null.`,
+				message: t('vba.diag.runtimeValues.instrSStartIsNullHere'),
 				span: { start: span.start + start[0].start, end: span.start + start[start.length - 1].end },
 			});
 			continue;
@@ -1012,7 +1011,7 @@ function argumentRelationHit(
 		parameterName: '',
 		value: '',
 		span: at,
-		message: `${message} This will raise Run-time error '${error}': ${error === 11 ? 'Division by zero' : error === 9 ? 'Subscript out of range' : error === 13 ? 'Type mismatch' : 'Invalid procedure call or argument'}.`,
+		message: t('vba.diag.runtimeValues.thisWillRaiseRunTimeError', { message, error, type: error === 11 ? 'Division by zero' : error === 9 ? 'Subscript out of range' : error === 13 ? 'Type mismatch' : 'Invalid procedure call or argument' }),
 	});
 	const present = (count: number): boolean => call.slots.length >= count
 		&& call.slots.slice(0, count).every((slot) => slot.some((t) => t.kind !== 'comment' && t.kind !== 'newline'));
@@ -1023,18 +1022,18 @@ function argumentRelationHit(
 			}
 			const [start, stop, interval] = [value(1), value(2), value(3)].map((v) => (v === undefined ? undefined : bankersRound(v)));
 			if (start !== undefined && start < 0) {
-				return hit(`Partition's Start is ${start}; it must be 0 or more.`, slotSpan(1));
+				return hit(t('vba.diag.runtimeValues.partitionSStartIsItMust', { start }), slotSpan(1));
 			}
 			if (start !== undefined && stop !== undefined && stop <= start) {
-				return hit(`Partition's Stop, ${stop}, is not above its Start, ${start}.`, slotSpan(1, 2));
+				return hit(t('vba.diag.runtimeValues.partitionSStopIsNotAbove', { stop, start }), slotSpan(1, 2));
 			}
 			if (interval !== undefined && interval < 1) {
-				return hit(`Partition's Interval is ${interval}; it must be 1 or more.`, slotSpan(3));
+				return hit(t('vba.diag.runtimeValues.partitionSIntervalIsItMust', { interval }), slotSpan(3));
 			}
 			return undefined;
 		}
 		case 'pmt':
-			return present(3) && value(1) === 0 ? hit('Pmt over 0 periods (NPer 0) has no payment.', slotSpan(1)) : undefined;
+			return present(3) && value(1) === 0 ? hit(t('vba.diag.runtimeValues.pmtOver0PeriodsNper0'), slotSpan(1)) : undefined;
 		case 'ipmt':
 		case 'ppmt': {
 			if (!present(4)) {
@@ -1044,18 +1043,18 @@ function argumentRelationHit(
 			const nper = value(2);
 			const label = call.displayName;
 			if (nper !== undefined && nper <= 0) {
-				return hit(`${label}'s NPer is ${nper}; it must be above 0.`, slotSpan(2));
+				return hit(t('vba.diag.runtimeValues.sNperIsItMustBe', { label, nper }), slotSpan(2));
 			}
 			if (per !== undefined && per <= 0) {
-				return hit(`${label}'s Per is ${per}; it must be above 0.`, slotSpan(1));
+				return hit(t('vba.diag.runtimeValues.sPerIsItMustBe', { label, per }), slotSpan(1));
 			}
 			if (per !== undefined && nper !== undefined && per >= nper + 1) {
-				return hit(`${label}'s Per, ${per}, is past the last of its ${nper} periods.`, slotSpan(1));
+				return hit(t('vba.diag.runtimeValues.sPerIsPastTheLast', { label, per, nper }), slotSpan(1));
 			}
 			return undefined;
 		}
 		case 'sln':
-			return present(3) && value(2) === 0 ? hit('SLN over a Life of 0 has no depreciation.', slotSpan(2)) : undefined;
+			return present(3) && value(2) === 0 ? hit(t('vba.diag.runtimeValues.slnOverALifeOf0'), slotSpan(2)) : undefined;
 		case 'syd':
 		case 'ddb': {
 			if (!present(4)) {
@@ -1065,18 +1064,18 @@ function argumentRelationHit(
 			const period = value(3);
 			const label = call.displayName;
 			if (life !== undefined && life <= 0) {
-				return hit(`${label}'s Life is ${life}; it must be above 0.`, slotSpan(2));
+				return hit(t('vba.diag.runtimeValues.sLifeIsItMustBe', { label, life }), slotSpan(2));
 			}
 			if (period !== undefined && period <= 0) {
-				return hit(`${label}'s Period is ${period}; it must be above 0.`, slotSpan(3));
+				return hit(t('vba.diag.runtimeValues.sPeriodIsItMustBe', { label, period }), slotSpan(3));
 			}
 			if (period !== undefined && life !== undefined && period > life) {
-				return hit(`${label}'s Period, ${period}, is past its Life, ${life}.`, slotSpan(3));
+				return hit(t('vba.diag.runtimeValues.sPeriodIsPastItsLife', { label, period, life }), slotSpan(3));
 			}
 			if (name === 'ddb' && present(5)) {
 				const factor = value(4);
 				if (factor !== undefined && factor <= 0) {
-					return hit(`DDB's Factor is ${factor}; it must be above 0.`, slotSpan(4));
+					return hit(t('vba.diag.runtimeValues.ddbSFactorIsItMust', { factor }), slotSpan(4));
 				}
 			}
 			return undefined;
@@ -1092,21 +1091,21 @@ function argumentRelationHit(
 				return undefined;
 			}
 			if (rate === 0) {
-				return pmt === 0 ? hit('NPer with a Rate and a Pmt of 0 has no number of periods.', slotSpan(0, 1)) : undefined;
+				return pmt === 0 ? hit(t('vba.diag.runtimeValues.nperWithARateAndA'), slotSpan(0, 1)) : undefined;
 			}
 			if (rate <= -1) {
-				return hit(`NPer's Rate is ${rate}; the logarithm of 1 + Rate has no value at or below -1.`, slotSpan(0));
+				return hit(t('vba.diag.runtimeValues.nperSRateIsTheLogarithm', { rate }), slotSpan(0));
 			}
 			const a = pmt * (1 + rate * (type !== 0 ? 1 : 0)) / rate;
 			const ratio = (a - fv) / (a + pv);
 			return Number.isFinite(ratio) && ratio > 0
 				? undefined
-				: hit('No number of periods brings these payments to this value: the logarithm NPer takes has no value.', slotSpan(0, Math.min(call.slots.length, 5) - 1));
+				: hit(t('vba.diag.runtimeValues.noNumberOfPeriodsBringsThese'), slotSpan(0, Math.min(call.slots.length, 5) - 1));
 		}
 		case 'rate': {
 			const nper = present(3) ? value(0) : undefined;
 			return nper !== undefined && Number.isInteger(nper) && nper <= 0
-				? hit(`Rate's NPer is ${nper}; it must be above 0.`, slotSpan(0))
+				? hit(t('vba.diag.runtimeValues.rateSNperIsItMust', { nper }), slotSpan(0))
 				: undefined;
 		}
 		case 'pv': {
@@ -1115,7 +1114,7 @@ function argumentRelationHit(
 			}
 			const [rate, nper] = [value(0), value(1)];
 			return rate === -1 && nper !== undefined && nper > 0
-				? hit('PV with a Rate of -1 divides by (1 + Rate) ^ NPer, which is 0.', slotSpan(0), 11)
+				? hit(t('vba.diag.runtimeValues.pvWithARateOf1'), slotSpan(0), 11)
 				: undefined;
 		}
 		case 'lbound':
@@ -1128,14 +1127,14 @@ function argumentRelationHit(
 			const oneDimension = (callee === 'array' || callee === 'split') && array[1]?.rawText === '(' && matchParenFrom(array, 1) === array.length - 1;
 			const dimension = value(1);
 			return oneDimension && dimension !== undefined && bankersRound(dimension) !== 1
-				? hit(`${call.displayName}'s Dimension is ${dimension}, but ${array[0].rawText}(...) has one dimension.`, slotSpan(1), 9)
+				? hit(t('vba.diag.runtimeValues.sDimensionIsButHasOne', { displayName: call.displayName, dimension, token: array[0].rawText }), slotSpan(1), 9)
 				: undefined;
 		}
 		case 'switch':
 			// Switch takes condition-value pairs; an odd count compiles and
 			// raises 5 whatever the conditions are (issue #219).
 			return call.slots.length % 2 === 1
-				? hit(`Switch takes its arguments in pairs, a condition and a value, but is given ${call.slots.length}.`, slotSpan(0, call.slots.length - 1))
+				? hit(t('vba.diag.runtimeValues.switchTakesItsArgumentsInPairs', { count: call.slots.length }), slotSpan(0, call.slots.length - 1))
 				: undefined;
 		case 'join':
 		case 'filter': {
@@ -1150,14 +1149,14 @@ function argumentRelationHit(
 			const scalar = first.length === 1 && (first[0].kind === 'stringLiteral' || first[0].kind === 'integerLiteral' || first[0].kind === 'floatLiteral'
 				|| (join && (first[0].kind === 'dateLiteral' || ['null', 'true', 'false'].includes(tokenText(first[0])))));
 			if (scalar) {
-				return hit(`${call.displayName} takes an array, but ${first[0].rawText} is not one.`, slotSpan(0), 13);
+				return hit(t('vba.diag.runtimeValues.takesAnArrayButIsNot', { displayName: call.displayName, token: first[0].rawText }), slotSpan(0), 13);
 			}
 			const declared = first.length === 1 && first[0].kind === 'identifier' ? declarationOf(first[0].rawText.toLowerCase()) : undefined;
 			if (!declared) {
 				return undefined;
 			}
 			if (declared.dimensions === 0) {
-				return hit(`${call.displayName} takes an array, but '${first[0].rawText}' is declared As ${declared.asType}.`, slotSpan(0), 13);
+				return hit(t('vba.diag.runtimeValues.takesAnArrayButIsDeclared', { displayName: call.displayName, token: first[0].rawText, asType: declared.asType }), slotSpan(0), 13);
 			}
 			// Join reads one dimension of Strings or Variants: an array of Long,
 			// or of two dimensions, raises 5 (measured in Excel 16.0).
@@ -1165,11 +1164,11 @@ function argumentRelationHit(
 			const verb = join ? 'joins' : 'filters';
 			const error = join ? 5 : 13;
 			if (declared.dimensions > 1) {
-				return hit(`${call.displayName} ${verb} an array of one dimension, but '${first[0].rawText}' has ${declared.dimensions}.`, slotSpan(0), error);
+				return hit(t('vba.diag.runtimeValues.anArrayOfOneDimensionBut', { displayName: call.displayName, verb, token: first[0].rawText, dimensions: declared.dimensions }), slotSpan(0), error);
 			}
 			const element = normalizeType(declared.asType);
 			return element !== 'string' && element !== 'variant'
-				? hit(`${call.displayName} ${verb} Strings or Variants, but '${first[0].rawText}' is an array of ${declared.asType}.`, slotSpan(0), error)
+				? hit(t('vba.diag.runtimeValues.stringsOrVariantsButIsAn', { displayName: call.displayName, verb, token: first[0].rawText, asType: declared.asType }), slotSpan(0), error)
 				: undefined;
 		}
 		default:
@@ -1219,7 +1218,7 @@ function dateAddPastMaximum(
 			displayName: 'DateAdd',
 			parameterName: 'Number',
 			value: String(count),
-			message: `DateAdd counts its intervals in a Long, and ${source.slice(span.start + first.start, span.start + last.end)} is outside it. This will raise Run-time error '6': Overflow.`,
+			message: t('vba.diag.runtimeValues.dateaddCountsItsIntervalsInA', { text: source.slice(span.start + first.start, span.start + last.end) }),
 			span: { start: span.start + first.start, end: span.start + last.end },
 			error: 6,
 		};
@@ -1940,7 +1939,7 @@ export function checkRuntimeConversionValues(
 			for (const hit of runtimeConversionValueHits(source, stmt.span, sourceNames, strings, numbers)) {
 				push(
 					'runtimeConversionValue',
-					`${hit.displayName} cannot convert ${hit.name} to ${hit.target}. This will raise Run-time error '13': Type mismatch.`,
+					t('vba.diag.runtimeValues.cannotConvertToThisWillRaise', { displayName: hit.displayName, name: hit.name, target: hit.target }),
 					hit.span,
 				);
 			}

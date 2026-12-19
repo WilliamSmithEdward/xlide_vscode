@@ -30,6 +30,7 @@ import {
 	tokenText,
 } from '../walker';
 import { knownArrayShapesAt, moduleOptionBase } from './arrays';
+import { t } from '../../i18n';
 
 /** Statement heads after which a body's later statements may not run. */
 const LEAVING_HEADS: ReadonlySet<string> = new Set(['exit', 'goto', 'gosub', 'return', 'end', 'resume', 'on', 'stop', 'error']);
@@ -174,7 +175,7 @@ function reportUnlocks(
 			what = 'an assignment cannot replace it';
 		}
 		if (at) {
-			push('arrayTemporarilyLocked', `'${at.rawText}' is locked by ${lock}, so ${what}. This will raise Run-time error '10': This array is fixed or temporarily locked.`, { start: node.span.start + at.start, end: node.span.start + at.end });
+			push('arrayTemporarilyLocked', t('vba.diag.lockedArrays.isLockedBySoThisWill', { at: at.rawText, lock, what }), { start: node.span.start + at.start, end: node.span.start + at.end });
 		}
 	}
 }
@@ -217,7 +218,7 @@ function checkElementPass(
 			const offset = call.slotSpans?.[element]?.start;
 			push(
 				'arrayTemporarilyLocked',
-				`'${call.name}' takes '${slots[element].map((tok) => tok.rawText).join('')}' ByRef, which locks '${slot[0].rawText}', and then resizes or erases that array through '${param.name}'. This will raise Run-time error '10': This array is fixed or temporarily locked.`,
+				t('vba.diag.lockedArrays.takesByrefWhichLocksAndThen', { name: call.name, list: slots[element].map((tok) => tok.rawText).join(''), token: slot[0].rawText, name2: param.name }),
 				offset !== undefined ? { start: offset, end: offset + (slots[element][slots[element].length - 1].end - at.start) } : call.nameSpan,
 			);
 		}

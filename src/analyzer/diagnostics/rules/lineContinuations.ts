@@ -25,6 +25,7 @@ import { lineEndAtOrAfter } from '../../../vbaSourceScan';
 import type { Trivia } from '../../lexer/tokenKinds';
 import type { ModuleNode } from '../../parser/nodes';
 import type { PushFn } from '../analysisContext';
+import { t } from '../../i18n';
 
 const MAX_CONTINUATIONS = 24;
 
@@ -42,7 +43,7 @@ export function checkLineContinuationLimits(source: string, mod: ModuleNode, pus
 			if (inLogicalLine === MAX_CONTINUATIONS + 1) {
 				push(
 					'invalidLineContinuation',
-					`This is the ${MAX_CONTINUATIONS + 1}th line continuation in one logical line; the VBE allows ${MAX_CONTINUATIONS} ("Too many line continuations").`,
+					t('vba.diag.lineContinuations.thisIsTheThLineContinuation', { arg: MAX_CONTINUATIONS + 1, MAX_CONTINUATIONS }),
 					{ start: trivia.start, end: trivia.end },
 				);
 			}
@@ -51,7 +52,7 @@ export function checkLineContinuationLimits(source: string, mod: ModuleNode, pus
 			if (tok.kind === 'newline' && onlyWhitespaceBetween(source, trivia.end, tok.start)) {
 				push(
 					'invalidLineContinuation',
-					'A line continuation must be followed by more of the statement; the next line is empty. This is a VBE compile error: Syntax error.',
+					t('vba.diag.lineContinuations.aLineContinuationMustBeFollowed'),
 					{ start: trivia.start, end: trivia.end },
 				);
 			}
@@ -71,7 +72,7 @@ export function checkLineContinuationLimits(source: string, mod: ModuleNode, pus
 				if (trivia.start >= member.span.end) { break; }
 				push(
 					'invalidLineContinuation',
-					`A line continuation is not allowed inside Enum '${member.name}': neither on a member line nor before End Enum ("Invalid inside Enum").`,
+					t('vba.diag.lineContinuations.aLineContinuationIsNotAllowed', { name: member.name }),
 					{ start: trivia.start, end: trivia.end },
 				);
 			}

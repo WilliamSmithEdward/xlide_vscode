@@ -44,6 +44,7 @@ import {
 	tokenText,
 } from '../walker';
 import { moduleOptionBase } from './arrays';
+import { t } from '../../i18n';
 
 const BINARY_OPERATORS: ReadonlySet<string> = new Set(['+', '-', '*', '/', '\\', '^', 'mod', '&', '=', '<>', '<', '>', '<=', '>=', 'and', 'or', 'xor', 'eqv', 'imp', 'like']);
 
@@ -226,7 +227,7 @@ export function checkErrorValues(
 				}
 				if (use) {
 					const tail = error === '6' ? "This will raise Run-time error '6': Overflow." : error === '1004' ? "This will raise Run-time error '1004': Unable to get the Sum property of the WorksheetFunction class." : MESSAGE_TAIL;
-					push('variantValueMisuse', `${what}, which is no number or text, and here it is ${use}${error === '6' ? ', whose 2042 or so does not fit a Byte' : ''}. ${tail}`, at);
+					push('variantValueMisuse', t('vba.diag.errorValues.whichIsNoNumberOrText', { what, use, arg: error === '6' ? ', whose 2042 or so does not fit a Byte' : '', tail }), at);
 					if (binaryAfter) {
 						reportedOperator = end;
 					}

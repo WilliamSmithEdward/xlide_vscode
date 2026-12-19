@@ -5,6 +5,7 @@
 
 import { tokenizeCached } from '../../lexer/tokenize';
 import type { PushFn } from '../analysisContext';
+import { t } from '../../i18n';
 
 /** Counts double-quote characters; an odd count means the string is unterminated. */
 function countQuotes(text: string): number {
@@ -41,13 +42,13 @@ export function checkUnterminatedStrings(source: string, push: PushFn): void {
 			if (CONTINUATION_AT_END.test(tok.rawText)) {
 				push(
 					'unterminatedString',
-					"Unterminated string literal: its line ends with ' _', which the VBE reads as a line continuation. This is a VBE compile error: Syntax error.",
+					t('vba.diag.lexical.unterminatedStringLiteralItsLineEnds'),
 					{ start: tok.start, end: tok.end },
 				);
 			} else if (opensStatement) {
 				push(
 					'unterminatedString',
-					'Unterminated string literal: closed at the end of its line, it stands alone where a statement goes. This is a VBE compile error: Syntax error.',
+					t('vba.diag.lexical.unterminatedStringLiteralClosedAtThe'),
 					{ start: tok.start, end: tok.end },
 				);
 			}
@@ -117,7 +118,7 @@ function checkInvalidLineContinuationOnLine(
 		if (prevIsWsc && hasTrailingText && !nextStartsIdentifier) {
 			push(
 				'invalidLineContinuation',
-				"Line continuation '_' must be the final non-whitespace character on the physical line.",
+				t('vba.diag.lexical.lineContinuationMustBeTheFinal'),
 				{ start: underscore, end: Math.max(underscore + 1, spanEnd) },
 			);
 			return;
@@ -131,7 +132,7 @@ function checkInvalidLineContinuationOnLine(
 		) {
 			push(
 				'invalidLineContinuation',
-				"Line continuation '_' must be preceded by whitespace.",
+				t('vba.diag.lexical.lineContinuationMustBePrecededBy'),
 				{ start: underscore, end: underscore + 1 },
 			);
 			return;

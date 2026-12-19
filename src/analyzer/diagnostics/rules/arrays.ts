@@ -90,6 +90,7 @@ import {
 	topLevelOperatorIndex,
 	type ProcedureStatementVisitor,
 } from '../walker';
+import { t } from '../../i18n';
 
 /** Per-statement rule: rides the shared procedure-statement walk (audit #0). */
 export function checkArrayBoundIntrinsicArguments(
@@ -103,7 +104,7 @@ export function checkArrayBoundIntrinsicArguments(
 		const procSym = procedureSymbolFor(symbols, member);
 		return (stmt) => {
 			for (const hit of scalarLocalsIndexed(source, stmt.span, member, shapes)) {
-				push('scalarIndexed', `'${hit.name}' is declared As ${hit.asType}, which is no array to index. This is a VBE compile error: Expected array.`, hit.span);
+				push('scalarIndexed', t('vba.diag.arrays.isDeclaredAsWhichIsNo', { name: hit.name, asType: hit.asType }), hit.span);
 			}
 			for (const hit of arrayBoundSyntaxProblems(source, stmt.span)) {
 				push('malformedStatement', hit.message, hit.span);
@@ -122,7 +123,7 @@ export function checkArrayBoundIntrinsicArguments(
 			)) {
 				push(
 					'arrayBoundRequiresArray',
-					`${hit.functionName} requires an array argument, but '${hit.name}' is declared As ${hit.asType}.`,
+					t('vba.diag.arrays.requiresAnArrayArgumentButIs', { functionName: hit.functionName, name: hit.name, asType: hit.asType }),
 					hit.span,
 				);
 			}
@@ -162,9 +163,9 @@ export function checkIndexedNextCounters(
 					const shape = shapes.get(indexed.name.toLowerCase());
 					const type = shape && !shape.isArray ? normalizeType(shape.asType ?? 'Variant') : undefined;
 					if (type === 'variant') {
-						push('nextVariableMismatch', `Next names its counter '${indexed.name}' with a subscript, and a Next takes the counter alone. This is a VBE compile error: Invalid Next control variable reference.`, indexed.span);
+						push('nextVariableMismatch', t('vba.diag.arrays.nextNamesItsCounterWithA', { name: indexed.name }), indexed.span);
 					} else if (type && isKnownScalarType(type) && type !== 'boolean' && type !== 'string') {
-						push('scalarIndexed', `'${indexed.name}' is declared As ${shape!.asType}, which is no array to index. This is a VBE compile error: Expected array.`, indexed.span);
+						push('scalarIndexed', t('vba.diag.arrays.isDeclaredAsWhichIsNo', { name: indexed.name, asType: shape!.asType }), indexed.span);
 					}
 				}
 				// An If block's flat body holds every arm's statements.
@@ -261,7 +262,7 @@ function arrayBoundSyntaxProblems(source: string, span: Span): Array<{ span: Spa
 		if (what) {
 			out.push({
 				span: at,
-				message: `${toks[i].rawText} takes an array variable, a member or a call, and ${what} is none of them. This is a VBE compile error: Syntax error.`,
+				message: t('vba.diag.arrays.takesAnArrayVariableAMember', { token: toks[i].rawText, what }),
 			});
 		}
 	}
@@ -377,7 +378,7 @@ export function checkInvalidRedimTargets(
 		return (stmt) => {
 			const withoutBounds = redimTargetsWithoutBounds(source, stmt.span);
 			for (const hit of withoutBounds) {
-				push('malformedStatement', `ReDim target '${hit.text}' is missing a bound: ReDim gives each dimension an upper bound, and a lower bound before any To, as in ${hit.example}. This is a VBE compile error: Syntax error.`, hit.span);
+				push('malformedStatement', t('vba.diag.arrays.redimTargetIsMissingABound', { hit: hit.text, example: hit.example }), hit.span);
 			}
 			for (const target of redimTargets(source, stmt.span)) {
 				// A target without bounds is a Syntax error, which the VBE reports first.
@@ -388,7 +389,7 @@ export function checkInvalidRedimTargets(
 				// A Const or Enum member is no array (issue #255): "Expected array".
 				const binding = sourceIdentifierBinding(symbols, procSym, projectVisibleSymbols, target.name, 'expression');
 				if (binding.scope !== 'ambiguous' && binding.definitions.length > 0 && binding.definitions.every((definition) => definition.kind === 'constant' || definition.kind === 'enumMember')) {
-					push('scalarRedim', `'${target.name}' is a constant, which ReDim cannot resize. This is a VBE compile error: Expected array.`, target.span);
+					push('scalarRedim', t('vba.diag.arrays.isAConstantWhichRedimCannot', { name: target.name }), target.span);
 					continue;
 				}
 				const resolvedShape = declaredShapeForSourceBinding(
@@ -408,14 +409,14 @@ export function checkInvalidRedimTargets(
 				if (declaration.kind === 'scalar') {
 					push(
 						'scalarRedim',
-						`Scalar variable '${target.name}' cannot be resized with ReDim; declare it as a dynamic array first.`,
+						t('vba.diag.arrays.scalarVariableCannotBeResizedWith', { name: target.name }),
 						target.span,
 					);
 					continue;
 				}
 				push(
 					'fixedArrayRedim',
-					`Fixed-size array '${target.name}' cannot be resized with ReDim.`,
+					t('vba.diag.arrays.fixedSizeArrayCannotBeResized', { name: target.name }),
 					target.span,
 				);
 			}
@@ -823,7 +824,7 @@ export function checkRedimTypeChange(
 				}
 				push(
 					'redimTypeChange',
-					`'${target.name}' was declared with elements of another type, and a ReDim cannot change it to ${target.asType.name}. This is a VBE compile error: Can't change data types of array elements.`,
+					t('vba.diag.arrays.wasDeclaredWithElementsOfAnother', { name: target.name, name2: target.asType.name }),
 					target.asType.span,
 				);
 			}
@@ -1005,7 +1006,7 @@ export function checkRedimImpossibleBounds(
 				if (target.dimensions.length > MAX_ARRAY_DIMENSIONS) {
 					push(
 						'tooManyArrayDimensions',
-						`ReDim of '${target.name}' has ${target.dimensions.length} dimensions; VBA allows at most ${MAX_ARRAY_DIMENSIONS}. This is a VBE compile error: Syntax error.`,
+						t('vba.diag.arrays.redimOfHasDimensionsVbaAllows', { name: target.name, count: target.dimensions.length, MAX_ARRAY_DIMENSIONS }),
 						target.span,
 					);
 				}
@@ -1020,7 +1021,7 @@ export function checkRedimImpossibleBounds(
 					if (outside !== undefined) {
 						push(
 							'arithmeticOverflow',
-							`ReDim bound ${outside} for dimension ${index + 1} of '${target.name}' is outside the range of a Long; this will raise Run-time error '6': Overflow.`,
+							t('vba.diag.arrays.redimBoundForDimensionOfIs', { outside, arg: index + 1, name: target.name }),
 							dimension.span,
 						);
 						return;
@@ -1034,7 +1035,7 @@ export function checkRedimImpossibleBounds(
 					}
 					push(
 						'redimImpossibleBounds',
-						`ReDim lower bound ${bounds.lowerText} is greater than upper bound ${bounds.upper} for dimension ${index + 1} of '${target.name}'; this will raise Run-time error '9': Subscript out of range.`,
+						t('vba.diag.arrays.redimLowerBoundIsGreaterThan', { lowerText: bounds.lowerText, upper: bounds.upper, arg: index + 1, name: target.name }),
 						dimension.span,
 					);
 				});
@@ -1268,7 +1269,7 @@ function inspectArrayDeclaration(
 	if (dims.length > MAX_ARRAY_DIMENSIONS) {
 		push(
 			'tooManyArrayDimensions',
-			`Array '${decl.name}' has ${dims.length} dimensions; VBA allows at most ${MAX_ARRAY_DIMENSIONS}.`,
+			t('vba.diag.arrays.arrayHasDimensionsVbaAllowsAt', { name: decl.name, dimsCount: dims.length, MAX_ARRAY_DIMENSIONS }),
 			decl.nameSpan ?? decl.span,
 		);
 	}
@@ -1279,7 +1280,7 @@ function inspectArrayDeclaration(
 		if (outside !== undefined) {
 			push(
 				'arrayBoundOverflow',
-				`Array '${decl.name}' bound ${outside} for dimension ${index + 1} is outside the range of a Long; this is a VBE compile error: Overflow.`,
+				t('vba.diag.arrays.arrayBoundForDimensionIsOutside', { name: decl.name, outside, arg: index + 1 }),
 				span,
 			);
 			return;
@@ -1290,7 +1291,7 @@ function inspectArrayDeclaration(
 		}
 		push(
 			'arrayDeclarationImpossibleBounds',
-			`Array '${decl.name}' lower bound ${bounds.lowerText} is greater than upper bound ${bounds.upper} for dimension ${index + 1}; this is not a valid array bound.`,
+			t('vba.diag.arrays.arrayLowerBoundIsGreaterThan', { name: decl.name, lowerText: bounds.lowerText, upper: bounds.upper, arg: index + 1 }),
 			span,
 		);
 	});
@@ -1355,7 +1356,7 @@ function checkRedimPreserveDimensionsInBody(
 					if (reason) {
 						push(
 							'redimPreserveDimensionChange',
-							`ReDim Preserve can only resize the last dimension of '${target.name}'. ${reason}`,
+							t('vba.diag.arrays.redimPreserveCanOnlyResizeThe', { name: target.name, reason }),
 							target.span,
 						);
 					}
@@ -1706,7 +1707,7 @@ function checkUnallocatedDynamicArrayAccessStatement(
 		}
 		push(
 			'unallocatedDynamicArrayAccess',
-			`Dynamic array '${hit.name}' is not allocated before indexed access. This will raise Run-time error '9': Subscript out of range.`,
+			t('vba.diag.arrays.dynamicArrayIsNotAllocatedBefore', { name: hit.name }),
 			hit.span,
 		);
 	}
@@ -1716,7 +1717,7 @@ function checkUnallocatedDynamicArrayAccessStatement(
 		}
 		push(
 			'unallocatedDynamicArrayAccess',
-			`Dynamic array '${hit.name}' is not allocated before ${hit.functionName}. This will raise Run-time error '9': Subscript out of range.`,
+			t('vba.diag.arrays.dynamicArrayIsNotAllocatedBefore2', { name: hit.name, functionName: hit.functionName }),
 			hit.span,
 		);
 	}
@@ -1930,7 +1931,7 @@ function checkUnsetArrayResults(
 				}
 				push(
 					'unallocatedDynamicArrayAccess',
-					`Function '${fn.name}' never sets its result, so it returns an array with no storage, and ${toks[i].rawText} has no bounds to read. This will raise Run-time error '9': Subscript out of range.`,
+					t('vba.diag.arrays.functionNeverSetsItsResultSo', { name: fn.name, token: toks[i].rawText }),
 					{ start: span.start + toks[i + 2].start, end: span.start + toks[end].end },
 				);
 			}
@@ -2071,9 +2072,7 @@ export function checkEraseTargets(
 			for (const hit of elements) {
 				push(
 					'eraseRequiresArray',
-					hit.isArray
-						? `Erase target '${hit.text}' is one element of the array '${hit.name}', and Erase takes the whole array, as in Erase ${hit.name}. This is a VBE compile error: Expected array.`
-						: `Erase target '${hit.text}' gives a subscript to '${hit.name}', which is declared As ${hit.asType} and is no array. This is a VBE compile error: Expected array.`,
+					hit.isArray ? t('vba.diag.arrays.eraseTargetIsOneElementOf', { hit: hit.text, name: hit.name }) : t('vba.diag.arrays.eraseTargetGivesASubscriptTo', { hit: hit.text, name: hit.name, asType: hit.asType }),
 					hit.span,
 				);
 			}
@@ -2084,7 +2083,7 @@ export function checkEraseTargets(
 				}
 				push(
 					'invalidEraseTarget',
-					`Erase target must be a variable or array name, not an arbitrary expression.`,
+					t('vba.diag.arrays.eraseTargetMustBeAVariable'),
 					hit.span,
 				);
 			}
@@ -2102,7 +2101,7 @@ export function checkEraseTargets(
 			)) {
 				push(
 					'eraseRequiresArray',
-					`Erase target '${hit.name}' must be an array or Variant, but it is declared As ${hit.asType}.`,
+					t('vba.diag.arrays.eraseTargetMustBeAnArray', { name: hit.name, asType: hit.asType }),
 					hit.span,
 				);
 			}
@@ -3373,8 +3372,8 @@ export function dimensionCountViolation(span: Span, first: VbaToken, last: VbaTo
 	const at = { start: span.start + first.start, end: span.start + last.end };
 	const counts = `has ${pluralizeCount(shape.dims.length, 'dimension')}, and ${pluralizeCount(given, 'subscript')} ${given === 1 ? 'is' : 'are'} given here`;
 	return shape.origin === 'Dim'
-		? { span: at, rule: 'wrongNumberOfDimensions', message: `Array '${shape.name}' ${counts}. This is a VBE compile error: Wrong number of dimensions.` }
-		: { span: at, message: `Array '${shape.name}' (${shape.origin}) ${counts}. This will raise Run-time error '9': Subscript out of range.` };
+		? { span: at, rule: 'wrongNumberOfDimensions', message: t('vba.diag.arrays.arrayThisIsAVbeCompile', { name: shape.name, counts }) }
+		: { span: at, message: t('vba.diag.arrays.arrayThisWillRaiseRunTime', { name: shape.name, origin: shape.origin, counts }) };
 }
 
 const NO_SHAPES: ReadonlyMap<string, FixedArrayBound> = new Map();
@@ -3524,7 +3523,7 @@ function returnedArraySubscriptViolations(
 		if (slots.length !== shape.dims.length) {
 			out.push({
 				span: { start: span.start + toks[open + 1].start, end: span.start + toks[close - 1].end },
-				message: `${shape.name} returns an array of ${shape.dims.length} dimension(s), and ${slots.length} subscripts are given. This will raise Run-time error '9': Subscript out of range.`,
+				message: t('vba.diag.arrays.returnsAnArrayOfDimensionS', { name: shape.name, count: shape.dims.length, slotsCount: slots.length }),
 			});
 			continue;
 		}
@@ -3585,7 +3584,7 @@ function unallocatedModuleArrayUses(
 		const what = bound ? `${toks[i - 2].rawText} reads the bounds of '${toks[i].rawText}'` : `'${toks[i].rawText}' is indexed`;
 		out.push({
 			span: { start: span.start + toks[i].start, end: span.start + toks[i].end },
-			message: `${what}, a dynamic array nothing in ${scope} ever ReDims, so it has no elements. This will raise Run-time error '9': Subscript out of range.`,
+			message: t('vba.diag.arrays.aDynamicArrayNothingInEver', { what, scope }),
 		});
 	}
 	return out;
@@ -3626,7 +3625,7 @@ export function subscriptViolation(
 	if (value !== undefined) {
 		const detail = subscriptDetail(value, dim, index, decl.dims.length);
 		return detail
-			? { span: slotSpan, message: `Subscript ${value} for array '${decl.name}'${from} ${detail}. ${error}` }
+			? { span: slotSpan, message: t('vba.diag.arrays.subscriptForArray', { value, name: decl.name, from, detail, error }) }
 			: undefined;
 	}
 	// `a(2.6)` rounds half to even, to 3 (issue #286, measured in Excel 16.0).
@@ -3634,7 +3633,7 @@ export function subscriptViolation(
 	if (decimal !== undefined) {
 		const detail = subscriptDetail(decimal.whole, dim, index, decl.dims.length);
 		return detail
-			? { span: slotSpan, message: `Subscript ${decimal.text} rounds to ${decimal.whole}, which for array '${decl.name}'${from} ${detail}. ${error}` }
+			? { span: slotSpan, message: t('vba.diag.arrays.subscriptRoundsToWhichForArray', { decimal: decimal.text, whole: decimal.whole, name: decl.name, from, detail, error }) }
 			: undefined;
 	}
 	// `a(i)`, and `a(i + 1)` or `a(i - 1)` a whole number off it (issue #263).
@@ -3649,7 +3648,7 @@ export function subscriptViolation(
 		const known = lookup ? evaluateIntegerConstantExpression(text, lookup) : undefined;
 		const detail = known === undefined ? undefined : subscriptDetail(known, dim, index, decl.dims.length);
 		if (detail) {
-			return { span: slotSpan, message: `Subscript ${text} is ${known} here, which for array '${decl.name}'${from} ${detail}. ${error}` };
+			return { span: slotSpan, message: t('vba.diag.arrays.subscriptIsHereWhichForArray', { text, known, name: decl.name, from, detail, error }) };
 		}
 		// `a(CInt("3.5"))`: 4 where "." is the decimal point, 35 where it
 		// groups thousands, and out of bounds either way (issue #703).
@@ -3657,7 +3656,7 @@ export function subscriptViolation(
 		const details = readings?.map((value) => subscriptDetail(value, dim, index, decl.dims.length));
 		if (readings && details?.every((one) => one !== undefined)) {
 			const why = details[0] === details[1] ? details[0] : 'is outside its bounds';
-			return { span: slotSpan, message: `Subscript ${text} is ${readings[0]} where "." is the decimal point and ${readings[1]} where "," is, and either for array '${decl.name}'${from} ${why}. ${error}` };
+			return { span: slotSpan, message: t('vba.diag.arrays.subscriptIsWhereIsTheDecimal', { text, arg: readings[0], arg2: readings[1], name: decl.name, from, why, error }) };
 		}
 		return undefined;
 	}
@@ -3679,7 +3678,7 @@ export function subscriptViolation(
 				? `Counter '${slot[0].rawText}' is ${pass.value} on its first pass`
 				: `Counter '${slot[0].rawText}' reaches ${pass.value} on its last pass`;
 			const subscript = offset === 0 ? '' : `, so ${slot.map((tok) => tok.rawText).join(' ')} is ${pass.value + offset}`;
-			return { span: slotSpan, message: `${reached}${subscript}, which for array '${decl.name}'${from} ${detail}. ${error}` };
+			return { span: slotSpan, message: t('vba.diag.arrays.whichForArray', { reached, subscript, name: decl.name, from, detail, error }) };
 		}
 	}
 	return offset === 0 ? symbolicCounterSubscript(span, decl.name, decl.name.toLowerCase(), [slot], counters, index) : undefined;
@@ -3720,7 +3719,7 @@ function symbolicCounterSubscript(
 				const reached = pass === 'first' ? `is ${counterText(value)} on its first pass` : `reaches ${counterText(value)} on its last pass`;
 				return {
 					span: { start: span.start + slot[0].start, end: span.start + slot[slot.length - 1].end },
-					message: `Counter '${slot[0].rawText}' ${reached}, which for array '${name}' is ${past}. This will raise Run-time error '9': Subscript out of range.`,
+					message: t('vba.diag.arrays.counterWhichForArrayIsThis', { token: slot[0].rawText, reached, name, past }),
 				};
 			}
 		}
@@ -3764,7 +3763,7 @@ function boundIntrinsicDimensionViolations(
 		}
 		out.push({
 			span: { start: span.start + args[1][0].start, end: span.start + args[1][args[1].length - 1].end },
-			message: `${toks[i].rawText} asks for dimension ${dimension} of '${decl.name}', which has ${pluralizeCount(decl.dims.length, 'dimension')}. This will raise Run-time error '9': Subscript out of range.`,
+			message: t('vba.diag.arrays.asksForDimensionOfWhichHas', { token: toks[i].rawText, dimension, name: decl.name, count: pluralizeCount(decl.dims.length, 'dimension') }),
 		});
 	}
 	return out;
@@ -3802,7 +3801,7 @@ function inlineSplitIndexViolations(source: string, span: Span, shadowed: (name:
 		if (detail) {
 			out.push({
 				span: { start: span.start + indexToks[0].start, end: span.start + indexToks[indexToks.length - 1].end },
-				message: `Subscript ${value} for the array ${callee === 'split' ? 'Split' : 'Filter'} returns here ${detail}. This will raise Run-time error '9': Subscript out of range.`,
+				message: t('vba.diag.arrays.subscriptForTheArrayReturnsHere', { value, arg: callee === 'split' ? 'Split' : 'Filter', detail }),
 			});
 		}
 	}
