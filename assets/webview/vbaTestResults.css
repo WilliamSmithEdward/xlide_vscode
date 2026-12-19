@@ -27,7 +27,7 @@
         h1 {
             margin: 0;
             font-size: 22px;
-            line-height: 1.2;
+            line-height: 1.35;
         }
         .subtitle,
         .meta,
@@ -39,7 +39,7 @@
             display: grid;
             gap: 4px;
             min-width: min(260px, 100%);
-            text-align: right;
+            text-align: end;
         }
         .runTimingRow {
             display: grid;
@@ -78,7 +78,7 @@
         .stat strong {
             display: block;
             font-size: 20px;
-            line-height: 1.1;
+            line-height: 1.25;
         }
         .stat span {
             color: var(--vscode-descriptionForeground);
@@ -97,7 +97,7 @@
         td {
             padding: 10px 12px;
             border-bottom: 1px solid var(--vscode-panel-border);
-            text-align: left;
+            text-align: start;
             vertical-align: top;
         }
         th {
@@ -134,7 +134,7 @@
         }
         th:nth-child(1),
         td:nth-child(1) {
-            width: 152px;
+            width: 168px;
         }
         th:nth-child(3),
         td:nth-child(3) {
@@ -145,12 +145,27 @@
             width: 104px;
         }
         .testNameLink,
+        .meta,
+        .contract,
+        .tag,
+        .outputLine {
+            direction: ltr;
+            unicode-bidi: isolate;
+        }
+        [dir="rtl"] .meta,
+        [dir="rtl"] .contract {
+            text-align: right;
+        }
+        .testNameLink,
         .meta {
             overflow-wrap: anywhere;
         }
         .detailsCell {
             white-space: pre-wrap;
             overflow-wrap: anywhere;
+        }
+        .errorMessage {
+            unicode-bidi: plaintext;
         }
         .testOutput {
             margin-top: 8px;
@@ -167,6 +182,7 @@
         .outputLine {
             padding-left: 10px;
             border-left: 2px solid var(--vscode-panel-border);
+            text-align: left;
         }
         .status {
             display: inline-block;
@@ -176,7 +192,8 @@
             text-overflow: ellipsis;
             white-space: nowrap;
             border-radius: 999px;
-            padding: 2px 8px;
+            padding: 3px 9px;
+            line-height: 1.55;
             text-align: center;
             font-weight: 650;
         }
@@ -232,7 +249,7 @@
             }
             .runTiming {
                 margin-top: 12px;
-                text-align: left;
+                text-align: start;
             }
             .stats {
                 grid-template-columns: repeat(2, minmax(0, 1fr));

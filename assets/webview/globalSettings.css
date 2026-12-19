@@ -6,7 +6,7 @@
         }
         {{bodyCss}}
         body {
-            line-height: 1.4;
+            line-height: 1.45;
         }
         .shell {
             max-width: 1120px;
@@ -29,7 +29,7 @@
         }
         h1 {
             font-size: 24px;
-            line-height: 1.2;
+            line-height: 1.35;
         }
         h2 {
             font-size: 17px;
@@ -45,7 +45,7 @@
             justify-content: center;
             width: 15px;
             height: 15px;
-            margin-left: 6px;
+            margin-inline-start: 6px;
             border-radius: 50%;
             border: 1px solid var(--vscode-descriptionForeground);
             color: var(--vscode-descriptionForeground);
@@ -127,8 +127,8 @@
         }
         .problem {
             margin-top: 10px;
-            border-left: 3px solid var(--vscode-editorError-foreground);
-            padding-left: 9px;
+            border-inline-start: 3px solid var(--vscode-editorError-foreground);
+            padding-inline-start: 9px;
             color: var(--vscode-editorError-foreground);
         }
         .problemBanner {
@@ -144,12 +144,14 @@
         select {
             width: 100%;
             min-width: 0;
+            min-height: 32px;
             border: 1px solid var(--vscode-input-border, var(--vscode-panel-border));
             border-radius: 4px;
             padding: 6px 8px;
             color: var(--vscode-input-foreground);
             background: var(--vscode-input-background);
             font: inherit;
+            line-height: 1.45;
         }
         input[type="checkbox"] {
             width: 16px;
@@ -208,7 +210,7 @@
             gap: 8px;
             max-height: 430px;
             overflow: auto;
-            padding-right: 4px;
+            padding-inline-end: 4px;
         }
         .ruleRow {
             grid-template-columns: 18px minmax(0, 1fr) auto;
@@ -225,6 +227,8 @@
             overflow-wrap: anywhere;
         }
         .code {
+            direction: ltr;
+            unicode-bidi: isolate;
             font-family: var(--vscode-editor-font-family);
             font-size: 12px;
             overflow-wrap: anywhere;
@@ -242,10 +246,11 @@
             color: var(--vscode-foreground);
             background: var(--vscode-editorWidget-background, var(--vscode-input-background));
             font-size: 12px;
+            line-height: 1.45;
             white-space: nowrap;
         }
         .overrideRow {
-            grid-template-columns: minmax(0, 1fr) minmax(140px, 220px);
+            grid-template-columns: minmax(0, 1fr) minmax(160px, 260px);
             border-bottom: 1px solid var(--vscode-panel-border);
             padding: 8px 0;
         }

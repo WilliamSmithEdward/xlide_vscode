@@ -1,5 +1,5 @@
 import { escapeAttr, escapeHtml, randomNonce } from './html';
-import { getActiveUiLanguage } from '../uiI18n';
+import { getActiveUiLanguage, getActiveUiTextDirection } from '../uiI18n';
 
 /** Charset/CSP/viewport/title head block shared by all XLIDE webviews. */
 export function webviewHeadHtml(nonce: string, title: string, options: { allowScripts?: boolean } = {}): string {
@@ -20,7 +20,7 @@ export function renderWebviewErrorPageHtml(options: {
 }): string {
     const nonce = randomNonce();
     return /* html */`<!DOCTYPE html>
-<html lang="${escapeAttr(getActiveUiLanguage())}">
+<html lang="${escapeAttr(getActiveUiLanguage())}" dir="${getActiveUiTextDirection()}">
 <head>
     ${webviewHeadHtml(nonce, options.title, { allowScripts: false })}
     <style nonce="${nonce}">
@@ -30,6 +30,7 @@ export function renderWebviewErrorPageHtml(options: {
             color: var(--vscode-foreground);
             background: var(--vscode-editor-background);
             font-family: var(--vscode-font-family);
+            line-height: 1.5;
         }
         main {
             max-width: 900px;
@@ -75,7 +76,7 @@ export const WEBVIEW_TOAST_HTML = '<div class="toast" id="toast" role="status" a
 
 export const WEBVIEW_TOAST_CSS = `.toast {
             position: fixed;
-            right: 18px;
+            inset-inline-end: 18px;
             bottom: 18px;
             max-width: 360px;
             border: 1px solid var(--vscode-panel-border);

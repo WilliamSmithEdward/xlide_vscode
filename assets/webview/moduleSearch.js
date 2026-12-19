@@ -118,6 +118,12 @@
             el('scope').value = data.selected;
             el('pattern').focus();
         }
+        if (data.type === 'restoreQuery' && data.query) {
+            el('pattern').value = data.query.pattern || '';
+            el('regex').checked = Boolean(data.query.regex);
+            el('matchCase').checked = Boolean(data.query.matchCase);
+            el('wholeWord').checked = Boolean(data.query.wholeWord);
+        }
         if (data.type === 'busy') { busy = true; clearResults(); el('status').textContent = 'Searching…'; }
         if (data.type === 'results') {
             const fragmentsByGroup = new Map();

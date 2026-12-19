@@ -1,5 +1,5 @@
 import './uiI18nViewsCatalog';
-import { getActiveUiLanguage, uiT } from './uiI18n';
+import { getActiveUiLanguage, getActiveUiTextDirection, uiT } from './uiI18n';
 import { workspaceFiles } from './util/workspaceFiles';
 import { workspaceUriFor } from './util/workspaceUris';
 import { findMacroContainerFiles, onDidChangeXlideIgnore } from './macroContainerDiscovery';
@@ -149,7 +149,7 @@ class XlideSidebarProvider implements vscode.WebviewViewProvider {
                 trace.end('superseded');
                 return;
             }
-            const modelJson = JSON.stringify(model);
+            const modelJson = `${getActiveUiLanguage()}:${getActiveUiTextDirection()}:${JSON.stringify(model)}`;
             if (modelJson === this._lastRenderedModelJson) {
                 trace.end('ok', 'unchanged');
                 return;
@@ -427,8 +427,9 @@ function renderXlideSidebarHtml(sections: readonly XlideSidebarNode[], page: Xli
         settingChangeFailed: uiT('ui.views.sidebar.dialogSettingChangeFailed'),
     }).replace(/</g, '\\u003c');
     const lang = escapeAttr(getActiveUiLanguage());
+    const dir = getActiveUiTextDirection();
     return `<!DOCTYPE html>
-<html lang="${lang}">
+<html lang="${lang}" dir="${dir}">
 <head>
     ${webviewHeadHtml(nonce, 'XLIDE')}
     <style nonce="${nonce}">
@@ -446,7 +447,13 @@ function renderXlideSidebarHtml(sections: readonly XlideSidebarNode[], page: Xli
         body {
             padding: 12px;
             background: var(--vscode-sideBar-background);
-            line-height: 1.35;
+            line-height: 1.45;
+        }
+        :lang(hi), :lang(mr), :lang(bn), :lang(te), :lang(ar), :lang(arz) {
+            line-height: 1.6;
+        }
+        :lang(ur) {
+            line-height: 1.78;
         }
         .shell {
             display: flex;
@@ -569,7 +576,7 @@ function renderXlideSidebarHtml(sections: readonly XlideSidebarNode[], page: Xli
         }
         .actionCard {
             width: 100%;
-            text-align: left;
+            text-align: start;
             padding: 8px 9px;
             border-color: var(--vscode-button-secondaryBackground);
         }
@@ -599,7 +606,7 @@ function renderXlideSidebarHtml(sections: readonly XlideSidebarNode[], page: Xli
             border-color: var(--xlide-accent-border);
             color: var(--vscode-dropdown-foreground);
             background: var(--vscode-dropdown-background);
-            text-align: left;
+            text-align: start;
         }
         .selectButton:hover,
         .selectButton[aria-expanded="true"] {
@@ -613,6 +620,8 @@ function renderXlideSidebarHtml(sections: readonly XlideSidebarNode[], page: Xli
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
+            line-height: 1.55;
+            padding-block: 1px;
         }
         .selectChevron {
             color: var(--vscode-descriptionForeground);
@@ -623,7 +632,7 @@ function renderXlideSidebarHtml(sections: readonly XlideSidebarNode[], page: Xli
             z-index: 20;
             inset-inline: 0;
             top: calc(100% + 3px);
-            max-height: 180px;
+            max-height: 320px;
             overflow: auto;
             border: 1px solid var(--xlide-accent-border);
             border-radius: 4px;
@@ -637,7 +646,7 @@ function renderXlideSidebarHtml(sections: readonly XlideSidebarNode[], page: Xli
         .selectMenu.flipUp {
             top: auto;
             bottom: calc(100% + 4px);
-            max-height: min(240px, 60vh);
+            max-height: 320px;
             overflow-y: auto;
         }
         .selectOption {
@@ -647,10 +656,17 @@ function renderXlideSidebarHtml(sections: readonly XlideSidebarNode[], page: Xli
             border: 0;
             border-radius: 3px;
             padding: 5px 7px;
+            line-height: 1.5;
             color: var(--vscode-dropdown-foreground);
             background: transparent;
-            text-align: left;
+            text-align: start;
             overflow-wrap: anywhere;
+        }
+        .ltrPath,
+        .selectOption[data-select-id="project.targetProject"]:not([data-select-value=""]) {
+            direction: ltr;
+            unicode-bidi: isolate;
+            text-align: start;
         }
         .selectOption:hover,
         .selectOption:focus {
@@ -734,7 +750,8 @@ function renderXlideSidebarHtml(sections: readonly XlideSidebarNode[], page: Xli
         }
         .agentSteps {
             margin: 0;
-            padding: 0 12px 0 30px;
+            padding-block: 0;
+            padding-inline: 30px 12px;
             line-height: 1.5;
             overflow-wrap: anywhere;
         }
@@ -745,6 +762,8 @@ function renderXlideSidebarHtml(sections: readonly XlideSidebarNode[], page: Xli
             font-family: var(--vscode-editor-font-family, monospace);
             font-size: 0.95em;
             overflow-wrap: anywhere;
+            direction: ltr;
+            unicode-bidi: isolate;
         }
         .agentTextLabel {
             padding: 0 12px;
@@ -765,6 +784,9 @@ function renderXlideSidebarHtml(sections: readonly XlideSidebarNode[], page: Xli
             font-family: var(--vscode-editor-font-family, monospace);
             font-size: 12px;
             line-height: 1.45;
+            direction: ltr;
+            unicode-bidi: isolate;
+            text-align: left;
         }
         .agentText:focus {
             outline: 1px solid var(--vscode-focusBorder);
@@ -809,13 +831,15 @@ function renderXlideSidebarHtml(sections: readonly XlideSidebarNode[], page: Xli
             height: 16px;
         }
         .agentMirrorHint {
-            margin: 4px 0 0 24px;
+            margin-block: 4px 0;
+            margin-inline: 24px 0;
             line-height: 1.45;
             color: var(--vscode-descriptionForeground);
         }
         .agentMirror .agentStatus:not(:empty) {
             display: block;
-            margin: 4px 0 0 24px;
+            margin-block: 4px 0;
+            margin-inline: 24px 0;
         }
     </style>
 </head>
@@ -826,6 +850,7 @@ function renderXlideSidebarHtml(sections: readonly XlideSidebarNode[], page: Xli
     <script nonce="${nonce}">
         const vscode = acquireVsCodeApi();
         const sidebarI18n = ${sidebarI18nJson};
+        document.getElementById('agent-instructions-text')?.setAttribute('dir', 'ltr');
         let ctrlMode = false;
         function setCtrlMode(next) {
             if (ctrlMode === next) {
@@ -859,15 +884,27 @@ function renderXlideSidebarHtml(sections: readonly XlideSidebarNode[], page: Xli
                 }
                 menu.hidden = true;
                 menu.classList.remove('flipUp');
+                menu.style.maxHeight = '';
                 const button = document.querySelector('[data-select-toggle][aria-controls="' + menu.id + '"]');
                 button?.setAttribute('aria-expanded', 'false');
             });
         }
-        function positionSelectMenu(toggle, menu) {
-            const rect = toggle.getBoundingClientRect();
-            const flip = (window.innerHeight - rect.bottom < 220) && (rect.top > 160);
+        function positionSelectMenu(button, menu) {
+            const rect = button.getBoundingClientRect();
+            const spaceBelow = Math.max(0, window.innerHeight - rect.bottom - 12);
+            const spaceAbove = Math.max(0, rect.top - 12);
+            const flip = spaceBelow < 220 && spaceAbove > spaceBelow;
             menu.classList.toggle('flipUp', flip);
+            menu.style.maxHeight = Math.max(96, Math.min(320, flip ? spaceAbove : spaceBelow)) + 'px';
         }
+        window.addEventListener('resize', () => {
+            document.querySelectorAll('[data-select-menu]:not([hidden])').forEach((menu) => {
+                const button = document.querySelector('[data-select-toggle][aria-controls="' + menu.id + '"]');
+                if (button) {
+                    positionSelectMenu(button, menu);
+                }
+            });
+        });
         function optionButtons(menu) {
             return Array.from(menu.querySelectorAll('[data-select-option]'));
         }
@@ -881,6 +918,7 @@ function renderXlideSidebarHtml(sections: readonly XlideSidebarNode[], page: Xli
                 ? (currentIndex + options.length - 1) % options.length
                 : (currentIndex + 1) % options.length;
             options[nextIndex].focus();
+            options[nextIndex].scrollIntoView?.({ block: 'nearest' });
         }
         function selectOption(option) {
             if (option.dataset.selectId === 'project.targetProject') {
@@ -1026,12 +1064,14 @@ function renderXlideSidebarHtml(sections: readonly XlideSidebarNode[], page: Xli
                     positionSelectMenu(toggle, menu);
                 } else {
                     menu.classList.remove('flipUp');
+                    menu.style.maxHeight = '';
                 }
                 menu.hidden = !open;
                 toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
                 if (open) {
-                    const selected = menu.querySelector('[aria-selected="true"]');
-                    (selected ?? menu.querySelector('[data-select-option]'))?.focus();
+                    const initial = menu.querySelector('[aria-selected="true"]') ?? menu.querySelector('[data-select-option]');
+                    initial?.focus();
+                    initial?.scrollIntoView?.({ block: 'nearest' });
                 }
                 return;
             }
@@ -1060,7 +1100,9 @@ function renderXlideSidebarHtml(sections: readonly XlideSidebarNode[], page: Xli
                 positionSelectMenu(toggle, menu);
                 menu.hidden = false;
                 toggle.setAttribute('aria-expanded', 'true');
-                (menu.querySelector('[aria-selected="true"]') ?? menu.querySelector('[data-select-option]'))?.focus();
+                const initial = menu.querySelector('[aria-selected="true"]') ?? menu.querySelector('[data-select-option]');
+                initial?.focus();
+                initial?.scrollIntoView?.({ block: 'nearest' });
                 return;
             }
             const option = event.target.closest?.('[data-select-option]');
@@ -1080,6 +1122,21 @@ function renderXlideSidebarHtml(sections: readonly XlideSidebarNode[], page: Xli
             } else if (event.key === 'ArrowUp') {
                 event.preventDefault();
                 focusOption(menu, 'previous');
+            } else if (event.key === 'Home') {
+                event.preventDefault();
+                const options = optionButtons(menu);
+                if (options.length > 0) {
+                    options[0].focus();
+                    options[0].scrollIntoView?.({ block: 'nearest' });
+                }
+            } else if (event.key === 'End') {
+                event.preventDefault();
+                const options = optionButtons(menu);
+                if (options.length > 0) {
+                    const last = options[options.length - 1];
+                    last.focus();
+                    last.scrollIntoView?.({ block: 'nearest' });
+                }
             } else if (event.key === 'Escape') {
                 event.preventDefault();
                 closeSelects();
@@ -1218,11 +1275,12 @@ function renderRowNode(node: XlideSidebarNode): string {
     const command = node.command
         ? `<button class="secondary"${node.disabled ? ' disabled' : ` data-command="${commandAttr(node.command)}"`}${commandButtonStateAttrs(node.command, commandTitle)}>${escapeHtml(node.command.title)}</button>`
         : '';
+    const isProjectPathDesc = node.id === 'project.targetProject' && node.status === 'pass';
     return `<div class="${rowClass}" title="${escapeAttr(node.tooltip ?? node.label)}">
         ${showDot ? `<span class="dot ${escapeAttr(status)}" aria-hidden="true"></span>` : ''}
         <div class="rowText">
             <div class="label">${escapeHtml(node.label)}</div>
-            ${node.description ? `<div class="description">${escapeHtml(node.description)}</div>` : ''}
+            ${node.description ? `<div class="description${isProjectPathDesc ? ' ltrPath' : ''}">${escapeHtml(node.description)}</div>` : ''}
         </div>
         ${command}
     </div>`;
@@ -1249,12 +1307,18 @@ function renderSelectNode(node: XlideSidebarNode): string {
         ? selectedLabel
         : (selectedOption?.description || selectedOption?.value || selectedLabel);
     const menuId = `select-menu-${slugId(node.id)}`;
+    const isLanguageSelect = node.id === 'settings.language';
+    const isTargetProjectPath = node.id === 'project.targetProject' && selectedValue !== '';
+    const langCode = node.value || 'en';
+    const langAttrs = isLanguageSelect
+        ? ` lang="${escapeAttr(langCode)}"`
+        : '';
     return `<div class="${rowClass}" title="${escapeAttr(node.tooltip ?? node.label)}">
         ${showDot ? `<span class="dot ${escapeAttr(status)}" aria-hidden="true"></span>` : ''}
         <div class="rowText">
             <div class="label">${escapeHtml(node.label)}</div>
-            ${node.description ? `<div class="description">${escapeHtml(node.description)}</div>` : ''}
-            <div class="customSelect">
+            ${node.description ? `<div class="description${isTargetProjectPath ? ' ltrPath' : ''}"${langAttrs}>${escapeHtml(node.description)}</div>` : ''}
+            <div class="customSelect"${isLanguageSelect ? ' dir="ltr"' : ''}>
                 <button
                     class="selectButton"
                     type="button"
@@ -1264,7 +1328,7 @@ function renderSelectNode(node: XlideSidebarNode): string {
                     aria-controls="${escapeAttr(menuId)}"
                     title="${escapeAttr(buttonTitle)}"
                 >
-                    <span class="selectButtonLabel">${escapeHtml(selectedLabel)}</span>
+                    <span class="selectButtonLabel${isTargetProjectPath ? ' ltrPath' : ''}"${langAttrs}>${escapeHtml(selectedLabel)}</span>
                     <span class="selectChevron" aria-hidden="true">&#9662;</span>
                 </button>
                 <div
@@ -1291,13 +1355,16 @@ function renderSelectOption(
     const optionTitle = selectId === 'settings.language'
         ? option.label
         : (option.description || option.value || option.label);
+    const optionLangAttrs = selectId === 'settings.language'
+        ? `\n        lang="${escapeAttr(option.value)}"`
+        : '';
     return `<button
         class="selectOption"
         type="button"
         role="option"
         data-select-option
         data-select-id="${escapeAttr(selectId)}"
-        data-select-value="${escapeAttr(option.value)}"
+        data-select-value="${escapeAttr(option.value)}"${optionLangAttrs}
         aria-selected="${selected ? 'true' : 'false'}"
         title="${escapeAttr(optionTitle)}"
     >${escapeHtml(option.label)}</button>`;

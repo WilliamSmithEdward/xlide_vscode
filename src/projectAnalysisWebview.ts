@@ -39,7 +39,7 @@ import { DebouncedRefresher } from './webview/refresh';
 import { WEBVIEW_BODY_CSS, xlideAccentPaletteCss } from './webview/styles';
 import { renderWebviewTemplate } from './webview/templates';
 import { errorMessage } from './util/errors';
-import { getActiveUiLanguage, hasActiveUiMessages, uiT } from './uiI18n';
+import { getActiveUiLanguage, getActiveUiTextDirection, hasActiveUiMessages, uiT } from './uiI18n';
 import './uiI18nWebviewsCatalog';
 
 export type ProjectAnalysisSuppressScope = 'block' | 'member' | 'module';
@@ -703,7 +703,7 @@ export function renderProjectAnalysisResultsHtml(
         projectUntrackedRules: '__XLIDE_SLOT_PROJECT_UNTRACKED_RULES__',
         toastHtml: '__XLIDE_SLOT_TOAST_HTML__',
         js: '__XLIDE_SLOT_JS__',
-    }).replace('<html lang="en">', () => `<html lang="${escapeAttr(getActiveUiLanguage())}">`);
+    }).replace('<html lang="en">', () => `<html lang="${escapeAttr(getActiveUiLanguage())}" dir="${getActiveUiTextDirection()}">`);
     if (hasActiveUiMessages()) {
         html = localizeProjectAnalysisStaticHtml(html);
     }

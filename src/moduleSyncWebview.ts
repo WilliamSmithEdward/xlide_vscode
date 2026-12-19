@@ -8,7 +8,7 @@ import { webviewHeadHtml } from './webview/page';
 import { DebouncedRefresher, RefreshGate } from './webview/refresh';
 import { renderWebviewTemplate } from './webview/templates';
 import { errorMessage } from './util/errors';
-import { getActiveUiLanguage, hasActiveUiMessages, uiT } from './uiI18n';
+import { getActiveUiLanguage, getActiveUiTextDirection, hasActiveUiMessages, uiT } from './uiI18n';
 import './uiI18nWebviewsCatalog';
 
 export interface ModuleSyncApplyResult {
@@ -438,7 +438,7 @@ export function renderModuleSyncHtml(plan: ModuleSyncPlan): string {
         nonce,
         css: '__XLIDE_SLOT_CSS__',
         js: '__XLIDE_SLOT_JS__',
-    }).replace('<html lang="en">', () => `<html lang="${escapeAttr(getActiveUiLanguage())}">`);
+    }).replace('<html lang="en">', () => `<html lang="${escapeAttr(getActiveUiLanguage())}" dir="${getActiveUiTextDirection()}">`);
     if (hasActiveUiMessages()) {
         const htmlReplacements: ReadonlyArray<readonly [string, string]> = [
             ['>Change</button>', `>${escapeHtml(uiT('ui.webviews.moduleSync.changeFolder'))}</button>`],

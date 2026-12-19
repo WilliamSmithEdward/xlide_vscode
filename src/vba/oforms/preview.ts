@@ -14,7 +14,7 @@ import { siteName, siteId, siteIsContainer, siteCacheIndex, type SiteModel } fro
 import { controlKindOfSite, type FormPackage } from './formPackage';
 import { decodeArrayStrings, effectiveVariousPropertyBits, formatOleColor } from './markup';
 import { parseStdFont } from './formStream';
-import { getActiveUiLanguage, getUiMessageSlice, uiT } from '../../uiI18n';
+import { getActiveUiLanguage, getActiveUiTextDirection, getUiMessageSlice, uiT } from '../../uiI18n';
 import '../../uiI18nWebviewsCatalog';
 
 // The Windows default palette, by GetSysColor value - what MSForms actually
@@ -667,9 +667,10 @@ export function renderFormSceneHtml(scene: FormScene, options: FormPreviewOption
 	}).replace(/</g, '\\u003c');
 	const designerI18nJson = JSON.stringify(getUiMessageSlice('ui.webviews.formDesigner.')).replace(/</g, '\\u003c');
 	const lang = esc(getActiveUiLanguage());
+	const dir = getActiveUiTextDirection();
 	const nonce = previewNonce();
 	return `<!DOCTYPE html>
-<html lang="${lang}">
+<html lang="${lang}" dir="${dir}">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'nonce-${nonce}';">
@@ -689,11 +690,11 @@ export function renderFormSceneHtml(scene: FormScene, options: FormPreviewOption
 	/* The blue is ROLLOVER feedback, not a latch: an armed tool shows no
 	   fill (the canvas's crosshair announces placing mode instead). */
 	.toolbar .tool:hover { background: #0e639c; color: #fff; border-color: #1177bb; }
-	.toolbar label { display: flex; gap: 4px; align-items: center; margin-left: 8px; white-space: nowrap; }
+	.toolbar label { display: flex; gap: 4px; align-items: center; margin-inline-start: 8px; white-space: nowrap; }
 	.toolbar input[type="checkbox"] { flex-shrink: 0; }
 	.toolbar select { background: #3c3c3c; color: #ddd; border: 1px solid #555;
 		border-radius: 3px; font: inherit; }
-	.main { display: flex; align-items: flex-start; }
+	.main { display: flex; align-items: flex-start; direction: ltr; }
 	.stage { padding: 24px; flex: 1; min-width: 0; }
 	/* The pane floats: the aside's gutter wears the designer's own gray, and
 	   the content is a dark card with its own edge and shadow. */
@@ -701,10 +702,11 @@ export function renderFormSceneHtml(scene: FormScene, options: FormPreviewOption
 		max-height: calc(100vh - var(--toolbar-h, 40px) - 8px); overflow-y: auto; background: #808080; color: #ccc;
 		font: 12px var(--vscode-font-family, sans-serif); padding: 10px; }
 	#propsBody { background: #252526; border: 1px solid #3c3c3c; border-radius: 4px;
-		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); overflow: hidden; padding-bottom: 6px; }
+		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); overflow: hidden; padding-bottom: 6px;
+		direction: ltr; unicode-bidi: isolate; }
 	.props .props-head { padding: 6px 10px; font-weight: bold; background: #2d2d2d;
 		position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-	.props .props-head span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.props .props-head span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.45; }
 	.props .props-sash { position: absolute; left: 0; top: 0; bottom: 0; width: 5px;
 		cursor: col-resize; z-index: 2; }
 	.props .props-sash:hover { background: rgba(14, 99, 156, 0.4); }
@@ -755,10 +757,10 @@ export function renderFormSceneHtml(scene: FormScene, options: FormPreviewOption
 	.taborder h3 { margin: 0 0 8px; font-size: 12px; font-weight: bold; overflow-wrap: break-word; }
 	.taborder ol { list-style: none; margin: 0; padding: 0; max-height: 240px; overflow-y: auto;
 		border: 1px solid #3c3c3c; background: #1e1e1e; }
-	.taborder li { padding: 3px 8px; cursor: pointer; display: flex; justify-content: space-between; gap: 8px; }
-	.taborder li > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.taborder li { padding: 3px 8px; cursor: pointer; display: flex; justify-content: space-between; gap: 8px; direction: ltr; unicode-bidi: isolate; }
+	.taborder li > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.45; direction: ltr; unicode-bidi: isolate; }
 	.taborder li.picked { background: #0e639c; color: #fff; }
-	.taborder li span.at { color: #808080; flex-shrink: 0; }
+	.taborder li span.at { color: #808080; flex-shrink: 0; direction: ltr; unicode-bidi: isolate; }
 	.taborder li.picked span.at { color: #cfe3f5; }
 	.taborder .row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; justify-content: flex-end; }
 	.taborder button { background: #3c3c3c; color: #ddd; border: 1px solid #555; padding: 3px 10px;
@@ -894,7 +896,7 @@ export function renderFormSceneHtml(scene: FormScene, options: FormPreviewOption
 	.guide.v { width: 1px; top: 0; bottom: 0; }
 	.guide.h { height: 1px; left: 0; right: 0; }
 	.cpic { flex: none; pointer-events: none; }
-	.diag { color: #ff6b6b; margin-left: 12px; font-weight: bold; }
+	.diag { color: #ff6b6b; margin-inline-start: 12px; font-weight: bold; direction: ltr; unicode-bidi: isolate; }
 	.placing, .placing .ctl { cursor: crosshair !important; }
 	.ghost { position: absolute; border: 1px dashed #0e639c; background: rgba(14, 99, 156, 0.12);
 		z-index: 6; pointer-events: none; }
@@ -921,10 +923,10 @@ export function renderFormSceneHtml(scene: FormScene, options: FormPreviewOption
 	.markup-pane.fill { flex: 1 1 auto; }
 	.markup-error { display: none; background: #5a1d1d; color: #f48771; padding: 2px 10px;
 		font: 12px var(--vscode-font-family, sans-serif); white-space: pre-wrap; }
-	.markup-editor { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+	.markup-editor { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; direction: ltr; unicode-bidi: isolate; text-align: left; }
 	#markupText, #markupColor { position: absolute; inset: 0; margin: 0; border: none;
 		box-sizing: border-box; padding: 6px 10px; font: 13px Consolas, 'Courier New', monospace;
-		line-height: 1.4; white-space: pre; tab-size: 4; }
+		line-height: 1.4; white-space: pre; tab-size: 4; direction: ltr; unicode-bidi: isolate; text-align: left; }
 	#markupText { outline: none; resize: none; width: 100%; height: 100%;
 		background: transparent; color: transparent; caret-color: #d4d4d4;
 		overflow: auto; user-select: text; z-index: 2; }
@@ -983,7 +985,7 @@ ${interactive ? `	<aside class="props" id="props"><div class="props-sash" id="pr
 	</div>
 	</div>
 ${interactive ? `	<div class="split-grip" id="splitGrip"><button class="grip-btn" id="gripUp" title="${esc(uiT('ui.webviews.formDesigner.collapseDesignerTitle'))}">&#9650;</button><div class="grip-dots" id="gripDots" title="${esc(uiT('ui.webviews.formDesigner.resizeSplitTitle'))}"><span></span><span></span><span></span><span></span><span></span></div><button class="grip-btn" id="gripDown" title="${esc(uiT('ui.webviews.formDesigner.collapseMarkupTitle'))}">&#9660;</button></div>
-	<div class="markup-pane" id="markupPane"><div class="markup-error" id="markupError"></div><div class="markup-editor"><pre id="markupColor" aria-hidden="true"></pre><textarea id="markupText" spellcheck="false" wrap="off">${esc(options.markup ?? '')}</textarea></div></div>` : ''}
+	<div class="markup-pane" id="markupPane"><div class="markup-error" id="markupError"></div><div class="markup-editor" dir="ltr"><pre id="markupColor" dir="ltr" aria-hidden="true"></pre><textarea id="markupText" dir="ltr" spellcheck="false" wrap="off">${esc(options.markup ?? '')}</textarea></div></div>` : ''}
 	<script type="application/json" id="cpicData">${picturesJson}</script>
 	<script nonce="${nonce}">
 		// Caption pictures, the way MSForms actually draws them (measured in

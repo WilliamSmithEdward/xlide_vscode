@@ -8,7 +8,7 @@ vi.mock('vscode', async () => (await import('../helpers/vscodeMock')).vscodeMock
 import '../../src/uiI18nCatalog';
 import { fakeConfig } from '../helpers/fakeConfig';
 import { resetAnalyzerMessages, setAnalyzerMessages } from '../../src/analyzer';
-import { resetUiMessages, setUiMessages, uiT } from '../../src/uiI18n';
+import { resetUiMessages, setUiMessages, textDirectionForLanguage, uiT } from '../../src/uiI18n';
 import {
 	renderLanguagePickerHtml,
 	XLIDE_LANGUAGE_OPTIONS,
@@ -82,7 +82,7 @@ afterEach(() => {
 });
 
 describe('multi-language UI/UX, HTML/JS syntax, CSS cleanliness, and VSIX bundling audit', () => {
-	it('renders all 10 webview surfaces across all 10 languages with valid <html lang>, valid <script> syntax, clean <style>, and zero double-escaping', () => {
+	it('renders all 11 webview surfaces across all 24 languages with valid <html lang dir>, aligned dropdowns, valid <script> syntax, clean <style>, and zero double-escaping', () => {
 		const sampleScene = sceneOfFrmHeader(parseFrmHeader([
 			'VERSION 5.00',
 			'Begin VB.Form OrderForm',
@@ -268,9 +268,10 @@ describe('multi-language UI/UX, HTML/JS syntax, CSS cleanliness, and VSIX bundli
 				['formDesigner', renderFormSceneHtml(sampleScene, { editable: true, formName: 'OrderForm' })],
 			];
 
+			const expectedDir = textDirectionForLanguage(lang);
 			for (const [surfaceName, html] of surfaces) {
 				const ctx = `[${lang}] ${surfaceName}`;
-				expect(html, `${ctx} <html lang>`).toContain(`<html lang="${lang}">`);
+				expect(html, `${ctx} <html lang dir>`).toContain(`<html lang="${lang}" dir="${expectedDir}">`);
 
 				const styles = extractStyleBlocks(html);
 				for (const style of styles) {
@@ -290,8 +291,13 @@ describe('multi-language UI/UX, HTML/JS syntax, CSS cleanliness, and VSIX bundli
 				}
 			}
 
-			// Global Settings language dropdown always shows all 10 native language labels, never broken titleCase ("Pt Br", "Zh Cn").
+			// Global Settings, Startup Picker, and Sidebar language dropdowns must never put dir="rtl" on individual options (keeps all 24 rows aligned).
 			const gsHtml = surfaces.find(([name]) => name === 'globalSettings')![1];
+			const pickerHtml = surfaces.find(([name]) => name === 'languagePicker')![1];
+			const sbHtml = surfaces.find(([name]) => name === 'sidebar')![1];
+			expect(gsHtml).not.toMatch(/<option\b[^>]*\bdir="rtl"/i);
+			expect(pickerHtml).not.toMatch(/<option\b[^>]*\bdir="rtl"/i);
+			expect(sbHtml).not.toMatch(/data-select-option[^>]*\bdir="rtl"/i);
 			for (const opt of XLIDE_LANGUAGE_OPTIONS) {
 				expect(gsHtml, `[${lang}] Global Settings missing native label ${opt.nativeLabel}`).toContain(opt.nativeLabel);
 			}

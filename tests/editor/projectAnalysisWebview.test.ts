@@ -175,7 +175,7 @@ describe('project analysis webview', () => {
         expect(html).toContain('data-tracking-source="tracked"');
         expect(html).toContain('id="trackingDivider"');
         expect(html).toContain('syncTrackingActions(row)');
-        expect(html).toContain('grid-template-columns: 124px minmax(184px, 210px)');
+        expect(html).toContain('grid-template-columns: minmax(132px, 152px) minmax(184px, 256px)');
         expect(html).toContain('trackingScope: \'project\'');
         expect(html).toContain('trackingScope: action === \'setRuleTrackingGlobal\' ? \'global\' : \'project\'');
         expect(html).not.toContain('id="trackingAction"');

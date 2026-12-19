@@ -58,6 +58,15 @@ describe('XLIDE localization UX, UI i18n seam, and worker propagation (#1875)', 
 		expect(XLIDE_LANGUAGE_OPTIONS.map((o) => o.code)).toEqual([...XLIDE_LANGUAGE_VALUES]);
 	});
 
+	it('sorts the language list alphabetically by native label so English is not pinned on top', () => {
+		const collator = new Intl.Collator('und', { sensitivity: 'base' });
+		const actualLabels = XLIDE_LANGUAGE_OPTIONS.map((o) => o.nativeLabel);
+		const sortedLabels = [...actualLabels].sort(collator.compare);
+		expect(actualLabels).toEqual(sortedLabels);
+		expect(XLIDE_LANGUAGE_OPTIONS[0]?.code).not.toBe('en');
+		expect(XLIDE_LANGUAGE_OPTIONS.map((o) => o.code)).toEqual([...XLIDE_LANGUAGE_VALUES]);
+	});
+
 	it('auto-detects vscode.env.language for the initial popup and falls back to en when unavailable', () => {
 		expect(detectPreferredXlideLanguage('ja')).toBe('ja');
 		expect(detectPreferredXlideLanguage('ja-JP')).toBe('ja');
@@ -77,6 +86,23 @@ describe('XLIDE localization UX, UI i18n seam, and worker propagation (#1875)', 
 		expect(detectPreferredXlideLanguage('zh-Hant')).toBe('zh-tw');
 		expect(detectPreferredXlideLanguage('ko-KR')).toBe('ko');
 		expect(detectPreferredXlideLanguage('it-IT')).toBe('it');
+		expect(detectPreferredXlideLanguage('hi-IN')).toBe('hi');
+		expect(detectPreferredXlideLanguage('ar-SA')).toBe('ar');
+		expect(detectPreferredXlideLanguage('ar-EG')).toBe('arz');
+		expect(detectPreferredXlideLanguage('arz-EG')).toBe('arz');
+		expect(detectPreferredXlideLanguage('bn-BD')).toBe('bn');
+		expect(detectPreferredXlideLanguage('id-ID')).toBe('id');
+		expect(detectPreferredXlideLanguage('in-ID')).toBe('id');
+		expect(detectPreferredXlideLanguage('ur-PK')).toBe('ur');
+		expect(detectPreferredXlideLanguage('ru-RU')).toBe('ru');
+		expect(detectPreferredXlideLanguage('he-IL')).toBe('he');
+		expect(detectPreferredXlideLanguage('iw-IL')).toBe('he');
+		expect(detectPreferredXlideLanguage('pcm-NG')).toBe('pcm');
+		expect(detectPreferredXlideLanguage('mr-IN')).toBe('mr');
+		expect(detectPreferredXlideLanguage('vi-VN')).toBe('vi');
+		expect(detectPreferredXlideLanguage('te-IN')).toBe('te');
+		expect(detectPreferredXlideLanguage('sw-KE')).toBe('sw');
+		expect(detectPreferredXlideLanguage('ha-NG')).toBe('ha');
 		expect(detectPreferredXlideLanguage('en-US')).toBe('en');
 		expect(detectPreferredXlideLanguage('tlh-KL')).toBe('en');
 		expect(detectPreferredXlideLanguage('')).toBe('en');
@@ -84,6 +110,8 @@ describe('XLIDE localization UX, UI i18n seam, and worker propagation (#1875)', 
 
 		// Unconfigured xlide.language uses detected vscode.env.language
 		expect(resolveInitialPopupLanguage(undefined, 'ja-JP')).toBe('ja');
+		expect(resolveInitialPopupLanguage(undefined, 'ar-EG')).toBe('arz');
+		expect(resolveInitialPopupLanguage(undefined, 'he-IL')).toBe('he');
 		expect(resolveInitialPopupLanguage(undefined, 'de-DE')).toBe('de');
 		expect(resolveInitialPopupLanguage(undefined, 'zh-Hant')).toBe('zh-tw');
 		expect(resolveInitialPopupLanguage(undefined, 'tlh-KL')).toBe('en');
@@ -106,17 +134,24 @@ describe('XLIDE localization UX, UI i18n seam, and worker propagation (#1875)', 
 		const enHtml = renderLanguagePickerHtml('en', true, false);
 		expect(enHtml).toContain('XLIDE is now actively developing localization support!');
 		expect(enHtml).toContain(LOCALIZATION_README_URL);
-		expect(enHtml).toContain('value="en" selected');
-		expect(enHtml).toContain('value="ja"');
+		expect(enHtml).toContain('value="en" lang="en" selected');
+		expect(enHtml).toContain('value="ja" lang="ja"');
+		expect(enHtml).toContain('id="languageSelect" dir="ltr"');
+		expect(enHtml).not.toContain('<option value="ar" lang="ar" dir="rtl"');
 		expect(enHtml).toContain("Don&#39;t show this again");
 		expect(enHtml).toContain('Non-English language has been fully AI generated.');
 		expect(enHtml).toContain(LOCALIZATION_ISSUES_URL);
 		expect(enHtml).toContain('applyCopy(select.value)');
 
 		const jaHtml = renderLanguagePickerHtml('ja', true, false);
-		expect(jaHtml).toContain('lang="ja"');
-		expect(jaHtml).toContain('value="ja" selected');
+		expect(jaHtml).toContain('<html lang="ja" dir="ltr">');
+		expect(jaHtml).toContain('value="ja" lang="ja" selected');
 		expect(jaHtml).toContain(LOCALIZATION_POPUP_COPY.ja.disclaimerBefore);
+
+		const arHtml = renderLanguagePickerHtml('ar', true, false);
+		expect(arHtml).toContain('<html lang="ar" dir="rtl">');
+		expect(arHtml).toContain('value="ar" lang="ar" selected');
+		expect(arHtml).toContain(LOCALIZATION_POPUP_COPY.ar.disclaimerBefore);
 	});
 
 	it('localizes runtime extension UI surfaces via setUiMessages with per-key en fallback', () => {

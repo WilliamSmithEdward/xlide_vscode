@@ -29,6 +29,16 @@ export const WEBVIEW_BODY_CSS = `body {
             background: var(--vscode-editor-background);
             font-family: var(--vscode-font-family);
             font-size: var(--vscode-font-size);
+            line-height: 1.45;
+        }
+        :lang(vi) body {
+            line-height: 1.52;
+        }
+        :lang(hi) body, :lang(mr) body, :lang(bn) body, :lang(te) body, :lang(ar) body, :lang(arz) body {
+            line-height: 1.6;
+        }
+        :lang(ur) body {
+            line-height: 1.78;
         }`;
 
 /** Accent-filled primary button with hover/disabled states. */

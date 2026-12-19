@@ -15,7 +15,7 @@ import { WEBVIEW_BODY_CSS, WEBVIEW_PRIMARY_BUTTON_CSS, xlideAccentPaletteCss } f
 import { renderWebviewTemplate } from './webview/templates';
 import { errorMessage } from './util/errors';
 import { XLIDE_SCHEME, decodeModuleUri, projectIdentityKey } from './xlideFileSystem';
-import { getActiveUiLanguage, hasActiveUiMessages, uiT } from './uiI18n';
+import { getActiveUiLanguage, getActiveUiTextDirection, hasActiveUiMessages, uiT } from './uiI18n';
 import './uiI18nWebviewsCatalog';
 
 export type VbaTestSupportState = 'installed' | 'missing' | 'outdated' | 'blocked' | 'unknown';
@@ -472,7 +472,7 @@ export function renderVbaTestsHtml(model: VbaTestsPanelModel): string {
         tagFilters: '__XLIDE_SLOT_TAG_FILTERS__',
         toastHtml: '__XLIDE_SLOT_TOAST_HTML__',
         js: '__XLIDE_SLOT_JS__',
-    }).replace('<html lang="en">', () => `<html lang="${escapeAttr(getActiveUiLanguage())}">`);
+    }).replace('<html lang="en">', () => `<html lang="${escapeAttr(getActiveUiLanguage())}" dir="${getActiveUiTextDirection()}">`);
     if (hasActiveUiMessages()) {
         const htmlReplacements: ReadonlyArray<readonly [string, string]> = [
             ['<h1>XLIDE Unit Tests</h1>', `<h1>${escapeHtml(uiT('ui.webviews.vbaTests.heading'))}</h1>`],
@@ -500,7 +500,7 @@ function renderVbaTestsLoadingHtml(projectName: string): string {
     const nonce = randomNonce();
     const title = uiT('ui.webviews.vbaTests.panelTitle', { projectName });
     return /* html */`<!DOCTYPE html>
-<html lang="${escapeAttr(getActiveUiLanguage())}">
+<html lang="${escapeAttr(getActiveUiLanguage())}" dir="${getActiveUiTextDirection()}">
 ${webviewHeadHtml(nonce, title, { allowScripts: false })}
 <style nonce="${nonce}">
 body { font-family: var(--vscode-font-family, sans-serif); color: var(--vscode-foreground); padding: 20px; }

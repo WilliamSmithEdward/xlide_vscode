@@ -459,7 +459,13 @@
             const clampedLeft = Math.max(8, Math.min(x, window.innerWidth - rect.width - 8));
             contextMenu.style.left = clampedLeft + 'px';
             contextMenu.style.top = Math.max(8, Math.min(y, window.innerHeight - rect.height - 8)) + 'px';
-            quickFixSubmenu.classList.toggle('flipLeft', clampedLeft + rect.width + 264 > window.innerWidth - 8);
+            const isRtl = document.documentElement.dir === 'rtl';
+            quickFixSubmenu.classList.toggle(
+                'flipLeft',
+                isRtl
+                    ? clampedLeft - 264 < 8
+                    : clampedLeft + rect.width + 264 > window.innerWidth - 8,
+            );
         }
 
         function contextProblemIndex() {
@@ -716,7 +722,10 @@
             quickFixSubmenu.classList.remove('flipLeft');
             const menuRect = contextMenu.getBoundingClientRect();
             const subWidth = quickFixSubmenu.offsetWidth || 264;
-            if (menuRect.right + 4 + subWidth > window.innerWidth - 8) {
+            const shouldFlip = document.documentElement.dir === 'rtl'
+                ? menuRect.left - 4 - subWidth < 8
+                : menuRect.right + 4 + subWidth > window.innerWidth - 8;
+            if (shouldFlip) {
                 quickFixSubmenu.classList.add('flipLeft');
             }
         });
