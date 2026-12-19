@@ -54,6 +54,7 @@ import {
 import { bodyMayLeaveLoop, isBareOrVbaQualifiedIntrinsicCall, nameMentions } from './shared';
 import { knownArrayShapesAt, moduleOptionBase, singleCellValue, type FixedArrayBound } from './arrays';
 import { straightLineAssignments } from '../straightLineValues';
+import { t } from '../../i18n';
 
 const SCALAR_OPERATORS: ReadonlySet<string> = new Set(['=', '<', '>', '<=', '>=', '<>', '+', '-', '*', '/', '\\', '&', '^']);
 
@@ -277,9 +278,9 @@ export function checkVariantValueMisuse(
 							?? (emptyAfterEach(lower, header.start) ? 'Empty, as the For Each above left it' : undefined);
 						const at = { start: header.start + toks[1].start, end: header.start + toks[1].end };
 						if (scalar) {
-							push('variantValueMisuse', `'${toks[1].rawText}' holds ${scalar} here, not an object for With to reach members of. This will raise Run-time error '424': Object required.`, at);
+							push('variantValueMisuse', t('vba.diag.variantValues.holdsHereNotAnObjectFor', { token: toks[1].rawText, scalar }), at);
 						} else if (emptyHere(lower, at.start)) {
-							push('variantValueMisuse', `'${toks[1].rawText}' is never assigned, so it is Empty here, not an object for With to reach members of. This will raise Run-time error '424': Object required.`, at);
+							push('variantValueMisuse', t('vba.diag.variantValues.isNeverAssignedSoItIs', { token: toks[1].rawText }), at);
 						}
 					}
 				}
@@ -309,7 +310,7 @@ export function checkVariantValueMisuse(
 					}
 					const held = (reaching ??= straightLineAssignments(source, member.body, activity)).get(stmt)?.get(lower)?.filter((tok) => tok.kind !== 'comment');
 					if (held?.length === 1 && tokenText(held[0]) === 'null') {
-						push('variantValueMisuse', `'${toks[i].rawText}' holds Null here, and an index of '${toks[open - 1].rawText}' must be a number. This will raise Run-time error '94': Invalid use of Null.`, { start: span.start + toks[i].start, end: span.start + toks[i].end });
+						push('variantValueMisuse', t('vba.diag.variantValues.holdsNullHereAndAnIndex', { token: toks[i].rawText, token2: toks[open - 1].rawText }), { start: span.start + toks[i].start, end: span.start + toks[i].end });
 					}
 				}
 			}
@@ -326,7 +327,7 @@ export function checkVariantValueMisuse(
 					const besideIs = tokenText(toks[i + 1]) === 'is' || tokenText(toks[i - 1]) === 'is';
 					if (lower && besideIs && tokenText(toks[i - 1]) !== 'typeof' && !guarded(lower, span.start + toks[i].start)
 						&& (emptyHere(lower, span.start + toks[i].start) || emptyAfterEach(lower, span.start + toks[i].start))) {
-						push('variantValueMisuse', `'${toks[i].rawText}' is never assigned, so it is Empty here, not an object for Is to compare. This will raise Run-time error '424': Object required.`, { start: span.start + toks[i].start, end: span.start + toks[i].end });
+						push('variantValueMisuse', t('vba.diag.variantValues.isNeverAssignedSoItIs2', { token: toks[i].rawText }), { start: span.start + toks[i].start, end: span.start + toks[i].end });
 					}
 				}
 			}
@@ -340,7 +341,7 @@ export function checkVariantValueMisuse(
 					const lower = tokenName(toks[i])?.toLowerCase();
 					const statement = lower ? arrayStatementTarget(toks, i) : undefined;
 					if (statement && emptyHere(lower!, span.start + toks[i].start)) {
-						push('variantValueMisuse', `'${toks[i].rawText}' is never assigned, so it is Empty here, which is not an array for ${statement} to act on. This will raise Run-time error '13': Type mismatch.`, { start: span.start + toks[i].start, end: span.start + toks[i].end });
+						push('variantValueMisuse', t('vba.diag.variantValues.isNeverAssignedSoItIs3', { token: toks[i].rawText, statement }), { start: span.start + toks[i].start, end: span.start + toks[i].end });
 					}
 				}
 			}
@@ -378,7 +379,7 @@ export function checkVariantValueMisuse(
 					const isOperand = (tokenText(next) === 'is' && tokenText(toks[i - 1]) !== 'typeof') || (tokenText(toks[i - 1]) === 'is' && tokenText(toks[i - 2]) !== 'typeof');
 					const special = isOperand ? heldSpecial(stmt, lower) : undefined;
 					if (special) {
-						push('variantValueMisuse', `'${toks[i].rawText}' holds ${special} here, not an object for Is to compare. This will raise Run-time error '424': Object required.`, at);
+						push('variantValueMisuse', t('vba.diag.variantValues.holdsHereNotAnObjectFor2', { token: toks[i].rawText, special }), at);
 						continue;
 					}
 					const scalar = scalars.get(lower);
@@ -387,30 +388,30 @@ export function checkVariantValueMisuse(
 						continue;
 					}
 					if (isOperand) {
-						push('variantValueMisuse', `'${toks[i].rawText}' holds ${scalar ?? `an array from ${array}`} here, not an object for Is to compare. This will raise Run-time error '424': Object required.`, at);
+						push('variantValueMisuse', t('vba.diag.variantValues.holdsHereNotAnObjectFor3', { token: toks[i].rawText, arg: scalar ?? `an array from ${array}` }), at);
 						continue;
 					}
 					if (next?.rawText === '.' && tokenName(toks[i + 2])) {
 						const holds = scalar ?? `an array from ${array}`;
-						push('variantValueMisuse', `'${toks[i].rawText}' holds ${holds} here, which has no members. This will raise Run-time error '424': Object required.`, at);
+						push('variantValueMisuse', t('vba.diag.variantValues.holdsHereWhichHasNoMembers', { token: toks[i].rawText, holds }), at);
 						continue;
 					}
 					if (cells.has(lower) && next?.rawText === '(') {
-						push('variantValueMisuse', `'${toks[i].rawText}' holds ${scalar} here, so it has no element to index. This will raise Run-time error '13': Type mismatch.`, at);
+						push('variantValueMisuse', t('vba.diag.variantValues.holdsHereSoItHasNo', { token: toks[i].rawText, scalar }), at);
 						continue;
 					}
 					if (scalar && isBoundArgument(toks, i)) {
-						push('variantValueMisuse', `'${toks[i].rawText}' holds ${scalar} here, which is not an array. This will raise Run-time error '13': Type mismatch.`, at);
+						push('variantValueMisuse', t('vba.diag.variantValues.holdsHereWhichIsNotAn', { token: toks[i].rawText, scalar }), at);
 						continue;
 					}
 					const arrayStatement = scalar ? arrayStatementTarget(toks, i) : undefined;
 					if (scalar && arrayStatement) {
-						push('variantValueMisuse', `'${toks[i].rawText}' holds ${scalar} here, which is not an array for ${arrayStatement} to act on. This will raise Run-time error '13': Type mismatch.`, at);
+						push('variantValueMisuse', t('vba.diag.variantValues.holdsHereWhichIsNotAn2', { token: toks[i].rawText, scalar, arrayStatement }), at);
 						continue;
 					}
 					const len = array ? lenCallAround(toks, i, i, sourceNames) : undefined;
 					if (len) {
-						push('variantValueMisuse', `'${toks[i].rawText}' holds an array from ${array} here, which ${len} cannot measure. This will raise Run-time error '13': Type mismatch.`, at);
+						push('variantValueMisuse', t('vba.diag.variantValues.holdsAnArrayFromHereWhich', { token: toks[i].rawText, array, len }), at);
 						continue;
 					}
 					if (array && next?.rawText !== '(') {
@@ -427,7 +428,7 @@ export function checkVariantValueMisuse(
 						}
 						const operator = [next, previous].find((tok) => tok && ((tok.kind === 'operator' && SCALAR_OPERATORS.has(tok.rawText)) || tokenText(tok) === 'mod'));
 						if (operator) {
-							push('variantValueMisuse', `'${toks[i].rawText}' holds an array from ${array} here, which '${operator.rawText}' cannot combine with a scalar. This will raise Run-time error '13': Type mismatch.`, at);
+							push('variantValueMisuse', t('vba.diag.variantValues.holdsAnArrayFromHereWhich2', { token: toks[i].rawText, array, operator: operator.rawText }), at);
 						}
 					}
 				}
@@ -446,7 +447,7 @@ export function checkVariantValueMisuse(
 					? (value.kind === 'string' ? `the string "${value.value}"` : `the number ${value.value}`)
 					: cellScalarsAt(loop).get(lower);
 			if (holds) {
-				push('variantValueMisuse', `'${loop.sourceExpression!.trim()}' holds ${holds} here, which For Each cannot step through. This will raise Run-time error '13': Type mismatch.`, loop.sourceExpressionSpan);
+				push('variantValueMisuse', t('vba.diag.variantValues.holdsHereWhichForEachCannot', { arg: loop.sourceExpression!.trim(), holds }), loop.sourceExpressionSpan);
 			}
 		});
 	}
@@ -494,7 +495,7 @@ function arrayCallOperands(
 			out.push({
 				start: toks[first].start,
 				end: toks[close].end,
-				message: `${call} returns an array, which ${len} cannot measure. This will raise Run-time error '13': Type mismatch.`,
+				message: t('vba.diag.variantValues.returnsAnArrayWhichCannotMeasure', { call, len }),
 			});
 			continue;
 		}
@@ -504,7 +505,7 @@ function arrayCallOperands(
 		out.push({
 			start: toks[first].start,
 			end: toks[close].end,
-			message: `${call} returns an array, which '${operator.rawText}' cannot use as a scalar. This will raise Run-time error '13': Type mismatch.`,
+			message: t('vba.diag.variantValues.returnsAnArrayWhichCannotUse', { call, operator: operator.rawText }),
 		});
 	}
 	return out;

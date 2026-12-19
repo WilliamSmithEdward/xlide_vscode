@@ -60,6 +60,7 @@ import { parseExpression } from '../../parser/parseExpression';
 import { forEachSubExpression } from '../exprWalk';
 import { activeModuleMembers, blockFooterLineSpan, blockHeaderLineSpan, isInactiveNode, statementTokensAfterLeadingLabel, tokenText } from '../walker';
 import type { ProcedureExpressionVisitor } from '../exprWalk';
+import { t } from '../../i18n';
 
 /**
  * Rule: `TypeOf` requires an object expression before `Is` (`TypeOf x Is Y`). A
@@ -87,7 +88,7 @@ export function checkTypeOfMissingOperand(
 		if (activity?.isInactive(span)) {
 			continue;
 		}
-		push("typeofMissingOperand", "'TypeOf' requires an object expression before 'Is'.", span);
+		push("typeofMissingOperand", t('vba.diag.typeOfIs.typeofRequiresAnObjectExpressionBefore'), span);
 	}
 }
 
@@ -187,7 +188,7 @@ function checkTypeOfIs(
 	}
 	push(
 		'typeOfIsAlwaysFalse',
-		`'TypeOf ... Is ${targetType.display}' is always False: '${operandName}' is declared As ${operandType.display}, which is never ${targetType.display}.`,
+		t('vba.diag.typeOfIs.typeofIsIsAlwaysFalseIs', { display: targetType.display, operandName, display2: operandType.display }),
 		expr.span,
 	);
 }
@@ -246,7 +247,7 @@ export function checkIsOperatorOperands(
 				if (offender) {
 					push(
 						'isOperatorNonObject',
-						`'TypeOf ... Is' requires an object operand, but ${offender.detail}, which is not an object.`,
+						t('vba.diag.typeOfIs.typeofIsRequiresAnObjectOperand', { detail: offender.detail }),
 						offender.span,
 					);
 				}
@@ -259,7 +260,7 @@ export function checkIsOperatorOperands(
 			if (offender) {
 				push(
 					'isOperatorNonObject',
-					`The 'Is' operator requires object operands, but ${offender.detail}, which is not an object.`,
+					t('vba.diag.typeOfIs.theIsOperatorRequiresObjectOperands', { detail: offender.detail }),
 					offender.span,
 				);
 			}

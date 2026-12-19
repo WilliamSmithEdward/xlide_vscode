@@ -20,6 +20,7 @@ import { isLeafStatement } from '../../parser/nodes';
 import type { PushFn } from '../analysisContext';
 import { stringLiteralValue } from '../typeInference';
 import { activeModuleMembers, isInactiveNode, matchParenFrom, statementTokensAfterLeadingLabel, tokenText } from '../walker';
+import { t } from '../../i18n';
 
 /** The literal arguments of a SaveSetting or DeleteSetting, lowercased; undefined for one that is not a literal. */
 function settingArguments(toks: readonly VbaToken[]): (string | undefined)[] {
@@ -114,7 +115,7 @@ export function checkDeletedSettings(
 						|| (key !== undefined && gone.has(`${app}|${section}|${key}`));
 					if (covered && !resumeNext) {
 						const what = key !== undefined ? 'key' : section !== undefined ? 'section' : 'application';
-						push('runtimeArgumentValue', `DeleteSetting finds no such ${what}: this procedure deleted it above. This will raise Run-time error '5': Invalid procedure call or argument.`, { start: node.span.start + toks[0].start, end: node.span.start + toks[toks.length - 1].end });
+						push('runtimeArgumentValue', t('vba.diag.deletedSettings.deletesettingFindsNoSuchThisProcedure', { what }), { start: node.span.start + toks[0].start, end: node.span.start + toks[toks.length - 1].end });
 					}
 					gone.add(`${app}|${section ?? '*'}|${key ?? '*'}`);
 					continue;

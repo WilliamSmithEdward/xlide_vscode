@@ -16,8 +16,9 @@ import {
 	CANONICAL_VBA_HOVER_MESSAGES,
 	CANONICAL_VBA_REFACTOR_MESSAGES,
 } from './i18nCatalog';
+import { CANONICAL_VBA_RULE_DIAG_MESSAGES } from './i18nVbaDiagnosticsCatalog';
 
-export type AnalyzerMessageParams = Readonly<Record<string, string | number | boolean>>;
+export type AnalyzerMessageParams = Readonly<Record<string, string | number | boolean | null | undefined>>;
 
 export interface LocaleCatalogValidationIssue {
 	kind: 'unknown-key' | 'placeholder-mismatch' | 'empty-template';
@@ -31,6 +32,7 @@ const PLACEHOLDER_RE = /\{([A-Za-z_][A-Za-z0-9_]*)\}/g;
 const canonicalMessages = new Map<string, string>([
 	...Object.entries(CANONICAL_PQ_MESSAGES),
 	...Object.entries(CANONICAL_VBA_CORE_DIAG_MESSAGES),
+	...Object.entries(CANONICAL_VBA_RULE_DIAG_MESSAGES),
 	...Object.entries(CANONICAL_VBA_FIX_MESSAGES),
 	...Object.entries(CANONICAL_VBA_HOVER_MESSAGES),
 	...Object.entries(CANONICAL_VBA_REFACTOR_MESSAGES),

@@ -32,6 +32,7 @@ import {
 	tokenName,
 	tokenText,
 } from '../walker';
+import { t } from '../../i18n';
 
 /** Keywords that an expression can follow: a paren after one groups. */
 const OPERAND_KEYWORDS: ReadonlySet<string> = new Set([
@@ -84,10 +85,10 @@ function checkStatement(
 	}
 	const at = (tok: VbaToken): Span => ({ start: span.start + tok.start, end: span.start + tok.end });
 	const syntax = (message: string, where: Span, error = 'Syntax error'): void => {
-		push('malformedStatement', `${message}. This is a VBE compile error: ${error}.`, where);
+		push('malformedStatement', t('vba.diag.parentheses.thisIsAVbeCompileError', { message, error }), where);
 	};
 	if (toks[0].rawText === '(') {
-		syntax('A statement cannot start with a parenthesis', at(toks[0]));
+		syntax(t('vba.diag.parentheses.aStatementCannotStartWithA'), at(toks[0]));
 		return;
 	}
 	const head = tokenText(toks[0]);
@@ -136,32 +137,30 @@ function checkStatement(
 			// `UBound((a))`, `UBound((a) + 0)`: the array must be a name.
 			const name = tokenText(toks[i - 1]);
 			if ((name === 'ubound' || name === 'lbound') && toks[i + 1]?.rawText === '(') {
-				syntax(`${toks[i - 1].rawText} takes an array by its name, not in parentheses`, at(toks[i + 1]));
+				syntax(t('vba.diag.parentheses.takesAnArrayByItsName', { token: toks[i - 1].rawText }), at(toks[i + 1]));
 			}
 			// `Mid((s), 1, 1) = "x"` / `Mid$((s), 1, 1) = "x"`: the Mid statement writes into a variable.
 			const midOpen = (i === 1 && MID_STATEMENTS.has(head))
 				|| (i === 2 && (head === 'mid' || head === 'midb') && toks[1]?.rawText === '$' && toks[1].start === toks[0].end);
 			if (midOpen && toks[i + 1]?.rawText === '(') {
-				syntax('The Mid statement writes into a variable, not a value in parentheses', at(toks[i + 1]));
+				syntax(t('vba.diag.parentheses.theMidStatementWritesIntoA'), at(toks[i + 1]));
 			}
 			continue;
 		}
 		if (close === i + 1) {
-			syntax('Empty parentheses hold no value', at(toks[i]));
+			syntax(t('vba.diag.parentheses.emptyParenthesesHoldNoValue'), at(toks[i]));
 			continue;
 		}
 		const named = facts ? facts.nextNamed[i + 1] : firstNamedArgument(toks, i + 1, close);
 		// Without facts there is only one opening paren, so its contents
 		// cannot contain a deeper group before this matching close.
 		if (named < close && (!facts || facts.depths[named] === facts.depths[i] + 1)) {
-			syntax('A named argument cannot stand inside parentheses', at(toks[named]));
+			syntax(t('vba.diag.parentheses.aNamedArgumentCannotStandInside'), at(toks[named]));
 		}
 		if (toks[close + 1]?.rawText === '.') {
 			const afterPrint = tokenText(toks[i - 1]) === 'print';
 			syntax(
-				afterPrint
-					? 'A member cannot be read from a value in parentheses: after Print this reads as a With member'
-					: 'A member cannot be read from a value in parentheses',
+				afterPrint ? t('vba.diag.parentheses.aMemberCannotBeReadFrom') : t('vba.diag.parentheses.aMemberCannotBeReadFrom2'),
 				at(toks[close + 1]),
 				afterPrint ? 'Invalid or unqualified reference' : 'Syntax error',
 			);
@@ -173,7 +172,7 @@ function checkStatement(
 		if (type) {
 			push(
 				'collectionOperand',
-				`'${source.slice(span.start + toks[i].start, span.start + toks[close].end)}' is the default member of ${article(type)} ${type}, whose Item needs an index. This is a VBE compile error: Argument not optional.`,
+				t('vba.diag.parentheses.isTheDefaultMemberOfWhose', { text: source.slice(span.start + toks[i].start, span.start + toks[close].end), type: article(type), type2: type }),
 				{ start: span.start + toks[i].start, end: span.start + toks[close].end },
 			);
 		}

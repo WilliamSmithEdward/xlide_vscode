@@ -40,6 +40,7 @@ import {
 	tokenName,
 	tokenText,
 } from '../walker';
+import { t } from '../../i18n';
 
 const NARROW: ReadonlySet<string> = new Set(['long', 'integer', 'byte']);
 
@@ -110,7 +111,7 @@ export function checkAddressOfUse(
 					if (problem) {
 						const end = toks[i + 1] && tokenName(toks[i + 1]) ? (toks[i + 2]?.rawText === '.' && toks[i + 3] ? i + 3 : i + 1) : i;
 						const at: Span = { start: span.start + tok.start, end: span.start + toks[end].end };
-						push('addressOfMisuse', `${problem.why} This is a VBE compile error: ${problem.error}.`, at);
+						push('addressOfMisuse', t('vba.diag.addressOfUse.thisIsAVbeCompileError', { why: problem.why, error: problem.error }), at);
 					}
 				});
 			}

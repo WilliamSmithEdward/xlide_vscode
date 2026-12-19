@@ -25,6 +25,7 @@ import type { VbaSymbol } from '../../symbols/symbolModel';
 import { procedureSymbolFor, type PushFn } from '../analysisContext';
 import { defTypeOf, getterMayReturnObject, isKnownScalarType, normalizeType, sourceIdentifierBinding } from '../typeInference';
 import { statementAndBranchSpans, statementTokensAfterLeadingLabel, tokenName, tokenText, type ProcedureStatementVisitor } from '../walker';
+import { t } from '../../i18n';
 
 /** The kinds of symbol a bare name reads as a value. */
 const VALUE_KINDS: ReadonlySet<string> = new Set(['moduleVariable', 'constant', 'function', 'propertyGet', 'declare']);
@@ -131,11 +132,11 @@ export function checkModuleMemberForms(
 				const statementCall = assignAt < 0 && afterClose !== '.' && afterClose !== '!';
 				if (statementCall && found.length === 1 && ['moduleVariable', 'constant', 'enumMember'].includes(found[0].kind)) {
 					const kind = found[0].kind === 'moduleVariable' ? 'a module variable' : found[0].kind === 'constant' ? 'a constant' : 'an Enum member';
-					push('nonCallableCallStatement', `Cannot call '${label}' because it resolves to ${kind}, not a Sub or Function. This is a VBE compile error: Expected procedure, not variable.`, where);
+					push('nonCallableCallStatement', t('vba.diag.moduleMembers.cannotCallBecauseItResolvesTo', { label, kind }), where);
 					return;
 				}
 				if (statementCall && propertyOnly(found)) {
-					push('invalidPropertyUse', `'${label}' is a property, and a statement cannot call one. This is a VBE compile error: Invalid use of property.`, where);
+					push('invalidPropertyUse', t('vba.diag.moduleMembers.isAPropertyAndAStatement', { label }), where);
 				}
 				return;
 			}
@@ -144,7 +145,7 @@ export function checkModuleMemberForms(
 				const name = toks[assignAt + 3];
 				const found = moduleMember(tokenName(toks[assignAt + 1])!, tokenName(name)?.toLowerCase() ?? '', symbols, visible);
 				if (found.length === 1 && found[0].kind === 'sub') {
-					push('subUsedAsValue', `'${toks[assignAt + 1].rawText}.${name.rawText}' is a Sub, which returns nothing, so it cannot be used as a value. This is a VBE compile error: Expected Function or variable.`, at(span, toks[assignAt + 1], name));
+					push('subUsedAsValue', t('vba.diag.moduleMembers.isASubWhichReturnsNothing', { token: toks[assignAt + 1].rawText, name: name.rawText }), at(span, toks[assignAt + 1], name));
 				}
 				return;
 			}
@@ -163,9 +164,9 @@ export function checkModuleMemberForms(
 					const getter = inModule.find(sym => sym.kind === 'propertyGet');
 					const getterType = getter?.asType ?? (getter?.moduleName.toLowerCase() === symbols.moduleName.toLowerCase() ? defTypeOf(symbols, getter.name) : undefined);
 					if (assignAt === first + 1 && first === 0 && getOnly(inModule) && !getterMayReturnObject(getterType, memberCtx)) {
-						push('readonlyMemberAssignment', `'${bare}' has a Property Get and no Property Let, so it cannot be assigned. This is a VBE compile error: Can't assign to read-only property.`, where);
+						push('readonlyMemberAssignment', t('vba.diag.moduleMembers.hasAPropertyGetAndNo', { bare }), where);
 					} else if (assignAt < 0 && head !== 'set') {
-						push('invalidPropertyUse', `'${bare}' is a property, and a statement cannot call one. This is a VBE compile error: Invalid use of property.`, where);
+						push('invalidPropertyUse', t('vba.diag.moduleMembers.isAPropertyAndAStatement2', { bare }), where);
 					}
 					return;
 				}
@@ -193,7 +194,7 @@ export function checkModuleMemberForms(
 				}
 				const found = sourceIdentifierBinding(symbols, procSym, projectVisibleSymbols, name, index === 0 ? 'assignmentTarget' : 'expression');
 				if (found.scope === 'unresolved' || (found.definitions.length > 0 && found.definitions.every((sym) => sym.kind === 'type'))) {
-					push('undeclaredVariable', `Variable not defined: '${name}'. It names a user-defined type, not a variable. This is a VBE compile error.`, at(span, tok, tok));
+					push('undeclaredVariable', t('vba.diag.moduleMembers.variableNotDefinedItNamesA', { name }), at(span, tok, tok));
 				}
 			}
 		};

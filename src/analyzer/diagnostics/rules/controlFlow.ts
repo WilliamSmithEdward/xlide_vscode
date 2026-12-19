@@ -54,6 +54,7 @@ import {
 } from '../walker';
 import { isDecimalLineNumber, startsPhysicalLine } from '../../lexer/tokenHelpers';
 import { isReservedIdentifier } from '../../lexer/keywordTable';
+import { t } from '../../i18n';
 
 /** Index of the `)` matching the `(` at `open`, or -1 if unbalanced. */
 /**
@@ -84,7 +85,7 @@ export function checkExitStatements(
 				if (hit && hit.word !== expected) {
 					push(
 						'exitWrongProcedure',
-						`'Exit ${hit.word}' is not valid inside a ${label}; use 'Exit ${expected}'.`,
+						t('vba.diag.controlFlow.exitIsNotValidInsideA', { word: hit.word, label, expected }),
 						hit.span,
 					);
 				}
@@ -179,7 +180,7 @@ export function checkUndefinedLabels(
 			if (!reachable) {
 				push(
 					'undefinedLabel',
-					`Label '${ref.text}' is not defined in procedure '${member.name}'.`,
+					t('vba.diag.controlFlow.labelIsNotDefinedInProcedure', { ref: ref.text, name: member.name }),
 					ref.span,
 				);
 			}
@@ -240,9 +241,7 @@ export function checkReservedLabels(
 			const span = { start: line.start + label[1].length, end: line.start + label[1].length + label[2].length };
 			push(
 				'malformedStatement',
-				RESERVED_LINE_ERRORS[lower]
-					? `'${label[2]}:' is the statement ${label[2]}, not a line label. This is a VBE compile error: ${RESERVED_LINE_ERRORS[lower]}.`
-					: `'${label[2]}' is a reserved word, so '${label[2]}:' cannot be a line label. This is a VBE compile error: Syntax error.`,
+				RESERVED_LINE_ERRORS[lower] ? t('vba.diag.controlFlow.isTheStatementNotALine', { arg: label[2], arg2: RESERVED_LINE_ERRORS[lower] }) : t('vba.diag.controlFlow.isAReservedWordSoCannot', { arg: label[2] }),
 				span,
 			);
 		});
@@ -255,16 +254,16 @@ export function checkReservedLabels(
 					continue;
 				}
 				// `On x GoTo A, B`: each target after the comma too.
-				for (let t = k + 1; t < toks.length; t += 2) {
-					if (reserved(toks[t])) {
+				for (let ti = k + 1; ti < toks.length; ti += 2) {
+					if (reserved(toks[ti])) {
 						push(
 							'malformedStatement',
-							`'${toks[t].rawText}' is a reserved word, so it cannot name a line label to jump to. This is a VBE compile error: Syntax error.`,
-							absoluteSpan(stmt.span, toks[t]),
+							t('vba.diag.controlFlow.isAReservedWordJumpLabel', { token: toks[ti].rawText }),
+							absoluteSpan(stmt.span, toks[ti]),
 						);
 						break;
 					}
-					if ((word !== 'goto' && word !== 'gosub') || toks[t + 1]?.rawText !== ',') {
+					if ((word !== 'goto' && word !== 'gosub') || toks[ti + 1]?.rawText !== ',') {
 						break;
 					}
 				}
@@ -307,7 +306,7 @@ export function checkDuplicateLabels(
 			if (collides) {
 				push(
 					'duplicateLabel',
-					`Label '${label.text}' is already defined in procedure '${member.name}'.`,
+					t('vba.diag.controlFlow.labelIsAlreadyDefinedInProcedure', { label: label.text, name: member.name }),
 					label.span,
 				);
 			}
@@ -338,7 +337,7 @@ export function checkLineNumberRange(
 			if (first?.kind === 'integerLiteral' && /^\d+$/.test(first.rawText) && Number(first.rawText) > MAX_LINE_NUMBER) {
 				push(
 					'invalidLineNumber',
-					`Line number ${first.rawText} is past ${MAX_LINE_NUMBER}, the largest the VBE accepts. This is a VBE compile error: Syntax error.`,
+					t('vba.diag.controlFlow.lineNumberIsPastTheLargest', { first: first.rawText, MAX_LINE_NUMBER }),
 					absoluteSpan(stmt.span, first),
 				);
 				return;
@@ -348,7 +347,7 @@ export function checkLineNumberRange(
 			if (isDecimalLineNumber(first) && !startsPhysicalLine(source, stmt.span.start)) {
 				push(
 					'invalidLineNumber',
-					`Line number ${first.rawText} is not at the start of its line, the only place one goes. This is a VBE compile error: Syntax error.`,
+					t('vba.diag.controlFlow.lineNumberIsNotAtThe', { first: first.rawText }),
 					absoluteSpan(stmt.span, first),
 				);
 				return;
@@ -363,7 +362,7 @@ export function checkLineNumberRange(
 			) {
 				push(
 					'invalidLineNumber',
-					`A line number cannot be negative: -${number.rawText}. This is a VBE compile error: Syntax error.`,
+					t('vba.diag.controlFlow.aLineNumberCannotBeNegative', { number: number.rawText }),
 					{ start: absoluteSpan(stmt.span, first).start, end: absoluteSpan(stmt.span, number).end },
 				);
 			}
@@ -502,7 +501,7 @@ function checkForNextControlVariable(
 	}
 	push(
 		'nextVariableMismatch',
-		`Next variable '${node.nextVariable}' does not match active For control variable '${node.controlVariable}'.`,
+		t('vba.diag.controlFlow.nextVariableDoesNotMatchActive', { nextVariable: node.nextVariable, controlVariable: node.controlVariable }),
 		node.nextVariableSpan,
 	);
 }
@@ -613,7 +612,7 @@ function checkForEachControlVariableType(
 		if (shape.asType && normalized !== 'variant') {
 			push(
 				'forEachControlVariableType',
-				`For Each control variable '${node.controlVariable}' must be Variant when the source is an array, but it is declared As ${shape.asType}.`,
+				t('vba.diag.controlFlow.forEachControlVariableMustBe', { controlVariable: node.controlVariable, asType: shape.asType }),
 				node.controlVariableSpan,
 			);
 			return;
@@ -625,7 +624,7 @@ function checkForEachControlVariableType(
 	}
 	push(
 		'forEachControlVariableType',
-		`For Each control variable '${node.controlVariable}' must be Variant or Object, but ${problem}.`,
+		t('vba.diag.controlFlow.forEachControlVariableMustBe2', { controlVariable: node.controlVariable, problem }),
 		node.controlVariableSpan,
 	);
 }
@@ -650,7 +649,7 @@ function checkForEachSourceType(
 	if (what) {
 		push(
 			'malformedStatement',
-			`For Each takes a variable, a member or a call after In, and ${what} is none of them. This is a VBE compile error: Syntax error.`,
+			t('vba.diag.controlFlow.forEachTakesAVariableA', { what }),
 			node.sourceExpressionSpan,
 		);
 		return;
@@ -672,7 +671,7 @@ function checkForEachSourceType(
 	}
 	push(
 		'forEachSourceType',
-		`For Each source '${sourceName}' must be a collection object or array, but ${problem}.`,
+		t('vba.diag.controlFlow.forEachSourceMustBeA', { sourceName, problem }),
 		node.sourceExpressionSpan,
 	);
 }
@@ -761,13 +760,13 @@ function checkConditionalCompilationElseBranchOrder(
 		if (issue.kind === 'elseifAfterElse') {
 			push(
 				'elseBranchOrder',
-				"'#ElseIf' cannot appear after '#Else' in the same conditional-compilation block.",
+				t('vba.diag.controlFlow.elseifCannotAppearAfterElseIn'),
 				conditionalDirectiveKeywordSpan(source, issue.directive),
 			);
 		} else {
 			push(
 				'elseBranchOrder',
-				"Only one '#Else' branch is allowed in a conditional-compilation block.",
+				t('vba.diag.controlFlow.onlyOneElseBranchIsAllowed'),
 				conditionalDirectiveKeywordSpan(source, issue.directive),
 			);
 		}
@@ -840,7 +839,7 @@ function checkSingleIfBlockElseBranchOrder(
 			if (after) {
 				push(
 					'elseBranchOrder',
-					"'ElseIf' cannot appear after 'Else' in the same If block.",
+					t('vba.diag.controlFlow.elseifCannotAppearAfterElseIn2'),
 					absoluteSpan(child.span, first),
 				);
 			}
@@ -849,7 +848,7 @@ function checkSingleIfBlockElseBranchOrder(
 		if (after) {
 			push(
 				'elseBranchOrder',
-				"Only one 'Else' branch is allowed in an If block.",
+				t('vba.diag.controlFlow.onlyOneElseBranchIsAllowed2'),
 				absoluteSpan(child.span, first),
 			);
 		}
@@ -902,7 +901,7 @@ export function checkDuplicateCaseElse(
 					const hit = caseElseTokens(source, repeat.span)!;
 					push(
 						'duplicateCaseElse',
-						"A 'Select Case' block can have only one 'Case Else'.",
+						t('vba.diag.controlFlow.aSelectCaseBlockCanHave'),
 						{
 							start: absoluteSpan(repeat.span, hit.caseTok).start,
 							end: absoluteSpan(repeat.span, hit.elseTok).end,
@@ -985,7 +984,7 @@ export function checkElseWithoutIf(
 				if (word === 'else' || word === 'elseif') {
 					push(
 						'elseWithoutIf',
-						`'${first!.rawText}' can only appear inside an 'If' block.`,
+						t('vba.diag.controlFlow.canOnlyAppearInsideAnIf', { token: first!.rawText }),
 						absoluteSpan(node.span, first!),
 					);
 				}
@@ -1061,7 +1060,7 @@ export function checkMalformedStatements(
 				) {
 					push(
 						'invalidAssignmentTarget',
-						'Cannot assign to a literal value.',
+						t('vba.diag.controlFlow.cannotAssignToALiteralValue'),
 						absoluteSpan(stmt.span, first),
 					);
 				}
@@ -1184,7 +1183,7 @@ function checkMalformedIfHeaders(source: string, node: IfBlockNode, push: PushFn
 			if (tok.kind === 'keyword' && IF_CONDITION_RESERVED_KEYWORDS.has(tokenText(tok))) {
 				push(
 					'ifReservedKeywordInCondition',
-					`Unexpected '${tok.rawText}' in the If condition.`,
+					t('vba.diag.controlFlow.unexpectedInTheIfCondition', { tok: tok.rawText }),
 					absoluteSpan(branch.headerSpan, tok),
 				);
 				break;
@@ -1210,7 +1209,7 @@ function checkContextStatement(
 		if (w0 === 'if' && !jumps && !outerToks.some((t) => tokenText(t) === 'then')) {
 			push(
 				'ifMissingThen',
-				"If statement is missing 'Then'.",
+				t('vba.diag.controlFlow.ifStatementIsMissingThen'),
 				absoluteSpan(stmt.span, outerFirst),
 			);
 		}
@@ -1227,7 +1226,7 @@ function checkContextStatement(
 		if (w0 === 'case' && ctx.selectDepth === 0) {
 			push(
 				'caseOutsideSelect',
-				"'Case' can only appear inside a 'Select Case' block.",
+				t('vba.diag.controlFlow.caseCanOnlyAppearInsideA'),
 				absoluteSpan(span, first),
 			);
 		}
@@ -1235,7 +1234,7 @@ function checkContextStatement(
 		if (first.rawText === '.' && ctx.withDepth === 0) {
 			push(
 				'memberAccessOutsideWith',
-				"A statement that starts with '.' must be inside a With block.",
+				t('vba.diag.controlFlow.aStatementThatStartsWithMust'),
 				absoluteSpan(span, first),
 			);
 		} else if (ctx.withDepth === 0) {
@@ -1257,7 +1256,7 @@ function checkContextStatement(
 				if (prevStartsOperand) {
 					push(
 						'memberAccessOutsideWith',
-						"Invalid or unqualified reference: '.' member access must be inside a With block.",
+						t('vba.diag.controlFlow.invalidOrUnqualifiedReferenceMemberAccess'),
 						absoluteSpan(span, toks[k]),
 					);
 					break;
@@ -1268,7 +1267,7 @@ function checkContextStatement(
 		if (first.rawText === '.' && ctx.withDepth > 0 && (!leadingMember || !tokenName(leadingMember))) {
 			push(
 				'invalidExpressionSyntax',
-				"Incomplete member access: type a member name after '.'.",
+				t('vba.diag.controlFlow.incompleteMemberAccessTypeAMember'),
 				absoluteSpan(span, first),
 			);
 		}
@@ -1279,13 +1278,13 @@ function checkContextStatement(
 			if (target && targetWord === 'for' && ctx.forDepth === 0) {
 				push(
 					'exitOutsideBlock',
-					"'Exit For' can only appear inside a For loop.",
+					t('vba.diag.controlFlow.exitForCanOnlyAppearInside'),
 					exitPhraseSpan(span, first, target),
 				);
 			} else if (target && targetWord === 'do' && ctx.doDepth === 0) {
 				push(
 					'exitOutsideBlock',
-					"'Exit Do' can only appear inside a Do loop.",
+					t('vba.diag.controlFlow.exitDoCanOnlyAppearInside'),
 					exitPhraseSpan(span, first, target),
 				);
 			}

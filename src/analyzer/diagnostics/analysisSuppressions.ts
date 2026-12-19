@@ -7,6 +7,7 @@ import { diagnosticMetadataForCode, DIAGNOSTIC_RULES } from './ruleMetadata';
 import { lineIndexOf, lineStartOffsets } from '../../vbaSourceScan';
 import { tokenWord } from '../lexer/tokenHelpers';
 import { leadingDocLines } from '../docs/docComment';
+import { t } from '../i18n';
 
 export const ANALYSIS_SUPPRESSION_DIRECTIVE_CODE = DIAGNOSTIC_RULES.analysisSuppressionDirective.code;
 
@@ -138,7 +139,7 @@ export function scanAnalysisSuppressions(
 		if (parsed.directive.action === 'disable-file') {
 			if (firstSourceLine !== undefined && token.line >= firstSourceLine) {
 				state.diagnostics.push(directiveDiagnostic(
-					'@xlide-analysis-disable-file must appear before the first non-comment, non-attribute source line.',
+					t('vba.diag.analysisSuppressions.xlideAnalysisDisableFileMustAppear'),
 					{ start: token.start, end: token.end },
 				));
 				continue;
@@ -150,7 +151,7 @@ export function scanAnalysisSuppressions(
 			const member = nextDirectSuppressibleMember(tokens, members, token.end);
 			if (!member) {
 				state.diagnostics.push(directiveDiagnostic(
-					'@xlide-analysis-disable-next-member must appear directly before a Sub, Function, Property, Type, or Enum declaration.',
+					t('vba.diag.analysisSuppressions.xlideAnalysisDisableNextMemberMust'),
 					{ start: token.start, end: token.end },
 				));
 				continue;
@@ -176,14 +177,14 @@ export function scanAnalysisSuppressions(
 			const open = openBlocks[openBlocks.length - 1];
 			if (!open) {
 				state.diagnostics.push(directiveDiagnostic(
-					'@xlide-analysis-enable-block has no matching @xlide-analysis-disable-block.',
+					t('vba.diag.analysisSuppressions.xlideAnalysisEnableBlockHasNo'),
 					{ start: token.start, end: token.end },
 				));
 				continue;
 			}
 			if (!targetsEqual(open.target, parsed.directive.target)) {
 				state.diagnostics.push(directiveDiagnostic(
-					'@xlide-analysis-enable-block code list must match the innermost open @xlide-analysis-disable-block.',
+					t('vba.diag.analysisSuppressions.xlideAnalysisEnableBlockCodeList'),
 					{ start: token.start, end: token.end },
 				));
 				continue;
@@ -217,7 +218,7 @@ export function scanAnalysisSuppressions(
 
 	for (const open of openBlocks) {
 		state.diagnostics.push(directiveDiagnostic(
-			'@xlide-analysis-disable-block is missing a matching @xlide-analysis-enable-block.',
+			t('vba.diag.analysisSuppressions.xlideAnalysisDisableBlockIsMissing'),
 			open.directiveSpan,
 		));
 	}
@@ -361,7 +362,7 @@ function parseDirectiveComment(
 	if (!match) {
 		return {
 			diagnostics: [directiveDiagnostic(
-				'Unknown XLIDE analysis suppression directive. Supported directives are disable-file, disable-line, disable-next-line, disable-next-member, disable-block, and enable-block.',
+				t('vba.diag.analysisSuppressions.unknownXlideAnalysisSuppressionDirectiveSupported'),
 				span,
 			)],
 		};
@@ -390,7 +391,7 @@ function parseTargetList(
 		return {
 			target: undefined,
 			diagnostics: [directiveDiagnostic(
-				'Malformed XLIDE analysis suppression code list. Use "all" or comma-separated diagnostic codes.',
+				t('vba.diag.analysisSuppressions.malformedXlideAnalysisSuppressionCodeList'),
 				span,
 			)],
 		};
@@ -401,7 +402,7 @@ function parseTargetList(
 		return {
 			target: undefined,
 			diagnostics: [directiveDiagnostic(
-				'Malformed XLIDE analysis suppression code list. Use comma-separated diagnostic codes with no embedded whitespace.',
+				t('vba.diag.analysisSuppressions.malformedXlideAnalysisSuppressionCodeList2'),
 				span,
 			)],
 		};
@@ -412,7 +413,7 @@ function parseTargetList(
 		return {
 			target: undefined,
 			diagnostics: [directiveDiagnostic(
-				'Malformed XLIDE analysis suppression code list. Use "all" by itself, or list specific diagnostic codes.',
+				t('vba.diag.analysisSuppressions.malformedXlideAnalysisSuppressionCodeList3'),
 				span,
 			)],
 		};
@@ -428,7 +429,7 @@ function parseTargetList(
 		}
 		if (!diagnosticMetadataForCode(code)) {
 			diagnostics.push(directiveDiagnostic(
-				`Unknown XLIDE analysis diagnostic code '${code}'.`,
+				t('vba.diag.analysisSuppressions.unknownXlideAnalysisDiagnosticCode', { code }),
 				span,
 			));
 			continue;

@@ -28,6 +28,7 @@ import type { PushFn } from '../analysisContext';
 import { tokenizeCached } from '../../lexer/tokenize';
 import { colonDirectiveStarts, directiveColon, firstTokenAtOrAfter, tokenWord as tokenText } from '../../lexer/tokenHelpers';
 import { lineEndAtOrAfter } from '../../../vbaSourceScan';
+import { t } from '../../i18n';
 
 /** What a directive line a colon follows fails to do, by its keyword (issue #1323). */
 const COLON_DIRECTIVE_EFFECT: Readonly<Record<string, string>> = {
@@ -75,7 +76,7 @@ export function checkDirectiveForms(
 			if (earlier) {
 				push(
 					'duplicateConstDirective',
-					`'#Const ${directive.name}' is already defined in this module. This is a VBE compile error: Duplicate definition.`,
+					t('vba.diag.directiveForms.constIsAlreadyDefinedInThis', { name: directive.name }),
 					directive.nameSpan ?? directive.span,
 				);
 			} else {
@@ -107,7 +108,7 @@ export function checkDirectiveForms(
 			const from = after && after.kind !== 'newline' && after.start < lineEnd ? after.start : colon.start;
 			push(
 				'directiveTrailingStatement',
-				`A ':' after a compiler directive makes the whole line no directive, so it ${effect}. A directive takes its line alone: drop the ':', and start any comment with '. This is a VBE compile error.`,
+				t('vba.diag.directiveForms.aAfterACompilerDirectiveMakes', { effect }),
 				{ start: from, end: from === colon.start ? colon.end : lineEnd },
 			);
 		}
@@ -117,13 +118,13 @@ export function checkDirectiveForms(
 		if (item.reason === 'null') {
 			push(
 				'nullDirectiveCondition',
-				`This #${directive.directiveKind} condition is Null, which is neither True nor False. This is a VBE compile error: Invalid use of Null.`,
+				t('vba.diag.directiveForms.thisConditionIsNullWhichIs', { directiveKind: directive.directiveKind }),
 				directive.span,
 			);
 		} else if (item.reason === 'nothing') {
 			push(
 				'nothingDirectiveCondition',
-				`This #${directive.directiveKind} condition uses the literal Nothing where VBA requires True or False. This is a VBE compile error: Invalid use of object.`,
+				t('vba.diag.directiveForms.thisConditionUsesTheLiteralNothing', { directiveKind: directive.directiveKind }),
 				directive.span,
 			);
 		} else {
@@ -131,7 +132,7 @@ export function checkDirectiveForms(
 			const as = item.as === 'boolean' ? 'True or False' : `a ${item.as}`;
 			push(
 				'directiveTypeMismatch',
-				`This ${what} needs the string ${vbaStringLiteral(item.value)} as ${as}, and VBA cannot convert it. This is a VBE compile error: Type mismatch.`,
+				t('vba.diag.directiveForms.thisNeedsTheStringAsAnd', { what, value: vbaStringLiteral(item.value), as }),
 				directive.span,
 			);
 		}

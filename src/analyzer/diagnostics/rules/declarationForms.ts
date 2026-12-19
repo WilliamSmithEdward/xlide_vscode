@@ -34,6 +34,7 @@ import {
 	tokenText,
 } from '../walker';
 import { DEFTYPE_KEYWORDS } from './shared';
+import { t } from '../../i18n';
 
 const LONG_RANGE = { min: -2147483648, max: 2147483647 };
 
@@ -77,7 +78,7 @@ export function checkDeclarationForms(
 					if (value !== undefined && (value < LONG_RANGE.min || value > LONG_RANGE.max)) {
 						push(
 							'constOverflow',
-							`Enum member '${item.name}' is ${item.valueRaw.trim()}, outside the Long range ${LONG_RANGE.min} to ${LONG_RANGE.max} an Enum member holds. This is a VBE compile error: Overflow.`,
+							t('vba.diag.declarationForms.enumMemberIsOutsideTheLong', { name: item.name, arg: item.valueRaw.trim(), min: LONG_RANGE.min, max: LONG_RANGE.max }),
 							declaredNameSpan(source, item.span, item.name),
 						);
 					}
@@ -96,23 +97,23 @@ export function checkDeclarationForms(
 function checkParameter(source: string, param: ParameterNode, push: PushFn): void {
 	const nameSpan = param.nameSpan ?? param.span;
 	if (param.paramArray && param.byVal) {
-		push('arrayParameterForm', `ParamArray '${param.name}' cannot be ByVal.`, nameSpan);
+		push('arrayParameterForm', t('vba.diag.declarationForms.paramarrayCannotBeByval', { name: param.name }), nameSpan);
 	}
 	if (param.isArray && param.byVal && !param.paramArray) {
-		push('arrayParameterForm', `Array parameter '${param.name}' cannot be ByVal: an array argument must be ByRef.`, nameSpan);
+		push('arrayParameterForm', t('vba.diag.declarationForms.arrayParameterCannotBeByvalAn', { name: param.name }), nameSpan);
 	}
 	if (param.isArray && param.optional) {
-		push('arrayParameterForm', `Optional parameter '${param.name}' cannot be an array: an Optional argument must be Variant or an intrinsic type with a default value.`, nameSpan);
+		push('arrayParameterForm', t('vba.diag.declarationForms.optionalParameterCannotBeAnArray', { name: param.name }), nameSpan);
 	}
 	if (param.isArray && !param.paramArray) {
 		const afterName = source.slice(nameSpan.end, param.span.end);
 		const parens = /^\s*\(([^)]*)\)/.exec(afterName);
 		if (parens && parens[1].trim().length > 0) {
-			push('arrayParameterForm', `Array parameter '${param.name}' cannot specify bounds; use '${param.name}()'.`, nameSpan);
+			push('arrayParameterForm', t('vba.diag.declarationForms.arrayParameterCannotSpecifyBoundsUse', { name: param.name }), nameSpan);
 		}
 	}
 	if (!param.optional && param.defaultRaw !== undefined) {
-		push('parameterDefaultTypeMismatch', `Parameter '${param.name}' cannot have a default value unless it is Optional.`, nameSpan);
+		push('parameterDefaultTypeMismatch', t('vba.diag.declarationForms.parameterCannotHaveADefaultValue', { name: param.name }), nameSpan);
 		return;
 	}
 	if (!param.optional || param.defaultRaw === undefined || param.isArray) {
@@ -133,7 +134,7 @@ function checkParameter(source: string, param: ParameterNode, push: PushFn): voi
 		const span: Span = at >= 0 && at < param.span.end ? { start: at, end: at + param.defaultRaw.trim().length } : param.span;
 		push(
 			'parameterDefaultTypeMismatch',
-			`Optional parameter '${param.name}' is declared As ${param.asType}, whose range is ${bounds.min} to ${bounds.max}; its default ${param.defaultRaw.trim()} does not fit. This is a VBE compile error: Overflow.`,
+			t('vba.diag.declarationForms.optionalParameterIsDeclaredAsWhose', { name: param.name, asType: param.asType, min: bounds.min, max: bounds.max, arg: param.defaultRaw.trim() }),
 			span,
 		);
 	}
@@ -165,7 +166,7 @@ function checkBracketedName(source: string, name: string, nameSpan: Span | undef
 	if (nameSpan && source[nameSpan.start] === '[') {
 		push(
 			'bracketedVariableName',
-			`'[${name}]' is not a variable name: brackets make a foreign name only for an Enum member or a member of another object. This is a VBE compile error: Syntax error.`,
+			t('vba.diag.declarationForms.isNotAVariableNameBrackets', { name }),
 			nameSpan,
 		);
 	}
@@ -210,7 +211,7 @@ function checkDeftype(
 		if (earlier) {
 			push(
 				'duplicateDeftype',
-				`Letter '${letter}' already has a default type from '${earlier.statement}' above; a letter takes one Deftype statement. This is a VBE compile error: Duplicate Deftype statement.`,
+				t('vba.diag.declarationForms.letterAlreadyHasADefaultType', { letter, statement: earlier.statement }),
 				absoluteSpan(span, toks[0]),
 			);
 			return;

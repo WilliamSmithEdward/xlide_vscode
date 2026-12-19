@@ -111,6 +111,7 @@ import { blockHeaderStatements } from '../blockHeaders';
 import { functionIntegerResult, knownFunctionResults } from '../functionResults';
 import { EMPTY_COLLECTION, straightLineAssignments } from '../straightLineValues';
 import { conditionValue } from '../conditionValue';
+import { t } from '../../i18n';
 
 /**
  * Rule: every parenthesis must be matched within its logical statement. VBA has
@@ -145,7 +146,7 @@ export function checkUnbalancedParens(
 			const off = openOffsets[0];
 			push(
 				'unbalancedParens',
-				"Unbalanced parentheses: a ')' is missing.",
+				t('vba.diag.expressions.unbalancedParenthesesAIsMissing'),
 				{ start: off, end: off + 1 },
 			);
 		}
@@ -174,7 +175,7 @@ export function checkUnbalancedParens(
 				if (!flagged) {
 					push(
 						'unbalancedParens',
-						"Unbalanced parentheses: an unexpected ')' was found.",
+						t('vba.diag.expressions.unbalancedParenthesesAnUnexpectedWasFound'),
 						{ start: tok.start, end: tok.end },
 					);
 					flagged = true;
@@ -213,7 +214,7 @@ export function checkCallParens(
 			if (invalidCallTarget) {
 				push(
 					'invalidExplicitCallTarget',
-					`'${invalidCallTarget.name}' cannot be used as the target of an explicit Call statement.`,
+					t('vba.diag.expressions.cannotBeUsedAsTheTarget', { name: invalidCallTarget.name }),
 					invalidCallTarget.span,
 				);
 				return;
@@ -222,7 +223,7 @@ export function checkCallParens(
 			if (at) {
 				push(
 					'callRequiresParens',
-					'A Call statement requires parentheses around its argument list.',
+					t('vba.diag.expressions.aCallStatementRequiresParenthesesAround'),
 					at,
 				);
 			}
@@ -239,7 +240,7 @@ export function checkCallParens(
 			if (multiArg && !drawingFormAt(source, multiArg.span.start)) {
 				push(
 					'callStatementMultiArgParens',
-					`A standalone call cannot enclose multiple arguments in parentheses; use 'Call ${multiArg.name}(...)' or remove the parentheses ('${multiArg.name} arg1, arg2'). VBA rejects this form as a compile error.`,
+					t('vba.diag.expressions.aStandaloneCallCannotEncloseMultiple', { name: multiArg.name }),
 					multiArg.span,
 				);
 			}
@@ -247,7 +248,7 @@ export function checkCallParens(
 			if (implicit) {
 				push(
 					'callStatementForbidsParens',
-					'Standalone zero-argument member calls cannot use empty parentheses unless they are prefixed with Call or used in an expression.',
+					t('vba.diag.expressions.standaloneZeroArgumentMemberCallsCannot'),
 					implicit.span,
 				);
 			}
@@ -309,7 +310,7 @@ export function checkInvalidExpressionSyntax(
 	const checkOperands = (span: Span): boolean => {
 		const missing = incompleteExpression(statementTokens(source, span), span.start);
 		if (missing) {
-			push('invalidExpressionSyntax', `${missing.why} This is a VBE compile error: Syntax error.`, missing.span);
+			push('invalidExpressionSyntax', t('vba.diag.expressions.thisIsAVbeCompileError', { why: missing.why }), missing.span);
 		}
 		return missing !== undefined;
 	};
@@ -334,7 +335,7 @@ export function checkInvalidExpressionSyntax(
 			if (incompleteMember) {
 				push(
 					'invalidExpressionSyntax',
-					"Incomplete member access: type a member name after '.'.",
+					t('vba.diag.controlFlow.incompleteMemberAccessTypeAMember'),
 					incompleteMember.span,
 				);
 				return;
@@ -343,21 +344,21 @@ export function checkInvalidExpressionSyntax(
 			if (newArguments) {
 				push(
 					'invalidExpressionSyntax',
-					"New takes a class name and no argument list; remove the parentheses. This is a VBE compile error: Syntax error.",
+					t('vba.diag.expressions.newTakesAClassNameAnd'),
 					newArguments,
 				);
 				return;
 			}
 			const typeOf = malformedTypeOf(headerToks, headerSpan.start);
 			if (typeOf) {
-				push('invalidExpressionSyntax', `${typeOf.why} This is a VBE compile error: Syntax error.`, typeOf.span);
+				push('invalidExpressionSyntax', t('vba.diag.expressions.thisIsAVbeCompileError', { why: typeOf.why }), typeOf.span);
 				return;
 			}
 			const unsupportedQuestion = unsupportedQuestionMarkOperator(source, headerSpan);
 			if (unsupportedQuestion) {
 				push(
 					'invalidExpressionSyntax',
-					"VBA does not support the '?' conditional operator in code modules; use If...Then...Else, or IIf(...) only when both branches are safe to evaluate.",
+					t('vba.diag.expressions.vbaDoesNotSupportTheConditional'),
 					unsupportedQuestion.span,
 				);
 				return;
@@ -413,7 +414,7 @@ export function checkInvalidExpressionSyntax(
 			if (incompleteMember) {
 				push(
 					'invalidExpressionSyntax',
-					"Incomplete member access: type a member name after '.'.",
+					t('vba.diag.controlFlow.incompleteMemberAccessTypeAMember'),
 					incompleteMember.span,
 				);
 				return;
@@ -422,20 +423,20 @@ export function checkInvalidExpressionSyntax(
 			if (newArguments) {
 				push(
 					'invalidExpressionSyntax',
-					"New takes a class name and no argument list; remove the parentheses. This is a VBE compile error: Syntax error.",
+					t('vba.diag.expressions.newTakesAClassNameAnd'),
 					newArguments,
 				);
 				return;
 			}
 			const typeOf = malformedTypeOf(labelToks, stmt.span.start);
 			if (typeOf) {
-				push('invalidExpressionSyntax', `${typeOf.why} This is a VBE compile error: Syntax error.`, typeOf.span);
+				push('invalidExpressionSyntax', t('vba.diag.expressions.thisIsAVbeCompileError', { why: typeOf.why }), typeOf.span);
 				return;
 			}
 			for (const span of statementAndBranchSpans(stmt)) {
 				const value = incompleteAssignmentValue(statementTokens(source, span), span.start);
 				if (value) {
-					push('invalidExpressionSyntax', `${value.why} This is a VBE compile error: Syntax error.`, value.span);
+					push('invalidExpressionSyntax', t('vba.diag.expressions.thisIsAVbeCompileError', { why: value.why }), value.span);
 					return;
 				}
 			}
@@ -443,7 +444,7 @@ export function checkInvalidExpressionSyntax(
 			if (unsupportedQuestion) {
 				push(
 					'invalidExpressionSyntax',
-					"VBA does not support the '?' conditional operator in code modules; use If...Then...Else, or IIf(...) only when both branches are safe to evaluate.",
+					t('vba.diag.expressions.vbaDoesNotSupportTheConditional'),
 					unsupportedQuestion.span,
 				);
 				return;
@@ -464,7 +465,7 @@ export function checkInvalidExpressionSyntax(
 			if (juxtaposed) {
 				push(
 					'invalidExpressionSyntax',
-					`Unexpected '${juxtaposed.text}' after a complete expression; expected end of statement. This will fail to compile as a syntax error.`,
+					t('vba.diag.expressions.unexpectedAfterACompleteExpressionExpected', { juxtaposed: juxtaposed.text }),
 					juxtaposed.span,
 				);
 			}
@@ -668,7 +669,7 @@ function invalidOperatorSequence(
 			return {
 				text: toks[i].rawText,
 				span: { start: span.start + toks[i].start, end: span.start + toks[i].end },
-				message: "'Not' has nothing after it to negate. This is a VBE compile error: Syntax error.",
+				message: t('vba.diag.expressions.notHasNothingAfterItTo'),
 			};
 		}
 		// `o.Is`: a member spelled like an operator is a name.
@@ -1229,7 +1230,7 @@ export function checkStringArithmeticOperands(
 			return invalid ? { what: string.what, as: type === 'date' ? 'a Date' : 'a Boolean' } : undefined;
 		};
 		const reportConversion = (span: Span, what: string, into: string): void => {
-			push('stringArithmeticCoercion', `${into.replace('WHAT', what)}. This will raise Run-time error '13': Type mismatch.`, span);
+			push('stringArithmeticCoercion', t('vba.diag.expressions.thisWillRaiseRunTimeError', { arg: into.replace('WHAT', what) }), span);
 		};
 		// A condition that is one string: `If answer Then`, `Do While "abc"`.
 		const checkCondition = (spanStart: number, toks: readonly VbaToken[], from: number, to: number, keyword: string): void => {
@@ -1272,7 +1273,7 @@ export function checkStringArithmeticOperands(
 						const lower = until - from === 1 && from > 0 ? tokenName(headToks[from])?.toLowerCase() : undefined;
 						const held = lower ? (forReaching ??= straightLineAssignments(source, member.body, activity)).get(node)?.get(lower)?.filter((tok) => tok.kind !== 'comment') : undefined;
 						if (held?.length === 1 && tokenText(held[0]) === 'null') {
-							push('variantValueMisuse', `'${headToks[from].rawText}' holds Null here, and For needs a number for its bounds. This will raise Run-time error '94': Invalid use of Null.`, absoluteSpan(header, headToks[from]));
+							push('variantValueMisuse', t('vba.diag.expressions.holdsNullHereAndForNeeds', { token: headToks[from].rawText }), absoluteSpan(header, headToks[from]));
 						}
 					}
 				}
@@ -1412,7 +1413,7 @@ export function checkStringArithmeticOperands(
 				const report = (span: Span, what: string): void => {
 					push(
 						'stringArithmeticCoercion',
-						`Operator '${tok.rawText}' coerces ${what} to a number. This will raise Run-time error '13': Type mismatch.`,
+						t('vba.diag.expressions.operatorCoercesToANumberThis', { tok: tok.rawText, what }),
 						span,
 					);
 				};
@@ -1503,7 +1504,7 @@ export function checkStringArithmeticOperands(
 						const fromLeft = unreadableAs(left, right);
 						const unreadable = fromLeft ?? unreadableAs(right, left);
 						if (unreadable) {
-							push('stringArithmeticCoercion', `Operator '${tok.rawText}' compares ${unreadable.what} with ${unreadable.as}, which cannot read it. This will raise Run-time error '13': Type mismatch.`, fromLeft ? at(right!) : at(rawLeft));
+							push('stringArithmeticCoercion', t('vba.diag.expressions.operatorComparesWithWhichCannotRead', { tok: tok.rawText, what: unreadable.what, as: unreadable.as }), fromLeft ? at(right!) : at(rawLeft));
 						}
 					}
 					continue;
@@ -1522,7 +1523,7 @@ export function checkStringArithmeticOperands(
 					const fromLeft = unreadableAs(left, right);
 					const unreadable = fromLeft ?? unreadableAs(right, left);
 					if (unreadable) {
-						push('stringArithmeticCoercion', `Operator '+' adds ${unreadable.what} to ${unreadable.as}, which cannot read it. This will raise Run-time error '13': Type mismatch.`, fromLeft ? at(right!) : at(rawLeft));
+						push('stringArithmeticCoercion', t('vba.diag.expressions.operatorAddsToWhichCannotRead', { what: unreadable.what, as: unreadable.as }), fromLeft ? at(right!) : at(rawLeft));
 					}
 				}
 			}
@@ -2090,7 +2091,7 @@ export function checkExpressionCallParens(
 			if (hit) {
 				push(
 					'expressionCallRequiresParens',
-					`Function call arguments in an expression must be enclosed in parentheses: use '${hit.name}(...)'.`,
+					t('vba.diag.expressions.functionCallArgumentsInAnExpression', { name: hit.name }),
 					hit.span,
 				);
 			}

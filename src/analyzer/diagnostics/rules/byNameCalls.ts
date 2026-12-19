@@ -34,6 +34,7 @@ import {
 	tokenName,
 	tokenText,
 } from '../walker';
+import { t } from '../../i18n';
 
 const COLLECTION_MEMBERS: ReadonlySet<string> = new Set(['add', 'count', 'item', 'remove']);
 
@@ -129,10 +130,10 @@ function checkCallByName(
 	}
 	if (normalizeType(type) === 'collection') {
 		if (!COLLECTION_MEMBERS.has(lower)) {
-			push('runtimeMemberNotFound', `CallByName asks Collection '${object[0].rawText}' for '${name}', which it does not have. This will raise Run-time error '438': Object doesn't support this property or method.`, spanOf(span, procName));
+			push('runtimeMemberNotFound', t('vba.diag.byNameCalls.callbynameAsksCollectionForWhichIt', { token: object[0].rawText, name }), spanOf(span, procName));
 		} else if (kind !== 'method') {
 			// Add, Count, Item and Remove are all methods (issue #408, measured).
-			push('runtimeMemberNotFound', `CallByName asks Collection '${object[0].rawText}' for '${name}' with ${callType[0].rawText}, but ${name} is a method, which only VbMethod reaches. This will raise Run-time error '438': Object doesn't support this property or method.`, spanOf(span, callType));
+			push('runtimeMemberNotFound', t('vba.diag.byNameCalls.callbynameAsksCollectionForWithBut', { token: object[0].rawText, name, token2: callType[0].rawText }), spanOf(span, callType));
 		}
 		return;
 	}
@@ -142,24 +143,24 @@ function checkCallByName(
 	}
 	const found = surface.members.find((candidate) => candidate.name.toLowerCase() === lower);
 	if (!found) {
-		push('runtimeMemberNotFound', `CallByName asks '${object[0].rawText}', a ${surface.name}, for '${name}', which is no Public member of ${surface.name}. This will raise Run-time error '438': Object doesn't support this property or method.`, spanOf(span, procName));
+		push('runtimeMemberNotFound', t('vba.diag.byNameCalls.callbynameAsksAForWhichIs', { token: object[0].rawText, name: surface.name, name2: name }), spanOf(span, procName));
 		return;
 	}
 	if (found.kind === 'method' && kind !== 'method') {
-		push('runtimeMemberNotFound', `CallByName reaches ${surface.name}.${found.name}, a ${found.returns ? 'Function' : 'Sub'}, with ${tokenText(callType[0]).startsWith('vb') ? callType[0].rawText : `call type ${callType[0].rawText}`}, which only a property takes. This will raise Run-time error '450': Wrong number of arguments or invalid property assignment.`, spanOf(span, callType));
+		push('runtimeMemberNotFound', t('vba.diag.byNameCalls.callbynameReachesAWithWhichOnly', { name: surface.name, name2: found.name, arg: found.returns ? 'Function' : 'Sub', type: tokenText(callType[0]).startsWith('vb') ? callType[0].rawText : `call type ${callType[0].rawText}` }), spanOf(span, callType));
 		return;
 	}
 	// `CallByName c, "P", VbLet, 5` with P a scalar Property Get alone (issue #408).
 	// When Property Get returns an object (e.g. Range), VbLet assigns its default property.
 	const getterReturn = normalizeType(found.returns);
 	if (found.kind === 'property' && kind === 'let' && !found.letAccessor && !found.setAccessor && found.writable !== true && found.signature !== undefined && getterReturn && isKnownScalarType(getterReturn)) {
-		push('runtimeMemberNotFound', `CallByName assigns ${surface.name}.${found.name}, which has a Property Get and no Property Let. This will raise Run-time error '451': Property let procedure not defined and property get procedure did not return an object.`, spanOf(span, callType));
+		push('runtimeMemberNotFound', t('vba.diag.byNameCalls.callbynameAssignsWhichHasAProperty', { name: surface.name, name2: found.name }), spanOf(span, callType));
 		return;
 	}
 	if (found.kind === 'method' && found.signature) {
 		const problem = argumentCountProblem(found.signature, args.length - 3, `${surface.name}.${found.name}`);
 		if (problem) {
-			push('runtimeMemberNotFound', `CallByName ${problem}`, spanOf(span, procName));
+			push('runtimeMemberNotFound', t('vba.diag.byNameCalls.callbyname', { problem }), spanOf(span, procName));
 		}
 	}
 }
@@ -244,14 +245,14 @@ function checkApplicationRun(
 		// as the address (issue #468, measured in Excel 16.0).
 		if (moduleName === undefined && readsAsCellAddress(name)) {
 			const owner = candidates.length === 1 ? candidates[0].moduleName : undefined;
-			push('runtimeMemberNotFound', `Application.Run reads '${name}' as a cell address, not as the procedure of that name. This will raise Run-time error '1004': Cannot run the macro '${name}'.${owner ? ` Name it with its module: "${owner}.${name}".` : ''}`, spanOf(span, macro));
+			push('runtimeMemberNotFound', t('vba.diag.byNameCalls.applicationRunReadsAsACell', { name, name2: owner ? ` Name it with its module: "${owner}.${name}".` : '' }), spanOf(span, macro));
 			return;
 		}
 		const problem = candidates.length === 1 && candidates[0].signature ? argumentCountProblem(candidates[0].signature, args.length - 1, name) : undefined;
 		if (problem) {
-			push('runtimeMemberNotFound', `Application.Run ${problem}`, spanOf(span, macro));
+			push('runtimeMemberNotFound', t('vba.diag.byNameCalls.applicationRun', { problem }), spanOf(span, macro));
 		}
 		return;
 	}
-	push('runtimeMemberNotFound', `Application.Run names '${name}', and no standard or document module of the project has a Sub or Function of that name. This will raise Run-time error '1004': Cannot run the macro '${name}'.`, spanOf(span, macro));
+	push('runtimeMemberNotFound', t('vba.diag.byNameCalls.applicationRunNamesAndNoStandard', { name }), spanOf(span, macro));
 }

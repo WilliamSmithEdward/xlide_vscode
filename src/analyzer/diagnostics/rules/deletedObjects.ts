@@ -31,6 +31,7 @@ import { normalizeType } from '../typeInference';
 import { statementLabelDeclaration } from '../../flow/procedureLabels';
 import { selectArms } from '../blockHeaders';
 import { activeModuleMembers, isInactiveNode, matchParenFrom, statementTokensAfterLeadingLabel, tokenName, tokenText } from '../walker';
+import { t } from '../../i18n';
 
 /** What a successful deletion/closure raises. Cancellable operations cannot
  * establish ended-object state: Excel prompts and Office BeforeClose events
@@ -268,7 +269,7 @@ function report(toks: readonly VbaToken[], start: number, ended: Map<string, End
 		if (gone && toks[i + 1]?.rawText === '.' && tokenName(toks[i + 2])) {
 			const name = toks[i + 2].rawText;
 			const what = /^a (?:range|sheet|slide) /.test(gone.how) ? `'${tok.rawText}' is ${gone.how}` : `'${tok.rawText}' was ${gone.how}`;
-			push('objectUsedAfterDelete', `${what}, so its ${name} is gone. This will raise Run-time error ${gone.error.replace('MEMBER', name)}.`, at);
+			push('objectUsedAfterDelete', t('vba.diag.deletedObjects.soItsIsGoneThisWill', { what, name, name2: gone.error.replace('MEMBER', name) }), at);
 			ended.delete(lower);
 		}
 	});

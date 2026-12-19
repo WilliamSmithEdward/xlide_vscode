@@ -38,6 +38,7 @@ import { tokenName } from '../../lexer/tokenHelpers';
 import { tokenizeCached } from '../../lexer/tokenize';
 import type { Span } from '../../parser/nodes';
 import type { PushFn } from '../analysisContext';
+import { t } from '../../i18n';
 
 /** The libraries a project can be given a reference to, lowercased. */
 const ADDABLE = new Map<string, string>(
@@ -205,8 +206,7 @@ export function checkMissingScriptingReference(
 		}
 		push(
 			'missingLibraryReference',
-			`'${name}' is the Scripting Runtime's, which this project does not reference. Add a reference to Microsoft Scripting Runtime, or bind late: `
-			+ `Dim x As Object: Set x = CreateObject("Scripting.${name}"). This is a VBE compile error: User-defined type not defined.`,
+			t('vba.diag.missingReference.isTheScriptingRuntimeSWhich', { name }),
 			span,
 			{ addLibraryReference: { library: 'scripting' } },
 		);
@@ -305,7 +305,7 @@ export function checkMissingLibraryReference(
 			if (!referencedTypes.has(typeName.toLowerCase())) {
 				push(
 					'missingLibraryReference',
-					`'${found.library}' is a VBA project this project references, and it offers no type '${typeName}': a class it does not expose, or a Type or Enum in a module it keeps private, cannot be named here. This is a VBE compile error: User-defined type not defined.`,
+					t('vba.diag.missingReference.isAVbaProjectThisProject', { library: found.library, typeName }),
 					found.span,
 				);
 			}
@@ -320,9 +320,7 @@ export function checkMissingLibraryReference(
 				seen.add(lower);
 				push(
 					'missingLibraryReference',
-					`'${found.library}' is no library this project references and none of its modules, so ${found.library}.* cannot be resolved. `
-					+ 'Add a reference to the library that defines it, or use late binding: '
-					+ `Dim x As Object: Set x = CreateObject("${found.library}.<class>"). This is a VBE compile error: User-defined type not defined.`,
+					t('vba.diag.missingReference.isNoLibraryThisProjectReferences', { library: found.library }),
 					found.span,
 				);
 			}
@@ -332,9 +330,7 @@ export function checkMissingLibraryReference(
 		seen.add(lower);
 		push(
 			'missingLibraryReference',
-			`'${library}' is not referenced by this project, so ${library}.* cannot be resolved. `
-			+ `Add a reference to the ${library} object library, or use late binding: `
-			+ `Dim x As Object: Set x = CreateObject("${library}.Application").`,
+			t('vba.diag.missingReference.isNotReferencedByThisProject', { library }),
 			found.span,
 			{ addLibraryReference: { library: lower } },
 		);

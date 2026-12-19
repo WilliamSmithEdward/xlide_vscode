@@ -51,6 +51,7 @@ import {
 	tokenName,
 	tokenText,
 } from '../walker';
+import { t } from '../../i18n';
 
 type FileMode = 'input' | 'output' | 'append' | 'random' | 'binary';
 
@@ -280,7 +281,7 @@ function checkStatement(base: Span, toks: readonly VbaToken[], states: FileState
 		const impossible = impossibleFileNumber(toks, i + 2);
 		const after = impossible ? toks[toks.indexOf(impossible.last) + 1]?.rawText : undefined;
 		if (impossible && (after === ')' || after === ',')) {
-			push('fileNumberZero', `File number ${impossible.value} is never open: file numbers run from 1 to ${MAX_FILE_NUMBER}. This will raise Run-time error '52': Bad file name or number.`, range(impossible.first, impossible.last));
+			push('fileNumberZero', t('vba.diag.fileStatements.fileNumberIsNeverOpenFile', { value: impossible.value, MAX_FILE_NUMBER }), range(impossible.first, impossible.last));
 		}
 	}
 	markChecked(states, toks);
@@ -292,17 +293,17 @@ function checkStatement(base: Span, toks: readonly VbaToken[], states: FileState
 		}
 		const impossible = impossibleFileNumber(toks, opened.numberIndex);
 		if (impossible) {
-			push('fileNumberZero', `File number ${impossible.value} cannot be opened: file numbers run from 1 to ${MAX_FILE_NUMBER}. This will raise Run-time error '52': Bad file name or number.`, range(impossible.first, impossible.last));
+			push('fileNumberZero', t('vba.diag.fileStatements.fileNumberCannotBeOpenedFile', { value: impossible.value, MAX_FILE_NUMBER }), range(impossible.first, impossible.last));
 			return;
 		}
 		if (opened.len) {
 			const value = opened.len.value;
 			if (value === 0) {
-				push('runtimeArgumentValue', `Argument 'Len' of 'Open' is 0; this will raise Run-time error '5': Invalid procedure call or argument.`, at(opened.len.token));
+				push('runtimeArgumentValue', t('vba.diag.fileStatements.argumentLenOfOpenIs0'), at(opened.len.token));
 				return;
 			}
 			if (value > 32767) {
-				push('arithmeticOverflow', `Open's Len of ${value} does not fit an Integer. This will raise Run-time error '6': Overflow.`, at(opened.len.token));
+				push('arithmeticOverflow', t('vba.diag.fileStatements.openSLenOfDoesNot', { value }), at(opened.len.token));
 				return;
 			}
 		}
@@ -310,7 +311,7 @@ function checkStatement(base: Span, toks: readonly VbaToken[], states: FileState
 		// For Input finds no file the procedure deleted; the other modes make one (issue #682).
 		if (opened.path !== undefined && opened.mode === 'input' && states.get(opened.path) === 'absent' && !resumeNext) {
 			const pathToks = toks.slice(1, toks.findIndex((tok) => tokenText(tok) === 'for'));
-			push('runtimeArgumentValue', `Open For Input finds no file at ${pathToks.map((tok) => tok.rawText).join(' ')}, which this procedure deleted or moved above. ${PATH_ERRORS.missing}`, range(toks[0], pathToks[pathToks.length - 1] ?? toks[0]));
+			push('runtimeArgumentValue', t('vba.diag.fileStatements.openForInputFindsNoFile', { list: pathToks.map((tok) => tok.rawText).join(' '), missing: PATH_ERRORS.missing }), range(toks[0], pathToks[pathToks.length - 1] ?? toks[0]));
 		}
 		if (opened.path !== undefined && opened.mode !== 'input') {
 			// Output empties it, and the other modes may write to it.
@@ -322,7 +323,7 @@ function checkStatement(base: Span, toks: readonly VbaToken[], states: FileState
 		}
 		const previous = states.get(opened.key);
 		if (isOpen(previous)) {
-			push('fileAlreadyOpen', `File number ${describeKey(opened.key)} is still open from the Open statement above; opening it again raises Run-time error '55': File already open. Close it first.`, at(toks[opened.numberIndex]));
+			push('fileAlreadyOpen', t('vba.diag.fileStatements.fileNumberIsStillOpenFrom', { detail: describeKey(opened.key) }), at(toks[opened.numberIndex]));
 		}
 		states.set(opened.key, {
 			mode: opened.mode,
@@ -337,7 +338,7 @@ function checkStatement(base: Span, toks: readonly VbaToken[], states: FileState
 		for (const index of closeNumberIndexes(toks)) {
 			const impossible = impossibleFileNumber(toks, index);
 			if (impossible) {
-				push('fileNumberZero', `File number ${impossible.value} is never open: file numbers run from 1 to ${MAX_FILE_NUMBER}. This will raise Run-time error '52': Bad file name or number.`, range(impossible.first, impossible.last));
+				push('fileNumberZero', t('vba.diag.fileStatements.fileNumberIsNeverOpenFile', { value: impossible.value, MAX_FILE_NUMBER }), range(impossible.first, impossible.last));
 				return;
 			}
 		}
@@ -382,7 +383,7 @@ function checkStatement(base: Span, toks: readonly VbaToken[], states: FileState
 	}
 	const impossible = impossibleFileNumber(toks, numberStart);
 	if (impossible) {
-		push('fileNumberZero', `File number ${impossible.value} is never open: file numbers run from 1 to ${MAX_FILE_NUMBER}. This will raise Run-time error '52': Bad file name or number.`, range(impossible.first, impossible.last));
+		push('fileNumberZero', t('vba.diag.fileStatements.fileNumberIsNeverOpenFile', { value: impossible.value, MAX_FILE_NUMBER }), range(impossible.first, impossible.last));
 		return;
 	}
 	const key = fileNumberKey(numberToken);
@@ -391,7 +392,7 @@ function checkStatement(base: Span, toks: readonly VbaToken[], states: FileState
 	}
 	const state = states.get(key);
 	if (state === 'closed') {
-		push('fileUsedAfterClose', `File number ${describeKey(key)} was closed above and not opened again. This will raise Run-time error '52': Bad file name or number.`, at(numberToken));
+		push('fileUsedAfterClose', t('vba.diag.fileStatements.fileNumberWasClosedAboveAnd', { detail: describeKey(key) }), at(numberToken));
 		return;
 	}
 	const statement = head === 'line' ? 'line input' : head;
@@ -401,7 +402,7 @@ function checkStatement(base: Span, toks: readonly VbaToken[], states: FileState
 		const comma = toks.findIndex((tok, index) => index > numberStart && tok.rawText === ',');
 		const record = comma > 0 ? recordBelowOne(toks, comma + 1) : undefined;
 		if (record && (statement === 'seek' || record.value === 0)) {
-			push('fileRecordZero', `${statement.charAt(0).toUpperCase() + statement.slice(1)} with record number ${record.value}: records and Binary positions start at 1. This will raise Run-time error '63': Bad record number.`, range(record.first, record.last));
+			push('fileRecordZero', t('vba.diag.fileStatements.withRecordNumberRecordsAndBinary', { arg: statement.charAt(0).toUpperCase() + statement.slice(1), value: record.value }), range(record.first, record.last));
 			return;
 		}
 	}
@@ -413,7 +414,7 @@ function checkStatement(base: Span, toks: readonly VbaToken[], states: FileState
 	const modes = STATEMENT_MODES[statement];
 	if (modes && !modes.includes(state.mode)) {
 		const word = statement === 'line input' ? 'Line Input' : head.charAt(0).toUpperCase() + head.slice(1);
-		push('fileModeMismatch', `'${word} #' on a file opened For ${modeWord(state.mode)} raises Run-time error '54': Bad file mode.`, at(toks[0]));
+		push('fileModeMismatch', t('vba.diag.fileStatements.onAFileOpenedForRaises', { word, arg: modeWord(state.mode) }), at(toks[0]));
 		return;
 	}
 	if ((writes || statement === 'put') && state.mode === 'output' && !state.written && !writesNothing(toks, numberStart)) {
@@ -421,7 +422,7 @@ function checkStatement(base: Span, toks: readonly VbaToken[], states: FileState
 	}
 	if (reads && state.emptyUnchecked) {
 		const word = statement === 'line input' ? 'Line Input' : 'Input';
-		push('fileReadPastEnd', `'${word} #' reads file ${describeKey(key)}, which this procedure created empty and reopened For Input without checking EOF. This will raise Run-time error '62': Input past end of file.`, at(toks[0]));
+		push('fileReadPastEnd', t('vba.diag.fileStatements.readsFileWhichThisProcedureCreated', { word, detail: describeKey(key) }), at(toks[0]));
 		states.set(key, { ...state, emptyUnchecked: false });
 	}
 }
@@ -443,11 +444,11 @@ function reportEmptyInputFunction(toks: readonly VbaToken[], states: FileStates,
 		const state = key ? states.get(key) : undefined;
 		// `Input(1, #1)` reads an Input or Binary file only (issue #419).
 		if (key && isOpen(state) && state.mode !== 'input' && state.mode !== 'binary') {
-			push('fileModeMismatch', `'${toks[i].rawText}' reads file ${describeKey(key)}, opened For ${modeWord(state.mode)}. This will raise Run-time error '54': Bad file mode.`, at(toks[i]));
+			push('fileModeMismatch', t('vba.diag.fileStatements.readsFileOpenedForThisWill', { token: toks[i].rawText, detail: describeKey(key), arg: modeWord(state.mode) }), at(toks[i]));
 			continue;
 		}
 		if (key && isOpen(state) && state.emptyUnchecked) {
-			push('fileReadPastEnd', `'${toks[i].rawText}' reads file ${describeKey(key)}, which this procedure created empty and reopened For Input without checking EOF. This will raise Run-time error '62': Input past end of file.`, at(toks[i]));
+			push('fileReadPastEnd', t('vba.diag.fileStatements.readsFileWhichThisProcedureCreated2', { token: toks[i].rawText, detail: describeKey(key) }), at(toks[i]));
 			states.set(key, { ...state, emptyUnchecked: false });
 		}
 	}
@@ -620,7 +621,7 @@ function checkOpenPathUse(base: Span, toks: readonly VbaToken[], states: FileSta
 	// FileCopy reads a file open For Input, and is refused one open in any other mode.
 	const open = path ? [...states].find(([, state]) => typeof state === 'object' && state.openPath === path && (head !== 'filecopy' || state.mode !== 'input')) : undefined;
 	if (open && head !== 'mkdir' && head !== 'rmdir') {
-		push('fileAlreadyOpen', `'${shown(pathToks)}' is the path of file ${describeKey(open[0])}, still open from the Open statement above; ${word} on an open file raises Run-time error '55': File already open. Close it first.`, span(pathToks));
+		push('fileAlreadyOpen', t('vba.diag.fileStatements.isThePathOfFileStill', { arg: shown(pathToks), detail: describeKey(open[0]), word }), span(pathToks));
 	}
 	const fact = path ? states.get(path) : undefined;
 	const targetFact = target ? states.get(target) : undefined;
@@ -686,7 +687,7 @@ function checkPathFunctions(base: Span, toks: readonly VbaToken[], states: FileS
 		const pathToks = toks.slice(i + 2, close);
 		const path = close > i + 2 ? pathKeyOf(pathToks) : undefined;
 		if (path && states.get(path) === 'absent') {
-			push('runtimeArgumentValue', `${toks[i].rawText} finds no file at ${pathToks.map((tok) => tok.rawText).join(' ')}, which this procedure deleted or moved above. ${PATH_ERRORS.missing}`, { start: base.start + toks[i].start, end: base.start + toks[close].end });
+			push('runtimeArgumentValue', t('vba.diag.fileStatements.findsNoFileAtWhichThis', { token: toks[i].rawText, list: pathToks.map((tok) => tok.rawText).join(' '), missing: PATH_ERRORS.missing }), { start: base.start + toks[i].start, end: base.start + toks[close].end });
 		}
 	}
 }
@@ -961,7 +962,7 @@ function checkFileStatementShapes(
 		const text = (part: readonly VbaToken[]): string => source.slice(base.start + part[0].start, base.start + part[part.length - 1].end);
 		const report = (first: VbaToken, last: VbaToken, what: string, error = 'Syntax error'): void => {
 			refused.add(base.start + toks[0].start);
-			push('malformedStatement', `${what} This is a VBE compile error: ${error}.`, { start: base.start + first.start, end: base.start + last.end });
+			push('malformedStatement', t('vba.diag.fileStatements.thisIsAVbeCompileError', { what, error }), { start: base.start + first.start, end: base.start + last.end });
 		};
 		// Width, Line, Name and Access are names to the lexer, not keywords.
 		const head = tokenText(toks[0]);

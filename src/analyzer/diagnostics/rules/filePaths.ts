@@ -29,6 +29,7 @@ import {
 	type ProcedureStatementVisitor,
 } from '../walker';
 import { isBareOrVbaQualifiedIntrinsicCall } from './shared';
+import { t } from '../../i18n';
 
 /** The error each statement or function raises for "" and for a path of spaces, where measured. */
 const ERRORS: Readonly<Record<string, { empty?: number; blank?: number; display: string }>> = {
@@ -93,7 +94,7 @@ export function checkEmptyFilePaths(
 				}
 				const given = known.held ? `'${path[0].rawText}', which holds ${JSON.stringify(known.value)} here` : kind === 'empty' ? 'an empty path' : 'a path of spaces';
 				const span: Span = { start: spanStart + path[0].start, end: spanStart + path[0].end };
-				push('emptyFilePath', `${errors.display} is given ${given}. This will raise Run-time error '${error}': ${ERROR_TEXT[error]}.`, span);
+				push('emptyFilePath', t('vba.diag.filePaths.isGivenThisWillRaiseRun', { display: errors.display, given, error, arg: ERROR_TEXT[error] }), span);
 			};
 			const seen = new Set<string>();
 			for (const span of statementAndBranchSpans(stmt)) {

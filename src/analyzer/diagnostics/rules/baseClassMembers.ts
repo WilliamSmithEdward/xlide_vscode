@@ -31,6 +31,7 @@ import type { ConditionalActivityTracker } from '../../conditional/conditionalCo
 import type { ModuleNode, Span } from '../../parser/nodes';
 import { designerClassMemberNames, ownObjectMemberNames, type AnalyzeModuleOptions, type PushFn } from '../analysisContext';
 import { activeModuleMembers } from '../walker';
+import { t } from '../../i18n';
 
 /** The Office designer classes this rule was measured against. */
 const MEASURED_DESIGNER_CLASS = /^(Excel|Word|PowerPoint|Access)\./i;
@@ -99,7 +100,7 @@ export function checkBaseClassMemberClash(
 		}
 		push(
 			'memberExistsInBaseClass',
-			`'${name}' is already a member of ${base.label}, which this module derives from. This is a VBE compile error: Member already exists in an object module from which this object module derives.`,
+			t('vba.diag.baseClassMembers.isAlreadyAMemberOfWhich', { name, label: base.label }),
 			span,
 		);
 	};

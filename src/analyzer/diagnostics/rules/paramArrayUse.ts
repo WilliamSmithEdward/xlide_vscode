@@ -24,6 +24,7 @@ import type { VbaProcedureParam, VbaProjectClassMember } from '../../symbols/sym
 import { normalizeType, typeEnvironmentFor } from '../typeInference';
 import { matchParenFrom, statementAndBranchSpans, statementTokensAfterLeadingLabel, tokenName, tokenText, type ProcedureStatementVisitor } from '../walker';
 import { splitTopLevelTokenGroups } from '../../lexer/tokenHelpers';
+import { t } from '../../i18n';
 
 /** Whether the parameter at `index`, or named `named`, takes its argument ByRef: undefined where there is none. */
 function takesByRef(params: readonly VbaProcedureParam[], index: number, named?: string): boolean | undefined {
@@ -45,7 +46,7 @@ export function checkParamArrayUse(
 		}
 		const lower = param.name.toLowerCase();
 		if (!param.isArray) {
-			push('invalidParamArrayUse', `ParamArray '${param.name}' is declared with no parentheses; a ParamArray is an array of Variant, ${param.name}(). This is a VBE compile error.`, param.nameSpan ?? param.span);
+			push('invalidParamArrayUse', t('vba.diag.paramArrayUse.paramarrayIsDeclaredWithNoParentheses', { name: param.name }), param.nameSpan ?? param.span);
 		}
 		const own = new Set(member.params.map((p) => p.name.toLowerCase()));
 		const at = (span: Span, tok: VbaToken): Span => ({ start: span.start + tok.start, end: span.start + tok.end });
@@ -76,7 +77,7 @@ export function checkParamArrayUse(
 					const target = tokenText(toks[1]) === 'preserve' ? 2 : 1;
 					for (const group of splitTopLevelTokenGroups(toks, target, ',', toks.length)) {
 						if (named(group[0])) {
-							push('invalidParamArrayUse', `ParamArray '${group[0].rawText}' holds what the call passes, and ReDim cannot size it. This is a VBE compile error: Invalid ParamArray use.`, at(span, group[0]));
+							push('invalidParamArrayUse', t('vba.diag.paramArrayUse.paramarrayHoldsWhatTheCallPasses', { token: group[0].rawText }), at(span, group[0]));
 						}
 					}
 					continue;
@@ -84,13 +85,13 @@ export function checkParamArrayUse(
 				if (head === 'erase') {
 					for (const group of splitTopLevelTokenGroups(toks, 1, ',', toks.length)) {
 						if (group.length === 1 && named(group[0])) {
-							push('invalidParamArrayUse', `ParamArray '${group[0].rawText}' holds what the call passes, and Erase cannot clear it. This is a VBE compile error: Invalid ParamArray use.`, at(span, group[0]));
+							push('invalidParamArrayUse', t('vba.diag.paramArrayUse.paramarrayHoldsWhatTheCallPasses2', { token: group[0].rawText }), at(span, group[0]));
 						}
 					}
 					continue;
 				}
 				if (head === 'set' && named(toks[1]) && toks[2]?.rawText === '=') {
-					push('arrayTargetAssignment', `ParamArray '${toks[1].rawText}' is an array, which Set cannot assign to. This is a VBE compile error: Can't assign to array.`, at(span, toks[1]));
+					push('arrayTargetAssignment', t('vba.diag.paramArrayUse.paramarrayIsAnArrayWhichSet', { token: toks[1].rawText }), at(span, toks[1]));
 					continue;
 				}
 				// Passed whole to a ByRef parameter of a procedure the module knows,
@@ -129,14 +130,14 @@ export function checkParamArrayUse(
 						if (signature) {
 							const target = nameAt !== undefined ? signature.params.find((p) => p.name.toLowerCase() === nameAt.toLowerCase()) : signature.params[k];
 							if (target && !target.paramArray && target.byRef !== false) {
-								push('invalidParamArrayUse', `ParamArray '${value[0].rawText}' is passed whole to '${target.name}' of '${signature.name}', which takes it ByRef. This is a VBE compile error: Invalid ParamArray use.`, at(span, value[0]));
+								push('invalidParamArrayUse', t('vba.diag.paramArrayUse.paramarrayIsPassedWholeToOf', { token: value[0].rawText, name: target.name, name2: signature.name }), at(span, value[0]));
 							}
 							return;
 						}
 						const byRef = via === 'late' ? true : takesByRef(via!, k, nameAt);
 						if (byRef) {
 							const what = via === 'late' ? `a member of late-bound '${toks[i - 2].rawText}', which may take it ByRef` : `'${toks[i - 2].rawText}.${toks[i].rawText}', which takes it ByRef`;
-							push('invalidParamArrayUse', `ParamArray '${value[0].rawText}' is passed whole to ${what}. This is a VBE compile error: Invalid ParamArray use.`, at(span, value[0]));
+							push('invalidParamArrayUse', t('vba.diag.paramArrayUse.paramarrayIsPassedWholeToThis', { token: value[0].rawText, what }), at(span, value[0]));
 						}
 					});
 				}

@@ -68,6 +68,7 @@ import {
 	tokenText,
 	type ProcedureStatementVisitor,
 } from '../walker';
+import { t } from '../../i18n';
 
 /** The operators that read an object's default member as an operand. */
 const OPERAND_OPERATORS: ReadonlySet<string> = new Set(['=', '<', '>', '<=', '>=', '<>', '+', '-', '*', '/', '\\', '&', '^']);
@@ -124,7 +125,7 @@ export function checkScalarMemberAccess(
 			)) {
 				push(
 					'scalarMemberAccess',
-					`Member access on '${hit.name}' is invalid because it is declared as ${hit.asType}. This is a VBE compile error: ${hit.vbeError}.`,
+					t('vba.diag.objectState.memberAccessOnIsInvalidBecause', { name: hit.name, asType: hit.asType, vbeError: hit.vbeError }),
 					hit.span,
 				);
 			}
@@ -262,7 +263,7 @@ export function checkObjectVariableNotSet(
 					const scope = variable.visibility === 'Public' || variable.visibility === 'Global' ? 'the project' : 'this module';
 					push(
 						'objectVariableNotSet',
-						`Object variable '${toks[i].rawText}' is never set anywhere in ${scope}, so it is Nothing here. This will raise Run-time error '91': Object variable or With block variable not set.`,
+						t('vba.diag.objectState.objectVariableIsNeverSetAnywhere', { token: toks[i].rawText, scope }),
 						{ start: span.start + toks[i].start, end: span.start + toks[i].end },
 					);
 				}
@@ -583,7 +584,7 @@ function nothingResultMemberAccess(
 		out.push({
 			start: toks[i].start,
 			end: toks[end].end,
-			message: `Function '${fn.name}' ${setsNothing ? 'sets its result to Nothing' : 'never sets its result, so it returns Nothing'}, and '.${toks[end + 2].rawText}' has no object to reach. This will raise Run-time error '91': Object variable or With block variable not set.`,
+			message: t('vba.diag.objectState.functionAndHasNoObjectTo', { name: fn.name, arg: setsNothing ? 'sets its result to Nothing' : 'never sets its result, so it returns Nothing', token: toks[end + 2].rawText }),
 		});
 	}
 	return out;
@@ -630,7 +631,7 @@ function nothingCallMemberAccess(
 		out.push({
 			start: toks[i].start,
 			end: toks[close].end,
-			message: `Function '${fn.name}' returns Nothing for these arguments, and '.${toks[close + 2].rawText}' has no object to reach. This will raise Run-time error '91': Object variable or With block variable not set.`,
+			message: t('vba.diag.objectState.functionReturnsNothingForTheseArguments', { name: fn.name, token: toks[close + 2].rawText }),
 		});
 	}
 	return out;
@@ -1075,7 +1076,7 @@ function checkGoToIntoWith(
 		if (target?.access && target.withs.some((block) => !jump.withs.includes(block))) {
 			push(
 				'objectVariableNotSet',
-				`GoTo ${jump.text} jumps into a With block past its With statement, so '${target.access}' after the label has no object. This will raise Run-time error '91': Object variable or With block variable not set.`,
+				t('vba.diag.objectState.gotoJumpsIntoAWithBlock', { jump: jump.text, access: target.access }),
 				jump.span,
 			);
 		}
@@ -1238,7 +1239,7 @@ function checkObjectVariableNotSetStatement(
 		for (const hit of unsetElementAccesses(toks, elements, state)) {
 			push(
 				'objectVariableNotSet',
-				`Element ${hit.text} of '${elements.arrays.get(hit.text.slice(0, hit.text.indexOf('(')).toLowerCase())?.name ?? hit.text}' is Nothing before member access. This will raise Run-time error '91': Object variable or With block variable not set.`,
+				t('vba.diag.objectState.elementOfIsNothingBeforeMember', { hit: hit.text, name: elements.arrays.get(hit.text.slice(0, hit.text.indexOf('(')).toLowerCase())?.name ?? hit.text }),
 				{ start: stmt.span.start + hit.start, end: stmt.span.start + hit.end },
 			);
 		}
@@ -1281,7 +1282,7 @@ function checkObjectVariableNotSetStatement(
 			const what = locals.get(lower)!.letOnly ? `The result '${let_.name}'` : `Object variable '${let_.name}'`;
 			push(
 				'objectVariableNotSet',
-				`${what} is Nothing before the default-member assignment. This will raise Run-time error '91': Object variable or With block variable not set.`,
+				t('vba.diag.objectState.isNothingBeforeTheDefaultMember', { what }),
 				let_.span,
 			);
 		}
@@ -1299,7 +1300,7 @@ function checkObjectVariableNotSetStatement(
 			const reads = form === 'condition' ? 'the condition reads' : form === 'select' ? 'Select Case reads' : form === 'iif' ? 'IIf reads' : `'${form === 'not' ? 'Not' : 'the Boolean operator'}' reads`;
 			push(
 				'objectVariableNotSet',
-				`Object variable '${toks[index].rawText}' is Nothing when ${reads} its value. This will raise Run-time error '91': Object variable or With block variable not set.`,
+				t('vba.diag.objectState.objectVariableIsNothingWhenIts', { token: toks[index].rawText, reads }),
 				{ start: stmt.span.start + toks[index].start, end: stmt.span.start + toks[index].end },
 			);
 		} else if (local && !local.variant && (form === 'condition' || form === 'iif') && state.get(lower) === 'set'
@@ -1309,7 +1310,7 @@ function checkObjectVariableNotSetStatement(
 			// Collection is condition-values'.
 			push(
 				'objectDefaultValue',
-				`'${toks[index].rawText}' is ${/^[aeiou]/i.test(local.asType ?? '') ? 'an' : 'a'} ${local.asType}: its default member Item needs an index, so ${form === 'iif' ? 'IIf' : 'the condition'} has no value to read. This will raise Run-time error '450': Wrong number of arguments or invalid property assignment.`,
+				t('vba.diag.objectState.isItsDefaultMemberItemNeeds', { token: toks[index].rawText, arg: /^[aeiou]/i.test(local.asType ?? '') ? 'an' : 'a', asType: local.asType, arg2: form === 'iif' ? 'IIf' : 'the condition' }),
 				{ start: stmt.span.start + toks[index].start, end: stmt.span.start + toks[index].end },
 			);
 		}
@@ -1328,7 +1329,7 @@ function checkObjectVariableNotSetStatement(
 		}
 		push(
 			'objectVariableNotSet',
-			`Object variable '${value[0].rawText}' is Nothing when its default member is read. This will raise Run-time error '91': Object variable or With block variable not set.`,
+			t('vba.diag.objectState.objectVariableIsNothingWhenIts2', { token: value[0].rawText }),
 			{ start: span.start + value[0].start, end: span.start + value[0].end },
 		);
 	}
@@ -1350,7 +1351,7 @@ function checkObjectVariableNotSetStatement(
 				&& defaultQueries.verdictFor(local.asType) !== 'noDefault') {
 				push(
 					'objectVariableNotSet',
-					`Object variable '${value.rawText}' is Nothing when its default member is indexed. This will raise Run-time error '91': Object variable or With block variable not set.`,
+					t('vba.diag.objectState.objectVariableIsNothingWhenIts3', { value: value.rawText }),
 					{ start: span.start + value.start, end: span.start + value.end },
 				);
 			}
@@ -1389,7 +1390,7 @@ function checkObjectVariableNotSetStatement(
 			}
 			push(
 				'objectVariableNotSet',
-				`Object variable '${operandToks[i].rawText}' is Nothing when its ${indexed ? 'default member is indexed' : argument ? 'value is read' : 'default member is read as an operand'}. This will raise Run-time error '91': Object variable or With block variable not set.`,
+				t('vba.diag.objectState.objectVariableIsNothingWhenIts4', { token: operandToks[i].rawText, value: indexed ? 'default member is indexed' : argument ? 'value is read' : 'default member is read as an operand' }),
 				{ start: span.start + operandToks[i].start, end: span.start + operandToks[i].end },
 			);
 		}
@@ -1408,7 +1409,7 @@ function checkObjectVariableNotSetStatement(
 		}
 		push(
 			'objectVariableNotSet',
-			`Object variable '${hit.name}' is Nothing before member access. This will raise Run-time error '91': Object variable or With block variable not set.`,
+			t('vba.diag.objectState.objectVariableIsNothingBeforeMember', { name: hit.name }),
 			hit.span,
 		);
 	}
@@ -1421,7 +1422,7 @@ function checkObjectVariableNotSetStatement(
 			}
 			push(
 				'objectVariableNotSet',
-				`Object variable '${pass.name}' is Nothing, and ${pass.callee} reads '${pass.read}' from it first. This will raise Run-time error '91': Object variable or With block variable not set.`,
+				t('vba.diag.objectState.objectVariableIsNothingAndReads', { name: pass.name, callee: pass.callee, read: pass.read }),
 				{ start: span.start + pass.start, end: span.start + pass.end },
 			);
 		}
@@ -1434,7 +1435,7 @@ function checkObjectVariableNotSetStatement(
 				if (!guardedAt(hit.name.toLowerCase(), span.start + hit.start)) {
 					push(
 						'objectVariableNotSet',
-						`Object variable '${hit.name}' is Nothing, and Union takes no Nothing. This will raise Run-time error '5': Invalid procedure call or argument.`,
+						t('vba.diag.objectState.objectVariableIsNothingAndUnion', { name: hit.name }),
 						{ start: span.start + hit.start, end: span.start + hit.end },
 					);
 				}
@@ -1668,7 +1669,7 @@ function checkForEachOverEmptyObjectArray(
 					if (tokenText(toks[0]) !== 'set' && toks[at + 1]?.rawText === '.' && tokenName(toks[at + 2])) {
 						push(
 							'objectVariableNotSet',
-							`'${toks[at].rawText}' takes each element of '${arrays.get(over)!.name}', which the code never sets, so it is Nothing on the first pass. This will raise Run-time error '91': Object variable or With block variable not set.`,
+							t('vba.diag.objectState.takesEachElementOfWhichThe', { token: toks[at].rawText, name: arrays.get(over)!.name }),
 							{ start: stmt.span.start + toks[at].start, end: stmt.span.start + toks[at].end },
 						);
 					}

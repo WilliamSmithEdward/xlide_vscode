@@ -54,6 +54,7 @@ import {
 	statementTokens,
 	tokenText,
 } from '../walker';
+import { t } from '../../i18n';
 
 const DIRECTIVE_WORDS: ReadonlySet<string> = new Set(['if', 'elseif', 'else', 'end', 'endif', 'const']);
 
@@ -113,7 +114,7 @@ export function checkMalformedLines(
 			if (active(span) && !colonLines.has(logicalLineStart(toks, i))) {
 				const where = tok.kind === 'operator' ? 'a line number' : "a ':'";
 				const error = place(tok.start) === 'top' ? 'Expected: line number or label or statement or end of statement' : 'Syntax error';
-				push('malformedStatement', `A compiler directive must start its line: after ${where} the VBE reads no #${toks[i + 1].rawText} here, so it opens, divides, closes and defines nothing. This is a VBE compile error: ${error}.`, { start: tok.start, end: toks[i + 1].end });
+				push('malformedStatement', t('vba.diag.malformedLines.aCompilerDirectiveMustStartIts', { where, token: toks[i + 1].rawText, error }), { start: tok.start, end: toks[i + 1].end });
 			}
 			continue;
 		}
@@ -122,15 +123,15 @@ export function checkMalformedLines(
 			if (!word || !DIRECTIVE_WORDS.has(tokenText(word))) {
 				const error = place(tok.start) === 'top' ? 'Expected: If or Else or ElseIf or End or EndIf or Const' : 'Syntax error';
 				const shown = word ? `#${word.rawText}` : '#';
-				push('malformedStatement', `'${shown}' is no compiler directive: only #If, #ElseIf, #Else, #End If and #Const are. This is a VBE compile error: ${error}.`, word ? { start: tok.start, end: word.end } : span);
+				push('malformedStatement', t('vba.diag.malformedLines.isNoCompilerDirectiveOnlyIf', { shown, error }), word ? { start: tok.start, end: word.end } : span);
 			} else if (!checkConstName(toks, i, push)) {
 				checkDirectiveRem(source, toks, i, push);
 			}
 		} else if (tok.kind === 'bracketedIdentifier' && !tok.rawText.endsWith(']') && active(span)) {
 			const error = inEnum(tok.start) ? 'Missing end bracket' : 'Syntax error';
-			push('malformedStatement', `'${tok.rawText}' opens a bracketed name that never closes. This is a VBE compile error: ${error}.`, span);
+			push('malformedStatement', t('vba.diag.malformedLines.opensABracketedNameThatNever', { tok: tok.rawText, error }), span);
 		} else if (tok.kind === 'colon' && lineHoldsOnlyColons(toks, i) && place(tok.start) === 'after' && active(span)) {
-			push('statementOutsideProcedure', "A ':' after a procedure separates nothing. This is a VBE compile error: Only comments may appear after End Sub, End Function, or End Property.", span);
+			push('statementOutsideProcedure', t('vba.diag.malformedLines.aAfterAProcedureSeparatesNothing'), span);
 		}
 	}
 
@@ -202,7 +203,7 @@ function checkStatementForms(
 	const dos: boolean[] = [];
 	const at = (first: VbaToken, last: VbaToken): Span => ({ start: first.start, end: last.end });
 	const report = (first: VbaToken, last: VbaToken, what: string, error: string): void => {
-		push('malformedStatement', `${what} This is a VBE compile error: ${error}.`, at(first, last));
+		push('malformedStatement', t('vba.diag.fileStatements.thisIsAVbeCompileError', { what, error }), at(first, last));
 	};
 	let line: VbaToken[] = [];
 	const flushLine = (): void => {
@@ -623,7 +624,7 @@ function checkProcedureHeader(
 		const keyword = header.find((tok) => ['sub', 'function', 'property'].includes(tokenText(tok)));
 		if (keyword) {
 			const error = place(proc.span.start) === 'top' ? 'Expected: identifier' : 'Syntax error';
-			push('malformedStatement', `'${keyword.rawText}' needs a name after it. This is a VBE compile error: ${error}.`, { start: keyword.start, end: keyword.end });
+			push('malformedStatement', t('vba.diag.malformedLines.needsANameAfterItThis', { keyword: keyword.rawText, error }), { start: keyword.start, end: keyword.end });
 		}
 		return;
 	}
@@ -643,7 +644,7 @@ function checkProcedureHeader(
 		}
 		const junk = parameterJunk(header.slice(from, k));
 		if (junk) {
-			push('malformedStatement', `'${junk.rawText}' follows a parameter's name where only As, = or a comma can. This is a VBE compile error: Expected: list separator or ).`, { start: junk.start, end: junk.end });
+			push('malformedStatement', t('vba.diag.malformedLines.followsAParameterSNameWhere', { junk: junk.rawText }), { start: junk.start, end: junk.end });
 			return;
 		}
 		from = k + 1;
@@ -750,7 +751,7 @@ function checkValueKeywords(source: string, span: Span, context: 'statement' | '
 			continue;
 		}
 		const error = context === 'const' ? 'Expected: expression' : 'Syntax error';
-		push('reservedKeywordInExpression', `'${toks[i].rawText}' is a statement keyword and cannot stand where a value goes. This is a VBE compile error: ${error}.`, { start: span.start + toks[i].start, end: span.start + toks[i].end });
+		push('reservedKeywordInExpression', t('vba.diag.malformedLines.isAStatementKeywordAndCannot', { token: toks[i].rawText, error }), { start: span.start + toks[i].start, end: span.start + toks[i].end });
 		return;
 	}
 }
@@ -830,7 +831,7 @@ function checkValueWords(source: string, span: Span, push: PushFn): void {
 			continue;
 		}
 		const what = word === 'seek' ? 'is a function that needs its file number' : word === 'tab' || word === 'spc' ? 'belongs to a Print list' : 'is a reserved word';
-		push(word === 'seek' ? 'argumentCount' : 'reservedKeywordInExpression', `'${toks[i].rawText}' ${what} and cannot stand here as a value. This is a VBE compile error: ${error}.`, { start: span.start + toks[i].start, end: span.start + toks[i].end });
+		push(word === 'seek' ? 'argumentCount' : 'reservedKeywordInExpression', t('vba.diag.malformedLines.andCannotStandHereAsA', { token: toks[i].rawText, what, error }), { start: span.start + toks[i].start, end: span.start + toks[i].end });
 		return;
 	}
 }
@@ -852,7 +853,7 @@ function checkKeywordQualifiers(source: string, span: Span, push: PushFn): void 
 			continue;
 		}
 		const error = i === 0 && word === 'print' ? 'Method not valid without suitable object' : 'Syntax error';
-		push('reservedKeywordInExpression', `'${toks[i].rawText}' is a reserved word and cannot qualify a member, even when a module bears the name. This is a VBE compile error: ${error}.`, { start: span.start + toks[i].start, end: span.start + toks[i].end });
+		push('reservedKeywordInExpression', t('vba.diag.malformedLines.isAReservedWordAndCannot', { token: toks[i].rawText, error }), { start: span.start + toks[i].start, end: span.start + toks[i].end });
 		return;
 	}
 }
@@ -897,7 +898,7 @@ function checkEnumLines(source: string, member: EnumNode, activity: ConditionalA
 		}
 		// `.asdf`. A number, `123 = 2`, is invalid-identifier-start's.
 		if (name.kind === 'punctuation' || name.kind === 'operator' || name.kind === 'unknown') {
-			push('malformedStatement', `'${source.slice(line.span.start, line.span.end).trim()}' is no Enum member: a member is a name, with = and a value if it has one. This is a VBE compile error: Invalid inside Enum.`, line.span);
+			push('malformedStatement', t('vba.diag.malformedLines.isNoEnumMemberAMember', { arg: source.slice(line.span.start, line.span.end).trim() }), line.span);
 			continue;
 		}
 		const next = toks[1];
@@ -907,9 +908,7 @@ function checkEnumLines(source: string, member: EnumNode, activity: ConditionalA
 		const operator = next.kind === 'operator';
 		push(
 			'malformedStatement',
-			operator
-				? `'${next.rawText}' follows Enum member '${name.rawText}' where only = can. This is a VBE compile error: Expected: expression.`
-				: `'${next.rawText}' follows Enum member '${name.rawText}': a member is a name, with = and a value if it has one. This is a VBE compile error: Invalid inside Enum.`,
+			operator ? t('vba.diag.malformedLines.followsEnumMemberWhereOnlyCan', { next: next.rawText, name: name.rawText }) : t('vba.diag.malformedLines.followsEnumMemberAMemberIs', { next: next.rawText, name: name.rawText }),
 			{ start: line.span.start + next.start, end: line.span.start + next.end },
 		);
 	}
@@ -935,14 +934,14 @@ function checkDirectiveRem(source: string, toks: readonly VbaToken[], hash: numb
 	const span = { start: toks[hash].start, end: rem.start + 'Rem'.length };
 	const effect = REM_DIRECTIVE_EFFECT[keyword];
 	if (effect) {
-		push('malformedStatement', `Rem does not start a comment on a compiler-directive line, so the VBE does not read this line as a directive at all: it ${effect}. Start the comment with ' instead. This is a VBE compile error.`, span);
+		push('malformedStatement', t('vba.diag.malformedLines.remDoesNotStartAComment', { effect }), span);
 		return;
 	}
 	const at = toks.indexOf(rem, hash);
 	const error = at === hash + 2
 		? 'Expected: identifier'
 		: toks[at - 1]?.rawText === '=' ? 'Expected: expression' : 'Expected: end of statement';
-	push('malformedStatement', `Rem does not start a comment on a #Const line: the VBE reads it as a word. Start the comment with ' instead. This is a VBE compile error: ${error}.`, span);
+	push('malformedStatement', t('vba.diag.malformedLines.remDoesNotStartAComment2', { error }), span);
 }
 
 /**
@@ -957,7 +956,7 @@ function checkConstName(toks: readonly VbaToken[], hash: number, push: PushFn): 
 	if (tokenText(toks[hash + 1]) !== 'const' || (name?.kind !== 'keyword' && name?.kind !== 'identifier') || !isReservedIdentifier(name.rawText)) {
 		return false;
 	}
-	push('malformedStatement', `'${name.rawText}' is a reserved word, so it cannot name a #Const. This is a VBE compile error: Expected: identifier.`, { start: name.start, end: name.end });
+	push('malformedStatement', t('vba.diag.malformedLines.isAReservedWordSoIt', { name: name.rawText }), { start: name.start, end: name.end });
 	return true;
 }
 

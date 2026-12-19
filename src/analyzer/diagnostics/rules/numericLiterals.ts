@@ -34,6 +34,7 @@ import type { ConditionalActivityTracker } from '../../conditional/conditionalCo
 import type { PushFn } from '../analysisContext';
 import { dateLiteralMonth, tokenizeCached } from '../../lexer/tokenize';
 import type { VbaToken } from '../../lexer/tokenKinds';
+import { t } from '../../i18n';
 
 const INTEGER_MAX = 32767;
 const LONG_MAX = 2147483647;
@@ -63,7 +64,7 @@ export function checkSuffixedLiteralOverflow(
 			}
 			const problem = dateLiteralProblem(tok.rawText);
 			if (problem) {
-				push('dateLiteralInvalid', `The date literal ${tok.rawText} ${problem}. VBE rejects this at compile time as a Syntax error.`, span);
+				push('dateLiteralInvalid', t('vba.diag.numericLiterals.theDateLiteralVbeRejectsThis', { tok: tok.rawText, problem }), span);
 			}
 			continue;
 		}
@@ -77,7 +78,7 @@ export function checkSuffixedLiteralOverflow(
 			}
 			const last = end < tokens.length && tokens[end].kind !== 'newline' ? tokens[end] : tok;
 			const text = source.slice(tok.start, last.end);
-			push('dateLiteralInvalid', `${text} is no date literal: a date needs a month and a day, or a time. VBE rejects this at compile time as a Syntax error.`, { start: tok.start, end: last.end });
+			push('dateLiteralInvalid', t('vba.diag.numericLiterals.isNoDateLiteralADate', { text }), { start: tok.start, end: last.end });
 			continue;
 		}
 		if (tok.kind !== 'integerLiteral' || activity?.isInactive(span)) {
@@ -91,19 +92,19 @@ function checkInteger(tok: VbaToken, next: VbaToken | undefined, push: PushFn): 
 	const raw = tok.rawText;
 	const span = { start: tok.start, end: tok.end };
 	const reject = (message: string): void => {
-		push('suffixedLiteralOverflow', `${message} VBE rejects this at compile time as a Syntax error.`, span);
+		push('suffixedLiteralOverflow', t('vba.diag.numericLiterals.vbeRejectsThisAtCompileTime', { message }), span);
 	};
 	const radix = /^&([hHoO]?)([0-9A-Fa-f]*)([%&^]?)$/.exec(raw);
 	if (radix) {
 		const [, letter, digits, suffix] = radix;
 		if (digits.length === 0) {
-			reject(`'${raw}' names a radix with no digits after it.`);
+			reject(t('vba.diag.numericLiterals.namesARadixWithNoDigits', { raw }));
 			return;
 		}
 		// `&HFF#` and `&HFF!`: only a decimal number takes a Double or Single
 		// suffix (issue #369, measured in Excel 16.0).
 		if (next && next.start === tok.end && (next.rawText === '#' || next.rawText === '!')) {
-			push('suffixedLiteralOverflow', `The literal '${raw}${next.rawText}' gives a hex or octal number a ${next.rawText === '#' ? 'Double' : 'Single'} suffix, which only a decimal number takes. VBE rejects this at compile time as a Syntax error.`, { start: tok.start, end: next.end });
+			push('suffixedLiteralOverflow', t('vba.diag.numericLiterals.theLiteralGivesAHexOr', { raw, next: next.rawText, arg: next.rawText === '#' ? 'Double' : 'Single' }), { start: tok.start, end: next.end });
 			return;
 		}
 		const base = letter.toLowerCase() === 'h' ? 16 : 8;
@@ -116,15 +117,15 @@ function checkInteger(tok: VbaToken, next: VbaToken | undefined, push: PushFn): 
 		// A hex or octal literal wraps: 16 bits with %, 32 with &, 64 with ^,
 		// and without a suffix 16 then 32 bits as the digits need.
 		if (suffix === '%' && value > 0xFFFFn) {
-			reject(`The literal '${raw}' does not fit the Integer its '%' suffix asks for: at most four hex digits (&HFFFF).`);
+			reject(t('vba.diag.numericLiterals.theLiteralDoesNotFitThe', { raw }));
 		} else if (suffix === '&' && value > 0xFFFFFFFFn) {
-			reject(`The literal '${raw}' does not fit the Long its '&' suffix asks for: at most eight hex digits (&HFFFFFFFF).`);
+			reject(t('vba.diag.numericLiterals.theLiteralDoesNotFitThe2', { raw }));
 		} else if (suffix === '^' && value > 0xFFFFFFFFFFFFFFFFn) {
-			reject(`The literal '${raw}' does not fit the LongLong its '^' suffix asks for.`);
+			reject(t('vba.diag.numericLiterals.theLiteralDoesNotFitThe3', { raw }));
 		} else if (suffix === '' && value > 0xFFFFFFFFn) {
 			// &H100000000 and &O40000000000 are refused, 64-bit Office too
 			// (issue #369, measured in Excel 16.0).
-			reject(`The literal '${raw}' is wider than 32 bits, the most a hex or octal literal holds without the '^' suffix.`);
+			reject(t('vba.diag.numericLiterals.theLiteralIsWiderThan32', { raw }));
 		}
 		return;
 	}
@@ -137,7 +138,7 @@ function checkInteger(tok: VbaToken, next: VbaToken | undefined, push: PushFn): 
 	// 32768% (oracle suffix_integer_pct_neg_compile), so only the magnitude counts.
 	const value = BigInt(digits);
 	if (suffix === '%' && value > BigInt(INTEGER_MAX)) {
-		reject(`The literal '${raw}' is outside the Integer range -32768 to 32767 of its '%' type suffix.`);
+		reject(t('vba.diag.numericLiterals.theLiteralIsOutsideTheInteger', { raw }));
 	} else if (suffix === '&' && value > BigInt(LONG_MAX)) {
 		// `3000000000&"x"`, `3000000000&(1 + 2)`, `3000000000&-1` read as
 		// concatenation; only a `&` nothing follows, or a non-operand-starting
@@ -148,10 +149,10 @@ function checkInteger(tok: VbaToken, next: VbaToken | undefined, push: PushFn): 
 			|| next.rawText === '+'
 		);
 		if (!startsConcatOperand && (next === undefined || next.kind === 'newline' || next.kind === 'colon' || next.kind === 'comment' || next.kind === 'operator' || next.kind === 'punctuation')) {
-			reject(`The literal '${raw}' is outside the Long range -2147483648 to 2147483647 of its '&' type suffix.`);
+			reject(t('vba.diag.numericLiterals.theLiteralIsOutsideTheLong', { raw }));
 		}
 	} else if (suffix === '^' && value > LONGLONG_MAX) {
-		reject(`The literal '${raw}' is outside the LongLong range of its '^' type suffix (at most 9223372036854775807).`);
+		reject(t('vba.diag.numericLiterals.theLiteralIsOutsideTheLonglong', { raw }));
 	}
 }
 
@@ -161,22 +162,22 @@ function checkFloat(tok: VbaToken, next: VbaToken | undefined, push: PushFn): vo
 	const suffix = /[!#@]$/.exec(raw)?.[0] ?? '';
 	const value = Number(raw.replace(/[dD]/g, 'E').replace(/[!#@]$/, ''));
 	if (!Number.isFinite(value)) {
-		push('floatLiteralOverflow', `The literal '${raw}' is outside the Double range (about 1.8E+308). VBE rejects this at compile time as a Syntax error.`, span);
+		push('floatLiteralOverflow', t('vba.diag.numericLiterals.theLiteralIsOutsideTheDouble', { raw }), span);
 		return;
 	}
 	if (suffix === '!' && Math.abs(value) > SINGLE_MAX) {
-		push('floatLiteralOverflow', `The literal '${raw}' is outside the Single range (about 3.402823E+38) of its '!' type suffix. VBE rejects this at compile time as a Syntax error.`, span);
+		push('floatLiteralOverflow', t('vba.diag.numericLiterals.theLiteralIsOutsideTheSingle', { raw }), span);
 		return;
 	}
 	if (suffix === '@' && currencyOverflows(raw)) {
-		push('floatLiteralOverflow', `The literal '${raw}' is outside the Currency range (at most 922337203685477.5807) of its '@' type suffix. VBE rejects this at compile time as a Syntax error.`, span);
+		push('floatLiteralOverflow', t('vba.diag.numericLiterals.theLiteralIsOutsideTheCurrency', { raw }), span);
 		return;
 	}
 	// `1.5%` and `1E3%`: the Integer suffix on a number that is not an integer token.
 	if (next && next.kind === 'unknown' && next.rawText === '%' && next.start === tok.end) {
 		push(
 			'suffixedLiteralOverflow',
-			`The literal '${raw}%' puts the '%' Integer type suffix on a fractional or exponent literal, which has no Integer form. VBE rejects this at compile time as a Syntax error.`,
+			t('vba.diag.numericLiterals.theLiteralPutsTheIntegerType', { raw }),
 			{ start: tok.start, end: next.end },
 		);
 	}

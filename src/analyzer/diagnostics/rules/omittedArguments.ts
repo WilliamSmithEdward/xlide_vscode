@@ -56,6 +56,7 @@ import {
 } from '../walker';
 import { type FixedArrayBound, localFixedArrays, moduleOptionBase } from './arrays';
 import { isBareOrVbaQualifiedIntrinsicCall } from './shared';
+import { t } from '../../i18n';
 
 /** What an omitted or passed parameter holds in the callee. */
 type OmittedValue = { kind: 'missing' } | { kind: 'nothing' } | { kind: 'unallocated' } | { kind: 'number'; value: number } | { kind: 'string'; value: string };
@@ -426,7 +427,7 @@ function report(source: string, proc: ProcedureNode, omitted: Omitted, use: Rais
 		const bound = omitted.passed - 1;
 		push(
 			'arraySubscriptOutOfBounds',
-			`'${proc.name}' reads ${name}(${use.index}) (${where}), and this call passes ${omitted.passed === 0 ? 'no values' : omitted.passed === 1 ? '1 value' : `${omitted.passed} values`} to that ParamArray, so its upper bound is ${bound}. This will raise Run-time error '9': Subscript out of range.`,
+			t('vba.diag.omittedArguments.readsAndThisCallPassesTo', { name: proc.name, name2: name, index: use.index, where, value: omitted.passed === 0 ? 'no values' : omitted.passed === 1 ? '1 value' : `${omitted.passed} values`, bound }),
 			omitted.span,
 		);
 		return;
@@ -436,13 +437,13 @@ function report(source: string, proc: ProcedureNode, omitted: Omitted, use: Rais
 		: value.kind === 'unallocated' ? 'an array never allocated' : value.kind === 'string' ? JSON.stringify(value.value) : String(value.value);
 	if (omitted.supplied) {
 		const passes = omitted.rounded === undefined ? `${holds} to '${name}'` : `${omitted.rounded} to '${name}', which holds ${holds}`;
-		push(use.rule, `This call passes ${passes}, and '${proc.name}' ${use.does} (${where}). This will raise Run-time error ${use.error}.`, omitted.span);
+		push(use.rule, t('vba.diag.omittedArguments.thisCallPassesAndThisWill', { passes, name: proc.name, does: use.does, where, error: use.error }), omitted.span);
 		return;
 	}
 	const subject = omitted.param.paramArray ? `skips an element of '${name}'` : `omits '${name}'`;
 	push(
 		use.rule,
-		`This call ${subject}, so it is ${holds} in '${proc.name}', which ${use.does} (${where}). This will raise Run-time error ${use.error}.`,
+		t('vba.diag.omittedArguments.thisCallSoItIsIn', { subject, holds, name: proc.name, does: use.does, where, error: use.error }),
 		omitted.span,
 	);
 }

@@ -76,6 +76,7 @@ import {
 	type SourceQualifiedDeclaredTypeResolver,
 } from '../typeInference';
 import { matchParenFrom, stripHeaderBrackets, type ProcedureStatementVisitor } from '../walker';
+import { t } from '../../i18n';
 
 /** Per-statement rule: rides the shared procedure-statement walk (audit #0). */
 export function checkArgumentShape(
@@ -234,7 +235,7 @@ function validateArgumentShapes(
 				? parenthesizedArgument(valueSlot, call.sliceStart)
 				: arrayArgumentProblem(valueSlot, call.sliceStart, param, resolveShape, resolveType);
 			if (problem) {
-				push('argumentShapeMismatch', `${problem.what}, but parameter '${param.name}' of '${sig.name}' is an array of ${param.type ?? 'Variant'}. This is a VBE compile error: Type mismatch: array or user-defined type expected.`, problem.span);
+				push('argumentShapeMismatch', t('vba.diag.argumentShape.butParameterOfIsAnArray', { what: problem.what, name: param.name, name2: sig.name, type: param.type ?? 'Variant' }), problem.span);
 				continue;
 			}
 		}
@@ -395,10 +396,10 @@ function typeArgumentProblem(
 			return undefined;
 		}
 		if (fn === 'cstr') {
-			return { code: 'udtValueMismatch', span, message: `'${name}' is a user-defined type, which ${callee} cannot convert to a String. This is a VBE compile error: Type mismatch.` };
+			return { code: 'udtValueMismatch', span, message: t('vba.diag.argumentShape.isAUserDefinedTypeWhich', { name, callee }) };
 		}
 		return isType
-			? { code: 'udtVariantCoercion', span, message: `'${name}' is a user-defined type, and parameter '${param.name}' of '${callee}' is a Variant, which cannot hold one declared in a standard module or a private class. This is a VBE compile error: Only user-defined types defined in public object modules can be coerced to or from a variant or passed to late-bound functions.` }
+			? { code: 'udtVariantCoercion', span, message: t('vba.diag.argumentShape.isAUserDefinedTypeAnd', { name, name2: param.name, callee }) }
 			: undefined;
 	}
 	const paramType = typeKey(param.type);
@@ -406,7 +407,7 @@ function typeArgumentProblem(
 		return undefined;
 	}
 	if (isType && argumentType === paramType && (wrapped || (call.argumentsParenthesized && call.slots.length === 1))) {
-		return { code: 'variableRequired', span: { start: call.sliceStart + inner[0].start, end: call.sliceStart + inner[inner.length - 1].end }, message: `'${call.argumentsParenthesized && !wrapped ? `(${text})` : text}' is in parentheses, which make the user-defined type a value, and parameter '${param.name}' of '${callee}' takes a variable. This is a VBE compile error: Variable required - can't assign to this expression.` };
+		return { code: 'variableRequired', span: { start: call.sliceStart + inner[0].start, end: call.sliceStart + inner[inner.length - 1].end }, message: t('vba.diag.argumentShape.isInParenthesesWhichMakeThe', { arg: call.argumentsParenthesized && !wrapped ? `(${text})` : text, name: param.name, callee }) };
 	}
 	if (wrapped) {
 		return undefined;
@@ -421,7 +422,7 @@ function typeArgumentProblem(
 		what = member !== undefined && member.type !== paramType ? `'${text}' is a member declared As ${member.name}` : undefined;
 	}
 	return what
-		? { code: 'byRefArgumentTypeMismatch', span, message: `${what}, but parameter '${param.name}' of '${callee}' is declared As ${param.type}, a user-defined type, which takes only a variable of that Type. This is a VBE compile error: ByRef argument type mismatch.` }
+		? { code: 'byRefArgumentTypeMismatch', span, message: t('vba.diag.argumentShape.butParameterOfIsDeclaredAs', { what, name: param.name, callee, type: param.type }) }
 		: undefined;
 }
 

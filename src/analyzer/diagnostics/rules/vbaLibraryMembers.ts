@@ -31,6 +31,7 @@ import {
 	tokenName,
 	tokenText,
 } from '../walker';
+import { t } from '../../i18n';
 
 export function checkVbaLibraryMembers(
 	source: string,
@@ -87,7 +88,7 @@ export function checkVbaLibraryMembers(
 			const head = firstExecutableTokenIndex(toks);
 			const startsTarget = i === head || (i === head + 1 && ['let', 'set'].includes(tokenText(toks[head])));
 			if (first.lower === 'err' && startsTarget && VBA_ERR_READ_ONLY.has(second.lower) && toks[second.next]?.rawText === '=') {
-				push('readonlyMemberAssignment', `Cannot assign to read-only property 'VBA.Err.${second.shown}'. This is a VBE compile error: Can't assign to read-only property.`, at(first.next + 1));
+				push('readonlyMemberAssignment', t('vba.diag.vbaLibraryMembers.cannotAssignToReadOnlyProperty', { shown: second.shown }), at(first.next + 1));
 			}
 		}
 	};
@@ -170,7 +171,7 @@ function checkHostLibraryNames(
 			}
 			const name = tokenName(toks[i + 2]);
 			if (name && !libraryNames.has(name.toLowerCase())) {
-				push('memberNotFound', `'${name}' is not a member of the ${hostLabel} library. This is a VBE compile error: Method or data member not found.`, { start: span.start + toks[i + 2].start, end: span.start + toks[i + 2].end });
+				push('memberNotFound', t('vba.diag.vbaLibraryMembers.isNotAMemberOfThe', { name, hostLabel }), { start: span.start + toks[i + 2].start, end: span.start + toks[i + 2].end });
 			}
 		}
 	};

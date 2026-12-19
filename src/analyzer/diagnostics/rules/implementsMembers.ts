@@ -42,6 +42,7 @@ import {
 	tokenName,
 	tokenText,
 } from '../walker';
+import { t } from '../../i18n';
 
 export function checkImplementsMembers(
 	source: string,
@@ -124,16 +125,14 @@ export function checkImplementsMembers(
 				? variableImplementationProblem(required, implementations, projectEnums)
 				: undefined;
 			if (variable) {
-				push(variable.missing ? 'implementsMemberMissing' : 'implementsMemberSignature', variable.missing
-					? `Object module needs to implement '${required.name}' for interface '${contract.name}': ${variable.message}.`
-					: `'${variable.at.name}' does not match '${contract.name}.${required.name}': ${variable.message}. The procedure declaration must match the interface member it implements.`,
+				push(variable.missing ? 'implementsMemberMissing' : 'implementsMemberSignature', variable.missing ? t('vba.diag.implementsMembers.objectModuleNeedsToImplementFor', { name: required.name, name2: contract.name, message: variable.message }) : t('vba.diag.implementsMembers.doesNotMatchTheProcedureDeclaration', { name: variable.at.name, name2: contract.name, name3: required.name, message: variable.message }),
 				variable.missing ? absoluteSpan(member.span, nameToken) : variable.at.nameSpan);
 				continue;
 			}
 			if (implementations.length === 0) {
 				push(
 					'implementsMemberMissing',
-					`Object module needs to implement '${required.name}' for interface '${contract.name}': add ${expectedProcedureLabel(contract.name, required)}.`,
+					t('vba.diag.implementsMembers.objectModuleNeedsToImplementFor2', { name: required.name, name2: contract.name, detail: expectedProcedureLabel(contract.name, required) }),
 					absoluteSpan(member.span, nameToken),
 				);
 				continue;
@@ -155,7 +154,7 @@ export function checkImplementsMembers(
 				for (const missingKind of missingAccessors) {
 					push(
 						'implementsMemberMissing',
-						`Object module needs to implement '${required.name}' for interface '${contract.name}': add a Property ${missingKind} '${contract.name}_${required.name}'.`,
+						t('vba.diag.implementsMembers.objectModuleNeedsToImplementFor3', { name: required.name, name2: contract.name, missingKind }),
 						absoluteSpan(member.span, nameToken),
 					);
 				}
@@ -165,7 +164,7 @@ export function checkImplementsMembers(
 				if (!hasGet || !hasSetter) {
 					push(
 						'implementsMemberMissing',
-						`Object module needs to implement '${required.name}' for interface '${contract.name}': add a Property ${hasGet ? 'Let or Set' : 'Get'} '${contract.name}_${required.name}' beside the Property ${hasGet ? 'Get' : 'Let'}.`,
+						t('vba.diag.implementsMembers.objectModuleNeedsToImplementFor4', { name: required.name, name2: contract.name, arg: hasGet ? 'Let or Set' : 'Get', arg2: hasGet ? 'Get' : 'Let' }),
 						absoluteSpan(member.span, nameToken),
 					);
 				}
@@ -175,7 +174,7 @@ export function checkImplementsMembers(
 				if (problem) {
 					push(
 						'implementsMemberSignature',
-						`'${implementation.name}' does not match '${contract.name}.${required.name}': ${problem}. The procedure declaration must match the interface member it implements.`,
+						t('vba.diag.implementsMembers.doesNotMatchTheProcedureDeclaration2', { name: implementation.name, name2: contract.name, name3: required.name, problem }),
 						implementation.nameSpan,
 					);
 				}
@@ -281,7 +280,7 @@ function variableImplementationProblem(
 	const letter = byKind('propertyLet');
 	const setter = byKind('propertySet');
 	const name = `${implementations[0].name}`;
-	const needs = (what: string): { missing: boolean; message: string; at: VbaSymbol } => ({ missing: true, message: `add a Property ${what} '${name}'`, at: implementations[0] });
+	const needs = (what: string): { missing: boolean; message: string; at: VbaSymbol } => ({ missing: true, message: t('vba.diag.implementsMembers.addAProperty', { what, name }), at: implementations[0] });
 	if (!get) {
 		return needs('Get');
 	}
@@ -299,14 +298,14 @@ function variableImplementationProblem(
 		}
 		const byVal = Boolean(value.byVal);
 		if (type === 'variant' ? byVal : !byVal) {
-			return { missing: false, message: `its value is ${byVal ? 'ByVal' : 'ByRef'}, and a Public ${type === 'variant' ? 'Variant' : capitalize(required.writeType ?? type)} of the interface takes it ${byVal ? 'ByRef' : 'ByVal'}`, at: procedure };
+			return { missing: false, message: t('vba.diag.implementsMembers.itsValueIsAndAPublic', { arg: byVal ? 'ByVal' : 'ByRef', type: type === 'variant' ? 'Variant' : capitalize(required.writeType ?? type), arg2: byVal ? 'ByRef' : 'ByVal' }), at: procedure };
 		}
 		if (!object && type !== 'variant' && (normalizeType(value.type) ?? 'variant') !== type) {
-			return { missing: false, message: `its value is ${value.type ?? 'Variant'}, and the interface's variable is ${required.writeType}`, at: procedure };
+			return { missing: false, message: t('vba.diag.implementsMembers.itsValueIsAndTheInterface', { type: value.type ?? 'Variant', writeType: required.writeType }), at: procedure };
 		}
 	}
 	if (!object && type !== 'variant' && (normalizeType(get.asType) ?? 'variant') !== type) {
-		return { missing: false, message: `it returns ${get.asType ?? 'Variant'}, and the interface's variable is ${required.writeType}`, at: get };
+		return { missing: false, message: t('vba.diag.implementsMembers.itReturnsAndTheInterfaceS', { arg: get.asType ?? 'Variant', writeType: required.writeType }), at: get };
 	}
 	return undefined;
 }

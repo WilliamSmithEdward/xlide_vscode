@@ -26,6 +26,7 @@ import {
 	tokenText,
 	type ProcedureStatementVisitor,
 } from '../walker';
+import { t } from '../../i18n';
 
 /** Heads whose `=` compares; any other statement's first top-level `=` assigns. */
 const COMPARING_HEADS: ReadonlySet<string> = new Set(['if', 'elseif', 'do', 'loop', 'while', 'select', 'case', 'for', 'with']);
@@ -106,7 +107,7 @@ export function checkInvalidPropertyUse(
 				withTarget: i === first && assignAt === close + 1,
 			});
 			if (misuse) {
-				push(misuse.rule, `'${toks.slice(Math.max(first, i - 1), i + 2).map((tok) => tok.rawText).join('')}' ${misuse.message}`, at);
+				push(misuse.rule, t('vba.diag.propertyUse.message', { list: toks.slice(Math.max(first, i - 1), i + 2).map((tok) => tok.rawText).join(''), message: misuse.message }), at);
 				continue;
 			}
 			if (member.kind !== 'property' || i === first) {
@@ -128,12 +129,12 @@ export function checkInvalidPropertyUse(
 			}
 			const label = toks.slice(chainStart, i + 2).map((tok) => tok.rawText).join('');
 			if (headChain && assignAt < 0 && head !== 'set' && head !== 'let') {
-				push('invalidPropertyUse', `'${label}' is a property, and a statement cannot call one. This is a VBE compile error: Invalid use of property.`, at);
+				push('invalidPropertyUse', t('vba.diag.moduleMembers.isAPropertyAndAStatement', { label }), at);
 				continue;
 			}
 			if (member.signature === undefined && (member.letAccessor || member.setAccessor)) {
 				const setter = member.letAccessor ? 'a Property Let' : 'a Property Set';
-				push('invalidPropertyUse', `'${label}' has ${setter} and no Property Get, so it has no value to read. This is a VBE compile error: Invalid use of property.`, at);
+				push('invalidPropertyUse', t('vba.diag.propertyUse.hasAndNoPropertyGetSo', { label, setter }), at);
 			}
 		}
 	};
@@ -177,7 +178,7 @@ function memberMisuse(member: MemberCompletion, use: MemberUse): { rule: Diagnos
 	if (member.kind === 'method' && member.sub) {
 		// A plain read, `Main = c.M`, is the value rules' (issue #369).
 		if (writes || use.setTarget || use.setRead || use.after === '.') {
-			return { rule: 'subUsedAsValue', message: 'is a Sub, which gives no value and takes no assignment. This is a VBE compile error: Expected Function or variable.' };
+			return { rule: 'subUsedAsValue', message: t('vba.diag.propertyUse.isASubWhichGivesNo') };
 		}
 		return undefined;
 	}
@@ -186,11 +187,11 @@ function memberMisuse(member: MemberCompletion, use: MemberUse): { rule: Diagnos
 	const scalar = type !== undefined && type !== 'variant' && isKnownScalarType(type);
 	if (member.signature !== undefined && (member.knownValue === 'scalar' || member.knownValue === 'empty')
 		&& (!type || type === 'variant') && use.after === '.' && (use.indexed || params.required === 0)) {
-		return { rule: 'variantValueMisuse', message: "returns a Variant that holds no object to take a member of. This will raise Run-time error '424': Object required." };
+		return { rule: 'variantValueMisuse', message: t('vba.diag.propertyUse.returnsAVariantThatHoldsNo') };
 	}
 	// `c.M = 9` with M a Function returning Long (issue #423).
 	if (member.kind === 'method' && scalar && use.target && !use.hasParens) {
-		return { rule: 'assignmentToProcedureName', message: `is a Function returning ${capitalized(type!)}, and a call cannot be assigned to. This is a VBE compile error: Function call on left-hand side of assignment must return Variant or Object.` };
+		return { rule: 'assignmentToProcedureName', message: t('vba.diag.propertyUse.isAFunctionReturningAndA', { type: capitalized(type!) }) };
 	}
 	// `c.M = 5` or `.M = 1` calls M and assigns to what it returns: a
 	// Variant holding a value raises 424, and a Collection, whose Item needs
@@ -200,48 +201,48 @@ function memberMisuse(member: MemberCompletion, use: MemberUse): { rule: Diagnos
 	const holdsValue = member.knownValue === 'empty' || member.knownValue === 'scalar';
 	if (member.kind === 'method' && writes && !use.hasParens && params.required === 0) {
 		if ((type === undefined || type === 'variant') && holdsValue) {
-			return { rule: 'variantValueMisuse', message: "is a Function, so the assignment calls it and assigns to the Variant it returns, which holds no object. This will raise Run-time error '424': Object required." };
+			return { rule: 'variantValueMisuse', message: t('vba.diag.propertyUse.isAFunctionSoTheAssignment') };
 		}
 		if (type === 'collection') {
-			return { rule: 'argumentCount', message: 'is a Function returning a Collection, so the assignment reaches its default member Item, which needs an index. This is a VBE compile error: Argument not optional.' };
+			return { rule: 'argumentCount', message: t('vba.diag.propertyUse.isAFunctionReturningACollection') };
 		}
 	}
 	if (member.kind === 'property' && member.signature === undefined && (member.letAccessor || member.setAccessor)) {
 		// `c.M(1) = 2` with M a Property Set and no Let (issue #414).
 		if (writes && !use.setTarget && use.indexed && member.setAccessor && !member.letAccessor) {
-			return { rule: 'invalidPropertyUse', message: 'has a Property Set and no Property Let, so a value cannot be assigned to it. This is a VBE compile error: Invalid use of property.' };
+			return { rule: 'invalidPropertyUse', message: t('vba.diag.propertyUse.hasAPropertySetAndNo') };
 		}
 		if (use.after === '.') {
-			return { rule: 'invalidPropertyUse', message: `has ${member.letAccessor ? 'a Property Let' : 'a Property Set'} and no Property Get, so it has no value to take a member of. This is a VBE compile error: Invalid use of property.` };
+			return { rule: 'invalidPropertyUse', message: t('vba.diag.propertyUse.hasAndNoPropertyGetSo2', { arg: member.letAccessor ? 'a Property Let' : 'a Property Set' }) };
 		}
 		// `c.M(1) = 2` with a Let that takes only the value (issue #414,
 		// measured in Excel 16.0).
 		if (use.target && use.indexed && member.letAccessor && member.letParamCount === 1) {
-			return { rule: 'invalidPropertyUse', message: 'has a Property Let that takes no index and no Property Get, so an element of it cannot be assigned. This is a VBE compile error: Invalid use of property.' };
+			return { rule: 'invalidPropertyUse', message: t('vba.diag.propertyUse.hasAPropertyLetThatTakes') };
 		}
 		return undefined;
 	}
 	// A plain read of a property is argument-count's (issue #224).
 	if (params.required > 0 && !use.hasParens && !writes && !use.setTarget && !use.statementCall && (member.kind === 'method' || use.setRead || use.after === '.')) {
-		return { rule: 'argumentCount', message: `needs ${params.required === 1 ? 'an argument' : `${params.required} arguments`}, and is read here with none. This is a VBE compile error: Argument not optional.` };
+		return { rule: 'argumentCount', message: t('vba.diag.propertyUse.needsAndIsReadHereWith', { arg: params.required === 1 ? 'an argument' : `${params.required} arguments` }) };
 	}
 	if (scalar && !use.indexed && use.after === '.') {
-		return { rule: 'scalarMemberAccess', message: `holds ${article(type!)} ${capitalized(type!)}, which has no members. This is a VBE compile error: Invalid qualifier.` };
+		return { rule: 'scalarMemberAccess', message: t('vba.diag.propertyUse.holdsWhichHasNoMembersThis', { type: article(type!), type2: capitalized(type!) }) };
 	}
 	if (scalar && !use.indexed && use.after?.toLowerCase() === 'is') {
-		return { rule: 'isOperatorNonObject', message: `holds ${article(type!)} ${capitalized(type!)}, which Is cannot compare with an object. This is a VBE compile error: Type mismatch.` };
+		return { rule: 'isOperatorNonObject', message: t('vba.diag.propertyUse.holdsWhichIsCannotCompareWith', { type: article(type!), type2: capitalized(type!) }) };
 	}
 	const getOnly = member.kind === 'property' && member.signature !== undefined && !member.letAccessor && !member.setAccessor && !member.writable;
 	if (getOnly && scalar && use.indexed && params.total === 0) {
 		if (use.target && type === 'string') {
-			return { rule: 'readonlyMemberAssignment', message: 'has a Property Get and no Property Let, so an element of it cannot be assigned. This is a VBE compile error: Can\'t assign to read-only property.' };
+			return { rule: 'readonlyMemberAssignment', message: t('vba.diag.propertyUse.hasAPropertyGetAndNo') };
 		}
 		if (!writes) {
-			return { rule: 'argumentCount', message: 'is a Property Get that takes no argument, so it cannot be given one. This is a VBE compile error: Wrong number of arguments or invalid property assignment.' };
+			return { rule: 'argumentCount', message: t('vba.diag.propertyUse.isAPropertyGetThatTakes') };
 		}
 	}
 	if (member.kind === 'property' && member.signature === undefined && type === 'collection' && !use.indexed && use.after !== undefined && SCALAR_OPERATOR_TEXT.has(use.after)) {
-		return { rule: 'collectionOperand', message: `is a Collection: its default member Item needs an index, so '${use.after}' has no value to work on. This is a VBE compile error: Argument not optional.` };
+		return { rule: 'collectionOperand', message: t('vba.diag.propertyUse.isACollectionItsDefaultMember', { after: use.after }) };
 	}
 	return undefined;
 }

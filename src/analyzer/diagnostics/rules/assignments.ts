@@ -129,6 +129,7 @@ import {
 } from '../walker';
 import { nameMentions } from './shared';
 import { operatorYieldsNull } from '../nullOperators';
+import { t } from '../../i18n';
 
 /**
  * Rule: assigning to a constant is illegal. High-confidence form only - the
@@ -183,7 +184,7 @@ export function checkConstAssignment(
 			if (binding.definitions.some((definition) => definition.kind === 'constant' || definition.kind === 'enumMember')) {
 				push(
 					'constAssignment',
-					`Cannot assign to constant '${hit.name}'.`,
+					t('vba.diag.assignments.cannotAssignToConstant', { name: hit.name }),
 					hit.span,
 				);
 				return;
@@ -421,15 +422,15 @@ export function checkAssignmentTypes(
 		const facts = objectFactsFor(type);
 		if (facts.holding || facts.readOnlyDefault) {
 			const member = facts.holding?.name ?? facts.readOnlyDefault;
-			push('invalidPropertyUse', `Assignment through '${label}' reaches the default member ${member} of ${type}, which has no writable Let contract. This is a VBE compile error: Invalid use of property.`, span);
+			push('invalidPropertyUse', t('vba.diag.assignments.assignmentThroughReachesTheDefaultMember', { label, member, type }), span);
 			return true;
 		}
 		if (facts.verdict === 'argument') {
-			push('argumentCount', `Argument not optional: '${label}' returns ${type}, whose default member requires an index before a Let can reach it. This is a VBE compile error.`, span);
+			push('argumentCount', t('vba.diag.assignments.argumentNotOptionalReturnsWhoseDefault', { label, type }), span);
 			return true;
 		}
 		if (facts.verdict === 'noDefault') {
-			push('runtimeMemberNotFound', `'${label}' returns ${type}, which has no default member to receive this Let assignment. This will raise Run-time error '438': Object doesn't support this property or method, or error '91' if the returned object is Nothing.`, span);
+			push('runtimeMemberNotFound', t('vba.diag.assignments.returnsWhichHasNoDefaultMember', { label, type }), span);
 			return true;
 		}
 		return false;
@@ -654,13 +655,13 @@ export function checkAssignmentTypes(
 			const expected = declared.resolved ? declared.asType : undefined;
 			const facts = expected ? objectFactsFor(expected) : undefined;
 			if (facts?.readOnlyDefault) {
-				push('readonlyMemberAssignment', `Assignment to '${element.label}' reaches the default member ${facts.readOnlyDefault} of ${expected}, a Property Get with no Property Let. This is a VBE compile error: Invalid use of property.`, element.span);
+				push('readonlyMemberAssignment', t('vba.diag.assignments.assignmentToReachesTheDefaultMember', { label: element.label, readOnlyDefault: facts.readOnlyDefault, expected }), element.span);
 				return;
 			}
 			if (expected && objectFactsFor(expected).verdict === 'argument') {
 				push(
 					'setRequired',
-					`Assignment to '${element.label}' requires Set: the default member of ${expected} takes an argument, so a Let cannot reach it. This is a VBE compile error: ${normalizeType(expected) === 'collection' ? 'Argument not optional' : 'Invalid use of property'}.`,
+					t('vba.diag.assignments.assignmentToRequiresSetTheDefault', { label: element.label, expected, arg: normalizeType(expected) === 'collection' ? 'Argument not optional' : 'Invalid use of property' }),
 					element.span,
 				);
 			}
@@ -685,7 +686,7 @@ export function checkAssignmentTypes(
 			if (getter.kind === 'function' && !resolveObjectType(declared)) { return false; }
 			const parameters = procedureParamsFromSymbol(getter);
 			if (!named.indexed && parameters.some(param => !param.optional && !param.paramArray)) {
-				push('argumentCount', `Argument not optional: '${root}' requires a getter argument.`, {start:span.start+target[0].start,end:span.start+target[0].end});
+				push('argumentCount', t('vba.diag.assignments.argumentNotOptionalRequiresAGetter', { root }), {start:span.start+target[0].start,end:span.start+target[0].end});
 				return true;
 			}
 			const resultIndexed = named.indexed && target.length > named.index + 3 && parameters.length === 0;
@@ -698,7 +699,7 @@ export function checkAssignmentTypes(
 				? (ownGetterValues ??= classMemberValues(source, symbols.root.children ?? [])).get(getter.name.toLowerCase())
 				: projectGetterKnownValue(memberCtx, getter.moduleName, getter.name);
 			if (value !== 'scalar' && value !== 'empty') { return false; }
-			push('variantValueMisuse', `'${root}' has only a Property Get returning a Variant that holds no object. The Let writes through its returned value, which cannot receive a property assignment. This will raise Run-time error '424': Object required.`, { start: span.start + target[0].start, end: span.start + target[0].end });
+			push('variantValueMisuse', t('vba.diag.assignments.hasOnlyAPropertyGetReturning', { root }), { start: span.start + target[0].start, end: span.start + target[0].end });
 			return true;
 		}
 
@@ -743,7 +744,7 @@ export function checkAssignmentTypes(
 			if (problem) { push(problem.code, problem.message, problem.span); return true; }
 			const reason = actual && incompatibilityReason(expected, actual);
 			if (reason) {
-				push('assignmentTypeMismatch', `Assignment to '${name}' expects ${declared}, but got ${actual!.label}. ${reason}`, actual!.span);
+				push('assignmentTypeMismatch', t('vba.diag.assignments.assignmentToExpectsButGot', { name, declared, label: actual!.label, reason }), actual!.span);
 			}
 			return true;
 		}
@@ -782,14 +783,14 @@ export function checkAssignmentTypes(
 				if (memberCtx.model?.hostName === 'Word') {
 					push(
 						'setRequiresObject',
-						`'${assignment.name}' names the document module itself, which no assignment can replace. This is a VBE compile error: Invalid use of property.`,
+						t('vba.diag.assignments.namesTheDocumentModuleItselfWhich', { name: assignment.name }),
 						assignment.span,
 					);
 					return;
 				}
 				push(
 					'setRequired',
-					`'${assignment.name}' names the document module itself: a Let reaches it through its default member, which a document does not have, and a Set cannot replace it either. This will raise Run-time error '438': Object doesn't support this property or method.`,
+					t('vba.diag.assignments.namesTheDocumentModuleItselfA', { name: assignment.name }),
 					assignment.span,
 				);
 				return;
@@ -821,7 +822,7 @@ export function checkAssignmentTypes(
 				if (holding) {
 					push(
 						'invalidPropertyUse',
-						`Assignment to '${assignment.name}' reaches the default member ${holding.name} of ${expected}, which holds an object (${holding.returns}), so a Let cannot write it. This is a VBE compile error: Invalid use of property.`,
+						t('vba.diag.assignments.assignmentToReachesTheDefaultMember2', { name: assignment.name, name2: holding.name, expected, returns: holding.returns }),
 						assignment.span,
 					);
 					return;
@@ -833,7 +834,7 @@ export function checkAssignmentTypes(
 				if (readOnlyDefault) {
 					push(
 						'readonlyMemberAssignment',
-						`Assignment to '${assignment.name}' reaches the default member ${readOnlyDefault} of ${expected}, a Property Get with no Property Let. This is a VBE compile error: Invalid use of property.`,
+						t('vba.diag.assignments.assignmentToReachesTheDefaultMember3', { name: assignment.name, readOnlyDefault, expected }),
 						assignment.span,
 					);
 					return;
@@ -844,7 +845,7 @@ export function checkAssignmentTypes(
 						// A Collection says "Argument not optional"; Excel's
 						// collections, Hyperlinks and Workbooks among them, say
 						// "Invalid use of property" (issue #221, measured).
-						`Assignment to '${assignment.name}' requires Set: the default member of ${expected} takes an argument, so a Let cannot reach it. This is a VBE compile error: ${normalizeType(expected) === 'collection' ? 'Argument not optional' : 'Invalid use of property'}.`,
+						t('vba.diag.assignments.assignmentToRequiresSetTheDefault2', { name: assignment.name, expected, arg: normalizeType(expected) === 'collection' ? 'Argument not optional' : 'Invalid use of property' }),
 						assignment.span,
 					);
 				} else if (verdict === 'noDefault') {
@@ -863,7 +864,7 @@ export function checkAssignmentTypes(
 							: `This will raise Run-time error '438': Object doesn't support this property or method, or '91' while it is Nothing.`;
 					push(
 						'setRequired',
-						`Assignment to '${assignment.name}' requires Set: ${expected} has no default member for a Let to reach. ${error}`,
+						t('vba.diag.assignments.assignmentToRequiresSetHasNo', { name: assignment.name, expected, error }),
 						assignment.span,
 					);
 				}
@@ -892,7 +893,7 @@ export function checkAssignmentTypes(
 			if (arraySource) {
 				push(
 					'arrayAssignmentToScalar',
-					`Array variable '${arraySource.name}' cannot be assigned to scalar '${assignment.name}'. Assign an array element or use a Variant/array target.`,
+					t('vba.diag.assignments.arrayVariableCannotBeAssignedTo', { name: arraySource.name, name2: assignment.name }),
 					arraySource.span,
 				);
 				return;
@@ -941,7 +942,7 @@ export function checkAssignmentTypes(
 			if (stringArithmetic) {
 				push(
 					'stringArithmeticCoercion',
-					`Assignment to '${assignment.name}' expects ${expected}, but this numeric expression contains ${stringArithmetic.label}. This will raise Run-time error '13': Type mismatch.`,
+					t('vba.diag.assignments.assignmentToExpectsButThisNumeric', { name: assignment.name, expected, label: stringArithmetic.label }),
 					stringArithmetic.span,
 				);
 				return;
@@ -951,7 +952,7 @@ export function checkAssignmentTypes(
 			if (nullCall && isKnownScalarType(normalizeType(expected) ?? '')) {
 				push(
 					'assignmentTypeMismatch',
-					`Assignment to '${assignment.name}' expects ${expected}, but ${nullCall.why}, so it returns Null. Null cannot be coerced to this scalar type. This will raise Run-time error '94': Invalid use of Null.`,
+					t('vba.diag.assignments.assignmentToExpectsButSoIt', { name: assignment.name, expected, why: nullCall.why }),
 					{ start: span.start + nullCall.first.start, end: span.start + nullCall.last.end },
 				);
 				return;
@@ -960,7 +961,7 @@ export function checkAssignmentTypes(
 			if (nullSource && isKnownScalarType(normalizeType(expected) ?? '')) {
 				push(
 					'assignmentTypeMismatch',
-					`Assignment to '${assignment.name}' expects ${expected}, but '${nullSource.name}' ${nullSource.returns ? 'returns Null' : 'holds Null here'}. Null cannot be coerced to this scalar type. This will raise Run-time error '94': Invalid use of Null.`,
+					t('vba.diag.assignments.assignmentToExpectsButNullCannot', { name: assignment.name, expected, name2: nullSource.name, arg: nullSource.returns ? 'returns Null' : 'holds Null here' }),
 					nullSource.span,
 				);
 				return;
@@ -969,7 +970,7 @@ export function checkAssignmentTypes(
 			if (nullValue) {
 				push(
 					'assignmentTypeMismatch',
-					`Assignment to '${assignment.name}' expects ${expected}, but '${nullValue.text}' is Null: an operator on Null gives Null. Null cannot be coerced to this scalar type. This will raise Run-time error '94': Invalid use of Null.`,
+					t('vba.diag.assignments.assignmentToExpectsButIsNull', { name: assignment.name, expected, nullValue: nullValue.text }),
 					nullValue.span,
 				);
 				return;
@@ -980,7 +981,7 @@ export function checkAssignmentTypes(
 				if (reason) {
 					push(
 						'assignmentTypeMismatch',
-						`Assignment to '${assignment.name}' expects ${expected}, but ${knownString.label} here. ${reason.replace('This string literal', 'This string')}`,
+						t('vba.diag.assignments.assignmentToExpectsButHere', { name: assignment.name, expected, label: knownString.label, arg: reason.replace('This string literal', 'This string') }),
 						knownString.span,
 					);
 				}
@@ -998,9 +999,7 @@ export function checkAssignmentTypes(
 			const bounds = actual.numericConstantName !== undefined && actual.numericValue !== undefined ? numericLiteralBounds(normalizeType(expected) ?? '') : undefined;
 			push(
 				'assignmentTypeMismatch',
-				bounds
-					? `Assignment to '${assignment.name}' stores ${actual.numericConstantName}, which is ${actual.numericValue}, in ${/^[AEIOU]/.test(bounds.label) ? 'an' : 'a'} ${bounds.label}, whose range is ${bounds.min} to ${bounds.max}. This will raise Run-time error '6': Overflow.`
-					: `Assignment to '${assignment.name}' expects ${expected}, but got ${actual.label}. ${reason}`,
+				bounds ? t('vba.diag.assignments.assignmentToStoresWhichIsIn', { name: assignment.name, numericConstantName: actual.numericConstantName, numericValue: actual.numericValue, arg: /^[AEIOU]/.test(bounds.label) ? 'an' : 'a', label: bounds.label, min: bounds.min, max: bounds.max }) : t('vba.diag.assignments.assignmentToExpectsButGot2', { name: assignment.name, expected, label: actual.label, reason }),
 				actual.span,
 			);
 		}
@@ -1067,14 +1066,14 @@ function checkArraySetterValue(
 	const span = { start: baseOffset + raw[0].start, end: baseOffset + raw[raw.length - 1].end };
 	const arrayVariable = declared?.isArray && ['localVariable', 'moduleVariable', 'parameter'].includes(declared.kind ?? '');
 	if (arrayVariable && (!indexed || value.length === 3)) {
-		push('arrayTargetAssignment', `Assignment to '${label}' passes a whole array to a Property Let value parameter. This is a VBE compile error: Can't assign to array.`, span);
+		push('arrayTargetAssignment', t('vba.diag.assignments.assignmentToPassesAWholeArray', { label }), span);
 		return;
 	}
 	// Byte-array assignments convert a String value, but not a whole String array.
 	const stringElement = arrayVariable && indexed && value.length > 3 && normalizeType(declared?.asType) === 'string';
 	if (expectedType === 'byte' && ((actualType === 'string' && !typedArray) || stringElement)) { return; }
 	if (value.length === 2 && tokenText(value[0]) === 'new' && normalizeType(value[1].rawText) === 'collection' && !projectDeclaresCollection()) {
-		push('argumentCount', `Assignment to '${label}' reads the Collection's default member Item, which requires an index. This is a VBE compile error: Argument not optional.`, span);
+		push('argumentCount', t('vba.diag.assignments.assignmentToReadsTheCollectionS', { label }), span);
 		return;
 	}
 	const variantVariable = declared?.resolved && !declared.isArray
@@ -1091,7 +1090,7 @@ function checkArraySetterValue(
 	if (wrongElement || (arrayVariable && indexed && value.length > 3) || variantVariable
 		|| (actual && !/\(\s*\)\s*$/.test(actual.type) && isKnownScalarType(normalizeType(coercionType(actual.type)) ?? ''))
 		|| arrayProducedBy(value, sourceNames) || (actual && !typedArray && objectVerdict(actual.type) === 'noDefault')) {
-		push('argumentShapeMismatch', `Assignment to '${label}' passes ${actual?.label ?? 'an array element'}, but the Property Let value parameter requires an array. This is a VBE compile error: Type mismatch: array or user-defined type expected.`, span);
+		push('argumentShapeMismatch', t('vba.diag.assignments.assignmentToPassesButTheProperty', { label, arg: actual?.label ?? 'an array element' }), span);
 	}
 }
 
@@ -1209,7 +1208,7 @@ function arrayAssignmentProblem(
 		const elements = `an array of ${(targetShape.asType ?? 'Variant').replace(/\s*\(\s*\)\s*$/, '')}`;
 		const cannot = (what: string): { code: 'arrayTargetAssignment'; message: string; span: Span } => ({
 			code: 'arrayTargetAssignment',
-			message: `Can't assign to array: '${assignment.name}' is ${elements}, and ${what}. This is a VBE compile error.`,
+			message: t('vba.diag.assignments.canTAssignToArrayIs', { name: assignment.name, elements, what }),
 			span: assignment.span,
 		});
 		if (targetShape.isFixedArray) {
@@ -1237,7 +1236,7 @@ function arrayAssignmentProblem(
 			const what = produced.element === 'empty' ? produced.text : `${produced.text} holds ${produced.element === 'string' ? 'String' : 'Variant'} elements`;
 			return {
 				code: 'assignmentTypeMismatch',
-				message: `Assignment to '${assignment.name}' expects ${elements}, but ${what}. This will raise Run-time error '13': Type mismatch.`,
+				message: t('vba.diag.assignments.assignmentToExpectsButThisWill', { name: assignment.name, elements, what }),
 				span: valueSpan,
 			};
 		}
@@ -1262,13 +1261,13 @@ function arrayAssignmentProblem(
 		if (named?.isArray || /\(\s*\)\s*$/.test(named?.asType ?? '') || member?.isArray
 			|| /\(\s*\)\s*$/.test(member?.returns ?? member?.declaredType ?? '') || (!produced && typedCall && /\(\s*\)\s*$/.test(typedCall.type))) {
 			return {code:arrayFailurePhase === 'compile' ? 'arrayAssignmentToScalar' : 'assignmentTypeMismatch',
-				message:`Type mismatch: assignment to '${assignment.name}' expects ${targetShape.asType}, but this value is a whole typed array. ${arrayFailurePhase === 'compile' ? 'This is a VBE compile error.' : "This will raise Run-time error '13': Type mismatch."}`, span:valueSpan};
+				message:t('vba.diag.assignments.typeMismatchAssignmentToExpectsBut', { name: assignment.name, asType: targetShape.asType, type: arrayFailurePhase === 'compile' ? 'This is a VBE compile error.' : "This will raise Run-time error '13': Type mismatch." }), span:valueSpan};
 		}
 	}
 	if (produced && produced.element !== 'empty' && targetShape && isKnownScalarType(targetType)) {
 		return {
 			code: 'assignmentTypeMismatch',
-			message: `Assignment to '${assignment.name}' expects ${targetShape.asType}, but ${produced.text} is an array. This will raise Run-time error '13': Type mismatch.`,
+			message: t('vba.diag.assignments.assignmentToExpectsButIsAn', { name: assignment.name, asType: targetShape.asType, produced: produced.text }),
 			span: valueSpan,
 		};
 	}
@@ -1526,7 +1525,7 @@ export function checkMissingReturnAssignments(
 		const procLabel = member.procKind === 'PropertyGet' ? 'Property Get' : 'Function';
 		push(
 			'missingReturnAssignment',
-			`${procLabel} '${member.name}' has no return assignment; VBA will return the default value. Assign to '${member.name}' before exit if a value is intended.`,
+			t('vba.diag.assignments.hasNoReturnAssignmentVbaWill', { procLabel, name: member.name }),
 			declaredNameSpan(source, member.span, member.name),
 		);
 	}
@@ -1832,14 +1831,14 @@ function pushObjectAssignmentMismatch(
 	if (reason === SCALAR_OBJECT_ASSIGNMENT_REASON) {
 		push(
 			'setRequiresObject',
-			`Set assigns an object to '${label}', which expects ${expected}, but ${actual?.label} is not an object. This is a VBE compile error: ${scalarError}.`,
+			t('vba.diag.assignments.setAssignsAnObjectToWhich', { label, expected, arg: actual?.label, scalarError }),
 			actual?.span ?? fallback,
 		);
 		return;
 	}
 	push(
 		'assignmentObjectTypeMismatch',
-		`Object assignment to '${label}' expects ${expected}, but got ${actual?.label}. ${reason} This will raise Run-time error '13': Type mismatch.`,
+		t('vba.diag.assignments.objectAssignmentToExpectsButGot', { label, expected, arg: actual?.label, reason }),
 		actual?.span ?? fallback,
 	);
 }
@@ -1910,7 +1909,7 @@ function checkMemberAssignmentTypes(
 			&& !projectDeclaresCollection()) {
 			push(
 				'readonlyMemberAssignment',
-				`Cannot assign to '${assignment.label}': a Collection's Count is a Function returning Long. This is a VBE compile error: Function call on left-hand side of assignment must return Variant or Object.`,
+				t('vba.diag.assignments.cannotAssignToACollectionS', { label: assignment.label }),
 				assignment.memberSpan,
 			);
 			return;
@@ -1937,7 +1936,7 @@ function checkMemberAssignmentTypes(
 			if (vbeError && !lateBoundReceiver(source, assignment.memberSpan.end, memberCtx)) {
 				push(
 					'readonlyMemberAssignment',
-					`Cannot assign to read-only property '${assignment.label}'. This is a VBE compile error: ${vbeError}.`,
+					t('vba.diag.assignments.cannotAssignToReadOnlyProperty', { label: assignment.label, vbeError }),
 					assignment.memberSpan,
 				);
 			} else if (!vbeError && target.kind === 'property' && target.owner === 'Excel.Range'
@@ -1945,7 +1944,7 @@ function checkMemberAssignmentTypes(
 				const alternative = /^(height|width)$/i.test(target.name)
 					? ` Use ${target.name.toLowerCase() === 'height' ? 'RowHeight' : 'ColumnWidth'} to change it.` : '';
 				push('hostReadonlyValueAssignment',
-					`Cannot assign to read-only property '${assignment.label}': it returns a value and has no setter. This assignment fails when it runs.${alternative}`,
+					t('vba.diag.assignments.cannotAssignToReadOnlyProperty2', { label: assignment.label, alternative }),
 					assignment.memberSpan);
 			}
 			return;
@@ -1995,7 +1994,7 @@ function checkMemberAssignmentTypes(
 			if (arrayProblem) { push(arrayProblem.code, arrayProblem.message, arrayProblem.span); return; }
 			const reason = actual && incompatibilityReason(target.declaredType, actual);
 			if (reason) {
-				push('assignmentTypeMismatch', `Assignment to '${assignment.label}' expects ${target.declaredType}, but got ${actual!.label}. ${reason}`, actual!.span);
+				push('assignmentTypeMismatch', t('vba.diag.assignments.assignmentToExpectsButGot3', { label: assignment.label, declaredType: target.declaredType, label2: actual!.label, reason }), actual!.span);
 				return;
 			}
 		}
@@ -2018,7 +2017,7 @@ function checkMemberAssignmentTypes(
 			&& isFormOwner(target.owner)) {
 			push(
 				'setRequiresObject',
-				`'${assignment.label}' is a control on the form ${target.owner}, which no Set can replace. This is a VBE compile error: Invalid use of property.`,
+				t('vba.diag.assignments.isAControlOnTheForm', { label: assignment.label, owner: target.owner }),
 				assignment.memberSpan,
 			);
 			return;
@@ -2046,13 +2045,13 @@ function checkMemberAssignmentTypes(
 				if (returned && checkReturnedObjectDefault(returned,assignment.label,assignment.memberSpan)) { return; }
 				const type = normalizeType(returned);
 				if ((!type || type === 'variant') && (target.knownValue === 'scalar' || target.knownValue === 'empty')) {
-					push('variantValueMisuse', `'${assignment.label}' has only a Property Get returning a Variant that holds no object. The Let writes through its returned value, which cannot receive a property assignment. This will raise Run-time error '424': Object required.`, assignment.memberSpan);
+					push('variantValueMisuse', t('vba.diag.assignments.hasOnlyAPropertyGetReturning2', { label: assignment.label }), assignment.memberSpan);
 				}
 				return;
 			}
 			push(
 				'readonlyMemberAssignment',
-				`Cannot assign to read-only property '${assignment.label}'.${runtimeTarget ? " This is a VBE compile error: Can't assign to read-only property." : ''}`,
+				t('vba.diag.assignments.cannotAssignToReadOnlyProperty3', { label: assignment.label, arg: runtimeTarget ? " This is a VBE compile error: Can't assign to read-only property." : '' }),
 				assignment.memberSpan,
 			);
 			return;
@@ -2072,7 +2071,7 @@ function checkMemberAssignmentTypes(
 			if (expected && isKnownScalarType(normalizeType(expected) ?? '') && !target.setAccessor) {
 				push(
 					'setRequiresObject',
-					`Set assignment requires an object-valued target, but '${assignment.label}' expects ${expected}.`,
+					t('vba.diag.assignments.setAssignmentRequiresAnObjectValued', { label: assignment.label, expected }),
 					assignment.memberSpan,
 				);
 				return;
@@ -2082,7 +2081,7 @@ function checkMemberAssignmentTypes(
 			if (target.letAccessor && !target.setAccessor) {
 				push(
 					'setRequiresObject',
-					`Set assignment to '${assignment.label}' needs a Property Set, but the property declares only a Property Let. This is a VBE compile error: Invalid use of property.`,
+					t('vba.diag.assignments.setAssignmentToNeedsAProperty', { label: assignment.label }),
 					assignment.memberSpan,
 				);
 				return;
@@ -2111,7 +2110,7 @@ function checkMemberAssignmentTypes(
 		if (target.setAccessor && !target.letAccessor) {
 			push(
 				'setRequired',
-				`Assignment to '${assignment.label}' requires Set: the property declares a Property Set and no Property Let. This is a VBE compile error: Invalid use of property.`,
+				t('vba.diag.assignments.assignmentToRequiresSetTheProperty', { label: assignment.label }),
 				assignment.memberSpan,
 			);
 			return;
@@ -2119,7 +2118,7 @@ function checkMemberAssignmentTypes(
 		if (!target.letAccessor && isKnownObjectAssignmentType(expected, memberCtx, resolveObjectType)) {
 			push(
 				'setRequired',
-				`Object assignment to '${assignment.label}' requires Set because it expects ${expected}.`,
+				t('vba.diag.assignments.objectAssignmentToRequiresSetBecause', { label: assignment.label, expected }),
 				assignment.memberSpan,
 			);
 			return;
@@ -2149,7 +2148,7 @@ function checkMemberAssignmentTypes(
 		if (stringArithmetic) {
 			push(
 				'stringArithmeticCoercion',
-				`Assignment to '${assignment.label}' expects ${expected}, but this numeric expression contains ${stringArithmetic.label}. This will raise Run-time error '13': Type mismatch.`,
+				t('vba.diag.assignments.assignmentToExpectsButThisNumeric2', { label: assignment.label, expected, label2: stringArithmetic.label }),
 				stringArithmetic.span,
 			);
 			return;
@@ -2164,7 +2163,7 @@ function checkMemberAssignmentTypes(
 		}
 		push(
 			'assignmentTypeMismatch',
-			`Assignment to '${assignment.label}' expects ${declaredExpected}, but got ${actual.label}. ${reason}`,
+			t('vba.diag.assignments.assignmentToExpectsButGot4', { label: assignment.label, declaredExpected, label2: actual.label, reason }),
 			actual.span,
 		);
 	};
@@ -2288,7 +2287,7 @@ export function checkSetAssignments(
 			if (!targetDeclaredType.resolved && isDocumentModule(target.name)) {
 				push(
 					'setRequiresObject',
-					`'${target.name}' names the document module itself, which no Set can replace. This is a VBE compile error: Invalid use of property.`,
+					t('vba.diag.assignments.namesTheDocumentModuleItselfWhich2', { name: target.name }),
 					target.span,
 				);
 				return;
@@ -2307,7 +2306,7 @@ export function checkSetAssignments(
 			if (control) {
 				push(
 					'setRequiresObject',
-					`'${target.name}' is a control on this form, which no Set can replace. This is a VBE compile error: Invalid use of property.`,
+					t('vba.diag.assignments.isAControlOnThisForm', { name: target.name }),
 					target.span,
 				);
 				return;
@@ -2328,7 +2327,7 @@ export function checkSetAssignments(
 			if (valueControl && valueClass && valueClass !== controlClass) {
 				push(
 					'assignmentObjectTypeMismatch',
-					`Object assignment to '${target.name}' expects ${expected}, but '${value[0].rawText}' is a control of class ${valueControl.returns}. This will raise Run-time error '13': Type mismatch.`,
+					t('vba.diag.assignments.objectAssignmentToExpectsButIs', { name: target.name, expected, token: value[0].rawText, returns: valueControl.returns }),
 					{ start: span.start + value[0].start, end: span.start + value[0].end },
 				);
 				return;
@@ -2344,7 +2343,7 @@ export function checkSetAssignments(
 					const shown = value.map((t) => t.rawText).join('');
 					push(
 						'setRequiresObject',
-						`Set assigns an object reference, but ${shown} is a literal value. This is a VBE compile error: Object required.`,
+						t('vba.diag.assignments.setAssignsAnObjectReferenceBut', { shown }),
 						{ start: span.start + value[0].start, end: span.start + lastTok.end },
 					);
 					return;
@@ -2354,7 +2353,7 @@ export function checkSetAssignments(
 					if (rhsType && isKnownScalarType(rhsType)) {
 						push(
 							'setRequiresObject',
-							`Set assigns an object reference, but '${value[0].rawText}' is declared As ${env.get(value[0].rawText.toLowerCase())}. This is a VBE compile error: Object required.`,
+							t('vba.diag.assignments.setAssignsAnObjectReferenceBut2', { token: value[0].rawText, value: env.get(value[0].rawText.toLowerCase()) }),
 							{ start: span.start + value[0].start, end: span.start + value[0].end },
 						);
 						return;
@@ -2370,7 +2369,7 @@ export function checkSetAssignments(
 			if (isNonObjectUserType) {
 				push(
 					'setRequiresObject',
-					`Set assigns an object reference, but '${target.name}' is declared As ${expected}. This is a VBE compile error: Object required.`,
+					t('vba.diag.assignments.setAssignsAnObjectReferenceBut3', { name: target.name, expected }),
 					target.span,
 				);
 				return;
@@ -2432,7 +2431,7 @@ export function checkSetAssignments(
 			}
 			push(
 				'setRequiresObject',
-				`Set assignment requires an object variable, but '${target.name}' is declared as ${expected}.`,
+				t('vba.diag.assignments.setAssignmentRequiresAnObjectVariable', { name: target.name, expected }),
 				target.span,
 			);
 		}
@@ -2580,8 +2579,7 @@ function midStatementLiteralTargetViolation(
 	return {
 		span: { start: span.start + target[0].start, end: span.start + target[0].end },
 		message:
-			"The target of a Mid statement must be a writable String variable, not a " +
-			`${target[0].kind === 'stringLiteral' ? 'string literal' : 'number'}. Assigning into a literal is a compile error.`,
+			t('vba.diag.assignments.theTargetOfAMidStatement', { arg: target[0].kind === 'stringLiteral' ? 'string literal' : 'number' }),
 	};
 }
 

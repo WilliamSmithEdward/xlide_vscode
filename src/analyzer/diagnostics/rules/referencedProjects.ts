@@ -20,6 +20,7 @@ import { referencedProjectNames, referencedProjectReached, type ReferencedLookup
 import type { VbaSymbol } from '../../symbols/symbolModel';
 import type { PushFn } from '../analysisContext';
 import { absoluteSpan, forEachVariableGroup, statementTokens, tokenName, type ProcedureStatementVisitor } from '../walker';
+import { t } from '../../i18n';
 
 /** The referenced projects and the standard modules they show, lowercased, for one module's analysis. */
 interface ReferencedNames {
@@ -77,7 +78,7 @@ export function checkReferencedProjectNames(
 		...[...(projectModuleNames ?? [])].map((name) => name.toLowerCase()),
 	]);
 	const report = (text: string, span: { start: number; end: number }): void => {
-		push('memberNotFound', `Method or data member not found: '${text}'.`, span);
+		push('memberNotFound', t('vba.diag.referencedProjects.methodOrDataMemberNotFound', { text }), span);
 	};
 	// The qualifiers of names in a type position: `TypeOf o Is ProbeLibrary.Widget`.
 	let typeQualifiers: ReadonlySet<number> | undefined;

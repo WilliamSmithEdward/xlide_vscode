@@ -11,6 +11,7 @@ import { walkEnteringBlocks } from '../dataflow';
 import { stringLiteralValue } from '../typeInference';
 import { activeModuleMembers, forEachVariableGroup, setAssignmentTarget, statementTokensAfterLeadingLabel, tokenName, tokenText } from '../walker';
 import { namesIn } from './shared';
+import { t } from '../../i18n';
 
 export function checkExcelSessionState(
     source: string,
@@ -62,7 +63,7 @@ export function checkExcelSessionState(
                 const name = stringLiteralValue(toks[4].rawText);
                 const taken = [...state].find(([other, held]) => other !== sheet && held !== '' && held.toLowerCase() === name.toLowerCase());
                 if (taken) {
-                    push('sheetNameInvalid', `"${name}" is the name the code gave '${taken[0]}', another sheet it added to ThisWorkbook, and sheet names ignore case. This will raise Run-time error '1004': That name is already taken.`, { start: node.span.start + toks[4].start, end: node.span.start + toks[4].end });
+                    push('sheetNameInvalid', t('vba.diag.excelSessionState.isTheNameTheCodeGave', { name, arg: taken[0] }), { start: node.span.start + toks[4].start, end: node.span.start + toks[4].end });
                 }
                 state.set(sheet, name);
                 return;

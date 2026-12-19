@@ -51,6 +51,7 @@ import {
 	tokenText,
 } from '../walker';
 import { namesIn } from './shared';
+import { t } from '../../i18n';
 
 /** The words an Access SQL statement starts with. */
 const SQL_VERBS: ReadonlySet<string> = new Set(['select', 'insert', 'update', 'delete', 'create', 'alter', 'drop', 'transform', 'parameters', 'procedure']);
@@ -133,7 +134,7 @@ function checkSqlLiterals(span: Span, toks: readonly VbaToken[], isDatabase: (lo
 		}
 		const problem = sqlProblem(kind, stringLiteralValue(arg[0].rawText));
 		if (problem) {
-			push('runtimeArgumentValue', `${problem}.`, { start: span.start + arg[0].start, end: span.start + arg[0].end });
+			push('runtimeArgumentValue', t('vba.diag.accessData.message', { problem }), { start: span.start + arg[0].start, end: span.start + arg[0].end });
 		}
 	}
 	// `DLookup("Nm", "T1", "ID = ")`: criteria that end in a comparison, in
@@ -151,13 +152,11 @@ function checkSqlLiterals(span: Span, toks: readonly VbaToken[], isDatabase: (lo
 		const at = { start: span.start + criteria[0].start, end: span.start + criteria[0].end };
 		const shown = toks[i].rawText;
 		if (COMPARISON_AT_END.test(text)) {
-			push('runtimeArgumentValue', name === 'dlookup'
-				? `The criteria of DLookup end in a comparison with nothing to compare with. This will raise Run-time error '2342': A RunSQL action requires an argument consisting of an SQL statement.`
-				: `The criteria of ${shown} end in a comparison with nothing to compare with. This will raise Run-time error '3075': Syntax error (missing operator) in query expression.`, at);
+			push('runtimeArgumentValue', name === 'dlookup' ? t('vba.diag.accessData.theCriteriaOfDlookupEndIn') : t('vba.diag.accessData.theCriteriaOfEndInA', { shown }), at);
 		} else if (/\b(?:and|or|not)\s*$/i.test(text)) {
-			push('runtimeArgumentValue', `The criteria of ${shown} end in '${/(\w+)\s*$/.exec(text)![1]}' with nothing after it. This will raise Run-time error '3075': Syntax error (missing operator) in query expression.`, at);
+			push('runtimeArgumentValue', t('vba.diag.accessData.theCriteriaOfEndInWith', { shown, arg: /(\w+)\s*$/.exec(text)![1] }), at);
 		} else if (openQuote(text)) {
-			push('runtimeArgumentValue', `The criteria of ${shown} leave a quote open. This will raise Run-time error '3075': Syntax error in string in query expression.`, at);
+			push('runtimeArgumentValue', t('vba.diag.accessData.theCriteriaOfLeaveAQuote', { shown }), at);
 		}
 	}
 }
@@ -359,7 +358,7 @@ function checkRecordsets(
 			if (uses.some((k) => !['.', '!', '('].includes(toks[k + 1]?.rawText ?? ''))) {
 				state.delete(name); // passed whole, which may change it
 			} else if (other.closed && uses.length > 0) {
-				push('hostArgumentOutOfRange', `'${toks[uses[0]].rawText}' was closed above, and a closed recordset has no members. This will raise Run-time error '3420': Object invalid or no longer set.`, at(uses[0], uses[0]));
+				push('hostArgumentOutOfRange', t('vba.diag.accessData.wasClosedAboveAndAClosed', { token: toks[uses[0]].rawText }), at(uses[0], uses[0]));
 				state.delete(name);
 			}
 		}
@@ -372,14 +371,14 @@ function checkRecordsets(
 		const shown = toks[0].rawText;
 		// Any use after Close.
 		if (held.closed) {
-			push('hostArgumentOutOfRange', `'${shown}' was closed above, and a closed recordset has no members. This will raise Run-time error '3420': Object invalid or no longer set.`, at(0, 0));
+			push('hostArgumentOutOfRange', t('vba.diag.accessData.wasClosedAboveAndAClosed2', { shown }), at(0, 0));
 			state.delete(lower!);
 			return;
 		}
 		// `rs!Nm = x`, `rs("Nm") = x`, `rs.Fields("Nm") = x`, `rs.Fields("Nm").Value = x`.
 		if (fieldWrite || (member === 'update' && toks.length === 3)) {
 			if (!held.editing) {
-				push('hostArgumentOutOfRange', `'${shown}' is not being edited: no Edit or AddNew came since it was opened or last updated. This will raise Run-time error '3020': Update or CancelUpdate without AddNew or Edit.`, at(0, eq > 1 ? eq - 1 : 2));
+				push('hostArgumentOutOfRange', t('vba.diag.accessData.isNotBeingEditedNoEdit', { shown }), at(0, eq > 1 ? eq - 1 : 2));
 				state.delete(lower!);
 				return;
 			}
@@ -390,12 +389,12 @@ function checkRecordsets(
 		}
 		if ((member === 'edit' || member === 'addnew' || member === 'delete') && toks.length === 3) {
 			if (held.snapshot || (held.forwardOnly && member !== 'delete')) {
-				push('hostArgumentOutOfRange', `'${shown}' is ${held.snapshot ? 'a snapshot' : 'forward-only'}, which cannot be changed. This will raise Run-time error '3251': Operation is not supported for this type of object.`, at(2, 2));
+				push('hostArgumentOutOfRange', t('vba.diag.accessData.isWhichCannotBeChangedThis', { shown, arg: held.snapshot ? 'a snapshot' : 'forward-only' }), at(2, 2));
 				state.delete(lower!);
 				return;
 			}
 			if (held.readOnly && member !== 'delete') {
-				push('hostArgumentOutOfRange', `'${shown}' was opened dbReadOnly, which cannot be changed. This will raise Run-time error '3027': Cannot update. Database or object is read-only.`, at(2, 2));
+				push('hostArgumentOutOfRange', t('vba.diag.accessData.wasOpenedDbreadonlyWhichCannotBe', { shown }), at(2, 2));
 				state.delete(lower!);
 				return;
 			}

@@ -22,6 +22,7 @@ import type { buildModuleSymbols } from '../../symbols/buildModuleSymbols';
 import { procedureSymbolFor, type PushFn } from '../analysisContext';
 import { stringLiteralValue } from '../typeInference';
 import { activeModuleMembers, forEachStatement, matchParenFrom, statementTokens, tokenName, tokenText } from '../walker';
+import { t } from '../../i18n';
 
 export function checkDeclareStatements(
 	source: string,
@@ -45,7 +46,7 @@ function checkDeclareLine(source: string, declare: DeclareNode, push: PushFn): v
 	const toks = statementTokens(source, declare.span);
 	const at = (tok: VbaToken): Span => ({ start: declare.span.start + tok.start, end: declare.span.start + tok.end });
 	const refuse = (tok: VbaToken, what: string, error: string): void => {
-		push('invalidProcedureHeader', `Declare '${declare.name}': ${what}. This is a VBE compile error: ${error}.`, at(tok));
+		push('invalidProcedureHeader', t('vba.diag.declares.declareThisIsAVbeCompile', { name: declare.name, what, error }), at(tok));
 	};
 	// Lib comes straight after the name, its type character and CDecl:
 	// `Declare PtrSafe Function F () As Long` and `Function F Alias "x" Lib "k"`
@@ -107,7 +108,7 @@ function checkFixedLengthParameter(source: string, param: ParameterNode, push: P
 	}
 	push(
 		'invalidProcedureHeader',
-		`Parameter '${param.name}' is declared As String * ${toks[star + 1]?.rawText ?? 'n'}, and no parameter takes a fixed-length String. This is a VBE compile error: Expected array.`,
+		t('vba.diag.declares.parameterIsDeclaredAsStringAnd', { name: param.name, arg: toks[star + 1]?.rawText ?? 'n' }),
 		{ start: param.span.start + toks[star - 1].start, end: param.span.start + (toks[star + 1] ?? toks[star]).end },
 	);
 }
@@ -168,7 +169,7 @@ export function checkUnusableDeclareCalls(
 				if (!why || toks[i - 1]?.rawText === '.' || toks[i - 1]?.rawText === '!' || toks[i + 1]?.rawText === ':=') {
 					continue;
 				}
-				push('unusableDeclare', `'${toks[i].rawText}' ${why}.`, { start: stmt.span.start + toks[i].start, end: stmt.span.start + toks[i].end });
+				push('unusableDeclare', t('vba.diag.declares.message', { token: toks[i].rawText, why }), { start: stmt.span.start + toks[i].start, end: stmt.span.start + toks[i].end });
 			}
 		}, activity);
 	}

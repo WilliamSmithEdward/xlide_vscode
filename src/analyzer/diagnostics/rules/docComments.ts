@@ -36,6 +36,7 @@ import type { DocBlockLine, DocTagOccurrence } from '../../docs/docComment';
 import type { PushFn, VbaDocCommentFix } from '../analysisContext';
 import { activeModuleMembers } from '../walker';
 import { detectEol, leadingWhitespace, wholeLineSpan } from '../../../vbaSourceScan';
+import { t } from '../../i18n';
 
 type DocumentedMember = ProcedureNode | DeclareNode | EventNode;
 
@@ -152,16 +153,14 @@ function checkMember(
 			returns ??= tag;
 		}
 		if (tag.end === undefined) {
-			report('docTagUnclosed', `This <${tag.tag}> is not closed; end it with </${tag.tag}>.`, tag.open);
+			report('docTagUnclosed', t('vba.diag.docComments.thisIsNotClosedEndIt', { tag: tag.tag }), tag.open);
 			continue;
 		}
 		const empty = tag.text === '' && !tag.hasHints;
 		if (!first && (tag.tag === 'param' || SINGLE_TAGS.has(tag.tag))) {
 			report(
 				'docTagDuplicate',
-				tag.tag === 'param'
-					? `The doc comment already describes parameter '${tag.name}'.`
-					: `The doc comment already has a <${tag.tag}>, and only the first is shown.`,
+				tag.tag === 'param' ? t('vba.diag.docComments.theDocCommentAlreadyDescribesParameter', { name: tag.name }) : t('vba.diag.docComments.theDocCommentAlreadyHasA', { tag: tag.tag }),
 				tag.nameSpan ?? tag.open,
 				[removeFix(block, tag, `Remove the repeated <${tag.tag}>`)],
 			);
@@ -171,7 +170,7 @@ function checkMember(
 			if (!tag.name || !tag.nameSpan) {
 				report(
 					'docParamUnknown',
-					'This <param> has no name="..." to say which parameter it describes.',
+					t('vba.diag.docComments.thisParamHasNoNameTo'),
 					tag.open,
 					[
 						...undescribed.map((param): VbaDocCommentFix => ({
@@ -186,7 +185,7 @@ function checkMember(
 				const nameSpan = tag.nameSpan;
 				report(
 					'docParamUnknown',
-					`'${member.name}' has no parameter named '${tag.name}'.`,
+					t('vba.diag.docComments.hasNoParameterNamed', { name: member.name, name2: tag.name }),
 					nameSpan,
 					[
 						...undescribed.map((param): VbaDocCommentFix => ({
@@ -198,18 +197,18 @@ function checkMember(
 					],
 				);
 			} else if (empty) {
-				report('docParamMissing', `The <param> for '${byName.get(tag.name.toLowerCase())!.name}' is empty.`, tag.open);
+				report('docParamMissing', t('vba.diag.docComments.theParamForIsEmpty', { name: byName.get(tag.name.toLowerCase())!.name }), tag.open);
 			}
 		} else if (tag.tag === 'returns') {
 			if (surface.returns === 'none') {
 				report(
 					'docReturnsUnexpected',
-					`${surface.label} '${member.name}' returns no value, but its doc comment describes one.`,
+					t('vba.diag.docComments.returnsNoValueButItsDoc', { label: surface.label, name: member.name }),
 					tag.open,
 					[removeFix(block, tag, 'Remove the <returns>')],
 				);
 			} else if (empty) {
-				report('docReturnsMissing', 'The <returns> is empty.', tag.open);
+				report('docReturnsMissing', t('vba.diag.docComments.theReturnsIsEmpty'), tag.open);
 			}
 		}
 	}
@@ -224,7 +223,7 @@ function checkMember(
 	for (const param of missing) {
 		report(
 			'docParamMissing',
-			`The doc comment does not describe parameter '${param.name}'.`,
+			t('vba.diag.docComments.theDocCommentDoesNotDescribe', { name: param.name }),
 			param.nameSpan ?? param.span,
 			[
 				{
@@ -239,7 +238,7 @@ function checkMember(
 	if (surface.returns === 'required' && !returns) {
 		report(
 			'docReturnsMissing',
-			`The doc comment does not describe what '${member.name}' returns.`,
+			t('vba.diag.docComments.theDocCommentDoesNotDescribe2', { name: member.name }),
 			member.nameSpan ?? member.span,
 			[{ title: 'Add a <returns>', isPreferred: true, edits: [addReturnsEdit(block)] }],
 		);

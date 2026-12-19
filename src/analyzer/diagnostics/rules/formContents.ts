@@ -7,6 +7,7 @@ import type { BodyNode, ModuleNode, ProcedureNode } from '../../parser/nodes';
 import type { FormControlInfo } from '../../symbols/projectIndex';
 import type { PushFn } from '../analysisContext';
 import { activeModuleMembers, forEachStatement, matchParenFrom, statementAndBranchSpans, statementTokensAfterLeadingLabel, tokenName, tokenText } from '../walker';
+import { t } from '../../i18n';
 
 type Judged = ReadonlyMap<string, FormControlInfo>;
 
@@ -62,11 +63,11 @@ export function checkFormContents(
 						const index = close > 0 ? signedLiteral(toks.slice(i + 4, close)) : undefined;
 						if (index === undefined || index >= 0) { continue; }
 						if (member === 'pages') {
-							reportOnce('runtimeArgumentValue', "Pages indexes start at 0. This will raise Run-time error '5': Invalid procedure call or argument.", at(close));
+							reportOnce('runtimeArgumentValue', t('vba.diag.formContents.pagesIndexesStartAt0This'), at(close));
 						} else if (member === 'selected' && control.type === 'MSForms.ListBox' && toks[close + 1]?.rawText === '=') {
-							reportOnce('hostPropertyValueOutOfRange', "Selected indexes start at 0. This will raise Run-time error '380': Could not set the Selected property. Invalid property value.", at(close));
+							reportOnce('hostPropertyValueOutOfRange', t('vba.diag.formContents.selectedIndexesStartAt0This'), at(close));
 						} else if (member === 'list' && !(isSingleLineIf && s === 0) && i !== start && toks[close + 1]?.rawText !== '=') {
-							reportOnce('hostPropertyValueOutOfRange', "List row indexes start at 0. This will raise Run-time error '381': Could not get the List property. Invalid property array index.", at(close));
+							reportOnce('hostPropertyValueOutOfRange', t('vba.diag.formContents.listRowIndexesStartAt0'), at(close));
 						}
 					}
 				}

@@ -34,6 +34,7 @@ import {
 	statementTokens,
 	tokenText,
 } from '../walker';
+import { t } from '../../i18n';
 
 const PRIVATE_TYPE_MESSAGE =
 	'Private Enum and user defined types cannot be used as parameters or return types for public procedures, public data members, or fields of public user defined types.';
@@ -63,7 +64,7 @@ export function checkRefusedDeclarations(
 		const key = name.toLowerCase();
 		const prior = seen.get(key);
 		if (prior?.some((earlier) => !activity?.mutuallyExclusive(earlier, span))) {
-			push('typeEnumNameConflict', `Two ${kinds} in this module are both named '${name}'. This is a VBE compile error: Ambiguous name detected.`, span);
+			push('typeEnumNameConflict', t('vba.diag.refusedDeclarations.twoInThisModuleAreBoth', { kinds, name }), span);
 		} else if (prior) {
 			prior.push(span);
 		} else {
@@ -77,7 +78,7 @@ export function checkRefusedDeclarations(
 					const value = member.params.at(-1)!;
 					push(
 						'optionalPropertyValue',
-						`The value parameter '${value.name}' of a Property ${member.procKind === 'PropertyLet' ? 'Let' : 'Set'} cannot be Optional. This is a VBE compile error.`,
+						t('vba.diag.refusedDeclarations.theValueParameterOfAProperty', { name: value.name, arg: member.procKind === 'PropertyLet' ? 'Let' : 'Set' }),
 						value.nameSpan ?? value.span,
 					);
 				}
@@ -92,14 +93,14 @@ export function checkRefusedDeclarations(
 					if (param.optional || param.paramArray) {
 						push(
 							'eventParameterForm',
-							`An Event parameter cannot be ${param.paramArray ? 'a ParamArray' : 'Optional'}: '${param.name}' in '${member.name}'. This is a VBE compile error: Syntax error.`,
+							t('vba.diag.refusedDeclarations.anEventParameterCannotBeIn', { arg: param.paramArray ? 'a ParamArray' : 'Optional', name: param.name, name2: member.name }),
 							param.nameSpan ?? param.span,
 						);
 					} else if (param.isArray && param.byVal) {
 						// An array passes ByRef (issue #266, measured).
 						push(
 							'eventParameterForm',
-							`An Event's array parameter must be ByRef: '${param.name}' in '${member.name}'. This is a VBE compile error: Array argument must be ByRef.`,
+							t('vba.diag.refusedDeclarations.anEventSArrayParameterMust', { name: param.name, name2: member.name }),
 							param.nameSpan ?? param.span,
 						);
 					}
@@ -117,7 +118,7 @@ export function checkRefusedDeclarations(
 				if (head === 'private' || head === 'friend') {
 					push(
 						'invalidProcedureHeader',
-						`An Event cannot be ${toks[0].rawText}; an Event is always Public. This is a VBE compile error: Expected: Sub or Function or Property.`,
+						t('vba.diag.refusedDeclarations.anEventCannotBeAnEvent', { token: toks[0].rawText }),
 						{ start: member.span.start + toks[0].start, end: member.span.start + toks[0].end },
 					);
 				}
@@ -127,7 +128,7 @@ export function checkRefusedDeclarations(
 				if (after && tokenText(after) === 'as') {
 					push(
 						'invalidProcedureHeader',
-						`An Event returns nothing, so it takes no As clause: '${member.name}'. This is a VBE compile error: Expected: end of statement.`,
+						t('vba.diag.refusedDeclarations.anEventReturnsNothingSoIt', { name: member.name }),
 						{ start: member.span.start + after.start, end: member.span.start + toks[toks.length - 1].end },
 					);
 				}
@@ -142,7 +143,7 @@ export function checkRefusedDeclarations(
 				if (member.modifier.toLowerCase() === 'static') {
 					push(
 						'staticOutsideProcedure',
-						'Static declares a variable inside a procedure; at module level use Private or Dim. This is a VBE compile error: Invalid outside procedure.',
+						t('vba.diag.refusedDeclarations.staticDeclaresAVariableInsideA'),
 						{ start: member.span.start, end: member.span.start + 'Static'.length },
 					);
 				}
@@ -151,7 +152,7 @@ export function checkRefusedDeclarations(
 				if (member.closed && !member.members.some((enumMember) => !isInactiveNode(activity, enumMember))) {
 					push(
 						'emptyEnum',
-						`Enum '${member.name}' must declare at least one member. This is a VBE compile error: Enum without members not allowed.`,
+						t('vba.diag.refusedDeclarations.enumMustDeclareAtLeastOne', { name: member.name }),
 						member.nameSpan ?? member.span,
 					);
 				}
@@ -164,9 +165,7 @@ export function checkRefusedDeclarations(
 						// number, which a Type block does not take either.
 						push(
 							'typeMemberWithoutType',
-							/^\d+$/.test(field.name)
-								? `A line number cannot label a Type member. This is a VBE compile error: Statement invalid inside Type block.`
-								: `Type member '${field.name}' needs an As clause. This is a VBE compile error: Statement invalid inside Type block.`,
+							/^\d+$/.test(field.name) ? t('vba.diag.refusedDeclarations.aLineNumberCannotLabelA') : t('vba.diag.refusedDeclarations.typeMemberNeedsAnAsClause', { name: field.name }),
 							field.nameSpan ?? field.span,
 						);
 					}
@@ -190,7 +189,7 @@ export function checkRefusedDeclarations(
 				const later = conflict.start > span.start ? conflict : span;
 				push(
 					'typeEnumNameConflict',
-					`A Type and an Enum in this module are both named '${source.slice(later.start, later.end)}'. This is a VBE compile error: Ambiguous name detected.`,
+					t('vba.diag.refusedDeclarations.aTypeAndAnEnumIn', { text: source.slice(later.start, later.end) }),
 					later,
 				);
 				break;
@@ -222,9 +221,7 @@ function checkConstTypes(
 		const vbeError = scope === 'procedure' ? 'Syntax error' : 'Expected: type name';
 		push(
 			'constInvalidType',
-			object
-				? `A Const cannot be declared As Object. This is a VBE compile error: Invalid data type for constant.`
-				: `A Const can only be declared As one of VBA's own types, not As ${asType}. This is a VBE compile error: ${vbeError}.`,
+			object ? t('vba.diag.refusedDeclarations.aConstCannotBeDeclaredAs') : t('vba.diag.refusedDeclarations.aConstCanOnlyBeDeclared', { asType, vbeError }),
 			declaredNameSpan(source, decl.span, decl.name),
 		);
 	}
@@ -264,7 +261,7 @@ function checkPrivateTypesInPublicSignatures(
 	if (privateEnums.size === 0 && (!isObjectModule || privateTypes.size === 0)) {
 		return;
 	}
-	const report = (span: Span): void => push('privateTypeInPublicSignature', `${PRIVATE_TYPE_MESSAGE} This is a VBE compile error.`, span);
+	const report = (span: Span): void => push('privateTypeInPublicSignature', t('vba.diag.refusedDeclarations.thisIsAVbeCompileError', { PRIVATE_TYPE_MESSAGE }), span);
 	const checkParams = (params: readonly ParameterNode[]): void => {
 		for (const param of params) {
 			if (refused(param.asType)) {

@@ -49,6 +49,7 @@ import {
 	tokenText,
 	type ProcedureStatementVisitor,
 } from '../walker';
+import { t } from '../../i18n';
 
 /**
  * Rule: object modules cannot expose certain public declarations as object
@@ -70,7 +71,7 @@ export function checkObjectModulePublicMembers(
 	const report = (kind: string, span: Span, what = `Public ${kind}`): void => {
 		push(
 			'objectModulePublicMember',
-			`${what} are not allowed as Public members of object modules; VBE Compile rejects this declaration.`,
+			t('vba.diag.moduleKind.areNotAllowedAsPublicMembers', { what }),
 			span,
 		);
 	};
@@ -87,7 +88,7 @@ export function checkObjectModulePublicMembers(
 	for (const member of activeModuleMembers(mod, activity)) {
 		if (member.kind === 'VariableGroup' && member.modifier.toLowerCase() === 'global') {
 			for (const decl of member.declarations) {
-				report('variables', declaredNameSpan(source, decl.span, decl.name), 'Global variables');
+				report(t('vba.diag.moduleKind.variables'), declaredNameSpan(source, decl.span, decl.name), 'Global variables');
 			}
 			continue;
 		}
@@ -95,13 +96,13 @@ export function checkObjectModulePublicMembers(
 			for (const decl of member.declarations) {
 				const span = declaredNameSpan(source, decl.span, decl.name);
 				if (member.isConst) {
-					report('constants', span);
+					report(t('vba.diag.moduleKind.constants'), span);
 				} else if (decl.isArray) {
-					report('arrays', span);
+					report(t('vba.diag.moduleKind.arrays'), span);
 				} else if (decl.fixedLength !== undefined) {
-					report('fixed-length strings', span);
+					report(t('vba.diag.moduleKind.fixedLengthStrings'), span);
 				} else if (decl.asType !== undefined && privateTypes.has(decl.asType.trim().toLowerCase())) {
-					report('user-defined types', span);
+					report(t('vba.diag.moduleKind.userDefinedTypes'), span);
 				}
 			}
 			continue;
@@ -110,12 +111,12 @@ export function checkObjectModulePublicMembers(
 		// With no scope keyword a Type or a Declare is Public, and refused the
 		// same way (issue #490, measured in Excel 16.0).
 		if (member.kind === 'Type' && (!member.visibility || isPublicModifier(member.visibility))) {
-			report('user-defined types', declaredNameSpan(source, member.span, member.name));
+			report(t('vba.diag.moduleKind.userDefinedTypes'), declaredNameSpan(source, member.span, member.name));
 			continue;
 		}
 
 		if (member.kind === 'Declare' && (!member.visibility || isPublicModifier(member.visibility))) {
-			report('Declare statements', declaredNameSpan(source, member.span, member.name));
+			report(t('vba.diag.moduleKind.declareStatements'), declaredNameSpan(source, member.span, member.name));
 		}
 	}
 }
@@ -141,7 +142,7 @@ export function checkEventDeclarationModuleKind(
 		}
 		push(
 			'eventDeclarationModuleKind',
-			`Event declaration '${member.name}' is only valid in class, document, or UserForm modules.`,
+			t('vba.diag.moduleKind.eventDeclarationIsOnlyValidIn', { name: member.name }),
 			declaredNameSpan(source, member.span, member.name),
 		);
 	}
@@ -177,7 +178,7 @@ export function checkMeOutsideObjectModule(
 			}
 			push(
 				'meOutsideObjectModule',
-				"'Me' is only valid in a class, document, or UserForm module.",
+				t('vba.diag.moduleKind.meIsOnlyValidInA'),
 				absoluteSpan(stmt.span, toks[i]),
 			);
 		}
@@ -219,33 +220,33 @@ export function checkWithEventsDeclarations(
 			const nameSpan = declaredNameSpan(source, decl.span, decl.name);
 			if (insideProcedure) {
 				report(
-					`WithEvents variable '${decl.name}' must be declared at module level.`,
+					t('vba.diag.moduleKind.witheventsVariableMustBeDeclaredAt', { name: decl.name }),
 					nameSpan,
 				);
 				continue;
 			}
 			if (!isObjectModuleKind(moduleKind)) {
 				report(
-					`WithEvents variable '${decl.name}' is only valid in class, document, or UserForm modules.`,
+					t('vba.diag.moduleKind.witheventsVariableIsOnlyValidIn', { name: decl.name }),
 					nameSpan,
 				);
 				continue;
 			}
 			if (group.modifier.toLowerCase() === 'public') {
 				report(
-					`WithEvents variable '${decl.name}' cannot be declared Public.`,
+					t('vba.diag.moduleKind.witheventsVariableCannotBeDeclaredPublic', { name: decl.name }),
 					nameSpan,
 				);
 			}
 			if (decl.isNew) {
 				report(
-					`WithEvents variable '${decl.name}' cannot be declared As New.`,
+					t('vba.diag.moduleKind.witheventsVariableCannotBeDeclaredAs', { name: decl.name }),
 					nameSpan,
 				);
 			}
 			if (decl.isArray) {
 				report(
-					`WithEvents variable '${decl.name}' cannot be an array.`,
+					t('vba.diag.moduleKind.witheventsVariableCannotBeAnArray', { name: decl.name }),
 					nameSpan,
 				);
 			}
@@ -267,14 +268,14 @@ export function checkWithEventsDeclarations(
 				: undefined;
 			if (parts.length === 1 && parts[0] === 'vba.collection') {
 				report(
-					`WithEvents variable '${decl.name}' is declared As ${decl.asType}, a single name no type has. This is a VBE compile error: User-defined type not defined.`,
+					t('vba.diag.moduleKind.witheventsVariableIsDeclaredAsA', { name: decl.name, asType: decl.asType }),
 					nameSpan,
 				);
 				continue;
 			}
 			if (parts.length === 2 && parts[0] === 'vba' && parts[1] === 'collection') {
 				report(
-					`WithEvents variable '${decl.name}' is declared As ${decl.asType}, VBA's Collection, which does not source automation events.`,
+					t('vba.diag.moduleKind.witheventsVariableIsDeclaredAsVba', { name: decl.name, asType: decl.asType }),
 					nameSpan,
 				);
 				continue;
@@ -284,7 +285,7 @@ export function checkWithEventsDeclarations(
 				: undefined;
 			if (projectType?.kind === 'standardModule' || standardModule) {
 				report(
-					`WithEvents variable '${decl.name}' is declared As ${decl.asType}, and ${standardModule?.name ?? 'Collection'} is a standard module of this project. This is a VBE compile error: A module is not a valid type.`,
+					t('vba.diag.moduleKind.witheventsVariableIsDeclaredAsAnd', { name: decl.name, asType: decl.asType, name2: standardModule?.name ?? 'Collection' }),
 					nameSpan,
 				);
 				continue;
@@ -292,12 +293,12 @@ export function checkWithEventsDeclarations(
 			const projectCollectionWithEvents = projectType !== undefined && projectType.members.some((member) => member.kind === 'event');
 			if (normalized === 'object' || normalized === 'variant' || normalized === undefined) {
 				report(
-					`WithEvents variable '${decl.name}' must be declared As a specific class that raises events; ${decl.asType ? `'${decl.asType}'` : 'no type'} names none.`,
+					t('vba.diag.moduleKind.witheventsVariableMustBeDeclaredAs', { name: decl.name, type: decl.asType ? `'${decl.asType}'` : 'no type' }),
 					nameSpan,
 				);
 			} else if ((normalized === 'collection' && !projectCollectionWithEvents) || isKnownScalarType(normalized) || (parts.length === 1 && objectModuleWithoutEvents(parts[0]))) {
 				report(
-					`WithEvents variable '${decl.name}' is declared As ${decl.asType}, which does not source automation events.`,
+					t('vba.diag.moduleKind.witheventsVariableIsDeclaredAsWhich', { name: decl.name, asType: decl.asType }),
 					nameSpan,
 				);
 			}
@@ -348,7 +349,7 @@ export function checkFriendDeclarations(
 			if (hasFriendModifier(member.modifiers) && !isObjectModuleKind(moduleKind)) {
 				push(
 					'friendDeclaration',
-					`Friend procedure '${member.name}' is only valid in class, document, or UserForm modules.`,
+					t('vba.diag.moduleKind.friendProcedureIsOnlyValidIn', { name: member.name }),
 					friendKeywordSpan(source, member.span),
 				);
 			}
@@ -359,7 +360,7 @@ export function checkFriendDeclarations(
 		}
 		push(
 			'friendDeclaration',
-			'Friend can only modify procedure declarations, not variables.',
+			t('vba.diag.moduleKind.friendCanOnlyModifyProcedureDeclarations'),
 			friendKeywordSpan(source, member.span),
 		);
 	}
@@ -393,14 +394,14 @@ export function checkImplementsStatementPlacement(
 	const reportModuleKind = (hit: ImplementsStatementHit): void => {
 		push(
 			'implementsStatementPlacement',
-			`Implements statement '${hit.name}' is only valid in class, document, or UserForm modules.`,
+			t('vba.diag.moduleKind.implementsStatementIsOnlyValidIn', { name: hit.name }),
 			hit.span,
 		);
 	};
 	const reportProcedurePlacement = (hit: ImplementsStatementHit): void => {
 		push(
 			'implementsStatementPlacement',
-			`Implements statement '${hit.name}' must appear in the module declaration section before any procedure.`,
+			t('vba.diag.moduleKind.implementsStatementMustAppearInThe', { name: hit.name }),
 			hit.span,
 		);
 	};
@@ -511,9 +512,7 @@ export function checkRaiseEventTargets(
 						if (expected !== undefined && hit.argumentCount !== undefined && hit.argumentCount !== expected) {
 							push(
 								'raiseEventArgumentCount',
-								hit.argumentCount > expected
-									? `Event '${hit.name}' takes ${expected} argument${expected === 1 ? '' : 's'}, and RaiseEvent passes ${hit.argumentCount}. This is a VBE compile error: Wrong number of arguments or invalid property assignment.`
-									: `Event '${hit.name}' takes ${expected} argument${expected === 1 ? '' : 's'}, and RaiseEvent passes ${hit.argumentCount}. This is a VBE compile error: Argument not optional.`,
+								hit.argumentCount > expected ? t('vba.diag.moduleKind.eventTakesArgumentAndRaiseeventPasses', { name: hit.name, expected, arg: expected === 1 ? '' : 's', argumentCount: hit.argumentCount }) : t('vba.diag.moduleKind.eventTakesArgumentAndRaiseeventPasses2', { name: hit.name, expected, arg: expected === 1 ? '' : 's', argumentCount: hit.argumentCount }),
 								hit.span,
 							);
 						}
@@ -521,7 +520,7 @@ export function checkRaiseEventTargets(
 					}
 					push(
 						'raiseEventUndeclaredEvent',
-						`Event '${hit.name}' is not declared in this module, so it cannot be raised with RaiseEvent.`,
+						t('vba.diag.moduleKind.eventIsNotDeclaredInThis', { name: hit.name }),
 						hit.span,
 					);
 				}
@@ -589,7 +588,7 @@ export function checkRaiseEventArguments(
 					}
 					const span = { start: lineSpan.start + slot[0].start, end: lineSpan.start + slot[slot.length - 1].end };
 					if (slot[1]?.rawText === ':=') {
-						push('malformedStatement', `RaiseEvent passes its arguments by position; '${slot[0].rawText}:=' names one. This is a VBE compile error: Syntax error.`, span);
+						push('malformedStatement', t('vba.diag.moduleKind.raiseeventPassesItsArgumentsByPosition', { token: slot[0].rawText }), span);
 						return;
 					}
 					const expected = normalizeType(param.asType) ?? 'variant';
@@ -605,7 +604,7 @@ export function checkRaiseEventArguments(
 							|| (actual === 'longlong' && expected === 'longptr')
 							|| (actual === 'longptr' && expected === 'longlong');
 						if (actual && actual !== 'variant' && !sameByRef && isKnownScalarType(actual) && isKnownScalarType(expected)) {
-							push('byRefArgumentTypeMismatch', `'${slot[0].rawText}' is declared As ${capitalized(actual)}, but parameter '${param.name}' of Event '${eventName}' is ByRef As ${param.asType}. This is a VBE compile error: ByRef argument type mismatch.`, span);
+							push('byRefArgumentTypeMismatch', t('vba.diag.moduleKind.isDeclaredAsButParameterOf', { token: slot[0].rawText, arg: capitalized(actual), name: param.name, eventName, asType: param.asType }), span);
 						}
 						return;
 					}
@@ -614,7 +613,7 @@ export function checkRaiseEventArguments(
 						return;
 					}
 					if (slot.length === 1 && slot[0].kind === 'stringLiteral' && isInvalidNumericString(stringLiteralValue(slot[0].rawText))) {
-						push('argumentTypeMismatch', `Argument '${param.name}' of Event '${eventName}' expects ${param.asType}, but got ${slot[0].rawText}, which is no number. This will raise Run-time error '13': Type mismatch.`, span);
+						push('argumentTypeMismatch', t('vba.diag.moduleKind.argumentOfEventExpectsButGot', { name: param.name, eventName, asType: param.asType, token: slot[0].rawText }), span);
 						return;
 					}
 					const negative = slot.length === 2 && slot[0].rawText === '-';
@@ -622,7 +621,7 @@ export function checkRaiseEventArguments(
 					const raw = literal?.kind === 'integerLiteral' && slot.length === (negative ? 2 : 1) ? parseVbaIntegerLiteral(literal.rawText) : undefined;
 					const value = raw === undefined ? undefined : negative ? -raw : raw;
 					if (value !== undefined && (value < range[0] || value > range[1])) {
-						push('argumentTypeMismatch', `Argument '${param.name}' of Event '${eventName}' expects ${param.asType}, but got ${value}, which does not fit. This will raise Run-time error '6': Overflow.`, span);
+						push('argumentTypeMismatch', t('vba.diag.moduleKind.argumentOfEventExpectsButGot2', { name: param.name, eventName, asType: param.asType, value }), span);
 					}
 				});
 			}
@@ -766,7 +765,7 @@ export function checkDeclarePtrSafeForWin64(
 		}
 		push(
 			'declareMissingPtrSafe',
-			`Declare statement '${member.name}' must include PtrSafe when compiling for 64-bit Office.`,
+			t('vba.diag.moduleKind.declareStatementMustIncludePtrsafeWhen', { name: member.name }),
 			declaredNameSpan(source, member.span, member.name),
 		);
 	}
@@ -832,7 +831,7 @@ export function checkEventHandlerModuleScope(
 				: `${moduleKind} module`;
 		push(
 			'eventHandlerWrongModule',
-			`'${event.name}' matches a ${event.owner} event handler, but this ${moduleDescription} is not where that event is wired. It will behave like an ordinary procedure here.`,
+			t('vba.diag.moduleKind.matchesAEventHandlerButThis', { name: event.name, owner: event.owner, moduleDescription }),
 			declaredNameSpan(source, member.span, member.name),
 		);
 	}

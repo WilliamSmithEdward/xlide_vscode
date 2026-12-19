@@ -41,6 +41,7 @@ import {
 } from '../typeInference';
 import type { ProcedureExpressionVisitor } from '../exprWalk';
 import { caseComparisonOperator } from '../statementOperands';
+import { t } from '../../i18n';
 
 /**
  * Binary operators that require scalar operands (MS-VBAL 5.6). Excludes `Is`
@@ -71,7 +72,7 @@ export function checkBinaryOperandScalar(
 			if (operation?.nothing) {
 				push(
 					'nonScalarBinaryOperand',
-					`The '${operation.operator}' operator needs a value, and Nothing is an object reference. This is a VBE compile error: Invalid use of object.`,
+					t('vba.diag.binaryOperandScalar.theOperatorNeedsAValueAnd', { operator: operation.operator }),
 					operation.nothing.span,
 				);
 				return;
@@ -86,7 +87,7 @@ export function checkBinaryOperandScalar(
 				if (operand.exprKind === 'IdentifierExpr' && shapes.get(operand.name.toLowerCase())?.isArray === true) {
 					push(
 						'nonScalarBinaryOperand',
-						`The '-' operator requires a scalar operand, but '${operand.name}' is declared As an array. This will fail to compile with 'Type mismatch'.`,
+						t('vba.diag.binaryOperandScalar.theOperatorRequiresAScalarOperand', { name: operand.name }),
 						operand.span,
 					);
 					return;
@@ -100,7 +101,7 @@ export function checkBinaryOperandScalar(
 			if (comparand) {
 				push(
 					'nonScalarBinaryOperand',
-					`The Case's '${comparison}' comparison requires a scalar operand, but ${comparand.detail}. This will fail to compile with 'Type mismatch'.`,
+					t('vba.diag.binaryOperandScalar.theCaseSComparisonRequiresA', { comparison, detail: comparand.detail }),
 					comparand.span,
 				);
 				return;
@@ -117,7 +118,7 @@ export function checkBinaryOperandScalar(
 			if (offender) {
 				push(
 					'nonScalarBinaryOperand',
-					`The '${expr.operator}' operator requires a scalar operand, but ${offender.detail}. This will fail to compile with 'Type mismatch'.`,
+					t('vba.diag.binaryOperandScalar.theOperatorRequiresAScalarOperand2', { operator: expr.operator, detail: offender.detail }),
 					offender.span,
 				);
 			}
