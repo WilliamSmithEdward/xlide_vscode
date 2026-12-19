@@ -37,7 +37,7 @@ const canonicalMessages = new Map<string, string>([
 	...Object.entries(CANONICAL_VBA_HOVER_MESSAGES),
 	...Object.entries(CANONICAL_VBA_REFACTOR_MESSAGES),
 ]);
-let activeOverrides: Readonly<Record<string, string>> | null = null;
+let activeOverrides: Map<string, string> | null = null;
 
 /**
  * Registers canonical English (`en`) templates from analyzer submodules (such
@@ -54,7 +54,17 @@ export function registerCanonicalAnalyzerMessages(entries: Readonly<Record<strin
  * Any key omitted or empty in `catalog` automatically falls back to `en`.
  */
 export function setAnalyzerMessages(catalog: Readonly<Record<string, string>> | null): void {
-	activeOverrides = catalog ? { ...catalog } : null;
+	if (!catalog) {
+		activeOverrides = null;
+		return;
+	}
+	const map = new Map<string, string>();
+	for (const [key, value] of Object.entries(catalog)) {
+		if (typeof value === 'string' && value.length > 0) {
+			map.set(key, value);
+		}
+	}
+	activeOverrides = map.size > 0 ? map : null;
 }
 
 /** Restores the default canonical English (`en`) catalog. */
@@ -75,10 +85,8 @@ export function getCanonicalAnalyzerMessages(): Readonly<Record<string, string>>
 export function getAnalyzerMessages(): Readonly<Record<string, string>> {
 	const out = getCanonicalAnalyzerMessages() as Record<string, string>;
 	if (activeOverrides) {
-		for (const [key, value] of Object.entries(activeOverrides)) {
-			if (typeof value === 'string' && value.length > 0) {
-				out[key] = value;
-			}
+		for (const [key, value] of activeOverrides) {
+			out[key] = value;
 		}
 	}
 	return out;
@@ -100,10 +108,7 @@ export function extractPlaceholders(template: string): Set<string> {
  * fallback and named `{placeholder}` interpolation.
  */
 export function t(key: string, params?: AnalyzerMessageParams): string {
-	const override = activeOverrides?.[key];
-	const template = (typeof override === 'string' && override.length > 0)
-		? override
-		: (canonicalMessages.get(key) ?? key);
+	const template = activeOverrides?.get(key) ?? canonicalMessages.get(key) ?? key;
 	if (!params) {
 		return template;
 	}

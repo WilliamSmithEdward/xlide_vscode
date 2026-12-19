@@ -987,7 +987,7 @@
   "ui.webviews.pqEditor.newDbQueryTitle": "নতুন ডেটাবেস Power Query",
   "ui.webviews.pqEditor.newParameterButton": "+ নতুন প্যারামিটার",
   "ui.webviews.pqEditor.newQueryButton": "+ নতুন কোয়েরি",
-  "ui.webviews.pqEditor.noQueriesEmpty": "কোনো কোয়েরি পাওয়া যায়নি। নতুন একটি তৈরি করতে \"+ Query\"-এ ক্লিক করুন।",
+  "ui.webviews.pqEditor.noQueriesEmpty": "কোনো কোয়েরি পাওয়া যায়নি। নতুন একটি তৈরি করতে \"+ কোয়েরি\"-এ ক্লিক করুন।",
   "ui.webviews.pqEditor.noQuerySelectedCenter": "কোনো Power Query নির্বাচিত নেই। শুরু করতে একটি নতুন কোয়েরি বা প্যারামিটার তৈরি করুন।",
   "ui.webviews.pqEditor.noQuerySelectedRight": "কোনো কোয়েরি নির্বাচিত নেই।",
   "ui.webviews.pqEditor.noWrap": "র‍্যাপ বন্ধ",

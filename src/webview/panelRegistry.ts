@@ -8,6 +8,8 @@ export interface WebviewPanelRegistry<TEntry> {
     /** Stores the entry; the panel's dispose handler must call delete(filePath). */
     set(filePath: string, entry: TEntry): void;
     delete(filePath: string): void;
+    /** Iterates all currently open entries in the registry. */
+    values(): IterableIterator<TEntry>;
 }
 
 /** Singleton-panel registry keyed by canonical project identity. */
@@ -21,6 +23,7 @@ export function createWebviewPanelRegistry<TEntry>(): WebviewPanelRegistry<TEntr
         delete: (filePath) => {
             open.delete(projectIdentityKey(filePath));
         },
+        values: () => open.values(),
     };
 }
 

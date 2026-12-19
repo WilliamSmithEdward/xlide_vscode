@@ -25,7 +25,7 @@ import {
 import { errorMessage } from '../util/errors';
 import { escapeAttr, escapeHtml, randomNonce, scriptJson } from '../webview/html';
 import { projectIdentityKey } from '../projectIdentity';
-import { getActiveUiLanguage, getActiveUiTextDirection, getUiMessageSlice, hasActiveUiMessages, uiT } from '../uiI18n';
+import { getActiveUiLanguage, getActiveUiTextDirection, getUiMessageSlice, hasActiveUiMessages, onDidChangeUiLanguage, uiT } from '../uiI18n';
 import '../uiI18nWebviewsCatalog';
 import {
 	buildLetFormula,
@@ -434,17 +434,25 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 		};
 		this._pqFs.onDidSaveQuery((ev) => onExternalChange(ev, uiT('ui.webviews.pqEditor.sourceMCodeEditor')), null, this._disposables);
 		this._pqFs.onDidNotifyQueryChanged((ev) => onExternalChange(ev, uiT('ui.webviews.pqEditor.sourceWorkbookUpdate')), null, this._disposables);
-		vscode.workspace?.onDidChangeConfiguration?.((event) => {
-			if (this._disposed || !event.affectsConfiguration('xlide.language')) {
-				return;
-			}
-			this._panel.title = uiT(
-				this._isDirty ? 'ui.webviews.pqEditor.panelTitleDirty' : 'ui.webviews.pqEditor.panelTitle',
-				{ fileName: path.basename(this._projectPath) },
-			);
-			this._panel.webview.html = this._renderShellHtml();
-		}, null, this._disposables);
+		const langSub = onDidChangeUiLanguage(() => this._refreshLanguage());
+		this._disposables.push({ dispose: () => langSub.dispose() });
 		void this.refreshState();
+	}
+
+	private _refreshLanguage(): void {
+		if (this._disposed) { return; }
+		const fileName = path.basename(this._projectPath);
+		this._panel.title = uiT(
+			this._isDirty ? 'ui.webviews.pqEditor.panelTitleDirty' : 'ui.webviews.pqEditor.panelTitle',
+			{ fileName },
+		);
+		this._post({
+			type: 'i18n',
+			lang: getActiveUiLanguage(),
+			dir: getActiveUiTextDirection(),
+			htmlTitle: uiT('ui.webviews.pqEditor.htmlTitle', { fileName }),
+			i18n: getUiMessageSlice('ui.webviews.pqEditor.'),
+		});
 	}
 
 	private _post(message: Record<string, unknown>): void {
@@ -1707,7 +1715,7 @@ export function renderPowerQueryEditorShellHtmlForTest(projectPath: string): str
 	}
 	const scriptHtml = `<script nonce="${nonce}">
   const vscode = acquireVsCodeApi();
-  const I18N = ${i18nJson};
+  let I18N = ${i18nJson};
   const i18n = (k, fb) => I18N[k] || fb;
   let state = null;
   let activeTab = 'preview';
@@ -1729,6 +1737,7 @@ export function renderPowerQueryEditorShellHtmlForTest(projectPath: string): str
   let fxExpanded = false;
   const collapsedGroups = new Set();
   let lastDiagnostics = [];
+  let hasLiveDiagnostics = false;
   let diagTimer = null;
   let nextConfirmId = 1;
   const pendingConfirms = new Map();
@@ -2917,6 +2926,7 @@ export function renderPowerQueryEditorShellHtmlForTest(projectPath: string): str
         lastDiagnostics = [];
       }
       lastQueryName = currName;
+      hasLiveDiagnostics = false;
       const tabCode = $('tabCode');
       if (tabCode) {
         const dc = state.diagnosticCount || 0;
@@ -2963,6 +2973,7 @@ export function renderPowerQueryEditorShellHtmlForTest(projectPath: string): str
     } else if (msg.type === 'status') {
       if (msg.message) setStatus(msg.message);
     } else if (msg.type === 'diagnostics') {
+      hasLiveDiagnostics = true;
       lastDiagnostics = msg.diagnostics || [];
       const tabCode = $('tabCode');
       if (tabCode) {
@@ -2990,12 +3001,203 @@ export function renderPowerQueryEditorShellHtmlForTest(projectPath: string): str
         setStatus(i18n('alreadyFormattedStatus', 'M code is already formatted.'));
       }
       scheduleDiagnostics(draftFormula);
+    } else if (msg.type === 'i18n') {
+      applyI18n(msg);
     } else if (msg.type === 'error') {
       previewLoading = false;
       updateRibbonState();
       showError(msg.message);
     }
   });
+
+  function applyI18n(msg) {
+    const prevI18n = I18N;
+    if (msg.lang) document.documentElement.lang = msg.lang;
+    if (msg.dir) document.documentElement.dir = msg.dir;
+    if (msg.htmlTitle) document.title = msg.htmlTitle;
+    I18N = msg.i18n || I18N;
+
+    const ribbon = document.querySelector('.ribbon');
+    if (ribbon) ribbon.setAttribute('aria-label', i18n('ribbonAria', 'Power Query actions'));
+    if ($('btnNewQuery')) $('btnNewQuery').textContent = i18n('addQuery', '+ Query');
+    if ($('btnNewDbQuery')) $('btnNewDbQuery').textContent = i18n('addDatabase', '+ Database');
+    if ($('btnNewParam')) $('btnNewParam').textContent = i18n('addParameter', '+ Parameter');
+    if ($('btnNewGroup')) $('btnNewGroup').textContent = i18n('addGroup', '+ Group');
+
+    const stepLabels = {
+      filter: ['stepFilter', 'Filter'],
+      addColumn: ['stepAddColumn', 'Add Column'],
+      selectCols: ['stepChooseCols', 'Choose Cols'],
+      removeCols: ['stepRemoveCols', 'Remove Cols'],
+      sort: ['stepSort', 'Sort'],
+      group: ['stepGroupBy', 'Group By'],
+      changeType: ['stepChangeType', 'Change Type'],
+      custom: ['stepCustom', '+ Custom Step'],
+    };
+    document.querySelectorAll('[data-step]').forEach(btn => {
+      const entry = stepLabels[btn.getAttribute('data-step')];
+      if (entry) btn.textContent = i18n(entry[0], entry[1]);
+    });
+
+    if ($('btnPreview')) $('btnPreview').textContent = i18n('queryExcel', 'Query Excel');
+    if ($('btnOpenCode')) $('btnOpenCode').textContent = i18n('openMCode', 'Open M Code (IntelliSense)');
+    updateDirtyIndicator();
+    if ($('btnRefresh')) $('btnRefresh').textContent = i18n('refresh', 'Refresh');
+    if ($('btnCloseError')) $('btnCloseError').setAttribute('aria-label', i18n('dismissErrorAria', 'Dismiss error'));
+
+    const fxIn = $('fxInput');
+    if (fxIn) {
+      fxIn.setAttribute('aria-label', i18n('fxInputAria', 'Step M expression'));
+      fxIn.setAttribute('placeholder', i18n('fxPlaceholder', 'Select an Applied Step to edit its M expression (Enter to apply, Shift+Enter for newline, Esc to revert)...'));
+    }
+    const btnExpFx = $('btnExpandFx');
+    if (btnExpFx) {
+      btnExpFx.setAttribute('title', i18n('expandFxTitle', 'Expand or collapse multi-line formula bar'));
+      btnExpFx.setAttribute('aria-label', i18n('expandFxAria', 'Toggle multi-line formula bar'));
+    }
+    if ($('btnApplyFx')) $('btnApplyFx').textContent = i18n('applyStep', 'Apply Step');
+
+    const qHdr = document.querySelector('.pane-queries .pane-header span:first-child');
+    if (qHdr) qHdr.textContent = i18n('queriesHeading', 'Queries');
+    const qSearch = $('querySearch');
+    if (qSearch) {
+      qSearch.setAttribute('aria-label', i18n('filterQueriesAria', 'Filter queries'));
+      qSearch.setAttribute('placeholder', i18n('filterQueriesPlaceholder', 'Filter queries...'));
+    }
+    if ($('queriesList')) $('queriesList').setAttribute('aria-label', i18n('queriesListAria', 'Workbook Power Queries'));
+
+    const tabsBar = document.querySelector('.tabs');
+    if (tabsBar) tabsBar.setAttribute('aria-label', i18n('tabsAria', 'Query views'));
+    const tabPreview = document.querySelector('[data-tab="preview"]');
+    if (tabPreview) tabPreview.textContent = i18n('tabDataPreview', 'Data Preview');
+    const tabDeps = document.querySelector('[data-tab="deps"]');
+    if (tabDeps) tabDeps.textContent = i18n('tabDependencies', 'Dependencies');
+    const tabCode = $('tabCode');
+    if (tabCode) {
+      const dc = hasLiveDiagnostics ? lastDiagnostics.length : (state ? (state.diagnosticCount || 0) : 0);
+      const mFormulaTab = i18n('tabMFormula', 'M Formula');
+      tabCode.textContent = dc > 0 ? (mFormulaTab + ' (' + dc + ')') : mFormulaTab;
+    }
+
+    const sHdr = document.querySelector('.pane-settings > .pane-header span');
+    if (sHdr) sHdr.textContent = i18n('querySettingsHeading', 'Query Settings');
+
+    if ($('sashFx')) {
+      $('sashFx').setAttribute('aria-label', i18n('sashFxAria', 'Resize formula bar'));
+      $('sashFx').setAttribute('title', i18n('sashFxTitle', 'Drag to resize formula bar (double-click to reset)'));
+    }
+    if ($('sashLeft')) {
+      $('sashLeft').setAttribute('aria-label', i18n('sashLeftAria', 'Resize Queries sidebar'));
+      $('sashLeft').setAttribute('title', i18n('sashLeftTitle', 'Drag to resize Queries sidebar (double-click to reset)'));
+    }
+    if ($('sashRight')) {
+      $('sashRight').setAttribute('aria-label', i18n('sashRightAria', 'Resize Query Settings panel'));
+      $('sashRight').setAttribute('title', i18n('sashRightTitle', 'Drag to resize Query Settings panel (double-click to reset)'));
+    }
+    if ($('sashDiag')) {
+      $('sashDiag').setAttribute('aria-label', i18n('sashDiagAria', 'Resize diagnostics panel'));
+      $('sashDiag').setAttribute('title', i18n('sashDiagTitle', 'Drag to resize diagnostics panel (double-click to reset)'));
+    }
+
+    const statusEl = $('statusText');
+    if (statusEl) {
+      const curStatus = statusEl.textContent || '';
+      const knownStatusKeys = [
+        ['loadingStatus', 'Loading Power Queries...'],
+        ['readyStatus', 'Ready'],
+        ['refreshedFromWorkbook', 'Refreshed from workbook.'],
+        ['unsavedChangesStatus', 'Unsaved changes (Ctrl+S to save).'],
+        ['formattedStatus', 'Formatted M code (Ctrl+S to save).'],
+        ['alreadyFormattedStatus', 'M code is already formatted.'],
+        ['previewComplete', 'Preview complete.'],
+        ['previewCancelled', 'Preview cancelled.'],
+      ];
+      if (!state) {
+        setStatus(i18n('loadingStatus', 'Loading Power Queries...'));
+      } else {
+        for (const [sk, fb] of knownStatusKeys) {
+          if (curStatus === (prevI18n[sk] || fb) || curStatus === fb) {
+            setStatus(i18n(sk, fb));
+            break;
+          }
+        }
+      }
+    }
+
+    const qList = $('queriesList');
+    const prevQScroll = qList ? qList.scrollTop : 0;
+    renderQueries();
+    if (qList) qList.scrollTop = prevQScroll;
+
+    if (activeTab === 'code' && $('codeEditor')) {
+      if ($('btnFormatM')) $('btnFormatM').textContent = i18n('formatM', 'Format M');
+      if ($('btnJumpCode')) $('btnJumpCode').textContent = i18n('openInVsCodeEditor', 'Open in VS Code Editor (Full IntelliSense)');
+      renderDiagnosticsPanel();
+    } else {
+      const prevFilterEl = $('previewFilterInput');
+      const filterFocused = prevFilterEl && document.activeElement === prevFilterEl;
+      const filterStart = filterFocused ? prevFilterEl.selectionStart : null;
+      const filterEnd = filterFocused ? prevFilterEl.selectionEnd : null;
+      renderCenter();
+      const nextFilterEl = $('previewFilterInput');
+      if (filterFocused && nextFilterEl) {
+        nextFilterEl.focus();
+        if (typeof filterStart === 'number' && typeof filterEnd === 'number') {
+          try { nextFilterEl.setSelectionRange(filterStart, filterEnd); } catch {}
+        }
+      }
+    }
+
+    const prevDescEl = $('propDesc');
+    const hadDesc = !!prevDescEl;
+    const savedDescVal = prevDescEl ? prevDescEl.value : null;
+    const descFocused = prevDescEl && document.activeElement === prevDescEl;
+    const descSelStart = descFocused ? prevDescEl.selectionStart : null;
+    const descSelEnd = descFocused ? prevDescEl.selectionEnd : null;
+    const descScrollTop = prevDescEl ? prevDescEl.scrollTop : 0;
+    const prevNameEl = $('propName');
+    const nameFocused = prevNameEl && document.activeElement === prevNameEl;
+    const savedNameVal = nameFocused ? prevNameEl.value : null;
+    const nameSelStart = nameFocused ? prevNameEl.selectionStart : null;
+    const nameSelEnd = nameFocused ? prevNameEl.selectionEnd : null;
+    const prevGroupEl = $('propGroup');
+    const savedGroupVal = prevGroupEl ? prevGroupEl.value : null;
+    const prevPrivEl = $('propPrivate');
+    const savedPrivChecked = prevPrivEl ? prevPrivEl.checked : null;
+    const settingsPaneEl = $('settingsPane');
+    const prevSettingsScroll = settingsPaneEl ? settingsPaneEl.scrollTop : 0;
+
+    renderSettings();
+
+    const nextDescEl = $('propDesc');
+    if (hadDesc && nextDescEl && savedDescVal !== null) {
+      nextDescEl.value = savedDescVal;
+      nextDescEl.scrollTop = descScrollTop;
+      if (descFocused) {
+        nextDescEl.focus();
+        if (typeof descSelStart === 'number' && typeof descSelEnd === 'number') {
+          try { nextDescEl.setSelectionRange(descSelStart, descSelEnd); } catch {}
+        }
+      }
+    }
+    const nextNameEl = $('propName');
+    if (nameFocused && nextNameEl) {
+      if (savedNameVal !== null) nextNameEl.value = savedNameVal;
+      nextNameEl.focus();
+      if (typeof nameSelStart === 'number' && typeof nameSelEnd === 'number') {
+        try { nextNameEl.setSelectionRange(nameSelStart, nameSelEnd); } catch {}
+      }
+    }
+    if (savedGroupVal !== null && $('propGroup')) {
+      $('propGroup').value = savedGroupVal;
+    }
+    if (savedPrivChecked !== null && $('propPrivate')) {
+      $('propPrivate').checked = savedPrivChecked;
+    }
+    if (settingsPaneEl) {
+      settingsPaneEl.scrollTop = prevSettingsScroll;
+    }
+  }
 
   vscode.postMessage({ type: 'ready' });
 </script>

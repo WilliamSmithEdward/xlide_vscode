@@ -942,7 +942,7 @@ export function renderFormSceneHtml(scene: FormScene, options: FormPreviewOption
 <body>
 	<div class="work">
 ${interactive ? `	<div class="toolbar" id="toolbar">
-		<span>${esc(uiT('ui.webviews.formDesigner.addLabel'))}</span>
+		<span id="toolboxLabel">${esc(uiT('ui.webviews.formDesigner.addLabel'))}</span>
 		${toolbox.map((k) => `<button class="tool" data-kind="${k}">${k}</button>`).join('')}
 		<label><input type="checkbox" id="snapGrid" checked>${esc(uiT('ui.webviews.formDesigner.grid6pt'))}</label>
 		<label><input type="checkbox" id="snapNeighbors">${esc(uiT('ui.webviews.formDesigner.snapNeighbors'))}</label>
@@ -1067,7 +1067,7 @@ ${interactive ? `	<script nonce="${nonce}">
 	(() => {
 		const vscode = typeof acquireVsCodeApi === 'function' ? acquireVsCodeApi() : undefined;
 		const post = (msg) => { if (vscode) { vscode.postMessage(msg); } };
-		const UI = ${designerI18nJson};
+		let UI = ${designerI18nJson};
 		const ui = (k, fb, params) => {
 			let s = UI[k] || fb;
 			if (params) {
@@ -1079,13 +1079,14 @@ ${interactive ? `	<script nonce="${nonce}">
 		};
 
 		const toolbarEl = document.getElementById('toolbar');
+		const syncToolbarHeight = () => {
+			if (!toolbarEl) { return; }
+			const h = toolbarEl.offsetHeight;
+			if (h > 0) {
+				document.documentElement.style.setProperty('--toolbar-h', h + 'px');
+			}
+		};
 		if (toolbarEl) {
-			const syncToolbarHeight = () => {
-				const h = toolbarEl.offsetHeight;
-				if (h > 0) {
-					document.documentElement.style.setProperty('--toolbar-h', h + 'px');
-				}
-			};
 			syncToolbarHeight();
 			if (typeof ResizeObserver === 'function') {
 				new ResizeObserver(syncToolbarHeight).observe(toolbarEl);
@@ -1294,7 +1295,9 @@ ${interactive ? `	<script nonce="${nonce}">
 					const pick = document.createElement('select');
 					if (!enumOptions.some(([v]) => v === row.value)) {
 						const blank = document.createElement('option');
-						blank.value = row.value; blank.textContent = row.value || ui('defaultOption', '(default)');
+						blank.value = row.value;
+						if (!row.value) { blank.dataset.defaultOption = '1'; }
+						blank.textContent = row.value || ui('defaultOption', '(default)');
 						pick.appendChild(blank);
 					}
 					for (const [v, word] of enumOptions) {
@@ -1608,7 +1611,9 @@ ${interactive ? `	<script nonce="${nonce}">
 		});
 		window.addEventListener('message', (e) => {
 			const m = e.data;
-			if (!m || !markupError) { return; }
+			if (!m) { return; }
+			if (m.type === 'i18n') { applyI18n(m); return; }
+			if (!markupError) { return; }
 			if (m.type === 'markupError') { markupError.textContent = m.message; markupError.style.display = 'block'; }
 			if (m.type === 'markupOk') { markupError.style.display = 'none'; }
 		});
@@ -1819,6 +1824,8 @@ ${interactive ? `	<script nonce="${nonce}">
 			names.sort((a, b) => tabIndexOf(a) - tabIndexOf(b));
 			tabDialog = document.createElement('div');
 			tabDialog.className = 'taborder';
+			tabDialog.dataset.surface = container || FORM_NAME;
+			tabDialog.dataset.empty = names.length === 0 ? '1' : '0';
 			const title = document.createElement('h3');
 			title.textContent = ui('tabOrderOf', 'Tab order of {surface}', { surface: container || FORM_NAME });
 			const list = document.createElement('ol');
@@ -1849,12 +1856,15 @@ ${interactive ? `	<script nonce="${nonce}">
 				paint();
 			};
 			const up = document.createElement('button');
+			up.dataset.action = 'up';
 			up.textContent = ui('moveUp', 'Move Up');
 			up.addEventListener('click', () => move(-1));
 			const down = document.createElement('button');
+			down.dataset.action = 'down';
 			down.textContent = ui('moveDown', 'Move Down');
 			down.addEventListener('click', () => move(1));
 			const apply = document.createElement('button');
+			apply.dataset.action = 'ok';
 			apply.className = 'primary';
 			apply.textContent = ui('ok', 'OK');
 			apply.disabled = names.length === 0;
@@ -1863,6 +1873,7 @@ ${interactive ? `	<script nonce="${nonce}">
 				closeTabOrder();
 			});
 			const cancel = document.createElement('button');
+			cancel.dataset.action = 'cancel';
 			cancel.textContent = ui('cancel', 'Cancel');
 			cancel.addEventListener('click', closeTabOrder);
 			const row = document.createElement('div');
@@ -2024,6 +2035,113 @@ ${interactive ? `	<script nonce="${nonce}">
 			paintZoom();
 		}
 		zoomPick.addEventListener('change', () => { paintZoom(); saveToggles(); });
+
+		const setTrailingLabelText = (controlEl, text) => {
+			if (controlEl && controlEl.nextSibling && controlEl.nextSibling.nodeType === 3) {
+				controlEl.nextSibling.nodeValue = text;
+			}
+		};
+		const setLeadingLabelText = (controlEl, text) => {
+			if (controlEl && controlEl.previousSibling && controlEl.previousSibling.nodeType === 3) {
+				controlEl.previousSibling.nodeValue = text;
+			}
+		};
+		const applyI18n = (m) => {
+			if (m.lang) { document.documentElement.lang = m.lang; }
+			if (m.dir) { document.documentElement.dir = m.dir; }
+			UI = m.ui || UI;
+
+			const tbLabel = document.getElementById('toolboxLabel') || document.querySelector('#toolbar > span:first-child');
+			if (tbLabel) { tbLabel.textContent = ui('addLabel', 'Add:'); }
+			setTrailingLabelText(gridBox, ui('grid6pt', 'Grid 6pt'));
+			setTrailingLabelText(neighborsBox, ui('snapNeighbors', 'Snap to neighbors'));
+
+			if (zFrontBtn) {
+				zFrontBtn.title = ui('frontTitle', 'Bring the selected control to the front');
+				zFrontBtn.textContent = ui('front', 'Front');
+			}
+			if (zBackBtn) {
+				zBackBtn.title = ui('backTitle', 'Send the selected control to the back');
+				zBackBtn.textContent = ui('back', 'Back');
+			}
+			if (tabOrderBtn) {
+				tabOrderBtn.title = ui('tabOrderTitle', 'Set the tab order of this surface');
+				tabOrderBtn.textContent = ui('tabOrder', 'Tab Order');
+			}
+			if (alignPick) {
+				alignPick.title = ui('alignTitle', 'Align the selection to the anchor - the control selected first');
+				const alignLabels = {
+					'': ['alignPlaceholder', 'Align...'],
+					left: ['alignLefts', 'Lefts'],
+					centers: ['alignCenters', 'Centers'],
+					right: ['alignRights', 'Rights'],
+					top: ['alignTops', 'Tops'],
+					middles: ['alignMiddles', 'Middles'],
+					bottom: ['alignBottoms', 'Bottoms'],
+				};
+				for (const opt of alignPick.options) {
+					const entry = alignLabels[opt.value];
+					if (entry) { opt.textContent = ui(entry[0], entry[1]); }
+				}
+			}
+			if (sizePick) {
+				sizePick.title = ui('sameSizeTitle', 'Make the selection the same size as the anchor');
+				const sizeLabels = {
+					'': ['sameSizePlaceholder', 'Same size...'],
+					width: ['sameSizeWidth', 'Width'],
+					height: ['sameSizeHeight', 'Height'],
+					both: ['sameSizeBoth', 'Both'],
+				};
+				for (const opt of sizePick.options) {
+					const entry = sizeLabels[opt.value];
+					if (entry) { opt.textContent = ui(entry[0], entry[1]); }
+				}
+			}
+			setLeadingLabelText(zoomPick, ui('zoomLabel', 'Zoom') + ' ');
+
+			if (gripDots) {
+				gripDots.title = ui('resizeSplitTitle', 'Drag to resize the split between the designer and the markup');
+			}
+			paintSplit();
+			syncToolbarHeight();
+
+			if (propsBody) {
+				const collapseBtn = propsBody.querySelector('.props-collapse');
+				if (collapseBtn) {
+					collapseBtn.title = propsCollapsed
+						? ui('expandPropsTitle', 'Expand the properties pane')
+						: ui('collapsePropsTitle', 'Collapse the properties pane');
+				}
+				propsBody.querySelectorAll('.swatch').forEach((sw) => {
+					sw.title = ui('pickColorTitle', 'Pick a color');
+				});
+				propsBody.querySelectorAll('.fontdrop').forEach((fd) => {
+					fd.title = ui('pickFontTitle', 'Pick a font');
+				});
+				propsBody.querySelectorAll('option[data-default-option="1"]').forEach((opt) => {
+					opt.textContent = ui('defaultOption', '(default)');
+				});
+			}
+
+			if (tabDialog && tabDialog.isConnected) {
+				const surfaceName = tabDialog.dataset.surface || FORM_NAME;
+				const isEmpty = tabDialog.dataset.empty === '1';
+				const h3 = tabDialog.querySelector('h3');
+				if (h3) {
+					h3.textContent = isEmpty
+						? ui('tabOrderEmpty', 'Nothing on {surface} carries a tab order', { surface: surfaceName })
+						: ui('tabOrderOf', 'Tab order of {surface}', { surface: surfaceName });
+				}
+				const upBtn = tabDialog.querySelector('button[data-action="up"]');
+				if (upBtn) { upBtn.textContent = ui('moveUp', 'Move Up'); }
+				const downBtn = tabDialog.querySelector('button[data-action="down"]');
+				if (downBtn) { downBtn.textContent = ui('moveDown', 'Move Down'); }
+				const cancelBtn = tabDialog.querySelector('button[data-action="cancel"]');
+				if (cancelBtn) { cancelBtn.textContent = ui('cancel', 'Cancel'); }
+				const okBtn = tabDialog.querySelector('button[data-action="ok"]');
+				if (okBtn) { okBtn.textContent = ui('ok', 'OK'); }
+			}
+		};
 		document.addEventListener('wheel', (e) => {
 			if (!e.ctrlKey || e.target.closest('.markup-pane')) { return; }
 			e.preventDefault();

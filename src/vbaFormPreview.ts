@@ -42,6 +42,8 @@ import type { DesignerMessage, GestureMessage as GestureMessageAny } from './vba
 import { openOrCreateEventHandler } from './vbaEventHandlerNavigation';
 import { activeFormLaunchTarget, lastFormLaunchTarget, setActiveFormDesigner } from './vbaFormLaunchTarget';
 import { moduleLocationOfDocument } from './vbaDocumentLocation';
+import { getActiveUiLanguage, getActiveUiTextDirection, getUiMessageSlice, onDidChangeUiLanguage } from './uiI18n';
+import './uiI18nWebviewsCatalog';
 
 export const FORM_DESIGNER_VIEW_TYPE = 'xlideFormDesigner';
 
@@ -216,6 +218,7 @@ export function registerFormPreview(
 
 			/** The document text the webview last rendered, to skip repeats. */
 			let lastRenderedText: string | null = null;
+			let showingErrorPage = false;
 			const render = async (selected?: string): Promise<void> => {
 				if (disposed) { return; }
 				try {
@@ -229,15 +232,17 @@ export function registerFormPreview(
 					});
 					if (disposed) { return; }
 					panel.webview.html = html;
+					showingErrorPage = false;
 					lastRenderedText = markup;
 				} catch (err) {
 					lastRenderedText = null;
 					if (disposed) { return; }
-					if (panel.webview.html) {
+					if (panel.webview.html && !showingErrorPage) {
 						// Keep the live designer canvas intact and surface the error on the status strip.
 						void panel.webview.postMessage({ type: 'markupError', message: errorMessage(err) }).then(undefined, () => undefined);
 						return;
 					}
+					showingErrorPage = true;
 					panel.webview.html = renderWebviewErrorPageHtml({
 						title: 'XLIDE Form Designer Error',
 						heading: 'XLIDE Could Not Render This Form',
@@ -433,6 +438,20 @@ export function registerFormPreview(
 				}
 			});
 
+			const languageListener = onDidChangeUiLanguage(() => {
+				if (disposed) { return; }
+				if (showingErrorPage) {
+					void render();
+					return;
+				}
+				void panel.webview.postMessage({
+					type: 'i18n',
+					lang: getActiveUiLanguage(),
+					dir: getActiveUiTextDirection(),
+					ui: getUiMessageSlice('ui.webviews.formDesigner.'),
+				}).then(undefined, () => undefined);
+			});
+
 			panel.onDidDispose(() => {
 				disposed = true;
 				if (changeTimer) { clearTimeout(changeTimer); }
@@ -440,6 +459,7 @@ export function registerFormPreview(
 				saveListener.dispose();
 				viewStateListener.dispose();
 				messageListener.dispose();
+				languageListener.dispose();
 				setActiveFormDesigner(panelOwner, undefined);
 				revokeVbaProjectAuthorization(scratchPath);
 				try { fs.unlinkSync(scratchPath); } catch { /* already gone */ }

@@ -2,7 +2,17 @@
         const toast = document.getElementById('toast');
         let toastTimer;
 
+        for (const input of document.querySelectorAll('input[data-setting-kind="text"]')) {
+            if (input.dataset.committedValue === undefined) {
+                input.dataset.committedValue = input.getAttribute('value') ?? '';
+            }
+        }
+
         restoreGlobalSettingsState();
+
+        window.addEventListener('scroll', persistGlobalSettingsState, { passive: true });
+        document.getElementById('ruleList')?.addEventListener('scroll', persistGlobalSettingsState, { passive: true });
+        document.getElementById('overrideList')?.addEventListener('scroll', persistGlobalSettingsState, { passive: true });
 
         function showToast(message) {
             toast.textContent = message;
@@ -36,6 +46,7 @@
                 return;
             }
             if (target.matches('input[data-setting-kind="text"]')) {
+                target.dataset.committedValue = target.value;
                 persistGlobalSettingsState();
                 vscode.postMessage({
                     type: 'updateSetting',
@@ -82,12 +93,19 @@
         });
 
         document.addEventListener('input', (event) => {
-            const search = event.target.closest?.('#ruleSearch');
-            if (!search) {
+            const target = event.target;
+            if (!(target instanceof HTMLElement)) {
                 return;
             }
-            applyRuleSearch(search.value);
-            persistGlobalSettingsState();
+            const search = target.closest?.('#ruleSearch');
+            if (search) {
+                applyRuleSearch(search.value);
+                persistGlobalSettingsState();
+                return;
+            }
+            if (target.matches('input[data-setting-kind="text"]')) {
+                persistGlobalSettingsState();
+            }
         });
 
         document.addEventListener('click', (event) => {
@@ -95,10 +113,16 @@
             if (!button) {
                 return;
             }
+            const resetKey = button.dataset.resetSetting;
+            for (const input of document.querySelectorAll('input[data-setting-kind="text"]')) {
+                if (input.dataset.settingKey === resetKey) {
+                    input.value = input.dataset.committedValue ?? input.getAttribute('value') ?? '';
+                }
+            }
             persistGlobalSettingsState();
             vscode.postMessage({
                 type: 'resetSetting',
-                key: button.dataset.resetSetting
+                key: resetKey
             });
         });
 
@@ -113,12 +137,28 @@
             }
         }
 
+        function collectTextDrafts() {
+            const drafts = {};
+            for (const input of document.querySelectorAll('input[data-setting-kind="text"]')) {
+                const key = input.dataset.settingKey;
+                if (!key) {
+                    continue;
+                }
+                const committed = input.dataset.committedValue ?? input.getAttribute('value') ?? '';
+                if (input.value !== committed) {
+                    drafts[key] = input.value;
+                }
+            }
+            return drafts;
+        }
+
         function persistGlobalSettingsState() {
             vscode.setState({
                 pageScrollTop: window.scrollY,
                 ruleSearch: document.getElementById('ruleSearch')?.value ?? '',
                 ruleListScrollTop: document.getElementById('ruleList')?.scrollTop ?? 0,
-                overrideListScrollTop: document.getElementById('overrideList')?.scrollTop ?? 0
+                overrideListScrollTop: document.getElementById('overrideList')?.scrollTop ?? 0,
+                textDrafts: collectTextDrafts()
             });
         }
 
@@ -129,17 +169,32 @@
                 ruleSearch.value = state.ruleSearch;
                 applyRuleSearch(state.ruleSearch);
             }
-            requestAnimationFrame(() => {
-                if (typeof state.pageScrollTop === 'number') {
-                    window.scrollTo(0, state.pageScrollTop);
+            if (state.textDrafts && typeof state.textDrafts === 'object') {
+                for (const input of document.querySelectorAll('input[data-setting-kind="text"]')) {
+                    const key = input.dataset.settingKey;
+                    if (key && Object.prototype.hasOwnProperty.call(state.textDrafts, key) && typeof state.textDrafts[key] === 'string') {
+                        input.value = state.textDrafts[key];
+                    }
+                }
+            }
+            const savedPageScrollTop = state.pageScrollTop;
+            const savedRuleListScrollTop = state.ruleListScrollTop;
+            const savedOverrideListScrollTop = state.overrideListScrollTop;
+            const applyScroll = () => {
+                if (typeof savedPageScrollTop === 'number') {
+                    window.scrollTo(0, savedPageScrollTop);
                 }
                 const ruleList = document.getElementById('ruleList');
-                if (ruleList && typeof state.ruleListScrollTop === 'number') {
-                    ruleList.scrollTop = state.ruleListScrollTop;
+                if (ruleList && typeof savedRuleListScrollTop === 'number') {
+                    ruleList.scrollTop = savedRuleListScrollTop;
                 }
                 const overrideList = document.getElementById('overrideList');
-                if (overrideList && typeof state.overrideListScrollTop === 'number') {
-                    overrideList.scrollTop = state.overrideListScrollTop;
+                if (overrideList && typeof savedOverrideListScrollTop === 'number') {
+                    overrideList.scrollTop = savedOverrideListScrollTop;
                 }
-            });
+            };
+            applyScroll();
+            if (typeof requestAnimationFrame === 'function') {
+                requestAnimationFrame(applyScroll);
+            }
         }

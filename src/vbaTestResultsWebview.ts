@@ -12,7 +12,7 @@ import {
 import { bridgeWebviewMessages, createWebviewPanelRegistry } from './webview/panelRegistry';
 import { WEBVIEW_BODY_CSS, WEBVIEW_PRIMARY_BUTTON_CSS, xlideAccentPaletteCss } from './webview/styles';
 import { renderWebviewTemplate } from './webview/templates';
-import { getActiveUiLanguage, getActiveUiTextDirection, hasActiveUiMessages, uiT } from './uiI18n';
+import { getActiveUiLanguage, getActiveUiTextDirection, hasActiveUiMessages, onDidChangeUiLanguage, uiT } from './uiI18n';
 import './uiI18nWebviewsCatalog';
 
 export interface VbaTestResultsOptions {
@@ -24,10 +24,12 @@ interface OpenVbaTestResultsPanelEntry {
     panel: vscode.WebviewPanel;
     options: VbaTestResultsOptions;
     report: VbaTestRunReport;
+    running?: boolean;
 }
 
-interface VbaTestResultsRenderOptions {
+export interface VbaTestResultsRenderOptions {
     canRerunFailed?: boolean;
+    isRunning?: boolean;
 }
 
 interface VbaTestResultsWebviewMessage {
@@ -46,9 +48,11 @@ export function openVbaTestResults(
     if (existing) {
         existing.options = options;
         existing.report = report;
+        existing.running = false;
         existing.panel.title = uiT('ui.webviews.vbaTestResults.panelTitle', { projectName: report.projectName });
         existing.panel.webview.html = renderVbaTestResultsHtml(report, {
             canRerunFailed: Boolean(options.onRerunFailed),
+            isRunning: false,
         });
         existing.panel.reveal(vscode.ViewColumn.Active);
         return existing.panel;
@@ -90,19 +94,23 @@ export function openVbaTestResults(
             await panel.webview.postMessage({ type: 'error', error: uiT('ui.webviews.vbaTestResults.rerunUnavailable') });
             return;
         }
-        await entry.options.onRerunFailed();
+        entry.running = true;
+        try {
+            await entry.options.onRerunFailed();
+        } finally {
+            entry.running = false;
+        }
         await panel.webview.postMessage({ type: 'rerunComplete' });
     });
-    const configSub = vscode.workspace.onDidChangeConfiguration?.((event) => {
-        if (event.affectsConfiguration('xlide.language')) {
-            panel.title = uiT('ui.webviews.vbaTestResults.panelTitle', { projectName: entry.report.projectName });
-            panel.webview.html = renderVbaTestResultsHtml(entry.report, {
-                canRerunFailed: Boolean(entry.options.onRerunFailed),
-            });
-        }
+    const languageSub = onDidChangeUiLanguage(() => {
+        panel.title = uiT('ui.webviews.vbaTestResults.panelTitle', { projectName: entry.report.projectName });
+        panel.webview.html = renderVbaTestResultsHtml(entry.report, {
+            canRerunFailed: Boolean(entry.options.onRerunFailed),
+            isRunning: Boolean(entry.running),
+        });
     });
     panel.onDidDispose(() => {
-        configSub?.dispose();
+        languageSub.dispose();
         messageSub.dispose();
         openVbaTestResultsPanels.delete(report.filePath);
         const subIdx = context.subscriptions.indexOf(panel);
@@ -112,6 +120,7 @@ export function openVbaTestResults(
     });
     panel.webview.html = renderVbaTestResultsHtml(report, {
         canRerunFailed: Boolean(options.onRerunFailed),
+        isRunning: Boolean(entry.running),
     });
     context.subscriptions.push(panel);
     return panel;
@@ -122,6 +131,7 @@ export function setVbaTestResultsRunning(filePath: string, running: boolean): vo
     if (!entry) {
         return;
     }
+    entry.running = running;
     void entry.panel.webview.postMessage({ type: 'setRunning', running });
 }
 
@@ -135,6 +145,8 @@ export function renderVbaTestResultsHtml(
     const timing = runTimingSummary(report);
     const rerunFailedCount = report.results.filter((result) => isRerunnableFailureStatus(result.status)).length;
     const canRerunFailed = Boolean(options.canRerunFailed && rerunFailedCount > 0);
+    const isRunning = Boolean(options.isRunning);
+    const rerunRunningAttrs = isRunning ? ' data-initial-running="true" disabled' : '';
     const rows = report.results.map((result, index) => `
         <tr class="${escapeAttr(result.status)}">
             <td><span class="status">${escapeHtml(statusLabel(result.status))}</span></td>
@@ -182,7 +194,7 @@ export function renderVbaTestResultsHtml(
         STOPPED_LABEL: escapeHtml(timing.stoppedLabel),
         ELAPSED: escapeHtml(uiT('ui.webviews.vbaTestResults.elapsedTotal', { durationMs: report.durationMs })),
         RERUN_ACTIONS: canRerunFailed ? `<div class="actions">
-                    <button type="button" data-action="rerunFailed" title="${escapeAttr(uiT(
+                    <button type="button" data-action="rerunFailed"${rerunRunningAttrs} title="${escapeAttr(uiT(
                         rerunFailedCount === 1
                             ? 'ui.webviews.vbaTestResults.rerunFailedTitleOne'
                             : 'ui.webviews.vbaTestResults.rerunFailedTitleMany',

@@ -405,10 +405,14 @@ export function registerModuleSyncCommands(deps: CommandDeps): vscode.Disposable
                         { promptForFolderAdjustment: true },
                     );
                 },
-                onRefresh: (settings) => buildImportSyncPlanFromSettings(
+                onRefresh: (settings, refreshContext) => buildImportSyncPlanFromSettings(
                     filePath,
                     settings,
-                    { promptForFolderAdjustment: settings.adjustFolderAnnotations === undefined },
+                    {
+                        promptForFolderAdjustment:
+                            refreshContext?.reason !== 'language'
+                            && settings.adjustFolderAnnotations === undefined,
+                    },
                 ),
                 onReloadProjectSettings: () => buildImportSyncPlanFromProjectSettings(filePath),
                 onSaveSettings: (settings) => saveModuleSyncSettings(filePath, 'xlide.importModulesFromFolder', settings),

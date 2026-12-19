@@ -1,5 +1,6 @@
 import { readFileSync } from 'fs';
 import { describe, expect, it } from 'vitest';
+import { loadPatchedPackageJson } from '../helpers/packageManifestNls';
 import { formatVbaModule } from '../../src/analyzer/format/formatModule';
 import { detectSmartBlockOpener } from '../../src/vbaSmartEnter';
 import { VBA_SMART_BLOCK_SNIPPETS } from '../../src/vbaSmartBlockSnippets';
@@ -102,7 +103,7 @@ function loadConfig(): VbaLanguageConfiguration {
 }
 
 function loadPackage(): PackageConfiguration {
-	return JSON.parse(readFileSync('package.json', 'utf8')) as PackageConfiguration;
+	return loadPatchedPackageJson<PackageConfiguration>();
 }
 
 function enterRuleMatches(config: VbaLanguageConfiguration, line: string): boolean {

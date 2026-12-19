@@ -9,7 +9,7 @@ import { readExtensionTextAsset } from './extensionAssets';
 import { escapeAttr, escapeHtml, randomNonce, scriptJson } from './webview/html';
 import { moduleSearchChangePreview, moduleSearchPreviewer, moduleSearchReplacement, validateModuleSearchMatches,
     type ModuleSearchMatch, type ModuleSearchQuery } from './moduleSearchModel';
-import { getActiveUiLanguage, getActiveUiTextDirection, hasActiveUiMessages, uiT } from './uiI18n';
+import { getActiveUiLanguage, getActiveUiTextDirection, hasActiveUiMessages, onDidChangeUiLanguage, uiT } from './uiI18n';
 import './uiI18nWebviewsCatalog';
 
 const MAX_MATCHES = 5000;
@@ -64,29 +64,37 @@ export class ModuleSearchPanel implements vscode.Disposable {
     private lastErrors: string[] = [];
     private incomplete = false;
     private busy = false;
+    private pendingLanguageRefresh = false;
     private disposed = false;
 
     constructor(private readonly deps: CommandDeps, private readonly origin?: XlideNode) {
         this.panel = vscode.window.createWebviewPanel('xlide.moduleSearch', uiT('ui.webviews.moduleSearch.panelTitle'),
             vscode.ViewColumn.Beside, { enableScripts: true, localResourceRoots: [], retainContextWhenHidden: true });
         this.panel.webview.html = renderModuleSearchHtml();
-        const configSub = vscode.workspace.onDidChangeConfiguration?.(event => {
-            if (!this.disposed && event.affectsConfiguration('xlide.language')) {
-                this.panel.title = uiT('ui.webviews.moduleSearch.panelTitle');
-                if (this.busy) {
-                    this.invalidate();
-                } else {
-                    this.plan = [];
-                    this.previewGeneration++;
-                }
-                this.panel.webview.html = renderModuleSearchHtml();
-            }
-        });
-        this.disposables.push(this.panel.webview.onDidReceiveMessage(message => {
-            void this.receive(message).catch(error => {
-                if (!this.disposed) { this.send({ type: 'error', text: errorMessage(error) }); }
-            });
-        }), this.panel.onDidDispose(() => this.dispose()), ...(configSub ? [configSub] : []));
+        this.disposables.push(
+            this.panel.webview.onDidReceiveMessage(message => {
+                void this.receive(message).catch(error => {
+                    if (!this.disposed) { this.send({ type: 'error', text: errorMessage(error) }); }
+                });
+            }),
+            this.panel.onDidDispose(() => this.dispose()),
+            onDidChangeUiLanguage(() => this.refreshLanguage()),
+        );
+    }
+
+    private refreshLanguage(): void {
+        if (this.disposed) {
+            return;
+        }
+        this.panel.title = uiT('ui.webviews.moduleSearch.panelTitle');
+        if (this.busy) {
+            this.pendingLanguageRefresh = true;
+            return;
+        }
+        this.pendingLanguageRefresh = false;
+        this.plan = [];
+        this.previewGeneration++;
+        this.panel.webview.html = renderModuleSearchHtml();
     }
 
     private send(message: object): void { if (!this.disposed) { void this.panel.webview.postMessage(message); } }
@@ -257,7 +265,10 @@ export class ModuleSearchPanel implements vscode.Disposable {
             }
             if (this.hits.length >= MAX_MATCHES) { this.incomplete = true; }
             if (current()) { this.lastErrors = errors; this.send({ type: 'done', count: this.hits.length, incomplete: this.incomplete, errors }); }
-        } finally { if (current()) { this.busy = false; } }
+        } finally {
+            if (current()) { this.busy = false; }
+            if (this.pendingLanguageRefresh && !this.busy && !this.disposed) { this.refreshLanguage(); }
+        }
     }
 
     private async preview(ids: unknown, replacement: string, all: boolean): Promise<void> {
@@ -301,6 +312,7 @@ export class ModuleSearchPanel implements vscode.Disposable {
             this.send({ type: 'preview', rows, count: hits.length, modules: this.plan.length });
         } finally {
             if (generation === this.generation) { this.busy = false; this.send({ type: 'idle', hasPreview: this.plan.length > 0 }); }
+            if (this.pendingLanguageRefresh && !this.busy && !this.disposed) { this.refreshLanguage(); }
         }
     }
 
@@ -323,6 +335,7 @@ export class ModuleSearchPanel implements vscode.Disposable {
             this.send({ type: 'applied', count });
         } finally {
             if (generation === this.generation) { this.busy = false; this.send({ type: 'idle', hasPreview: this.plan.length > 0 }); }
+            if (this.pendingLanguageRefresh && !this.busy && !this.disposed) { this.refreshLanguage(); }
         }
     }
 }

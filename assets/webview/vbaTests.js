@@ -23,6 +23,8 @@
                         ? reconcileTestIds(saved.selectedTestIds)
                         : [...testIds],
                     failFast: Boolean(saved.failFast),
+                    scrollY: typeof saved.scrollY === 'number' ? saved.scrollY : 0,
+                    testListScrollTop: typeof saved.testListScrollTop === 'number' ? saved.testListScrollTop : 0,
                 };
             }
             return {
@@ -31,6 +33,8 @@
                 excludeTags: [],
                 selectedTestIds: [...testIds],
                 failFast: false,
+                scrollY: 0,
+                testListScrollTop: 0,
             };
         }
 
@@ -51,6 +55,9 @@
         }
 
         function saveFilterState() {
+            filterState.scrollY = window.scrollY;
+            const testList = document.querySelector('.testList');
+            filterState.testListScrollTop = testList ? testList.scrollTop : 0;
             vscode.setState?.(filterState);
         }
 
@@ -257,4 +264,25 @@
             }
         });
 
+        function restoreScrollState() {
+            const savedScrollY = filterState.scrollY;
+            const savedTestListScrollTop = filterState.testListScrollTop;
+            const apply = () => {
+                if (typeof savedScrollY === 'number') {
+                    window.scrollTo(0, savedScrollY);
+                }
+                const testList = document.querySelector('.testList');
+                if (testList && typeof savedTestListScrollTop === 'number') {
+                    testList.scrollTop = savedTestListScrollTop;
+                }
+            };
+            apply();
+            if (typeof requestAnimationFrame === 'function') {
+                requestAnimationFrame(apply);
+            }
+        }
+
         syncFilterUi();
+        restoreScrollState();
+        window.addEventListener('scroll', saveFilterState, { passive: true });
+        document.querySelector('.testList')?.addEventListener('scroll', saveFilterState, { passive: true });

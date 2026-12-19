@@ -23,7 +23,8 @@ import {
 } from '../../src/uiI18n';
 import { buildXlideSidebarModel } from '../../src/xlideSidebarModel';
 import { AnalysisWorkerState } from '../../src/analysisWorkerLogic';
-import { resetAnalyzerMessages } from '../../src/analyzer';
+import { resetAnalyzerMessages, getCanonicalAnalyzerMessages } from '../../src/analyzer';
+import '../../src/analyzer/i18nCatalog';
 
 const SRC_ROOT = path.resolve(__dirname, '../../src');
 
@@ -58,13 +59,27 @@ describe('XLIDE localization UX, UI i18n seam, and worker propagation (#1875)', 
 		expect(XLIDE_LANGUAGE_OPTIONS.map((o) => o.code)).toEqual([...XLIDE_LANGUAGE_VALUES]);
 	});
 
-	it('sorts the language list alphabetically by native label so English is not pinned on top', () => {
-		const collator = new Intl.Collator('und', { sensitivity: 'base' });
-		const actualLabels = XLIDE_LANGUAGE_OPTIONS.map((o) => o.nativeLabel);
-		const sortedLabels = [...actualLabels].sort(collator.compare);
-		expect(actualLabels).toEqual(sortedLabels);
-		expect(XLIDE_LANGUAGE_OPTIONS[0]?.code).not.toBe('en');
+	it('sorts every enumerated language list A to Z by the English language name', () => {
+		const actualEnglishNames = XLIDE_LANGUAGE_OPTIONS.map((o) => o.label);
+		const sortedEnglishNames = [...actualEnglishNames].sort((a, b) =>
+			a.localeCompare(b, 'en', { sensitivity: 'base' }),
+		);
+		expect(actualEnglishNames).toEqual(sortedEnglishNames);
+		expect(XLIDE_LANGUAGE_OPTIONS[0]?.code).toBe('bn');
+		expect(XLIDE_LANGUAGE_OPTIONS[2]?.code).toBe('en');
+		expect(XLIDE_LANGUAGE_OPTIONS[XLIDE_LANGUAGE_OPTIONS.length - 1]?.code).toBe('vi');
 		expect(XLIDE_LANGUAGE_OPTIONS.map((o) => o.code)).toEqual([...XLIDE_LANGUAGE_VALUES]);
+
+		// package.json xlide.language enum must match the exact A-to-Z order
+		const pkg = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../package.json'), 'utf8')) as {
+			contributes: { configuration: { properties: { 'xlide.language': { enum: string[] } } } };
+		};
+		expect(pkg.contributes.configuration.properties['xlide.language'].enum).toEqual([...XLIDE_LANGUAGE_VALUES]);
+
+		// locales/README.md Shipped Languages table must follow the exact A-to-Z order
+		const readme = fs.readFileSync(path.resolve(__dirname, '../../locales/README.md'), 'utf8');
+		const tableCodes = [...readme.matchAll(/^\|\s*`([a-z-]+)`\s*\|/gm)].map((m) => m[1]);
+		expect(tableCodes).toEqual([...XLIDE_LANGUAGE_VALUES]);
 	});
 
 	it('auto-detects vscode.env.language for the initial popup and falls back to en when unavailable', () => {
@@ -211,6 +226,71 @@ describe('XLIDE localization UX, UI i18n seam, and worker propagation (#1875)', 
 			expect(validateUiLocaleCatalog(catalog), `${file} validation issues`).toEqual([]);
 			const missing = canonicalKeys.filter((k) => !(k in catalog));
 			expect(missing, `${file} missing canonical UI keys`).toEqual([]);
+		}
+	});
+
+	it('guardrail: preserves reserved VBA/M keywords, brands, file extensions, setting IDs, and UI button cross-references across all 46 locale catalogs', () => {
+		const localesDir = path.resolve(__dirname, '../../locales');
+		const allFiles = fs.readdirSync(localesDir).filter((name) => name.endsWith('.json')).sort();
+		const enAnalyzer = getCanonicalAnalyzerMessages();
+		const enUi = getCanonicalUiMessages();
+		const stripPh = (s: string): string => s.replace(/\{[a-zA-Z0-9_]+\}/g, '');
+
+		const invariantTokens = [
+			'Option Explicit', 'Option Base', 'Option Compare', 'Option Private Module',
+			'On Error Resume Next', 'On Error GoTo 0', 'On Error GoTo -1',
+			'ParamArray', 'ByRef', 'ByVal', 'WithEvents', 'PtrSafe', 'AddressOf',
+			'LongLong', 'LongPtr', 'LBound', 'UBound', 'ReDim', 'TypeOf', 'DoEvents',
+			'Debug.Print', 'Debug.Assert', 'Err.Raise', 'Err.Clear', 'Err.Number', 'Err.Description',
+			'VB_Name', 'VB_GlobalNameSpace', 'VB_Creatable', 'VB_PredeclaredId', 'VB_Exposed',
+			'#If', '#ElseIf', '#Else', '#End If', '#Const', '#shared', '#sections', '#table',
+			'@Folder', '@IgnoreModule', '@Ignore', '@TestModule', '@TestMethod',
+			'XLIDE', 'Excel', 'PowerPoint', 'Power Query', 'VBA', 'VB6', 'VBE', 'VS Code', 'UserForm',
+		];
+		const fileExtRe = /(?<![A-Za-z0-9])\.(bas|cls|frm|frx|vbp|xlsm|xlsb|xlsx|xls|xlam|docm|dotm|pptm|potm|accdb|mdb|pq|json)(?![A-Za-z0-9])/g;
+		const settingIdRe = /\bxlide\.[A-Za-z0-9_.]+\b/g;
+
+		for (const file of allFiles) {
+			const isUi = file.startsWith('ui.');
+			const enMap = isUi ? enUi : enAnalyzer;
+			const trMap = JSON.parse(fs.readFileSync(path.join(localesDir, file), 'utf8')) as Record<string, string>;
+
+			for (const [key, enRaw] of Object.entries(enMap)) {
+				const trRaw = trMap[key];
+				if (typeof trRaw !== 'string') {
+					continue;
+				}
+				for (const m of enRaw.matchAll(/`([^`]+)`/g)) {
+					expect(trRaw.includes(m[1]), `${file} [${key}] missing backticked token "${m[1]}"`).toBe(true);
+				}
+				const enNoPh = stripPh(enRaw);
+				const trNoPh = stripPh(trRaw);
+				for (const ext of new Set(enNoPh.match(fileExtRe) ?? [])) {
+					expect(trNoPh.toLowerCase().includes(ext.toLowerCase()), `${file} [${key}] missing extension ${ext}`).toBe(true);
+				}
+				for (const sid of new Set(enNoPh.match(settingIdRe) ?? [])) {
+					expect(trNoPh.includes(sid), `${file} [${key}] missing setting ID ${sid}`).toBe(true);
+				}
+				for (const tok of invariantTokens) {
+					const escaped = tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+					const prefix = /^[A-Za-z0-9_]/.test(tok) ? '(?<![A-Za-z0-9_])' : '';
+					const suffix = /[A-Za-z0-9_]$/.test(tok) ? '(?![A-Za-z0-9_])' : '';
+					if (new RegExp(prefix + escaped + suffix).test(enNoPh)) {
+						expect(trNoPh.includes(tok), `${file} [${key}] missing technical token "${tok}"`).toBe(true);
+					}
+				}
+			}
+
+			if (isUi) {
+				expect(
+					trMap['ui.webviews.pqEditor.noQueriesEmpty']?.includes(trMap['ui.webviews.pqEditor.addQuery']),
+					`${file} pqEditor.noQueriesEmpty must quote pqEditor.addQuery`,
+				).toBe(true);
+				expect(
+					trMap['ui.webviews.pqEditor.clickQueryExcelHint']?.includes(trMap['ui.webviews.pqEditor.queryExcel']),
+					`${file} pqEditor.clickQueryExcelHint must quote pqEditor.queryExcel`,
+				).toBe(true);
+			}
 		}
 	});
 

@@ -14,6 +14,8 @@
         const table = document.querySelector('.table');
         const statsSection = document.querySelector('.stats');
         const moduleList = document.querySelector('.moduleList');
+        const aside = moduleList?.closest('aside');
+        const validSortKeys = new Set(['severity', 'status', 'location', 'rule', 'evidence', 'message']);
         const projectSubtitle = document.querySelector('header .subtle');
         const showHiddenButton = document.querySelector('[data-show-hidden]');
         const visibleCount = document.getElementById('visibleCount');
@@ -32,6 +34,54 @@
         let analysisRunning = false;
         const runAnalysisButton = document.getElementById('runAnalysis');
         const lastAnalyzedAt = document.getElementById('lastAnalyzedAt');
+
+        function persistAnalysisState() {
+            if (typeof vscode.setState !== 'function') {
+                return;
+            }
+            vscode.setState({
+                activeModule,
+                visibleSeverities: Array.from(visibleSeverities),
+                analysisSettingsKey,
+                showHiddenItems,
+                sortKey,
+                sortDirection,
+                settingsOpen,
+                scrollY: window.scrollY,
+                moduleListScrollTop: aside?.scrollTop || moduleList?.scrollTop || 0,
+                tableScrollTop: table?.scrollTop ?? 0,
+                tableScrollLeft: table?.scrollLeft ?? 0,
+            });
+        }
+
+        const initialSavedState = typeof vscode.getState === 'function' ? vscode.getState() : undefined;
+        if (initialSavedState && typeof initialSavedState === 'object') {
+            if (
+                Array.isArray(initialSavedState.visibleSeverities)
+                && (initialSavedState.analysisSettingsKey === undefined
+                    || initialSavedState.analysisSettingsKey === model.analysisSettingsKey)
+            ) {
+                visibleSeverities = new Set(normalizeSeverityList(initialSavedState.visibleSeverities));
+            }
+            if (typeof initialSavedState.activeModule === 'string') {
+                const existsInGroups = initialSavedState.activeModule === 'all'
+                    || (Array.isArray(model.groups)
+                        && model.groups.some((group) => group.moduleName === initialSavedState.activeModule));
+                activeModule = existsInGroups ? initialSavedState.activeModule : 'all';
+            }
+            if (typeof initialSavedState.showHiddenItems === 'boolean') {
+                showHiddenItems = initialSavedState.showHiddenItems;
+            }
+            if (typeof initialSavedState.sortKey === 'string' && validSortKeys.has(initialSavedState.sortKey)) {
+                sortKey = initialSavedState.sortKey;
+            }
+            if (initialSavedState.sortDirection === 'asc' || initialSavedState.sortDirection === 'desc') {
+                sortDirection = initialSavedState.sortDirection;
+            }
+            if (typeof initialSavedState.settingsOpen === 'boolean') {
+                settingsOpen = initialSavedState.settingsOpen;
+            }
+        }
 
         function syncAnalysisRunState() {
             runAnalysisButton.disabled = analysisRunning || !model.canRunAnalysis;
@@ -65,6 +115,7 @@
             syncSeverityFilterButtons();
             syncHiddenToggleButton();
             updateRows();
+            persistAnalysisState();
         }
 
         function element(tag, className, text) {
@@ -420,6 +471,7 @@
         function setSettingsOpen(open) {
             settingsOpen = open;
             syncSettingsDialog();
+            persistAnalysisState();
         }
 
         function showContextMenu(row, x, y) {
@@ -660,6 +712,7 @@
                 }
                 syncSeverityFilterButtons();
                 updateRows();
+                persistAnalysisState();
                 return;
             }
             const sortButton = event.target.closest?.('[data-sort]');
@@ -674,6 +727,7 @@
                 sortRows();
                 syncSortHeaders();
                 updateRows();
+                persistAnalysisState();
                 return;
             }
             const showHiddenButton = event.target.closest?.('[data-show-hidden]');
@@ -681,6 +735,7 @@
                 showHiddenItems = !showHiddenItems;
                 syncHiddenToggleButton();
                 updateRows();
+                persistAnalysisState();
                 return;
             }
             const moduleButton = event.target.closest?.('[data-module-filter]');
@@ -688,6 +743,7 @@
                 activeModule = moduleButton.dataset.moduleFilter;
                 setActive(document.querySelectorAll('[data-module-filter]'), moduleButton);
                 updateRows();
+                persistAnalysisState();
                 return;
             }
             const problemRow = event.target.closest?.('[data-open-index]');
@@ -729,8 +785,6 @@
                 quickFixSubmenu.classList.add('flipLeft');
             }
         });
-
-        window.addEventListener('scroll', hideContextMenu, true);
 
         runAnalysisButton.addEventListener('click', () => {
             if (analysisRunning || !model.canRunAnalysis) { return; }
@@ -793,3 +847,38 @@
         syncHiddenToggleButton();
         syncSettingsDialog();
         updateRows();
+
+        if (initialSavedState && typeof initialSavedState === 'object') {
+            const savedScrollY = initialSavedState.scrollY;
+            const savedModuleScrollTop = initialSavedState.moduleListScrollTop;
+            const savedTableScrollTop = initialSavedState.tableScrollTop;
+            const savedTableScrollLeft = initialSavedState.tableScrollLeft;
+            const applySavedScroll = () => {
+                if (typeof savedScrollY === 'number') {
+                    window.scrollTo(0, savedScrollY);
+                }
+                if (typeof savedModuleScrollTop === 'number') {
+                    if (aside) {
+                        aside.scrollTop = savedModuleScrollTop;
+                    }
+                    if (moduleList) {
+                        moduleList.scrollTop = savedModuleScrollTop;
+                    }
+                }
+                if (table && typeof savedTableScrollTop === 'number') {
+                    table.scrollTop = savedTableScrollTop;
+                }
+                if (table && typeof savedTableScrollLeft === 'number') {
+                    table.scrollLeft = savedTableScrollLeft;
+                }
+            };
+            applySavedScroll();
+            if (typeof requestAnimationFrame === 'function') {
+                requestAnimationFrame(applySavedScroll);
+            }
+        }
+
+        window.addEventListener('scroll', () => {
+            hideContextMenu();
+            persistAnalysisState();
+        }, { capture: true, passive: true });

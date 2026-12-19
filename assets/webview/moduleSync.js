@@ -29,6 +29,34 @@
 
         const el = id => document.getElementById(id);
 
+        function getPlanKind(targetPlan) {
+            return targetPlan?.kind ?? targetPlan?.direction ?? '';
+        }
+
+        function persistSyncState() {
+            if (typeof vscode.setState !== 'function') {
+                return;
+            }
+            const layout = el('layout');
+            const listEl = el('list');
+            const diffEl = el('diff');
+            const resultEl = el('result');
+            vscode.setState({
+                planKind: getPlanKind(plan),
+                selectedIds: Array.from(selected),
+                hasCustomSelection: true,
+                activeId,
+                showHeaders,
+                listWidth: layout ? layout.style.getPropertyValue('--list-width') : '',
+                listScrollTop: listEl ? listEl.scrollTop : 0,
+                diffScrollTop: diffEl ? diffEl.scrollTop : 0,
+                applied,
+                resultText: resultEl ? resultEl.textContent : '',
+                pendingSettingsAutosave: settingsSaveTimer !== undefined,
+                pendingSettings: settingsSaveTimer !== undefined ? currentSettings() : undefined,
+            });
+        }
+
         function clamp(value, min, max) {
             return Math.max(min, Math.min(max, value));
         }
@@ -38,6 +66,7 @@
             const bounds = layout.getBoundingClientRect();
             const max = Math.max(320, bounds.width - 360);
             layout.style.setProperty('--list-width', `${clamp(width, 280, max)}px`);
+            persistSyncState();
         }
 
         function installSplitter() {
@@ -350,6 +379,7 @@
             if (autoSaveSettings) {
                 scheduleSettingsAutosave();
             }
+            persistSyncState();
         }
 
         function renderList() {
@@ -376,6 +406,7 @@
                     else selected.add(item.id);
                     syncListState();
                     renderDiff();
+                    persistSyncState();
                 });
                 checkHit.append(checkbox);
                 const text = document.createElement('div');
@@ -396,6 +427,7 @@
                     activeId = item.id;
                     syncListState();
                     renderDiff();
+                    persistSyncState();
                 });
                 list.append(row);
                 listNodes.set(item.id, { row, checkbox });
@@ -583,6 +615,9 @@
             // view can do, so only rebuild when the shown content changes.
             if (!force && key === diffRenderedKey) return;
             diffRenderedKey = key;
+            if ('checked' in el('toggleHeaders')) {
+                el('toggleHeaders').checked = showHeaders;
+            }
             el('toggleHeaders').textContent = showHeaders ? 'Hide Headers in Diff' : 'Show Headers in Diff';
             el('toggleHeaders').setAttribute('aria-pressed', String(showHeaders));
             if (!item) {
@@ -638,15 +673,22 @@
                 settingsSaveTimer = undefined;
                 settingsSaving = true;
                 renderCounts();
+                persistSyncState();
                 vscode.postMessage({ type: 'save-settings', quiet: true, ...currentSettings() });
             }, 650);
+            persistSyncState();
         }
 
         function refreshSettings() {
+            const hadPendingSettings = settingsSaveTimer !== undefined;
             clearSettingsAutosave();
+            if (hadPendingSettings) {
+                vscode.postMessage({ type: 'save-settings', quiet: true, ...currentSettings() });
+            }
             applying = true;
             el('result').textContent = 'Refreshing...';
             renderCounts();
+            persistSyncState();
             vscode.postMessage({ type: 'refresh-settings', autoSaveSettings: true, ...currentSettings() });
         }
 
@@ -656,10 +698,12 @@
                 if (isRelevantItem(item)) selected.add(item.id);
             }
             syncListState();
+            persistSyncState();
         });
         el('clear').addEventListener('click', () => {
             selected.clear();
             syncListState();
+            persistSyncState();
         });
         el('diff').addEventListener('scroll', paintDiffWindow, { passive: true });
         new ResizeObserver(() => {
@@ -692,6 +736,7 @@
                     if (selected.has(item.id)) selected.delete(item.id);
                     else selected.add(item.id);
                     syncListState();
+                    persistSyncState();
                 }
                 return;
             }
@@ -700,6 +745,7 @@
                 activeId = plan.items[nextIndex].id;
                 syncListState();
                 renderDiff();
+                persistSyncState();
                 const node = listNodes.get(activeId);
                 if (node) {
                     node.row.focus();
@@ -714,6 +760,7 @@
         el('toggleHeaders').addEventListener('click', () => {
             showHeaders = !showHeaders;
             renderDiff();
+            persistSyncState();
         });
         el('chooseFolder').addEventListener('click', () => {
             clearSettingsAutosave();
@@ -760,6 +807,7 @@
                 applying = false;
                 el('result').textContent = '';
                 renderCounts();
+                persistSyncState();
             } else if (message.type === 'plan') {
                 setPlan(message.plan, message.message || 'Settings updated. Review the refreshed diff before applying.', message.autoSaveSettings === true);
             } else if (message.type === 'saving-settings') {
@@ -770,25 +818,93 @@
                 settingsSaving = false;
                 el('result').textContent = message.quiet ? 'Settings auto-saved.' : message.result.summary;
                 renderCounts();
+                persistSyncState();
             } else if (message.type === 'copied') {
                 el('result').textContent = message.side === 'left' ? 'Left code copied.' : 'Right code copied.';
+                persistSyncState();
             } else if (message.type === 'applied') {
                 applying = false;
                 applied = true;
                 el('result').textContent = message.result.summary;
                 el('apply').textContent = 'Applied';
                 renderCounts();
+                persistSyncState();
             } else if (message.type === 'error') {
                 applying = false;
                 settingsSaving = false;
                 el('result').textContent = message.error;
                 renderCounts();
+                persistSyncState();
             }
         });
 
-        selected = selectedFromPlan();
+        const initialSavedState = typeof vscode.getState === 'function' ? vscode.getState() : undefined;
+        const matchingSavedState = initialSavedState
+            && typeof initialSavedState === 'object'
+            && initialSavedState.planKind === getPlanKind(plan)
+            ? initialSavedState
+            : undefined;
+
+        if (matchingSavedState && matchingSavedState.hasCustomSelection !== false && Array.isArray(matchingSavedState.selectedIds)) {
+            const selectableIds = new Set(plan.items.filter(item => item.selectable).map(item => item.id));
+            selected = new Set(matchingSavedState.selectedIds.filter(id => selectableIds.has(id)));
+        } else {
+            selected = selectedFromPlan();
+        }
+        if (matchingSavedState && typeof matchingSavedState.activeId === 'string' && plan.items.some(item => item.id === matchingSavedState.activeId)) {
+            activeId = matchingSavedState.activeId;
+        }
+        if (matchingSavedState && typeof matchingSavedState.showHeaders === 'boolean') {
+            showHeaders = matchingSavedState.showHeaders;
+        }
+        if (matchingSavedState && matchingSavedState.applied === true) {
+            applied = true;
+        }
+
         installSplitter();
+        if (matchingSavedState && typeof matchingSavedState.listWidth === 'string' && matchingSavedState.listWidth.trim()) {
+            el('layout').style.setProperty('--list-width', matchingSavedState.listWidth.trim());
+        }
         installFastTooltips();
         renderChrome();
+        if (matchingSavedState && matchingSavedState.pendingSettings && typeof matchingSavedState.pendingSettings === 'object') {
+            const ps = matchingSavedState.pendingSettings;
+            if (plan.direction === 'export' && typeof ps.exportMode === 'string') {
+                el('syncMode').value = ps.exportMode;
+            } else if (plan.direction === 'import' && typeof ps.importMode === 'string') {
+                el('syncMode').value = ps.importMode;
+            }
+            if (typeof ps.folderLayout === 'string') {
+                el('folderLayout').value = ps.folderLayout;
+            }
+        }
+        if (applied) {
+            el('apply').textContent = 'Applied';
+        }
+        if (matchingSavedState && typeof matchingSavedState.resultText === 'string' && matchingSavedState.resultText.length > 0) {
+            el('result').textContent = matchingSavedState.resultText;
+        }
         renderList();
         renderDiff();
+        if (matchingSavedState) {
+            const savedListScrollTop = matchingSavedState.listScrollTop;
+            const savedDiffScrollTop = matchingSavedState.diffScrollTop;
+            const applySavedScroll = () => {
+                if (typeof savedListScrollTop === 'number') {
+                    el('list').scrollTop = savedListScrollTop;
+                }
+                if (typeof savedDiffScrollTop === 'number') {
+                    el('diff').scrollTop = savedDiffScrollTop;
+                    paintDiffWindow();
+                }
+            };
+            applySavedScroll();
+            if (typeof requestAnimationFrame === 'function') {
+                requestAnimationFrame(applySavedScroll);
+            }
+            if (matchingSavedState.pendingSettingsAutosave === true && !applied) {
+                scheduleSettingsAutosave();
+            }
+        }
+        el('list').addEventListener('scroll', persistSyncState, { passive: true });
+        el('diff').addEventListener('scroll', persistSyncState, { passive: true });

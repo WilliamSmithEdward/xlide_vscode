@@ -886,7 +886,7 @@
   "ui.webviews.moduleSync.importTrueUpOpt": "导入/更新 + 删除缺失项",
   "ui.webviews.moduleSync.importUpdateOpt": "导入/更新（不删除）",
   "ui.webviews.moduleSync.kind.document": "文档模块",
-  "ui.webviews.moduleSync.kind.userform": "用户窗体",
+  "ui.webviews.moduleSync.kind.userform": "UserForm",
   "ui.webviews.moduleSync.kindMismatchWarning": "类型不匹配: 项目中为 {liveKind}，但“{file}”为 {repoKind}。导入时将按 {repoKind} 替换。",
   "ui.webviews.moduleSync.layoutFlat": "扁平结构（单文件夹）",
   "ui.webviews.moduleSync.layoutFolders": "按 @Folder 注释",
