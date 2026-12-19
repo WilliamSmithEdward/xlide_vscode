@@ -58,6 +58,8 @@ import { registerAgentMcpProvider } from './agentMcpProvider';
 import type { AgentMcpToolManifestEntry } from './agentMcpServer';
 import type { PowerQueryDetail, PowerQueryProjectListing } from './vba/powerQuery/workbookPowerQuery';
 import { previewPowerQuery } from './powerQuery/pqLivePreview';
+import { uiT } from './uiI18n';
+import './uiI18nCommandsCatalog';
 
 // --------------------------------------------------------------------------
 // Input types matching the inputSchema in package.json
@@ -134,6 +136,14 @@ function shapeActionTitle(action: string): string {
     return action === 'add' ? 'Add shape' : action === 'delete' ? 'Delete shape' : 'Change shape';
 }
 
+function localizedShapeActionTitle(action: string): string {
+    return action === 'add'
+        ? uiT('ui.commands.agent.shapeAddTitle')
+        : action === 'delete'
+            ? uiT('ui.commands.agent.shapeDeleteTitle')
+            : uiT('ui.commands.agent.shapeChangeTitle');
+}
+
 function textResult(value: string): vscode.LanguageModelToolResult {
     return new vscode.LanguageModelToolResult([
         new vscode.LanguageModelTextPart(value),
@@ -157,12 +167,12 @@ function confirmReadOutsideWorkspace(filePath: unknown): vscode.PreparedToolInvo
     if (typeof filePath === 'string' && isInWorkspaceFolder(filePath)) {
         return undefined;
     }
-    const shown = typeof filePath === 'string' ? codeSpan(filePath) : 'a file';
+    const shown = typeof filePath === 'string' ? codeSpan(filePath) : uiT('ui.commands.agent.aFile');
     return {
         confirmationMessages: {
-            title: 'Read a File Outside the Workspace',
+            title: uiT('ui.commands.agent.readOutsideWorkspaceTitle'),
             message: new vscode.MarkdownString(
-                `Let the agent read ${shown}?\n\nIt is not in any folder of this workspace.`,
+                uiT('ui.commands.agent.readOutsideWorkspaceMessage', { shown }),
             ),
         },
     };
@@ -531,16 +541,18 @@ export function registerAgentTools(
             if (pending.length === 0) {
                 return;
             }
+            const revertAllBtn = uiT('ui.commands.agent.revertAllButton');
             const choice = await vscode.window.showWarningMessage(
-                `Revert ${pending.length === 1 ? '1 agent change' : `${pending.length} agent changes`}?`,
+                pending.length === 1
+                    ? uiT('ui.commands.agent.revertAllTitleOne')
+                    : uiT('ui.commands.agent.revertAllTitleMany', { count: pending.length }),
                 {
                     modal: true,
-                    detail: 'Each module goes back to what it held before the agent wrote it, and a module the agent '
-                        + 'created is removed. A module changed again since the agent wrote it is left as it is.',
+                    detail: uiT('ui.commands.agent.revertAllDetail'),
                 },
-                'Revert All',
+                revertAllBtn,
             );
-            if (choice !== 'Revert All') {
+            if (choice !== revertAllBtn) {
                 return;
             }
             for (const { filePath, moduleName } of pending) {
@@ -767,12 +779,11 @@ export function registerAgentTools(
             async prepareInvocation(options, _token) {
                 const { filePath, moduleName } = options.input;
                 return {
-                    invocationMessage: `Writing VBA module "${moduleName}"`,
+                    invocationMessage: uiT('ui.commands.agent.writeModuleInvocation', { moduleName }),
                     confirmationMessages: {
-                        title: 'Write VBA Module',
+                        title: uiT('ui.commands.agent.writeModuleTitle'),
                         message: new vscode.MarkdownString(
-                            `Write changes to **${moduleName}** in \`${filePath}\`?\n\n` +
-                            `This will overwrite the module source and save the project.`,
+                            uiT('ui.commands.agent.writeModuleMessage', { moduleName, filePath }),
                         ),
                     },
                 };
@@ -846,12 +857,13 @@ export function registerAgentTools(
                 const { filePath, moduleName, edits } = options.input;
                 const count = Array.isArray(edits) ? edits.length : 0;
                 return {
-                    invocationMessage: `Editing VBA module "${moduleName}"`,
+                    invocationMessage: uiT('ui.commands.agent.editModuleInvocation', { moduleName }),
                     confirmationMessages: {
-                        title: 'Edit VBA Module',
+                        title: uiT('ui.commands.agent.editModuleTitle'),
                         message: new vscode.MarkdownString(
-                            `Apply ${count === 1 ? '1 edit' : `${count} edits`} to **${moduleName}** in \`${filePath}\`?\n\n` +
-                            'This changes the named lines of the module and saves the project.',
+                            count === 1
+                                ? uiT('ui.commands.agent.editModuleMessageOne', { moduleName, filePath })
+                                : uiT('ui.commands.agent.editModuleMessageMany', { count, moduleName, filePath }),
                         ),
                     },
                 };
@@ -889,11 +901,11 @@ export function registerAgentTools(
             async prepareInvocation(options, _token) {
                 const { filePath, moduleName, newName } = options.input;
                 return {
-                    invocationMessage: `Renaming module "${moduleName}" to "${newName}"`,
+                    invocationMessage: uiT('ui.commands.agent.renameModuleInvocation', { moduleName, newName }),
                     confirmationMessages: {
-                        title: 'Rename VBA Module',
+                        title: uiT('ui.commands.agent.renameModuleTitle'),
                         message: new vscode.MarkdownString(
-                            `Rename module **${moduleName}** to **${newName}** in \`${filePath}\`?`,
+                            uiT('ui.commands.agent.renameModuleMessage', { moduleName, newName, filePath }),
                         ),
                     },
                 };
@@ -927,12 +939,11 @@ export function registerAgentTools(
             async prepareInvocation(options, _token) {
                 const { filePath, moduleName } = options.input;
                 return {
-                    invocationMessage: `Deleting module "${moduleName}"`,
+                    invocationMessage: uiT('ui.commands.agent.deleteModuleInvocation', { moduleName }),
                     confirmationMessages: {
-                        title: 'Delete VBA Module',
+                        title: uiT('ui.commands.agent.deleteModuleTitle'),
                         message: new vscode.MarkdownString(
-                            `Permanently delete module **${moduleName}** from \`${filePath}\`?\n\n` +
-                            `This cannot be undone.`,
+                            uiT('ui.commands.agent.deleteModuleMessage', { moduleName, filePath }),
                         ),
                     },
                 };
@@ -1070,14 +1081,16 @@ export function registerAgentTools(
             async prepareInvocation(options, _token) {
                 const { filePath, failFast } = options.input;
                 const selection = vbaTestSelectionFromInput(options.input);
-                const scope = describeVbaTestSelection(selection) || 'all tests';
+                const scope = describeVbaTestSelection(selection) || uiT('ui.commands.agent.allTestsScope');
+                const app = containerAppNameForPath(filePath);
                 return {
-                    invocationMessage: `Running XLIDE VBA tests for "${filePath}"`,
+                    invocationMessage: uiT('ui.commands.agent.runTestsInvocation', { filePath }),
                     confirmationMessages: {
-                        title: 'Run XLIDE VBA Tests',
+                        title: uiT('ui.commands.agent.runTestsTitle'),
                         message: new vscode.MarkdownString(
-                            `Run **${scope}** in \`${filePath}\` through the XLIDE owned read-only ${containerAppNameForPath(filePath)} test host?` +
-                            `${failFast ? '\n\nFail-fast is enabled.' : ''}`,
+                            failFast
+                                ? uiT('ui.commands.agent.runTestsMessageFailFast', { scope, filePath, app })
+                                : uiT('ui.commands.agent.runTestsMessage', { scope, filePath, app }),
                         ),
                     },
                 };
@@ -1126,12 +1139,16 @@ export function registerAgentTools(
                 return textResult(JSON.stringify(result, null, 2));
             },
             async prepareInvocation(options, _token) {
+                const { filePath } = options.input;
                 return {
-                    invocationMessage: `Creating project "${options.input.filePath}"`,
+                    invocationMessage: uiT('ui.commands.agent.createProjectInvocation', { filePath }),
                     confirmationMessages: {
-                        title: 'Create New Macro-Enabled File',
+                        title: uiT('ui.commands.agent.createProjectTitle'),
                         message: new vscode.MarkdownString(
-                            `Create a new macro-enabled ${containerAppNameForPath(options.input.filePath)} file at \`${options.input.filePath}\`?`,
+                            uiT('ui.commands.agent.createProjectMessage', {
+                                app: containerAppNameForPath(filePath),
+                                filePath,
+                            }),
                         ),
                     },
                 };
@@ -1203,11 +1220,11 @@ export function registerAgentTools(
             async prepareInvocation(options, _token) {
                 const { filePath, sheet, startCell } = options.input;
                 return {
-                    invocationMessage: `Writing cells to "${sheet}" in "${filePath}"`,
+                    invocationMessage: uiT('ui.commands.agent.writeCellsInvocation', { sheet, filePath }),
                     confirmationMessages: {
-                        title: 'Write Excel Cells',
+                        title: uiT('ui.commands.agent.writeCellsTitle'),
                         message: new vscode.MarkdownString(
-                            `Write data to sheet **${sheet}** starting at \`${startCell}\` in \`${filePath}\`?`,
+                            uiT('ui.commands.agent.writeCellsMessage', { sheet, startCell, filePath }),
                         ),
                     },
                 };
@@ -1263,11 +1280,11 @@ export function registerAgentTools(
             async prepareInvocation(options, _token) {
                 const { filePath, library } = options.input;
                 return {
-                    invocationMessage: `Adding a ${library} reference to "${filePath}"`,
+                    invocationMessage: uiT('ui.commands.agent.addReferenceInvocation', { library, filePath }),
                     confirmationMessages: {
-                        title: 'Add Project Reference',
+                        title: uiT('ui.commands.agent.addReferenceTitle'),
                         message: new vscode.MarkdownString(
-                            `Add a reference to the **${library}** object library to \`${filePath}\`?`,
+                            uiT('ui.commands.agent.addReferenceMessage', { library, filePath }),
                         ),
                     },
                 };
@@ -1306,12 +1323,11 @@ export function registerAgentTools(
             async prepareInvocation(options, _token) {
                 const { filePath, library } = options.input;
                 return {
-                    invocationMessage: `Removing the ${library} reference from "${filePath}"`,
+                    invocationMessage: uiT('ui.commands.agent.removeReferenceInvocation', { library, filePath }),
                     confirmationMessages: {
-                        title: 'Remove Project Reference',
+                        title: uiT('ui.commands.agent.removeReferenceTitle'),
                         message: new vscode.MarkdownString(
-                            `Remove the reference to **${library}** from \`${filePath}\`? `
-                            + 'Code that names it early bound will stop compiling.',
+                            uiT('ui.commands.agent.removeReferenceMessage', { library, filePath }),
                         ),
                     },
                 };
@@ -1373,27 +1389,54 @@ export function registerAgentTools(
             async prepareInvocation(options, _token) {
                 const { filePath, action, name, type, range, macro, left, top } = options.input;
                 const surface = options.input.surface ?? options.input.sheet;
-                const at = range ? `at \`${range}\`` : left !== undefined || top !== undefined ? `at ${left ?? 0}, ${top ?? 0}` : '';
+                const at = range
+                    ? uiT('ui.commands.agent.shapeAtRange', { range })
+                    : (left !== undefined || top !== undefined
+                        ? uiT('ui.commands.agent.shapeAtCoords', { left: left ?? 0, top: top ?? 0 })
+                        : '');
                 const what = action === 'add'
-                    ? `a ${type ?? 'shape'}${name ? ` named **${name}**` : ''}${at ? ` ${at}` : ''}`
+                    ? uiT('ui.commands.agent.shapeAddTarget', {
+                        type: type ?? uiT('ui.commands.agent.shapeDefaultType'),
+                        namedPart: name ? uiT('ui.commands.agent.shapeNamedPart', { name }) : '',
+                        atPart: at ? ` ${at}` : '',
+                    })
                     : `**${name ?? '?'}**`;
-                const link = macro === undefined ? '' : macro ? `, running \`${macro}\` on a click` : ', with no macro';
+                const link = macro === undefined
+                    ? ''
+                    : (macro
+                        ? uiT('ui.commands.agent.shapeMacroLink', { macro })
+                        : uiT('ui.commands.agent.shapeNoMacroLink'));
                 const { hidden, rotation, zOrder, fill, line, font } = options.input;
                 const look = [
-                    hidden === undefined ? '' : hidden ? 'hidden' : 'shown',
-                    fill || line || font ? 'restyled' : '',
-                    rotation === undefined ? '' : `turned to ${rotation} degrees`,
-                    zOrder ? `moved ${zOrder === 'front' || zOrder === 'back' ? `to the ${zOrder}` : zOrder}` : '',
+                    hidden === undefined
+                        ? ''
+                        : (hidden ? uiT('ui.commands.agent.shapeLookHidden') : uiT('ui.commands.agent.shapeLookShown')),
+                    fill || line || font ? uiT('ui.commands.agent.shapeLookRestyled') : '',
+                    rotation === undefined ? '' : uiT('ui.commands.agent.shapeLookRotated', { rotation }),
+                    zOrder
+                        ? (zOrder === 'front'
+                            ? uiT('ui.commands.agent.shapeLookMovedFront')
+                            : zOrder === 'back'
+                                ? uiT('ui.commands.agent.shapeLookMovedBack')
+                                : uiT('ui.commands.agent.shapeLookMovedOther', { zOrder }))
+                        : '',
                 ].filter(Boolean);
                 const styled = look.length > 0 ? `, ${look.join(', ')}` : '';
-                const where = surface ? ` on **${surface}**` : '';
+                const where = surface ? uiT('ui.commands.agent.shapeOnSurfacePart', { surface }) : '';
+                const details = `${what}${link}${styled}${where}`;
+                const actionTitle = localizedShapeActionTitle(action);
+                const messageKey = action === 'add'
+                    ? 'ui.commands.agent.editShapeAddMessage'
+                    : action === 'update'
+                        ? 'ui.commands.agent.editShapeUpdateMessage'
+                        : 'ui.commands.agent.editShapeDeleteMessage';
                 return {
-                    invocationMessage: `${shapeActionTitle(action)}${surface ? ` on "${surface}"` : ''} in "${filePath}"`,
+                    invocationMessage: surface
+                        ? uiT('ui.commands.agent.editShapeOnSurfaceInvocation', { actionTitle, surface, filePath })
+                        : uiT('ui.commands.agent.editShapeInvocation', { actionTitle, filePath }),
                     confirmationMessages: {
-                        title: shapeActionTitle(action),
-                        message: new vscode.MarkdownString(
-                            `${action === 'add' ? 'Add' : action === 'update' ? 'Change' : 'Delete'} ${what}${link}${styled}${where} in \`${filePath}\`?`,
-                        ),
+                        title: actionTitle,
+                        message: new vscode.MarkdownString(uiT(messageKey, { details, filePath })),
                     },
                 };
             },
@@ -1435,15 +1478,23 @@ export function registerAgentTools(
             },
             async prepareInvocation(options, _token) {
                 const { filePath, exportFolder, exportMode, folderLayout } = options.input;
+                const layoutPart = folderLayout
+                    ? uiT('ui.commands.agent.exportModulesLayoutPart', { folderLayout })
+                    : '';
+                const folderPart = exportFolder
+                    ? uiT('ui.commands.agent.exportModulesToFolderPart', { exportFolder })
+                    : uiT('ui.commands.agent.exportModulesConfiguredFolderPart');
                 return {
-                    invocationMessage: `Exporting VBA modules for "${filePath}"`,
+                    invocationMessage: uiT('ui.commands.agent.exportModulesInvocation', { filePath }),
                     confirmationMessages: {
-                        title: 'Export VBA Modules',
+                        title: uiT('ui.commands.agent.exportModulesTitle'),
                         message: new vscode.MarkdownString(
-                            `Export all modules for \`${filePath}\` using mode **${exportMode ?? 'exportAll'}**` +
-                            `${folderLayout ? `, layout **${folderLayout}**` : ''}` +
-                            `${exportFolder ? ` to folder \`${exportFolder}\`` : ' using configured folder'}` +
-                            `?\n\nThis writes files and updates <project>.xlide_settings.json.`,
+                            uiT('ui.commands.agent.exportModulesMessage', {
+                                filePath,
+                                exportMode: exportMode ?? 'exportAll',
+                                layoutPart,
+                                folderPart,
+                            }),
                         ),
                     },
                 };
@@ -1511,25 +1562,36 @@ export function registerAgentTools(
             },
             async prepareInvocation(options, _token) {
                 const { filePath } = options.input;
-                let detail = 'This writes modules into the file and updates <project>.xlide_settings.json.';
+                let detail = uiT('ui.commands.agent.importModulesBaseDetail');
                 try {
                     const planned = await planImport(options.input);
                     if ('plan' in planned) {
                         const chosen = selectedModuleSyncItems(planned.plan, planned.selectedIds);
                         const count = (status: string): number => chosen.filter((item) => item.status === status).length;
-                        const acted = count('will-update') + count('will-create') + count('will-remove');
-                        detail = `From \`${planned.plan.folderPath}\` (${planned.plan.importMode}): `
-                            + `${count('will-update')} to update, ${count('will-create')} to create, `
-                            + `${count('will-remove')} to delete, ${chosen.length - acted} skipped.\n\n${detail}`;
+                        const updateCount = count('will-update');
+                        const createCount = count('will-create');
+                        const deleteCount = count('will-remove');
+                        const acted = updateCount + createCount + deleteCount;
+                        const summary = uiT('ui.commands.agent.importModulesPlanSummary', {
+                            folderPath: planned.plan.folderPath,
+                            importMode: planned.plan.importMode,
+                            updateCount,
+                            createCount,
+                            deleteCount,
+                            skippedCount: chosen.length - acted,
+                        });
+                        detail = `${summary}\n\n${detail}`;
                     }
                 } catch {
                     // The confirmation says what it can; invoke reports the failure.
                 }
                 return {
-                    invocationMessage: `Importing VBA modules into "${filePath}"`,
+                    invocationMessage: uiT('ui.commands.agent.importModulesInvocation', { filePath }),
                     confirmationMessages: {
-                        title: 'Import VBA Modules',
-                        message: new vscode.MarkdownString(`Import modules into \`${filePath}\`?\n\n${detail}`),
+                        title: uiT('ui.commands.agent.importModulesTitle'),
+                        message: new vscode.MarkdownString(
+                            uiT('ui.commands.agent.importModulesMessage', { filePath, detail }),
+                        ),
                     },
                 };
             },
@@ -1565,12 +1627,14 @@ export function registerAgentTools(
             async prepareInvocation(options, _token) {
                 const { filePath, exportMode } = options.input;
                 return {
-                    invocationMessage: `Configuring export mode for "${filePath}"`,
+                    invocationMessage: uiT('ui.commands.agent.configureExportModeInvocation', { filePath }),
                     confirmationMessages: {
-                        title: 'Configure Export Mode',
+                        title: uiT('ui.commands.agent.configureExportModeTitle'),
                         message: new vscode.MarkdownString(
-                            `Set export mode for ${codeSpan(filePath)} to ${codeSpan(String(exportMode))}?\n\n` +
-                            `This updates <project>.xlide_settings.json beside the project.`,
+                            uiT('ui.commands.agent.configureExportModeMessage', {
+                                filePathSpan: codeSpan(filePath),
+                                exportModeSpan: codeSpan(String(exportMode)),
+                            }),
                         ),
                     },
                 };
@@ -1679,12 +1743,11 @@ export function registerAgentTools(
             async prepareInvocation(options, _token) {
                 const { filePath, queryName } = options.input;
                 return {
-                    invocationMessage: `Writing Power Query "${queryName}"`,
+                    invocationMessage: uiT('ui.commands.agent.writeQueryInvocation', { queryName }),
                     confirmationMessages: {
-                        title: 'Write Power Query',
+                        title: uiT('ui.commands.agent.writeQueryTitle'),
                         message: new vscode.MarkdownString(
-                            `Write Power Query **${queryName}** in \`${filePath}\`?\n\n`
-                            + 'This updates the workbook DataMashup and saves the file.',
+                            uiT('ui.commands.agent.writeQueryMessage', { queryName, filePath }),
                         ),
                     },
                 };
@@ -1721,10 +1784,12 @@ export function registerAgentTools(
             async prepareInvocation(options, _token) {
                 const { filePath, queryName, newName } = options.input;
                 return {
-                    invocationMessage: `Renaming Power Query "${queryName}" to "${newName}"`,
+                    invocationMessage: uiT('ui.commands.agent.renameQueryInvocation', { queryName, newName }),
                     confirmationMessages: {
-                        title: 'Rename Power Query',
-                        message: new vscode.MarkdownString(`Rename Power Query **${queryName}** to **${newName}** in \`${filePath}\`?`),
+                        title: uiT('ui.commands.agent.renameQueryTitle'),
+                        message: new vscode.MarkdownString(
+                            uiT('ui.commands.agent.renameQueryMessage', { queryName, newName, filePath }),
+                        ),
                     },
                 };
             },
@@ -1757,10 +1822,12 @@ export function registerAgentTools(
             async prepareInvocation(options, _token) {
                 const { filePath, queryName } = options.input;
                 return {
-                    invocationMessage: `Deleting Power Query "${queryName}"`,
+                    invocationMessage: uiT('ui.commands.agent.deleteQueryInvocation', { queryName }),
                     confirmationMessages: {
-                        title: 'Delete Power Query',
-                        message: new vscode.MarkdownString(`Delete Power Query **${queryName}** from \`${filePath}\`?`),
+                        title: uiT('ui.commands.agent.deleteQueryTitle'),
+                        message: new vscode.MarkdownString(
+                            uiT('ui.commands.agent.deleteQueryMessage', { queryName, filePath }),
+                        ),
                     },
                 };
             },

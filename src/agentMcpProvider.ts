@@ -17,6 +17,8 @@ import {
     type AgentMcpToolManifestEntry,
 } from './agentMcpServer';
 import { isInWorkspaceFolder } from './util/workspaceUris';
+import { uiT } from './uiI18n';
+import './uiI18nCommandsCatalog';
 
 export const XLIDE_MCP_PROVIDER_ID = 'xlide.agentTools';
 export const XLIDE_MCP_SERVER_LABEL = 'XLIDE VBA Tools';
@@ -95,13 +97,14 @@ async function confirmOutsideWorkspaceReadIfNeeded(
     if (typeof filePath === 'string' && isInWorkspaceFolder(filePath)) {
         return true;
     }
-    const shown = typeof filePath === 'string' ? filePath : 'a file';
+    const shown = typeof filePath === 'string' ? filePath : uiT('ui.commands.agent.aFile');
+    const allowBtn = uiT('ui.commands.mcp.allowButton');
     const choice = await vscode.window.showWarningMessage(
-        `Let the agent read "${shown}"? It is not in any folder of this workspace.`,
+        uiT('ui.commands.mcp.readOutsideWorkspacePrompt', { shown }),
         { modal: true },
-        'Allow',
+        allowBtn,
     );
-    return choice === 'Allow';
+    return choice === allowBtn;
 }
 
 export function buildMcpToolDefinitions(
@@ -198,7 +201,7 @@ export function registerAgentMcpProvider(options: AgentMcpProviderOptions): vsco
             const server = await ensureServer();
             return [
                 new McpHttpServerDefinition(
-                    XLIDE_MCP_SERVER_LABEL,
+                    uiT('ui.commands.mcp.serverLabel'),
                     vscode.Uri.parse(server.url),
                     { Authorization: `Bearer ${server.token}` },
                     options.version,

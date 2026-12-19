@@ -6,9 +6,11 @@ import { moduleIdentityKey, projectIdentityKey } from './projectIdentity';
 import { workspaceUriFor } from './util/workspaceUris';
 import { errorMessage } from './util/errors';
 import { readExtensionTextAsset } from './extensionAssets';
-import { randomNonce, scriptJson } from './webview/html';
+import { escapeAttr, escapeHtml, randomNonce, scriptJson } from './webview/html';
 import { moduleSearchChangePreview, moduleSearchPreviewer, moduleSearchReplacement, validateModuleSearchMatches,
     type ModuleSearchMatch, type ModuleSearchQuery } from './moduleSearchModel';
+import { hasActiveUiMessages, uiT } from './uiI18n';
+import './uiI18nWebviewsCatalog';
 
 const MAX_MATCHES = 5000;
 const MAX_MODULE_LENGTH = 2_000_000;
@@ -37,13 +39,13 @@ export async function applyModuleSearchPlan(plan: readonly PlannedModule[]): Pro
     const edit = new vscode.WorkspaceEdit();
     for (const module of plan) {
         if (module.doc.isClosed || module.doc.getText() !== module.source) {
-            throw new Error('A module changed after preview. Search again; nothing was applied.');
+            throw new Error(uiT('ui.webviews.moduleSearch.moduleChangedAfterPreview'));
         }
         for (const { hit, text } of module.edits) {
             edit.replace(module.doc.uri, new vscode.Range(module.doc.positionAt(hit.match.start), module.doc.positionAt(hit.match.end)), text);
         }
     }
-    if (!await vscode.workspace.applyEdit(edit)) { throw new Error('VS Code could not apply the replacements.'); }
+    if (!await vscode.workspace.applyEdit(edit)) { throw new Error(uiT('ui.webviews.moduleSearch.applyFailed')); }
 }
 
 /** All filesystem identities come from the tree/engine, never from webview messages. */
@@ -62,12 +64,12 @@ export class ModuleSearchPanel implements vscode.Disposable {
     private disposed = false;
 
     constructor(private readonly deps: CommandDeps, private readonly origin?: XlideNode) {
-        this.panel = vscode.window.createWebviewPanel('xlide.moduleSearch', 'XLIDE Find / Replace',
+        this.panel = vscode.window.createWebviewPanel('xlide.moduleSearch', uiT('ui.webviews.moduleSearch.panelTitle'),
             vscode.ViewColumn.Beside, { enableScripts: true, localResourceRoots: [], retainContextWhenHidden: true });
         const nonce = randomNonce();
         const worker = readExtensionTextAsset('assets/webview/moduleSearchWorker.js');
-        const ui = readExtensionTextAsset('assets/webview/moduleSearch.js');
-        this.panel.webview.html = readExtensionTextAsset('assets/webview/moduleSearch.html')
+        const ui = localizeModuleSearchScript(readExtensionTextAsset('assets/webview/moduleSearch.js'));
+        this.panel.webview.html = localizeModuleSearchHtml(readExtensionTextAsset('assets/webview/moduleSearch.html'))
             .replaceAll('{{nonce}}', nonce)
             .replace('{{worker}}', () => scriptJson(worker))
             .replace('{{script}}', () => ui);
@@ -89,7 +91,7 @@ export class ModuleSearchPanel implements vscode.Disposable {
         this.busy = false;
         const pending = this.pending;
         this.pending = undefined;
-        if (pending) { clearTimeout(pending.timer); pending.reject(new Error('Search cancelled.')); }
+        if (pending) { clearTimeout(pending.timer); pending.reject(new Error(uiT('ui.webviews.moduleSearch.searchCancelled'))); }
         this.send({ type: 'resetWorker' });
     }
 
@@ -130,11 +132,11 @@ export class ModuleSearchPanel implements vscode.Disposable {
             const hit = this.hits.find(hit => hit.id === m.id);
             if (!hit) { return; }
             const doc = await vscode.workspace.openTextDocument(hit.uri);
-            if (doc.getText() !== hit.source) { throw new Error('The module changed. Search again before navigating.'); }
+            if (doc.getText() !== hit.source) { throw new Error(uiT('ui.webviews.moduleSearch.moduleChangedBeforeNavigate')); }
             const range = new vscode.Range(doc.positionAt(hit.match.start), doc.positionAt(hit.match.end));
             await vscode.window.showTextDocument(doc, { selection: range, preview: true });
         } else if (!this.busy && m.type === 'preview' && typeof m.replacement === 'string') {
-            if (m.replacement.length > 100_000) { throw new Error('Replacement text is too long.'); }
+            if (m.replacement.length > 100_000) { throw new Error(uiT('ui.webviews.moduleSearch.replacementTooLong')); }
             await this.preview(m.ids, m.replacement, m.all === true);
         } else if (!this.busy && m.type === 'apply') {
             await this.apply();
@@ -148,7 +150,7 @@ export class ModuleSearchPanel implements vscode.Disposable {
                 if (this.pending?.id !== id) { return; }
                 this.pending = undefined;
                 this.send({ type: 'resetWorker' });
-                reject(new Error('Matching exceeded two seconds. Simplify the pattern or narrow the scope.'));
+                reject(new Error(uiT('ui.webviews.moduleSearch.matchTimeout')));
             }, 2000);
             this.pending = { id, resolve, reject, timer };
             this.send({ type: 'match', id, text, query, limit });
@@ -160,12 +162,12 @@ export class ModuleSearchPanel implements vscode.Disposable {
         const generation = this.generation;
         const current = () => generation === this.generation && !this.disposed;
         if (typeof message.pattern !== 'string' || !message.pattern || message.pattern.length > 1024) {
-            throw new Error('Enter a pattern of 1–1024 characters.');
+            throw new Error(uiT('ui.webviews.moduleSearch.invalidPatternLength'));
         }
         const query: ModuleSearchQuery = { pattern: message.pattern, regex: message.regex === true,
             matchCase: message.matchCase === true, wholeWord: message.wholeWord === true };
         const scope = message.scope;
-        if (!['all', 'project', 'module'].includes(String(scope))) { throw new Error('Choose a search scope.'); }
+        if (!['all', 'project', 'module'].includes(String(scope))) { throw new Error(uiT('ui.webviews.moduleSearch.chooseScope')); }
         const projects = (await this.deps.explorer.getChildren()).filter(
             node => node.kind === 'project' && !/\.xlsx$/i.test(node.filePath),
         );
@@ -174,7 +176,7 @@ export class ModuleSearchPanel implements vscode.Disposable {
         const targets = scope === 'all'
             ? projects
             : projects.filter(p => originProjectKey !== undefined && projectIdentityKey(p.filePath) === originProjectKey);
-        if (!targets.length || (scope === 'module' && !this.origin?.moduleName)) { throw new Error('No matching project or module in the XLIDE tree.'); }
+        if (!targets.length || (scope === 'module' && !this.origin?.moduleName)) { throw new Error(uiT('ui.webviews.moduleSearch.noMatchingTarget')); }
         this.query = query;
         this.busy = true;
         this.incomplete = false;
@@ -201,7 +203,7 @@ export class ModuleSearchPanel implements vscode.Disposable {
                         if (!current()) { return; }
                         length += source.length;
                         if (source.length > MAX_MODULE_LENGTH || length > MAX_SEARCH_LENGTH) {
-                            throw new Error('Search size limit reached. Narrow the scope.');
+                            throw new Error(uiT('ui.webviews.moduleSearch.sizeLimitReached'));
                         }
                         const remaining = MAX_MATCHES - this.hits.length;
                         if (remaining <= 0) { this.incomplete = true; break; }
@@ -230,14 +232,14 @@ export class ModuleSearchPanel implements vscode.Disposable {
     }
 
     private async preview(ids: unknown, replacement: string, all: boolean): Promise<void> {
-        if (!this.query) { throw new Error('Search before preparing replacements.'); }
-        if (all && this.incomplete) { throw new Error('Search was incomplete. Narrow the scope before replacing all.'); }
+        if (!this.query) { throw new Error(uiT('ui.webviews.moduleSearch.searchFirst')); }
+        if (all && this.incomplete) { throw new Error(uiT('ui.webviews.moduleSearch.searchIncomplete')); }
         if (!all && (!Array.isArray(ids) || ids.length > MAX_MATCHES || !ids.every(Number.isInteger))) {
-            throw new Error('Select matches to replace.');
+            throw new Error(uiT('ui.webviews.moduleSearch.selectMatches'));
         }
         const wanted = new Set(all ? this.hits.map(h => h.id) : ids as number[]);
         const hits = this.hits.filter(hit => wanted.has(hit.id));
-        if (!hits.length || hits.length !== wanted.size) { throw new Error('Select current search matches.'); }
+        if (!hits.length || hits.length !== wanted.size) { throw new Error(uiT('ui.webviews.moduleSearch.selectCurrentMatches')); }
         const generation = this.generation;
         const previewGeneration = ++this.previewGeneration;
         this.busy = true;
@@ -252,14 +254,16 @@ export class ModuleSearchPanel implements vscode.Disposable {
                 if (!module) {
                     await this.deps.bridge.call('ensureProjectAccess', { path: hit.project });
                     const doc = await vscode.workspace.openTextDocument(hit.uri);
-                    if (doc.getText() !== hit.source) { throw new Error(`${hit.module} changed. Search again.`); }
+                    if (doc.getText() !== hit.source) {
+                        throw new Error(uiT('ui.webviews.moduleSearch.namedModuleChanged', { moduleName: hit.module }));
+                    }
                     module = { doc, source: hit.source, edits: [] };
                     plan.set(key, module);
                 }
                 if (generation !== this.generation || previewGeneration !== this.previewGeneration || !this.query) { return; }
                 const text = moduleSearchReplacement(hit.source, hit.match, replacement, this.query.regex, MAX_SEARCH_LENGTH - size);
                 size += text.length;
-                if (size > MAX_SEARCH_LENGTH) { throw new Error('Replacement size limit reached. Narrow the scope.'); }
+                if (size > MAX_SEARCH_LENGTH) { throw new Error(uiT('ui.webviews.moduleSearch.replacementSizeLimit')); }
                 module.edits.push({ hit, text });
                 rows.push({ id: hit.id, ...moduleSearchChangePreview(hit.source, hit.match, text) });
             }
@@ -272,16 +276,19 @@ export class ModuleSearchPanel implements vscode.Disposable {
     }
 
     private async apply(): Promise<void> {
-        if (!this.plan.length) { throw new Error('Preview replacements first.'); }
+        if (!this.plan.length) { throw new Error(uiT('ui.webviews.moduleSearch.previewFirst')); }
         const plan = this.plan;
         const generation = this.generation;
         this.busy = true;
         try {
             const count = plan.reduce((sum, module) => sum + module.edits.length, 0);
+            const confirmButton = uiT('ui.webviews.moduleSearch.confirmApplyButton');
             const answer = await vscode.window.showWarningMessage(
-                `Apply ${count} replacement(s) in ${plan.length} module(s)? Normal Save / Auto Save settings apply. Use Undo to revert.`,
-                { modal: true }, 'Apply replacements');
-            if (answer !== 'Apply replacements' || generation !== this.generation || this.plan !== plan) { return; }
+                uiT('ui.webviews.moduleSearch.confirmApplyMessage', { count, moduleCount: plan.length }),
+                { modal: true },
+                confirmButton,
+            );
+            if (answer !== confirmButton || generation !== this.generation || this.plan !== plan) { return; }
             await applyModuleSearchPlan(plan);
             this.invalidate();
             this.send({ type: 'applied', count });
@@ -289,4 +296,69 @@ export class ModuleSearchPanel implements vscode.Disposable {
             if (generation === this.generation) { this.busy = false; this.send({ type: 'idle', hasPreview: this.plan.length > 0 }); }
         }
     }
+}
+
+function localizeModuleSearchHtml(html: string): string {
+    if (!hasActiveUiMessages()) {
+        return html;
+    }
+    const replacements: ReadonlyArray<readonly [string, string]> = [
+        ['<title>XLIDE Find / Replace</title>', `<title>${escapeHtml(uiT('ui.webviews.moduleSearch.panelTitle'))}</title>`],
+        ['<h1>Find / Replace in XLIDE</h1>', `<h1>${escapeHtml(uiT('ui.webviews.moduleSearch.heading'))}</h1>`],
+        ['<label for="scope">Search in</label>', `<label for="scope">${escapeHtml(uiT('ui.webviews.moduleSearch.searchIn'))}</label>`],
+        ['>All projects in the XLIDE tree</option>', `>${escapeHtml(uiT('ui.webviews.moduleSearch.scopeAll'))}</option>`],
+        ['>Selected project</option>', `>${escapeHtml(uiT('ui.webviews.moduleSearch.scopeProject'))}</option>`],
+        ['>Selected module</option>', `>${escapeHtml(uiT('ui.webviews.moduleSearch.scopeModule'))}</option>`],
+        ['placeholder="Find" aria-label="Find"', `placeholder="${escapeAttr(uiT('ui.webviews.moduleSearch.findPlaceholder'))}" aria-label="${escapeAttr(uiT('ui.webviews.moduleSearch.findPlaceholder'))}"`],
+        ['<button id="search">Search</button>', `<button id="search">${escapeHtml(uiT('ui.webviews.moduleSearch.searchButton'))}</button>`],
+        ['<button id="stop" disabled>Stop</button>', `<button id="stop" disabled>${escapeHtml(uiT('ui.webviews.moduleSearch.stopButton'))}</button>`],
+        ['>Match case</label>', `>${escapeHtml(uiT('ui.webviews.moduleSearch.matchCase'))}</label>`],
+        ['>Whole word</label>', `>${escapeHtml(uiT('ui.webviews.moduleSearch.wholeWord'))}</label>`],
+        ['>Regular expression</label>', `>${escapeHtml(uiT('ui.webviews.moduleSearch.regex'))}</label>`],
+        ['placeholder="Replace with" aria-label="Replace with"', `placeholder="${escapeAttr(uiT('ui.webviews.moduleSearch.replaceWithPlaceholder'))}" aria-label="${escapeAttr(uiT('ui.webviews.moduleSearch.replaceWithPlaceholder'))}"`],
+        ['>Select all</button>', `>${escapeHtml(uiT('ui.webviews.moduleSearch.selectAll'))}</button>`],
+        ['>Clear selection</button>', `>${escapeHtml(uiT('ui.webviews.moduleSearch.clearSelection'))}</button>`],
+        ['>Preview selected</button>', `>${escapeHtml(uiT('ui.webviews.moduleSearch.previewSelected'))}</button>`],
+        ['>Preview Replace All</button>', `>${escapeHtml(uiT('ui.webviews.moduleSearch.previewReplaceAll'))}</button>`],
+        ['>Apply preview</button>', `>${escapeHtml(uiT('ui.webviews.moduleSearch.applyPreview'))}</button>`],
+        [
+            '>Edits use normal Save / Auto Save settings. Use Undo to revert.</span>',
+            `>${escapeHtml(uiT('ui.webviews.moduleSearch.saveHint'))}</span>`,
+        ],
+        [
+            '>Includes unopened modules and unsaved editor text.</div>',
+            `>${escapeHtml(uiT('ui.webviews.moduleSearch.initialStatus'))}</div>`,
+        ],
+        ['aria-label="Search results"', `aria-label="${escapeAttr(uiT('ui.webviews.moduleSearch.resultsAria'))}"`],
+    ];
+    let out = html;
+    for (const [target, replacement] of replacements) {
+        out = out.replace(target, () => replacement);
+    }
+    return out;
+}
+
+function localizeModuleSearchScript(js: string): string {
+    if (!hasActiveUiMessages()) {
+        return js;
+    }
+    const jsLiteral = (key: string): string => JSON.stringify(uiT(key)).replace(/</g, '\\u003c');
+    const replacements: ReadonlyArray<readonly [string, string]> = [
+        [": 'Preview selected'", `: ${jsLiteral('ui.webviews.moduleSearch.previewSelected')}`],
+        ["'Search again to update results.'", jsLiteral('ui.webviews.moduleSearch.searchAgainStatus')],
+        [": 'Selected project'", `: ${jsLiteral('ui.webviews.moduleSearch.scopeProject')}`],
+        [": 'Selected module'", `: ${jsLiteral('ui.webviews.moduleSearch.scopeModule')}`],
+        ["'Searching\u2026'", jsLiteral('ui.webviews.moduleSearch.searchingStatus')],
+        ["'Preview replacement'", jsLiteral('ui.webviews.moduleSearch.previewOne')],
+        ["['before', 'Before', '\u2212']", `['before', ${jsLiteral('ui.webviews.moduleSearch.before')}, '\u2212']`],
+        ["['after', 'After', '+']", `['after', ${jsLiteral('ui.webviews.moduleSearch.after')}, '+']`],
+        ["'(insertion point)' : '(deleted)'", `${jsLiteral('ui.webviews.moduleSearch.insertionPoint')} : ${jsLiteral('ui.webviews.moduleSearch.deleted')}`],
+        ["'Surrounding context shortened.'", jsLiteral('ui.webviews.moduleSearch.contextShortened')],
+        ["'Search stopped. Run Search to refresh.'", jsLiteral('ui.webviews.moduleSearch.stoppedStatus')],
+    ];
+    let out = js;
+    for (const [target, replacement] of replacements) {
+        out = out.replace(target, () => replacement);
+    }
+    return out;
 }

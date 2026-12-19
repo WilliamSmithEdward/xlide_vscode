@@ -8,6 +8,8 @@ import { takesNewShapes } from '../shapeRows';
 import { errorMessage } from '../util/errors';
 import { isProjectLockedError, reportProjectLocked } from '../xlideFileSystem';
 import type { CommandDeps } from './shared';
+import { uiT } from '../uiI18n';
+import '../uiI18nCommandsCatalog';
 
 /**
  * The shape rows' commands: open a shape in the editor or add one, delete
@@ -24,12 +26,12 @@ export function registerShapeCommands(deps: CommandDeps): vscode.Disposable[] {
 	/** A dialog must not turn a retired tree snapshot into a write target. */
 	const stillCurrent = (node: XlideNode, row: NonNullable<ReturnType<typeof explorer.shapeContextOf>>): boolean => {
 		if (explorer.shapeContextOf(node) === row) { return true; }
-		void vscode.window.showWarningMessage('XLIDE: The shape row changed while this action was open. Select it again and retry.');
+		void vscode.window.showWarningMessage(uiT('ui.commands.shape.rowChangedWarning'));
 		return false;
 	};
 
 	/** Run a shape command, saying why it failed the way module writes do. */
-	const guarded = (what: string, run: (node: XlideNode) => Promise<void>) => async (node: XlideNode): Promise<void> => {
+	const guarded = (failureKey: string, run: (node: XlideNode) => Promise<void>) => async (node: XlideNode): Promise<void> => {
 		if (!node) { return; }
 		try {
 			await run(node);
@@ -37,13 +39,13 @@ export function registerShapeCommands(deps: CommandDeps): vscode.Disposable[] {
 			if (isProjectLockedError(errorMessage(err))) {
 				reportProjectLocked(node.filePath, 'write', err);
 			} else {
-				void vscode.window.showErrorMessage(`XLIDE: ${what} failed: ${errorMessage(err)}`);
+				void vscode.window.showErrorMessage(uiT(failureKey, { error: errorMessage(err) }));
 			}
 		}
 	};
 
 	return [
-		registerXlideCommand('xlide.editShape', guarded('Opening the shape', async (node) => {
+		registerXlideCommand('xlide.editShape', guarded('ui.commands.shape.openFailed', async (node) => {
 			const row = explorer.shapeContextOf(node);
 			if (!row?.shape) { return; }
 			await openShapeEditor(editor, context, node.filePath, {
@@ -55,11 +57,14 @@ export function registerShapeCommands(deps: CommandDeps): vscode.Disposable[] {
 			});
 		})),
 
-		registerXlideCommand('xlide.addShape', guarded('Adding a shape', async (node) => {
+		registerXlideCommand('xlide.addShape', guarded('ui.commands.shape.addFailed', async (node) => {
 			const where = await explorer.shapeSurfaceOf(node);
 			if (!where) {
 				void vscode.window.showWarningMessage(
-					`XLIDE: No worksheet in "${path.basename(node.filePath)}" has ${node.moduleName ?? 'this module'} as its module.`,
+					uiT('ui.commands.shape.noWorksheetForModule', {
+						name: path.basename(node.filePath),
+						moduleName: node.moduleName ?? uiT('ui.commands.shape.thisModuleFallback'),
+					}),
 				);
 				return;
 			}
@@ -77,28 +82,34 @@ export function registerShapeCommands(deps: CommandDeps): vscode.Disposable[] {
 			});
 		})),
 
-		registerXlideCommand('xlide.deleteShape', guarded('Deleting the shape', async (node) => {
+		registerXlideCommand('xlide.deleteShape', guarded('ui.commands.shape.deleteFailed', async (node) => {
 			const row = explorer.shapeContextOf(node);
 			if (!row?.shape) { return; }
+			const deleteBtn = uiT('ui.commands.crud.deleteButton');
 			const choice = await vscode.window.showWarningMessage(
-				`Delete shape "${row.shape.name}" from ${row.surface} in "${path.basename(node.filePath)}"?`,
+				uiT('ui.commands.shape.deleteConfirm', {
+					shapeName: row.shape.name,
+					surface: row.surface,
+					projectName: path.basename(node.filePath),
+				}),
 				{ modal: true },
-				'Delete',
+				deleteBtn,
 			);
-			if (choice !== 'Delete' || !stillCurrent(node, row)) { return; }
+			if (choice !== deleteBtn || !stillCurrent(node, row)) { return; }
 			await writeShapeEdit(editor, node.filePath, row.surface, { action: 'delete', name: row.shape.name }, 'xlide.deleteShape');
-			vscode.window.setStatusBarMessage(`XLIDE: Deleted shape "${row.shape.name}" from ${row.surface}.`, 6000);
+			vscode.window.setStatusBarMessage(
+				uiT('ui.commands.shape.deletedStatus', { shapeName: row.shape.name, surface: row.surface }),
+				6000,
+			);
 		})),
 
-		registerXlideCommand('xlide.linkShapeMacro', guarded('Linking the shape to a Sub', async (node) => {
+		registerXlideCommand('xlide.linkShapeMacro', guarded('ui.commands.shape.linkFailed', async (node) => {
 			const row = explorer.shapeContextOf(node);
 			if (!row?.shape) { return; }
 			const { macros } = await bridge.call<{ macros: ShapeMacro[] }>('shapeMacros', { path: node.filePath });
 			if (!stillCurrent(node, row)) { return; }
 			if (macros.length === 0) {
-				void vscode.window.showInformationMessage(
-					'XLIDE: The project has no Public Sub without required parameters for a shape to run. Write one first.',
-				);
+				void vscode.window.showInformationMessage(uiT('ui.commands.shape.noPublicSubToRun'));
 				return;
 			}
 			const current = row.shape.macro?.toLowerCase();
@@ -106,24 +117,33 @@ export function registerShapeCommands(deps: CommandDeps): vscode.Disposable[] {
 				macros.map((m) => ({
 					label: m.macro,
 					description: m.macro === m.proc ? m.module : undefined,
-					detail: m.macro.toLowerCase() === current ? 'Runs now' : undefined,
+					detail: m.macro.toLowerCase() === current ? uiT('ui.commands.shape.runsNowDetail') : undefined,
 					macro: m.macro,
 				})),
-				{ title: `Link "${row.shape.name}" to a Sub`, placeHolder: 'The Sub a click on the shape runs' },
+				{
+					title: uiT('ui.commands.shape.linkPickerTitle', { shapeName: row.shape.name }),
+					placeHolder: uiT('ui.commands.shape.linkPickerPlaceholder'),
+				},
 			);
 			if (!pick || !stillCurrent(node, row)) { return; }
 			await writeShapeEdit(editor, node.filePath, row.surface, { action: 'update', name: row.shape.name, macro: pick.macro }, 'xlide.linkShapeMacro');
-			vscode.window.setStatusBarMessage(`XLIDE: "${row.shape.name}" runs ${pick.macro}.`, 6000);
+			vscode.window.setStatusBarMessage(
+				uiT('ui.commands.shape.linkedStatus', { shapeName: row.shape.name, macro: pick.macro }),
+				6000,
+			);
 		})),
 
-		registerXlideCommand('xlide.unlinkShapeMacro', guarded('Unlinking the shape', async (node) => {
+		registerXlideCommand('xlide.unlinkShapeMacro', guarded('ui.commands.shape.unlinkFailed', async (node) => {
 			const row = explorer.shapeContextOf(node);
 			if (!row?.shape?.macro) { return; }
 			await writeShapeEdit(editor, node.filePath, row.surface, { action: 'update', name: row.shape.name, macro: '' }, 'xlide.unlinkShapeMacro');
-			vscode.window.setStatusBarMessage(`XLIDE: "${row.shape.name}" runs no macro now.`, 6000);
+			vscode.window.setStatusBarMessage(
+				uiT('ui.commands.shape.unlinkedStatus', { shapeName: row.shape.name }),
+				6000,
+			);
 		})),
 
-		registerXlideCommand('xlide.goToShapeMacro', guarded('Opening the Sub', async (node) => {
+		registerXlideCommand('xlide.goToShapeMacro', guarded('ui.commands.shape.openSubFailed', async (node) => {
 			const macro = explorer.shapeContextOf(node)?.shape?.macro;
 			if (macro) { await goToMacro(deps, node.filePath, macro); }
 		})),
@@ -148,7 +168,9 @@ async function goToMacro(deps: CommandDeps, filePath: string, macro: string): Pr
 		moduleName = macros.find((m) => m.proc.toLowerCase() === proc.toLowerCase())?.module;
 	}
 	if (!moduleName) {
-		void vscode.window.showWarningMessage(`XLIDE: ${macro} is not a Public Sub in "${path.basename(filePath)}".`);
+		void vscode.window.showWarningMessage(
+			uiT('ui.commands.shape.notPublicSubWarning', { macro, name: path.basename(filePath) }),
+		);
 		return;
 	}
 	const subs = await deps.bridge.call<Array<{ name: string; kind: string; line: number }>>('listSubs', { path: filePath, module: moduleName });

@@ -25,6 +25,8 @@
 // that changes on every keystroke's auto-save thus costs the tree no drawing
 // parse while nobody is looking at shapes.
 
+import './uiI18nViewsCatalog';
+import { uiT } from './uiI18n';
 import * as vscode from 'vscode';
 import * as path from 'path';
 import { containerHostForPath } from './macroContainerUi';
@@ -52,12 +54,29 @@ export function shapeHostForPath(filePath: string): ShapeHost | undefined {
 }
 
 /** What each kind of shape is called on its row. */
-const KIND_LABELS: Record<ShapeKind, string> = {
-	shape: 'AutoShape', textBox: 'text box', line: 'line', picture: 'picture', chart: 'chart', group: 'group',
-	button: 'button', checkBox: 'check box', optionButton: 'option button', dropDown: 'drop-down',
-	listBox: 'list box', scrollBar: 'scroll bar', spinner: 'spinner', label: 'label', groupBox: 'group box',
-	editBox: 'edit box', formControl: 'form control', activeX: 'ActiveX control', placeholder: 'placeholder',
-	table: 'table', canvas: 'drawing canvas', other: 'shape',
+const KIND_LABEL_KEYS: Record<ShapeKind, string> = {
+	shape: 'ui.views.shapes.kindAutoShape',
+	textBox: 'ui.views.shapes.kindTextBox',
+	line: 'ui.views.shapes.kindLine',
+	picture: 'ui.views.shapes.kindPicture',
+	chart: 'ui.views.shapes.kindChart',
+	group: 'ui.views.shapes.kindGroup',
+	button: 'ui.views.shapes.kindButton',
+	checkBox: 'ui.views.shapes.kindCheckBox',
+	optionButton: 'ui.views.shapes.kindOptionButton',
+	dropDown: 'ui.views.shapes.kindDropDown',
+	listBox: 'ui.views.shapes.kindListBox',
+	scrollBar: 'ui.views.shapes.kindScrollBar',
+	spinner: 'ui.views.shapes.kindSpinner',
+	label: 'ui.views.shapes.kindLabel',
+	groupBox: 'ui.views.shapes.kindGroupBox',
+	editBox: 'ui.views.shapes.kindEditBox',
+	formControl: 'ui.views.shapes.kindFormControl',
+	activeX: 'ui.views.shapes.kindActiveX',
+	placeholder: 'ui.views.shapes.kindPlaceholder',
+	table: 'ui.views.shapes.kindTable',
+	canvas: 'ui.views.shapes.kindCanvas',
+	other: 'ui.views.shapes.kindOther',
 };
 
 const KIND_ICONS: Record<ShapeKind, string> = {
@@ -69,7 +88,8 @@ const KIND_ICONS: Record<ShapeKind, string> = {
 };
 
 export function shapeKindLabel(kind: ShapeKind): string {
-	return KIND_LABELS[kind] ?? kind;
+	const key = KIND_LABEL_KEYS[kind];
+	return key ? uiT(key) : kind;
 }
 
 /** Word's note stories hold one story per note, so nothing is added to one from here. */
@@ -94,12 +114,16 @@ export const BARE_SHEETS_FOLDER_LABEL = 'Sheets With No Code or Shapes';
 type ShapeFolderKind = NonNullable<XlideNode['shapeFolder']>;
 
 /** What a sheet row calls each kind, Excel's way. */
-const SHEET_KIND_LABELS: Record<WorkbookSheet['kind'], string> = {
-	worksheet: 'worksheet',
-	chartsheet: 'chart sheet',
-	dialogsheet: 'dialog sheet',
-	macrosheet: 'macro sheet',
+const SHEET_KIND_LABEL_KEYS: Record<WorkbookSheet['kind'], string> = {
+	worksheet: 'ui.views.shapes.sheetKindWorksheet',
+	chartsheet: 'ui.views.shapes.sheetKindChartSheet',
+	dialogsheet: 'ui.views.shapes.sheetKindDialogSheet',
+	macrosheet: 'ui.views.shapes.sheetKindMacroSheet',
 };
+
+function sheetKindLabel(kind: WorkbookSheet['kind']): string {
+	return uiT(SHEET_KIND_LABEL_KEYS[kind]);
+}
 
 /**
  * The sheet and shape rows of the explorer. The explorer owns the tree and
@@ -267,7 +291,7 @@ export class ShapeRows {
 			if (module.documentType !== 'document') {
 				return undefined;
 			}
-			const folder = this.folder(module.filePath, 'module', 'Shapes', { moduleName: module.moduleName });
+			const folder = this.folder(module.filePath, 'module', uiT('ui.views.shapes.shapesFolder'), { moduleName: module.moduleName });
 			this.parents.set(folder, module);
 			return folder;
 		}
@@ -281,7 +305,7 @@ export class ShapeRows {
 		if (!sheet || sheet.shapes.length === 0) {
 			return undefined;
 		}
-		const folder = this.folder(module.filePath, 'module', 'Shapes', { moduleName: module.moduleName });
+		const folder = this.folder(module.filePath, 'module', uiT('ui.views.shapes.shapesFolder'), { moduleName: module.moduleName });
 		this.parents.set(folder, module);
 		return folder;
 	}
@@ -300,7 +324,7 @@ export class ShapeRows {
 		if (this.disposed) { return { folders: [], modules: [] }; }
 		const current = this.renderCurrent(project.filePath);
 		if (shapeHostForPath(project.filePath) === 'powerpoint') {
-			const slides = this.folder(project.filePath, 'slides', 'Slides');
+			const slides = this.folder(project.filePath, 'slides', uiT('ui.views.shapes.slidesFolder'));
 			this.parents.set(slides, project);
 			return { folders: [slides], modules: [...modules] };
 		}
@@ -311,7 +335,7 @@ export class ShapeRows {
 			for (const module of modules) { this.unplaceModuleRow(module); }
 			return { folders: [], modules: [...modules] };
 		}
-		const sheets = this.folder(project.filePath, 'sheets', SHEETS_FOLDER_LABEL);
+		const sheets = this.folder(project.filePath, 'sheets', uiT('ui.views.shapes.sheetsFolder'));
 		sheets.itemCount = catalog.length;
 		this.parents.set(sheets, project);
 		const byCodeName = new Map<string, WorkbookSheet>();
@@ -398,7 +422,7 @@ export class ShapeRows {
 		} catch (err) {
 			if (this.disposed || this.retired(node)) { return []; }
 			if (!current()) { return this.children(node, modulesOf); }
-			return [this.infoRow(node, 'Shapes could not be read', err instanceof Error ? err.message : String(err))];
+			return [this.infoRow(node, uiT('ui.views.shapes.couldNotBeRead'), err instanceof Error ? err.message : String(err))];
 		}
 		if (this.disposed || this.retired(node)) { return []; }
 		if (!current()) { return this.children(node, modulesOf); }
@@ -436,7 +460,7 @@ export class ShapeRows {
 			}
 			// A sheet's shapes sit in a Shapes folder under it, as a module's do.
 			if (!surface || surface.shapes.length === 0) { return []; }
-			const folder = this.folder(node.filePath, 'surface', 'Shapes', { surface: surface.surface });
+			const folder = this.folder(node.filePath, 'surface', uiT('ui.views.shapes.shapesFolder'), { surface: surface.surface });
 			this.parents.set(folder, node);
 			this.contexts.set(folder, { host, surface: surface.surface });
 			return [folder];
@@ -526,26 +550,26 @@ export class ShapeRows {
 				item.iconPath = new vscode.ThemeIcon(node.shapeFolder === 'sheets' ? 'table' : 'layers');
 				if (node.shapeFolder === 'slides') {
 					item.contextValue = 'shapeFolder';
-					item.tooltip = 'The slides of this presentation, and the shapes on each.';
+					item.tooltip = uiT('ui.views.shapes.slidesFolderTooltip');
 				} else if (node.shapeFolder === 'sheets') {
 					item.contextValue = 'sheetsFolder';
-					item.description = node.itemCount === 1 ? '1 sheet' : `${node.itemCount ?? 0} sheets`;
-					item.tooltip = 'The worksheets and chart sheets of this workbook, in tab order. A sheet with a module'
-						+ ' is its module, named the way the VBA editor names it; a sheet with shapes lists them under'
-						+ ' Shapes; the sheets with neither are in a folder at the end.';
+					item.description = node.itemCount === 1
+						? uiT('ui.views.shapes.oneSheet')
+						: uiT('ui.views.shapes.manySheets', { count: node.itemCount ?? 0 });
+					item.tooltip = uiT('ui.views.shapes.sheetsFolderTooltip');
 				} else if (node.shapeFolder === 'bareSheets') {
 					item.contextValue = 'shapeFolder';
-					item.description = node.itemCount === 1 ? '1 sheet' : `${node.itemCount ?? 0} sheets`;
-					item.tooltip = 'Sheets with no code and no shapes: a sheet whose module is empty, and a sheet'
-						+ ' with no module yet. Excel gives a sheet its module once the VBA editor is opened'
-						+ ' after the sheet was added.';
+					item.description = node.itemCount === 1
+						? uiT('ui.views.shapes.oneSheet')
+						: uiT('ui.views.shapes.manySheets', { count: node.itemCount ?? 0 });
+					item.tooltip = uiT('ui.views.shapes.bareSheetsFolderTooltip');
 				} else {
 					item.contextValue = 'shapeFolder-add';
 					item.tooltip = shapeHostForPath(node.filePath) === 'word'
-						? 'The shapes of this document, by story. Word cannot run a macro from a shape.'
+						? uiT('ui.views.shapes.wordShapesFolderTooltip')
 						: node.shapeFolder === 'surface'
-							? `The shapes on ${node.surface}.`
-							: `The shapes on the worksheet whose module is ${node.moduleName}.`;
+							? uiT('ui.views.shapes.surfaceShapesFolderTooltip', { surface: node.surface ?? '' })
+							: uiT('ui.views.shapes.moduleShapesFolderTooltip', { moduleName: node.moduleName ?? '' });
 				}
 				return item;
 			}
@@ -558,7 +582,9 @@ export class ShapeRows {
 				item.id = surfaceItemId(node);
 				const host = context?.host;
 				item.iconPath = new vscode.ThemeIcon(host === 'powerpoint' ? 'preview' : host === 'word' ? 'note' : 'table');
-				item.description = node.itemCount === 1 ? '1 shape' : `${node.itemCount ?? 0} shapes`;
+				item.description = node.itemCount === 1
+					? uiT('ui.views.shapes.oneShape')
+					: uiT('ui.views.shapes.manyShapes', { count: node.itemCount ?? 0 });
 				item.contextValue = host && takesNewShapes(host, node.surface ?? '') ? 'shapeSurface-add' : 'shapeSurface';
 				return item;
 			}
@@ -731,7 +757,7 @@ export class ShapeRows {
 			}
 		}
 		if (bare.length > 0) {
-			const none = this.folder(folder.filePath, 'bareSheets', BARE_SHEETS_FOLDER_LABEL);
+			const none = this.folder(folder.filePath, 'bareSheets', uiT('ui.views.shapes.bareSheetsFolder'));
 			none.itemCount = bare.length;
 			this.parents.set(none, folder);
 			this.bareRows.set(none, { current, rows: bare.map(({ sheet, module }) => {
@@ -770,6 +796,8 @@ export class ShapeRows {
 				...(owner.surface ? { surface: owner.surface } : {}),
 			};
 			this.rememberRow(key, node);
+		} else {
+			node.label = label;
 		}
 		// Folder keys ignore case, but shape lookup needs the current surface name.
 		if (owner.surface !== undefined) { node.surface = owner.surface; }
@@ -859,7 +887,7 @@ export class ShapeRows {
 
 	private shapeRowsOf(parent: XlideNode, host: ShapeHost, surface: ShapeSurface | undefined): XlideNode[] {
 		if (!surface || surface.shapes.length === 0) {
-			return [this.infoRow(parent, 'No shapes')];
+			return [this.infoRow(parent, uiT('ui.views.shapes.noShapes'))];
 		}
 		return surface.shapes.map((shape) => this.shapeRow(parent, host, surface.surface, shape, false));
 	}
@@ -902,15 +930,22 @@ export class ShapeRows {
 		);
 		item.id = surfaceItemId(node);
 		item.iconPath = new vscode.ThemeIcon(sheet.kind === 'chartsheet' ? 'graph' : 'table');
-		const kind = SHEET_KIND_LABELS[sheet.kind];
+		const kind = sheetKindLabel(sheet.kind);
 		const notes = [
 			sheet.kind === 'worksheet' ? '' : kind,
-			sheet.state === 'hidden' ? 'hidden' : sheet.state === 'veryHidden' ? 'very hidden' : '',
+			sheet.state === 'hidden'
+				? uiT('ui.views.shapes.stateHidden')
+				: sheet.state === 'veryHidden'
+					? uiT('ui.views.shapes.stateVeryHidden')
+					: '',
 		].filter(Boolean);
 		if (notes.length > 0) { item.description = notes.join(', '); }
 		item.contextValue = context ? 'shapeSurface-add' : 'shapeSurface';
-		item.tooltip = `${sheet.name}: a ${kind} with no module in the VBA project`
-			+ (shapes > 0 ? `, with ${shapes === 1 ? '1 shape' : `${shapes} shapes`}.` : '.');
+		item.tooltip = shapes === 0
+			? uiT('ui.views.shapes.sheetNoModuleTooltip', { name: sheet.name, kind })
+			: shapes === 1
+				? uiT('ui.views.shapes.sheetNoModuleOneShapeTooltip', { name: sheet.name, kind })
+				: uiT('ui.views.shapes.sheetNoModuleManyShapesTooltip', { name: sheet.name, kind, count: shapes });
 		return item;
 	}
 
@@ -926,8 +961,8 @@ export class ShapeRows {
 		const icon = shape.kind === 'shape' && shape.geometry === 'ellipse' ? 'circle-large-outline' : KIND_ICONS[shape.kind] ?? 'symbol-misc';
 		item.iconPath = new vscode.ThemeIcon(icon);
 		const parts = [shapeKindLabel(shape.kind)];
-		if (shape.macro) { parts.push(`runs ${shape.macro}`); }
-		if (shape.hidden) { parts.push('hidden'); }
+		if (shape.macro) { parts.push(uiT('ui.views.shapes.runsMacro', { macro: shape.macro })); }
+		if (shape.hidden) { parts.push(uiT('ui.views.shapes.stateHidden')); }
 		item.description = parts.join(', ');
 		const host = context?.host;
 		const flags = [
@@ -937,19 +972,33 @@ export class ShapeRows {
 			!context?.inGroup && shape.kind !== 'activeX' ? 'delete' : '',
 		].filter(Boolean);
 		item.contextValue = ['shape', ...flags].join('-');
-		const lines = [`${shape.name} (${shapeKindLabel(shape.kind)}) on ${node.surface}`];
-		if (shape.macro) { lines.push(`Runs ${shape.macro} on a click.`); }
+		const lines = [uiT('ui.views.shapes.shapeTooltipHeader', {
+			name: shape.name,
+			kind: shapeKindLabel(shape.kind),
+			surface: node.surface ?? '',
+		})];
+		if (shape.macro) { lines.push(uiT('ui.views.shapes.shapeTooltipRunsMacro', { macro: shape.macro })); }
 		const where = shape.range ?? (shape.width !== undefined
-			? `${shape.width} x ${shape.height} pt${shape.left !== undefined ? ` at ${shape.left}, ${shape.top}` : ''}`
+			? (shape.left !== undefined
+				? uiT('ui.views.shapes.shapeSizeAndPos', {
+					width: shape.width,
+					height: shape.height,
+					left: shape.left,
+					top: shape.top,
+				})
+				: uiT('ui.views.shapes.shapeSizeOnly', {
+					width: shape.width,
+					height: shape.height,
+				}))
 			: undefined);
 		if (where) { lines.push(where); }
 		if (shape.text) { lines.push(`"${shape.text.length > 80 ? `${shape.text.slice(0, 80)}...` : shape.text}"`); }
 		if (shape.kind === 'activeX') {
-			lines.push('An ActiveX control runs event procedures in its sheet\'s module. XLIDE lists it but does not edit it.');
+			lines.push(uiT('ui.views.shapes.activeXTooltipNote'));
 		}
 		item.tooltip = lines.join('\n');
 		if (shape.kind !== 'activeX') {
-			item.command = { command: 'xlide.editShape', title: 'Edit Shape', arguments: [node] };
+			item.command = { command: 'xlide.editShape', title: uiT('ui.views.shapes.editShapeTitle'), arguments: [node] };
 		}
 		return item;
 	}

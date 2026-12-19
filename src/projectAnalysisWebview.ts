@@ -39,6 +39,8 @@ import { DebouncedRefresher } from './webview/refresh';
 import { WEBVIEW_BODY_CSS, xlideAccentPaletteCss } from './webview/styles';
 import { renderWebviewTemplate } from './webview/templates';
 import { errorMessage } from './util/errors';
+import { hasActiveUiMessages, uiT } from './uiI18n';
+import './uiI18nWebviewsCatalog';
 
 export type ProjectAnalysisSuppressScope = 'block' | 'member' | 'module';
 
@@ -115,7 +117,7 @@ export function openProjectAnalysisResults(
     let ignoreOwnSettingsRefreshTimer: ReturnType<typeof setTimeout> | undefined;
     const panel = vscode.window.createWebviewPanel(
         'xlideProjectAnalysisResults',
-        `XLIDE Analysis: ${currentModel.projectName}`,
+        uiT('ui.webviews.projectAnalysis.panelTitle', { projectName: currentModel.projectName }),
         vscode.ViewColumn.Active,
         {
             enableScripts: true,
@@ -136,7 +138,7 @@ export function openProjectAnalysisResults(
         await measurePerformance('projectAnalysis.renderPanel', currentModel.projectName, async () => {
         const analysisSettings = await effectiveProjectAnalysisSettings(currentResult.filePath);
         if (disposed) { return; }
-        panel.title = `XLIDE Analysis: ${currentModel.projectName}`;
+        panel.title = uiT('ui.webviews.projectAnalysis.panelTitle', { projectName: currentModel.projectName });
         panel.webview.html = renderProjectAnalysisResultsHtml(
             currentModel,
             analysisSettings,
@@ -151,7 +153,7 @@ export function openProjectAnalysisResults(
         await measurePerformance('projectAnalysis.postModelUpdate', currentModel.projectName, async () => {
         const analysisSettings = await effectiveProjectAnalysisSettings(currentResult.filePath);
         if (disposed) { return; }
-        panel.title = `XLIDE Analysis: ${currentModel.projectName}`;
+        panel.title = uiT('ui.webviews.projectAnalysis.panelTitle', { projectName: currentModel.projectName });
         await panel.webview.postMessage({
             type: 'model',
             model: buildProjectAnalysisClientModel(currentModel, analysisSettings, {
@@ -289,11 +291,11 @@ export function openProjectAnalysisResults(
                 const problem = verifiedMutationProblem(message);
                 const scope = message.scope;
                 if (problem && message.suppressed === true) {
-                    await panel.webview.postMessage({ type: 'error', error: 'This analysis finding is already suppressed.' });
+                    await panel.webview.postMessage({ type: 'error', error: uiT('ui.webviews.projectAnalysis.alreadySuppressed') });
                     return;
                 }
                 if (problem && scope && !problem.suppressionScopes.includes(scope)) {
-                    await panel.webview.postMessage({ type: 'error', error: `Ignore ${scope} is not valid for this analysis finding.` });
+                    await panel.webview.postMessage({ type: 'error', error: uiT('ui.webviews.projectAnalysis.invalidIgnoreScope', { scope }) });
                     return;
                 }
                 if (problem && scope && entry.options.onSuppressProblem) {
@@ -367,12 +369,16 @@ export function openProjectAnalysisResults(
                 const json = message.type === 'exportJson';
                 const extension = json ? 'json' : 'txt';
                 const target = await vscode.window.showSaveDialog({
-                    title: json ? 'Export XLIDE Analysis JSON' : 'Export XLIDE Analysis Report',
+                    title: json
+                        ? uiT('ui.webviews.projectAnalysis.exportJsonDialogTitle')
+                        : uiT('ui.webviews.projectAnalysis.exportReportDialogTitle'),
                     defaultUri: vscode.Uri.file(path.join(
                         path.dirname(currentModel.filePath),
                         `${sanitizeFileName(currentModel.projectName)}.xlide-analysis.${extension}`,
                     )),
-                    filters: json ? { JSON: ['json'] } : { Text: ['txt'] },
+                    filters: json
+                        ? { [uiT('ui.webviews.projectAnalysis.filterJson')]: ['json'] }
+                        : { [uiT('ui.webviews.projectAnalysis.filterText')]: ['txt'] },
                 });
                 if (target) {
                     await vscode.workspace.fs.writeFile(
@@ -386,7 +392,14 @@ export function openProjectAnalysisResults(
     );
 
     const configSub = vscode.workspace.onDidChangeConfiguration((e) => {
-        if (e.affectsConfiguration('xlide.analysis') || e.affectsConfiguration('xlide.diagnostics')) {
+        if (
+            e.affectsConfiguration('xlide.analysis')
+            || e.affectsConfiguration('xlide.diagnostics')
+            || e.affectsConfiguration('xlide.language')
+        ) {
+            if (e.affectsConfiguration('xlide.language')) {
+                htmlRendered = false;
+            }
             scheduleRefresh();
         }
     });
@@ -527,7 +540,9 @@ function buildProjectAnalysisClientModel(
             statusKey: !tracked ? 'untracked' : (row.suppressed ? 'suppressed' : 'tracked'),
             statusLabel: !tracked
                 ? analysisRuleTrackingStatusLabel(trackingSource)
-                : (row.suppressed ? 'Suppressed' : 'Tracked'),
+                : (row.suppressed
+                    ? uiT('ui.webviews.projectAnalysis.status.suppressed')
+                    : uiT('ui.webviews.projectAnalysis.status.tracked')),
             location: row.location,
         };
     });
@@ -570,7 +585,7 @@ export function renderProjectAnalysisResultsHtml(
     const clientModel = buildProjectAnalysisClientModel(model, analysisSettings, runState);
     const modelJson = scriptJson(clientModel);
     const rowsHtml = clientModel.rows.length === 0
-        ? '<div class="empty">No analysis findings.</div>'
+        ? `<div class="empty">${escapeHtml(uiT('ui.webviews.projectAnalysis.noFindings'))}</div>`
         : clientModel.rows.map((row) => `
             <button
                 class="problemRow severity-${escapeAttr(row.severity)}"
@@ -604,7 +619,7 @@ export function renderProjectAnalysisResultsHtml(
             </button>
         `).join('');
     const moduleButtons = [
-        `<button class="moduleFilter active" type="button" data-module-filter="all">All modules <span>${clientModel.totalProblems}</span></button>`,
+        `<button class="moduleFilter active" type="button" data-module-filter="all">${escapeHtml(uiT('ui.webviews.projectAnalysis.allModules'))} <span>${clientModel.totalProblems}</span></button>`,
         ...clientModel.groups.map((group) => `
                 <button class="moduleFilter" type="button" data-module-filter="${escapeAttr(group.moduleName)}">
                     <span class="moduleIdentity">
@@ -622,16 +637,17 @@ export function renderProjectAnalysisResultsHtml(
     const projectUntrackedRulesHtml = projectUntrackedRulesSettingsHtml(clientModel.projectUntrackedRules);
     const rulesSourceIsProject = clientModel.rulesSourceIsProject;
     const summaryStatsHtml = [
-        statHtml(String(clientModel.errorCount), 'Errors'),
-        statHtml(String(clientModel.warningCount), 'Warnings'),
-        statHtml(String(clientModel.informationCount), 'Information'),
-        statHtml(String(clientModel.suppressedCount), 'Suppressed'),
-        statHtml(String(clientModel.untrackedCount), 'Untracked'),
-        statHtml(String(clientModel.moduleCount), 'Modules'),
+        statHtml(String(clientModel.errorCount), uiT('ui.webviews.projectAnalysis.stat.errors')),
+        statHtml(String(clientModel.warningCount), uiT('ui.webviews.projectAnalysis.stat.warnings')),
+        statHtml(String(clientModel.informationCount), uiT('ui.webviews.projectAnalysis.stat.information')),
+        statHtml(String(clientModel.suppressedCount), uiT('ui.webviews.projectAnalysis.stat.suppressed')),
+        statHtml(String(clientModel.untrackedCount), uiT('ui.webviews.projectAnalysis.stat.untracked')),
+        statHtml(String(clientModel.moduleCount), uiT('ui.webviews.projectAnalysis.stat.modules')),
     ].join('');
 
-    return renderWebviewTemplate('assets/webview/projectAnalysis.html', {
-        head: webviewHeadHtml(nonce, 'XLIDE Analysis Results'),
+    const js = renderProjectAnalysisClientJs(modelJson);
+    const html = renderWebviewTemplate('assets/webview/projectAnalysis.html', {
+        head: webviewHeadHtml(nonce, uiT('ui.webviews.projectAnalysis.title')),
         nonce,
         css: renderWebviewTemplate('assets/webview/projectAnalysis.css', {
             accentPalette: xlideAccentPaletteCss(),
@@ -642,29 +658,116 @@ export function renderProjectAnalysisResultsHtml(
         lastAnalyzedAt: escapeAttr(clientModel.lastAnalyzedAt ?? ''),
         lastAnalysisLabel: escapeHtml(clientModel.lastAnalyzedAt
             ? new Date(clientModel.lastAnalyzedAt).toLocaleString()
-            : 'Unavailable'),
+            : uiT('ui.webviews.projectAnalysis.unavailable')),
         runAnalysisDisabled: clientModel.canRunAnalysis ? '' : 'disabled',
         summaryStats: summaryStatsHtml,
         moduleButtons,
         filterButtons,
         sortHeaders: [
-            sortHeaderHtml('severity', 'Severity'),
-            sortHeaderHtml('status', 'Status'),
-            sortHeaderHtml('location', 'Location'),
-            sortHeaderHtml('rule', 'Rule'),
-            sortHeaderHtml('evidence', 'Evidence'),
-            sortHeaderHtml('message', 'Message'),
+            sortHeaderHtml('severity', uiT('ui.webviews.projectAnalysis.col.severity')),
+            sortHeaderHtml('status', uiT('ui.webviews.projectAnalysis.col.status')),
+            sortHeaderHtml('location', uiT('ui.webviews.projectAnalysis.col.location')),
+            sortHeaderHtml('rule', uiT('ui.webviews.projectAnalysis.col.rule')),
+            sortHeaderHtml('evidence', uiT('ui.webviews.projectAnalysis.col.evidence')),
+            sortHeaderHtml('message', uiT('ui.webviews.projectAnalysis.col.message')),
         ].join(''),
         rows: rowsHtml,
-        rulesSourceLabel: rulesSourceIsProject ? 'File settings' : 'No file override',
+        rulesSourceLabel: rulesSourceIsProject
+            ? uiT('ui.webviews.projectAnalysis.rulesSource.file')
+            : uiT('ui.webviews.projectAnalysis.rulesSource.none'),
         rulesResetDisabled: rulesSourceIsProject ? '' : 'disabled',
         projectUntrackedRules: projectUntrackedRulesHtml,
         toastHtml: WEBVIEW_TOAST_HTML,
-        js: renderWebviewTemplate('assets/webview/projectAnalysis.js', {
+        js,
+    });
+    return hasActiveUiMessages() ? localizeProjectAnalysisStaticHtml(html) : html;
+}
+
+function renderProjectAnalysisClientJs(modelJson: string): string {
+    if (!hasActiveUiMessages()) {
+        return renderWebviewTemplate('assets/webview/projectAnalysis.js', {
             toastScript: WEBVIEW_TOAST_SCRIPT,
             modelJson,
-        }),
+        });
+    }
+    const modelPlaceholder = '__XLIDE_PROJECT_ANALYSIS_MODEL_JSON__';
+    let js = renderWebviewTemplate('assets/webview/projectAnalysis.js', {
+        toastScript: WEBVIEW_TOAST_SCRIPT,
+        modelJson: modelPlaceholder,
     });
+    const jsLiteral = (key: string): string => JSON.stringify(uiT(key)).replace(/</g, '\\u003c');
+    const jsRaw = (value: string): string => JSON.stringify(value).replace(/</g, '\\u003c');
+    const jsReplacements: ReadonlyArray<readonly [string, string]> = [
+        ["'Running Analysis...'", jsLiteral('ui.webviews.projectAnalysis.runningAnalysis')],
+        [": 'Run Analysis'", `: ${jsLiteral('ui.webviews.projectAnalysis.runAnalysis')}`],
+        [": 'Unavailable'", `: ${jsLiteral('ui.webviews.projectAnalysis.unavailable')}`],
+        ["[model.errorCount, 'Errors']", `[model.errorCount, ${jsLiteral('ui.webviews.projectAnalysis.stat.errors')}]`],
+        ["[model.warningCount, 'Warnings']", `[model.warningCount, ${jsLiteral('ui.webviews.projectAnalysis.stat.warnings')}]`],
+        ["[model.informationCount, 'Information']", `[model.informationCount, ${jsLiteral('ui.webviews.projectAnalysis.stat.information')}]`],
+        ["[model.suppressedCount, 'Suppressed']", `[model.suppressedCount, ${jsLiteral('ui.webviews.projectAnalysis.stat.suppressed')}]`],
+        ["[model.untrackedCount, 'Untracked']", `[model.untrackedCount, ${jsLiteral('ui.webviews.projectAnalysis.stat.untracked')}]`],
+        ["[model.moduleCount, 'Modules']", `[model.moduleCount, ${jsLiteral('ui.webviews.projectAnalysis.stat.modules')}]`],
+        ["document.createTextNode('All modules ')", `document.createTextNode(${jsRaw(`${uiT('ui.webviews.projectAnalysis.allModules')} `)})`],
+        ["'No analysis findings.'", jsLiteral('ui.webviews.projectAnalysis.noFindings')],
+        [
+            "'Source: ' + (model.rulesSourceIsProject ? 'File settings' : 'No file override')",
+            `${jsRaw(`${uiT('ui.webviews.projectAnalysis.sourceWord')}: `)} + (model.rulesSourceIsProject ? ${jsLiteral('ui.webviews.projectAnalysis.rulesSource.file')} : ${jsLiteral('ui.webviews.projectAnalysis.rulesSource.none')})`,
+        ],
+        ["'No project rules are manually untracked.'", jsLiteral('ui.webviews.projectAnalysis.noUntrackedRules')],
+        ["['settingsTableCode', 'Rule']", `['settingsTableCode', ${jsLiteral('ui.webviews.projectAnalysis.settingsCol.rule')}]`],
+        ["[undefined, 'Title']", `[undefined, ${jsLiteral('ui.webviews.projectAnalysis.settingsCol.title')}]`],
+        ["['settingsTableAction', 'Action']", `['settingsTableAction', ${jsLiteral('ui.webviews.projectAnalysis.settingsCol.action')}]`],
+        ["element('button', 'secondaryButton', 'Track')", `element('button', 'secondaryButton', ${jsLiteral('ui.webviews.projectAnalysis.track')})`],
+        ["'No findings match the current filters.'", jsLiteral('ui.webviews.projectAnalysis.noFilteredFindings')],
+        ["'Untrack In Project' : 'Track In Project'", `${jsLiteral('ui.webviews.projectAnalysis.untrackInProject')} : ${jsLiteral('ui.webviews.projectAnalysis.trackInProject')}`],
+        ["'Untrack Globally' : 'Track Globally'", `${jsLiteral('ui.webviews.projectAnalysis.untrackGlobally')} : ${jsLiteral('ui.webviews.projectAnalysis.trackGlobally')}`],
+        ["showToast('Copied')", `showToast(${jsLiteral('ui.webviews.projectAnalysis.toast.copied')})`],
+        ["showToast('Exported')", `showToast(${jsLiteral('ui.webviews.projectAnalysis.toast.exported')})`],
+        ["showToast('Analysis ignore directive inserted')", `showToast(${jsLiteral('ui.webviews.projectAnalysis.toast.suppressed')})`],
+        ["showToast('Quick fix applied')", `showToast(${jsLiteral('ui.webviews.projectAnalysis.toast.quickFixed')})`],
+        ["showToast('No quick fix available')", `showToast(${jsLiteral('ui.webviews.projectAnalysis.toast.quickFixUnavailable')})`],
+        [": 'Rule tracking updated'", `: ${jsLiteral('ui.webviews.projectAnalysis.toast.ruleTrackingUpdated')}`],
+        ["|| 'XLIDE action failed'", `|| ${jsLiteral('ui.webviews.projectAnalysis.toast.actionFailed')}`],
+    ];
+    for (const [target, replacement] of jsReplacements) {
+        js = js.replace(target, () => replacement);
+    }
+    return js.replace(modelPlaceholder, () => modelJson);
+}
+
+function localizeProjectAnalysisStaticHtml(html: string): string {
+    const htmlReplacements: ReadonlyArray<readonly [string, string]> = [
+        ['<h1>XLIDE Analysis Results</h1>', `<h1>${escapeHtml(uiT('ui.webviews.projectAnalysis.title'))}</h1>`],
+        ['Last analysis: <time', `${escapeHtml(uiT('ui.webviews.projectAnalysis.lastAnalysisPrefix'))} <time`],
+        ['>Run Analysis</button>', `>${escapeHtml(uiT('ui.webviews.projectAnalysis.runAnalysis'))}</button>`],
+        ['>Analysis Settings</button>', `>${escapeHtml(uiT('ui.webviews.projectAnalysis.analysisSettings'))}</button>`],
+        ['>Copy Report</button>', `>${escapeHtml(uiT('ui.webviews.projectAnalysis.copyReport'))}</button>`],
+        ['>Copy JSON</button>', `>${escapeHtml(uiT('ui.webviews.projectAnalysis.copyJson'))}</button>`],
+        ['>Export Report</button>', `>${escapeHtml(uiT('ui.webviews.projectAnalysis.exportReport'))}</button>`],
+        ['>Export JSON</button>', `>${escapeHtml(uiT('ui.webviews.projectAnalysis.exportJson'))}</button>`],
+        ['aria-label="Analysis summary"', `aria-label="${escapeAttr(uiT('ui.webviews.projectAnalysis.summaryAria'))}"`],
+        ['<h2>Modules</h2>', `<h2>${escapeHtml(uiT('ui.webviews.projectAnalysis.stat.modules'))}</h2>`],
+        ['aria-label="Filters"', `aria-label="${escapeAttr(uiT('ui.webviews.projectAnalysis.filtersAria'))}"`],
+        ['>Show Non-Tracked / Suppressed</button>', `>${escapeHtml(uiT('ui.webviews.projectAnalysis.showHidden'))}</button>`],
+        ['aria-label="Analysis findings"', `aria-label="${escapeAttr(uiT('ui.webviews.projectAnalysis.findingsAria'))}"`],
+        ['>Ask Copilot</button>', `>${escapeHtml(uiT('ui.webviews.projectAnalysis.askCopilot'))}</button>`],
+        ['<span>Quick Fix</span>', `<span>${escapeHtml(uiT('ui.webviews.projectAnalysis.quickFix'))}</span>`],
+        ['>Ignore Block</button>', `>${escapeHtml(uiT('ui.webviews.projectAnalysis.ignoreBlock'))}</button>`],
+        ['>Ignore Sub/Function</button>', `>${escapeHtml(uiT('ui.webviews.projectAnalysis.ignoreMember'))}</button>`],
+        ['>Ignore Module</button>', `>${escapeHtml(uiT('ui.webviews.projectAnalysis.ignoreModule'))}</button>`],
+        ['>Untrack In Project</button>', `>${escapeHtml(uiT('ui.webviews.projectAnalysis.untrackInProject'))}</button>`],
+        ['>Untrack Globally</button>', `>${escapeHtml(uiT('ui.webviews.projectAnalysis.untrackGlobally'))}</button>`],
+        ['<h2 id="analysisSettingsTitle">Analysis Settings</h2>', `<h2 id="analysisSettingsTitle">${escapeHtml(uiT('ui.webviews.projectAnalysis.analysisSettings'))}</h2>`],
+        ['>Close</button>', `>${escapeHtml(uiT('ui.webviews.projectAnalysis.close'))}</button>`],
+        ['<h3>Project Untracked Rules</h3>', `<h3>${escapeHtml(uiT('ui.webviews.projectAnalysis.projectUntrackedRulesHeading'))}</h3>`],
+        ['<div class="settingsSource">Source: ', `<div class="settingsSource">${escapeHtml(uiT('ui.webviews.projectAnalysis.sourceWord'))}: `],
+        ['>Track All</button>', `>${escapeHtml(uiT('ui.webviews.projectAnalysis.trackAll'))}</button>`],
+    ];
+    let out = html;
+    for (const [target, replacement] of htmlReplacements) {
+        out = out.replace(target, () => replacement);
+    }
+    return out;
 }
 
 
@@ -673,11 +776,11 @@ function renderProjectAnalysisErrorHtml(
     error: string,
 ): string {
     return renderWebviewErrorPageHtml({
-        title: 'XLIDE Analysis Error',
-        heading: 'XLIDE Analysis Could Not Load',
+        title: uiT('ui.webviews.projectAnalysis.errorPage.title'),
+        heading: uiT('ui.webviews.projectAnalysis.errorPage.heading'),
         subtitle: projectName,
         error,
-        help: 'Fix or delete the project settings sidecar, then run analysis again.',
+        help: uiT('ui.webviews.projectAnalysis.errorPage.help'),
     });
 }
 
@@ -689,7 +792,7 @@ function sortHeaderHtml(key: string, label: string): string {
         data-sort="${escapeAttr(key)}"
         data-sort-label="${escapeAttr(label)}"
         aria-sort="none"
-        title="Sort by ${escapeAttr(label)}"
+        title="${escapeAttr(uiT('ui.webviews.projectAnalysis.sortBy', { label }))}"
     ><span class="sortHeaderText">${escapeHtml(label)}</span><span class="sortIndicator" aria-hidden="true"></span></button>`;
 }
 
@@ -768,11 +871,11 @@ function analysisRuleTrackingSourceForRow(
 function analysisRuleTrackingStatusLabel(source: 'tracked' | 'project' | 'global'): string {
     switch (source) {
         case 'tracked':
-            return 'Tracked';
+            return uiT('ui.webviews.projectAnalysis.status.tracked');
         case 'project':
-            return 'Untracked In File';
+            return uiT('ui.webviews.projectAnalysis.status.untrackedInFile');
         case 'global':
-            return 'Untracked Globally';
+            return uiT('ui.webviews.projectAnalysis.status.untrackedGlobally');
     }
 }
 
@@ -780,15 +883,15 @@ function projectUntrackedRulesSettingsHtml(
     projectUntrackedRules: ReadonlyArray<{ code: string; title: string }>,
 ): string {
     if (projectUntrackedRules.length === 0) {
-        return '<div class="settingsEmpty">No project rules are manually untracked.</div>';
+        return `<div class="settingsEmpty">${escapeHtml(uiT('ui.webviews.projectAnalysis.noUntrackedRules'))}</div>`;
     }
     return `
         <table class="settingsTable">
             <thead>
                 <tr>
-                    <th class="settingsTableCode" scope="col">Rule</th>
-                    <th scope="col">Title</th>
-                    <th class="settingsTableAction" scope="col">Action</th>
+                    <th class="settingsTableCode" scope="col">${escapeHtml(uiT('ui.webviews.projectAnalysis.settingsCol.rule'))}</th>
+                    <th scope="col">${escapeHtml(uiT('ui.webviews.projectAnalysis.settingsCol.title'))}</th>
+                    <th class="settingsTableAction" scope="col">${escapeHtml(uiT('ui.webviews.projectAnalysis.settingsCol.action'))}</th>
                 </tr>
             </thead>
             <tbody>
@@ -797,7 +900,7 @@ function projectUntrackedRulesSettingsHtml(
                             <td class="settingsTableCode">${escapeHtml(rule.code)}</td>
                             <td>${escapeHtml(rule.title)}</td>
                             <td class="settingsTableAction">
-                                <button class="secondaryButton" type="button" data-settings-track-rule-code="${escapeAttr(rule.code)}">Track</button>
+                                <button class="secondaryButton" type="button" data-settings-track-rule-code="${escapeAttr(rule.code)}">${escapeHtml(uiT('ui.webviews.projectAnalysis.track'))}</button>
                             </td>
                         </tr>
                     `).join('')}
@@ -809,11 +912,11 @@ function projectUntrackedRulesSettingsHtml(
 function severityFilterLabel(severity: AnalysisSeverityFilter): string {
     switch (severity) {
         case 'error':
-            return 'Errors';
+            return escapeHtml(uiT('ui.webviews.projectAnalysis.stat.errors'));
         case 'warning':
-            return 'Warnings';
+            return escapeHtml(uiT('ui.webviews.projectAnalysis.stat.warnings'));
         case 'information':
-            return 'Information';
+            return escapeHtml(uiT('ui.webviews.projectAnalysis.stat.information'));
     }
 }
 

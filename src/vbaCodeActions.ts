@@ -28,6 +28,8 @@ import { workspaceEditFor } from './vbaWorkspaceEdit';
 import { analysisSourceForDocument, moduleLocationOfDocument } from './vbaDocumentLocation';
 import { HOST_LIBRARY_NAMES } from './analyzer/host/hostLibraries';
 import type { VbaHostToken } from './analyzer/host/hostRegistry';
+import { uiT } from './uiI18n';
+import './uiI18nCommandsCatalog';
 
 /** The library's own name, for the fix's title. */
 function libraryDisplayName(library: string): string {
@@ -62,23 +64,23 @@ export class VbaCodeActionProvider implements vscode.CodeActionProvider {
         const actions: vscode.CodeAction[] = [];
         if (wantsAnalyzeCurrentModule && document.uri.scheme === XLIDE_SCHEME) {
             const action = new vscode.CodeAction(
-                'XLIDE: Analyze Current Module',
+                uiT('ui.commands.codeAction.analyzeCurrentModule'),
                 XLIDE_ANALYZE_CURRENT_MODULE_ACTION_KIND,
             );
             action.command = {
                 command: 'xlide.analyzeCurrentModule',
-                title: 'Analyze Current Module',
+                title: uiT('ui.commands.codeAction.analyzeCurrentModuleCommandTitle'),
             };
             actions.push(action);
         }
         if (wantsExportCurrentModule && document.uri.scheme === XLIDE_SCHEME && !document.uri.authority) {
             const action = new vscode.CodeAction(
-                'XLIDE: Export/Sync Current Module',
+                uiT('ui.commands.codeAction.exportCurrentModule'),
                 XLIDE_EXPORT_CURRENT_MODULE_ACTION_KIND,
             );
             action.command = {
                 command: 'xlide.exportCurrentModuleToFolder',
-                title: 'Export/Sync Current Module',
+                title: uiT('ui.commands.codeAction.exportCurrentModuleCommandTitle'),
             };
             actions.push(action);
         }
@@ -145,15 +147,17 @@ export class VbaCodeActionProvider implements vscode.CodeActionProvider {
             if (missing && location) {
                 const action = new vscode.CodeAction(
                     missing.library === 'scripting'
-                        ? 'Add a reference to Microsoft Scripting Runtime'
-                        : `Add a reference to the ${libraryDisplayName(missing.library)} object library`,
+                        ? uiT('ui.commands.codeAction.addScriptingReference')
+                        : uiT('ui.commands.codeAction.addLibraryReference', {
+                            library: libraryDisplayName(missing.library),
+                        }),
                     vscode.CodeActionKind.QuickFix,
                 );
                 action.diagnostics = [diagnostic];
                 action.isPreferred = true;
                 action.command = {
                     command: 'xlide.addProjectReference',
-                    title: 'Add project reference',
+                    title: uiT('ui.commands.codeAction.addProjectReferenceCommandTitle'),
                     arguments: [location.projectPath, missing.library],
                 };
                 actions.push(action);
@@ -232,12 +236,13 @@ function refactorActions(
         out.push(action);
     }
 
-    for (const [command, title, kind] of [
-        ['xlide.refactor.implementInterface', 'Implement Interface', vscode.CodeActionKind.RefactorRewrite],
-        ['xlide.refactor.introduceParameter', 'Introduce Parameter', vscode.CodeActionKind.RefactorRewrite],
-        ['xlide.refactor.moveToModule', 'Move to Module', vscode.CodeActionKind.RefactorMove],
+    for (const [command, titleKey, kind] of [
+        ['xlide.refactor.implementInterface', 'ui.commands.codeAction.implementInterface', vscode.CodeActionKind.RefactorRewrite],
+        ['xlide.refactor.introduceParameter', 'ui.commands.codeAction.introduceParameter', vscode.CodeActionKind.RefactorRewrite],
+        ['xlide.refactor.moveToModule', 'ui.commands.codeAction.moveToModule', vscode.CodeActionKind.RefactorMove],
     ] as const) {
         if (!codeActionKindRequested(only, kind)) { continue; }
+        const title = uiT(titleKey);
         const action = new vscode.CodeAction(title, kind);
         action.command = { command, title };
         out.push(action);

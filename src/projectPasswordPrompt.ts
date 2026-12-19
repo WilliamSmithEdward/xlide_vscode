@@ -4,6 +4,8 @@ import { projectIdentityKey } from './projectIdentity';
 import { enginePriming } from './enginePriming';
 import { hostPlatform } from './vba/hostPlatform';
 import { assertProjectAccess, isProjectAccessLocked, unlockProject } from './vba/projectService';
+import { uiT } from './uiI18n';
+import './uiI18nCommandsCatalog';
 
 // Explorer, editors and agents can arrive together; one user prompt per file.
 const pending = new Map<string, Promise<void>>();
@@ -33,9 +35,12 @@ export async function ensureProjectPassword(filePath: string, allowMissing = fal
 async function promptForPassword(filePath: string): Promise<void> {
     let incorrect = false;
     while (isProjectAccessLocked(filePath)) {
+        const name = path.basename(filePath);
         let password = await vscode.window.showInputBox({
-            title: 'Unlock VBA project',
-            prompt: `${incorrect ? 'Incorrect password. ' : ''}Enter the VBA project password for ${path.basename(filePath)}. Access lasts for this XLIDE session.`,
+            title: uiT('ui.commands.password.title'),
+            prompt: incorrect
+                ? uiT('ui.commands.password.promptRetry', { name })
+                : uiT('ui.commands.password.prompt', { name }),
             password: true,
             ignoreFocusOut: true,
         });

@@ -40,6 +40,8 @@ import {
     type CommandDeps,
     outputLogger,
 } from './shared';
+import { uiT } from '../uiI18n';
+import '../uiI18nCommandsCatalog';
 
 export function registerOfficeAppCommands(deps: CommandDeps): vscode.Disposable[] {
     const { out } = deps;
@@ -51,7 +53,10 @@ export function registerOfficeAppCommands(deps: CommandDeps): vscode.Disposable[
         const opened = await vscode.env.openExternal(vscode.Uri.file(filePath));
         if (!opened) {
             vscode.window.showErrorMessage(
-                `XLIDE: Could not open ${path.basename(filePath)} in ${containerAppNameForPath(filePath)}.`,
+                uiT('ui.commands.officeApp.couldNotOpenInApp', {
+                    name: path.basename(filePath),
+                    app: containerAppNameForPath(filePath),
+                }),
             );
         }
         return opened;
@@ -90,7 +95,7 @@ export function registerOfficeAppCommands(deps: CommandDeps): vscode.Disposable[
         const host = officeHostForPath(filePath);
         const info = host ? OFFICE_HOST_APPS[host] : undefined;
         const onError = (err: Error): void => void vscode.window.showErrorMessage(
-            `XLIDE: Could not open the project: ${errorMessage(err)}`,
+            uiT('ui.commands.officeApp.couldNotOpenProject', { error: errorMessage(err) }),
         );
         if (process.platform === 'darwin' && info?.macAppName) {
             const child = cp.spawn('open', ['-a', info.macAppName, filePath], { stdio: 'ignore', detached: true });
@@ -129,7 +134,11 @@ export function registerOfficeAppCommands(deps: CommandDeps): vscode.Disposable[
                     })
                     .catch((err: Error) => {
                         void vscode.window.showErrorMessage(
-                            `XLIDE: Could not open ${path.basename(filePath)} in ${app}: ${err.message}`,
+                            uiT('ui.commands.officeApp.couldNotOpenInAppWithDetail', {
+                                name: path.basename(filePath),
+                                app,
+                                error: err.message,
+                            }),
                         );
                     });
                 return;
@@ -138,7 +147,9 @@ export function registerOfficeAppCommands(deps: CommandDeps): vscode.Disposable[
                 void openThroughShell(filePath);
             }
         } catch (err) {
-            vscode.window.showErrorMessage(`Failed to open project: ${err}`);
+            vscode.window.showErrorMessage(
+                uiT('ui.commands.officeApp.failedToOpenProject', { error: String(err) }),
+            );
         }
     }
 
@@ -151,13 +162,11 @@ export function registerOfficeAppCommands(deps: CommandDeps): vscode.Disposable[
         const name = path.basename(filePath);
         if (outcome.keptEditing === 'unsaved') {
             void vscode.window.showWarningMessage(
-                `XLIDE: ${name} is already open for editing in ${app} with unsaved changes, so XLIDE left it as it is. `
-                + `XLIDE cannot save to the file while it is open for editing: save or close it in ${app} first.`,
+                uiT('ui.commands.officeApp.alreadyOpenUnsaved', { name, app }),
             );
         } else if (outcome.keptEditing === 'couldNotClose') {
             void vscode.window.showWarningMessage(
-                `XLIDE: ${name} is already open for editing in ${app}, and XLIDE could not reopen it read-only. `
-                + `XLIDE cannot save to the file until it is closed there.`,
+                uiT('ui.commands.officeApp.alreadyOpenCouldNotReopen', { name, app }),
             );
         } else if (outcome.lockedElsewhere) {
             // A read-only workbook holds no lock, so whatever Restart Manager
@@ -165,14 +174,13 @@ export function registerOfficeAppCommands(deps: CommandDeps): vscode.Disposable[
             const holders = await findFileLockHolders(filePath, log);
             const holder = holders && holders.length > 0
                 ? describeLockHolders(holders)
-                : `another ${app} window`;
+                : uiT('ui.commands.officeApp.anotherAppWindow', { app });
             void vscode.window.showWarningMessage(
-                `XLIDE: ${name} is open read-only, but ${holder} still has it open for editing, `
-                + 'so XLIDE cannot save to it. Close that copy to let XLIDE save.',
+                uiT('ui.commands.officeApp.lockedElsewhere', { name, holder }),
             );
         } else if (outcome.noReadOnlyOpen) {
             void vscode.window.showInformationMessage(
-                `XLIDE: ${app} has no read-only open, so ${name} opened for editing. XLIDE cannot save to it while it is open.`,
+                uiT('ui.commands.officeApp.noReadOnlyOpen', { app, name }),
             );
         }
     }
@@ -180,7 +188,9 @@ export function registerOfficeAppCommands(deps: CommandDeps): vscode.Disposable[
     function showRunMacroFailure(err: unknown, appName: string): void {
         if (err instanceof HostMacroError &&
             (err.code === 'REOPEN_BLOCKED' || err.code === 'REOPEN_FAILED')) {
-            void vscode.window.showWarningMessage(`XLIDE: ${err.message}`);
+            void vscode.window.showWarningMessage(
+                uiT('ui.commands.officeApp.macroHostWarning', { message: err.message }),
+            );
             return;
         }
         const message = errorMessage(err);
@@ -189,12 +199,13 @@ export function registerOfficeAppCommands(deps: CommandDeps): vscode.Disposable[
         // dialog left open, such as a MsgBox from a previous run.
         if (/rejected by callee|RPC_E_CALL_REJECTED|0x80010001|RETRYLATER|0x8001010A/i.test(message)) {
             void vscode.window.showWarningMessage(
-                `XLIDE: ${appName} is busy, so the macro could not run. A dialog may be open in ${appName} `
-                + '(for example a MsgBox from a previous run); close it, then press F5 again.',
+                uiT('ui.commands.officeApp.appBusyCannotRunMacro', { appName }),
             );
             return;
         }
-        void vscode.window.showErrorMessage(`XLIDE: Failed to run macro: ${message}`);
+        void vscode.window.showErrorMessage(
+            uiT('ui.commands.officeApp.failedToRunMacro', { error: message }),
+        );
     }
 
     return [
@@ -212,12 +223,12 @@ export function registerOfficeAppCommands(deps: CommandDeps): vscode.Disposable[
             registerXlideCommand('xlide.runMacroAtCursor', async () => {
                 const editor = vscode.window.activeTextEditor;
                 if (!editor || editor.document.uri.scheme !== XLIDE_SCHEME) {
-                    vscode.window.showWarningMessage('XLIDE: Open a VBA module to run a macro.');
+                    vscode.window.showWarningMessage(uiT('ui.commands.officeApp.openModuleToRunMacro'));
                     return;
                 }
 
                 // Named once the file is known, for the failure message below.
-                let appName = 'the application';
+                let appName = uiT('ui.commands.officeApp.defaultAppName');
                 try {
                     // Decode the URI to get filePath and moduleName
                     const { projectPath, moduleName } = decodeModuleUri(editor.document.uri);
@@ -228,7 +239,7 @@ export function registerOfficeAppCommands(deps: CommandDeps): vscode.Disposable[
                     // saving so a no-op cursor position bails out without a save.
                     const procedure = procedureAtCursor(editor);
                     if (!procedure) {
-                        vscode.window.showWarningMessage('XLIDE: Cursor is not inside a Sub or Function.');
+                        vscode.window.showWarningMessage(uiT('ui.commands.officeApp.cursorNotInSubOrFunction'));
                         return;
                     }
                     // F5 runs the macro with no arguments (Application.Run with no
@@ -238,9 +249,15 @@ export function registerOfficeAppCommands(deps: CommandDeps): vscode.Disposable[
                     const required = requiredParameterNames(procedure);
                     if (required.length > 0) {
                         vscode.window.showWarningMessage(
-                            `XLIDE: "${procedure.name}" has required parameter${required.length > 1 ? 's' : ''} `
-                            + `(${required.join(', ')}) and cannot be run with F5, which passes no arguments. `
-                            + `Make ${required.length > 1 ? 'them' : 'it'} Optional, or call it from a parameterless Sub.`,
+                            required.length > 1
+                                ? uiT('ui.commands.officeApp.requiredParamMany', {
+                                    name: procedure.name,
+                                    params: required.join(', '),
+                                })
+                                : uiT('ui.commands.officeApp.requiredParamOne', {
+                                    name: procedure.name,
+                                    params: required.join(', '),
+                                }),
                         );
                         return;
                     }
@@ -311,7 +328,11 @@ export function registerOfficeAppCommands(deps: CommandDeps): vscode.Disposable[
                             return;
                         }
                         vscode.window.showInformationMessage(
-                            `XLIDE: Opened ${path.basename(projectPath)}. Run "${moduleName}.${currentProc}" from the application's macro dialog.`,
+                            uiT('ui.commands.officeApp.openedRunFromDialog', {
+                                name: path.basename(projectPath),
+                                moduleName,
+                                procedureName: currentProc,
+                            }),
                         );
                     });
                 } catch (err) {

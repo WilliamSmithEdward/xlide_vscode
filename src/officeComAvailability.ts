@@ -1,5 +1,7 @@
 import { runPowerShell } from './util/powershell';
 import { OFFICE_HOST_APPS as PROBE_HOSTS, type OfficeHostApp } from './officeHostApps';
+import { uiT } from './uiI18n';
+import './uiI18nWebviewsCatalog';
 
 export type OfficeComAvailabilityState = 'installed' | 'missing' | 'blocked' | 'unknown';
 
@@ -36,8 +38,8 @@ export function officeComAvailabilityFromProbe(
     if (platform !== 'win32') {
         return {
             state: 'blocked',
-            title: `${noun} COM Unavailable`,
-            description: `VBA tests require Microsoft ${noun} COM automation on Windows.`,
+            title: uiT('ui.webviews.officeCom.blocked.title', { host: noun }),
+            description: uiT('ui.webviews.officeCom.blocked.description', { host: noun }),
             canRun: false,
         };
     }
@@ -45,8 +47,8 @@ export function officeComAvailabilityFromProbe(
     if (exitCode === 0 && /XLIDE_OFFICE_COM_OK/.test(stdout)) {
         return {
             state: 'installed',
-            title: `${noun} COM Ready`,
-            description: `Microsoft ${noun} is registered for COM automation on this machine.`,
+            title: uiT('ui.webviews.officeCom.installed.title', { host: noun }),
+            description: uiT('ui.webviews.officeCom.installed.description', { host: noun }),
             canRun: true,
         };
     }
@@ -54,17 +56,19 @@ export function officeComAvailabilityFromProbe(
     if (exitCode === 2 || /XLIDE_OFFICE_COM_MISSING/.test(stdout)) {
         return {
             state: 'missing',
-            title: `${noun} COM Not Found`,
-            description: `Install Microsoft ${noun} before running VBA tests through XLIDE.`,
+            title: uiT('ui.webviews.officeCom.missing.title', { host: noun }),
+            description: uiT('ui.webviews.officeCom.missing.description', { host: noun }),
             canRun: false,
         };
     }
 
-    const detail = stderr.trim() || stdout.trim() || `PowerShell exited with code ${exitCode ?? 'unknown'}.`;
+    const detail = stderr.trim() || stdout.trim() || uiT('ui.webviews.officeCom.powerShellExited', {
+        code: exitCode ?? uiT('ui.webviews.officeCom.unknownCode'),
+    });
     return {
         state: 'unknown',
-        title: `${noun} COM Check Failed`,
-        description: `XLIDE could not confirm Microsoft ${noun} COM availability: ${detail}`,
+        title: uiT('ui.webviews.officeCom.failed.title', { host: noun }),
+        description: uiT('ui.webviews.officeCom.failed.description', { host: noun, detail }),
         canRun: false,
     };
 }
@@ -85,16 +89,19 @@ export async function checkOfficeComAvailability(
     if (probe.timedOut) {
         return {
             state: 'unknown',
-            title: `${noun} COM Check Timed Out`,
-            description: `XLIDE could not confirm Microsoft ${noun} COM availability before the setup check timed out.`,
+            title: uiT('ui.webviews.officeCom.timedOut.title', { host: noun }),
+            description: uiT('ui.webviews.officeCom.timedOut.description', { host: noun }),
             canRun: false,
         };
     }
     if (probe.spawnError) {
         return {
             state: 'unknown',
-            title: `${noun} COM Check Failed`,
-            description: `XLIDE could not run the ${noun} COM availability check: ${probe.spawnError.message}`,
+            title: uiT('ui.webviews.officeCom.failed.title', { host: noun }),
+            description: uiT('ui.webviews.officeCom.spawnFailed.description', {
+                host: noun,
+                message: probe.spawnError.message,
+            }),
             canRun: false,
         };
     }

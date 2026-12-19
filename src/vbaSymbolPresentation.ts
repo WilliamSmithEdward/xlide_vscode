@@ -1,3 +1,5 @@
+import './uiI18nViewsCatalog';
+import { uiT } from './uiI18n';
 import {
 	ProjectIndex,
 	type ModuleSymbolKind,
@@ -134,7 +136,7 @@ export function symbolDetail(
 	const typeClause = formatTypeClause(symbol.asType, symbol.isArray, symbol.arrayBounds);
 	switch (symbol.kind) {
 		case 'module':
-			return 'Module';
+			return uiT('ui.views.symbols.module');
 		case 'sub':
 			return `${prefix}Sub`;
 		case 'function':
@@ -148,19 +150,25 @@ export function symbolDetail(
 		case 'parameter':
 			return formatParameterDetail(symbol);
 		case 'localVariable':
-			return typeClause ? `Local ${typeClause}` : 'Local';
+			return typeClause
+				? uiT('ui.views.symbols.localWithType', { typeClause })
+				: uiT('ui.views.symbols.local');
 		case 'moduleVariable':
-			return typeClause ? `${prefix}Variable ${typeClause}` : `${prefix}Variable`;
+			return typeClause
+				? uiT('ui.views.symbols.variableWithType', { prefix, typeClause })
+				: uiT('ui.views.symbols.variable', { prefix });
 		case 'constant':
 			return symbol.asType ? `${prefix}Const As ${symbol.asType}` : `${prefix}Const`;
 		case 'enum':
 			return `${prefix}Enum`;
 		case 'enumMember':
-			return 'Enum member';
+			return uiT('ui.views.symbols.enumMember');
 		case 'type':
 			return `${prefix}Type`;
 		case 'typeField':
-			return typeClause ? `Field ${typeClause}` : 'Field';
+			return typeClause
+				? uiT('ui.views.symbols.fieldWithType', { typeClause })
+				: uiT('ui.views.symbols.field');
 		case 'event':
 			return `${prefix}Event`;
 		case 'declare':

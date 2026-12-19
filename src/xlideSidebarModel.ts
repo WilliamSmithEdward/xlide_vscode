@@ -1,3 +1,5 @@
+import './uiI18nViewsCatalog';
+import { uiT } from './uiI18n';
 import { projectIdentityKey } from './projectIdentity';
 import { containerAppNameForPath } from './macroContainerUi';
 import { officeHostForPath } from './officeHostApps';
@@ -72,90 +74,90 @@ function buildXlideSidebarModel(input: XlideSidebarModelInput): XlideSidebarNode
     return [
         welcomeSection(),
         agenticAiSection(),
-        section('projectActions', 'Project Actions', [
+        section('projectActions', uiT('ui.views.sidebar.sectionProjectActions'), [
             targetProjectNode(input.projectChoices ?? [], input.activeProject),
             projectActionNode(
                 'projectActions.analyzeProject',
-                'Analyze Project',
+                uiT('ui.views.sidebar.analyzeProject'),
                 undefined,
                 'xlide.analyzeProject',
-                'Analyze the selected target file.',
+                uiT('ui.views.sidebar.analyzeProjectTooltip'),
                 projectArg,
             ),
             projectActionNode(
                 'projectActions.exportModules',
-                'Export Modules',
+                uiT('ui.views.sidebar.exportModules'),
                 undefined,
                 'xlide.exportModulesToFolder',
-                'Open the module export diff GUI for the selected target file.',
+                uiT('ui.views.sidebar.exportModulesTooltip'),
                 projectArg,
             ),
             projectActionNode(
                 'projectActions.importModules',
-                'Import Modules',
+                uiT('ui.views.sidebar.importModules'),
                 undefined,
                 'xlide.importModulesFromFolder',
-                'Open the module import diff GUI for the selected target file.',
+                uiT('ui.views.sidebar.importModulesTooltip'),
                 projectArg,
             ),
             ...openActionNodes(input.activeProject, projectArg),
             projectActionNode(
                 'projectActions.runVbaTests',
-                'Unit Tests',
+                uiT('ui.views.sidebar.unitTests'),
                 undefined,
                 'xlide.runVbaTests',
-                'Open the VBA unit tests GUI for the selected target file.',
+                uiT('ui.views.sidebar.unitTestsTooltip'),
                 projectArg,
             ),
         ]),
-        section('settings', 'Settings', [
+        section('settings', uiT('ui.views.sidebar.sectionSettings'), [
             actionNode(
                 'settings.openGlobal',
-                'Global Settings',
-                'VS Code / Machine',
+                uiT('ui.views.sidebar.globalSettings'),
+                uiT('ui.views.sidebar.globalSettingsDesc'),
                 'xlide.openGlobalSettings',
-                'Open XLIDE global/editor settings.',
+                uiT('ui.views.sidebar.globalSettingsTooltip'),
             ),
             languageNode(normalizeXlideLanguage(input.language ?? DEFAULT_XLIDE_LANGUAGE)),
         ]),
-        section('support', 'Support', [
+        section('support', uiT('ui.views.sidebar.sectionSupport'), [
             actionNode(
                 'support.copyDiagnostics',
-                'Copy Diagnostics',
+                uiT('ui.views.sidebar.copyDiagnostics'),
                 undefined,
                 'xlide.copyDiagnostics',
-                'Copy a redacted diagnostic snapshot to the clipboard.',
+                uiT('ui.views.sidebar.copyDiagnosticsTooltip'),
             ),
             actionNode(
                 'support.exportBundle',
-                'Export Support Bundle',
+                uiT('ui.views.sidebar.exportSupportBundle'),
                 undefined,
                 'xlide.exportSupportBundle',
-                'Export a redacted support bundle for troubleshooting.',
+                uiT('ui.views.sidebar.exportSupportBundleTooltip'),
             ),
         ]),
     ];
 }
 
 function welcomeSection(): XlideSidebarNode {
-    return section('welcome', 'Welcome', [
+    return section('welcome', uiT('ui.views.sidebar.sectionWelcome'), [
         statusNode(
             'welcome.tree',
-            'File Tree',
-            'Find file and module navigation in Explorer > XLIDE.',
+            uiT('ui.views.sidebar.fileTree'),
+            uiT('ui.views.sidebar.fileTreeDesc'),
             'unknown',
-            'The XLIDE file tree stays in the VS Code Explorer so file navigation and sidebar actions remain separate.',
+            uiT('ui.views.sidebar.fileTreeTooltip'),
         ),
     ]);
 }
 
 function agenticAiSection(): XlideSidebarNode {
-    return section('agenticAi', 'Agentic AI', [
+    return section('agenticAi', uiT('ui.views.sidebar.sectionAgenticAi'), [
         {
             id: 'agenticAi.instructions',
             kind: 'action',
-            label: 'Agent Instructions',
-            tooltip: 'Show the instructions to give an AI agent so it works with XLIDE, ready to copy.',
+            label: uiT('ui.views.sidebar.agentInstructions'),
+            tooltip: uiT('ui.views.sidebar.agentInstructionsTooltip'),
             dialog: 'agentInstructions',
         },
     ]);
@@ -170,9 +172,9 @@ function languageNode(language: XlideLanguage): XlideSidebarNode {
     return {
         id: 'settings.language',
         kind: 'select',
-        label: 'Language',
+        label: uiT('ui.views.sidebar.language'),
         description: selected.nativeLabel,
-        tooltip: 'Display language for XLIDE analyzer diagnostics, rule titles, quick fixes, hover labels, and refactorings. Non-English languages are currently AI generated.',
+        tooltip: uiT('ui.views.sidebar.languageTooltip'),
         value: selected.code,
         options: XLIDE_LANGUAGE_OPTIONS.map((option) => ({
             label: option.nativeLabel,
@@ -200,7 +202,7 @@ function targetProjectNode(
     if (choices.length > 0) {
         const optionValues = new Set(choices.map((choice) => projectIdentityKey(choice.filePath)));
         const options = [
-            ...(project ? [] : [{ label: 'Select Project...', value: '' }]),
+            ...(project ? [] : [{ label: uiT('ui.views.sidebar.selectProjectOption'), value: '' }]),
             ...(project && !optionValues.has(projectIdentityKey(project.filePath))
                 ? [{
                     label: project.label,
@@ -217,12 +219,15 @@ function targetProjectNode(
         return {
             id: 'project.targetProject',
             kind: 'select',
-            label: 'Target File',
-            description: project ? project.label : 'Select Project',
+            label: uiT('ui.views.sidebar.targetFile'),
+            description: project ? project.label : uiT('ui.views.sidebar.selectProject'),
             status: project ? 'pass' : 'warn',
             tooltip: project
-                ? `${project.filePath}\nSelected from ${selectionSourceLabel(project.selectionSource)}.`
-                : 'Choose the file that sidebar actions should analyze, import/export, validate, run, or test.',
+                ? uiT('ui.views.sidebar.targetSelectedTooltip', {
+                    filePath: project.filePath,
+                    source: selectionSourceLabel(project.selectionSource),
+                })
+                : uiT('ui.views.sidebar.targetChooseTooltip'),
             value: project?.filePath ?? '',
             options,
         };
@@ -230,18 +235,21 @@ function targetProjectNode(
     if (!project) {
         return statusNode(
             'project.targetProject',
-            'Target File',
-            'None Selected',
+            uiT('ui.views.sidebar.targetFile'),
+            uiT('ui.views.sidebar.noneSelected'),
             'unknown',
-            'Open an XLIDE VBA module, choose a file in the sidebar, or keep exactly one macro-enabled file in the workspace to select a target.',
+            uiT('ui.views.sidebar.targetNoneTooltip'),
         );
     }
     return statusNode(
         'project.targetProject',
-        'Target File',
+        uiT('ui.views.sidebar.targetFile'),
         project.label,
         'pass',
-        `${project.filePath}\nSelected from ${selectionSourceLabel(project.selectionSource)}.`,
+        uiT('ui.views.sidebar.targetSelectedTooltip', {
+            filePath: project.filePath,
+            source: selectionSourceLabel(project.selectionSource),
+        }),
     );
 }
 
@@ -255,14 +263,14 @@ function openActionNodes(
     project: XlideSidebarActiveProject | undefined,
     projectArg: unknown | undefined,
 ): XlideSidebarNode[] {
-    const app = project ? containerAppNameForPath(project.filePath) : 'Office Application';
+    const app = project ? containerAppNameForPath(project.filePath) : uiT('ui.views.sidebar.officeApplication');
     const host = project ? officeHostForPath(project.filePath) : undefined;
     const open = projectActionNode(
         'projectActions.openInApp',
-        `Open in ${app}`,
+        uiT('ui.views.sidebar.openInApp', { app }),
         undefined,
         'xlide.openInOfficeApp',
-        `Open the selected target file in ${app}.`,
+        uiT('ui.views.sidebar.openInAppTooltip', { app }),
         projectArg,
     );
     if (project && (host === undefined || host === 'access')) {
@@ -272,10 +280,10 @@ function openActionNodes(
         open,
         projectActionNode(
             'projectActions.openInAppReadOnly',
-            `Open in ${app} (Read Only)`,
+            uiT('ui.views.sidebar.openInAppReadOnly', { app }),
             undefined,
             'xlide.openInOfficeAppReadOnly',
-            `Open the selected target file in ${app} as read-only.`,
+            uiT('ui.views.sidebar.openInAppReadOnlyTooltip', { app }),
             projectArg,
         ),
     ];
@@ -313,7 +321,7 @@ function projectActionNode(
             kind: 'action',
             label,
             description,
-            tooltip: 'Select a target file before running this sidebar action.',
+            tooltip: uiT('ui.views.sidebar.selectTargetBeforeActionTooltip'),
             disabled: true,
         };
     }
@@ -331,15 +339,15 @@ function projectCommandArg(project: XlideSidebarActiveProject): { kind: 'project
 function selectionSourceLabel(source: XlideSidebarActiveProject['selectionSource']): string {
     switch (source) {
         case 'activeEditor':
-            return 'the active editor';
+            return uiT('ui.views.sidebar.sourceActiveEditor');
         case 'singleProject':
-            return 'the only macro-enabled file in the workspace';
+            return uiT('ui.views.sidebar.sourceSingleProject');
         case 'sidebarSelection':
-            return 'the sidebar file picker';
+            return uiT('ui.views.sidebar.sourceSidebarSelection');
         case 'lastOpened':
-            return 'the file you last had a module open from';
+            return uiT('ui.views.sidebar.sourceLastOpened');
         default:
-            return 'the current context';
+            return uiT('ui.views.sidebar.sourceCurrentContext');
     }
 }
 

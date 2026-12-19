@@ -25,6 +25,8 @@ import { decodeVbaSourceBytes } from './vba/codePages';
 import { readFolderAnnotation, setFolderAnnotation } from './vba/folderAnnotation';
 import { hasPollutedBinaryClassHeader } from './vba/moduleSource';
 import { classifyModuleType } from './vba/projectService';
+import { uiT } from './uiI18n';
+import './uiI18nWebviewsCatalog';
 
 export type ModuleSyncDirection = 'export' | 'import';
 export type ImportMode = 'updateOnly' | 'trueUpStandardClass';
@@ -140,7 +142,11 @@ export async function buildExportModuleSyncPlan(
         const key = entry.relativeName.toLowerCase();
         const existing = seenPaths.get(key);
         if (existing) {
-            warnings.push(`Export path collision: "${existing}" and "${entry.mod.name}" both map to "${entry.relativeName}".`);
+            warnings.push(uiT('ui.webviews.moduleSync.exportPathCollision', {
+                existing,
+                moduleName: entry.mod.name,
+                relativeName: entry.relativeName,
+            }));
         } else {
             seenPaths.set(key, entry.mod.name);
         }
@@ -175,7 +181,7 @@ export async function buildExportModuleSyncPlan(
             existsInProject: true,
             existsInRepo,
             unsupportedDirectCreation: false,
-            leftTitle: `File: ${mod.name}`,
+            leftTitle: uiT('ui.webviews.moduleSync.leftFileTitle', { moduleName: mod.name }),
             rightTitle: exportRepoTitle(relativeName, status),
             leftCode: liveDisplaySource,
             rightCode: repoDisplaySource,
@@ -210,13 +216,13 @@ export async function buildExportModuleSyncPlan(
                 status: 'will-remove',
                 checked: true,
                 selectable: true,
-                warning: 'This stale .bas/.cls/.frm repo module file no longer exists as a project module and will be removed during mirror export.',
+                warning: uiT('ui.webviews.moduleSync.staleRepoWarning'),
                 detail: statusLabel('will-remove'),
                 existsInProject: false,
                 existsInRepo: true,
                 unsupportedDirectCreation: false,
-                leftTitle: `Repo: ${relPath} (will remove)`,
-                rightTitle: 'File: missing module',
+                leftTitle: uiT('ui.webviews.moduleSync.repoWillRemoveTitle', { relativeName: relPath }),
+                rightTitle: uiT('ui.webviews.moduleSync.fileMissingModuleTitle'),
                 leftCode: repoDisplaySource,
                 rightCode: '',
                 leftRawCode: repoSource,
@@ -237,7 +243,7 @@ export async function buildExportModuleSyncPlan(
         folderLayout,
         folderLayoutSource: params.folderLayoutSource,
         settingsPath: params.settingsPath,
-        title: `Export modules: ${path.basename(params.projectPath)}`,
+        title: uiT('ui.webviews.moduleSync.exportPlanTitle', { fileName: path.basename(params.projectPath) }),
         items: [...items, ...staleItems].sort(compareSyncItems),
         warnings,
     };
@@ -291,7 +297,9 @@ export async function buildImportModuleSyncPlan(
     const duplicateWarnings: string[] = [];
     for (const [, files] of filesByModuleName) {
         if (files.length > 1) {
-            duplicateWarnings.push(`Duplicate module name found across subfolders: ${files.join(', ')}. Resolve duplicates before importing.`);
+            duplicateWarnings.push(uiT('ui.webviews.moduleSync.duplicateAcrossSubfolders', {
+                files: files.join(', '),
+            }));
         }
     }
 
@@ -330,19 +338,35 @@ export async function buildImportModuleSyncPlan(
                         : 'will-create';
         const folderNote = folderMismatch
             ? adjustFolderAnnotations
-                ? `Adjusting @Folder to "${diskFolder ?? '(root)'}" to match disk folder.`
-                : `Disk folder "${diskFolder ?? '(root)'}" differs from @Folder "${annotatedFolder ?? '(none)'}".`
+                ? uiT('ui.webviews.moduleSync.adjustingFolder', {
+                    folder: diskFolder ?? uiT('ui.webviews.moduleSync.rootFolder'),
+                })
+                : uiT('ui.webviews.moduleSync.folderDiffers', {
+                    diskFolder: diskFolder ?? uiT('ui.webviews.moduleSync.rootFolder'),
+                    annotatedFolder: annotatedFolder ?? uiT('ui.webviews.moduleSync.noneFolder'),
+                })
             : undefined;
         const baseWarning = isDuplicate
-            ? `Duplicate module name "${repo.moduleName}" found in: ${duplicates.join(', ')}. VBA module names must be unique per project.`
+            ? uiT('ui.webviews.moduleSync.duplicateModuleWarning', {
+                moduleName: repo.moduleName,
+                files: duplicates.join(', '),
+            })
             : unsupportedDirectCreation
-                ? `${moduleKindLabel(repo.subtype)} modules cannot be created directly. XLIDE will skip this import unless the module already exists in the project.`
+                ? uiT('ui.webviews.moduleSync.cannotCreateWarning', {
+                    kindLabel: moduleKindLabel(repo.subtype),
+                })
                 : kindMismatch && live
-                    ? `Kind mismatch: project has a ${moduleKindLabel(live.type).toLowerCase()}, but "${repo.file}" is a ${moduleKindLabel(repo.inferredType).toLowerCase()}. Importing will replace it as a ${moduleKindLabel(repo.inferredType).toLowerCase()}.`
+                    ? uiT('ui.webviews.moduleSync.kindMismatchWarning', {
+                        liveKind: moduleKindLabel(live.type).toLowerCase(),
+                        file: repo.file,
+                        repoKind: moduleKindLabel(repo.inferredType).toLowerCase(),
+                    })
                     : needsHeaderRepair
-                        ? 'Project class module has an invalid binary header (for example, a VERSION 1.0 CLASS preamble in the binary stream or missing VB_Base/VB_TemplateDerived/VB_Customizable attributes). Importing will repair it.'
+                        ? uiT('ui.webviews.moduleSync.headerRepairWarning')
                         : documentLike(moduleType)
-                            ? `${moduleKindLabel(moduleType)} code can be updated because the module already exists in the project.`
+                            ? uiT('ui.webviews.moduleSync.existingDocumentNote', {
+                                kindLabel: moduleKindLabel(moduleType),
+                            })
                             : undefined;
         const warning = [baseWarning, folderNote].filter(Boolean).join(' ') || undefined;
 
@@ -358,11 +382,11 @@ export async function buildImportModuleSyncPlan(
             selectable: !isDuplicate,
             warning,
             detail: isDuplicate
-                ? 'Duplicate module name'
+                ? uiT('ui.webviews.moduleSync.detailDuplicate')
                 : kindMismatch
-                    ? `Will replace as ${repo.inferredType} module`
+                    ? uiT('ui.webviews.moduleSync.detailWillReplaceAs', { moduleType: repo.inferredType })
                     : needsHeaderRepair
-                        ? 'Will repair class header'
+                        ? uiT('ui.webviews.moduleSync.detailWillRepairHeader')
                         : statusLabel(status),
             existsInProject,
             existsInRepo: true,
@@ -371,7 +395,7 @@ export async function buildImportModuleSyncPlan(
             annotatedFolder,
             folderMismatch,
             kindMismatch,
-            leftTitle: `Repo: ${repo.file}`,
+            leftTitle: uiT('ui.webviews.moduleSync.repoFileTitle', { relativeName: repo.file }),
             rightTitle: importProjectTitle(repo.moduleName, status),
             leftCode: repoDisplaySource,
             rightCode: projectDisplaySource,
@@ -400,13 +424,13 @@ export async function buildImportModuleSyncPlan(
                 status: 'will-remove',
                 checked: true,
                 selectable: true,
-                warning: 'This standard/class project module is not present in the import folder and will be deleted during import true-up.',
-                detail: 'Will delete project module',
+                warning: uiT('ui.webviews.moduleSync.staleProjectModuleWarning'),
+                detail: uiT('ui.webviews.moduleSync.detailWillDeleteProjectModule'),
                 existsInProject: true,
                 existsInRepo: false,
                 unsupportedDirectCreation: false,
-                leftTitle: 'Repo: missing file',
-                rightTitle: `File: ${mod.name} (will delete)`,
+                leftTitle: uiT('ui.webviews.moduleSync.repoMissingFileTitle'),
+                rightTitle: uiT('ui.webviews.moduleSync.fileWillDeleteTitle', { moduleName: mod.name }),
                 leftCode: '',
                 rightCode: projectDisplaySource,
                 leftRawCode: '',
@@ -428,13 +452,13 @@ export async function buildImportModuleSyncPlan(
         folderLayoutSource: params.folderLayoutSource,
         adjustFolderAnnotations,
         settingsPath: params.settingsPath,
-        title: `Import modules: ${path.basename(params.projectPath)}`,
+        title: uiT('ui.webviews.moduleSync.importPlanTitle', { fileName: path.basename(params.projectPath) }),
         items: [...items, ...projectOnlyItems].sort(compareSyncItems),
         warnings: [
             ...duplicateWarnings,
             ...items
                 .filter((item) => item.unsupportedDirectCreation)
-                .map((item) => `${item.moduleName}: skipping import unless the module already exists in the file.`),
+                .map((item) => uiT('ui.webviews.moduleSync.skippingImportPlanWarning', { moduleName: item.moduleName })),
         ],
     };
     });
@@ -550,24 +574,24 @@ function deleteDiffTones(): SideBySideDiffOptions {
 function exportRepoTitle(relativeName: string, status: ModuleSyncItemStatus): string {
     switch (status) {
         case 'will-create':
-            return `Repo: ${relativeName} (will create)`;
+            return uiT('ui.webviews.moduleSync.repoWillCreateTitle', { relativeName });
         case 'will-write':
-            return `Repo: ${relativeName} (will overwrite)`;
+            return uiT('ui.webviews.moduleSync.repoWillOverwriteTitle', { relativeName });
         default:
-            return `Repo: ${relativeName}`;
+            return uiT('ui.webviews.moduleSync.repoFileTitle', { relativeName });
     }
 }
 
 function importProjectTitle(moduleName: string, status: ModuleSyncItemStatus): string {
     switch (status) {
         case 'will-create':
-            return `File: ${moduleName} (will create)`;
+            return uiT('ui.webviews.moduleSync.fileWillCreateTitle', { moduleName });
         case 'will-update':
-            return `File: ${moduleName} (will update)`;
+            return uiT('ui.webviews.moduleSync.fileWillUpdateTitle', { moduleName });
         case 'skipping-import':
-            return `File: ${moduleName} (cannot create)`;
+            return uiT('ui.webviews.moduleSync.fileCannotCreateTitle', { moduleName });
         default:
-            return `File: ${moduleName}`;
+            return uiT('ui.webviews.moduleSync.leftFileTitle', { moduleName });
     }
 }
 
@@ -682,19 +706,19 @@ export function editorPreviewSource(source: string): string {
 export function statusLabel(status: ModuleSyncItemStatus): string {
     switch (status) {
         case 'will-write':
-            return 'Will overwrite repo file';
+            return uiT('ui.webviews.moduleSync.status.willWrite');
         case 'will-create':
-            return 'Will create';
+            return uiT('ui.webviews.moduleSync.status.willCreate');
         case 'will-update':
-            return 'Will update project module';
+            return uiT('ui.webviews.moduleSync.status.willUpdate');
         case 'will-remove':
-            return 'Will remove stale repo file';
+            return uiT('ui.webviews.moduleSync.status.willRemove');
         case 'unchanged':
-            return 'Unchanged';
+            return uiT('ui.webviews.moduleSync.status.unchanged');
         case 'skipping-import':
-            return 'Skipping import';
+            return uiT('ui.webviews.moduleSync.status.skippingImport');
         case 'read-error':
-            return 'Read error';
+            return uiT('ui.webviews.moduleSync.status.readError');
     }
 }
 
@@ -780,9 +804,9 @@ function importTrueUpCanRemove(mod: ModuleInfo): boolean {
 function moduleKindLabel(kind: string): string {
     switch (kind) {
         case 'document':
-            return 'Document module';
+            return uiT('ui.webviews.moduleSync.kind.document');
         case 'userform':
-            return 'UserForm';
+            return uiT('ui.webviews.moduleSync.kind.userform');
         default:
             return kind;
     }

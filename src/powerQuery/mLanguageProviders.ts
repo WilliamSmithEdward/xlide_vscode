@@ -11,6 +11,8 @@
 //   - Document Formatting
 //   - Live Diagnostics
 
+import '../uiI18nViewsCatalog';
+import { uiT } from '../uiI18n';
 import * as vscode from 'vscode';
 import { ProjectEngine } from '../projectEngine';
 import {
@@ -72,9 +74,9 @@ function entryHoverMarkdown(entry: MLibraryEntry): vscode.MarkdownString {
 	md.appendCodeblock(entry.signature, 'powerquery');
 	md.appendMarkdown(`\n${entry.documentation}\n`);
 	if (entry.parameters.length > 0) {
-		md.appendMarkdown('\n**Parameters:**\n');
+		md.appendMarkdown(`\n**${uiT('ui.views.pq.parametersHeading')}**\n`);
 		for (const p of entry.parameters) {
-			const opt = p.optional ? '*(optional)* ' : '';
+			const opt = p.optional ? `*${uiT('ui.views.pq.optionalTag')}* ` : '';
 			md.appendMarkdown(`- \`${p.name}\` ${opt}(\`${p.type}\`)\n`);
 		}
 	}
@@ -156,7 +158,7 @@ function buildStaticCompletionCatalog(): {
 	const nsItems: vscode.CompletionItem[] = M_STDLIB_NAMESPACES.map((ns) => {
 		const count = M_STDLIB_BY_NAMESPACE.get(ns)?.length ?? 0;
 		const item = new vscode.CompletionItem(ns, vscode.CompletionItemKind.Module);
-		item.detail = `Power Query namespace (${count} members)`;
+		item.detail = uiT('ui.views.pq.namespaceDetail', { count });
 		item.sortText = `2_${ns}`;
 		return item;
 	});
@@ -215,7 +217,7 @@ function buildStaticCompletionCatalog(): {
 
 	const typeItems = M_PRIMITIVE_TYPES.map((ty) => {
 		const item = new vscode.CompletionItem(ty, vscode.CompletionItemKind.TypeParameter);
-		item.detail = 'Power Query primitive type';
+		item.detail = uiT('ui.views.pq.primitiveTypeDetail');
 		item.sortText = `4_${ty}`;
 		return item;
 	});
@@ -234,7 +236,16 @@ export function registerPowerQueryLanguageProviders(
 	const diagnostics = vscode.languages.createDiagnosticCollection('xlide-powerquery');
 	disposables.push(diagnostics);
 
-	const staticCatalog = buildStaticCompletionCatalog();
+	let cachedStaticCatalog: ReturnType<typeof buildStaticCompletionCatalog> | undefined;
+	let cachedStaticCatalogStamp: string | undefined;
+	const getStaticCatalog = (): ReturnType<typeof buildStaticCompletionCatalog> => {
+		const stamp = `${uiT('ui.views.pq.namespaceDetail', { count: 0 })}|${uiT('ui.views.pq.parametersHeading')}|${uiT('ui.views.pq.optionalTag')}|${uiT('ui.views.pq.primitiveTypeDetail')}`;
+		if (!cachedStaticCatalog || cachedStaticCatalogStamp !== stamp) {
+			cachedStaticCatalog = buildStaticCompletionCatalog();
+			cachedStaticCatalogStamp = stamp;
+		}
+		return cachedStaticCatalog;
+	};
 	const parseCache = new Map<string, ParsedMDocumentCache>();
 	const getParsedDoc = (document: vscode.TextDocument): ParsedMDocumentCache => {
 		const key = document.uri.toString();
@@ -583,6 +594,7 @@ export function registerPowerQueryLanguageProviders(
 					if (isOffsetInsideCommentOrString(parsed.tokens, offset)) {
 						return undefined;
 					}
+					const staticCatalog = getStaticCatalog();
 					const linePrefix = document.lineAt(position.line).text.slice(0, position.character);
 
 					const cloneWithRange = (
@@ -626,7 +638,7 @@ export function registerPowerQueryLanguageProviders(
 						);
 						return cols.map((col) => {
 							const item = new vscode.CompletionItem(col, vscode.CompletionItemKind.Field);
-							item.detail = 'Table column';
+							item.detail = uiT('ui.views.pq.tableColumnDetail');
 							item.range = replaceRange;
 							item.sortText = `0_${col}`;
 							return item;
@@ -665,7 +677,7 @@ export function registerPowerQueryLanguageProviders(
 						const item = new vscode.CompletionItem(step.name, vscode.CompletionItemKind.Variable);
 						item.insertText = insert;
 						item.filterText = `${step.name} ${insert}`;
-						item.detail = `Step: ${step.expression.slice(0, 60)}`;
+						item.detail = uiT('ui.views.pq.stepDetail', { expression: step.expression.slice(0, 60) });
 						item.sortText = `0_${step.name}`;
 						if (quotedRange) { item.range = quotedRange; }
 						items.push(item);
@@ -694,8 +706,8 @@ export function registerPowerQueryLanguageProviders(
 								item.insertText = insert;
 								item.filterText = `${q.name} ${insert}`;
 								item.detail = q.description
-									? `Workbook Query - ${q.description}`
-									: `Workbook Query (${q.stepCount} steps)`;
+									? uiT('ui.views.pq.workbookQueryWithDescDetail', { description: q.description })
+									: uiT('ui.views.pq.workbookQueryStepsDetail', { count: q.stepCount });
 								item.sortText = `1_${q.name}`;
 								if (quotedRange) { item.range = quotedRange; }
 								items.push(item);
@@ -736,7 +748,7 @@ export function registerPowerQueryLanguageProviders(
 				const nsEntries = M_STDLIB_BY_NAMESPACE.get(hit.word);
 				if (nsEntries) {
 					const md = new vscode.MarkdownString();
-					md.appendMarkdown(`**Power Query Namespace \`${hit.word}\`** (${nsEntries.length} Excel members)\n\n`);
+					md.appendMarkdown(`${uiT('ui.views.pq.namespaceHoverHeader', { name: hit.word, count: nsEntries.length })}\n\n`);
 					md.appendMarkdown(nsEntries.slice(0, 8).map((e) => `\`${e.name}\``).join(', ') + (nsEntries.length > 8 ? ', ...' : ''));
 					return new vscode.Hover(md, hit.range);
 				}
@@ -747,7 +759,7 @@ export function registerPowerQueryLanguageProviders(
 				const step = steps.find((s) => s.name === unquoted);
 				if (step) {
 					const md = new vscode.MarkdownString();
-					md.appendMarkdown(`**Applied Step** \`${step.name}\` *(line ${step.line + 1})*\n`);
+					md.appendMarkdown(`${uiT('ui.views.pq.appliedStepHoverHeader', { name: step.name, line: step.line + 1 })}\n`);
 					md.appendCodeblock(`${step.rawName} = ${step.expression}`, 'powerquery');
 					return new vscode.Hover(md, hit.range);
 				}
@@ -759,11 +771,11 @@ export function registerPowerQueryLanguageProviders(
 					const sibling = listing?.queries.find((q) => q.name.toLowerCase() === unquoted.toLowerCase());
 					if (sibling) {
 						const md = new vscode.MarkdownString();
-						md.appendMarkdown(`**Workbook Power Query** \`${sibling.name}\`\n\n`);
+						md.appendMarkdown(`${uiT('ui.views.pq.workbookQueryHoverHeader', { name: sibling.name })}\n\n`);
 						if (sibling.description) {
 							md.appendMarkdown(`${sibling.description}\n\n`);
 						}
-						md.appendMarkdown(`Steps: **${sibling.stepCount}** | Load: \`${sibling.fillObjectType}\``);
+						md.appendMarkdown(uiT('ui.views.pq.workbookQueryHoverMeta', { count: sibling.stepCount, load: sibling.fillObjectType }));
 						return new vscode.Hover(md, hit.range);
 					}
 				}
@@ -847,12 +859,12 @@ export function registerPowerQueryLanguageProviders(
 			prepareRename(document, position) {
 				const hit = wordAtPosition(document, position, getParsedDoc(document).tokens);
 				if (!hit) {
-					throw new Error('Cannot rename this symbol.');
+					throw new Error(uiT('ui.views.pq.cannotRenameSymbol'));
 				}
 				const name = unquoteMIdentifier(hit.word);
 				const steps = getDocSteps(document);
 				if (!steps.some((s) => s.name === name)) {
-					throw new Error('Only local Applied Steps can be renamed here.');
+					throw new Error(uiT('ui.views.pq.onlyLocalStepsCanBeRenamed'));
 				}
 				return { range: hit.range, placeholder: name };
 			},
@@ -869,7 +881,7 @@ export function registerPowerQueryLanguageProviders(
 					return undefined;
 				}
 				if (cleaned !== oldName && steps.some((s) => s.name === cleaned)) {
-					throw new Error(`Step "${cleaned}" already exists.`);
+					throw new Error(uiT('ui.views.pq.stepAlreadyExists', { name: cleaned }));
 				}
 				const replacement = formatMIdentifier(cleaned);
 				const edit = new vscode.WorkspaceEdit();
@@ -895,8 +907,10 @@ export function registerPowerQueryLanguageProviders(
 					const end = document.positionAt(step.endOffset);
 					const selEnd = document.positionAt(step.startOffset + step.rawName.length);
 					return new vscode.DocumentSymbol(
-						step.name || step.rawName || '(unnamed)',
-						step.isResult ? `${step.category} (result)` : step.category,
+						step.name || step.rawName || uiT('ui.views.pq.unnamedStep'),
+						step.isResult
+							? uiT('ui.views.outline.pqResultDetail', { category: step.category })
+							: step.category,
 						step.isResult ? vscode.SymbolKind.Interface : vscode.SymbolKind.Variable,
 						new vscode.Range(start, end),
 						new vscode.Range(start, selEnd),
@@ -979,7 +993,7 @@ export function registerPowerQueryLanguageProviders(
 							if (match) {
 								const suggestion = match[1];
 								const fix = new vscode.CodeAction(
-									`Replace with '${suggestion}'`,
+									uiT('ui.views.pq.quickFixReplaceWith', { suggestion }),
 									vscode.CodeActionKind.QuickFix,
 								);
 								fix.diagnostics = [diag];
@@ -990,7 +1004,7 @@ export function registerPowerQueryLanguageProviders(
 							}
 						} else if (code === 'pq-trailing-comma') {
 							const fix = new vscode.CodeAction(
-								'Remove trailing comma',
+								uiT('ui.views.pq.quickFixRemoveTrailingComma'),
 								vscode.CodeActionKind.QuickFix,
 							);
 							fix.diagnostics = [diag];
@@ -1028,7 +1042,7 @@ export function registerPowerQueryLanguageProviders(
 									}
 									if (editCount > 0) {
 										const fix = new vscode.CodeAction(
-											"Prefix recursive step reference with '@'",
+											uiT('ui.views.pq.quickFixPrefixRecursiveStep'),
 											vscode.CodeActionKind.QuickFix,
 										);
 										fix.diagnostics = [diag];

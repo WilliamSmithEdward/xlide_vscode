@@ -15,6 +15,8 @@ import { WEBVIEW_BODY_CSS, WEBVIEW_PRIMARY_BUTTON_CSS, xlideAccentPaletteCss } f
 import { renderWebviewTemplate } from './webview/templates';
 import { errorMessage } from './util/errors';
 import { XLIDE_SCHEME, decodeModuleUri, projectIdentityKey } from './xlideFileSystem';
+import { hasActiveUiMessages, uiT } from './uiI18n';
+import './uiI18nWebviewsCatalog';
 
 export type VbaTestSupportState = 'installed' | 'missing' | 'outdated' | 'blocked' | 'unknown';
 
@@ -141,7 +143,7 @@ export function openVbaTestsPanel(
     let actionBusy = false;
     const panel = vscode.window.createWebviewPanel(
         'xlideVbaTests',
-        `XLIDE Tests: ${path.basename(filePath)}`,
+        uiT('ui.webviews.vbaTests.panelTitle', { projectName: path.basename(filePath) }),
         vscode.ViewColumn.Active,
         {
             // No retainContextWhenHidden: every refresh reassigns webview.html,
@@ -163,7 +165,7 @@ export function openVbaTestsPanel(
         if (disposed || version !== renderVersion) {
             return;
         }
-        panel.title = `XLIDE Tests: ${model.projectName}`;
+        panel.title = uiT('ui.webviews.vbaTests.panelTitle', { projectName: model.projectName });
         panel.webview.html = renderVbaTestsHtml(model);
         });
     };
@@ -220,7 +222,7 @@ export function openVbaTestsPanel(
                 // and a postMessage here races the full webview.html reload (the new
                 // document may not have re-attached its message listener yet), so a
                 // 'refreshed' toast could be silently dropped. Rely on the native one.
-                await runAndRefresh(entry.options.onInstallSupport, 'XLIDE test support installation is not available.');
+                await runAndRefresh(entry.options.onInstallSupport, uiT('ui.webviews.vbaTests.installUnavailable'));
                 return;
             }
             if (message.type === 'runAll') {
@@ -229,7 +231,7 @@ export function openVbaTestsPanel(
                     entry.options.onRunAll
                         ? () => entry.options.onRunAll?.(request) ?? Promise.resolve()
                         : undefined,
-                    'XLIDE test execution is not available.',
+                    uiT('ui.webviews.vbaTests.runUnavailable'),
                 );
                 return;
             }
@@ -239,7 +241,7 @@ export function openVbaTestsPanel(
                     entry.options.onRunWithFilters
                         ? () => entry.options.onRunWithFilters?.(request) ?? Promise.resolve()
                         : undefined,
-                    'XLIDE filtered test execution is not available.',
+                    uiT('ui.webviews.vbaTests.filteredRunUnavailable'),
                 );
                 return;
             }
@@ -249,7 +251,7 @@ export function openVbaTestsPanel(
                     entry.options.onRunSelected
                         ? () => entry.options.onRunSelected?.(request) ?? Promise.resolve()
                         : undefined,
-                    'XLIDE selected test execution is not available.',
+                    uiT('ui.webviews.vbaTests.selectedRunUnavailable'),
                 );
                 return;
             }
@@ -259,7 +261,7 @@ export function openVbaTestsPanel(
                     entry.options.onRunCurrentModule
                         ? () => entry.options.onRunCurrentModule?.(request) ?? Promise.resolve()
                         : undefined,
-                    'XLIDE current-module test execution is not available.',
+                    uiT('ui.webviews.vbaTests.currentModuleUnavailable'),
                 );
                 return;
             }
@@ -269,7 +271,7 @@ export function openVbaTestsPanel(
                     entry.options.onRunCurrentTest
                         ? () => entry.options.onRunCurrentTest?.(request) ?? Promise.resolve()
                         : undefined,
-                    'XLIDE current-test execution is not available.',
+                    uiT('ui.webviews.vbaTests.currentTestUnavailable'),
                 );
                 return;
             }
@@ -279,7 +281,7 @@ export function openVbaTestsPanel(
                     entry.options.onRerunFailed
                         ? () => entry.options.onRerunFailed?.(request) ?? Promise.resolve()
                         : undefined,
-                    'XLIDE rerun failed is not available.',
+                    uiT('ui.webviews.vbaTests.rerunFailedUnavailable'),
                 );
             }
         },
@@ -332,10 +334,13 @@ export function renderVbaTestsHtml(model: VbaTestsPanelModel): string {
     const runDisabled = runEnabled ? '' : 'disabled';
     const installDisabled = model.support.canInstall ? '' : 'disabled';
     const installTitle = model.support.canInstall
-        ? `${model.support.actionLabel} ${model.projectName}`
+        ? uiT('ui.webviews.vbaTests.installTitle', {
+            actionLabel: model.support.actionLabel,
+            projectName: model.projectName,
+        })
         : model.support.description;
     const runHelp = !model.support.canRun
-        ? 'Install the bundled XlideAssert.bas support module before running VBA tests.'
+        ? uiT('ui.webviews.vbaTests.installHelp')
         : !model.runtime.canRun
             ? model.runtime.description
             : '';
@@ -349,21 +354,26 @@ export function renderVbaTestsHtml(model: VbaTestsPanelModel): string {
     const filterRunTitle = !runEnabled
         ? runHelp
         : hasTagFilters
-            ? 'Run selected tag filters'
-            : 'No test tags discovered in this file.';
+            ? uiT('ui.webviews.vbaTests.filterRunReadyTitle')
+            : uiT('ui.webviews.vbaTests.filterRunEmptyTitle');
     const selectedRunTitle = !runEnabled
         ? runHelp
         : hasTests
-            ? 'Run the checked tests below'
-            : 'No tests discovered in this file.';
+            ? uiT('ui.webviews.vbaTests.selectedRunReadyTitle')
+            : uiT('ui.webviews.vbaTests.selectedRunEmptyTitle');
     const currentScopeTitle = !runEnabled
         ? runHelp
-        : `Use the active editor if it belongs to ${model.projectName}.`;
+        : uiT('ui.webviews.vbaTests.currentScopeTitle', { projectName: model.projectName });
     const rerunFailedTitle = !runEnabled
         ? runHelp
         : hasLastFailed
-            ? `Rerun ${failedCount} failed, timed out, host-error, or unexpected-pass test${failedCount === 1 ? '' : 's'} from the last run.`
-            : 'No failed tests from the last run.';
+            ? uiT(
+                failedCount === 1
+                    ? 'ui.webviews.vbaTests.rerunFailedTitleOne'
+                    : 'ui.webviews.vbaTests.rerunFailedTitleMany',
+                { count: failedCount },
+            )
+            : uiT('ui.webviews.vbaTests.rerunFailedEmptyTitle');
     const tagNamesJson = scriptJson(model.discovery.tags.map((tag) => tag.name));
     const testIdsJson = scriptJson(model.discovery.tests.map((test) => test.id));
     const projectPathJson = scriptJson(model.filePath);
@@ -371,9 +381,31 @@ export function renderVbaTestsHtml(model: VbaTestsPanelModel): string {
     const hasTagsJson = JSON.stringify(hasTagFilters);
     const hasTestsJson = JSON.stringify(hasTests);
     const hasLastFailedJson = JSON.stringify(hasLastFailed);
+    let js = renderWebviewTemplate('assets/webview/vbaTests.js', {
+        toastScript: WEBVIEW_TOAST_SCRIPT,
+        projectPathJson,
+        tagNamesJson,
+        testIdsJson,
+        canRunJson,
+        hasTagsJson,
+        hasTestsJson,
+        hasLastFailedJson,
+    });
+    if (hasActiveUiMessages()) {
+        js = js
+            .replace(
+                "|| 'XLIDE test action failed'",
+                () => `|| ${JSON.stringify(uiT('ui.webviews.vbaTests.actionFailed')).replace(/</g, '\\u003c')}`,
+            )
+            .replace(
+                "showToast('Test support refreshed')",
+                () => `showToast(${JSON.stringify(uiT('ui.webviews.vbaTests.supportRefreshed')).replace(/</g, '\\u003c')})`,
+            );
+    }
 
-    return renderWebviewTemplate('assets/webview/vbaTests.html', {
-        head: webviewHeadHtml(nonce, 'XLIDE Tests'),
+    const rerunCountSuffix = hasLastFailed ? ` (${failedCount})` : '';
+    let html = renderWebviewTemplate('assets/webview/vbaTests.html', {
+        head: webviewHeadHtml(nonce, uiT('ui.webviews.vbaTests.headTitle')),
         nonce,
         css: renderWebviewTemplate('assets/webview/vbaTests.css', {
             accentPalette: xlideAccentPaletteCss(),
@@ -399,45 +431,55 @@ export function renderVbaTestsHtml(model: VbaTestsPanelModel): string {
         filterRunDisabled,
         rerunFailedTitle: escapeAttr(rerunFailedTitle),
         rerunFailedDisabled,
-        rerunFailedCount: hasLastFailed ? ` (${failedCount})` : '',
+        rerunFailedCount: rerunCountSuffix,
         runHelp: runHelp ? `<p class="helpText">${escapeHtml(runHelp)}</p>` : '',
         testSelection: renderTestSelection(model),
         tagFilters: renderTagFilters(model),
         toastHtml: WEBVIEW_TOAST_HTML,
-        js: renderWebviewTemplate('assets/webview/vbaTests.js', {
-            toastScript: WEBVIEW_TOAST_SCRIPT,
-            projectPathJson,
-            tagNamesJson,
-            testIdsJson,
-            canRunJson,
-            hasTagsJson,
-            hasTestsJson,
-            hasLastFailedJson,
-        }),
+        js,
     });
+    if (hasActiveUiMessages()) {
+        const htmlReplacements: ReadonlyArray<readonly [string, string]> = [
+            ['<h1>XLIDE Unit Tests</h1>', `<h1>${escapeHtml(uiT('ui.webviews.vbaTests.heading'))}</h1>`],
+            ['<h2>Test Support</h2>', `<h2>${escapeHtml(uiT('ui.webviews.vbaTests.testSupportHeading'))}</h2>`],
+            ['<h2>Runtime</h2>', `<h2>${escapeHtml(uiT('ui.webviews.vbaTests.runtimeHeading'))}</h2>`],
+            ['<h2>Run</h2>', `<h2>${escapeHtml(uiT('ui.webviews.vbaTests.runHeading'))}</h2>`],
+            ['>Run All Tests</button>', `>${escapeHtml(uiT('ui.webviews.vbaTests.runAll'))}</button>`],
+            ['>Run Selected</button>', `>${escapeHtml(uiT('ui.webviews.vbaTests.runSelected'))}</button>`],
+            ['>Run Current Module</button>', `>${escapeHtml(uiT('ui.webviews.vbaTests.runCurrentModule'))}</button>`],
+            ['>Run Current Test</button>', `>${escapeHtml(uiT('ui.webviews.vbaTests.runCurrentTest'))}</button>`],
+            ['>Run With Filters</button>', `>${escapeHtml(uiT('ui.webviews.vbaTests.runWithFilters'))}</button>`],
+            [`>Rerun Failed${rerunCountSuffix}</button>`, `>${escapeHtml(uiT('ui.webviews.vbaTests.rerunFailed'))}${rerunCountSuffix}</button>`],
+        ];
+        for (const [target, replacement] of htmlReplacements) {
+            html = html.replace(target, () => replacement);
+        }
+    }
+    return html;
 }
 
 
 function renderVbaTestsLoadingHtml(projectName: string): string {
     const nonce = randomNonce();
+    const title = uiT('ui.webviews.vbaTests.panelTitle', { projectName });
     return /* html */`<!DOCTYPE html>
 <html lang="en">
-${webviewHeadHtml(nonce, `XLIDE Tests: ${projectName}`, { allowScripts: false })}
+${webviewHeadHtml(nonce, title, { allowScripts: false })}
 <style nonce="${nonce}">
 body { font-family: var(--vscode-font-family, sans-serif); color: var(--vscode-foreground); padding: 20px; }
 .loading { color: var(--vscode-descriptionForeground); font-size: 13px; }
 </style>
 <body>
-<h2>XLIDE Tests: ${escapeHtml(projectName)}</h2>
-<p class="loading">Discovering VBA tests and checking Office runtime...</p>
+<h2>${escapeHtml(title)}</h2>
+<p class="loading">${escapeHtml(uiT('ui.webviews.vbaTests.loading'))}</p>
 </body>
 </html>`;
 }
 
 function renderVbaTestsErrorHtml(projectName: string, error: string): string {
     return renderWebviewErrorPageHtml({
-        title: 'XLIDE Tests Error',
-        heading: 'XLIDE Tests Could Not Load',
+        title: uiT('ui.webviews.vbaTests.errorPage.title'),
+        heading: uiT('ui.webviews.vbaTests.errorPage.heading'),
         subtitle: projectName,
         error,
     });
@@ -447,16 +489,16 @@ function renderTestSelection(model: VbaTestsPanelModel): string {
     const discovery = model.discovery;
     const testSummary = discovery.error
         ? escapeHtml(discovery.error)
-        : `${discovery.tests.length} discovered`;
+        : escapeHtml(uiT('ui.webviews.vbaTests.discoveredCount', { count: discovery.tests.length }));
     return /* html */`<div class="filterPanel">
         <div class="testListHeader">
             <div>
-                <div class="filterTitle">Tests</div>
+                <div class="filterTitle">${escapeHtml(uiT('ui.webviews.vbaTests.testsTitle'))}</div>
                 <div class="filterSummary" id="selectedTestSummary" data-has-error="${discovery.error ? 'true' : 'false'}">${testSummary}</div>
             </div>
             <span class="filterTools">
-                <button class="secondary compact" type="button" data-test-action="selectAll">Select All</button>
-                <button class="secondary compact" type="button" data-test-action="clear">Clear</button>
+                <button class="secondary compact" type="button" data-test-action="selectAll">${escapeHtml(uiT('ui.webviews.vbaTests.selectAll'))}</button>
+                <button class="secondary compact" type="button" data-test-action="clear">${escapeHtml(uiT('ui.webviews.vbaTests.clear'))}</button>
             </span>
         </div>
         ${discovery.tests.length > 0 ? /* html */`
@@ -464,7 +506,7 @@ function renderTestSelection(model: VbaTestsPanelModel): string {
                 ${discovery.tests.map(renderTestChoice).join('')}
             </div>
         ` : /* html */`
-            <div class="emptyState">No tests discovered</div>
+            <div class="emptyState">${escapeHtml(uiT('ui.webviews.vbaTests.noTestsDiscovered'))}</div>
         `}
     </div>`;
 }
@@ -472,8 +514,8 @@ function renderTestSelection(model: VbaTestsPanelModel): string {
 function renderTestChoice(test: VbaTestListItemModel): string {
     const tags = test.tags.length > 0
         ? test.tags.map((tag) => `<span class="testTag">${escapeHtml(tag)}</span>`).join('')
-        : '<span class="subtle">untagged</span>';
-    return /* html */`<label class="testChoice" title="${escapeAttr(`${test.qualifiedName} at line ${test.line}`)}">
+        : `<span class="subtle">${escapeHtml(uiT('ui.webviews.vbaTests.untagged'))}</span>`;
+    return /* html */`<label class="testChoice" title="${escapeAttr(uiT('ui.webviews.vbaTests.testAtLine', { qualifiedName: test.qualifiedName, line: test.line }))}">
         <input type="checkbox" data-test-id="${escapeAttr(test.id)}" checked>
         <span>
             <span class="testName">${escapeHtml(test.qualifiedName)}</span>
@@ -487,26 +529,29 @@ function renderTagFilters(model: VbaTestsPanelModel): string {
     const discovery = model.discovery;
     const tagSummary = discovery.error
         ? escapeHtml(discovery.error)
-        : `${discovery.tags.length} tags, ${discovery.taggedTests} tagged tests`;
+        : escapeHtml(uiT('ui.webviews.vbaTests.tagSummary', {
+            tagCount: discovery.tags.length,
+            taggedTests: discovery.taggedTests,
+        }));
     return /* html */`<div class="filterPanel">
         <div class="filterHeader">
             <div>
-                <div class="filterTitle">Tag Filters</div>
+                <div class="filterTitle">${escapeHtml(uiT('ui.webviews.vbaTests.tagFiltersTitle'))}</div>
                 <div class="filterSummary">${tagSummary}</div>
             </div>
-            <label class="checkRow" title="Stop after the first failure, unexpected pass, timeout, or host error.">
+            <label class="checkRow" title="${escapeAttr(uiT('ui.webviews.vbaTests.failFastTitle'))}">
                 <input id="failFast" type="checkbox">
-                <span>Fail Fast</span>
+                <span>${escapeHtml(uiT('ui.webviews.vbaTests.failFast'))}</span>
             </label>
         </div>
         ${discovery.tags.length > 0 ? /* html */`
             <div class="filterColumns">
-                ${renderTagFilterColumn('include', 'Include Tags', discovery.tags, true)}
-                ${renderTagFilterColumn('exclude', 'Exclude Tags', discovery.tags, false)}
+                ${renderTagFilterColumn('include', uiT('ui.webviews.vbaTests.includeTags'), discovery.tags, true)}
+                ${renderTagFilterColumn('exclude', uiT('ui.webviews.vbaTests.excludeTags'), discovery.tags, false)}
             </div>
             <div class="filterSummary" id="filterSummary"></div>
         ` : /* html */`
-            <div class="emptyState">No test tags discovered</div>
+            <div class="emptyState">${escapeHtml(uiT('ui.webviews.vbaTests.noTagsDiscovered'))}</div>
         `}
     </div>`;
 }
@@ -521,8 +566,8 @@ function renderTagFilterColumn(
         <div class="filterColumnHeader">
             <span class="filterColumnTitle">${escapeHtml(title)}</span>
             <span class="filterTools">
-                <button class="secondary compact" type="button" data-filter-action="selectAll" data-filter-kind="${kind}">Select All</button>
-                <button class="secondary compact" type="button" data-filter-action="clear" data-filter-kind="${kind}">Clear</button>
+                <button class="secondary compact" type="button" data-filter-action="selectAll" data-filter-kind="${kind}">${escapeHtml(uiT('ui.webviews.vbaTests.selectAll'))}</button>
+                <button class="secondary compact" type="button" data-filter-action="clear" data-filter-kind="${kind}">${escapeHtml(uiT('ui.webviews.vbaTests.clear'))}</button>
             </span>
         </div>
         <div class="tagList">

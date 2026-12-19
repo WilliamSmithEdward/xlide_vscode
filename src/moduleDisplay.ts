@@ -1,3 +1,6 @@
+import './uiI18nViewsCatalog';
+import { uiT } from './uiI18n';
+
 export interface VbaModuleDisplayInput {
     name?: string;
     moduleName?: string;
@@ -54,12 +57,22 @@ export function moduleTypeBadge(moduleType: string | undefined): string {
     return MODULE_TYPE_BADGES[normalizeModuleType(moduleType)] ?? 'M';
 }
 
+const MODULE_TYPE_LABEL_KEYS: Record<string, string> = {
+    standard: 'ui.views.moduleDisplay.typeStandard',
+    class: 'ui.views.moduleDisplay.typeClass',
+    document: 'ui.views.moduleDisplay.typeDocument',
+    userform: 'ui.views.moduleDisplay.typeUserform',
+    accessform: 'ui.views.moduleDisplay.typeAccessform',
+    accessreport: 'ui.views.moduleDisplay.typeAccessreport',
+};
+
 export function moduleTypeLabel(moduleType: string | undefined): string {
     const normalized = normalizeModuleType(moduleType);
     if (!normalized) {
-        return 'module';
+        return uiT('ui.views.moduleDisplay.typeModule');
     }
-    return normalized;
+    const key = MODULE_TYPE_LABEL_KEYS[normalized];
+    return key ? uiT(key) : normalized;
 }
 
 export type MemberVisibility = 'Public' | 'Private' | 'Friend';
@@ -202,7 +215,7 @@ export function memberRowTooltip(
 ): string {
     const vis = effectiveMemberVisibility(kind, visibility);
     const header = kind ? `${vis} ${kind} ${name}` : `${vis} ${name}`;
-    return line !== undefined ? `${header} (line ${line})` : header;
+    return line !== undefined ? uiT('ui.views.moduleDisplay.memberTooltipWithLine', { header, line }) : header;
 }
 
 function moduleTypeOf(input: VbaModuleDisplayInput): string {

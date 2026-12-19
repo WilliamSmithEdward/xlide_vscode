@@ -37,6 +37,8 @@ import {
     outputLogger,
     openModuleDocument,
 } from './shared';
+import { uiT } from '../uiI18n';
+import '../uiI18nCommandsCatalog';
 
 /** Best-effort lowercased set of the project's existing module names. */
 async function existingModuleNamesLower(bridge: ProjectEngine, filePath: string): Promise<Set<string>> {
@@ -68,7 +70,7 @@ async function promptForNewModuleName(
             const syntax = validateVbaModuleName(value);
             if (syntax) { return syntax; }
             if (existing.has(value.trim().toLowerCase())) {
-                return `A module named "${value.trim()}" already exists in this project.`;
+                return uiT('ui.commands.crud.moduleAlreadyExists', { name: value.trim() });
             }
             return undefined;
         },
@@ -99,9 +101,27 @@ export function registerProjectCrudCommands(deps: CommandDeps): vscode.Disposabl
 
     /** What each designer object is called where the user can see it. */
     const DESIGNER_WORDS = {
-        userform: { title: 'UserForm', command: 'xlide.newUserForm', placeHolder: 'FrmMain' },
-        form: { title: 'form', command: 'xlide.newAccessForm', placeHolder: 'Orders' },
-        report: { title: 'report', command: 'xlide.newAccessReport', placeHolder: 'Invoices' },
+        userform: {
+            title: 'UserForm',
+            command: 'xlide.newUserForm',
+            placeHolder: 'FrmMain',
+            promptKey: 'ui.commands.crud.newUserFormPrompt',
+            errorPrefixKey: 'ui.commands.crud.failedToCreateUserForm',
+        },
+        form: {
+            title: 'form',
+            command: 'xlide.newAccessForm',
+            placeHolder: 'Orders',
+            promptKey: 'ui.commands.crud.newAccessFormPrompt',
+            errorPrefixKey: 'ui.commands.crud.failedToCreateAccessForm',
+        },
+        report: {
+            title: 'report',
+            command: 'xlide.newAccessReport',
+            placeHolder: 'Invoices',
+            promptKey: 'ui.commands.crud.newAccessReportPrompt',
+            errorPrefixKey: 'ui.commands.crud.failedToCreateAccessReport',
+        },
     } as const;
 
     /**
@@ -117,7 +137,7 @@ export function registerProjectCrudCommands(deps: CommandDeps): vscode.Disposabl
         if (node?.kind !== 'project') { return; }
         const words = DESIGNER_WORDS[kind];
         const name = await promptForNewModuleName(bridge, node.filePath, {
-            prompt: `New ${words.title} name`,
+            prompt: uiT(words.promptKey),
             placeHolder: words.placeHolder,
         });
         if (!name) { return; }
@@ -159,7 +179,7 @@ export function registerProjectCrudCommands(deps: CommandDeps): vscode.Disposabl
                 error: err,
             });
             surfaceProjectWriteError(
-                node.filePath, err, `XLIDE: Failed to create the ${words.title}`,
+                node.filePath, err, uiT(words.errorPrefixKey),
             );
         }
     }
@@ -171,10 +191,7 @@ export function registerProjectCrudCommands(deps: CommandDeps): vscode.Disposabl
         registerXlideCommand('xlide.undoRename', async () => {
             const snapshot = takeRenameForUndo();
             if (!snapshot) {
-                void vscode.window.showInformationMessage(
-                    'XLIDE: there is no rename to undo. Only the most recent rename can be put '
-                    + 'back, and only until something else writes to the project.',
-                );
+                void vscode.window.showInformationMessage(uiT('ui.commands.crud.noRenameToUndo'));
                 return;
             }
             try {
@@ -189,10 +206,14 @@ export function registerProjectCrudCommands(deps: CommandDeps): vscode.Disposabl
                     operation: 'Undo rename',
                     changed: snapshot.modules.map((image) => image.moduleName),
                 });
-                void vscode.window.showInformationMessage(`XLIDE: ${summaryText}`);
+                void vscode.window.showInformationMessage(
+                    uiT('ui.commands.crud.undoRenameSuccess', { summary: summaryText }),
+                );
             } catch (err) {
                 void vscode.window.showErrorMessage(
-                    `XLIDE: could not undo the rename - ${err instanceof Error ? err.message : String(err)}`,
+                    uiT('ui.commands.crud.undoRenameFailed', {
+                        error: err instanceof Error ? err.message : String(err),
+                    }),
                 );
             }
         }),
@@ -201,7 +222,7 @@ export function registerProjectCrudCommands(deps: CommandDeps): vscode.Disposabl
         registerXlideCommand('xlide.newProject', async () => {
             const defaultDir = vscode.workspace.workspaceFolders?.[0]?.uri;
             const target = await vscode.window.showSaveDialog({
-                title: 'XLIDE: New Macro-Enabled File',
+                title: uiT('ui.commands.crud.newProjectDialogTitle'),
                 // A host-neutral base name: the dialog keeps it when the user
                 // switches the type filter, so "NewWorkbook.docm" must never
                 // be the default a Word document is born with.
@@ -211,33 +232,37 @@ export function registerProjectCrudCommands(deps: CommandDeps): vscode.Disposabl
                 // "docm;dotm" filter could never produce a .dotm without the
                 // user typing the extension by hand.
                 filters: {
-                    'Excel Macro-Enabled Workbook': ['xlsm'],
-                    'Excel Binary Workbook': ['xlsb'],
-                    'Excel Add-In': ['xlam'],
-                    'Excel Macro-Enabled Template': ['xltm'],
-                    'Word Macro-Enabled Document': ['docm'],
-                    'Word Macro-Enabled Template': ['dotm'],
-                    'PowerPoint Macro-Enabled Presentation': ['pptm'],
-                    'PowerPoint Macro-Enabled Template': ['potm'],
-                    'Access Database': ['accdb'],
-                    'Access Add-In': ['accda'],
-                    'Access 2002-2003 Database': ['mdb'],
-                    'Access 2002-2003 Add-In': ['mda'],
+                    [uiT('ui.commands.crud.filterExcelXlsm')]: ['xlsm'],
+                    [uiT('ui.commands.crud.filterExcelXlsb')]: ['xlsb'],
+                    [uiT('ui.commands.crud.filterExcelXlam')]: ['xlam'],
+                    [uiT('ui.commands.crud.filterExcelXltm')]: ['xltm'],
+                    [uiT('ui.commands.crud.filterWordDocm')]: ['docm'],
+                    [uiT('ui.commands.crud.filterWordDotm')]: ['dotm'],
+                    [uiT('ui.commands.crud.filterPowerPointPptm')]: ['pptm'],
+                    [uiT('ui.commands.crud.filterPowerPointPotm')]: ['potm'],
+                    [uiT('ui.commands.crud.filterAccessAccdb')]: ['accdb'],
+                    [uiT('ui.commands.crud.filterAccessAccda')]: ['accda'],
+                    [uiT('ui.commands.crud.filterAccessMdb')]: ['mdb'],
+                    [uiT('ui.commands.crud.filterAccessMda')]: ['mda'],
                 },
             });
             if (!target) { return; }
             const filePath = target.fsPath;
             const name = path.basename(filePath);
             await vscode.window.withProgress(
-                { location: vscode.ProgressLocation.Notification, title: `XLIDE: Creating "${name}"...`, cancellable: false },
+                {
+                    location: vscode.ProgressLocation.Notification,
+                    title: uiT('ui.commands.crud.creatingFileProgress', { name }),
+                    cancellable: false,
+                },
                 async () => {
                     await bridge.call<{ ok: boolean; path: string }>('createProject', { path: filePath });
                     log(`[newProject] Created "${filePath}"`);
                     explorer.refresh();
-                    void vscode.window.showInformationMessage(`XLIDE: Created "${name}".`);
+                    void vscode.window.showInformationMessage(uiT('ui.commands.crud.createdFileInfo', { name }));
                 },
             );
-        }, { errorPrefix: 'Failed to create file', logTag: 'newProject', log }),
+        }, { get errorPrefix() { return uiT('ui.commands.crud.createFileErrorPrefix'); }, logTag: 'newProject', log }),
 
         // A macro-enabled file saved before its first macro has no VBA
         // project; its tree row offers this. The project starts the way the
@@ -249,17 +274,17 @@ export function registerProjectCrudCommands(deps: CommandDeps): vscode.Disposabl
             const name = path.basename(filePath);
             const app = containerAppNameForPath(filePath);
             const starts: Record<string, string> = {
-                Excel: 'It starts with ThisWorkbook and a module for each worksheet and chart sheet, the way Excel starts one. '
-                    + 'Excel keeps a project only while it holds code: saved in Excel before you write any, the workbook loses it again.',
-                Word: 'It starts with ThisDocument, the way Word starts one.',
-                PowerPoint: 'It starts empty, the way PowerPoint starts one; add modules to it from the tree.',
+                Excel: uiT('ui.commands.crud.addVbaProjectDetailExcel'),
+                Word: uiT('ui.commands.crud.addVbaProjectDetailWord'),
+                PowerPoint: uiT('ui.commands.crud.addVbaProjectDetailPowerPoint'),
             };
+            const addProjectBtn = uiT('ui.commands.crud.addVbaProjectButton');
             const choice = await vscode.window.showInformationMessage(
-                `Add a VBA project to ${name}?`,
+                uiT('ui.commands.crud.addVbaProjectTitle', { name }),
                 { modal: true, detail: starts[app] ?? '' },
-                'Add VBA Project',
+                addProjectBtn,
             );
-            if (choice !== 'Add VBA Project') { return; }
+            if (choice !== addProjectBtn) { return; }
             try {
                 const result = await runWriteWithHostCoordination(filePath, () =>
                     bridge.call<{ ok: boolean; modules: string[] }>('addVbaProject', { path: filePath }));
@@ -275,7 +300,7 @@ export function registerProjectCrudCommands(deps: CommandDeps): vscode.Disposabl
                     summary: summaryText,
                 });
                 refreshProjectState(deps, filePath);
-                vscode.window.setStatusBarMessage(`XLIDE: added a VBA project to ${name}`, 5000);
+                vscode.window.setStatusBarMessage(uiT('ui.commands.crud.addedVbaProjectStatus', { name }), 5000);
             } catch (err) {
                 recordWriteAudit({
                     command: 'xlide.addVbaProject',
@@ -285,14 +310,14 @@ export function registerProjectCrudCommands(deps: CommandDeps): vscode.Disposabl
                     summary: 'Add VBA project: failed',
                     error: err,
                 });
-                surfaceProjectWriteError(filePath, err, 'XLIDE: Could not add a VBA project');
+                surfaceProjectWriteError(filePath, err, uiT('ui.commands.crud.failedToAddVbaProject'));
             }
         }),
 
         registerXlideCommand('xlide.newModule', async (node: XlideNode) => {
             if (node?.kind !== 'project') { return; }
             const name = await promptForNewModuleName(bridge, node.filePath, {
-                prompt: 'New module name',
+                prompt: uiT('ui.commands.crud.newModulePrompt'),
                 placeHolder: 'Module1',
             });
             if (!name) { return; }
@@ -329,7 +354,7 @@ export function registerProjectCrudCommands(deps: CommandDeps): vscode.Disposabl
                     summary: 'Create module: 0 changed, 1 failed',
                     error: err,
                 });
-                surfaceProjectWriteError(node.filePath, err, 'XLIDE: Failed to create module');
+                surfaceProjectWriteError(node.filePath, err, uiT('ui.commands.crud.failedToCreateModule'));
             }
         }),
 
@@ -337,7 +362,7 @@ export function registerProjectCrudCommands(deps: CommandDeps): vscode.Disposabl
         registerXlideCommand('xlide.newClassModule', async (node: XlideNode) => {
             if (node?.kind !== 'project') { return; }
             const name = await promptForNewModuleName(bridge, node.filePath, {
-                prompt: 'New class module name',
+                prompt: uiT('ui.commands.crud.newClassModulePrompt'),
                 placeHolder: 'MyClass',
             });
             if (!name) { return; }
@@ -374,7 +399,7 @@ export function registerProjectCrudCommands(deps: CommandDeps): vscode.Disposabl
                     summary: 'Create class module: 0 changed, 1 failed',
                     error: err,
                 });
-                surfaceProjectWriteError(node.filePath, err, 'XLIDE: Failed to create class module');
+                surfaceProjectWriteError(node.filePath, err, uiT('ui.commands.crud.failedToCreateClassModule'));
             }
         }),
 
@@ -395,7 +420,9 @@ export function registerProjectCrudCommands(deps: CommandDeps): vscode.Disposabl
                 await vscode.languages.setTextDocumentLanguage(doc, FORM_MARKUP_LANGUAGE_ID);
                 await vscode.window.showTextDocument(doc, { preview: false });
             } catch (err) {
-                void vscode.window.showErrorMessage(`XLIDE: ${errorMessage(err)}`);
+                void vscode.window.showErrorMessage(
+                    uiT('ui.commands.crud.openFormMarkupError', { error: errorMessage(err) }),
+                );
             }
         }),
 
@@ -403,7 +430,7 @@ export function registerProjectCrudCommands(deps: CommandDeps): vscode.Disposabl
         registerXlideCommand('xlide.renameModule', async (node: XlideNode) => {
             if (!node?.moduleName) { return; }
             const newName = await vscode.window.showInputBox({
-                prompt: `Rename "${node.moduleName}" to`,
+                prompt: uiT('ui.commands.crud.renameModulePrompt', { moduleName: node.moduleName }),
                 value: node.moduleName,
                 validateInput: validateVbaModuleName,
             });
@@ -436,7 +463,7 @@ export function registerProjectCrudCommands(deps: CommandDeps): vscode.Disposabl
                         node.moduleName,
                     );
                     if (!definition) {
-                        throw new Error(`"${node.moduleName}" is not a project-defined class module.`);
+                        throw new Error(uiT('ui.commands.crud.notProjectClassModule', { moduleName: node.moduleName }));
                     }
                     const references = projectClassReferenceEdit(
                         node.filePath,
@@ -485,8 +512,8 @@ export function registerProjectCrudCommands(deps: CommandDeps): vscode.Disposabl
                 });
             } catch (err) {
                 const prefix = moduleRenamed
-                    ? 'XLIDE: Module was renamed, but reference updates failed'
-                    : 'XLIDE: Rename failed';
+                    ? uiT('ui.commands.crud.renamedButReferencesFailed')
+                    : uiT('ui.commands.crud.renameFailed');
                 recordWriteAudit({
                     command: 'xlide.renameModule',
                     operation: 'rename-module',
@@ -513,17 +540,21 @@ export function registerProjectCrudCommands(deps: CommandDeps): vscode.Disposabl
             // Prevent deletion of document-type modules
             if (node.moduleType === 'document') {
                 vscode.window.showWarningMessage(
-                    `Cannot delete "${node.moduleName}": document modules are protected.`,
+                    uiT('ui.commands.crud.cannotDeleteDocumentModule', { moduleName: node.moduleName }),
                 );
                 return;
             }
 
+            const deleteBtn = uiT('ui.commands.crud.deleteButton');
             const choice = await vscode.window.showWarningMessage(
-                `Delete module "${node.moduleName}" from "${path.basename(node.filePath)}"?`,
+                uiT('ui.commands.crud.deleteModuleConfirm', {
+                    moduleName: node.moduleName,
+                    projectName: path.basename(node.filePath),
+                }),
                 { modal: true },
-                'Delete',
+                deleteBtn,
             );
-            if (choice !== 'Delete') { return; }
+            if (choice !== deleteBtn) { return; }
 
             try {
                 await deleteProjectModule(deps, {
@@ -552,7 +583,7 @@ export function registerProjectCrudCommands(deps: CommandDeps): vscode.Disposabl
                     summary: 'Delete module: 0 changed, 1 failed',
                     error: err,
                 });
-                surfaceProjectWriteError(node.filePath, err, 'XLIDE: Delete failed');
+                surfaceProjectWriteError(node.filePath, err, uiT('ui.commands.crud.deleteFailed'));
             }
         }),
 
@@ -578,7 +609,7 @@ export function registerProjectCrudCommands(deps: CommandDeps): vscode.Disposabl
                     }));
                 if (!result.added) {
                     void vscode.window.showInformationMessage(
-                        `XLIDE: this project already references ${result.name}.`,
+                        uiT('ui.commands.crud.alreadyReferencesLibrary', { name: result.name }),
                     );
                     return;
                 }
@@ -598,7 +629,7 @@ export function registerProjectCrudCommands(deps: CommandDeps): vscode.Disposabl
                     summary: summaryText,
                 });
                 void vscode.window.showInformationMessage(
-                    `XLIDE: added a reference to ${result.name}.`,
+                    uiT('ui.commands.crud.addedReferenceInfo', { name: result.name }),
                 );
             } catch (err) {
                 recordWriteAudit({
@@ -609,7 +640,7 @@ export function registerProjectCrudCommands(deps: CommandDeps): vscode.Disposabl
                     summary: 'Add reference: 0 changed, 1 failed',
                     error: err,
                 });
-                surfaceProjectWriteError(filePath, err, 'XLIDE: Failed to add the reference');
+                surfaceProjectWriteError(filePath, err, uiT('ui.commands.crud.failedToAddReference'));
             }
         }),
 
@@ -638,7 +669,7 @@ export function registerProjectCrudCommands(deps: CommandDeps): vscode.Disposabl
                     }));
                 if (!result.removed) {
                     void vscode.window.showInformationMessage(
-                        `XLIDE: this project does not reference ${result.name}.`,
+                        uiT('ui.commands.crud.doesNotReferenceLibrary', { name: result.name }),
                     );
                     return;
                 }
@@ -655,7 +686,7 @@ export function registerProjectCrudCommands(deps: CommandDeps): vscode.Disposabl
                     summary: summaryText,
                 });
                 void vscode.window.showInformationMessage(
-                    `XLIDE: removed the reference to ${result.name}.`,
+                    uiT('ui.commands.crud.removedReferenceInfo', { name: result.name }),
                 );
             } catch (err) {
                 recordWriteAudit({
@@ -666,7 +697,7 @@ export function registerProjectCrudCommands(deps: CommandDeps): vscode.Disposabl
                     summary: 'Remove reference: 0 changed, 1 failed',
                     error: err,
                 });
-                surfaceProjectWriteError(filePath, err, 'XLIDE: Failed to remove the reference');
+                surfaceProjectWriteError(filePath, err, uiT('ui.commands.crud.failedToRemoveReference'));
             }
         }),
     ];
@@ -681,7 +712,7 @@ async function pickDeclaredReference(
         'listReferences', { path: filePath },
     );
     if (references.length === 0) {
-        void vscode.window.showInformationMessage('XLIDE: this project declares no references.');
+        void vscode.window.showInformationMessage(uiT('ui.commands.crud.declaresNoReferences'));
         return undefined;
     }
     const picked = await vscode.window.showQuickPick(
@@ -692,7 +723,10 @@ async function pickDeclaredReference(
             description: reference.libid.split('#')[4] ?? reference.kind,
             name: reference.name,
         })),
-        { title: 'XLIDE: Remove Project Reference', placeHolder: 'Which reference?' },
+        {
+            title: uiT('ui.commands.crud.removeReferencePickerTitle'),
+            placeHolder: uiT('ui.commands.crud.removeReferencePickerPlaceholder'),
+        },
     );
     return picked?.name;
 }
@@ -719,15 +753,20 @@ async function confirmReferenceRemoval(
         return true;
     }
     const listed = naming.length > 3
-        ? `${naming.slice(0, 3).join(', ')} and ${naming.length - 3} more`
+        ? uiT('ui.commands.crud.namingListMore', {
+            firstThree: naming.slice(0, 3).join(', '),
+            extraCount: naming.length - 3,
+        })
         : naming.join(', ');
+    const removeAnywayBtn = uiT('ui.commands.crud.removeAnywayButton');
     const choice = await vscode.window.showWarningMessage(
-        `${listed} ${naming.length === 1 ? 'names' : 'name'} ${library} early bound. `
-        + 'Removing the reference can prevent compilation or break this code when it runs.',
+        naming.length === 1
+            ? uiT('ui.commands.crud.confirmRemoveReferenceOne', { listed, library })
+            : uiT('ui.commands.crud.confirmRemoveReferenceMany', { listed, library }),
         { modal: true },
-        'Remove Anyway',
+        removeAnywayBtn,
     );
-    return choice === 'Remove Anyway';
+    return choice === removeAnywayBtn;
 }
 
 /**
@@ -746,7 +785,7 @@ async function pickLibrary(bridge: ProjectEngine, filePath: string): Promise<str
             reference.libid.toLowerCase().includes(library.guid.toLowerCase())),
     );
     if (available.length === 0) {
-        void vscode.window.showInformationMessage('XLIDE: this project already has all supported references.');
+        void vscode.window.showInformationMessage(uiT('ui.commands.crud.alreadyHasAllSupportedReferences'));
         return undefined;
     }
     const picked = await vscode.window.showQuickPick(
@@ -756,7 +795,10 @@ async function pickLibrary(bridge: ProjectEngine, filePath: string): Promise<str
                 description: library.description,
                 token,
             })),
-        { title: 'XLIDE: Add Project Reference', placeHolder: 'Which object library?' },
+        {
+            title: uiT('ui.commands.crud.addReferencePickerTitle'),
+            placeHolder: uiT('ui.commands.crud.addReferencePickerPlaceholder'),
+        },
     );
     return picked?.token;
 }
@@ -764,7 +806,7 @@ async function pickLibrary(bridge: ProjectEngine, filePath: string): Promise<str
 /** Opens every module the rename touches as VBA, so the edit lands on the right language, then applies it. */
 async function applyReferenceEdit(
     references: { count: number; uris: readonly vscode.Uri[]; edit: vscode.WorkspaceEdit },
-    what: string,
+    what: 'class' | 'form' | 'standard module',
 ): Promise<void> {
     if (references.count === 0) { return; }
     for (const uri of references.uris) {
@@ -773,6 +815,11 @@ async function applyReferenceEdit(
     }
     const applied = await vscode.workspace.applyEdit(references.edit);
     if (!applied) {
-        throw new Error(`VS Code did not apply the ${what} reference edits.`);
+        const errorKey = what === 'class'
+            ? 'ui.commands.crud.referenceEditsNotAppliedClass'
+            : what === 'form'
+                ? 'ui.commands.crud.referenceEditsNotAppliedForm'
+                : 'ui.commands.crud.referenceEditsNotAppliedStandard';
+        throw new Error(uiT(errorKey));
     }
 }

@@ -18,6 +18,8 @@ import { projectIdentityKey } from './projectIdentity';
 import { checkProjectFile, onDidChangeProjectFile, watchProjectFile } from './projectFileChanges';
 import { moduleContentToken } from './moduleContentToken';
 import { VBA_LANGUAGE_ID, XLIDE_VBA_LANGUAGE_ID } from './languageIds';
+import { uiT } from './uiI18n';
+import './uiI18nCommandsCatalog';
 
 export const XLIDE_SCHEME = 'xlide-vba';
 
@@ -69,8 +71,7 @@ export function notifySignatureDropped(filePath: string, signatureDropped: boole
     if (!signatureDropped || _sigWarnedPaths.has(key)) { return; }
     _sigWarnedPaths.add(key);
     void vscode.window.showWarningMessage(
-        `XLIDE: "${path.basename(filePath)}" had a VBA digital signature that was invalidated by this edit. ` +
-        `Re-sign the project externally to restore trust.`,
+        uiT('ui.commands.fs.signatureDropped', { name: path.basename(filePath) }),
     );
 }
 
@@ -105,19 +106,25 @@ export function reportProjectLocked(projectPath: string, op: 'read' | 'write', e
     }
     recentLockedNotices.set(noticeKey, now);
     const name = path.basename(projectPath);
-    const verb = op === 'read' ? 'open' : 'save';
+    const retryBtn = uiT('ui.commands.fs.retryButton');
+    const revealFileBtn = uiT('ui.commands.fs.revealFileButton');
     // Retry (a revert to re-read the file) only fits the READ case: on a
     // failed write it would revert whatever editor happens to be active,
     // discarding unrelated dirty edits instead of retrying anything.
-    const actions = op === 'read' ? ['Retry', 'Reveal File'] : ['Reveal File'];
-    void lockedFileHolderText(projectPath, err).then((holder) => vscode.window.showWarningMessage(
-        `XLIDE: Cannot ${verb} "${name}" - it ${holder.known ? 'is' : 'appears to be'} open in ${holder.text}. Close the file and try again.`,
-        ...actions,
-    )).then((choice) => {
-        if (choice === 'Retry') {
+    const actions = op === 'read' ? [retryBtn, revealFileBtn] : [revealFileBtn];
+    void lockedFileHolderText(projectPath, err).then((holder) => {
+        const messageKey = op === 'read'
+            ? (holder.known ? 'ui.commands.fs.cannotOpenKnownHolder' : 'ui.commands.fs.cannotOpenUnknownHolder')
+            : (holder.known ? 'ui.commands.fs.cannotSaveKnownHolder' : 'ui.commands.fs.cannotSaveUnknownHolder');
+        return vscode.window.showWarningMessage(
+            uiT(messageKey, { name, holder: holder.text }),
+            ...actions,
+        );
+    }).then((choice) => {
+        if (choice === retryBtn) {
             return vscode.commands.executeCommand('workbench.action.files.revert').then(undefined, () => undefined);
         }
-        if (choice === 'Reveal File') {
+        if (choice === revealFileBtn) {
             return vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(projectPath)).then(undefined, () => undefined);
         }
         return undefined;
@@ -298,15 +305,15 @@ export class XlideFileSystemProvider
     }
 
     createDirectory(_uri: vscode.Uri): void {
-        throw vscode.FileSystemError.NoPermissions('XLIDE: createDirectory not supported');
+        throw vscode.FileSystemError.NoPermissions(uiT('ui.commands.fs.createDirectoryNotSupported'));
     }
 
     delete(_uri: vscode.Uri): void {
-        throw vscode.FileSystemError.NoPermissions('XLIDE: delete not supported via file system');
+        throw vscode.FileSystemError.NoPermissions(uiT('ui.commands.fs.deleteNotSupported'));
     }
 
     rename(_oldUri: vscode.Uri, _newUri: vscode.Uri): void {
-        throw vscode.FileSystemError.NoPermissions('XLIDE: rename not supported via file system');
+        throw vscode.FileSystemError.NoPermissions(uiT('ui.commands.fs.renameNotSupported'));
     }
 
     // ------------------------------------------------------------------
@@ -332,7 +339,7 @@ export class XlideFileSystemProvider
                 // carries the friendly, XLIDE-prefixed guidance.
                 const holder = await lockedFileHolderText(projectPath, err);
                 throw vscode.FileSystemError.Unavailable(
-                    `XLIDE: "${path.basename(projectPath)}" is open in ${holder.text}. Close it and click Retry.`,
+                    uiT('ui.commands.fs.lockedOnOpen', { name: path.basename(projectPath), holder: holder.text }),
                 );
             }
             // A module the project no longer has: VS Code keeps a document a
@@ -394,12 +401,12 @@ export class XlideFileSystemProvider
             if (isProjectLockedError(message)) {
                 const holder = await lockedFileHolderText(projectPath, err);
                 throw vscode.FileSystemError.Unavailable(
-                    `XLIDE: "${path.basename(projectPath)}" is open in ${holder.text}. Close it and save again.`,
+                    uiT('ui.commands.fs.lockedOnSave', { name: path.basename(projectPath), holder: holder.text }),
                 );
             }
             // VS Code shows its own "Failed to save" notification from the thrown
             // FileSystemError, so include the XLIDE prefix without double-popping.
-            throw vscode.FileSystemError.Unavailable(`XLIDE: ${message}`);
+            throw vscode.FileSystemError.Unavailable(uiT('ui.commands.fs.saveErrorPrefix', { message }));
         }
     }
 
@@ -468,7 +475,7 @@ export class XlideFileSystemProvider
                 // carries the friendly, XLIDE-prefixed guidance.
                 const holder = await lockedFileHolderText(projectPath, err);
                 throw vscode.FileSystemError.Unavailable(
-                    `XLIDE: "${path.basename(projectPath)}" is open in ${holder.text}. Close it and save again.`,
+                    uiT('ui.commands.fs.lockedOnSave', { name: path.basename(projectPath), holder: holder.text }),
                 );
             }
             throw err;

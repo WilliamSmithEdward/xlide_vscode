@@ -37,6 +37,8 @@ import {
     type CommandDeps,
     outputLogger,
 } from './shared';
+import { uiT } from '../uiI18n';
+import '../uiI18nCommandsCatalog';
 
 interface SupportBundleOptions {
     includeAnonymizedProjectAnalysisReport?: boolean;
@@ -169,40 +171,43 @@ export function registerSupportBundleCommands(deps: CommandDeps): vscode.Disposa
     async function selectSupportBundleExportOptions(
         bundle: SupportBundle,
     ): Promise<SupportBundleOptions | undefined> {
+        const exportBtn = uiT('ui.commands.support.exportButton');
+        const chooseExtrasBtn = uiT('ui.commands.support.chooseExtrasButton');
+        const copyDiagnosticsBtn = uiT('ui.commands.support.copyDiagnosticsButton');
         const choice = await vscode.window.showInformationMessage(
-            'XLIDE support bundle export',
+            uiT('ui.commands.support.exportDialogTitle'),
             {
                 modal: true,
                 detail: supportBundleDisclosureText(bundle),
             },
-            'Export',
-            'Choose Extras',
-            'Copy Diagnostics',
+            exportBtn,
+            chooseExtrasBtn,
+            copyDiagnosticsBtn,
         );
-        if (choice === 'Copy Diagnostics') {
+        if (choice === copyDiagnosticsBtn) {
             await copyDiagnosticsFromBundle(bundle);
             return undefined;
         }
-        if (choice === 'Choose Extras') {
+        if (choice === chooseExtrasBtn) {
             const picks = await vscode.window.showQuickPick(
                 [
                     {
-                        label: 'Anonymized file analysis report',
-                        description: 'Counts by rule/module type only; no source or module names',
+                        label: uiT('ui.commands.support.extraAnonymizedAnalysisLabel'),
+                        description: uiT('ui.commands.support.extraAnonymizedAnalysisDescription'),
                         picked: true,
                         option: 'includeAnonymizedProjectAnalysisReport' as const,
                     },
                     {
-                        label: 'Selected recent XLIDE logs',
-                        description: 'Recent XLIDE-authored output lines with paths redacted',
+                        label: uiT('ui.commands.support.extraSelectedLogsLabel'),
+                        description: uiT('ui.commands.support.extraSelectedLogsDescription'),
                         picked: false,
                         option: 'includeSelectedLogs' as const,
                     },
                 ],
                 {
-                    title: 'XLIDE Support Bundle: Optional Extras',
+                    title: uiT('ui.commands.support.extrasPickerTitle'),
                     canPickMany: true,
-                    placeHolder: 'Choose only the extras you want included in this export.',
+                    placeHolder: uiT('ui.commands.support.extrasPickerPlaceholder'),
                 },
             );
             if (!picks) {
@@ -215,12 +220,12 @@ export function registerSupportBundleCommands(deps: CommandDeps): vscode.Disposa
                     picks.some((pick) => pick.option === 'includeSelectedLogs'),
             };
         }
-        return choice === 'Export' ? {} : undefined;
+        return choice === exportBtn ? {} : undefined;
     }
 
     async function copyDiagnosticsFromBundle(bundle: SupportBundle): Promise<void> {
         await vscode.env.clipboard.writeText(supportDiagnosticsText(bundle));
-        statusMessage('XLIDE: Redacted diagnostics copied to clipboard.');
+        statusMessage(uiT('ui.commands.support.diagnosticsCopiedStatus'));
     }
 
     async function copyDiagnostics(): Promise<void> {
@@ -240,11 +245,11 @@ export function registerSupportBundleCommands(deps: CommandDeps): vscode.Disposa
 
         const defaultFolder = vscode.workspace.workspaceFolders?.[0]?.uri;
         const target = await vscode.window.showSaveDialog({
-            title: 'Export XLIDE Support Bundle (redacted JSON; no VBA source)',
+            title: uiT('ui.commands.support.saveDialogTitle'),
             defaultUri: defaultFolder
                 ? vscode.Uri.joinPath(defaultFolder, defaultSupportBundleFileName(now))
                 : undefined,
-            filters: { JSON: ['json'] },
+            filters: { [uiT('ui.commands.support.jsonFilterLabel')]: ['json'] },
         });
         if (!target) {
             return;
@@ -252,28 +257,28 @@ export function registerSupportBundleCommands(deps: CommandDeps): vscode.Disposa
 
         await fs.promises.writeFile(target.fsPath, `${JSON.stringify(bundle, null, 2)}\n`, 'utf8');
         // The user chose the destination in the save dialog moments ago.
-        statusMessage(`XLIDE: Support bundle exported to ${target.fsPath}`);
+        statusMessage(uiT('ui.commands.support.exportedStatus', { path: target.fsPath }));
     }
 
     return [
         // Export a redacted local diagnostic snapshot for support/self-debugging.
         registerXlideCommand('xlide.exportSupportBundle', () => exportSupportBundle(), {
-            errorPrefix: 'Failed to export support bundle',
+            get errorPrefix() { return uiT('ui.commands.support.exportErrorPrefix'); },
             logTag: 'supportBundle',
             log,
         }),
 
         registerXlideCommand('xlide.copyDiagnostics', () => copyDiagnostics(), {
-            errorPrefix: 'Failed to copy diagnostics',
+            get errorPrefix() { return uiT('ui.commands.support.copyDiagnosticsErrorPrefix'); },
             logTag: 'copyDiagnostics',
             log,
         }),
 
         registerXlideCommand('xlide.copyPerformanceSnapshot', async () => {
             await vscode.env.clipboard.writeText(formatPerformanceSnapshot());
-            vscode.window.showInformationMessage('XLIDE: Performance snapshot copied to clipboard.');
+            vscode.window.showInformationMessage(uiT('ui.commands.support.performanceSnapshotCopiedInfo'));
         }, {
-            errorPrefix: 'Failed to copy performance snapshot',
+            get errorPrefix() { return uiT('ui.commands.support.copyPerformanceSnapshotErrorPrefix'); },
             logTag: 'copyPerformanceSnapshot',
             log,
         }),

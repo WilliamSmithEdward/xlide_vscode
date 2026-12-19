@@ -47,6 +47,8 @@ import {
     type CommandDeps,
     outputLogger,
 } from './shared';
+import { uiT } from '../uiI18n';
+import '../uiI18nCommandsCatalog';
 
 interface ResolvedModuleSyncSettings extends ModuleSyncSettings {
     folderPathSource: ProjectModuleSyncFolderSource;
@@ -89,7 +91,7 @@ export function registerModuleSyncCommands(deps: CommandDeps): vscode.Disposable
             canSelectFiles: false,
             canSelectFolders: true,
             canSelectMany: false,
-            openLabel: options.openLabel ?? 'Select folder to import from',
+            openLabel: options.openLabel ?? uiT('ui.commands.moduleSync.selectImportFolderLabel'),
             defaultUri: vscode.Uri.file(path.dirname(filePath)),
         });
         return selected?.[0]?.fsPath ? {
@@ -165,13 +167,23 @@ export function registerModuleSyncCommands(deps: CommandDeps): vscode.Disposable
             const mismatches = plan.items.filter((item) => item.folderMismatch && item.selectable);
             if (mismatches.length > 0) {
                 const sample = mismatches.slice(0, 3).map((item) => item.relativeName).join(', ');
-                const extra = mismatches.length > 3 ? ` (+${mismatches.length - 3} more)` : '';
+                const extra = mismatches.length > 3
+                    ? uiT('ui.commands.moduleSync.folderMismatchExtra', { extraCount: mismatches.length - 3 })
+                    : '';
+                const adjustBtn = uiT('ui.commands.moduleSync.adjustFolderButton');
+                const keepBtn = uiT('ui.commands.moduleSync.keepAsIsButton');
                 const choice = await vscode.window.showInformationMessage(
-                    `XLIDE: ${mismatches.length === 1 ? '1 module file has' : `${mismatches.length} module files have`} a disk subfolder that differs from its '@Folder' annotation (${sample}${extra}). Adjust '@Folder' annotations on import to match disk folders?`,
-                    'Adjust @Folder',
-                    'Keep As-Is',
+                    mismatches.length === 1
+                        ? uiT('ui.commands.moduleSync.folderMismatchOne', { sample, extra })
+                        : uiT('ui.commands.moduleSync.folderMismatchMany', {
+                            count: mismatches.length,
+                            sample,
+                            extra,
+                        }),
+                    adjustBtn,
+                    keepBtn,
                 );
-                if (choice === 'Adjust @Folder') {
+                if (choice === adjustBtn) {
                     return buildImportModuleSyncPlan(bridge, {
                         projectPath: filePath,
                         importFolder: settings.folderPath,
@@ -243,20 +255,23 @@ export function registerModuleSyncCommands(deps: CommandDeps): vscode.Disposable
     async function exportActiveModule(): Promise<void> {
         const editor = activeLocalVbaEditor();
         if (!editor) {
-            vscode.window.showWarningMessage('XLIDE: Open a local VBA module to export the current module.');
+            vscode.window.showWarningMessage(uiT('ui.commands.moduleSync.openLocalModuleToExport'));
             return;
         }
 
         if (editor.document.isDirty) {
             const saved = await editor.document.save();
             if (!saved) {
-                vscode.window.showWarningMessage('XLIDE: Save the current module before exporting it.');
+                vscode.window.showWarningMessage(uiT('ui.commands.moduleSync.saveBeforeExport'));
                 return;
             }
         }
 
         const { projectPath, moduleName } = decodeModuleUri(editor.document.uri);
-        const target = await resolveModuleSyncFolder(projectPath, 'export', { promptIfMissing: true, openLabel: 'Select export folder' });
+        const target = await resolveModuleSyncFolder(projectPath, 'export', {
+            promptIfMissing: true,
+            openLabel: uiT('ui.commands.moduleSync.selectExportFolderLabel'),
+        });
         if (!target) {
             return;
         }
@@ -289,11 +304,19 @@ export function registerModuleSyncCommands(deps: CommandDeps): vscode.Disposable
         });
 
         log(`[exportCurrentModule] Config updated: ${result.configPath}`);
-        statusMessage(`XLIDE: ${summaryText} [mode=${result.exportMode}]`);
+        statusMessage(
+            uiT('ui.commands.moduleSync.exportCurrentStatus', {
+                summary: summaryText,
+                exportMode: result.exportMode,
+            }),
+        );
     }
 
     async function showExportModulesDiffGui(filePath: string): Promise<void> {
-        const target = await resolveModuleSyncFolder(filePath, 'export', { promptIfMissing: true, openLabel: 'Select export folder' });
+        const target = await resolveModuleSyncFolder(filePath, 'export', {
+            promptIfMissing: true,
+            openLabel: uiT('ui.commands.moduleSync.selectExportFolderLabel'),
+        });
         if (!target) {
             return;
         }
@@ -317,7 +340,11 @@ export function registerModuleSyncCommands(deps: CommandDeps): vscode.Disposable
             (currentPlan, selectedIds) => applyExportModuleSyncPlan(currentPlan, selectedIds),
             {
                 onChooseFolder: async (settings) => {
-                    const folderPath = await chooseModuleSyncFolder(filePath, settings.folderPath, 'Select export folder');
+                    const folderPath = await chooseModuleSyncFolder(
+                        filePath,
+                        settings.folderPath,
+                        uiT('ui.commands.moduleSync.selectExportFolderLabel'),
+                    );
                     if (!folderPath) {
                         return undefined;
                     }
@@ -331,7 +358,7 @@ export function registerModuleSyncCommands(deps: CommandDeps): vscode.Disposable
         if (!result) {
             return;
         }
-        const message = `XLIDE: ${result.summary}`;
+        const message = uiT('ui.commands.moduleSync.exportResultMessage', { summary: result.summary });
         if (result.failed > 0) {
             vscode.window.showWarningMessage(message);
         } else {
@@ -364,7 +391,11 @@ export function registerModuleSyncCommands(deps: CommandDeps): vscode.Disposable
             (currentPlan, selectedIds) => applyImportModuleSyncPlan(currentPlan, selectedIds),
             {
                 onChooseFolder: async (settings) => {
-                    const folderPath = await chooseModuleSyncFolder(filePath, settings.folderPath, 'Select folder to import from');
+                    const folderPath = await chooseModuleSyncFolder(
+                        filePath,
+                        settings.folderPath,
+                        uiT('ui.commands.moduleSync.selectImportFolderLabel'),
+                    );
                     if (!folderPath) {
                         return undefined;
                     }
@@ -387,9 +418,16 @@ export function registerModuleSyncCommands(deps: CommandDeps): vscode.Disposable
             return;
         }
         if (result.failed > 0) {
-            vscode.window.showWarningMessage(`XLIDE: ${result.summary}. Copy redacted diagnostics if you need to troubleshoot.`);
+            vscode.window.showWarningMessage(
+                uiT('ui.commands.moduleSync.importFailedWarning', { summary: result.summary }),
+            );
         } else {
-            statusMessage(`XLIDE: ${result.summary} into ${path.basename(filePath)}`);
+            statusMessage(
+                uiT('ui.commands.moduleSync.importSuccessStatus', {
+                    summary: result.summary,
+                    name: path.basename(filePath),
+                }),
+            );
         }
     }
 
@@ -518,7 +556,7 @@ export function registerModuleSyncCommands(deps: CommandDeps): vscode.Disposable
             if (!filePath) { return; }
             await showExportModulesDiffGui(filePath);
         }, {
-            errorPrefix: 'Failed to export modules',
+            get errorPrefix() { return uiT('ui.commands.moduleSync.exportErrorPrefix'); },
             logTag: 'exportModules',
             log,
             onError: (err, node) => recordWriteAudit({
@@ -533,7 +571,7 @@ export function registerModuleSyncCommands(deps: CommandDeps): vscode.Disposable
 
         // Save and export just the active VBA module to the configured module folder
         registerXlideCommand('xlide.exportCurrentModuleToFolder', () => exportActiveModule(), {
-            errorPrefix: 'Failed to export current module',
+            get errorPrefix() { return uiT('ui.commands.moduleSync.exportCurrentErrorPrefix'); },
             logTag: 'exportCurrentModule',
             log,
             onError: async (err) => recordWriteAudit({
@@ -551,6 +589,6 @@ export function registerModuleSyncCommands(deps: CommandDeps): vscode.Disposable
             const filePath = resolveProjectPath(node);
             if (!filePath) { return; }
             await showImportModulesDiffGui(filePath);
-        }, { errorPrefix: 'Import failed', logTag: 'importModules', log }),
+        }, { get errorPrefix() { return uiT('ui.commands.moduleSync.importErrorPrefix'); }, logTag: 'importModules', log }),
     ];
 }

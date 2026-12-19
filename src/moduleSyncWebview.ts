@@ -3,11 +3,13 @@ import * as path from 'path';
 import type { ImportMode, ModuleSyncFolderSource, ModuleSyncModeSource, ModuleSyncPlan } from './moduleSyncPlan';
 import { settingsPathForProject, type ExportMode, type FolderLayout } from './projectSettings';
 import { measurePerformance, measurePerformanceSync } from './performanceTrace';
-import { randomNonce, scriptJson } from './webview/html';
+import { escapeHtml, randomNonce, scriptJson } from './webview/html';
 import { webviewHeadHtml } from './webview/page';
 import { DebouncedRefresher, RefreshGate } from './webview/refresh';
 import { renderWebviewTemplate } from './webview/templates';
 import { errorMessage } from './util/errors';
+import { hasActiveUiMessages, uiT } from './uiI18n';
+import './uiI18nWebviewsCatalog';
 
 export interface ModuleSyncApplyResult {
     summary: string;
@@ -46,7 +48,9 @@ export function openModuleSyncPreview(
     return new Promise((resolve) => {
         const panel = vscode.window.createWebviewPanel(
             'xlide.moduleSyncPreview',
-            plan.direction === 'export' ? 'XLIDE Export Preview' : 'XLIDE Import Preview',
+            plan.direction === 'export'
+                ? uiT('ui.webviews.moduleSync.exportPreviewTitle')
+                : uiT('ui.webviews.moduleSync.importPreviewTitle'),
             vscode.ViewColumn.One,
             {
                 enableScripts: true,
@@ -143,14 +147,14 @@ export function openModuleSyncPreview(
                 return;
             }
             await measurePerformance('moduleSync.refreshFromDisk', currentPlan.direction, async () => {
-                await safePostMessage({ type: 'refreshing', message: 'Disk changes detected. Refreshing preview...' });
+                await safePostMessage({ type: 'refreshing', message: uiT('ui.webviews.moduleSync.diskRefreshing') });
                 const nextPlan = await refresh(settingsFromPlan(currentPlan));
                 if (disposed) { return; }
                 updateCurrentPlan(nextPlan);
                 await safePostMessage({
                     type: 'plan',
                     plan: currentPlan,
-                    message: 'Disk changes detected. Preview refreshed.',
+                    message: uiT('ui.webviews.moduleSync.diskRefreshed'),
                 });
             });
         }
@@ -160,7 +164,7 @@ export function openModuleSyncPreview(
                 return;
             }
             await measurePerformance('moduleSync.refreshProjectSettings', currentPlan.direction, async () => {
-                await safePostMessage({ type: 'refreshing', message: 'File settings changed. Refreshing preview...' });
+                await safePostMessage({ type: 'refreshing', message: uiT('ui.webviews.moduleSync.settingsRefreshing') });
                 const nextPlan = await reload();
                 if (disposed) { return; }
                 if (nextPlan) {
@@ -168,7 +172,7 @@ export function openModuleSyncPreview(
                     await safePostMessage({
                         type: 'plan',
                         plan: currentPlan,
-                        message: 'File settings changed. Preview refreshed.',
+                        message: uiT('ui.webviews.moduleSync.settingsRefreshed'),
                     });
                 } else {
                     await safePostMessage({ type: 'ready' });
@@ -221,7 +225,7 @@ export function openModuleSyncPreview(
             if (message.type === 'copy-code') {
                 const item = currentPlan.items.find((candidate) => candidate.id === message.itemId);
                 if (!item || (message.side !== 'left' && message.side !== 'right')) {
-                    await safePostMessage({ type: 'error', error: 'No code selected to copy.' });
+                    await safePostMessage({ type: 'error', error: uiT('ui.webviews.moduleSync.noCodeToCopy') });
                     return;
                 }
                 const code = message.side === 'left'
@@ -251,7 +255,7 @@ export function openModuleSyncPreview(
                                 await safePostMessage({
                                     type: 'plan',
                                     plan: currentPlan,
-                                    message: 'Settings updated. Review the refreshed diff before applying.',
+                                    message: uiT('ui.webviews.moduleSync.settingsUpdatedReview'),
                                     autoSaveSettings: true,
                                 });
                             } else {
@@ -280,7 +284,7 @@ export function openModuleSyncPreview(
                             await safePostMessage({
                                 type: 'plan',
                                 plan: currentPlan,
-                                message: 'Settings updated. Review the refreshed diff before applying.',
+                                message: uiT('ui.webviews.moduleSync.settingsUpdatedReview'),
                                 autoSaveSettings: message.autoSaveSettings === true,
                             });
                         });
@@ -356,14 +360,79 @@ export function openModuleSyncPreview(
 
 function renderModuleSyncHtml(plan: ModuleSyncPlan): string {
     const nonce = randomNonce();
-    return renderWebviewTemplate('assets/webview/moduleSync.html', {
+    const planJson = scriptJson(plan);
+    if (!hasActiveUiMessages()) {
+        return renderWebviewTemplate('assets/webview/moduleSync.html', {
+            head: webviewHeadHtml(nonce, plan.title),
+            nonce,
+            css: renderWebviewTemplate('assets/webview/moduleSync.css', {}),
+            js: renderWebviewTemplate('assets/webview/moduleSync.js', { planJson }),
+        });
+    }
+    const planPlaceholder = '__XLIDE_MODULE_SYNC_PLAN_JSON__';
+    let js = renderWebviewTemplate('assets/webview/moduleSync.js', { planJson: planPlaceholder });
+    const jsLiteral = (key: string): string => JSON.stringify(uiT(key)).replace(/</g, '\\u003c');
+    const jsReplacements: ReadonlyArray<readonly [string, string]> = [
+        ["title.startsWith('Repo:')", `title.startsWith(${jsLiteral('ui.webviews.moduleSync.repoPrefix')})`],
+        ["title.startsWith('File:')", `title.startsWith(${jsLiteral('ui.webviews.moduleSync.filePrefix')})`],
+        [
+            "'skipping import unless the module already exists in the file'",
+            jsLiteral('ui.webviews.moduleSync.skippingImportSubstring'),
+        ],
+        ["'Export folder' : 'Import folder'", `${jsLiteral('ui.webviews.moduleSync.exportFolder')} : ${jsLiteral('ui.webviews.moduleSync.importFolder')}`],
+        ["el('modeLabel').textContent = 'Export mode'", `el('modeLabel').textContent = ${jsLiteral('ui.webviews.moduleSync.exportMode')}`],
+        ["el('modeLabel').textContent = 'Import mode'", `el('modeLabel').textContent = ${jsLiteral('ui.webviews.moduleSync.importMode')}`],
+        ["'Export All (No Deletes)'", jsLiteral('ui.webviews.moduleSync.exportAllOpt')],
+        ["'Export All + Delete Missing'", jsLiteral('ui.webviews.moduleSync.exportTrueUpOpt')],
+        ["'Import/Update (No Deletes)'", jsLiteral('ui.webviews.moduleSync.importUpdateOpt')],
+        ["'Import/Update + Delete Missing'", jsLiteral('ui.webviews.moduleSync.importTrueUpOpt')],
+        ["el('selectChanged').textContent = 'Select Pending'", `el('selectChanged').textContent = ${jsLiteral('ui.webviews.moduleSync.selectPending')}`],
+        ["el('apply').textContent = 'Apply Selected'", `el('apply').textContent = ${jsLiteral('ui.webviews.moduleSync.applySelected')}`],
+        ["'Hide Headers in Diff' : 'Show Headers in Diff'", `${jsLiteral('ui.webviews.moduleSync.hideHeaders')} : ${jsLiteral('ui.webviews.moduleSync.showHeaders')}`],
+        ["'No module differences found for the current settings.'", jsLiteral('ui.webviews.moduleSync.noDiffs')],
+        ["el('result').textContent = 'Refreshing...'", `el('result').textContent = ${jsLiteral('ui.webviews.moduleSync.refreshing')}`],
+        ["message.message || 'Refreshing...'", `message.message || ${jsLiteral('ui.webviews.moduleSync.refreshing')}`],
+        ["el('result').textContent = 'Choosing folder...'", `el('result').textContent = ${jsLiteral('ui.webviews.moduleSync.choosingFolder')}`],
+        ["el('result').textContent = 'Applying...'", `el('result').textContent = ${jsLiteral('ui.webviews.moduleSync.applying')}`],
+        ["el('result').textContent = 'Saving settings...'", `el('result').textContent = ${jsLiteral('ui.webviews.moduleSync.savingSettings')}`],
+        ["'Settings auto-saved.'", jsLiteral('ui.webviews.moduleSync.settingsAutoSaved')],
+        ["'Left code copied.' : 'Right code copied.'", `${jsLiteral('ui.webviews.moduleSync.leftCopied')} : ${jsLiteral('ui.webviews.moduleSync.rightCopied')}`],
+        ["el('apply').textContent = 'Applied'", `el('apply').textContent = ${jsLiteral('ui.webviews.moduleSync.applied')}`],
+        [
+            "message.message || 'Settings updated. Review the refreshed diff before applying.'",
+            `message.message || ${jsLiteral('ui.webviews.moduleSync.settingsUpdatedReview')}`,
+        ],
+    ];
+    for (const [target, replacement] of jsReplacements) {
+        js = js.replaceAll(target, replacement);
+    }
+    js = js.replace(planPlaceholder, () => planJson);
+
+    let html = renderWebviewTemplate('assets/webview/moduleSync.html', {
         head: webviewHeadHtml(nonce, plan.title),
         nonce,
         css: renderWebviewTemplate('assets/webview/moduleSync.css', {}),
-        js: renderWebviewTemplate('assets/webview/moduleSync.js', {
-            planJson: scriptJson(plan),
-        }),
+        js,
     });
+    const htmlReplacements: ReadonlyArray<readonly [string, string]> = [
+        ['>Change</button>', `>${escapeHtml(uiT('ui.webviews.moduleSync.changeFolder'))}</button>`],
+        ['>Export mode</label>', `>${escapeHtml(uiT('ui.webviews.moduleSync.exportMode'))}</label>`],
+        ['>Export All (No Deletes)</option>', `>${escapeHtml(uiT('ui.webviews.moduleSync.exportAllOpt'))}</option>`],
+        ['>Export All + Delete Missing</option>', `>${escapeHtml(uiT('ui.webviews.moduleSync.exportTrueUpOpt'))}</option>`],
+        ['>Folder layout</label>', `>${escapeHtml(uiT('ui.webviews.moduleSync.folderLayout'))}</label>`],
+        ['>By @Folder Annotation</option>', `>${escapeHtml(uiT('ui.webviews.moduleSync.layoutFolders'))}</option>`],
+        ['>Flat (Single Folder)</option>', `>${escapeHtml(uiT('ui.webviews.moduleSync.layoutFlat'))}</option>`],
+        ['>Cancel</button>', `>${escapeHtml(uiT('ui.webviews.moduleSync.cancel'))}</button>`],
+        ['>Apply Selected</button>', `>${escapeHtml(uiT('ui.webviews.moduleSync.applySelected'))}</button>`],
+        ['>Select Pending</button>', `>${escapeHtml(uiT('ui.webviews.moduleSync.selectPending'))}</button>`],
+        ['>Clear</button>', `>${escapeHtml(uiT('ui.webviews.moduleSync.clear'))}</button>`],
+        ['>Show Headers in Diff</button>', `>${escapeHtml(uiT('ui.webviews.moduleSync.showHeaders'))}</button>`],
+        ['>Copy</button>', `>${escapeHtml(uiT('ui.webviews.moduleSync.copy'))}</button>`],
+    ];
+    for (const [target, replacement] of htmlReplacements) {
+        html = html.replaceAll(target, replacement);
+    }
+    return html;
 }
 
 

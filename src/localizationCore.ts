@@ -74,12 +74,73 @@ export const LOCALIZATION_POPUP_COPY: Readonly<Record<XlideLanguage, Localizatio
 
 export function normalizeXlideLanguage(value: unknown): XlideLanguage {
     if (typeof value === 'string') {
-        const lower = value.trim().toLowerCase();
+        const lower = value.trim().toLowerCase().replace(/_/g, '-');
         if ((XLIDE_LANGUAGE_VALUES as readonly string[]).includes(lower)) {
             return lower as XlideLanguage;
         }
     }
     return DEFAULT_XLIDE_LANGUAGE;
+}
+
+const REGIONAL_LANGUAGE_ALIASES: Readonly<Record<string, string>> = {
+    'zh': 'zh-cn',
+    'zh-hans': 'zh-cn',
+    'zh-sg': 'zh-cn',
+    'zh-hant': 'zh-tw',
+    'zh-hk': 'zh-tw',
+    'zh-mo': 'zh-tw',
+    'pt': 'pt-br',
+    'pt-pt': 'pt-br',
+};
+
+/**
+ * Detects the best available XLIDE language matching a VS Code / OS BCP-47
+ * locale tag (such as `vscode.env.language`), falling back to `'en'` when no
+ * shipped language pack matches.
+ */
+export function detectPreferredXlideLanguage(vscodeEnvLanguage: string | undefined): XlideLanguage {
+    if (typeof vscodeEnvLanguage !== 'string') {
+        return DEFAULT_XLIDE_LANGUAGE;
+    }
+    const normalized = vscodeEnvLanguage.trim().toLowerCase().replace(/_/g, '-');
+    if (normalized.length === 0) {
+        return DEFAULT_XLIDE_LANGUAGE;
+    }
+    const available = XLIDE_LANGUAGE_VALUES as readonly string[];
+    if (available.includes(normalized)) {
+        return normalized as XlideLanguage;
+    }
+    const aliased = REGIONAL_LANGUAGE_ALIASES[normalized];
+    if (aliased && available.includes(aliased)) {
+        return aliased as XlideLanguage;
+    }
+    const primary = normalized.split('-')[0];
+    if (primary && available.includes(primary)) {
+        return primary as XlideLanguage;
+    }
+    const primaryAliased = primary ? REGIONAL_LANGUAGE_ALIASES[primary] : undefined;
+    if (primaryAliased && available.includes(primaryAliased)) {
+        return primaryAliased as XlideLanguage;
+    }
+    return DEFAULT_XLIDE_LANGUAGE;
+}
+
+/**
+ * Resolves the initial dropdown language for the startup language picker:
+ * uses the user's explicitly configured `xlide.language` value when present,
+ * otherwise detects `vscode.env.language`, falling back to `'en'`.
+ */
+export function resolveInitialPopupLanguage(
+    explicitConfigured: unknown,
+    vscodeEnvLanguage: string | undefined,
+): XlideLanguage {
+    if (typeof explicitConfigured === 'string' && explicitConfigured.trim().length > 0) {
+        const lower = explicitConfigured.trim().toLowerCase().replace(/_/g, '-');
+        if ((XLIDE_LANGUAGE_VALUES as readonly string[]).includes(lower)) {
+            return lower as XlideLanguage;
+        }
+    }
+    return detectPreferredXlideLanguage(vscodeEnvLanguage);
 }
 
 export function xlideLanguageOptionFor(code: XlideLanguage): XlideLanguageOption {

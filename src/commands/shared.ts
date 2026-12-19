@@ -19,6 +19,8 @@ import {
 import { parseModule } from '../analyzer/parser/parseModule';
 import type { ModuleMember } from '../analyzer/parser/nodes';
 import { spanContainsOffset, spanLength } from '../vbaAnalysisSuppression';
+import { uiT } from '../uiI18n';
+import '../uiI18nCommandsCatalog';
 
 /**
  * The activation-time singletons every command domain registers against.
@@ -119,7 +121,7 @@ export async function showAnalysisSourceDocument(
     }
     throw lastError instanceof Error
         ? lastError
-        : new Error('VS Code did not open the analysis source document.');
+        : new Error(uiT('ui.commands.shared.didNotOpenAnalysisDocument'));
 }
 
 function sameDocumentUri(left: vscode.Uri, right: vscode.Uri): boolean {

@@ -23,8 +23,10 @@ import {
 	trackModuleWriteForAgentReview,
 } from '../xlideAgentDiff';
 import { errorMessage } from '../util/errors';
-import { escapeHtml, randomNonce } from '../webview/html';
+import { escapeAttr, escapeHtml, randomNonce, scriptJson } from '../webview/html';
 import { projectIdentityKey } from '../projectIdentity';
+import { getUiMessageSlice, hasActiveUiMessages, uiT } from '../uiI18n';
+import '../uiI18nWebviewsCatalog';
 import {
 	buildLetFormula,
 	extractAppliedSteps,
@@ -392,7 +394,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 		this._pendingAutoPreview = autoPreview;
 		this._panel = vscode.window.createWebviewPanel(
 			'xlide.powerQueryEditor',
-			`Power Query: ${path.basename(_projectPath)}`,
+			uiT('ui.webviews.pqEditor.panelTitle', { fileName: path.basename(_projectPath) }),
 			vscode.ViewColumn.Active,
 			{ enableScripts: true, retainContextWhenHidden: true },
 		);
@@ -416,13 +418,22 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 				return;
 			}
 			if (this._isDirty && this._selectedQueryName?.toLowerCase() === ev.queryName.toLowerCase()) {
-				this._post({ type: 'status', message: `"${ev.queryName}" changed externally (${sourceLabel}); click Refresh to reload or Save to overwrite.` });
+				this._post({
+					type: 'status',
+					message: uiT('ui.webviews.pqEditor.externalChangedDirty', {
+						queryName: ev.queryName,
+						sourceLabel,
+					}),
+				});
 				return;
 			}
-			void this.refreshState(`Synced changes from ${sourceLabel} (${ev.queryName}).`);
+			void this.refreshState(uiT('ui.webviews.pqEditor.externalSynced', {
+				sourceLabel,
+				queryName: ev.queryName,
+			}));
 		};
-		this._pqFs.onDidSaveQuery((ev) => onExternalChange(ev, 'M Code Editor'), null, this._disposables);
-		this._pqFs.onDidNotifyQueryChanged((ev) => onExternalChange(ev, 'workbook update'), null, this._disposables);
+		this._pqFs.onDidSaveQuery((ev) => onExternalChange(ev, uiT('ui.webviews.pqEditor.sourceMCodeEditor')), null, this._disposables);
+		this._pqFs.onDidNotifyQueryChanged((ev) => onExternalChange(ev, uiT('ui.webviews.pqEditor.sourceWorkbookUpdate')), null, this._disposables);
 		void this.refreshState();
 	}
 
@@ -441,7 +452,10 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 		) {
 			this._post({
 				type: 'status',
-				message: `Save or discard unsaved changes in "${this._selectedQueryName}" before switching to "${queryName}".`,
+				message: uiT('ui.webviews.pqEditor.saveBeforeSwitching', {
+					currentQuery: this._selectedQueryName,
+					targetQuery: queryName,
+				}),
 			});
 			return;
 		}
@@ -550,7 +564,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 				: '';
 			const statusMessage = result.source === 'excel-com'
 				? `Previewed "${queryName}"${stepSuffix} (${result.totalRowCount ?? result.rows.length} rows${timing}).`
-				: result.message ?? 'Preview complete.';
+				: result.message ?? uiT('ui.webviews.pqEditor.previewComplete');
 			this._post({
 				type: 'previewResult',
 				preview: result,
@@ -600,9 +614,9 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 			value: suggested,
 			validateInput: (val) => {
 				const trimmed = val.trim();
-				if (!trimmed) { return 'Query name cannot be empty.'; }
+				if (!trimmed) { return uiT('ui.webviews.pqEditor.queryNameEmpty'); }
 				if (existingLower.has(trimmed.toLowerCase())) {
-					return `A Power Query named "${trimmed}" already exists.`;
+					return uiT('ui.webviews.pqEditor.queryNameExists', { name: trimmed });
 				}
 				return undefined;
 			},
@@ -656,35 +670,40 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 						if (this._disposed) { return; }
 						await this._runLivePreview(this._selectedQueryName);
 					} else {
-						await this.refreshState('Refreshed from workbook.');
+						await this.refreshState(uiT('ui.webviews.pqEditor.refreshedFromWorkbook'));
 					}
 					return;
 
 				case 'refresh':
 					this._lastPreview = undefined;
-					await this.refreshState('Refreshed from workbook.');
+					await this.refreshState(uiT('ui.webviews.pqEditor.refreshedFromWorkbook'));
 					return;
 
 				case 'dirtyChanged': {
 					if (this._disposed) { return; }
 					this._isDirty = msg.dirty === true;
-					this._panel.title = `${this._isDirty ? '• ' : ''}Power Query: ${path.basename(this._projectPath)}`;
+					this._panel.title = uiT(
+						this._isDirty ? 'ui.webviews.pqEditor.panelTitleDirty' : 'ui.webviews.pqEditor.panelTitle',
+						{ fileName: path.basename(this._projectPath) },
+					);
 					return;
 				}
 
 				case 'confirmDiscard': {
 					const requestId = String(msg.requestId ?? '');
 					const queryName = String(msg.queryName ?? this._selectedQueryName ?? 'current query');
+					const saveLabel = uiT('ui.webviews.pqEditor.save');
+					const discardLabel = uiT('ui.webviews.pqEditor.discardButton');
 					const choice = await vscode.window.showWarningMessage(
-						`You have unsaved changes in "${queryName}".`,
+						uiT('ui.webviews.pqEditor.unsavedPrompt', { queryName }),
 						{ modal: true },
-						'Save',
-						'Discard',
+						saveLabel,
+						discardLabel,
 					);
 					this._post({
 						type: 'confirmDiscardResult',
 						requestId,
-						choice: choice === 'Save' ? 'save' : choice === 'Discard' ? 'discard' : 'cancel',
+						choice: choice === saveLabel ? 'save' : choice === discardLabel ? 'discard' : 'cancel',
 					});
 					return;
 				}
@@ -731,7 +750,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 					this._selectedQueryName = queryName;
 					this._lastPreview = undefined;
 					if (saveId) { this._post({ type: 'saveResult', saveId, ok: true }); }
-					await this.refreshState(`Saved "${queryName}".`);
+					await this.refreshState(uiT('ui.webviews.pqEditor.savedStatus', { queryName }));
 					return;
 				}
 
@@ -763,7 +782,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 
 				case 'cancelPreview': {
 					cancelActivePowerQueryPreview();
-					this._post({ type: 'previewDone', statusMessage: 'Preview cancelled.' });
+					this._post({ type: 'previewDone', statusMessage: uiT('ui.webviews.pqEditor.previewCancelled') });
 					return;
 				}
 
@@ -771,14 +790,16 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 					const text = String(msg.text ?? '');
 					const label = String(msg.label ?? 'data');
 					await vscode.env.clipboard.writeText(text);
-					this._post({ type: 'status', message: `Copied ${label} to clipboard.` });
+					this._post({ type: 'status', message: uiT('ui.webviews.pqEditor.copiedToClipboard', { label }) });
 					return;
 				}
 
 				case 'newQuery': {
 					const kind = msg.kind === 'parameter' ? 'parameter' : 'query';
 					const name = await this._promptUniqueQueryName(
-						kind === 'parameter' ? 'New Power Query parameter name' : 'New Power Query name',
+						kind === 'parameter'
+							? uiT('ui.webviews.pqEditor.promptNewParameterName')
+							: uiT('ui.webviews.pqEditor.promptNewQueryName'),
 						kind === 'parameter' ? 'Param' : 'Query',
 						{ numericSuffix: true },
 					);
@@ -789,7 +810,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 					await this._writeQuery(name, formula);
 					this._selectedQueryName = name;
 					this._lastPreview = undefined;
-					await this.refreshState(`Created "${name}".`);
+					await this.refreshState(uiT('ui.webviews.pqEditor.createdQueryStatus', { name }));
 					return;
 				}
 
@@ -845,8 +866,8 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 						},
 					];
 					const dbChoice = await vscode.window.showQuickPick(dbItems, {
-						title: 'New Database Power Query',
-						placeHolder: 'Select a database connector',
+						title: uiT('ui.webviews.pqEditor.newDbQueryTitle'),
+						placeHolder: uiT('ui.webviews.pqEditor.selectDbConnectorPlaceholder'),
 					});
 					if (!dbChoice) { return; }
 
@@ -855,21 +876,21 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 
 					if (dbChoice.dbKind === 'sqlServer' || dbChoice.dbKind === 'postgresql' || dbChoice.dbKind === 'mysql') {
 						const server = await vscode.window.showInputBox({
-							title: `${dbChoice.label}: Server`,
-							prompt: 'Server host or instance name',
+							title: uiT('ui.webviews.pqEditor.promptServerTitle', { connector: dbChoice.label }),
+							prompt: uiT('ui.webviews.pqEditor.promptServer'),
 							value: 'localhost',
 							placeHolder: dbChoice.dbKind === 'sqlServer' ? 'e.g. localhost or SERVER\\SQLEXPRESS' : 'e.g. localhost',
 						});
 						if (server === undefined || !server.trim()) { return; }
 						const database = await vscode.window.showInputBox({
-							title: `${dbChoice.label}: Database`,
-							prompt: 'Database name',
+							title: uiT('ui.webviews.pqEditor.promptDatabaseTitle', { connector: dbChoice.label }),
+							prompt: uiT('ui.webviews.pqEditor.promptDatabase'),
 							placeHolder: 'e.g. SalesDB',
 						});
 						if (database === undefined || !database.trim()) { return; }
 						const sqlQuery = await vscode.window.showInputBox({
-							title: `${dbChoice.label}: Optional SQL Query`,
-							prompt: 'Optional native SQL query (leave blank to browse all tables)',
+							title: uiT('ui.webviews.pqEditor.promptOptionalSqlTitle', { connector: dbChoice.label }),
+							prompt: uiT('ui.webviews.pqEditor.promptOptionalNativeSql'),
 							placeHolder: 'e.g. SELECT TOP 100 * FROM dbo.Orders',
 						});
 						if (sqlQuery === undefined) { return; }
@@ -879,15 +900,15 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 						suggestedName = database.trim();
 					} else if (dbChoice.dbKind === 'sqlite') {
 						const picked = await vscode.window.showOpenDialog({
-							title: 'Select SQLite database file',
+							title: uiT('ui.webviews.pqEditor.selectSqliteTitle'),
 							canSelectMany: false,
 							filters: { 'SQLite Databases': ['db', 'sqlite', 'sqlite3'], 'All Files': ['*'] },
 						});
 						if (!picked || picked.length === 0) { return; }
 						const filePath = picked[0].fsPath;
 						const sqlQuery = await vscode.window.showInputBox({
-							title: 'SQLite (ODBC): Optional SQL Query',
-							prompt: 'Optional SQL query (leave blank to browse all tables)',
+							title: uiT('ui.webviews.pqEditor.promptOptionalSqlTitle', { connector: 'SQLite (ODBC)' }),
+							prompt: uiT('ui.webviews.pqEditor.promptOptionalSql'),
 							placeHolder: 'e.g. SELECT * FROM items LIMIT 100',
 						});
 						if (sqlQuery === undefined) { return; }
@@ -896,7 +917,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 						suggestedName = path.basename(filePath, path.extname(filePath)) || dbChoice.defaultName;
 					} else if (dbChoice.dbKind === 'access') {
 						const picked = await vscode.window.showOpenDialog({
-							title: 'Select Microsoft Access database file',
+							title: uiT('ui.webviews.pqEditor.selectAccessTitle'),
 							canSelectMany: false,
 							filters: { 'Access Databases': ['accdb', 'mdb'], 'All Files': ['*'] },
 						});
@@ -906,18 +927,18 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 						suggestedName = path.basename(filePath, path.extname(filePath)) || dbChoice.defaultName;
 					} else if (dbChoice.dbKind === 'odbc' || dbChoice.dbKind === 'oledb') {
 						const connectionString = await vscode.window.showInputBox({
-							title: `${dbChoice.label}: Connection String`,
+							title: uiT('ui.webviews.pqEditor.promptConnStrTitle', { connector: dbChoice.label }),
 							prompt: dbChoice.dbKind === 'odbc'
-								? 'ODBC DSN or connection string'
-								: 'OLE DB connection string',
+								? uiT('ui.webviews.pqEditor.promptOdbcConnStr')
+								: uiT('ui.webviews.pqEditor.promptOleDbConnStr'),
 							placeHolder: dbChoice.dbKind === 'odbc'
 								? 'e.g. dsn=MyDsn or Driver={SQLite3 ODBC Driver};Database=C:\\data\\app.db;'
 								: 'e.g. Provider=MSOLEDBSQL;Data Source=localhost;Initial Catalog=MyDB;',
 						});
 						if (connectionString === undefined || !connectionString.trim()) { return; }
 						const sqlQuery = await vscode.window.showInputBox({
-							title: `${dbChoice.label}: Optional SQL Query`,
-							prompt: 'Optional SQL query (leave blank to browse all tables)',
+							title: uiT('ui.webviews.pqEditor.promptOptionalSqlTitle', { connector: dbChoice.label }),
+							prompt: uiT('ui.webviews.pqEditor.promptOptionalSql'),
 							placeHolder: 'e.g. SELECT * FROM MyTable',
 						});
 						if (sqlQuery === undefined) { return; }
@@ -925,14 +946,14 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 						if (sqlQuery.trim()) { spec.sqlQuery = sqlQuery.trim(); }
 					} else if (dbChoice.dbKind === 'oracle') {
 						const server = await vscode.window.showInputBox({
-							title: 'Oracle: Server',
-							prompt: 'Oracle server (host:port/service or TNS name)',
+							title: uiT('ui.webviews.pqEditor.promptServerTitle', { connector: 'Oracle' }),
+							prompt: uiT('ui.webviews.pqEditor.promptOracleServer'),
 							placeHolder: 'e.g. localhost:1521/ORCL',
 						});
 						if (server === undefined || !server.trim()) { return; }
 						const sqlQuery = await vscode.window.showInputBox({
-							title: 'Oracle: Optional SQL Query',
-							prompt: 'Optional native SQL query (leave blank to browse all tables)',
+							title: uiT('ui.webviews.pqEditor.promptOptionalSqlTitle', { connector: 'Oracle' }),
+							prompt: uiT('ui.webviews.pqEditor.promptOptionalNativeSql'),
 							placeHolder: 'e.g. SELECT * FROM HR.EMPLOYEES FETCH FIRST 100 ROWS ONLY',
 						});
 						if (sqlQuery === undefined) { return; }
@@ -941,9 +962,9 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 					}
 
 					const name = await this._promptUniqueQueryName(
-						'Power Query name',
+						uiT('ui.webviews.pqEditor.promptDbQueryName'),
 						suggestedName,
-						{ title: 'New Database Power Query' },
+						{ title: uiT('ui.webviews.pqEditor.newDbQueryTitle') },
 					);
 					if (!name) { return; }
 
@@ -951,7 +972,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 					await this._writeQuery(name, formula);
 					this._selectedQueryName = name;
 					this._lastPreview = undefined;
-					await this.refreshState(`Created database query "${name}".`);
+					await this.refreshState(uiT('ui.webviews.pqEditor.createdDbQueryStatus', { name }));
 					return;
 				}
 
@@ -963,7 +984,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 						query: queryName,
 					});
 					const copyName = await this._promptUniqueQueryName(
-						`Duplicate "${queryName}" as`,
+						uiT('ui.webviews.pqEditor.promptDuplicateAs', { queryName }),
 						queryName,
 					);
 					if (!copyName) { return; }
@@ -974,7 +995,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 					});
 					this._selectedQueryName = copyName;
 					this._lastPreview = undefined;
-					await this.refreshState(`Duplicated "${queryName}" as "${copyName}".`);
+					await this.refreshState(uiT('ui.webviews.pqEditor.duplicatedStatus', { queryName, copyName }));
 					return;
 				}
 
@@ -983,7 +1004,10 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 					if (!oldName) { return; }
 					const newName = typeof msg.newName === 'string' && msg.newName.trim()
 						? msg.newName.trim()
-						: (await vscode.window.showInputBox({ prompt: `Rename query "${oldName}" to`, value: oldName }))?.trim();
+						: (await vscode.window.showInputBox({
+							prompt: uiT('ui.webviews.pqEditor.promptRenameQueryTo', { oldName }),
+							value: oldName,
+						}))?.trim();
 					if (!newName || newName === oldName) { return; }
 					await runWriteWithHostCoordination(
 						this._projectPath,
@@ -1006,19 +1030,23 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 					}
 					this._explorer.refreshPowerQueries(this._projectPath);
 					renamePendingAgentReview(this._projectPath, pqAgentReviewKey(oldName), pqAgentReviewKey(newName));
-					await this.refreshState(`Renamed "${oldName}" to "${newName}".`);
+					await this.refreshState(uiT('ui.webviews.pqEditor.renamedQueryStatus', { oldName, newName }));
 					return;
 				}
 
 				case 'deleteQuery': {
 					const queryName = String(msg.queryName ?? this._selectedQueryName ?? '');
 					if (!queryName) { return; }
+					const deleteLabel = uiT('ui.webviews.pqEditor.delete');
 					const confirm = await vscode.window.showWarningMessage(
-						`Delete Power Query "${queryName}" from ${path.basename(this._projectPath)}?`,
+						uiT('ui.webviews.pqEditor.confirmDeleteQuery', {
+							queryName,
+							fileName: path.basename(this._projectPath),
+						}),
 						{ modal: true },
-						'Delete',
+						deleteLabel,
 					);
-					if (confirm !== 'Delete') { return; }
+					if (confirm !== deleteLabel) { return; }
 					await runWriteWithHostCoordination(
 						this._projectPath,
 						() => this._bridge.call('deletePowerQuery', {
@@ -1037,12 +1065,12 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 					}
 					this._explorer.refreshPowerQueries(this._projectPath);
 					discardPendingAgentReview(this._projectPath, pqAgentReviewKey(queryName));
-					await this.refreshState(`Deleted "${queryName}".`);
+					await this.refreshState(uiT('ui.webviews.pqEditor.deletedQueryStatus', { queryName }));
 					return;
 				}
 
 				case 'newGroup': {
-					const name = await vscode.window.showInputBox({ prompt: 'New Power Query group name' });
+					const name = await vscode.window.showInputBox({ prompt: uiT('ui.webviews.pqEditor.promptNewGroupName') });
 					if (!name?.trim()) { return; }
 					await runWriteWithHostCoordination(
 						this._projectPath,
@@ -1054,7 +1082,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 						this._log,
 					);
 					this._explorer.refreshPowerQueries(this._projectPath);
-					await this.refreshState(`Created group "${name.trim()}".`);
+					await this.refreshState(uiT('ui.webviews.pqEditor.createdGroupStatus', { name: name.trim() }));
 					return;
 				}
 
@@ -1063,7 +1091,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 					const currentName = String(msg.currentName ?? '').trim();
 					if (!groupId) { return; }
 					const nextName = (await vscode.window.showInputBox({
-						prompt: `Rename group "${currentName || groupId}" to`,
+						prompt: uiT('ui.webviews.pqEditor.promptRenameGroupTo', { groupName: currentName || groupId }),
 						value: currentName,
 					}))?.trim();
 					if (!nextName || nextName === currentName) { return; }
@@ -1078,7 +1106,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 						this._log,
 					);
 					this._explorer.refreshPowerQueries(this._projectPath);
-					await this.refreshState(`Renamed group to "${nextName}".`);
+					await this.refreshState(uiT('ui.webviews.pqEditor.renamedGroupStatus', { name: nextName }));
 					return;
 				}
 
@@ -1086,12 +1114,13 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 					const groupId = String(msg.groupId ?? '').trim();
 					const groupName = String(msg.groupName ?? groupId).trim();
 					if (!groupId) { return; }
+					const deleteGroupLabel = uiT('ui.webviews.pqEditor.deleteGroupButton');
 					const confirm = await vscode.window.showWarningMessage(
-						`Delete Power Query group "${groupName}"? Queries in this group will become ungrouped.`,
+						uiT('ui.webviews.pqEditor.confirmDeleteGroup', { groupName }),
 						{ modal: true },
-						'Delete Group',
+						deleteGroupLabel,
 					);
-					if (confirm !== 'Delete Group') { return; }
+					if (confirm !== deleteGroupLabel) { return; }
 					await runWriteWithHostCoordination(
 						this._projectPath,
 						() => this._bridge.call('managePowerQueryGroup', {
@@ -1102,7 +1131,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 						this._log,
 					);
 					this._explorer.refreshPowerQueries(this._projectPath);
-					await this.refreshState(`Deleted group "${groupName}".`);
+					await this.refreshState(uiT('ui.webviews.pqEditor.deletedGroupStatus', { groupName }));
 					return;
 				}
 
@@ -1132,12 +1161,12 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 						if (idx < 0 || idx >= steps.length) { return; }
 						const oldStep = steps[idx].name;
 						const newStep = (await vscode.window.showInputBox({
-							prompt: `Rename step "${oldStep}" to`,
+							prompt: uiT('ui.webviews.pqEditor.promptRenameStepTo', { oldStep }),
 							value: oldStep,
 						}))?.trim();
 						if (!newStep || newStep === oldStep) { return; }
 						if (steps.some((s, i) => i !== idx && s.name.toLowerCase() === newStep.toLowerCase())) {
-							this._post({ type: 'error', message: `Step "${newStep}" already exists.` });
+							this._post({ type: 'error', message: uiT('ui.webviews.pqEditor.stepAlreadyExists', { stepName: newStep }) });
 							return;
 						}
 						steps[idx].name = newStep;
@@ -1160,7 +1189,10 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 							if (referencedBy) {
 								this._post({
 									type: 'error',
-									message: `Cannot delete first step "${removed}" because "${referencedBy.name}" references it.`,
+									message: uiT('ui.webviews.pqEditor.cannotDeleteFirstStep', {
+										stepName: removed,
+										referencedBy: referencedBy.name,
+									}),
 								});
 								return;
 							}
@@ -1178,14 +1210,26 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 					} else if (op === 'moveUp') {
 						if (idx <= 0 || idx >= steps.length) { return; }
 						if (!swapAdjacentSteps(steps, idx - 1)) {
-							this._post({ type: 'error', message: `Cannot move "${steps[idx].name}" above "${steps[idx - 1].name}" because it depends on it.` });
+							this._post({
+								type: 'error',
+								message: uiT('ui.webviews.pqEditor.cannotMoveStepAbove', {
+									stepName: steps[idx].name,
+									otherStep: steps[idx - 1].name,
+								}),
+							});
 							return;
 						}
 						focusStepIndex = idx - 1;
 					} else if (op === 'moveDown') {
 						if (idx < 0 || idx >= steps.length - 1) { return; }
 						if (!swapAdjacentSteps(steps, idx)) {
-							this._post({ type: 'error', message: `Cannot move "${steps[idx].name}" below "${steps[idx + 1].name}" because "${steps[idx + 1].name}" depends on it.` });
+							this._post({
+								type: 'error',
+								message: uiT('ui.webviews.pqEditor.cannotMoveStepBelow', {
+									stepName: steps[idx].name,
+									otherStep: steps[idx + 1].name,
+								}),
+							});
 							return;
 						}
 						focusStepIndex = idx + 1;
@@ -1244,7 +1288,10 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 						if (action === 'removeColumn') {
 							newStep = { name: uniqueName('Removed Columns'), expression: `Table.RemoveColumns(${prevIdent}, {${colLit}})` };
 						} else if (action === 'renameColumn') {
-							const nextName = (await vscode.window.showInputBox({ prompt: `Rename column "${col}" to`, value: col }))?.trim();
+							const nextName = (await vscode.window.showInputBox({
+								prompt: uiT('ui.webviews.pqEditor.promptRenameColumnTo', { column: col }),
+								value: col,
+							}))?.trim();
 							if (!nextName || nextName === col) { return; }
 							newStep = {
 								name: uniqueName('Renamed Columns'),
@@ -1292,10 +1339,10 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 					this._lastPreview = undefined;
 					if (shouldAutoRefresh) {
 						const focusStepName = focusStepIndex < steps.length - 1 ? steps[focusStepIndex]?.name : undefined;
-						await this.refreshState(`Updated steps in "${queryName}".`, { focusStepIndex });
+						await this.refreshState(uiT('ui.webviews.pqEditor.updatedStepsStatus', { queryName }), { focusStepIndex });
 						await this._runLivePreview(queryName, { stepName: focusStepName, maxRows });
 					} else {
-						await this.refreshState(`Updated steps in "${queryName}".`, { focusStepIndex });
+						await this.refreshState(uiT('ui.webviews.pqEditor.updatedStepsStatus', { queryName }), { focusStepIndex });
 					}
 					return;
 				}
@@ -1315,8 +1362,9 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 			`style-src 'nonce-${nonce}'`,
 			`script-src 'nonce-${nonce}'`,
 		].join('; ');
-		const title = escapeHtml(`Power Query Editor: ${path.basename(this._projectPath)}`);
-		return `<!DOCTYPE html>
+		const title = escapeHtml(uiT('ui.webviews.pqEditor.htmlTitle', { fileName: path.basename(this._projectPath) }));
+		const i18nJson = scriptJson(getUiMessageSlice('ui.webviews.pqEditor.'));
+		let html = `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
@@ -1569,6 +1617,8 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 
 <script nonce="${nonce}">
   const vscode = acquireVsCodeApi();
+  const I18N = ${i18nJson};
+  const i18n = (k, fb) => I18N[k] || fb;
   let state = null;
   let activeTab = 'preview';
   let selectedStepIndex = -1;
@@ -1614,7 +1664,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
     const anyDirty = dirty || fxDirty;
     const btn = $('btnSave');
     if (btn) {
-      btn.textContent = anyDirty ? 'Save *' : 'Save';
+      btn.textContent = anyDirty ? i18n('saveDirty', 'Save *') : i18n('save', 'Save');
       btn.classList.toggle('dirty-pulse', anyDirty);
     }
     vscode.postMessage({ type: 'dirtyChanged', dirty: anyDirty });
@@ -1688,13 +1738,13 @@ class PowerQueryEditorPanel implements vscode.Disposable {
     const filtered = queries.filter(q => !term || q.name.toLowerCase().includes(term) || (q.description || '').toLowerCase().includes(term));
 
     if (filtered.length === 0) {
-      container.innerHTML = '<div class="empty-state">No queries found. Click "+ Query" to create one.</div>';
+      container.innerHTML = '<div class="empty-state">' + esc(i18n('noQueriesEmpty', 'No queries found. Click "+ Query" to create one.')) + '</div>';
       return;
     }
 
     const renderRow = (q, depth) => {
       const sel = state.selectedQuery && state.selectedQuery.name === q.name;
-      const badge = q.isParameter ? 'param' : q.isFunction ? 'fn' : (q.stepCount === 1 ? '1 step' : (q.stepCount + ' steps'));
+      const badge = q.isParameter ? 'param' : q.isFunction ? 'fn' : (q.stepCount === 1 ? i18n('oneStep', '1 step') : (q.stepCount + ' steps'));
       const tip = q.name + ' (' + badge + ')' + (q.description ? '\n' + q.description : '');
       const padStyle = depth > 0 ? ' style="padding-left:' + (8 + depth * 12) + 'px"' : '';
       return '<div class="q-item' + (depth > 0 ? ' in-group' : '') + (sel ? ' selected' : '') + '" role="option" tabindex="0" aria-selected="' + (sel ? 'true' : 'false') + '" data-q="' + esc(q.name) + '" title="' + esc(tip) + '"' + padStyle + '><span class="q-name">' + esc(q.name) + '</span><span class="q-meta">' + esc(badge) + '</span></div>';
@@ -1748,7 +1798,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
     }
     const ungrouped = filtered.filter(q => !q.groupId || !groupIds.has(q.groupId));
     if (groups.length > 0 && ungrouped.length > 0) {
-      html += '<div class="group-hdr"><span class="group-hdr-label"><span class="group-name">Other Queries</span><span class="group-count">(' + ungrouped.length + ')</span></span></div>';
+      html += '<div class="group-hdr"><span class="group-hdr-label"><span class="group-name">' + esc(i18n('otherQueriesGroup', 'Other Queries')) + '</span><span class="group-count">(' + ungrouped.length + ')</span></span></div>';
     }
     html += ungrouped.map(q => renderRow(q, 0)).join('');
     container.innerHTML = html;
@@ -1869,10 +1919,10 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 
     if (!state || !state.selectedQuery) {
       el.innerHTML = '<div class="empty-state">'
-        + '<p>No Power Query selected. Create a new query or parameter to get started.</p>'
+        + '<p>' + esc(i18n('noQuerySelectedCenter', 'No Power Query selected. Create a new query or parameter to get started.')) + '</p>'
         + '<div class="empty-actions">'
-        + '<button id="emptyNewQ" class="pq-green">+ New Query</button>'
-        + '<button id="emptyNewP">+ New Parameter</button>'
+        + '<button id="emptyNewQ" class="pq-green">' + esc(i18n('newQueryButton', '+ New Query')) + '</button>'
+        + '<button id="emptyNewP">' + esc(i18n('newParameterButton', '+ New Parameter')) + '</button>'
         + '</div></div>';
       const bq = $('emptyNewQ');
       const bp = $('emptyNewP');
@@ -1887,7 +1937,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
         const stepTag = previewLoadingStep ? (' @ step <strong>' + esc(previewLoadingStep) + '</strong>') : '';
         el.innerHTML = '<div class="empty-state">'
           + '<p><span class="spinner"></span>Evaluating <strong>' + esc(q.name) + '</strong>' + stepTag + ' in Excel...</p>'
-          + '<button id="btnCancelPreview">Cancel</button>'
+          + '<button id="btnCancelPreview">' + esc(i18n('cancel', 'Cancel')) + '</button>'
           + '</div>';
         const cb = $('btnCancelPreview');
         if (cb) cb.addEventListener('click', () => vscode.postMessage({ type: 'cancelPreview' }));
@@ -1895,8 +1945,8 @@ class PowerQueryEditorPanel implements vscode.Disposable {
       }
       const p = state.preview;
       if (!p || (p.columns.length === 0 && p.rows.length === 0)) {
-        const msg = p && p.message ? esc(p.message) : 'Click "Query Excel" to evaluate this query and inspect live rows.';
-        el.innerHTML = '<div class="empty-state"><p>' + msg + '</p><button id="inlinePreviewBtn" class="primary">Query Excel</button></div>';
+        const msg = p && p.message ? esc(p.message) : esc(i18n('clickQueryExcelHint', 'Click "Query Excel" to evaluate this query and inspect live rows.'));
+        el.innerHTML = '<div class="empty-state"><p>' + msg + '</p><button id="inlinePreviewBtn" class="primary">' + esc(i18n('queryExcel', 'Query Excel')) + '</button></div>';
         const b = $('inlinePreviewBtn');
         if (b) b.addEventListener('click', () => triggerPreview());
         return;
@@ -2205,13 +2255,13 @@ class PowerQueryEditorPanel implements vscode.Disposable {
       return;
     }
 
-    // M Formula tab
+      // M Formula tab
     el.innerHTML = '<div class="code-toolbar">'
       + '<div class="code-toolbar-actions">'
-      + '<button id="btnFormatM">Format M</button>'
-      + '<button id="btnJumpCode" class="primary">Open in VS Code Editor (Full IntelliSense)</button>'
+      + '<button id="btnFormatM">' + esc(i18n('formatM', 'Format M')) + '</button>'
+      + '<button id="btnJumpCode" class="primary">' + esc(i18n('openInVsCodeEditor', 'Open in VS Code Editor (Full IntelliSense)')) + '</button>'
       + '</div>'
-      + '<span id="diagBadge" class="badge">0 issues</span>'
+      + '<span id="diagBadge" class="badge">' + esc(i18n('zeroIssues', '0 issues')) + '</span>'
       + '</div>'
       + '<textarea id="codeEditor" class="code-area" aria-label="Power Query M formula" spellcheck="false">' + esc(draftFormula) + '</textarea>'
       + '<div id="sashDiag" class="sash sash-h diag-sash hidden" role="separator" aria-orientation="horizontal" aria-label="Resize diagnostics panel" tabindex="0" title="Drag to resize diagnostics panel (double-click to reset)"><span class="sash-grip" aria-hidden="true"><svg width="20" height="6" viewBox="0 0 20 6" fill="currentColor"><circle cx="4" cy="3" r="1.1"/><circle cx="10" cy="3" r="1.1"/><circle cx="16" cy="3" r="1.1"/></svg></span></div>'
@@ -2221,7 +2271,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
     ta.addEventListener('input', () => {
       draftFormula = ta.value;
       setDirty(true);
-      setStatus('Unsaved changes (Ctrl+S to save).');
+      setStatus(i18n('unsavedChangesStatus', 'Unsaved changes (Ctrl+S to save).'));
       scheduleDiagnostics(draftFormula);
     });
     ta.addEventListener('keydown', (ev) => {
@@ -2256,7 +2306,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
   function renderSettings() {
     const el = $('settingsPane');
     if (!state || !state.selectedQuery) {
-      el.innerHTML = '<div class="empty-state">No query selected.</div>';
+      el.innerHTML = '<div class="empty-state">' + esc(i18n('noQuerySelectedRight', 'No query selected.')) + '</div>';
       return;
     }
     const q = state.selectedQuery;
@@ -2273,20 +2323,20 @@ class PowerQueryEditorPanel implements vscode.Disposable {
       }
       return parts.join(' / ');
     };
-    const groupOpts = '<option value="">(None)</option>' + groups.map(g =>
+    const groupOpts = '<option value="">' + esc(i18n('groupNone', '(None)')) + '</option>' + groups.map(g =>
       '<option value="' + esc(g.id) + '"' + (q.groupId === g.id ? ' selected' : '') + '>' + esc(groupPathLabel(g)) + '</option>'
     ).join('');
 
     let html = ''
-      + '<div class="prop-row"><label for="propName">Name</label><div class="prop-name-row"><input id="propName" value="' + esc(q.name) + '" readonly /><button id="btnRenameQ">Rename</button></div></div>'
-      + '<div class="prop-row"><label for="propDesc">Description</label><textarea id="propDesc" rows="2">' + esc(q.description || '') + '</textarea></div>'
-      + '<div class="prop-row"><label for="propGroup">Group</label><select id="propGroup">' + groupOpts + '</select></div>'
-      + '<div class="prop-row prop-row-check"><input id="propPrivate" type="checkbox"' + (q.isPrivate ? ' checked' : '') + ' /><label for="propPrivate">Private query</label></div>'
-      + '<div class="prop-actions"><button id="btnDupQ">Duplicate</button><button id="btnDelQ">Delete</button></div>'
-      + '<div class="pane-header steps-hdr"><span>Applied Steps (' + q.steps.length + ')</span></div>';
+      + '<div class="prop-row"><label for="propName">' + esc(i18n('propName', 'Name')) + '</label><div class="prop-name-row"><input id="propName" value="' + esc(q.name) + '" readonly /><button id="btnRenameQ">' + esc(i18n('rename', 'Rename')) + '</button></div></div>'
+      + '<div class="prop-row"><label for="propDesc">' + esc(i18n('propDescription', 'Description')) + '</label><textarea id="propDesc" rows="2">' + esc(q.description || '') + '</textarea></div>'
+      + '<div class="prop-row"><label for="propGroup">' + esc(i18n('propGroup', 'Group')) + '</label><select id="propGroup">' + groupOpts + '</select></div>'
+      + '<div class="prop-row prop-row-check"><input id="propPrivate" type="checkbox"' + (q.isPrivate ? ' checked' : '') + ' /><label for="propPrivate">' + esc(i18n('propPrivate', 'Private query')) + '</label></div>'
+      + '<div class="prop-actions"><button id="btnDupQ">' + esc(i18n('duplicate', 'Duplicate')) + '</button><button id="btnDelQ">' + esc(i18n('delete', 'Delete')) + '</button></div>'
+      + '<div class="pane-header steps-hdr"><span>' + esc(i18n('appliedSteps', 'Applied Steps')) + ' (' + q.steps.length + ')</span></div>';
 
     if (q.steps.length === 0) {
-      html += '<div class="q-meta">Not a let...in expression. Click a quick step above to wrap it, or edit in the M Formula tab.</div>';
+      html += '<div class="q-meta">' + esc(i18n('notLetInHint', 'Not a let...in expression. Click a quick step above to wrap it, or edit in the M Formula tab.')) + '</div>';
     } else {
       html += '<div role="listbox" aria-label="Applied Steps">';
       q.steps.forEach((step, idx) => {
@@ -2737,7 +2787,8 @@ class PowerQueryEditorPanel implements vscode.Disposable {
       const tabCode = $('tabCode');
       if (tabCode) {
         const dc = state.diagnosticCount || 0;
-        tabCode.textContent = dc > 0 ? ('M Formula (' + dc + ')') : 'M Formula';
+        const mFormulaTab = i18n('tabMFormula', 'M Formula');
+        tabCode.textContent = dc > 0 ? (mFormulaTab + ' (' + dc + ')') : mFormulaTab;
       }
       draftFormula = state.selectedQuery ? state.selectedQuery.formula : '';
       setDirty(false);
@@ -2758,7 +2809,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
       }
       $('workbookLabel').textContent = state.fileName;
       if (state.statusMessage) setStatus(state.statusMessage);
-      else setStatus(state.selectedQuery ? ('Editing "' + state.selectedQuery.name + '"') : 'Ready');
+      else setStatus(state.selectedQuery ? ('Editing "' + state.selectedQuery.name + '"') : i18n('readyStatus', 'Ready'));
       updateRibbonState();
       renderQueries();
       syncFormulaBar();
@@ -2782,7 +2833,8 @@ class PowerQueryEditorPanel implements vscode.Disposable {
       lastDiagnostics = msg.diagnostics || [];
       const tabCode = $('tabCode');
       if (tabCode) {
-        tabCode.textContent = lastDiagnostics.length > 0 ? ('M Formula (' + lastDiagnostics.length + ')') : 'M Formula';
+        const mFormulaTab = i18n('tabMFormula', 'M Formula');
+        tabCode.textContent = lastDiagnostics.length > 0 ? (mFormulaTab + ' (' + lastDiagnostics.length + ')') : mFormulaTab;
       }
       renderDiagnosticsPanel();
     } else if (msg.type === 'confirmDiscardResult') {
@@ -2800,9 +2852,9 @@ class PowerQueryEditorPanel implements vscode.Disposable {
       if (ta) ta.value = msg.formula;
       if (changed) {
         setDirty(true);
-        setStatus('Formatted M code (Ctrl+S to save).');
+        setStatus(i18n('formattedStatus', 'Formatted M code (Ctrl+S to save).'));
       } else {
-        setStatus('M code is already formatted.');
+        setStatus(i18n('alreadyFormattedStatus', 'M code is already formatted.'));
       }
       scheduleDiagnostics(draftFormula);
     } else if (msg.type === 'error') {
@@ -2816,6 +2868,51 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 </script>
 </body>
 </html>`;
+		if (hasActiveUiMessages()) {
+			const htmlReplacements: ReadonlyArray<readonly [string, string]> = [
+				['aria-label="Power Query actions"', `aria-label="${escapeAttr(uiT('ui.webviews.pqEditor.ribbonAria'))}"`],
+				['>+ Query</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.addQuery'))}</button>`],
+				['>+ Database</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.addDatabase'))}</button>`],
+				['>+ Parameter</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.addParameter'))}</button>`],
+				['>+ Group</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.addGroup'))}</button>`],
+				['>Filter</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.stepFilter'))}</button>`],
+				['>Add Column</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.stepAddColumn'))}</button>`],
+				['>Choose Cols</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.stepChooseCols'))}</button>`],
+				['>Remove Cols</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.stepRemoveCols'))}</button>`],
+				['>Sort</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.stepSort'))}</button>`],
+				['>Group By</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.stepGroupBy'))}</button>`],
+				['>Change Type</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.stepChangeType'))}</button>`],
+				['>+ Custom Step</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.stepCustom'))}</button>`],
+				['>Query Excel</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.queryExcel'))}</button>`],
+				['>Open M Code (IntelliSense)</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.openMCode'))}</button>`],
+				['>Save</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.save'))}</button>`],
+				['>Refresh</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.refresh'))}</button>`],
+				['aria-label="Dismiss error"', `aria-label="${escapeAttr(uiT('ui.webviews.pqEditor.dismissErrorAria'))}"`],
+				['aria-label="Step M expression"', `aria-label="${escapeAttr(uiT('ui.webviews.pqEditor.fxInputAria'))}"`],
+				[
+					'placeholder="Select an Applied Step to edit its M expression (Enter to apply, Shift+Enter for newline, Esc to revert)..."',
+					`placeholder="${escapeAttr(uiT('ui.webviews.pqEditor.fxPlaceholder'))}"`,
+				],
+				['title="Expand or collapse multi-line formula bar"', `title="${escapeAttr(uiT('ui.webviews.pqEditor.expandFxTitle'))}"`],
+				['aria-label="Toggle multi-line formula bar"', `aria-label="${escapeAttr(uiT('ui.webviews.pqEditor.expandFxAria'))}"`],
+				['>Apply Step</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.applyStep'))}</button>`],
+				['<span>Queries</span>', `<span>${escapeHtml(uiT('ui.webviews.pqEditor.queriesHeading'))}</span>`],
+				[
+					'aria-label="Filter queries" placeholder="Filter queries..."',
+					`aria-label="${escapeAttr(uiT('ui.webviews.pqEditor.filterQueriesAria'))}" placeholder="${escapeAttr(uiT('ui.webviews.pqEditor.filterQueriesPlaceholder'))}"`,
+				],
+				['aria-label="Workbook Power Queries"', `aria-label="${escapeAttr(uiT('ui.webviews.pqEditor.queriesListAria'))}"`],
+				['>Data Preview</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.tabDataPreview'))}</button>`],
+				['>Dependencies</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.tabDependencies'))}</button>`],
+				['>M Formula</button>', `>${escapeHtml(uiT('ui.webviews.pqEditor.tabMFormula'))}</button>`],
+				['<span>Query Settings</span>', `<span>${escapeHtml(uiT('ui.webviews.pqEditor.querySettingsHeading'))}</span>`],
+				['>Loading Power Queries...</span>', `>${escapeHtml(uiT('ui.webviews.pqEditor.loadingStatus'))}</span>`],
+			];
+			for (const [target, replacement] of htmlReplacements) {
+				html = html.replace(target, () => replacement);
+			}
+		}
+		return html;
 	}
 
 	dispose(): void {
@@ -2890,7 +2987,7 @@ export function registerPowerQueryCommands(
 		registerXlideCommand('xlide.pq.openEditor', async (arg?: XlideNode) => {
 			const target = resolveTargetFromArg(arg);
 			if (!target.projectPath || !isPowerQueryExcelPath(target.projectPath)) {
-				void vscode.window.showInformationMessage('Select an Excel workbook (.xlsx, .xlsm, .xlsb, .xlam, .xltm) to open the Power Query Editor.');
+				void vscode.window.showInformationMessage(uiT('ui.webviews.pqEditor.selectWorkbookInfo'));
 				return;
 			}
 			openPowerQueryEditor(target.projectPath, bridge, explorer, pqFs, log, target.queryName);
@@ -2908,7 +3005,10 @@ export function registerPowerQueryCommands(
 		registerXlideCommand('xlide.pq.newQuery', async (arg?: XlideNode) => {
 			const target = resolveTargetFromArg(arg);
 			if (!target.projectPath || !isPowerQueryExcelPath(target.projectPath)) { return; }
-			const name = await vscode.window.showInputBox({ prompt: 'New Power Query name', value: 'Query1' });
+			const name = await vscode.window.showInputBox({
+				prompt: uiT('ui.webviews.pqEditor.promptNewQueryName'),
+				value: 'Query1',
+			});
 			if (!name?.trim()) { return; }
 			const formula = 'let\r\n    Source = #table({"Column1", "Column2"}, {{"A", 1}, {"B", 2}})\r\nin\r\n    Source';
 			await runWriteWithHostCoordination(
@@ -2928,7 +3028,7 @@ export function registerPowerQueryCommands(
 			const target = resolveTargetFromArg(arg);
 			if (!target.projectPath || !target.queryName) { return; }
 			const newName = await vscode.window.showInputBox({
-				prompt: `Rename Power Query "${target.queryName}" to`,
+				prompt: uiT('ui.webviews.pqEditor.cmdPromptRenameQueryTo', { queryName: target.queryName }),
 				value: target.queryName,
 			});
 			if (!newName?.trim() || newName.trim() === target.queryName) { return; }
@@ -2956,7 +3056,7 @@ export function registerPowerQueryCommands(
 				query: target.queryName,
 			});
 			const copyName = await vscode.window.showInputBox({
-				prompt: `Duplicate Power Query "${target.queryName}" as`,
+				prompt: uiT('ui.webviews.pqEditor.cmdPromptDuplicateAs', { queryName: target.queryName }),
 				value: `${target.queryName} (2)`,
 			});
 			if (!copyName?.trim()) { return; }
@@ -2979,12 +3079,16 @@ export function registerPowerQueryCommands(
 		registerXlideCommand('xlide.pq.deleteQuery', async (arg?: XlideNode) => {
 			const target = resolveTargetFromArg(arg);
 			if (!target.projectPath || !target.queryName) { return; }
+			const deleteLabel = uiT('ui.webviews.pqEditor.delete');
 			const choice = await vscode.window.showWarningMessage(
-				`Delete Power Query "${target.queryName}" from ${path.basename(target.projectPath)}?`,
+				uiT('ui.webviews.pqEditor.confirmDeleteQuery', {
+					queryName: target.queryName,
+					fileName: path.basename(target.projectPath),
+				}),
 				{ modal: true },
-				'Delete',
+				deleteLabel,
 			);
-			if (choice !== 'Delete') { return; }
+			if (choice !== deleteLabel) { return; }
 			await runWriteWithHostCoordination(
 				target.projectPath,
 				() => bridge.call('deletePowerQuery', {

@@ -4,6 +4,8 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { decodeModuleUri, isLocalXlideDocument } from './xlideFileSystem';
 import { errorMessage } from './util/errors';
+import { uiT } from './uiI18n';
+import './uiI18nCommandsCatalog';
 
 interface DirtyModuleBackup {
     uri: string;
@@ -153,22 +155,24 @@ export class XlideDirtyModuleBackups implements vscode.Disposable {
             return;
         }
         this._announced.add(key);
-        let label = 'module';
+        let label = uiT('ui.commands.dirtyBackup.defaultModuleLabel');
         try {
             const decoded = decodeModuleUri(document.uri);
             label = decoded.moduleName;
         } catch {
             /* keep generic label */
         }
+        const saveNowBtn = uiT('ui.commands.dirtyBackup.saveNowButton');
+        const revertBtn = uiT('ui.commands.dirtyBackup.revertButton');
         void vscode.window.showWarningMessage(
-            `XLIDE restored unsaved edits for "${label}". Save to write them to the project, or revert the file to discard them.`,
-            'Save Now',
-            'Revert',
+            uiT('ui.commands.dirtyBackup.restoredPrompt', { label }),
+            saveNowBtn,
+            revertBtn,
         ).then((choice) => {
-            if (choice === 'Save Now') {
+            if (choice === saveNowBtn) {
                 return document.save().then(() => undefined, () => undefined);
             }
-            if (choice === 'Revert') {
+            if (choice === revertBtn) {
                 return vscode.window.showTextDocument(document, { preserveFocus: false }).then(() => {
                     if (vscode.window.activeTextEditor?.document.uri.toString() === document.uri.toString()) {
                         return vscode.commands.executeCommand('workbench.action.files.revert');

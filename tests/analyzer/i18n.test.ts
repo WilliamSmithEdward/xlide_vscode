@@ -252,7 +252,9 @@ describe('analyzer host-agnostic i18n seam (#1875)', () => {
 
 	it('validates every shipped locales/*.json pack against the canonical catalog', () => {
 		const localesDir = path.resolve(__dirname, '../../locales');
-		const localeFiles = fs.readdirSync(localesDir).filter((name) => name.endsWith('.json')).sort();
+		const localeFiles = fs.readdirSync(localesDir)
+			.filter((name) => name.endsWith('.json') && !name.startsWith('ui.'))
+			.sort();
 		expect(localeFiles).toContain('ja.json');
 
 		const canonical = getCanonicalAnalyzerMessages();
@@ -264,10 +266,9 @@ describe('analyzer host-agnostic i18n seam (#1875)', () => {
 			expect(strayControlRe.test(raw), `${file} contains stray control or replacement characters`).toBe(false);
 			const catalog = JSON.parse(raw) as Record<string, string>;
 			expect(validateLocaleCatalog(catalog), `${file} validation issues`).toEqual([]);
+			const missing = canonicalKeys.filter((k) => !(k in catalog));
+			expect(missing, `${file} missing canonical keys`).toEqual([]);
 			if (file === 'ja.json') {
-				const missing = canonicalKeys.filter((k) => !(k in catalog));
-				expect(missing).toEqual([]);
-
 				setAnalyzerMessages(catalog);
 				const diags = analyzeModule('Sub Demo()\r\n    Dim s As String\r\n    s = ""\r\nEnd Sub\r\n');
 				const emptyStr = diags.find((d) => d.code === 'empty-string-literal');

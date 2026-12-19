@@ -14,6 +14,8 @@ import { siteName, siteId, siteIsContainer, siteCacheIndex, type SiteModel } fro
 import { controlKindOfSite, type FormPackage } from './formPackage';
 import { decodeArrayStrings, effectiveVariousPropertyBits, formatOleColor } from './markup';
 import { parseStdFont } from './formStream';
+import { getUiMessageSlice, uiT } from '../../uiI18n';
+import '../../uiI18nWebviewsCatalog';
 
 // The Windows default palette, by GetSysColor value - what MSForms actually
 // paints with. CSS system-color KEYWORDS are useless here: modern Chromium
@@ -659,6 +661,7 @@ export function renderFormSceneHtml(scene: FormScene, options: FormPreviewOption
 	const editorsJson = JSON.stringify({
 		...MSFORMS_PANE_EDITORS, ...(scene.paneEditors ?? {}),
 	}).replace(/</g, '\\u003c');
+	const designerI18nJson = JSON.stringify(getUiMessageSlice('ui.webviews.formDesigner.')).replace(/</g, '\\u003c');
 	const nonce = previewNonce();
 	return `<!DOCTYPE html>
 <html>
@@ -927,31 +930,31 @@ export function renderFormSceneHtml(scene: FormScene, options: FormPreviewOption
 <body>
 	<div class="work">
 ${interactive ? `	<div class="toolbar" id="toolbar">
-		<span>Add:</span>
+		<span>${esc(uiT('ui.webviews.formDesigner.addLabel'))}</span>
 		${toolbox.map((k) => `<button class="tool" data-kind="${k}">${k}</button>`).join('')}
-		<label><input type="checkbox" id="snapGrid" checked>Grid 6pt</label>
-		<label><input type="checkbox" id="snapNeighbors">Snap to neighbors</label>
+		<label><input type="checkbox" id="snapGrid" checked>${esc(uiT('ui.webviews.formDesigner.grid6pt'))}</label>
+		<label><input type="checkbox" id="snapNeighbors">${esc(uiT('ui.webviews.formDesigner.snapNeighbors'))}</label>
 		<span class="sep"></span>
-		<button class="cmd" id="zFront" title="Bring the selected control to the front" disabled>Front</button>
-		<button class="cmd" id="zBack" title="Send the selected control to the back" disabled>Back</button>
-		<button class="cmd" id="tabOrderBtn" title="Set the tab order of this surface">Tab Order</button>
+		<button class="cmd" id="zFront" title="${esc(uiT('ui.webviews.formDesigner.frontTitle'))}" disabled>${esc(uiT('ui.webviews.formDesigner.front'))}</button>
+		<button class="cmd" id="zBack" title="${esc(uiT('ui.webviews.formDesigner.backTitle'))}" disabled>${esc(uiT('ui.webviews.formDesigner.back'))}</button>
+		<button class="cmd" id="tabOrderBtn" title="${esc(uiT('ui.webviews.formDesigner.tabOrderTitle'))}">${esc(uiT('ui.webviews.formDesigner.tabOrder'))}</button>
 		<span class="sep"></span>
-		<select class="cmd" id="alignPick" title="Align the selection to the anchor - the control selected first" disabled>
-			<option value="">Align...</option>
-			<option value="left">Lefts</option>
-			<option value="centers">Centers</option>
-			<option value="right">Rights</option>
-			<option value="top">Tops</option>
-			<option value="middles">Middles</option>
-			<option value="bottom">Bottoms</option>
+		<select class="cmd" id="alignPick" title="${esc(uiT('ui.webviews.formDesigner.alignTitle'))}" disabled>
+			<option value="">${esc(uiT('ui.webviews.formDesigner.alignPlaceholder'))}</option>
+			<option value="left">${esc(uiT('ui.webviews.formDesigner.alignLefts'))}</option>
+			<option value="centers">${esc(uiT('ui.webviews.formDesigner.alignCenters'))}</option>
+			<option value="right">${esc(uiT('ui.webviews.formDesigner.alignRights'))}</option>
+			<option value="top">${esc(uiT('ui.webviews.formDesigner.alignTops'))}</option>
+			<option value="middles">${esc(uiT('ui.webviews.formDesigner.alignMiddles'))}</option>
+			<option value="bottom">${esc(uiT('ui.webviews.formDesigner.alignBottoms'))}</option>
 		</select>
-		<select class="cmd" id="sizePick" title="Make the selection the same size as the anchor" disabled>
-			<option value="">Same size...</option>
-			<option value="width">Width</option>
-			<option value="height">Height</option>
-			<option value="both">Both</option>
+		<select class="cmd" id="sizePick" title="${esc(uiT('ui.webviews.formDesigner.sameSizeTitle'))}" disabled>
+			<option value="">${esc(uiT('ui.webviews.formDesigner.sameSizePlaceholder'))}</option>
+			<option value="width">${esc(uiT('ui.webviews.formDesigner.sameSizeWidth'))}</option>
+			<option value="height">${esc(uiT('ui.webviews.formDesigner.sameSizeHeight'))}</option>
+			<option value="both">${esc(uiT('ui.webviews.formDesigner.sameSizeBoth'))}</option>
 		</select>
-		<label>Zoom <select id="zoomPick">
+		<label>${esc(uiT('ui.webviews.formDesigner.zoomLabel'))} <select id="zoomPick">
 			<option value="0.5">50%</option><option value="0.75">75%</option>
 			<option value="1" selected>100%</option><option value="1.25">125%</option>
 			<option value="1.5">150%</option><option value="2">200%</option>
@@ -969,7 +972,7 @@ ${surfaceHtml}
 ${interactive ? `	<aside class="props" id="props"><div class="props-sash" id="propsSash"></div><div id="propsBody"></div></aside>` : ''}
 	</div>
 	</div>
-${interactive ? `	<div class="split-grip" id="splitGrip"><button class="grip-btn" id="gripUp" title="Collapse the designer: the markup takes the space">&#9650;</button><div class="grip-dots" id="gripDots" title="Drag to resize the split between the designer and the markup"><span></span><span></span><span></span><span></span><span></span></div><button class="grip-btn" id="gripDown" title="Collapse the markup: the designer takes the space">&#9660;</button></div>
+${interactive ? `	<div class="split-grip" id="splitGrip"><button class="grip-btn" id="gripUp" title="${esc(uiT('ui.webviews.formDesigner.collapseDesignerTitle'))}">&#9650;</button><div class="grip-dots" id="gripDots" title="${esc(uiT('ui.webviews.formDesigner.resizeSplitTitle'))}"><span></span><span></span><span></span><span></span><span></span></div><button class="grip-btn" id="gripDown" title="${esc(uiT('ui.webviews.formDesigner.collapseMarkupTitle'))}">&#9660;</button></div>
 	<div class="markup-pane" id="markupPane"><div class="markup-error" id="markupError"></div><div class="markup-editor"><pre id="markupColor" aria-hidden="true"></pre><textarea id="markupText" spellcheck="false" wrap="off">${esc(options.markup ?? '')}</textarea></div></div>` : ''}
 	<script type="application/json" id="cpicData">${picturesJson}</script>
 	<script nonce="${nonce}">
@@ -1052,6 +1055,16 @@ ${interactive ? `	<script nonce="${nonce}">
 	(() => {
 		const vscode = typeof acquireVsCodeApi === 'function' ? acquireVsCodeApi() : undefined;
 		const post = (msg) => { if (vscode) { vscode.postMessage(msg); } };
+		const UI = ${designerI18nJson};
+		const ui = (k, fb, params) => {
+			let s = UI[k] || fb;
+			if (params) {
+				for (const [pk, pv] of Object.entries(params)) {
+					s = s.replaceAll('{' + pk + '}', String(pv));
+				}
+			}
+			return s;
+		};
 
 		// The panel's identity rides in webview state, so a window reload can
 		// deserialize the designer back onto its form.
@@ -1214,7 +1227,9 @@ ${interactive ? `	<script nonce="${nonce}">
 			const collapse = document.createElement('button');
 			collapse.className = 'props-collapse';
 			collapse.textContent = propsCollapsed ? '\u00ab' : '\u00bb';
-			collapse.title = propsCollapsed ? 'Expand the properties pane' : 'Collapse the properties pane';
+			collapse.title = propsCollapsed
+				? ui('expandPropsTitle', 'Expand the properties pane')
+				: ui('collapsePropsTitle', 'Collapse the properties pane');
 			collapse.addEventListener('click', () => {
 				propsCollapsed = !propsCollapsed;
 				applyPropsChrome();
@@ -1251,7 +1266,7 @@ ${interactive ? `	<script nonce="${nonce}">
 					const pick = document.createElement('select');
 					if (!enumOptions.some(([v]) => v === row.value)) {
 						const blank = document.createElement('option');
-						blank.value = row.value; blank.textContent = row.value || '(default)';
+						blank.value = row.value; blank.textContent = row.value || ui('defaultOption', '(default)');
 						pick.appendChild(blank);
 					}
 					for (const [v, word] of enumOptions) {
@@ -1268,7 +1283,7 @@ ${interactive ? `	<script nonce="${nonce}">
 					cell.className = 'colorcell';
 					const swatch = document.createElement('button');
 					swatch.className = 'swatch';
-					swatch.title = 'Pick a color';
+					swatch.title = ui('pickColorTitle', 'Pick a color');
 					swatch.style.background = row.value ? cssOfColorValue(row.value) : 'transparent';
 					const input = document.createElement('input');
 					input.value = row.value;
@@ -1296,7 +1311,7 @@ ${interactive ? `	<script nonce="${nonce}">
 					input.addEventListener('change', () => commit(input.value));
 					const drop = document.createElement('button');
 					drop.className = 'fontdrop';
-					drop.title = 'Pick a font';
+					drop.title = ui('pickFontTitle', 'Pick a font');
 					drop.textContent = String.fromCharCode(0x25be);
 					drop.addEventListener('click', () => openFontPop(drop, input.value, (face) => {
 						input.value = face;
@@ -1418,14 +1433,14 @@ ${interactive ? `	<script nonce="${nonce}">
 			if (gripUp) {
 				gripUp.innerHTML = splitCollapsed === 'canvas' ? '&#9660;' : '&#9650;';
 				gripUp.title = splitCollapsed === 'canvas'
-					? 'Restore the split'
-					: 'Collapse the designer: the markup takes the space';
+					? ui('restoreSplitTitle', 'Restore the split')
+					: ui('collapseDesignerTitle', 'Collapse the designer: the markup takes the space');
 			}
 			if (gripDown) {
 				gripDown.innerHTML = splitCollapsed === 'markup' ? '&#9650;' : '&#9660;';
 				gripDown.title = splitCollapsed === 'markup'
-					? 'Restore the split'
-					: 'Collapse the markup: the designer takes the space';
+					? ui('restoreSplitTitle', 'Restore the split')
+					: ui('collapseMarkupTitle', 'Collapse the markup: the designer takes the space');
 			}
 		};
 		const setSplit = (collapsed) => {
@@ -1777,7 +1792,7 @@ ${interactive ? `	<script nonce="${nonce}">
 			tabDialog = document.createElement('div');
 			tabDialog.className = 'taborder';
 			const title = document.createElement('h3');
-			title.textContent = 'Tab order of ' + (container || FORM_NAME);
+			title.textContent = ui('tabOrderOf', 'Tab order of {surface}', { surface: container || FORM_NAME });
 			const list = document.createElement('ol');
 			let picked = names.length > 0 ? names[0] : null;
 			const paint = () => {
@@ -1806,20 +1821,20 @@ ${interactive ? `	<script nonce="${nonce}">
 				paint();
 			};
 			const up = document.createElement('button');
-			up.textContent = 'Move Up';
+			up.textContent = ui('moveUp', 'Move Up');
 			up.addEventListener('click', () => move(-1));
 			const down = document.createElement('button');
-			down.textContent = 'Move Down';
+			down.textContent = ui('moveDown', 'Move Down');
 			down.addEventListener('click', () => move(1));
 			const apply = document.createElement('button');
 			apply.className = 'primary';
-			apply.textContent = 'OK';
+			apply.textContent = ui('ok', 'OK');
 			apply.addEventListener('click', () => {
 				post({ type: 'tabOrder', container, names });
 				closeTabOrder();
 			});
 			const cancel = document.createElement('button');
-			cancel.textContent = 'Cancel';
+			cancel.textContent = ui('cancel', 'Cancel');
 			cancel.addEventListener('click', closeTabOrder);
 			const row = document.createElement('div');
 			row.className = 'row';
@@ -1827,7 +1842,7 @@ ${interactive ? `	<script nonce="${nonce}">
 			tabDialog.append(title, list, row);
 			document.body.appendChild(tabDialog);
 			if (names.length === 0) {
-				title.textContent = 'Nothing on ' + (container || FORM_NAME) + ' carries a tab order';
+				title.textContent = ui('tabOrderEmpty', 'Nothing on {surface} carries a tab order', { surface: container || FORM_NAME });
 			}
 			paint();
 		};

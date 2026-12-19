@@ -10,6 +10,8 @@ import {
     outputLogger,
     openModuleDocument,
 } from './shared';
+import { uiT } from '../uiI18n';
+import '../uiI18nCommandsCatalog';
 
 export function registerMiscCommands(deps: CommandDeps): vscode.Disposable[] {
     const { bridge, explorer, out } = deps;
@@ -120,7 +122,7 @@ export function registerMiscCommands(deps: CommandDeps): vscode.Disposable[] {
             const uris = await findMacroContainerFiles();
 
             if (uris.length === 0) {
-                vscode.window.showErrorMessage('XLIDE Smoke: No project found in the workspace.');
+                vscode.window.showErrorMessage(uiT('ui.commands.misc.smokeNoProject'));
                 return;
             }
 
@@ -130,7 +132,7 @@ export function registerMiscCommands(deps: CommandDeps): vscode.Disposable[] {
             } else {
                 const pick = await vscode.window.showQuickPick(
                     uris.map(u => ({ label: path.basename(u.fsPath), description: u.fsPath, fsPath: u.fsPath })),
-                    { title: 'XLIDE Smoke Test: pick a project' },
+                    { title: uiT('ui.commands.misc.smokePickProjectTitle') },
                 );
                 if (!pick) { return; }
                 projectPath = pick.fsPath;
@@ -139,7 +141,11 @@ export function registerMiscCommands(deps: CommandDeps): vscode.Disposable[] {
             log(`[smoke] File: ${projectPath}`);
 
             await vscode.window.withProgress(
-                { location: vscode.ProgressLocation.Notification, title: 'XLIDE: Running smoke test...', cancellable: false },
+                {
+                    location: vscode.ProgressLocation.Notification,
+                    title: uiT('ui.commands.misc.smokeProgress'),
+                    cancellable: false,
+                },
                 async () => {
                     try {
                         // Step 1: listModules
@@ -149,7 +155,7 @@ export function registerMiscCommands(deps: CommandDeps): vscode.Disposable[] {
                         log(`[smoke] listModules OK - ${modules.length} module(s): ${modules.map(m => m.name).join(', ')}`);
 
                         if (modules.length === 0) {
-                            vscode.window.showWarningMessage('XLIDE Smoke: project has no VBA modules.');
+                            vscode.window.showWarningMessage(uiT('ui.commands.misc.smokeNoModules'));
                             return;
                         }
 
@@ -163,12 +169,16 @@ export function registerMiscCommands(deps: CommandDeps): vscode.Disposable[] {
 
                         log('[smoke] All checks passed.');
                         void vscode.window.showInformationMessage(
-                            `XLIDE Smoke: OK - ${modules.length} modules, read "${target.name}" (${charCount} chars). See XLIDE Output for details.`,
+                            uiT('ui.commands.misc.smokeOk', {
+                                moduleCount: modules.length,
+                                targetName: target.name,
+                                charCount,
+                            }),
                         );
                     } catch (err) {
                         const msg = errorMessage(err);
                         log(`[smoke] FAILED: ${msg}`);
-                        vscode.window.showErrorMessage(`XLIDE Smoke FAILED: ${msg}`);
+                        vscode.window.showErrorMessage(uiT('ui.commands.misc.smokeFailed', { error: msg }));
                     }
                 },
             );

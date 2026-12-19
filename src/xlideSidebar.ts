@@ -1,3 +1,5 @@
+import './uiI18nViewsCatalog';
+import { uiT } from './uiI18n';
 import { workspaceFiles } from './util/workspaceFiles';
 import { workspaceUriFor } from './util/workspaceUris';
 import { findMacroContainerFiles, onDidChangeXlideIgnore } from './macroContainerDiscovery';
@@ -12,12 +14,7 @@ import {
 import { registerXlideCommand } from './xlideCommandRegistration';
 import { sameProjectPath, XLIDE_SCHEME } from './xlideFileSystem';
 import { resolveProjectTarget, SELECTED_PROJECT_STATE_KEY, storeSelectedProject } from './projectTarget';
-import {
-    AGENT_INSTRUCTIONS,
-    AGENT_INSTRUCTIONS_STEPS,
-    MCP_EDIT_MIRROR_HINT,
-    MCP_EDIT_MIRROR_LABEL,
-} from './agentInstructions';
+import { AGENT_INSTRUCTIONS } from './agentInstructions';
 import {
     setXlideGlobalSettingValue,
     xlideAgentMirrorMcpEditsFromConfig,
@@ -262,7 +259,7 @@ class XlideSidebarProvider implements vscode.WebviewViewProvider {
             ? findProject(projects, filePath)
             : undefined;
         if (filePath && !project) {
-            vscode.window.showWarningMessage('XLIDE: That file is no longer available in this workspace.');
+            vscode.window.showWarningMessage(uiT('ui.views.sidebar.fileNoLongerAvailable'));
         }
         await this._setSelectedProjectPath(project?.fsPath);
         this.refresh();
@@ -321,7 +318,7 @@ function registerXlideSidebar(options: XlideSidebarOptions = {}): XlideSidebarRe
         }),
         registerXlideCommand('xlide.openProjectSettings', async (settingsPath?: string) => {
             if (!settingsPath) {
-                vscode.window.showWarningMessage('XLIDE: No settings file is available for this file.');
+                vscode.window.showWarningMessage(uiT('ui.views.sidebar.noSettingsFileAvailable'));
                 return;
             }
             try {
@@ -334,7 +331,7 @@ function registerXlideSidebar(options: XlideSidebarOptions = {}): XlideSidebarRe
                 await vscode.window.showTextDocument(document, { preview: false });
             } catch (err) {
                 const message = errorMessage(err);
-                vscode.window.showErrorMessage(`XLIDE: Could not open file settings: ${message}`);
+                vscode.window.showErrorMessage(uiT('ui.views.sidebar.couldNotOpenFileSettings', { message }));
             }
         }),
         (() => {
@@ -414,7 +411,7 @@ async function sidebarProjectForPath(
             settingsState: 'invalid',
             settingsMessage: isProjectSettingsError(err)
                 ? err.message
-                : `Unable to read project settings: ${errorMessage(err)}`,
+                : uiT('ui.views.sidebar.unableToReadProjectSettings', { message: errorMessage(err) }),
         };
     }
 }
@@ -422,6 +419,13 @@ async function sidebarProjectForPath(
 
 function renderXlideSidebarHtml(sections: readonly XlideSidebarNode[], page: XlideSidebarPageOptions = {}): string {
     const nonce = randomNonce();
+    const sidebarI18nJson = JSON.stringify({
+        copy: uiT('ui.views.sidebar.dialogCopy'),
+        copied: uiT('ui.views.sidebar.dialogCopied'),
+        copiedStatus: uiT('ui.views.sidebar.dialogCopiedStatus'),
+        copyFailedStatus: uiT('ui.views.sidebar.dialogCopyFailedStatus'),
+        settingChangeFailed: uiT('ui.views.sidebar.dialogSettingChangeFailed'),
+    }).replace(/</g, '\\u003c');
     return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -798,6 +802,7 @@ function renderXlideSidebarHtml(sections: readonly XlideSidebarNode[], page: Xli
     </main>
     <script nonce="${nonce}">
         const vscode = acquireVsCodeApi();
+        const sidebarI18n = ${sidebarI18nJson};
         let ctrlMode = false;
         function setCtrlMode(next) {
             if (ctrlMode === next) {
@@ -936,13 +941,13 @@ function renderXlideSidebarHtml(sections: readonly XlideSidebarNode[], page: Xli
                 return;
             }
             const copied = type === 'agentInstructionsCopied';
-            agentCopy.textContent = copied ? 'Copied' : 'Copy';
+            agentCopy.textContent = copied ? sidebarI18n.copied : sidebarI18n.copy;
             agentStatus.textContent = copied
-                ? 'Copied to the clipboard.'
-                : 'Could not copy. Select the text, then press Ctrl+C.';
+                ? sidebarI18n.copiedStatus
+                : sidebarI18n.copyFailedStatus;
             window.clearTimeout(agentCopyTimer);
             agentCopyTimer = window.setTimeout(() => {
-                agentCopy.textContent = 'Copy';
+                agentCopy.textContent = sidebarI18n.copy;
                 agentStatus.textContent = '';
             }, copied ? 2000 : 6000);
         });
@@ -959,7 +964,7 @@ function renderXlideSidebarHtml(sections: readonly XlideSidebarNode[], page: Xli
                 return;
             }
             mcpMirror.checked = event.data.enabled === true;
-            mcpMirrorStatus.textContent = event.data.failed ? 'Could not change the setting.' : '';
+            mcpMirrorStatus.textContent = event.data.failed ? sidebarI18n.settingChangeFailed : '';
         });
         document.addEventListener('click', (event) => {
             const dialogOpen = event.target.closest?.('[data-dialog-open]');
@@ -1070,7 +1075,7 @@ function renderSection(section: XlideSidebarNode, page: XlideSidebarPageOptions)
         ? children.map((node) => isActionSection && node.kind === 'action'
             ? renderActionNode(node)
             : renderSidebarNode(node)).join('')
-        : '<div class="empty">No items</div>'}
+        : `<div class="empty">${escapeHtml(uiT('ui.views.sidebar.noItems'))}</div>`}
         </div>
     </section>${dialogs}`;
 }
@@ -1084,30 +1089,39 @@ function renderSection(section: XlideSidebarNode, page: XlideSidebarPageOptions)
  * its edits into the tree, when this build offers it.
  */
 function renderAgentInstructionsDialog(mcpEditMirror: boolean | undefined): string {
-    const steps = AGENT_INSTRUCTIONS_STEPS
-        .map((step) => `<li>${escapeHtml(step).replace(/`([^`]+)`/g, '<code>$1</code>')}</li>`)
+    const stepKeys = [
+        'ui.views.sidebar.agentStep1',
+        'ui.views.sidebar.agentStep2',
+        'ui.views.sidebar.agentStep3',
+        'ui.views.sidebar.agentStep4',
+        'ui.views.sidebar.agentStep5',
+        'ui.views.sidebar.agentStep6',
+    ];
+    const steps = stepKeys
+        .map((key) => `<li>${escapeHtml(uiT(key)).replace(/`([^`]+)`/g, '<code>$1</code>')}</li>`)
         .join('');
     const mirror = mcpEditMirror === undefined ? '' : `
             <div class="agentMirror">
                 <label class="agentMirrorToggle">
                     <input type="checkbox" data-mcp-mirror aria-describedby="agent-mcp-mirror-hint"${mcpEditMirror ? ' checked' : ''}>
-                    <span>${escapeHtml(MCP_EDIT_MIRROR_LABEL)}</span>
+                    <span>${escapeHtml(uiT('ui.views.sidebar.mcpEditMirrorLabel'))}</span>
                 </label>
-                <p class="agentMirrorHint" id="agent-mcp-mirror-hint">${escapeHtml(MCP_EDIT_MIRROR_HINT)}</p>
+                <p class="agentMirrorHint" id="agent-mcp-mirror-hint">${escapeHtml(uiT('ui.views.sidebar.mcpEditMirrorHint'))}</p>
                 <span class="agentStatus" id="agent-mcp-mirror-status" role="status"></span>
             </div>`;
+    const closeLabel = uiT('ui.views.sidebar.dialogClose');
     return `<div class="dialogBackdrop" id="agent-instructions-dialog" data-dialog hidden>
         <div class="dialogCard agentCard" role="dialog" aria-modal="true" aria-labelledby="agent-instructions-title" aria-describedby="agent-instructions-steps">
             <div class="dialogHead">
-                <div class="dialogTitle" id="agent-instructions-title">Agent Instructions</div>
-                <button class="dialogClose" type="button" data-dialog-close aria-label="Close" title="Close (Esc)">&times;</button>
+                <div class="dialogTitle" id="agent-instructions-title">${escapeHtml(uiT('ui.views.sidebar.agentDialogTitle'))}</div>
+                <button class="dialogClose" type="button" data-dialog-close aria-label="${escapeAttr(closeLabel)}" title="${escapeAttr(uiT('ui.views.sidebar.dialogCloseEsc'))}">&times;</button>
             </div>
             <ol class="agentSteps" id="agent-instructions-steps">${steps}</ol>${mirror}
-            <label class="agentTextLabel" for="agent-instructions-text">Instructions for your agent</label>
+            <label class="agentTextLabel" for="agent-instructions-text">${escapeHtml(uiT('ui.views.sidebar.agentInstructionsForAgent'))}</label>
             <textarea class="agentText" id="agent-instructions-text" readonly spellcheck="false">${escapeHtml(AGENT_INSTRUCTIONS)}</textarea>
             <div class="agentActions">
-                <button type="button" data-agent-copy data-dialog-focus>Copy</button>
-                <button class="secondary" type="button" data-dialog-close>Close</button>
+                <button type="button" data-agent-copy data-dialog-focus>${escapeHtml(uiT('ui.views.sidebar.dialogCopy'))}</button>
+                <button class="secondary" type="button" data-dialog-close>${escapeHtml(closeLabel)}</button>
                 <span class="agentStatus" id="agent-instructions-status" role="status"></span>
             </div>
         </div>

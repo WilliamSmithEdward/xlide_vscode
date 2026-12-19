@@ -27,6 +27,8 @@ import { WEBVIEW_BODY_CSS } from './webview/styles';
 import { renderWebviewTemplate } from './webview/templates';
 import { registerXlideCommand } from './xlideCommandRegistration';
 import { errorMessage } from './util/errors';
+import { hasActiveUiMessages, uiT } from './uiI18n';
+import { CANONICAL_UI_WEBVIEWS_MESSAGES } from './uiI18nWebviewsCatalog';
 
 interface XlideGlobalSettingsRuleOption {
     code: string;
@@ -54,11 +56,11 @@ interface XlideGlobalSettingsMessage {
 
 const SETTING_KEY_SET = new Set<string>(XLIDE_GLOBAL_SETTING_KEYS);
 
-const SETTING_SECTIONS: ReadonlyArray<{ id: XlideGlobalSettingSection; title: string }> = [
-    { id: 'office', title: 'Office Integration' },
-    { id: 'editor', title: 'Editor And Diagnostics' },
-    { id: 'docs', title: 'Documentation' },
-    { id: 'analysis', title: 'Analysis' },
+const SETTING_SECTIONS: ReadonlyArray<{ id: XlideGlobalSettingSection; titleKey: string }> = [
+    { id: 'office', titleKey: 'ui.webviews.globalSettings.section.office' },
+    { id: 'editor', titleKey: 'ui.webviews.globalSettings.section.editor' },
+    { id: 'docs', titleKey: 'ui.webviews.globalSettings.section.docs' },
+    { id: 'analysis', titleKey: 'ui.webviews.globalSettings.section.analysis' },
 ];
 
 function registerXlideGlobalSettingsWebview(out: vscode.OutputChannel): vscode.Disposable {
@@ -70,6 +72,7 @@ function registerXlideGlobalSettingsWebview(out: vscode.OutputChannel): vscode.D
             return;
         }
         renderDirty = false;
+        panel.title = uiT('ui.webviews.globalSettings.title');
         panel.webview.html = renderXlideGlobalSettingsHtml(
             panel.webview,
             buildXlideGlobalSettingsModel(vscode.workspace.getConfiguration('xlide')),
@@ -86,7 +89,7 @@ function registerXlideGlobalSettingsWebview(out: vscode.OutputChannel): vscode.D
 
         panel = vscode.window.createWebviewPanel(
             'xlide.globalSettings',
-            'XLIDE Global Settings',
+            uiT('ui.webviews.globalSettings.title'),
             vscode.ViewColumn.Active,
             {
                 // No retainContextWhenHidden: the document is rebuilt on every
@@ -112,7 +115,7 @@ function registerXlideGlobalSettingsWebview(out: vscode.OutputChannel): vscode.D
                     );
                 } catch (err) {
                     const error = errorMessage(err);
-                    const message = `XLIDE: Settings update failed: ${error}`;
+                    const message = uiT('ui.webviews.globalSettings.updateFailed', { error });
                     out.appendLine(`[globalSettings] Settings update failed: ${error}`);
                     render(message);
                     try {
@@ -213,8 +216,15 @@ function renderXlideGlobalSettingsHtml(
     const model = maybeModel ?? webviewOrModel as XlideGlobalSettingsModel;
     const nonce = randomNonce();
     const settingProblems = settingProblemsByKey(model.problems);
-    return renderWebviewTemplate('assets/webview/globalSettings.html', {
-        head: webviewHeadHtml(nonce, 'XLIDE Global Settings'),
+    let js = renderWebviewTemplate('assets/webview/globalSettings.js', {});
+    if (hasActiveUiMessages()) {
+        js = js.replace(
+            "'XLIDE settings update failed'",
+            () => JSON.stringify(uiT('ui.webviews.globalSettings.updateFailedFallback')),
+        );
+    }
+    let html = renderWebviewTemplate('assets/webview/globalSettings.html', {
+        head: webviewHeadHtml(nonce, uiT('ui.webviews.globalSettings.title')),
         nonce,
         toastClass: initialError ? ' visible' : '',
         toastText: initialError ? escapeHtml(initialError) : '',
@@ -224,10 +234,19 @@ function renderXlideGlobalSettingsHtml(
         }),
         problemBanner: model.problems.length > 0 ? `<div class="problemBanner">${escapeHtml(model.problems.length === 1
         ? model.problems[0].message
-        : `${model.problems.length} XLIDE settings need attention.`)}</div>` : '',
-        sections: SETTING_SECTIONS.map((section) => renderSettingsSection(model, settingProblems, section)).join('\n        '),
-        js: renderWebviewTemplate('assets/webview/globalSettings.js', {}),
+        : uiT('ui.webviews.globalSettings.problemsNeedAttention', { count: model.problems.length }))}</div>` : '',
+        sections: SETTING_SECTIONS.map((section) => renderSettingsSection(model, settingProblems, {
+            id: section.id,
+            title: uiT(section.titleKey),
+        })).join('\n        '),
+        js,
     });
+    if (hasActiveUiMessages()) {
+        html = html
+            .replace('<h1>XLIDE Global Settings</h1>', () => `<h1>${escapeHtml(uiT('ui.webviews.globalSettings.title'))}</h1>`)
+            .replace('<div class="subtitle">VS Code / Machine</div>', () => `<div class="subtitle">${escapeHtml(uiT('ui.webviews.globalSettings.subtitle'))}</div>`);
+    }
+    return html;
 }
 
 function renderSettingsSection(
@@ -302,7 +321,7 @@ function renderEnumSetting(
     const current = String(settingValue(model, key, values[0] ?? ''));
     return renderSettingCard(model, problems, key, title, `
         <select data-setting-kind="enum" data-setting-key="${escapeAttr(key)}" aria-label="${escapeAttr(title)}">
-            ${values.map((value) => `<option value="${escapeAttr(value)}"${value === current ? ' selected' : ''}>${escapeHtml(titleCase(value))}</option>`).join('')}
+            ${values.map((value) => `<option value="${escapeAttr(value)}"${value === current ? ' selected' : ''}>${escapeHtml(settingOptionLabel(value))}</option>`).join('')}
         </select>
     `);
 }
@@ -318,7 +337,7 @@ function renderVisibleSeveritiesSetting(
         <div class="severitySet">
             ${ANALYSIS_SEVERITIES.map((severity) => `<label class="severityRow">
                 <input type="checkbox" data-severity-filter value="${escapeAttr(severity)}"${selected.has(severity) ? ' checked' : ''}>
-                <span>${escapeHtml(titleCase(severity))}</span>
+                <span>${escapeHtml(settingOptionLabel(severity))}</span>
             </label>`).join('')}
         </div>
     `);
@@ -348,10 +367,10 @@ function renderRulePickerSetting(
     }).join('');
     return renderSettingCard(model, problems, key, title, `
         <div class="ruleTools">
-            <input type="search" id="ruleSearch" aria-label="Search Analysis Rules" placeholder="Search Rules">
+            <input type="search" id="ruleSearch" aria-label="${escapeAttr(uiT('ui.webviews.globalSettings.searchRulesAria'))}" placeholder="${escapeAttr(uiT('ui.webviews.globalSettings.searchRulesPlaceholder'))}">
         </div>
         <div class="ruleList" id="ruleList" aria-label="${escapeAttr(title)}">
-            ${rows || '<div class="empty">No rules</div>'}
+            ${rows || `<div class="empty">${escapeHtml(uiT('ui.webviews.globalSettings.noRules'))}</div>`}
         </div>
     `, 'wide');
 }
@@ -371,14 +390,14 @@ function renderRuleSeverityOverridesSetting(
             <div class="ruleTitle">${escapeHtml(rule.title)}</div>
             <div class="code">${escapeHtml(rule.code)}</div>
         </div>
-        <select data-rule-severity data-rule-code="${escapeAttr(rule.code)}" aria-label="${escapeAttr(`${rule.title} Severity Override`)}">
-            <option value=""${overrides[rule.code] ? '' : ' selected'}>Default (${escapeHtml(rule.defaultSeverity)})</option>
-            ${rule.allowedSeverityOverrides.map((severity) => `<option value="${escapeAttr(severity)}"${overrides[rule.code] === severity ? ' selected' : ''}>${escapeHtml(titleCase(severity))}</option>`).join('')}
+        <select data-rule-severity data-rule-code="${escapeAttr(rule.code)}" aria-label="${escapeAttr(uiT('ui.webviews.globalSettings.severityOverrideAria', { title: rule.title }))}">
+            <option value=""${overrides[rule.code] ? '' : ' selected'}>${escapeHtml(uiT('ui.webviews.globalSettings.defaultSeverity', { severity: rule.defaultSeverity }))}</option>
+            ${rule.allowedSeverityOverrides.map((severity) => `<option value="${escapeAttr(severity)}"${overrides[rule.code] === severity ? ' selected' : ''}>${escapeHtml(settingOptionLabel(severity))}</option>`).join('')}
         </select>
     </div>`).join('');
     return renderSettingCard(model, problems, key, title, `
         <div class="overrideList" id="overrideList">
-            ${rows || '<div class="empty">No severity overrides available</div>'}
+            ${rows || `<div class="empty">${escapeHtml(uiT('ui.webviews.globalSettings.noSeverityOverrides'))}</div>`}
         </div>
     `, 'wide');
 }
@@ -401,9 +420,9 @@ function renderSettingCard(
         <div class="cardHeader">
             <div class="titleBlock">
                 <h3>${escapeHtml(title)}${infoBubble}</h3>
-                <div class="source">Source: ${escapeHtml(sourceLabel(settingSource(model, key)))}</div>
+                <div class="source">${escapeHtml(uiT('ui.webviews.globalSettings.sourcePrefix', { source: sourceLabel(settingSource(model, key)) }))}</div>
             </div>
-            <button type="button" data-reset-setting="${escapeAttr(key)}">Reset</button>
+            <button type="button" data-reset-setting="${escapeAttr(key)}">${escapeHtml(uiT('ui.webviews.globalSettings.reset'))}</button>
         </div>
         <div class="cardBody">
             ${body}
@@ -455,12 +474,19 @@ function settingProblemsByKey(
 function sourceLabel(source: ResolvedXlideGlobalSetting<unknown>['source']): string {
     switch (source) {
         case 'machine':
-            return 'Machine';
+            return uiT('ui.webviews.globalSettings.source.machine');
         case 'default':
-            return 'Default';
+            return uiT('ui.webviews.globalSettings.source.default');
         default:
-            return 'Unknown';
+            return uiT('ui.webviews.globalSettings.source.unknown');
     }
+}
+
+function settingOptionLabel(value: string): string {
+    const key = `ui.webviews.globalSettings.option.${value}`;
+    return Object.prototype.hasOwnProperty.call(CANONICAL_UI_WEBVIEWS_MESSAGES, key)
+        ? uiT(key)
+        : titleCase(value);
 }
 
 function isXlideGlobalSettingKey(value: unknown): value is XlideGlobalSettingKey {

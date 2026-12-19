@@ -1,25 +1,78 @@
-import { describe, expect, it } from 'vitest';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
 	DEFAULT_XLIDE_LANGUAGE,
+	detectPreferredXlideLanguage,
 	LOCALIZATION_ISSUES_URL,
 	LOCALIZATION_POPUP_COPY,
 	LOCALIZATION_README_URL,
 	normalizeXlideLanguage,
 	renderLanguagePickerHtml,
+	resolveInitialPopupLanguage,
 	XLIDE_LANGUAGE_OPTIONS,
 	XLIDE_LANGUAGE_VALUES,
 } from '../../src/localizationCore';
+import '../../src/uiI18nCatalog';
+import {
+	getCanonicalUiMessages,
+	resetUiMessages,
+	setUiMessages,
+	uiT,
+	validateUiLocaleCatalog,
+} from '../../src/uiI18n';
+import { buildXlideSidebarModel } from '../../src/xlideSidebarModel';
 import { AnalysisWorkerState } from '../../src/analysisWorkerLogic';
 import { resetAnalyzerMessages } from '../../src/analyzer';
 
-describe('XLIDE localization UX and worker propagation (#1875)', () => {
+const SRC_ROOT = path.resolve(__dirname, '../../src');
+
+function collectExtensionTsFiles(dir: string): string[] {
+	const out: string[] = [];
+	for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+		const full = path.join(dir, entry.name);
+		if (entry.isDirectory()) {
+			if (entry.name === 'analyzer') {
+				continue;
+			}
+			out.push(...collectExtensionTsFiles(full));
+		} else if (entry.isFile() && entry.name.endsWith('.ts')) {
+			out.push(full);
+		}
+	}
+	return out;
+}
+
+afterEach(() => {
+	resetUiMessages();
+	resetAnalyzerMessages();
+});
+
+describe('XLIDE localization UX, UI i18n seam, and worker propagation (#1875)', () => {
 	it('normalizes supported language codes with en fallback', () => {
 		expect(normalizeXlideLanguage('en')).toBe('en');
 		expect(normalizeXlideLanguage('JA')).toBe('ja');
 		expect(normalizeXlideLanguage(' ja ')).toBe('ja');
-		expect(normalizeXlideLanguage('fr')).toBe(DEFAULT_XLIDE_LANGUAGE);
+		expect(normalizeXlideLanguage('xx-unknown')).toBe(DEFAULT_XLIDE_LANGUAGE);
 		expect(normalizeXlideLanguage(undefined)).toBe(DEFAULT_XLIDE_LANGUAGE);
 		expect(XLIDE_LANGUAGE_OPTIONS.map((o) => o.code)).toEqual([...XLIDE_LANGUAGE_VALUES]);
+	});
+
+	it('auto-detects vscode.env.language for the initial popup and falls back to en when unavailable', () => {
+		expect(detectPreferredXlideLanguage('ja')).toBe('ja');
+		expect(detectPreferredXlideLanguage('ja-JP')).toBe('ja');
+		expect(detectPreferredXlideLanguage('JA_jp')).toBe('ja');
+		expect(detectPreferredXlideLanguage('en-US')).toBe('en');
+		expect(detectPreferredXlideLanguage('tlh-KL')).toBe('en');
+		expect(detectPreferredXlideLanguage('')).toBe('en');
+		expect(detectPreferredXlideLanguage(undefined)).toBe('en');
+
+		// Unconfigured xlide.language uses detected vscode.env.language
+		expect(resolveInitialPopupLanguage(undefined, 'ja-JP')).toBe('ja');
+		expect(resolveInitialPopupLanguage(undefined, 'tlh-KL')).toBe('en');
+		// Explicit user setting takes precedence over vscode.env.language
+		expect(resolveInitialPopupLanguage('en', 'ja-JP')).toBe('en');
+		expect(resolveInitialPopupLanguage('ja', 'en-US')).toBe('ja');
 	});
 
 	it('provides complete localized popup copy for every supported language', () => {
@@ -33,56 +86,117 @@ describe('XLIDE localization UX and worker propagation (#1875)', () => {
 	});
 
 	it('renders the language picker popup with banner, dropdown, checkbox, and localized disclaimer', () => {
-		const html = renderLanguagePickerHtml('en', true, false);
-		expect(html).toContain('XLIDE is now actively developing localization support!');
-		expect(html).toContain(LOCALIZATION_README_URL);
-		expect(html).toContain('value="en" selected');
-		expect(html).toContain('value="ja"');
-		expect(html).toContain("Don&#39;t show this again");
-		expect(html).toContain('Non-English language has been fully AI generated.');
-		expect(html).toContain(LOCALIZATION_ISSUES_URL);
-		expect(html).toContain('applyCopy(select.value)');
+		const enHtml = renderLanguagePickerHtml('en', true, false);
+		expect(enHtml).toContain('XLIDE is now actively developing localization support!');
+		expect(enHtml).toContain(LOCALIZATION_README_URL);
+		expect(enHtml).toContain('value="en" selected');
+		expect(enHtml).toContain('value="ja"');
+		expect(enHtml).toContain("Don&#39;t show this again");
+		expect(enHtml).toContain('Non-English language has been fully AI generated.');
+		expect(enHtml).toContain(LOCALIZATION_ISSUES_URL);
+		expect(enHtml).toContain('applyCopy(select.value)');
+
+		const jaHtml = renderLanguagePickerHtml('ja', true, false);
+		expect(jaHtml).toContain('lang="ja"');
+		expect(jaHtml).toContain('value="ja" selected');
+		expect(jaHtml).toContain(LOCALIZATION_POPUP_COPY.ja.disclaimerBefore);
+	});
+
+	it('localizes runtime extension UI surfaces via setUiMessages with per-key en fallback', () => {
+		expect(uiT('ui.views.sidebar.sectionWelcome')).toBe('Welcome');
+		setUiMessages({
+			'ui.views.sidebar.sectionWelcome': 'ようこそ',
+		});
+		const model = buildXlideSidebarModel({});
+		expect(model[0]?.label).toBe('ようこそ');
+		// Unoverridden keys still fall back to canonical English
+		expect(model[1]?.label).toBe('Agentic AI');
+	});
+
+	it('guardrail: every literal uiT(...) key in src/ exists in canonical UI messages and has no positional placeholders', () => {
+		const canonical = getCanonicalUiMessages();
+		expect(Object.keys(canonical).length).toBeGreaterThan(1300);
+
+		const files = collectExtensionTsFiles(SRC_ROOT);
+		const callRe = /\buiT\(\s*(['"])([^'"]+)\1/g;
+		const missingInCatalog: Array<{ file: string; key: string }> = [];
+
+		for (const file of files) {
+			const content = fs.readFileSync(file, 'utf8');
+			callRe.lastIndex = 0;
+			let match: RegExpExecArray | null;
+			while ((match = callRe.exec(content)) !== null) {
+				const key = match[2];
+				if (!(key in canonical)) {
+					missingInCatalog.push({ file: path.relative(SRC_ROOT, file), key });
+				}
+			}
+		}
+		expect(missingInCatalog).toEqual([]);
+
+		const positionalTemplates = Object.entries(canonical)
+			.filter(([, value]) => /\{\d+\}/.test(value))
+			.map(([key]) => key);
+		expect(positionalTemplates).toEqual([]);
+	});
+
+	it('validates every shipped locales/ui.*.json pack against the canonical UI catalog', () => {
+		const localesDir = path.resolve(__dirname, '../../locales');
+		const uiFiles = fs.readdirSync(localesDir)
+			.filter((name) => name.startsWith('ui.') && name.endsWith('.json'))
+			.sort();
+		if (uiFiles.length === 0) {
+			return;
+		}
+		const canonical = getCanonicalUiMessages();
+		const canonicalKeys = Object.keys(canonical);
+		const strayControlRe = /[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFD]/;
+
+		for (const file of uiFiles) {
+			const raw = fs.readFileSync(path.join(localesDir, file), 'utf8');
+			expect(strayControlRe.test(raw), `${file} contains stray control or replacement characters`).toBe(false);
+			const catalog = JSON.parse(raw) as Record<string, string>;
+			expect(validateUiLocaleCatalog(catalog), `${file} validation issues`).toEqual([]);
+			const missing = canonicalKeys.filter((k) => !(k in catalog));
+			expect(missing, `${file} missing canonical UI keys`).toEqual([]);
+		}
 	});
 
 	it('propagates setMessages to AnalysisWorkerState and invalidates cached diagnostics', () => {
 		const worker = new AnalysisWorkerState();
 		const source = 'Sub Demo()\r\n    Dim s As String\r\n    s = ""\r\nEnd Sub\r\n';
-		try {
-			const enRes = worker.handle({
-				kind: 'analyze',
-				requestId: 1,
-				docKey: 'doc:test',
-				source,
-				moduleName: 'Module1',
-			});
-			expect(enRes?.kind).toBe('result');
-			if (enRes?.kind === 'result') {
-				const emptyStr = enRes.diagnostics.find((d) => d.code === 'empty-string-literal');
-				expect(emptyStr?.message).toContain('use vbNullString instead');
-			}
-
-			worker.handle({
-				kind: 'setMessages',
-				messages: {
-					'vba.diag.emptyStringLiteral': '空の文字列の代わりに vbNullString を使用してください。',
-				},
-			});
-
-			const jaRes = worker.handle({
-				kind: 'analyze',
-				requestId: 2,
-				docKey: 'doc:test',
-				source,
-				moduleName: 'Module1',
-			});
-			expect(jaRes?.kind).toBe('result');
-			if (jaRes?.kind === 'result') {
-				const emptyStr = jaRes.diagnostics.find((d) => d.code === 'empty-string-literal');
-				expect(emptyStr?.message).toBe('空の文字列の代わりに vbNullString を使用してください。');
-			}
-		} finally {
-			worker.handle({ kind: 'setMessages', messages: null });
-			resetAnalyzerMessages();
+		const enRes = worker.handle({
+			kind: 'analyze',
+			requestId: 1,
+			docKey: 'doc:test',
+			source,
+			moduleName: 'Module1',
+		});
+		expect(enRes?.kind).toBe('result');
+		if (enRes?.kind === 'result') {
+			const emptyStr = enRes.diagnostics.find((d) => d.code === 'empty-string-literal');
+			expect(emptyStr?.message).toContain('use vbNullString instead');
 		}
+
+		worker.handle({
+			kind: 'setMessages',
+			messages: {
+				'vba.diag.emptyStringLiteral': '空の文字列の代わりに vbNullString を使用してください。',
+			},
+		});
+
+		const jaRes = worker.handle({
+			kind: 'analyze',
+			requestId: 2,
+			docKey: 'doc:test',
+			source,
+			moduleName: 'Module1',
+		});
+		expect(jaRes?.kind).toBe('result');
+		if (jaRes?.kind === 'result') {
+			const emptyStr = jaRes.diagnostics.find((d) => d.code === 'empty-string-literal');
+			expect(emptyStr?.message).toBe('空の文字列の代わりに vbNullString を使用してください。');
+		}
+		worker.handle({ kind: 'setMessages', messages: null });
 	});
 });

@@ -8,6 +8,8 @@
 //
 // Desktop only, like the keybindings: there is no Office to open in a browser.
 
+import './uiI18nViewsCatalog';
+import { uiT } from './uiI18n';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { findMacroContainerFiles, onDidChangeXlideIgnore } from './macroContainerDiscovery';
@@ -21,12 +23,16 @@ import {
 } from './projectTarget';
 
 /** Why the ladder chose the file, as the end of a sentence. */
-const REASONS: Record<ProjectTargetSource, string> = {
-    sidebarSelection: 'it is the file selected in the XLIDE sidebar',
-    activeEditor: 'a module of it is the editor in front',
-    lastOpened: 'it is the file you last had a module open from',
-    singleProject: 'it is the only one in this window',
+const REASON_KEYS: Record<ProjectTargetSource, string> = {
+    sidebarSelection: 'ui.views.openTarget.reasonSidebarSelection',
+    activeEditor: 'ui.views.openTarget.reasonActiveEditor',
+    lastOpened: 'ui.views.openTarget.reasonLastOpened',
+    singleProject: 'ui.views.openTarget.reasonSingleProject',
 };
+
+function targetReason(source: ProjectTargetSource): string {
+    return uiT(REASON_KEYS[source]);
+}
 
 export interface OpenTargetHint {
     text: string;
@@ -56,17 +62,21 @@ export function openTargetHint(
     const { open, readOnly } = keys(platform);
     if (!target) {
         return {
-            text: '$(link-external) ambiguous',
-            tooltip: `${open} opens nothing: this window has ${projectCount} files, and nothing says which one. `
-                + 'Select one in the XLIDE sidebar, or open one of its modules.',
+            text: `$(link-external) ${uiT('ui.views.openTarget.ambiguous')}`,
+            tooltip: uiT('ui.views.openTarget.ambiguousTooltip', { open, count: projectCount }),
             command: 'xlide.sidebar.focus',
         };
     }
     const name = path.basename(target.filePath);
     return {
         text: `$(link-external) ${name}`,
-        tooltip: `${open} opens ${name} in ${containerAppNameForPath(target.filePath)} (${readOnly} opens it read-only), `
-            + `because ${REASONS[target.source]}.`,
+        tooltip: uiT('ui.views.openTarget.resolvedTooltip', {
+            open,
+            name,
+            app: containerAppNameForPath(target.filePath),
+            readOnly,
+            reason: targetReason(target.source),
+        }),
         command: 'xlide.openInOfficeApp',
     };
 }
@@ -81,7 +91,7 @@ export class OpenTargetStatusBar implements vscode.Disposable {
 
     constructor(private readonly workspaceState: vscode.Memento) {
         this.item = vscode.window.createStatusBarItem('xlide.openTarget', vscode.StatusBarAlignment.Left, 99);
-        this.item.name = 'XLIDE: Where Open in Office Application Goes';
+        this.item.name = uiT('ui.views.openTarget.statusBarName');
         const projectsChanged = (): void => {
             this.projects = undefined;
             this.render();
@@ -97,6 +107,10 @@ export class OpenTargetStatusBar implements vscode.Disposable {
             vscode.window.onDidChangeActiveTextEditor(() => this.render()),
             onDidChangeProjectTargetInputs(() => this.render()),
         );
+        this.render();
+    }
+
+    refresh(): void {
         this.render();
     }
 
@@ -126,6 +140,7 @@ export class OpenTargetStatusBar implements vscode.Disposable {
                 this.item.hide();
                 return;
             }
+            this.item.name = uiT('ui.views.openTarget.statusBarName');
             this.item.text = hint.text;
             this.item.tooltip = hint.tooltip;
             this.item.command = hint.command;

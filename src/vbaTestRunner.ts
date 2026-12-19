@@ -5,6 +5,8 @@ import type { ModuleMember, ModuleNode, ProcedureNode, Span } from './analyzer/p
 import { lineStartOffsets, offsetToLineColumn } from './vbaSourceScan';
 import { compareVbaModulesForTreeOrder } from './moduleDisplay';
 import { measurePerformance } from './performanceTrace';
+import { uiT } from './uiI18n';
+import './uiI18nWebviewsCatalog';
 
 export const XLIDE_VBA_TEST_DIRECTIVE = '@xlide-test';
 export const VBA_TEST_DIRECTIVE_DIAGNOSTIC_CODE = 'vba-test-directive';
@@ -323,21 +325,30 @@ export function describeVbaTestSelection(selection?: VbaTestSelectionOptions): s
 
     const parts: string[] = [];
     if (normalizedSelection.moduleName) {
-        parts.push(`module ${normalizedSelection.moduleName}`);
+        parts.push(uiT('ui.webviews.vbaTestSelection.module', { moduleName: normalizedSelection.moduleName }));
     }
     if (normalizedSelection.procedureName) {
-        parts.push(`test ${normalizedSelection.procedureName}`);
+        parts.push(uiT('ui.webviews.vbaTestSelection.test', { procedureName: normalizedSelection.procedureName }));
     }
     if (normalizedSelection.testIds?.length) {
-        parts.push(`${normalizedSelection.testIds.length} selected test${normalizedSelection.testIds.length === 1 ? '' : 's'}`);
+        parts.push(uiT(
+            normalizedSelection.testIds.length === 1
+                ? 'ui.webviews.vbaTestSelection.selectedOne'
+                : 'ui.webviews.vbaTestSelection.selectedMany',
+            { count: normalizedSelection.testIds.length },
+        ));
     }
     if (normalizedSelection.includeTags?.length) {
-        parts.push(`tags ${normalizedSelection.includeTags.join(', ')}`);
+        parts.push(uiT('ui.webviews.vbaTestSelection.includeTags', {
+            tags: normalizedSelection.includeTags.join(', '),
+        }));
     }
     if (normalizedSelection.excludeTags?.length) {
-        parts.push(`excluding ${normalizedSelection.excludeTags.join(', ')}`);
+        parts.push(uiT('ui.webviews.vbaTestSelection.excludeTags', {
+            tags: normalizedSelection.excludeTags.join(', '),
+        }));
     }
-    return parts.join(', ');
+    return parts.join(uiT('ui.webviews.vbaTestSelection.separator'));
 }
 
 export function createVbaTestRunReport(input: {

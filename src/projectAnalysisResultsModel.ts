@@ -8,6 +8,8 @@ import type {
     ProjectAnalysisSummaryKind,
 } from './vbaProjectWideAnalysis';
 import { compareVbaModulesForTreeOrder, moduleTypeBadge, moduleTypeLabel } from './moduleDisplay';
+import { uiT } from './uiI18n';
+import './uiI18nWebviewsCatalog';
 
 export interface ProjectAnalysisResultRow {
     index: number;
@@ -124,16 +126,24 @@ export function buildProjectAnalysisResultsModel(result: ProjectAnalysisResult):
 
 export function buildProjectAnalysisPlainText(model: ProjectAnalysisResultsModel): string {
     const lines = [
-        `XLIDE Analysis Results - ${model.projectName}`,
-        `${model.totalProblems} problem(s), ${model.errorCount} error(s), ${model.warningCount} warning(s), ${model.moduleCount} module(s) checked.`,
-        `VBE compile-equivalent: ${model.vbeCompileEquivalentCount}; XLIDE guidance/risk: ${model.nonVbeCompileEquivalentCount}.`,
+        uiT('ui.webviews.projectAnalysis.reportHeading', { projectName: model.projectName }),
+        uiT('ui.webviews.projectAnalysis.reportCounts', {
+            totalProblems: model.totalProblems,
+            errorCount: model.errorCount,
+            warningCount: model.warningCount,
+            moduleCount: model.moduleCount,
+        }),
+        uiT('ui.webviews.projectAnalysis.reportEquivalence', {
+            vbeCount: model.vbeCompileEquivalentCount,
+            nonVbeCount: model.nonVbeCompileEquivalentCount,
+        }),
     ];
 
     if (model.suppressedCount > 0) {
-        lines.push(`Suppressed by XLIDE analysis directives: ${model.suppressedCount}.`);
+        lines.push(uiT('ui.webviews.projectAnalysis.reportSuppressed', { count: model.suppressedCount }));
     }
-    lines.push(`Categories: ${formatCountEntries(model.byCategory)}.`);
-    lines.push(`Evidence: ${formatCountEntries(model.byDiagnosticKind)}.`);
+    lines.push(uiT('ui.webviews.projectAnalysis.reportCategories', { entries: formatCountEntries(model.byCategory) }));
+    lines.push(uiT('ui.webviews.projectAnalysis.reportEvidence', { entries: formatCountEntries(model.byDiagnosticKind) }));
     lines.push('');
 
     for (const group of model.groups) {
@@ -165,7 +175,7 @@ function problemToRow(
         endColumn: problem.endColumn,
         severity: problem.severity,
         code: problem.code ?? '',
-        ruleTitle: problem.ruleTitle ?? problem.code ?? 'Diagnostic',
+        ruleTitle: problem.ruleTitle ?? problem.code ?? uiT('ui.webviews.projectAnalysis.defaultRuleTitle'),
         category: problem.category ?? 'uncategorized',
         diagnosticKind: problem.diagnosticKind ?? 'unknown',
         vbeCompileEquivalent: problem.vbeCompileEquivalent === true,
@@ -186,6 +196,6 @@ function countEntries<K extends string>(counts: Partial<Record<K, number>>): Arr
 
 function formatCountEntries<K extends string>(entries: readonly { name: K; count: number }[]): string {
     return entries.length === 0
-        ? 'none'
+        ? uiT('ui.webviews.projectAnalysis.none')
         : entries.map((entry) => `${entry.name} ${entry.count}`).join(', ');
 }
