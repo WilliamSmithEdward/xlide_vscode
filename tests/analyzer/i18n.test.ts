@@ -249,4 +249,30 @@ describe('analyzer host-agnostic i18n seam (#1875)', () => {
 			.map(([key]) => key);
 		expect(positionalTemplates).toEqual([]);
 	});
+
+	it('validates every shipped locales/*.json pack against the canonical catalog', () => {
+		const localesDir = path.resolve(__dirname, '../../locales');
+		const localeFiles = fs.readdirSync(localesDir).filter((name) => name.endsWith('.json')).sort();
+		expect(localeFiles).toContain('ja.json');
+
+		const canonical = getCanonicalAnalyzerMessages();
+		const canonicalKeys = Object.keys(canonical);
+		const strayControlRe = /[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFD]/;
+
+		for (const file of localeFiles) {
+			const raw = fs.readFileSync(path.join(localesDir, file), 'utf8');
+			expect(strayControlRe.test(raw), `${file} contains stray control or replacement characters`).toBe(false);
+			const catalog = JSON.parse(raw) as Record<string, string>;
+			expect(validateLocaleCatalog(catalog), `${file} validation issues`).toEqual([]);
+			if (file === 'ja.json') {
+				const missing = canonicalKeys.filter((k) => !(k in catalog));
+				expect(missing).toEqual([]);
+
+				setAnalyzerMessages(catalog);
+				const diags = analyzeModule('Sub Demo()\r\n    Dim s As String\r\n    s = ""\r\nEnd Sub\r\n');
+				const emptyStr = diags.find((d) => d.code === 'empty-string-literal');
+				expect(emptyStr?.message).toBe(catalog['vba.diag.emptyStringLiteral']);
+			}
+		}
+	});
 });

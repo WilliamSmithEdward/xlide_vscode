@@ -43,6 +43,7 @@ import { createRecordedOutputChannel } from './xlideOutputLog';
 import { setHostCoordinationLog } from './officeWriteCoordinator';
 import { setAnalysisFailureLog } from './analysisFailureLog';
 import { registerXlideGlobalSettingsWebview } from './globalSettingsWebview';
+import { registerXlideLocalization } from './localization';
 import {
     setXlideGlobalSettingValue,
     xlideExplorerAutoExpandCollapseFromConfig,
@@ -292,13 +293,23 @@ export function activate(context: vscode.ExtensionContext): void {
     if (errorWorkerClient) {
         context.subscriptions.push(new vscode.Disposable(() => errorWorkerClient.dispose()));
     }
-    const { index: vbaIndex, projectIndexService } = registerVbaLanguageProviders(
+    const { index: vbaIndex, projectIndexService, refreshDiagnostics } = registerVbaLanguageProviders(
         context,
         bridge,
         analysisWorkerClient,
         (line: string) => out.appendLine(line),
         errorWorkerClient,
     );
+    const localization = registerXlideLocalization({
+        context,
+        log: (line: string) => out.appendLine(line),
+        onMessagesApplied: (messages) => {
+            analysisWorkerClient?.setMessages?.(messages);
+            errorWorkerClient?.setMessages?.(messages);
+            refreshDiagnostics();
+        },
+    });
+    context.subscriptions.push(...localization.disposables);
     registerVbaEditorCommands(context);
     registerXlideVbaLanguageSync(context, out);
     void ensureXlideVbaEditorOverrides(out);

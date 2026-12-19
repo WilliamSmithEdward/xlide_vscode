@@ -206,6 +206,8 @@ export interface AnalysisWorker extends ProjectAnalysisWorker {
     analyze(request: WorkerAnalyzeRequest): Promise<WorkerAnalyzeResult>;
     /** Drops a document's cached analysis when its editor closes. */
     forget(docKey: string): void;
+    /** Propagates the active analyzer message catalog to the worker thread. */
+    setMessages?(messages: Readonly<Record<string, string>> | null): void;
     dispose(): void;
 }
 

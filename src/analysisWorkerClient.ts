@@ -90,6 +90,7 @@ export class AnalysisWorkerClient {
 	private readonly _seededGenerations = new Map<string, number>();
 
 	private readonly _seedProviders = new Map<string, () => WorkerSeed>();
+	private _activeMessages: Readonly<Record<string, string>> | null = null;
 
 	constructor(
 		private readonly _workerPath: string,
@@ -233,6 +234,14 @@ export class AnalysisWorkerClient {
 		}
 	}
 
+	/** Propagates the active analyzer message catalog to the worker thread. */
+	setMessages(messages: Readonly<Record<string, string>> | null): void {
+		this._activeMessages = messages ? { ...messages } : null;
+		if (this._worker && !this._failed) {
+			this._worker.postMessage({ kind: 'setMessages', messages: this._activeMessages } satisfies AnalysisWorkerRequest);
+		}
+	}
+
 	private _cancelLiveDocument(docKey: string): void {
 		for (const pending of this._pending.values()) {
 			if (pending.request.docKey === docKey && pending.cancellation) { Atomics.store(pending.cancellation, 0, 1); }
@@ -274,6 +283,9 @@ export class AnalysisWorkerClient {
 				}
 			});
 			this._worker = worker;
+			if (this._activeMessages !== null) {
+				worker.postMessage({ kind: 'setMessages', messages: this._activeMessages } satisfies AnalysisWorkerRequest);
+			}
 			this._log?.('Analysis worker started.');
 			return worker;
 		} catch (err) {

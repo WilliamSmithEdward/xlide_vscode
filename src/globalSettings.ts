@@ -16,6 +16,12 @@ import {
     type VbaSmartBlockLayout,
 } from './vbaSmartEnter';
 import { normalizeDiagnosticRuleCode } from './analyzer/diagnostics/ruleMetadata';
+import {
+    DEFAULT_XLIDE_LANGUAGE,
+    normalizeXlideLanguage,
+    XLIDE_LANGUAGE_VALUES,
+    type XlideLanguage,
+} from './localizationCore';
 
 type XlideGlobalSettingSeverity = 'warning';
 
@@ -68,6 +74,7 @@ interface XlideGlobalSettingValues {
     'analysis.ignoreFilesOutsideTree': boolean;
     'analysis.untrackedRules': string[];
     'analysis.ruleSeverityOverrides': AnalysisRuleSeverityOverrides;
+    'language': XlideLanguage;
     'performance.trace': boolean;
 }
 
@@ -476,6 +483,25 @@ const XLIDE_GLOBAL_SETTINGS: {
             control: { kind: 'ruleSeverityOverrides' },
         },
     },
+    'language': {
+        defaultValue: (): XlideLanguage => DEFAULT_XLIDE_LANGUAGE,
+        normalize: normalizeXlideLanguage,
+        validate: (values, problems, key) => expectEnum(values, problems, key, XLIDE_LANGUAGE_VALUES),
+        manifest: {
+            type: 'string',
+            enum: XLIDE_LANGUAGE_VALUES,
+            enumDescriptions: [
+                'English',
+                '日本語 (Japanese) - AI generated',
+            ],
+        },
+        webviewCard: {
+            section: 'editor',
+            label: 'Language',
+            description: 'Display language for XLIDE analyzer diagnostics, rule titles, quick fixes, hover labels, and refactorings. Non-English languages are currently AI generated.',
+            control: { kind: 'enum', values: XLIDE_LANGUAGE_VALUES },
+        },
+    },
     'performance.trace': {
         defaultValue: () => false,
         normalize: normalizeBoolean(false),
@@ -644,6 +670,10 @@ function xlideVb6CodePageFromConfig(config: vscode.WorkspaceConfiguration) {
 }
 
 
+
+function xlideLanguageFromConfig(config: vscode.WorkspaceConfiguration) {
+    return xlideGlobalSettingFromConfig(config, 'language');
+}
 
 function xlidePerformanceTraceFromConfig(config: vscode.WorkspaceConfiguration) {
     return xlideGlobalSettingFromConfig(config, 'performance.trace');
@@ -970,6 +1000,7 @@ export {
     xlideOutlineAutoExpandCollapseFromConfig,
     xlideGlobalSettingCards,
     xlideGlobalSettingManifest,
+    xlideLanguageFromConfig,
     xlidePerformanceTraceFromConfig,
     xlideVb6CodePageFromConfig,
 };

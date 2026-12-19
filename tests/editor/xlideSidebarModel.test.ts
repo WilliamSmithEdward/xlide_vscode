@@ -38,6 +38,7 @@ describe('xlideSidebarModel', () => {
         ]);
         expect(sectionOf(model, 'settings').children?.map((node) => [node.label, node.description])).toEqual([
             ['Global Settings', 'VS Code / Machine'],
+            ['Language', 'English'],
         ]);
         expect(sectionOf(model, 'settings').children?.[0]?.command?.command).toBe('xlide.openGlobalSettings');
         expect(sectionOf(model, 'support').children?.map((node) => node.label)).toEqual([

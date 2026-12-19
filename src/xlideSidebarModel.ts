@@ -2,6 +2,13 @@ import { projectIdentityKey } from './projectIdentity';
 import { containerAppNameForPath } from './macroContainerUi';
 import { officeHostForPath } from './officeHostApps';
 import type { ProjectTargetSource } from './projectTarget';
+import {
+    DEFAULT_XLIDE_LANGUAGE,
+    normalizeXlideLanguage,
+    XLIDE_LANGUAGE_OPTIONS,
+    xlideLanguageOptionFor,
+    type XlideLanguage,
+} from './localizationCore';
 
 type XlideSidebarNodeKind = 'section' | 'status' | 'action' | 'select';
 type XlideSidebarStatus = 'pass' | 'warn' | 'fail' | 'unknown';
@@ -57,6 +64,7 @@ interface XlideSidebarNode {
 interface XlideSidebarModelInput {
     projectChoices?: readonly XlideSidebarProjectChoice[];
     activeProject?: XlideSidebarActiveProject;
+    language?: XlideLanguage;
 }
 
 function buildXlideSidebarModel(input: XlideSidebarModelInput): XlideSidebarNode[] {
@@ -108,6 +116,7 @@ function buildXlideSidebarModel(input: XlideSidebarModelInput): XlideSidebarNode
                 'xlide.openGlobalSettings',
                 'Open XLIDE global/editor settings.',
             ),
+            languageNode(normalizeXlideLanguage(input.language ?? DEFAULT_XLIDE_LANGUAGE)),
         ]),
         section('support', 'Support', [
             actionNode(
@@ -154,6 +163,22 @@ function agenticAiSection(): XlideSidebarNode {
 
 function section(id: string, label: string, children: XlideSidebarNode[]): XlideSidebarNode {
     return { id, kind: 'section', label, children };
+}
+
+function languageNode(language: XlideLanguage): XlideSidebarNode {
+    const selected = xlideLanguageOptionFor(language);
+    return {
+        id: 'settings.language',
+        kind: 'select',
+        label: 'Language',
+        description: selected.nativeLabel,
+        tooltip: 'Display language for XLIDE analyzer diagnostics, rule titles, quick fixes, hover labels, and refactorings. Non-English languages are currently AI generated.',
+        value: selected.code,
+        options: XLIDE_LANGUAGE_OPTIONS.map((option) => ({
+            label: option.nativeLabel,
+            value: option.code,
+        })),
+    };
 }
 
 function statusNode(

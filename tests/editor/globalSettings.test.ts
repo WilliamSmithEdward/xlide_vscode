@@ -152,6 +152,7 @@ describe('globalSettings', () => {
             'xlide.explorer.memberSort',
             'xlide.explorer.view',
             'xlide.formRun.injectShowMacro',
+            'xlide.language',
             'xlide.officeIntegration.attachToRunning',
             'xlide.officeIntegration.coordinationMode',
             'xlide.officeIntegration.reopenAfterClose',

@@ -137,7 +137,8 @@ export type AnalysisWorkerRequest =
 		 */
 		compilerConstants?: Readonly<Record<string, ConditionalValue>>;
 	}
-	| { kind: 'forget'; docKey: string };
+	| { kind: 'forget'; docKey: string }
+	| { kind: 'setMessages'; messages: Readonly<Record<string, string>> | null };
 
 export type AnalysisWorkerResponse =
 	| { kind: 'cancelled'; requestId: number; docKey: string }

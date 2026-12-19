@@ -58,7 +58,7 @@ export function registerVbaLanguageProviders(
     workerClient?: AnalysisWorker,
     log: (line: string) => void = () => undefined,
     errorWorker?: AnalysisWorker,
-): { index: VbaSymbolIndex; projectIndexService: VbaProjectIndexService } {
+): { index: VbaSymbolIndex; projectIndexService: VbaProjectIndexService; refreshDiagnostics: () => void } {
     const index = new VbaSymbolIndex(bridge);
     const projectIndexService = new VbaProjectIndexService(index);
     // Which .vbp or Office exportFolder a file on disk belongs to: the answer
@@ -67,7 +67,7 @@ export function registerVbaLanguageProviders(
     registerVb6ProjectLocator(context, bridge);
     registerLinkedExportFolderLocator(context, log);
 
-    registerVbaDiagnostics(context, projectIndexService, workerClient, errorWorker);
+    const { refreshAll: refreshDiagnostics } = registerVbaDiagnostics(context, projectIndexService, workerClient, errorWorker);
     registerVbaAutoBlock(context);
     registerWithAutoDotCleanup(context);
     registerVbaLoopIteratorSync(context);
@@ -144,5 +144,5 @@ export function registerVbaLanguageProviders(
         }),
     );
 
-    return { index, projectIndexService };
+    return { index, projectIndexService, refreshDiagnostics };
 }
