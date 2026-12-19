@@ -317,14 +317,30 @@
           "scope": "machine",
           "enum": [
             "en",
-            "ja"
+            "ja",
+            "de",
+            "es",
+            "fr",
+            "pt-br",
+            "zh-cn",
+            "zh-tw",
+            "ko",
+            "it"
           ],
           "enumDescriptions": [
             "English",
-            "日本語 (Japanese) - AI generated"
+            "日本語 (Japanese) - AI generated",
+            "Deutsch (German) - AI generated",
+            "Español (Spanish) - AI generated",
+            "Français (French) - AI generated",
+            "Português (Brasil) - AI generated",
+            "简体中文 (Simplified Chinese) - AI generated",
+            "繁體中文 (Traditional Chinese) - AI generated",
+            "한국어 (Korean) - AI generated",
+            "Italiano (Italian) - AI generated"
           ],
           "default": "en",
-          "description": "Display language for XLIDE analyzer diagnostics, rule titles, quick fixes, hover labels, and refactorings. Non-English languages are currently AI generated."
+          "description": "Display language for XLIDE UI, analyzer diagnostics, rule titles, quick fixes, hover labels, and refactorings. Non-English languages are currently AI generated."
         },
         "xlide.performance.trace": {
           "type": "boolean",

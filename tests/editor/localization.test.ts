@@ -62,6 +62,21 @@ describe('XLIDE localization UX, UI i18n seam, and worker propagation (#1875)', 
 		expect(detectPreferredXlideLanguage('ja')).toBe('ja');
 		expect(detectPreferredXlideLanguage('ja-JP')).toBe('ja');
 		expect(detectPreferredXlideLanguage('JA_jp')).toBe('ja');
+		expect(detectPreferredXlideLanguage('de-DE')).toBe('de');
+		expect(detectPreferredXlideLanguage('de-AT')).toBe('de');
+		expect(detectPreferredXlideLanguage('es-MX')).toBe('es');
+		expect(detectPreferredXlideLanguage('fr-CA')).toBe('fr');
+		expect(detectPreferredXlideLanguage('pt-BR')).toBe('pt-br');
+		expect(detectPreferredXlideLanguage('pt-PT')).toBe('pt-br');
+		expect(detectPreferredXlideLanguage('pt')).toBe('pt-br');
+		expect(detectPreferredXlideLanguage('zh-CN')).toBe('zh-cn');
+		expect(detectPreferredXlideLanguage('zh-Hans')).toBe('zh-cn');
+		expect(detectPreferredXlideLanguage('zh')).toBe('zh-cn');
+		expect(detectPreferredXlideLanguage('zh-TW')).toBe('zh-tw');
+		expect(detectPreferredXlideLanguage('zh-HK')).toBe('zh-tw');
+		expect(detectPreferredXlideLanguage('zh-Hant')).toBe('zh-tw');
+		expect(detectPreferredXlideLanguage('ko-KR')).toBe('ko');
+		expect(detectPreferredXlideLanguage('it-IT')).toBe('it');
 		expect(detectPreferredXlideLanguage('en-US')).toBe('en');
 		expect(detectPreferredXlideLanguage('tlh-KL')).toBe('en');
 		expect(detectPreferredXlideLanguage('')).toBe('en');
@@ -69,10 +84,12 @@ describe('XLIDE localization UX, UI i18n seam, and worker propagation (#1875)', 
 
 		// Unconfigured xlide.language uses detected vscode.env.language
 		expect(resolveInitialPopupLanguage(undefined, 'ja-JP')).toBe('ja');
+		expect(resolveInitialPopupLanguage(undefined, 'de-DE')).toBe('de');
+		expect(resolveInitialPopupLanguage(undefined, 'zh-Hant')).toBe('zh-tw');
 		expect(resolveInitialPopupLanguage(undefined, 'tlh-KL')).toBe('en');
 		// Explicit user setting takes precedence over vscode.env.language
 		expect(resolveInitialPopupLanguage('en', 'ja-JP')).toBe('en');
-		expect(resolveInitialPopupLanguage('ja', 'en-US')).toBe('ja');
+		expect(resolveInitialPopupLanguage('fr', 'en-US')).toBe('fr');
 	});
 
 	it('provides complete localized popup copy for every supported language', () => {

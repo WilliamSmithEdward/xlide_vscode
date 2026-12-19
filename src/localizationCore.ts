@@ -6,19 +6,41 @@ import { escapeAttr, escapeHtml, randomNonce } from './webview/html';
 import { webviewHeadHtml } from './webview/page';
 import { WEBVIEW_BODY_CSS, xlideAccentPaletteCss } from './webview/styles';
 
-export const XLIDE_LANGUAGE_VALUES = ['en', 'ja'] as const;
+export const XLIDE_LANGUAGE_VALUES = [
+    'en',
+    'ja',
+    'de',
+    'es',
+    'fr',
+    'pt-br',
+    'zh-cn',
+    'zh-tw',
+    'ko',
+    'it',
+] as const;
 export type XlideLanguage = (typeof XLIDE_LANGUAGE_VALUES)[number];
 
 export interface XlideLanguageOption {
     readonly code: XlideLanguage;
     readonly label: string;
     readonly nativeLabel: string;
+    readonly enumDescription: string;
 }
 
 export const XLIDE_LANGUAGE_OPTIONS: readonly XlideLanguageOption[] = [
-    { code: 'en', label: 'English', nativeLabel: 'English' },
-    { code: 'ja', label: 'Japanese', nativeLabel: '日本語 (Japanese)' },
+    { code: 'en', label: 'English', nativeLabel: 'English', enumDescription: 'English' },
+    { code: 'ja', label: 'Japanese', nativeLabel: '日本語 (Japanese)', enumDescription: '日本語 (Japanese) - AI generated' },
+    { code: 'de', label: 'German', nativeLabel: 'Deutsch (German)', enumDescription: 'Deutsch (German) - AI generated' },
+    { code: 'es', label: 'Spanish', nativeLabel: 'Español (Spanish)', enumDescription: 'Español (Spanish) - AI generated' },
+    { code: 'fr', label: 'French', nativeLabel: 'Français (French)', enumDescription: 'Français (French) - AI generated' },
+    { code: 'pt-br', label: 'Portuguese (Brazil)', nativeLabel: 'Português (Brasil)', enumDescription: 'Português (Brasil) - AI generated' },
+    { code: 'zh-cn', label: 'Simplified Chinese', nativeLabel: '简体中文 (Simplified Chinese)', enumDescription: '简体中文 (Simplified Chinese) - AI generated' },
+    { code: 'zh-tw', label: 'Traditional Chinese', nativeLabel: '繁體中文 (Traditional Chinese)', enumDescription: '繁體中文 (Traditional Chinese) - AI generated' },
+    { code: 'ko', label: 'Korean', nativeLabel: '한국어 (Korean)', enumDescription: '한국어 (Korean) - AI generated' },
+    { code: 'it', label: 'Italian', nativeLabel: 'Italiano (Italian)', enumDescription: 'Italiano (Italian) - AI generated' },
 ];
+
+export const XLIDE_LANGUAGE_ENUM_DESCRIPTIONS: readonly string[] = XLIDE_LANGUAGE_OPTIONS.map((o) => o.enumDescription);
 
 export const DEFAULT_XLIDE_LANGUAGE: XlideLanguage = 'en';
 
@@ -69,6 +91,110 @@ export const LOCALIZATION_POPUP_COPY: Readonly<Record<XlideLanguage, Localizatio
         disclaimerBefore: '英語以外の言語はすべて AI によって生成されています。誤りや不自然な表現を見つけた場合は、',
         disclaimerLinkText: 'WilliamSmithEdward/xlide_vscode',
         disclaimerAfter: ' に Issue を起票してください。',
+    },
+    de: {
+        title: 'XLIDE-Sprache',
+        bannerBefore: 'XLIDE entwickelt aktiv Unterstützung für mehrere Sprachen! Wenn Sie mitwirken möchten, lesen Sie bitte ',
+        bannerLinkText: 'locales/README.md',
+        bannerAfter: '.',
+        languageLabel: 'Sprache',
+        dontShowAgain: 'Nicht mehr anzeigen',
+        applyButton: 'Übernehmen',
+        closeButton: 'Schließen',
+        disclaimerBefore: 'Nicht-englische Übersetzungen wurden vollständig KI-generiert. Wenn Ihnen ein Fehler auffällt, melden Sie bitte ein Issue unter ',
+        disclaimerLinkText: 'WilliamSmithEdward/xlide_vscode',
+        disclaimerAfter: '.',
+    },
+    es: {
+        title: 'Idioma de XLIDE',
+        bannerBefore: '¡XLIDE está desarrollando activamente soporte de localización! Si deseas contribuir, consulta ',
+        bannerLinkText: 'locales/README.md',
+        bannerAfter: '.',
+        languageLabel: 'Idioma',
+        dontShowAgain: 'No volver a mostrar esto',
+        applyButton: 'Aplicar',
+        closeButton: 'Cerrar',
+        disclaimerBefore: 'Los idiomas distintos del inglés han sido generados íntegramente por IA. Si observas algo incorrecto, abre un issue en ',
+        disclaimerLinkText: 'WilliamSmithEdward/xlide_vscode',
+        disclaimerAfter: '.',
+    },
+    fr: {
+        title: 'Langue de XLIDE',
+        bannerBefore: 'XLIDE développe activement la prise en charge multilingue ! Si vous souhaitez contribuer, veuillez consulter ',
+        bannerLinkText: 'locales/README.md',
+        bannerAfter: '.',
+        languageLabel: 'Langue',
+        dontShowAgain: 'Ne plus afficher ce message',
+        applyButton: 'Appliquer',
+        closeButton: 'Fermer',
+        disclaimerBefore: 'Les traductions hors anglais ont été entièrement générées par IA. Si vous remarquez une erreur, veuillez ouvrir un ticket sur ',
+        disclaimerLinkText: 'WilliamSmithEdward/xlide_vscode',
+        disclaimerAfter: '.',
+    },
+    'pt-br': {
+        title: 'Idioma do XLIDE',
+        bannerBefore: 'O XLIDE está desenvolvendo ativamente suporte a localização! Se você quiser contribuir, consulte ',
+        bannerLinkText: 'locales/README.md',
+        bannerAfter: '.',
+        languageLabel: 'Idioma',
+        dontShowAgain: 'Não mostrar novamente',
+        applyButton: 'Aplicar',
+        closeButton: 'Fechar',
+        disclaimerBefore: 'Os idiomas diferentes do inglês foram totalmente gerados por IA. Se você encontrar algo incorreto, abra uma issue em ',
+        disclaimerLinkText: 'WilliamSmithEdward/xlide_vscode',
+        disclaimerAfter: '.',
+    },
+    'zh-cn': {
+        title: 'XLIDE 语言设置',
+        bannerBefore: 'XLIDE 正在积极开发多语言本地化支持！如果您愿意参与贡献，请参阅 ',
+        bannerLinkText: 'locales/README.md',
+        bannerAfter: '。',
+        languageLabel: '语言',
+        dontShowAgain: '不再显示此提示',
+        applyButton: '应用',
+        closeButton: '关闭',
+        disclaimerBefore: '非英语语言包均由 AI 自动生成。如果您发现任何不准确之处，请在 ',
+        disclaimerLinkText: 'WilliamSmithEdward/xlide_vscode',
+        disclaimerAfter: ' 提交 Issue。',
+    },
+    'zh-tw': {
+        title: 'XLIDE 語言設定',
+        bannerBefore: 'XLIDE 正在積極開發多語言在地化支援！如果您願意參與貢獻，請參閱 ',
+        bannerLinkText: 'locales/README.md',
+        bannerAfter: '。',
+        languageLabel: '語言',
+        dontShowAgain: '不再顯示此提示',
+        applyButton: '套用',
+        closeButton: '關閉',
+        disclaimerBefore: '非英語語言包均由 AI 自動產生。如果您發現任何不準確之處，請在 ',
+        disclaimerLinkText: 'WilliamSmithEdward/xlide_vscode',
+        disclaimerAfter: ' 提交 Issue。',
+    },
+    ko: {
+        title: 'XLIDE 언어 설정',
+        bannerBefore: 'XLIDE는 현재 다국어 현지화 지원을 활발히 개발하고 있습니다! 기여에 관심이 있으시다면 ',
+        bannerLinkText: 'locales/README.md',
+        bannerAfter: ' 문서를 참고해 주세요.',
+        languageLabel: '언어',
+        dontShowAgain: '다시 표시하지 않음',
+        applyButton: '적용',
+        closeButton: '닫기',
+        disclaimerBefore: '영어 이외의 언어는 모두 AI로 생성되었습니다. 어색하거나 잘못된 번역을 발견하시면 ',
+        disclaimerLinkText: 'WilliamSmithEdward/xlide_vscode',
+        disclaimerAfter: ' 저장소에 Issue를 등록해 주세요.',
+    },
+    it: {
+        title: 'Lingua di XLIDE',
+        bannerBefore: 'XLIDE sta sviluppando attivamente il supporto per la localizzazione! Se desideri contribuire, consulta ',
+        bannerLinkText: 'locales/README.md',
+        bannerAfter: '.',
+        languageLabel: 'Lingua',
+        dontShowAgain: 'Non mostrare più',
+        applyButton: 'Applica',
+        closeButton: 'Chiudi',
+        disclaimerBefore: 'Le traduzioni non in inglese sono state interamente generate tramite IA. Se noti qualcosa di non corretto, apri una issue su ',
+        disclaimerLinkText: 'WilliamSmithEdward/xlide_vscode',
+        disclaimerAfter: '.',
     },
 };
 
