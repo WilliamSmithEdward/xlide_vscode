@@ -19,6 +19,7 @@ import { normalizeDiagnosticRuleCode } from './analyzer/diagnostics/ruleMetadata
 import {
     DEFAULT_XLIDE_LANGUAGE,
     normalizeXlideLanguage,
+    XLIDE_LANGUAGE_ENUM_DESCRIPTIONS,
     XLIDE_LANGUAGE_VALUES,
     type XlideLanguage,
 } from './localizationCore';
@@ -492,10 +493,7 @@ const XLIDE_GLOBAL_SETTINGS: {
         manifest: {
             type: 'string',
             enum: XLIDE_LANGUAGE_VALUES,
-            enumDescriptions: [
-                'English',
-                '日本語 (Japanese) - AI generated',
-            ],
+            enumDescriptions: [...XLIDE_LANGUAGE_ENUM_DESCRIPTIONS],
         },
         webviewCard: {
             section: 'editor',
