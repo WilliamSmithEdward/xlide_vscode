@@ -312,6 +312,20 @@
           "default": "**/*.vbref.xml",
           "description": "Glob (relative to each workspace folder) that locates external VBA documentation metadata files. These describe symbols using the same XML vocabulary as '''-comments and override the built-in curated library."
         },
+        "xlide.language": {
+          "type": "string",
+          "scope": "machine",
+          "enum": [
+            "en",
+            "ja"
+          ],
+          "enumDescriptions": [
+            "English",
+            "日本語 (Japanese) - AI generated"
+          ],
+          "default": "en",
+          "description": "Display language for XLIDE analyzer diagnostics, rule titles, quick fixes, hover labels, and refactorings. Non-English languages are currently AI generated."
+        },
         "xlide.performance.trace": {
           "type": "boolean",
           "scope": "machine",
@@ -637,6 +651,12 @@
         "title": "Open Global Settings",
         "category": "XLIDE",
         "icon": "$(settings-gear)"
+      },
+      {
+        "command": "xlide.selectLanguage",
+        "title": "Select Language",
+        "category": "XLIDE",
+        "icon": "$(globe)"
       },
       {
         "command": "xlide.undoRename",

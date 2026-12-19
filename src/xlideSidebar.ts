@@ -18,7 +18,11 @@ import {
     MCP_EDIT_MIRROR_HINT,
     MCP_EDIT_MIRROR_LABEL,
 } from './agentInstructions';
-import { setXlideGlobalSettingValue, xlideAgentMirrorMcpEditsFromConfig } from './globalSettings';
+import {
+    setXlideGlobalSettingValue,
+    xlideAgentMirrorMcpEditsFromConfig,
+    xlideLanguageFromConfig,
+} from './globalSettings';
 import {
     buildXlideSidebarModel,
     type XlideSidebarActiveProject,
@@ -129,6 +133,7 @@ class XlideSidebarProvider implements vscode.WebviewViewProvider {
         return buildXlideSidebarModel({
             projectChoices: projectChoices(projects),
             activeProject,
+            language: xlideLanguageFromConfig(vscode.workspace.getConfiguration('xlide')).value,
         });
     }
 
@@ -194,9 +199,21 @@ class XlideSidebarProvider implements vscode.WebviewViewProvider {
             command?: unknown;
             arguments?: unknown;
             filePath?: unknown;
+            language?: unknown;
             url?: unknown;
             enabled?: unknown;
         };
+        if (payload.type === 'selectLanguage') {
+            if (typeof payload.language === 'string') {
+                await setXlideGlobalSettingValue(
+                    vscode.workspace.getConfiguration('xlide'),
+                    'language',
+                    payload.language,
+                );
+                this.refresh();
+            }
+            return;
+        }
         if (payload.type === 'selectProject') {
             await this._selectProject(typeof payload.filePath === 'string' ? payload.filePath : undefined);
             return;
@@ -836,6 +853,11 @@ function renderXlideSidebarHtml(sections: readonly XlideSidebarNode[], page: Xli
                 vscode.postMessage({
                     type: 'selectProject',
                     filePath: option.dataset.selectValue || undefined
+                });
+            } else if (option.dataset.selectId === 'settings.language') {
+                vscode.postMessage({
+                    type: 'selectLanguage',
+                    language: option.dataset.selectValue || 'en'
                 });
             }
             closeSelects();

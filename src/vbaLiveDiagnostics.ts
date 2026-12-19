@@ -326,7 +326,7 @@ export function registerVbaDiagnostics(
     projectIndexService: VbaProjectIndexService,
     workerClient?: AnalysisWorker,
     errorWorker?: AnalysisWorker,
-): void {
+): { refreshAll: () => void } {
     const collection = vscode.languages.createDiagnosticCollection('vba');
     const scheduler = new DiagnosticScheduler(
         (document, generation, pass) => runPass(document, generation, pass),
@@ -1073,4 +1073,9 @@ export function registerVbaDiagnostics(
         localDelayMs: DIAGNOSTIC_OPEN_LOCAL_DELAY_MS,
         fullDelayMs: DIAGNOSTIC_OPEN_FULL_DELAY_MS,
     }));
+    return {
+        refreshAll: () => {
+            vscode.workspace.textDocuments.forEach((document) => run(document));
+        },
+    };
 }

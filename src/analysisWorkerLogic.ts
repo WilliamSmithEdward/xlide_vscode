@@ -21,7 +21,7 @@ import type {
 	WorkerSeedModule,
 } from './analysisWorkerProtocol';
 import type { ModuleSymbolKind } from './analyzer/symbols/symbolModel';
-import { parseProjectConditionalConstants, type EventHandlerDocumentType } from './analyzer';
+import { parseProjectConditionalConstants, setAnalyzerMessages, type EventHandlerDocumentType } from './analyzer';
 import type { DiagnosticSeverityOverrides } from './analyzer/diagnostics/analysisContext';
 import { AnalysisCancelled, checkAnalysisCancellation } from './analyzer/diagnostics/analysisCancellation';
 import { evictOldest } from './util/boundedMap';
@@ -235,6 +235,12 @@ export class AnalysisWorkerState {
 			case 'forget': {
 				this._incrementalByDoc.delete(request.docKey);
 				this._completedByDoc.delete(request.docKey);
+				return undefined;
+			}
+			case 'setMessages': {
+				setAnalyzerMessages(request.messages);
+				this._incrementalByDoc.clear();
+				this._completedByDoc.clear();
 				return undefined;
 			}
 			case 'analyze': {
