@@ -8,6 +8,10 @@ coverage/
 # The VS Code build and workspace the integration tests run against
 .vscode-test/
 .vscode-test-web/
+.oracle-sandbox/
+
+# Staged during `vscode:prepublish` from `locales/nls/<lang>.json`
+/package.nls.*.json
 
 
 # VS Code
