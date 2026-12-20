@@ -1703,7 +1703,7 @@
           ".pq",
           ".m"
         ],
-        "configuration": "./language-configuration-pq.json"
+        "configuration": "./language-configuration/pq-language-configuration.json"
       }
     ],
     "grammars": [
@@ -2930,13 +2930,13 @@
     ]
   },
   "scripts": {
-    "vscode:prepublish": "npm run package",
+    "vscode:prepublish": "npm run package && node scripts/stage-package-nls.mjs",
     "compile": "npm run check-types && node esbuild.js",
     "watch": "node scripts/watch.mjs",
     "watch:esbuild": "node esbuild.js --watch",
     "watch:tsc": "tsc --noEmit --watch --project tsconfig.json",
     "package": "npm run check-types && node esbuild.js --production",
-    "vsix": "node -e \"const {execSync}=require('child_process'),{version}=require('./package.json');require('fs').mkdirSync('dist',{recursive:true});execSync('npx @vscode/vsce package --out dist/xlide-'+version+'.vsix',{stdio:'inherit'})\"",
+    "vsix": "node -e \"const {execSync}=require('child_process'),{version}=require('./package.json');require('fs').mkdirSync('dist',{recursive:true});try{execSync('npx @vscode/vsce package --out dist/xlide-'+version+'.vsix',{stdio:'inherit'})}finally{execSync('node scripts/stage-package-nls.mjs --clean',{stdio:'inherit'})}\"",
     "check-types": "tsc --noEmit",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",

@@ -1,6 +1,8 @@
 .vscode/**
 .vscode-test/**
+.vscode-test-web/**
 .vscode-test.mjs
+.oracle-sandbox/**
 out/test/**
 .github/**
 .claude/**
@@ -71,4 +73,5 @@ twinBASIC*/**
 
 # Local archive of superseded material (not shipped, not tracked)
 archive/**
+locales/nls/**
 SECURITY.md

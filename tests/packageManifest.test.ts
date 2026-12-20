@@ -14,6 +14,7 @@ interface Manifest {
     contributes: {
         commands: Array<{ command: string; title: string }>;
         menus: Record<string, Array<{ command?: string }>>;
+        languages?: Array<{ id: string; configuration?: string }>;
         languageModelTools: Array<{ name: string }>;
         mcpServerDefinitionProviders?: Array<{ id: string; label: string }>;
         viewsWelcome?: Array<{ contents: string }>;
@@ -153,10 +154,20 @@ describe('package manifest consistency', () => {
         }
     });
 
-    it('validates package.nls.json and all 23 package.nls.<lang>.json manifest bundles', () => {
+    it('validates package.nls.json, all 23 locales/nls/<lang>.json manifest bundles, and language configuration paths', () => {
+        for (const langEntry of manifest.contributes.languages ?? []) {
+            if (langEntry.configuration) {
+                expect(existsSync(langEntry.configuration), `missing language configuration ${langEntry.configuration}`).toBe(true);
+            }
+        }
+
         const enNls = JSON.parse(readFileSync('package.nls.json', 'utf8')) as Record<string, string>;
         const enKeys = Object.keys(enNls);
         expect(enKeys.length).toBeGreaterThan(140);
+
+        // No loose package.nls.<lang>.json files should remain tracked at the repository root
+        const looseRootNls = readdirSync('.').filter((name) => /^package\.nls\..+\.json$/i.test(name));
+        expect(looseRootNls).toEqual([]);
 
         // Every %...% string in raw package.json must satisfy @vscode/vsce's /^%([\w\d.]+)%$/i regex and resolve in package.nls.json
         const badTokens: string[] = [];
@@ -191,7 +202,7 @@ describe('package manifest consistency', () => {
             if (lang === 'en') {
                 continue;
             }
-            const fileName = `package.nls.${lang}.json`;
+            const fileName = path.join('locales', 'nls', `${lang}.json`);
             expect(existsSync(fileName), `missing ${fileName}`).toBe(true);
             const rawText = readFileSync(fileName, 'utf8');
             expect(strayControlOrEmDashRe.test(rawText), `${fileName} contains control chars or em dashes`).toBe(false);

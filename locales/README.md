@@ -43,7 +43,7 @@ Each non-English locale consists of three flat JSON files:
 2. **`locales/ui.<bcp47>.json`** (VS Code extension runtime UI catalog):
    - Covers `ui.views.*`, `ui.webviews.*`, `ui.commands.*`, and `ui.extension.*` (sidebar, webviews, Power Query Editor, Explorer/Outline trees, status bars, notifications, quick picks, dialogs, and code actions).
    - Canonical English (`en`) templates live in `src/uiI18nViewsCatalog.ts`, `src/uiI18nWebviewsCatalog.ts`, `src/uiI18nCommandsCatalog.ts`, and `src/uiI18nCatalog.ts`.
-3. **`package.nls.<bcp47>.json`** (VS Code static manifest bundle, paired with root `package.nls.json`):
+3. **`locales/nls/<bcp47>.json`** (VS Code static manifest bundle, paired with root `package.nls.json` and staged automatically to `package.nls.<bcp47>.json` inside the VSIX during packaging):
    - Covers Command Palette command titles, native VS Code Settings descriptions, custom editor display names, view titles, welcome text, and language model tool display names declared in `package.json`.
 
 Any key omitted or left empty in a locale file automatically falls back to canonical English (`en`) at runtime.
@@ -58,7 +58,7 @@ Any key omitted or left empty in a locale file automatically falls back to canon
 ## Adding or Improving a Locale
 
 1. Fork and clone [WilliamSmithEdward/xlide_vscode](https://github.com/WilliamSmithEdward/xlide_vscode).
-2. Create or edit `locales/<bcp47>.json`, `locales/ui.<bcp47>.json`, and `package.nls.<bcp47>.json`.
+2. Create or edit `locales/<bcp47>.json`, `locales/ui.<bcp47>.json`, and `locales/nls/<bcp47>.json`.
 3. If adding a new language, register its code, labels (sorted A to Z by the English language name), text direction (`ltr` or `rtl`), and popup copy in `src/localizationCore.ts` and add its code and description to `xlide.language` in `package.json`.
 4. Run the localization validation suites to verify every key, placeholder, reserved keyword, manifest NLS entry, and rendered webview surface across all languages:
 
@@ -66,5 +66,5 @@ Any key omitted or left empty in a locale file automatically falls back to canon
    npx vitest run tests/analyzer/i18n.test.ts tests/editor/localization.test.ts tests/editor/localizationUiUxAudit.test.ts tests/packageManifest.test.ts
    ```
 
-   CI automatically validates every `locales/*.json`, `locales/ui.*.json`, and `package.nls*.json` file and fails if any key is unknown, missing, empty, or has a mismatched placeholder or reserved keyword set.
+   CI automatically validates every `locales/*.json`, `locales/ui.*.json`, and `locales/nls/*.json` file and fails if any key is unknown, missing, empty, or has a mismatched placeholder or reserved keyword set.
 5. Open a pull request describing the language or corrections.
