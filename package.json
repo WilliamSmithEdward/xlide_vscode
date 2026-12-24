@@ -2,7 +2,7 @@
   "name": "xlide",
   "displayName": "%displayName%",
   "description": "%description%",
-  "version": "13.0.0",
+  "version": "14.0.0",
   "publisher": "WilliamSmithE",
   "license": "MIT",
   "icon": "assets/images/extension_logo.png",
