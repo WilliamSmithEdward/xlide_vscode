@@ -89,9 +89,9 @@ export function renderLocalizedWebviewTemplate(options: LocalizedWebviewTemplate
     if (slotIndex === 0) {
         return html;
     }
-    return html.replace(/__XLIDE_SLOT_\d+__/g, (token) => (
-        Object.prototype.hasOwnProperty.call(slotValues, token) ? slotValues[token] : token
-    ));
+    return html.replace(/__XLIDE_SLOT_\d+__/g, (token) =>
+        Object.prototype.hasOwnProperty.call(slotValues, token) ? slotValues[token] : token,
+    );
 }
 
 export interface StarfallWebviewHtmlOptions {
@@ -132,22 +132,20 @@ export interface StarfallWebviewHtmlOptions {
  */
 export function renderStarfallWebviewHtml(options: StarfallWebviewHtmlOptions): string {
     const nonce = options.nonce ?? randomNonce();
-    const resolvedJs = options.js !== undefined
-        ? options.js
-        : options.jsAssetPath !== undefined
-            ? renderWebviewTemplate(options.jsAssetPath, options.jsSubstitutions ?? {})
-            : undefined;
+    const resolvedJs =
+        options.js !== undefined
+            ? options.js
+            : options.jsAssetPath !== undefined
+              ? renderWebviewTemplate(options.jsAssetPath, options.jsSubstitutions ?? {})
+              : undefined;
     const head = webviewHeadHtml(nonce, options.title, options.headOptions);
     const css = getStarfallCss();
-    const shouldIncludeCommon = options.includeCommonScript === true
-        || (
-            options.includeCommonScript !== false
-            && !Object.prototype.hasOwnProperty.call(options.slots ?? {}, 'commonScript')
-            && readExtensionTextAsset(options.htmlAssetPath).includes('{{commonScript}}')
-        );
-    const commonScript = shouldIncludeCommon
-        ? renderWebviewTemplate('assets/webview/common.js', {})
-        : undefined;
+    const shouldIncludeCommon =
+        options.includeCommonScript === true ||
+        (options.includeCommonScript !== false &&
+            !Object.prototype.hasOwnProperty.call(options.slots ?? {}, 'commonScript') &&
+            readExtensionTextAsset(options.htmlAssetPath).includes('{{commonScript}}'));
+    const commonScript = shouldIncludeCommon ? renderWebviewTemplate('assets/webview/common.js', {}) : undefined;
     const slots: Record<string, string> = {
         head,
         css,

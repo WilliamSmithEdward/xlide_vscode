@@ -44,9 +44,7 @@ export interface WebviewMessagePageOptions {
 /** Script-free status/message page shared by feature panels, styled with StarfallCSS. */
 export function renderWebviewMessagePageHtml(options: WebviewMessagePageOptions): string {
     const nonce = randomNonce();
-    const lines = [
-        `<h1 data-sf="xlide-heading">${escapeHtml(options.heading)}</h1>`,
-    ];
+    const lines = [`<h1 data-sf="xlide-heading">${escapeHtml(options.heading)}</h1>`];
     if (options.subtitle !== undefined) {
         lines.push(`<div class="subtle" data-sf="xlide-subtle">${escapeHtml(options.subtitle)}</div>`);
     }
@@ -56,7 +54,7 @@ export function renderWebviewMessagePageHtml(options: WebviewMessagePageOptions)
     if (options.help) {
         lines.push(`<div class="help" data-sf="xlide-subtle mt:3">${escapeHtml(options.help)}</div>`);
     }
-    return /* html */`<!DOCTYPE html>
+    return /* html */ `<!DOCTYPE html>
 <html lang="${escapeAttr(getActiveUiLanguage())}" dir="${getActiveUiTextDirection()}">
 <head>
     ${webviewHeadHtml(nonce, options.title, { allowScripts: false })}
@@ -93,7 +91,8 @@ export function statHtml(value: string | number, label: string): string {
     return `<div class="stat" data-sf="xlide-stat"><strong data-sf="xlide-stat::value">${escapeHtml(String(value))}</strong><span data-sf="xlide-stat::label">${escapeHtml(label)}</span></div>`;
 }
 
-export const WEBVIEW_TOAST_HTML = '<div class="toast" id="toast" data-sf="xlide-toast" role="status" aria-live="polite"></div>';
+export const WEBVIEW_TOAST_HTML =
+    '<div class="toast" id="toast" data-sf="xlide-toast" role="status" aria-live="polite"></div>';
 
 /** In-webview toast helper; supports both legacy .visible and Starfall data-state="open". */
 export const WEBVIEW_TOAST_SCRIPT = `const toast = document.getElementById('toast');

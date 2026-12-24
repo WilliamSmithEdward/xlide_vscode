@@ -48,9 +48,8 @@ export function bridgeWebviewMessages<TMessage>(
     handler: (message: TMessage) => Promise<void>,
     optionsOrOnError?: ((error: unknown) => Promise<void> | void) | BridgeWebviewMessagesOptions<TMessage>,
 ): vscode.Disposable {
-    const options: BridgeWebviewMessagesOptions<TMessage> = typeof optionsOrOnError === 'function'
-        ? { onError: optionsOrOnError }
-        : (optionsOrOnError ?? {});
+    const options: BridgeWebviewMessagesOptions<TMessage> =
+        typeof optionsOrOnError === 'function' ? { onError: optionsOrOnError } : (optionsOrOnError ?? {});
     const postError = options.postError !== false;
     let queue: Promise<void> = Promise.resolve();
 

@@ -23,17 +23,17 @@
             let template = Object.prototype.hasOwnProperty.call(messages, fullKey)
                 ? messages[fullKey]
                 : Object.prototype.hasOwnProperty.call(messages, key)
-                    ? messages[key]
-                    : fallback;
+                  ? messages[key]
+                  : fallback;
             if (typeof template !== 'string') {
                 template = String(fallback);
             }
             if (!vars || typeof vars !== 'object') {
                 return template;
             }
-            return template.replace(/\{([A-Za-z0-9_]+)\}/g, (match, name) => (
-                Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : match
-            ));
+            return template.replace(/\{([A-Za-z0-9_]+)\}/g, (match, name) =>
+                Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : match,
+            );
         };
     }
 

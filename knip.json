@@ -20,20 +20,9 @@
     "webBuild.js"
   ],
   "project": ["src/**/*.ts", "tests/**/*.ts"],
-  "ignore": [
-    "syntax_corpus/**",
-    "src/vba/access/accessDesignTable.ts"
-  ],
-  "ignoreDependencies": [
-    "@vscode/test-electron"
-  ],
-  "ignoreBinaries": [
-    "jq",
-    "tasklist.exe",
-    "taskkill.exe",
-    "reg",
-    "libreoffice"
-  ],
+  "ignore": ["syntax_corpus/**", "src/vba/access/accessDesignTable.ts"],
+  "ignoreDependencies": ["@vscode/test-electron"],
+  "ignoreBinaries": ["jq", "tasklist.exe", "taskkill.exe", "reg", "libreoffice"],
   "ignoreIssues": {
     "tests/**": ["unresolved", "exports", "types"]
   }
