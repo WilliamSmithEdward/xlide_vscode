@@ -423,19 +423,19 @@ describe('Power Query M language intelligence & Excel surface', () => {
 	it('uses "Query Excel" button label and widened CSP-safe Query Settings layout', async () => {
 		const fs = await import('fs');
 		const path = await import('path');
-		const src = fs.readFileSync(
-			path.resolve(__dirname, '..', '..', 'src', 'powerQuery', 'pqEditorWebview.ts'),
-			'utf8',
-		);
-		expect(src).toContain('>Query Excel</button>');
-		expect(src).not.toContain('>Preview in Excel</button>');
-		expect(src).toContain('grid-template-columns: var(--left-w, 240px) 6px minmax(240px, 1fr) 6px var(--right-w, 320px);');
-		expect(src).toContain('.prop-row-check');
-		expect(src).toContain('.step-label');
-		expect(src).toContain('id="btnNewDbQuery"');
-		expect(src).not.toContain('style="width:');
-		expect(src).not.toContain('style="display:none;"');
-		expect(src).not.toContain('style="cursor:pointer"');
+		const root = path.resolve(__dirname, '..', '..');
+		const html = fs.readFileSync(path.join(root, 'assets', 'webview', 'pqEditor.html'), 'utf8');
+		const css = fs.readFileSync(path.join(root, 'assets', 'webview', 'xlide.starfall.css'), 'utf8');
+		const js = fs.readFileSync(path.join(root, 'assets', 'webview', 'pqEditor.js'), 'utf8');
+		expect(html).toContain('>Query Excel</button>');
+		expect(html).not.toContain('>Preview in Excel</button>');
+		expect(css).toContain('grid-template-columns: var(--left-w, 240px) 6px minmax(240px, 1fr) 6px var(--right-w, 320px);');
+		expect(css).toContain('.prop-row-check');
+		expect(css).toContain('.step-label');
+		expect(html).toContain('id="btnNewDbQuery"');
+		expect(html + js).not.toContain('style="width:');
+		expect(html + js).not.toContain('style="display:none;"');
+		expect(html + js).not.toContain('style="cursor:pointer"');
 	});
 
 	it('covers database connectors in M IntelliSense and builds escaped database query templates', () => {
@@ -576,17 +576,17 @@ describe('Power Query M language intelligence & Excel surface', () => {
 		expect(script).toContain('[System.Globalization.CultureInfo]::InvariantCulture');
 
 		// Webview UX & perf upgrades: expandable textarea fx bar, collapsible groups, delegated grid menu, unique name prompt
-		const webviewSrc = fs.readFileSync(
-			path.resolve(__dirname, '..', '..', 'src', 'powerQuery', 'pqEditorWebview.ts'),
-			'utf8',
-		);
-		expect(webviewSrc).toContain('<textarea id="fxInput"');
-		expect(webviewSrc).toContain('id="btnExpandFx"');
+		const root = path.resolve(__dirname, '..', '..');
+		const webviewSrc = fs.readFileSync(path.join(root, 'src', 'powerQuery', 'pqEditorWebview.ts'), 'utf8');
+		const webviewHtml = fs.readFileSync(path.join(root, 'assets', 'webview', 'pqEditor.html'), 'utf8');
+		const webviewJs = fs.readFileSync(path.join(root, 'assets', 'webview', 'pqEditor.js'), 'utf8');
+		expect(webviewHtml).toContain('<textarea id="fxInput"');
+		expect(webviewHtml).toContain('id="btnExpandFx"');
 		expect(webviewSrc).toContain("case 'renameGroup':");
 		expect(webviewSrc).toContain("case 'deleteGroup':");
-		expect(webviewSrc).toContain('collapsedGroups');
+		expect(webviewJs).toContain('collapsedGroups');
 		expect(webviewSrc).toContain('_promptUniqueQueryName');
-		expect(webviewSrc).not.toContain('data-val="');
+		expect(webviewHtml + webviewJs).not.toContain('data-val="');
 	});
 
 	it('recognizes the full Excel Power Query stdlib catalog without false pq-unknown-stdlib-member warnings', () => {
@@ -627,26 +627,27 @@ describe('Power Query M language intelligence & Excel surface', () => {
 	});
 
 	it('wires standard grip-handle resizers across all PQ editor surfaces, sidebar alignment, and step click preview', () => {
-		const webviewSrc = fs.readFileSync(
-			path.resolve(__dirname, '..', '..', 'src', 'powerQuery', 'pqEditorWebview.ts'),
-			'utf8',
-		);
+		const root = path.resolve(__dirname, '..', '..');
+		const webviewHtml = fs.readFileSync(path.join(root, 'assets', 'webview', 'pqEditor.html'), 'utf8');
+		const webviewJs = fs.readFileSync(path.join(root, 'assets', 'webview', 'pqEditor.js'), 'utf8');
+		const webviewCss = fs.readFileSync(path.join(root, 'assets', 'webview', 'xlide.starfall.css'), 'utf8');
+		const combinedMarkup = webviewHtml + '\n' + webviewJs;
 		// Standard sashes with grip-dot glyphs on formula bar, left sidebar, right settings, and diagnostics panel
-		expect(webviewSrc).toContain('id="sashFx"');
-		expect(webviewSrc).toContain('id="sashLeft"');
-		expect(webviewSrc).toContain('id="sashRight"');
-		expect(webviewSrc).toContain('id="sashDiag"');
-		expect(webviewSrc).toContain('class="sash-grip"');
-		expect(webviewSrc).toContain('cursor: col-resize');
-		expect(webviewSrc).toContain('cursor: row-resize');
-		expect(webviewSrc).toContain('vscode.setState(savedLayout)');
+		expect(combinedMarkup).toContain('id="sashFx"');
+		expect(combinedMarkup).toContain('id="sashLeft"');
+		expect(combinedMarkup).toContain('id="sashRight"');
+		expect(combinedMarkup).toContain('id="sashDiag"');
+		expect(combinedMarkup).toContain('class="sash-grip"');
+		expect(webviewCss).toContain('cursor: col-resize');
+		expect(webviewCss).toContain('cursor: row-resize');
+		expect(webviewJs).toContain('vscode.setState(savedLayout)');
 
 		// Left sidebar alignment: single-line ellipsis on query names, grouped indentation, singular "1 step"
-		expect(webviewSrc).toContain('class="q-name"');
-		expect(webviewSrc).toContain('.q-item.in-group');
-		expect(webviewSrc).toContain('1 step');
+		expect(webviewJs).toContain('class="q-name"');
+		expect(webviewCss).toContain('.q-item.in-group');
+		expect(webviewJs).toContain('1 step');
 
 		// Clicking an Applied Step both loads the formula bar and previews that step when auto-refresh is on
-		expect(webviewSrc).toContain("triggerPreview(targetStep.isResult ? '' : targetStep.name)");
+		expect(webviewJs).toContain("triggerPreview(targetStep.isResult ? '' : targetStep.name)");
 	});
 });

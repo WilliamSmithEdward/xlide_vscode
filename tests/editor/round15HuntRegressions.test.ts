@@ -138,9 +138,10 @@ describe('Round 15 analyzer, Power Query, and multi-host regressions', () => {
 
 	it('pqEditorWebview: preserves resultStepName and tracks fxDirty separately from dirty', () => {
 		const src = fs.readFileSync(path.join(SRC, 'powerQuery', 'pqEditorWebview.ts'), 'utf8');
+		const js = fs.readFileSync(path.join(SRC, '..', 'assets', 'webview', 'pqEditor.js'), 'utf8');
 		expect(src).toContain('buildLetFormula(steps, resultStepName)');
-		expect(src).toContain('let fxDirty = false;');
-		expect(src).toContain('{ ignoreFx: true }');
+		expect(js).toContain('let fxDirty = false;');
+		expect(js).toContain('{ ignoreFx: true }');
 	});
 
 	it('officeHostLauncher & officeWriteCoordinator: Access path fallback and 4-host F5 foregrounding parity', () => {
