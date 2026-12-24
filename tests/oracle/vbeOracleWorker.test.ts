@@ -80,7 +80,7 @@ describe('VBE oracle worker', () => {
         const start = worker.indexOf('function Wait-ForCompileResult(');
         const wait = worker.slice(start, worker.indexOf('\n}', start) + 2);
         expect(start).toBeGreaterThan(0);
-        expect(wait).toMatch(/\n        Start-Sleep -Milliseconds 50\n    \}\n    if \(\[XlideVbeDialogWatcher\]::DialogSeen\) \{\n        return Wait-ForSeenDialogResult\n    \}\n    throw "No compile result [^\n]*"\n\}$/);
+        expect(wait).toMatch(/\n {8}Start-Sleep -Milliseconds 50\n {4}\}\n {4}if \(\[XlideVbeDialogWatcher\]::DialogSeen\) \{\n {8}return Wait-ForSeenDialogResult\n {4}\}\n {4}throw "No compile result [^\n]*"\n\}$/);
         expect(worker).toContain('        elseif ($mode -eq "run") {\n            # Nothing ran, so nothing may be recorded as accepted.\n            Set-Stage "run"\n            throw ');
     });
 

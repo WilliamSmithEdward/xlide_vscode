@@ -741,7 +741,7 @@ async function confirmReferenceRemoval(
     filePath: string,
     library: string,
 ): Promise<boolean> {
-    let naming: string[] = [];
+    let naming: string[];
     try {
         const modules = applyOpenDocumentSources(await loadModules(), filePath);
         naming = await projectLibraryDependencies(modules, library);

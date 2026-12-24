@@ -5,7 +5,7 @@ vi.mock('vscode', async () => (await import('../helpers/vscodeMock')).vscodeMock
 import type { ProjectEngine } from '../../src/projectEngine';
 import { VbaSymbolIndex } from '../../src/vbaSymbolIndex';
 import { fakeProjectEngine } from '../helpers/fakeProjectEngine';
-import { deferred, flushPromises } from '../helpers/async';
+import { deferred } from '../helpers/async';
 
 describe('VbaSymbolIndex project identity', () => {
 	it('keeps identical module names siloed by project path', async () => {

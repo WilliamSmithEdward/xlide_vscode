@@ -1027,7 +1027,7 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
         }
 
         switch (node.kind) {
-            case 'project':
+            case 'project': {
                 // A VB6 project is a manifest over files, and its icon says so.
                 item.iconPath = new vscode.ThemeIcon(isVb6ProjectPath(node.filePath) ? 'project' : 'file-code');
                 item.tooltip = node.filePath;
@@ -1081,6 +1081,7 @@ export class ProjectExplorer implements vscode.TreeDataProvider<XlideNode>, vsco
                     item.tooltip = tip;
                 }
                 break;
+            }
 
             case 'folder': {
                 item.contextValue = 'folder';

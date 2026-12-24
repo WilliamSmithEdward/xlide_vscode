@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { Cfb } from '../../src/vba/cfb';
 import { openMacroContainer } from '../../src/vba/macroContainer';
 import { compress, decompress } from '../../src/vba/ovba';
 import { readDirRecords, REC_PROJECTMODULES } from '../../src/vba/vbaProject';

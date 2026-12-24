@@ -788,7 +788,10 @@ function readVb6Sidecar(frxPath: string): Buffer {
 	try {
 		return hostPlatform().readFileIfPresent(frxPath) ?? Buffer.alloc(0);
 	} catch (err) {
-		throw new Error(`Cannot read the form's sidecar ${path.basename(frxPath)}: ${err instanceof Error ? err.message : String(err)}`);
+		throw new Error(
+			`Cannot read the form's sidecar ${path.basename(frxPath)}: ${err instanceof Error ? err.message : String(err)}`,
+			{ cause: err },
+		);
 	}
 }
 
@@ -2493,7 +2496,7 @@ export function writeModule(
 	const wb = openContainerForWrite(filePath);
 	const signatureDropped = detectSignature(wb.cfb).present;
 	const existing = wb.project.getModule(moduleName);
-	let attributeChanges: string[] = [];
+	let attributeChanges: string[];
 	if (existing) {
 		const existingType: ModuleType = existing.kind === 'standard'
 			? 'standard'

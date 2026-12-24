@@ -293,7 +293,7 @@ function boolMember(key: string, on: boolean): FrmProperty {
 }
 
 function stringMember(key: string, value: string, header: FrmHeader, options: FrmDesignerOpOptions): FrmProperty {
-	// eslint-disable-next-line no-control-regex
+	 
 	if (/[\u0000-\u001f]/.test(value)) {
 		if (!options.storeString) {
 			throw new Error(`${key}: a value with line breaks is stored in the form's .frx sidecar, which this operation cannot write.`);

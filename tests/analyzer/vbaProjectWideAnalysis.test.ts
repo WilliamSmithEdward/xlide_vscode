@@ -4,9 +4,8 @@ vi.mock('vscode', async () => (await import('../helpers/vscodeMock')).vscodeMock
 
 import { analyzeProject, resetProjectAnalysisResultCacheForTests, setProjectAnalysisWorker, type ProjectAnalysisWorker } from '../../src/vbaProjectWideAnalysis';
 import { AnalysisWorkerTimeoutError } from '../../src/analysisWorkerErrors';
-import type { ProjectEngine } from '../../src/projectEngine';
 import { fakeProjectEngine } from '../helpers/fakeProjectEngine';
-import { deferred, flushPromises } from '../helpers/async';
+import { deferred } from '../helpers/async';
 
 describe('analyzeProject metadata summary', () => {
 	it('loads project modules through the batch read endpoint', async () => {

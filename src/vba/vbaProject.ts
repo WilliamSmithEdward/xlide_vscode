@@ -119,7 +119,7 @@ export function readDirRecords(raw: Buffer): DirRecord[] {
 		pos = dataEnd;
 		out.push({ id, start, dataStart, dataEnd, end: pos });
 		if (id === REC_DIR_TERMINATOR) {
-			pos += 4; // trailing reserved u32
+			// Followed by trailing reserved u32.
 			break;
 		}
 	}

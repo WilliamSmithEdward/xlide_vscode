@@ -48,6 +48,7 @@ async function promptForPassword(filePath: string): Promise<void> {
         try {
             await enginePriming.prime([filePath]);
             if (unlockProject(filePath, password)) { unlocked.fire(filePath); return; }
+        // eslint-disable-next-line no-useless-assignment
         } finally { password = undefined; }
         incorrect = true;
     }

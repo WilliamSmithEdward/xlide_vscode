@@ -124,9 +124,11 @@ const RANGES: Readonly<Record<NumericType, { min: number; max: number; label: st
 	integer: { min: -32768, max: 32767, label: 'Integer' },
 	long: { min: -2147483648, max: 2147483647, label: 'Long' },
 	// As doubles these are -2^63 and 2^63; inRange compares a LongLong exactly.
+	// eslint-disable-next-line no-loss-of-precision
 	longlong: { min: -9223372036854775808, max: 9223372036854775807, label: 'LongLong' },
 	single: { min: -3.4028235e38, max: 3.4028235e38, label: 'Single' },
 	double: { min: -1.7976931348623157e308, max: 1.7976931348623157e308, label: 'Double' },
+	// eslint-disable-next-line no-loss-of-precision
 	currency: { min: -922337203685477.5807, max: 922337203685477.5807, label: 'Currency' },
 	date: { min: -657434, max: 2958465, label: 'Date' },
 };
@@ -1308,6 +1310,7 @@ function decimalFits(value: number, shown: string): boolean {
 	if (digits) {
 		return BigInt(digits[2]) < DECIMAL_LIMIT;
 	}
+	// eslint-disable-next-line no-loss-of-precision
 	return Math.abs(value) < 7.9228162514264337e28;
 }
 

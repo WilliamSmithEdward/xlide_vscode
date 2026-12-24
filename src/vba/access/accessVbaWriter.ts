@@ -717,7 +717,7 @@ export class AccessVbaWriter {
 	addDesign(name: string, kind: AccessDesignKind = 'form'): void {
 		assertModuleName(name);
 		const container = DESIGN_CONTAINERS[kind];
-		let rows = this.rows();
+		const rows = this.rows();
 		if (this.designs().some((entry) => entry.kind === kind && entry.name.toLowerCase() === name.toLowerCase())) {
 			throw new AccessVbaWriteError(`A ${kind} named ${name} already exists.`);
 		}

@@ -589,7 +589,7 @@ function integerGroupValue(
 
 /** A numeric literal (optionally signed and parenthesized) right before `index`. */
 function numericOperandBefore(toks: readonly VbaToken[], index: number): number | undefined {
-	let end = index - 1;
+	const end = index - 1;
 	if (toks[end]?.rawText === ')') {
 		let depth = 0;
 		let start = end;

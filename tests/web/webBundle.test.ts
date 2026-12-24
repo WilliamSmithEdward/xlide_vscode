@@ -3,9 +3,11 @@ import * as esbuild from 'esbuild';
 import * as fs from 'fs';
 import * as path from 'path';
 import { raw } from '../helpers/projectProtectionFixture';
+import { createRequire } from 'node:module';
 import { readModulesFromBuffer } from '../../src/vba/projectService';
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const { webLeafSwap, webInject, FORBIDDEN_BUILTINS, ROOT } = require('../../webBuild.js');
+
+const requireFromHere = createRequire(import.meta.url);
+const { webLeafSwap, webInject, FORBIDDEN_BUILTINS, ROOT } = requireFromHere('../../webBuild.js');
 
 // A tripwire, not a build step. XLIDE's container engine is dependency-free
 // TypeScript that reaches Node only through the leaf modules webBuild.js
@@ -156,7 +158,7 @@ function runWithoutNodeGlobals(
 		}
 		throw new Error(`the web bundle required ${name}`);
 	};
-	// eslint-disable-next-line no-new-func
+	 
 	const run = new Function(
 		'module',
 		'exports',

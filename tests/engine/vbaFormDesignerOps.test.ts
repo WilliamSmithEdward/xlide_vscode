@@ -100,7 +100,7 @@ describe('toolbox additions', () => {
 		const page2 = markup.slice(markup.indexOf('<Page Name="Page2"'));
 		expect(page2).toContain('TextBox1');
 		// The analyzer sees additions the way it sees any designer control.
-		const mods = readModules(wb, 'EntryForm' ? false : false);
+		const mods = readModules(wb, false);
 		const form = mods.find((m) => m.name === 'EntryForm');
 		expect(form?.implicitMembers?.map((m) => m.name)).toContain('OptionButton1');
 		expect(form?.implicitMembers?.map((m) => m.name)).toContain('TextBox1');

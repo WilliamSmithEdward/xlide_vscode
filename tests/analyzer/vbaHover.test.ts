@@ -1,19 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { resolveHover, HoverContext, ProjectIndex } from '../../src/analyzer';
+import { resolveHover, ProjectIndex } from '../../src/analyzer';
 import { getWordObjectModel } from '../../src/analyzer/host/wordObjectModel';
-
-/** Offset of the first character of `marker` in `src`. */
-function at(src: string, marker: string, within = 0): number {
-	const idx = src.indexOf(marker);
-	if (idx < 0) {
-		throw new Error(`marker not found: ${marker}`);
-	}
-	return idx + within;
-}
-
-function hover(src: string, marker: string, ctx: HoverContext = {}, within = 1) {
-	return resolveHover(src, at(src, marker, within), ctx);
-}
 
 describe('hover - user symbols', () => {
 	it('describes a Function with its signature, module and visibility', () => {

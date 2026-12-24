@@ -119,7 +119,7 @@ export function checkVbaLibraryMembers(
 const HOST_LIBRARY_NAMES_CACHE = new WeakMap<HostObjectModel, ReadonlySet<string>>();
 
 function hostLibraryNamesFor(model: HostObjectModel): ReadonlySet<string> {
-	let cached = HOST_LIBRARY_NAMES_CACHE.get(model);
+	const cached = HOST_LIBRARY_NAMES_CACHE.get(model);
 	if (cached) { return cached; }
 	const names = new Set<string>();
 	const prefix = `${model.hostName ?? ''}.`.toLowerCase();

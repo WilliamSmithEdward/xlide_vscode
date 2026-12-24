@@ -130,3 +130,13 @@ priorities, including slow outliers and cold-start behavior.
 - Continue performance hunting proactively within the requested editor
   surfaces. The owner authorizes using the integration harness and creating
   issues and pull requests; the release rules above still apply.
+
+## Styling Rules (StarfallCSS)
+
+- Style all webview UI via the single `data-sf` attribute (`data-sf="template variant | utilities | states"`). Do not use Tailwind `className` soup, `clsx`, `cva`, or `tailwind-merge`.
+- Reuse and extend `@import "starfall:ui";` primitives (`ui-btn`, `ui-card`, `ui-spotlight`, `ui-badge`, `ui-input`, `ui-select`, `ui-textarea`, `ui-checkbox`, `ui-switch`, `ui-table`, `ui-progress`, `ui-accordion`, `ui-tabs`, `ui-alert`, `ui-avatar`, `ui-popover`, `ui-dialog`, `ui-toast-stack`, `ui-toast`, `ui-tooltip`, `ui-prose`, `ui-skeleton`, `ui-kbd`) in `.sf.css` files using Twig-style `extends`, `@block` (`@parent;`), sibling `@slot`s (`data-sf="@slotName"`), `@variant`, and `@state`.
+- Group repeated modifiers cleanly (`@md:(hstack between pad:6)`, `hover:(lift border:primary/50)`), and bridge all `--vscode-*` / `--xlide-*` tokens through `src/webview/starfall/tokens.sf.css` (`@theme` and `@theme dark`) rather than scattering raw `var(--vscode-...)` across component files.
+- Keep `.sf.css` / `.sf` files (and generated `starfall-env.d.ts`) out of CSS formatters and linters (`.prettierignore`, Stylelint `ignoreFiles`, ESLint `ignores`); format templates with `npx starfall format` (`npx starfall format --check` in CI) and lint with `npx starfall check --strict`.
+- Preserve WCAG 2.1 AA contrast, `@motion-reduce` fallbacks, RTL logical properties, and desktop + VS Code Web compatibility (`localResourceRoots: []`, nonce-pinned inline `<style nonce="...">`).
+- Always run `npx starfall schema --json` to discover project templates/variants/slots/tokens before authoring, and run `npx starfall check --strict --json` after editing `.sf.css` or `data-sf` attributes.
+

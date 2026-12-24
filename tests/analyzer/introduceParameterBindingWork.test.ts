@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
 const work=vi.hoisted(()=>({builds:new Map<string,number>(),statementReads:0}));
 vi.mock('../../src/analyzer/symbols/buildModuleSymbols',async original=>{
  const actual=await original<typeof import('../../src/analyzer/symbols/buildModuleSymbols')>();

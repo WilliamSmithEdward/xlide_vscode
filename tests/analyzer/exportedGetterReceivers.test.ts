@@ -3,7 +3,6 @@ import { analyzeProjectModule, projectOptions } from './diagnostics/helpers';
 import { resolveAssignmentValueCompletion } from '../../src/analyzer/completion/assignmentValueCompletion';
 import { resolveMemberCompletions, resolveReceiverTypeAt } from '../../src/analyzer/completion/memberAccess';
 import { parseModule } from '../../src/analyzer/parser/parseModule';
-import type { VbaProjectClassMembers } from '../../src/analyzer/symbols/symbolModel';
 const types = 'Public Type Record\nFlag As Boolean\nCount As Long\nEnd Type\nPublic Property Get Snapshot() As Record\nEnd Property';
 const library = { moduleName: 'Types', moduleKind: 'standard' as const, source: types };
 function source(body: string, prelude = '') { return `Option Explicit\n${prelude}\nSub T()\n${body}\nEnd Sub`; }

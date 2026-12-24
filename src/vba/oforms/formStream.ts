@@ -449,8 +449,11 @@ function serializeSite(site: SiteModel, codec: OformsTextCodec): Buffer {
 			body.bytes(captured && captured.length === gap ? captured : Buffer.alloc(gap));
 		}
 		const v = site.values.get(f.name) ?? 0;
-		if (f.size === 2) { f.signed ? body.i16(v) : body.u16(v); }
-		else { f.signed ? body.i32(v) : body.u32(v); }
+		if (f.size === 2) {
+			if (f.signed) { body.i16(v); } else { body.u16(v); }
+		} else {
+			if (f.signed) { body.i32(v); } else { body.u32(v); }
+		}
 	}
 	{
 		const over = rel() % 4;

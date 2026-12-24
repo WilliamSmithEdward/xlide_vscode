@@ -379,7 +379,7 @@ describe('structural engine comparison (audit #74)', () => {
             }
         }
 
-        // eslint-disable-next-line no-console
+         
         console.log(
             `[audit #74] samples=${samples.length} divergentSamples=${divergentSamples} ` +
             `classes=${JSON.stringify(Object.fromEntries(counts))}`,

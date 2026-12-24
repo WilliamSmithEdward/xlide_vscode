@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
+import { createRequire } from 'node:module';
 import { moduleSearchChangePreview, moduleSearchPreviewer, moduleSearchReplacement, validateModuleSearchMatches } from '../../src/moduleSearchModel';
 
-const { searchModule } = require('../../assets/webview/moduleSearchWorker.js');
+const requireFromHere = createRequire(import.meta.url);
+const { searchModule } = requireFromHere('../../assets/webview/moduleSearchWorker.js');
 const query = (pattern: string, extra = {}) => ({ pattern, regex: false, wholeWord: false, matchCase: false, ...extra });
 
 describe('module search matching and edits', () => {

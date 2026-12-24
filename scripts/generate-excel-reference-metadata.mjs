@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-	CLASS_KINDS,
 	classNamesIn,
 	createCurator,
 	declaredType,
@@ -278,25 +277,6 @@ const curatedTypes = [
 	'XmlDataBinding',
 ];
 
-const primitiveTypes = new Set([
-	'Boolean',
-	'Byte',
-	'Currency',
-	'Date',
-	'Decimal',
-	'Double',
-	'Integer',
-	'Long',
-	'LongLong',
-	'LongPtr',
-	'Object',
-	'Single',
-	'String',
-	'Variant',
-	'void',
-	'IUnknown',
-]);
-
 const dumps = readReferenceDumps(jsonDir);
 // Descriptions the reference cross-published from another host's page name that
 // host as the actor; the index is what proves a sentence was copied.
@@ -329,13 +309,6 @@ const promotedTypes = (() => {
 	derived.sort((left, right) => left.localeCompare(right));
 	return [...curatedTypes, ...derived];
 })();
-
-function normalizeTypeName(typeName) {
-	if (!typeName || typeof typeName !== 'string') {
-		return undefined;
-	}
-	return typeName.replace(/\(.*\)$/g, '').trim();
-}
 
 // The shared Office library's class names, so a member that returns one of its
 // types stays a resolvable chain step: a Shape's TextFrame2 hands back an

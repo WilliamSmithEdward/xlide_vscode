@@ -483,8 +483,8 @@ export function serializeRecord(rec: ParsedRecord, codec: OformsTextCodec): Buff
 		}
 		const v = rec.values.get(f.name) ?? 0;
 		if (f.size === 1) { body.u8(v); }
-		else if (f.size === 2) { f.kind === 'i' ? body.i16(v) : body.u16(v); }
-		else { f.kind === 'i' ? body.i32(v) : body.u32(v); }
+		else if (f.size === 2) { if (f.kind === 'i') { body.i16(v); } else { body.u16(v); } }
+		else { if (f.kind === 'i') { body.i32(v); } else { body.u32(v); } }
 	}
 	{
 		const over = rel(body) % 4;

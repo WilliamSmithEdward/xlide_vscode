@@ -20,6 +20,26 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  lint:
+    name: Lint and docs index
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.22.0'
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Lint JS and TS
+        run: npm run lint
+      - name: Lint CSS
+        run: npm run lint:css
+      - name: Check llms.txt index freshness
+        run: npm run llms:check
+
   build:
     name: Build and type check
     runs-on: ubuntu-24.04
@@ -99,7 +119,7 @@ jobs:
   ci-passed:
     name: CI passed
     if: always()
-    needs: [build, test, windows]
+    needs: [lint, build, test, windows]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

@@ -381,9 +381,10 @@ function projectObjectMemberParameters(symbol: VbaSymbol, mod: ModuleSymbols) {
 function projectObjectMemberWriteType(symbol: VbaSymbol, mod: ModuleSymbols): string | undefined {
 	switch (symbol.kind) {
 		case 'propertyLet':
-		case 'propertySet':
+		case 'propertySet': {
 			const value = lastParameter(symbol);
 			return value?.asType ?? (value ? mod.defTypes?.get(value.name[0]?.toLowerCase()) : undefined);
+		}
 		case 'moduleVariable':
 			return symbol.asType ?? mod.defTypes?.get(symbol.name[0]?.toLowerCase());
 		default:

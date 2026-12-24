@@ -705,6 +705,7 @@ export async function runWriteWithHostCoordination<T>(
                         name: path.basename(filePath),
                         appName,
                     }),
+                    { cause: err },
                 );
             }
         }

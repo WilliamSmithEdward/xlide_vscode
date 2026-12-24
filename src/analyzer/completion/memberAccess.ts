@@ -1239,7 +1239,7 @@ function collectReceiverChainWithStart(
 	const segments: ReceiverChainSegment[] = [];
 	let i = endIndex;
 	let pendingHasArguments = false;
-	let startIndex = -1;
+	let startIndex: number;
 	for (;;) {
 		// A statement boundary ends the receiver expression; anything to the left
 		// belongs to a different statement and must not join this chain.
@@ -2370,7 +2370,7 @@ function projectKeyForTypeName(
 		return undefined;
 	}
 	const surfaces = projectClassMembersByName(ctx);
-	let key = simpleTypeName(typeName)?.toLowerCase();
+	const key = simpleTypeName(typeName)?.toLowerCase();
 	if (!key) {
 		// Module-qualified UDT: `Dim pt As ModTypes.TPoint`.
 		const names = declaredTypeNames(typeName);

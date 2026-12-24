@@ -83,7 +83,7 @@ export function numericStringVerdict(text: string): NumericStringVerdict {
 			break;
 		}
 	}
-	if (!/^(?:\d|[.,]\d)[\d.,' \t ]*(?:[eEdD][+-]?\d+)?$/.test(body)) {
+	if (!/^(?:\d|[.,]\d)[\d.,' \t\u00a0]*(?:[eEdD][+-]?\d+)?$/.test(body)) {
 		return { kind: 'invalid' };
 	}
 	// Two "." and two ",": a second decimal point whichever of them the
