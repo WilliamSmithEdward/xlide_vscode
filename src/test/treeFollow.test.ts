@@ -84,7 +84,7 @@ suite('The explorer following the editor', () => {
 		await settle();
 		const second = await viewState();
 		assert.deepEqual(modules(second), ['module:FollowB'], JSON.stringify(second));
-		assert.deepEqual(second.selected, ['sub:Sub FollowBSecond'], JSON.stringify(second));
+		assert.deepEqual(second.selected, ['sub:FollowBSecond'], JSON.stringify(second));
 	});
 
 	test('keeps the project folded when Collapse All overtakes a queued caret follow', async () => {
@@ -100,7 +100,7 @@ suite('The explorer following the editor', () => {
 		await settle();
 		const resumed = await viewState();
 		assert.deepEqual(modules(resumed), ['module:FollowA'], JSON.stringify(resumed));
-		assert.deepEqual(resumed.selected, ['sub:Sub FollowASecond'], JSON.stringify(resumed));
+		assert.deepEqual(resumed.selected, ['sub:FollowASecond'], JSON.stringify(resumed));
 	});
 
 	test('keeps the caret\'s module folded by hand, after the member order changes too', async () => {
@@ -123,7 +123,7 @@ suite('The explorer following the editor', () => {
 			await settle();
 			const resumed = await viewState();
 			assert.deepEqual(modules(resumed), ['module:FollowA'], JSON.stringify(resumed));
-			assert.deepEqual(resumed.selected, ['sub:Sub FollowAFirst'], JSON.stringify(resumed));
+			assert.deepEqual(resumed.selected, ['sub:FollowAFirst'], JSON.stringify(resumed));
 		} finally {
 			await vscode.workspace.getConfiguration('xlide').update('explorer.memberSort', undefined, vscode.ConfigurationTarget.Global);
 			await settle();
@@ -148,7 +148,7 @@ suite('The explorer following the editor', () => {
 			const state = await viewState();
 			assert.deepEqual(modules(state), ['module:FollowC'], `switching every ${gap} ms: ${JSON.stringify(state)}`);
 			assert.equal(state.activeModule, 'module:FollowC', `switching every ${gap} ms: ${JSON.stringify(state)}`);
-			assert.deepEqual(state.selected, ['sub:Sub FollowCSecond'], `switching every ${gap} ms: ${JSON.stringify(state)}`);
+			assert.deepEqual(state.selected, ['sub:FollowCSecond'], `switching every ${gap} ms: ${JSON.stringify(state)}`);
 		}
 	});
 
@@ -158,7 +158,7 @@ suite('The explorer following the editor', () => {
 		const editor = await vscode.window.showTextDocument(moduleUri('CaretEmpty'), { preview: false });
 		editor.selection = new vscode.Selection(0, 0, 0, 0);
 		await settle();
-		assert.deepEqual((await viewState()).selected, ['sub:Sub CaretOnly']);
+		assert.deepEqual((await viewState()).selected, ['sub:CaretOnly']);
 		try {
 			assert.ok(await editor.edit(edit => edit.delete(new vscode.Range(0, 0, editor.document.lineCount, 0))));
 			await settle();
@@ -183,7 +183,7 @@ suite('The explorer following the editor', () => {
 		}
 		await settle();
 		const state = await viewState();
-		assert.deepEqual(state.selected, ['sub:Sub FollowDFirst'], JSON.stringify(state));
+		assert.deepEqual(state.selected, ['sub:FollowDFirst'], JSON.stringify(state));
 		assert.deepEqual(modules(state), ['module:FollowD'], JSON.stringify(state));
 	});
 
@@ -199,7 +199,7 @@ suite('The explorer following the editor', () => {
 		await settle();
 		const state = await viewState();
 		assert.deepEqual(modules(state), ['module:FollowE'], JSON.stringify(state));
-		assert.deepEqual(state.selected, ['sub:Sub FollowESecond'], JSON.stringify(state));
+		assert.deepEqual(state.selected, ['sub:FollowESecond'], JSON.stringify(state));
 	});
 
 	test('reveals a module of a project the tree has not loaded', async () => {
@@ -217,7 +217,7 @@ suite('The explorer following the editor', () => {
 			}, 'the tree should select a row in the other project', 8000).catch(() => viewState());
 			assert.ok(state.expanded.includes('project:FollowSecond.xlsm'), JSON.stringify(state));
 			assert.deepEqual(modules(state), ['module:SecondOnly'], JSON.stringify(state));
-			assert.deepEqual(state.selected, ['sub:Sub SecondOnlySecond'], JSON.stringify(state));
+			assert.deepEqual(state.selected, ['sub:SecondOnlySecond'], JSON.stringify(state));
 		} finally {
 			await closeAllEditors();
 			await sleep(500);
@@ -236,7 +236,7 @@ suite('The explorer following the editor', () => {
 		await settle();
 		const state = await viewState();
 		assert.deepEqual(modules(state), ['module:FollowB'], JSON.stringify(state));
-		assert.deepEqual(state.selected, ['sub:Sub FollowBSecond'], JSON.stringify(state));
+		assert.deepEqual(state.selected, ['sub:FollowBSecond'], JSON.stringify(state));
 	});
 
 	test('lands on the last module when refreshes land in the middle of the switching', async () => {
@@ -251,7 +251,7 @@ suite('The explorer following the editor', () => {
 			await settle();
 			const state = await viewState();
 			assert.deepEqual(modules(state), ['module:FollowE'], `refreshing ${delay} ms after each switch: ${JSON.stringify(state)}`);
-			assert.deepEqual(state.selected, ['sub:Sub FollowESecond'], `refreshing ${delay} ms after each switch: ${JSON.stringify(state)}`);
+			assert.deepEqual(state.selected, ['sub:FollowESecond'], `refreshing ${delay} ms after each switch: ${JSON.stringify(state)}`);
 		}
 	});
 
@@ -272,7 +272,7 @@ suite('The explorer following the editor', () => {
 			await settle();
 			const state = await viewState();
 			assert.deepEqual(modules(state), ['module:FollowRenameNew'], JSON.stringify(state));
-			assert.deepEqual(state.selected, ['sub:Sub FollowRenameOldSecond'], JSON.stringify(state));
+			assert.deepEqual(state.selected, ['sub:FollowRenameOldSecond'], JSON.stringify(state));
 		} finally {
 			await closeAllEditors();
 			for (const name of ['FollowRenameOld', 'FollowRenameNew']) {
@@ -344,7 +344,7 @@ suite('The explorer following the editor', () => {
 		const state = await viewState();
 		assert.ok(state.expanded.includes('shapes:Sheets'), JSON.stringify(state));
 		assert.deepEqual(modules(state), ['module:Sheet1'], JSON.stringify(state));
-		assert.deepEqual(state.selected, ['sub:Sub SheetOneSecond'], JSON.stringify(state));
+		assert.deepEqual(state.selected, ['sub:SheetOneSecond'], JSON.stringify(state));
 
 		// And the accordion folds it like any other when the editor moves on.
 		await showInSecond(moduleUri('FollowA'));
@@ -367,7 +367,7 @@ suite('The explorer following the editor', () => {
 		const state = await viewState();
 		assert.equal(vscode.window.activeTextEditor?.document.uri.toString(), moduleUri('FollowB').toString());
 		assert.deepEqual(modules(state), ['module:FollowB'], JSON.stringify(state));
-		assert.deepEqual(state.selected, ['sub:Sub FollowBSecond'], JSON.stringify(state));
+		assert.deepEqual(state.selected, ['sub:FollowBSecond'], JSON.stringify(state));
 	});
 
 	test('folds the module when its last tab closes, keeping the workbook open', async () => {
@@ -419,7 +419,7 @@ suite('The explorer following the editor', () => {
 				const projects = state.expanded.filter((row) => row.startsWith('project:'));
 				assert.deepEqual(projects, ['project:FollowOther.xlsm'], `switching every ${gap} ms: ${JSON.stringify(state)}`);
 				assert.deepEqual(modules(state), ['module:OtherOnly'], `switching every ${gap} ms: ${JSON.stringify(state)}`);
-				assert.deepEqual(state.selected, ['sub:Sub OtherOnlySecond'], `switching every ${gap} ms: ${JSON.stringify(state)}`);
+				assert.deepEqual(state.selected, ['sub:OtherOnlySecond'], `switching every ${gap} ms: ${JSON.stringify(state)}`);
 			}
 		} finally {
 			await closeAllEditors();
@@ -460,7 +460,7 @@ suite('The explorer following the editor', () => {
 				const folders = state.expanded.filter((row) => row.startsWith('folder:'));
 				assert.deepEqual(folders, ['folder:Beta'], `switching every ${gap} ms: ${JSON.stringify(state)}`);
 				assert.deepEqual(modules(state), ['module:FolderTwo'], `switching every ${gap} ms: ${JSON.stringify(state)}`);
-				assert.deepEqual(state.selected, ['sub:Sub FolderTwoSecond'], `switching every ${gap} ms: ${JSON.stringify(state)}`);
+				assert.deepEqual(state.selected, ['sub:FolderTwoSecond'], `switching every ${gap} ms: ${JSON.stringify(state)}`);
 			}
 		});
 
@@ -486,7 +486,7 @@ suite('The explorer following the editor', () => {
 				const folders = state.expanded.filter((row) => row.startsWith('folder:'));
 				assert.deepEqual(folders, ['folder:Epsilon', 'folder:Epsilon.Inner'], JSON.stringify(state));
 				assert.deepEqual(modules(state), ['module:FolderTwo'], JSON.stringify(state));
-				assert.deepEqual(state.selected, ['sub:Sub FolderTwoSecond'], JSON.stringify(state));
+				assert.deepEqual(state.selected, ['sub:FolderTwoSecond'], JSON.stringify(state));
 
 				// The folders it moved into are the ones to fold when the
 				// editor moves on, not the one it left.

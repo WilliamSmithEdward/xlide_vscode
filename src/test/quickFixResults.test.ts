@@ -127,8 +127,8 @@ suite('Quick fix results', () => {
 	test('Declare variable stays inside a procedure written on one line (#1726)', async () => {
 		const text = await applyFix('QuickFixOneLine', [
 			'Option Explicit',
-			'Public Sub Main(): total = 5: Debug.Print total: End Sub',
-		], 'undeclared-variable', "Declare 'total' As Long in this procedure");
-		assert.equal(text.split('\r\n')[1], 'Public Sub Main(): Dim total As Long: total = 5: Debug.Print total: End Sub');
+			'Public Sub Main(): oneLineTotal = 5: Debug.Print oneLineTotal: End Sub',
+		], 'undeclared-variable', "Declare 'oneLineTotal' As Long in this procedure");
+		assert.equal(text.split('\r\n')[1], 'Public Sub Main(): Dim oneLineTotal As Long: oneLineTotal = 5: Debug.Print oneLineTotal: End Sub');
 	});
 });
