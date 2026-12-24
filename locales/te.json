@@ -1172,5 +1172,9 @@
   "vba.refactor.shared.notLocalInProcedure": "'{name}' అనేది ఈ ప్రొసీజర్‌లో డిక్లేర్ చేసిన లోకల్ వేరియబుల్ కాదు.",
   "vba.refactor.shared.projectMissingModule": "ప్రాజెక్ట్‌లో '{name}' అనే మాడ్యూల్ లేదు.",
   "vba.refactor.shared.sharesDeclarationLine": "'{name}' తన డిక్లరేషన్ లైన్‌ను పంచుకుంటోంది. ముందుగా దానిని విభజించండి.",
-  "vba.refactor.shared.staticKeepsValue": "'{name}' అనేది Static, కాబట్టి కాల్‌ల మధ్య దాని విలువ అలాగే ఉంటుంది."
+  "vba.refactor.shared.staticKeepsValue": "'{name}' అనేది Static, కాబట్టి కాల్‌ల మధ్య దాని విలువ అలాగే ఉంటుంది.",
+  "vba.diag.pastedAttribute": "పేస్ట్ చేసిన '{attribute}' లైన్ దాచిన VBA మాడ్యూల్ మెటాడేటా, మాడ్యూల్ బాడీలో చెల్లుబాటు అయ్యే కోడ్ కాదు. దీన్ని తీసివేయండి లేదా సంబంధిత Rubberduck కామెంట్ అనోటేషన్ ఉపయోగించండి.",
+  "vba.fix.removePastedAttributeLine": "పేస్ట్ చేసిన Attribute లైన్ తీసివేయండి",
+  "vba.fix.removeAllPastedAttributeLines": "పేస్ట్ చేసిన అన్ని Attribute లైన్లను తీసివేయండి",
+  "rule.pasted-attribute.title": "మాడ్యూల్ బాడీలో పేస్ట్ చేసిన Attribute VB_* లైన్"
 }

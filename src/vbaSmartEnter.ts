@@ -26,6 +26,15 @@ export interface VbaSmartBlockOpener {
     endKeyword: string;
     /** Optional text to place on the indented body line before moving the caret. */
     bodyPrefix?: string;
+    /** When true, keep the opener's indentation instead of indenting one level deeper. */
+    keepIndent?: boolean;
+}
+
+export interface VbaSmartEnterOptions {
+    /** Emit bare `Next` without the loop variable when closing a `For` loop. */
+    omitNextLoopVariable?: boolean;
+    /** Insert `On Error GoTo 0` when pressing Enter after `On Error GoTo <label>`. */
+    autoInsertOnErrorGoTo0?: boolean;
 }
 
 export interface VbaSmartBlockInsertion {
@@ -125,6 +134,9 @@ type LoopLineInfo = LoopOpenerLine | LoopNextLine;
 // Sub` and `Static Public Sub` both declare a procedure (issue #1496).
 const PROCEDURE_MODIFIERS = '(?:(?:Public|Private|Friend|Global)\\s+(?:Static\\s+)?|Static\\s+(?:(?:Public|Private|Friend|Global)\\s+)?)?';
 const PROCEDURE_OPENER_RE = new RegExp(`^${PROCEDURE_MODIFIERS}(?:Sub|Function|Property)\\b`, 'i');
+const PROCEDURE_CLOSER_RE = /^End\s+(?:Sub|Function|Property)\b/i;
+/** `On Error GoTo <label>` with a VBA label identifier (not `0` or `-1`). */
+const ON_ERROR_GOTO_LABEL_RE = /^On\s+Error\s+GoTo\s+([\p{L}_][\p{L}\p{M}\p{N}_]*)$/iu;
 /** A Type field: one name, perhaps an array's bounds, then As. */
 const TYPE_FIELD_RE = /^[\p{L}_][\p{L}\p{M}\p{N}_]*\s*(?:\([^)]*\)\s*)?As\b/iu;
 
@@ -159,7 +171,10 @@ export function procedureHeaderParensEdit(line: string): VbaProcedureHeaderParen
  * If the stripped line opens a block that is safe to complete immediately after
  * Enter, returns the closing statement and any body-line prefix.
  */
-export function detectSmartBlockOpener(strippedLine: string): VbaSmartBlockOpener | undefined {
+export function detectSmartBlockOpener(
+    strippedLine: string,
+    options?: VbaSmartEnterOptions,
+): VbaSmartBlockOpener | undefined {
     const t = strippedLine.trim();
     if (!t || /\s_$/.test(t) || splitColonStatements(t).length > 1 || /(?<!:):$/.test(t)) {
         return undefined;
@@ -168,6 +183,10 @@ export function detectSmartBlockOpener(strippedLine: string): VbaSmartBlockOpene
     // (issue #1619). No block line has As straight after its first word.
     if (TYPE_FIELD_RE.test(t)) {
         return undefined;
+    }
+
+    if (options?.autoInsertOnErrorGoTo0 && ON_ERROR_GOTO_LABEL_RE.test(t)) {
+        return { endKeyword: 'On Error GoTo 0', keepIndent: true };
     }
 
     const opener = matchOpener(t);
@@ -179,6 +198,9 @@ export function detectSmartBlockOpener(strippedLine: string): VbaSmartBlockOpene
     }
 
     if (opener.kind === 'For') {
+        if (options?.omitNextLoopVariable) {
+            return { endKeyword: 'Next' };
+        }
         const iterator = forIteratorName(t);
         return { endKeyword: iterator ? `Next ${iterator}` : 'Next' };
     }
@@ -309,10 +331,13 @@ export function smartBlockBodyIndent(
 export function smartBlockBodyText(
     openerLine: string,
     currentBodyLine: string,
-    opener: Pick<VbaSmartBlockOpener, 'bodyPrefix'>,
+    opener: Pick<VbaSmartBlockOpener, 'bodyPrefix' | 'keepIndent'>,
     indentUnit = VBA_BLOCK_INDENT_UNIT,
 ): string {
-    return smartBlockBodyIndent(openerLine, currentBodyLine, indentUnit) + (opener.bodyPrefix ?? '');
+    const indent = opener.keepIndent
+        ? leadingWhitespace(openerLine)
+        : smartBlockBodyIndent(openerLine, currentBodyLine, indentUnit);
+    return indent + (opener.bodyPrefix ?? '');
 }
 
 /**
@@ -434,7 +459,7 @@ export function isSmartBlockClosedAhead(
             const t = strippedLines[i].trim();
             if (!t) { continue; }
             if (endRe.test(t)) { return true; }
-            if (isProcedureOpener(t)) { return false; }
+            if (isProcedureOpener(t) || PROCEDURE_CLOSER_RE.test(t)) { return false; }
         }
         return false;
     }

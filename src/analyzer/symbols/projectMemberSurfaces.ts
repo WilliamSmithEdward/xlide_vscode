@@ -248,16 +248,36 @@ function projectObjectMemberDefinition(symbol: VbaSymbol): VbaProjectClassMember
  * `VB_VarUserMemId`, which the VBE honours the same way (issue #256).
  */
 const DISPID_VALUE = 0;
+const DISPID_NEWENUM = -4;
+
+function parseSignedDispid(raw: string): number | undefined {
+	const trimmed = raw.trim();
+	if (trimmed.startsWith('-')) {
+		const magnitude = parseVbaIntegerLiteral(trimmed.slice(1));
+		return magnitude === undefined ? undefined : -magnitude;
+	}
+	return parseVbaIntegerLiteral(trimmed);
+}
+
+function isUserMemIdAttribute(attr: VbaSymbolAttribute): boolean {
+	const lower = attr.name.toLowerCase();
+	return lower === 'vb_usermemid' || lower === 'vb_varusermemid';
+}
 
 function isDefaultMemberAttribute(attr: VbaSymbolAttribute): boolean {
-	return (
-		(attr.name.toLowerCase() === 'vb_usermemid' || attr.name.toLowerCase() === 'vb_varusermemid') &&
-		parseVbaIntegerLiteral(attr.valueRaw) === DISPID_VALUE
-	);
+	return isUserMemIdAttribute(attr) && parseSignedDispid(attr.valueRaw) === DISPID_VALUE;
+}
+
+function isEnumeratorMemberAttribute(attr: VbaSymbolAttribute): boolean {
+	return isUserMemIdAttribute(attr) && parseSignedDispid(attr.valueRaw) === DISPID_NEWENUM;
 }
 
 export function isDefaultProjectObjectMember(symbol: VbaSymbol): boolean {
 	return (symbol.attributes ?? []).some(isDefaultMemberAttribute);
+}
+
+function isEnumeratorProjectObjectMember(symbol: VbaSymbol): boolean {
+	return (symbol.attributes ?? []).some(isEnumeratorMemberAttribute);
 }
 
 function mergeMemberAttributes(
@@ -429,6 +449,9 @@ function visibleProjectMembers(
 			if (isDefaultProjectObjectMember(symbol)) {
 				existing.defaultMember = true;
 			}
+			if (isEnumeratorProjectObjectMember(symbol)) {
+				existing.enumerator = true;
+			}
 			if (symbol.kind === 'propertyLet') {
 				existing.letAccessor = true;
 			} else if (symbol.kind === 'propertySet') {
@@ -462,6 +485,7 @@ function visibleProjectMembers(
 			doc: symbol.doc,
 			definitions: [projectObjectMemberDefinition(symbol)],
 			defaultMember: isDefaultProjectObjectMember(symbol) || undefined,
+			enumerator: isEnumeratorProjectObjectMember(symbol) || undefined,
 			...(symbol.kind === 'propertyLet' ? { letAccessor: true } : {}),
 			...(symbol.kind === 'propertySet' ? { setAccessor: true } : {}),
 			...(symbol.kind === 'sub' ? { sub: true } : {}),

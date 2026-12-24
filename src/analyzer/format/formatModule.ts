@@ -35,6 +35,7 @@ import {
 	STATEMENT_KEYWORDS,
 } from '../lexer/keywordTable';
 import { tokenWord } from '../lexer/tokenHelpers';
+import { alignAsKeywordsInSource } from './alignAsKeywords';
 
 export interface VbaFormatOptions {
 	/** Columns per indent level, and the width a tab counts for in existing indents. */
@@ -48,6 +49,12 @@ export interface VbaFormatOptions {
 	 * absolute offset so a resolver can scope locals to their procedure.
 	 */
 	identifierCase?: (name: string, offset: number) => string | undefined;
+	/**
+	 * Align `As` keywords across consecutive declaration lines
+	 * (`Dim`/`Private`/`Public`/`Const`/`Static`) using East-Asian visual
+	 * display width (xlide_vbide #468/#505).
+	 */
+	alignAsKeywords?: boolean;
 }
 
 export interface VbaFormatResult {
@@ -356,7 +363,8 @@ export function formatVbaModule(source: string, options: VbaFormatOptions): VbaF
 		return isFirst ? target.level : lineIndent;
 	}
 
-	const text = output.map((line, i) => line + (eols[i] ?? '')).join('');
+	const joined = output.map((line, i) => line + (eols[i] ?? '')).join('');
+	const text = options.alignAsKeywords ? alignAsKeywordsInSource(joined) : joined;
 	const difference = tokenStreamsDifference(tokens, tokenize(text));
 	if (difference) {
 		return { text: undefined, refusal: difference };

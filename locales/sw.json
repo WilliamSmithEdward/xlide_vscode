@@ -1172,5 +1172,9 @@
   "vba.refactor.shared.notLocalInProcedure": "'{name}' si kibadilika cha ndani kilichotangazwa katika utaratibu huu.",
   "vba.refactor.shared.projectMissingModule": "Mradi hauna moduli inayoitwa '{name}'.",
   "vba.refactor.shared.sharesDeclarationLine": "'{name}' kinashiriki mstari wake wa tangazo. Kitenganishe kwanza.",
-  "vba.refactor.shared.staticKeepsValue": "'{name}' ni Static, kwa hivyo kinahifadhi thamani yake kati ya miito."
+  "vba.refactor.shared.staticKeepsValue": "'{name}' ni Static, kwa hivyo kinahifadhi thamani yake kati ya miito.",
+  "vba.diag.pastedAttribute": "Mstari uliobandikwa '{attribute}' ni metadata iliyofichwa ya moduli ya VBA, si msimbo halali ndani ya mwili wa moduli. Uondoe au tumia maelezo ya maoni ya Rubberduck yanayolingana.",
+  "vba.fix.removePastedAttributeLine": "Ondoa mstari wa Attribute uliobandikwa",
+  "vba.fix.removeAllPastedAttributeLines": "Ondoa mistari yote ya Attribute iliyobandikwa",
+  "rule.pasted-attribute.title": "Mstari wa Attribute VB_* uliobandikwa kwenye mwili wa moduli"
 }

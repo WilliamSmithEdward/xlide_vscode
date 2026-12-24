@@ -220,6 +220,21 @@ async function applyXlideGlobalSettingsMessage(
         await resetXlideGlobalSettingValue(config, message.key);
         return true;
     }
+    if (message.type === 'resetAllSettings') {
+        const confirmLabel = uiT('ui.webviews.globalSettings.resetAllConfirmButton');
+        const choice = await vscode.window.showWarningMessage(
+            uiT('ui.webviews.globalSettings.resetAllConfirm'),
+            { modal: true },
+            confirmLabel,
+        );
+        if (choice !== confirmLabel) {
+            return false;
+        }
+        for (const key of XLIDE_GLOBAL_SETTING_KEYS) {
+            await resetXlideGlobalSettingValue(config, key);
+        }
+        return true;
+    }
     if (message.type === 'setRuleSeverityOverride') {
         if (typeof message.code !== 'string') {
             return false;
@@ -272,6 +287,7 @@ function renderXlideGlobalSettingsHtml(
         localizedReplacements: [
             ['<h1>XLIDE Global Settings</h1>', `<h1>${escapeHtml(uiT('ui.webviews.globalSettings.title'))}</h1>`],
             ['<div class="subtitle">VS Code / Machine</div>', `<div class="subtitle">${escapeHtml(uiT('ui.webviews.globalSettings.subtitle'))}</div>`],
+            ['>Reset All Settings</button>', `>${escapeHtml(uiT('ui.webviews.globalSettings.resetAll'))}</button>`],
         ],
     });
 }

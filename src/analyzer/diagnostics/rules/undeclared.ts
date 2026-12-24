@@ -16,10 +16,12 @@ import {
 	isOfficeLibraryValue,
 	msFormsLibraryUnreferenced,
 	officeLibraryUnreferenced,
+	resolveHostAlias,
 	resolveHostConstant,
 	resolveHostEnum,
 	resolveHostGlobal,
 	resolveHostGlobalMember,
+	resolveHostMember,
 } from '../../host/hostModel';
 import type { VbaToken } from '../../lexer/tokenKinds';
 import { tokenizeCached } from '../../lexer/tokenize';
@@ -53,6 +55,7 @@ import { t } from '../../i18n';
 import { forEachUndeclaredReferenceSpan, valueReadReferences } from '../rules/shared';
 import { callableTypeSignaturesFor, sourceIdentifierBound } from '../typeInference';
 import {
+	absoluteSpan,
 	activeModuleMembers,
 	bareAssignmentTarget,
 	firstExecutableTokenIndex,
@@ -352,6 +355,21 @@ export function checkUndeclaredVariables(
 					'assignmentTarget',
 					() => (objectTarget ? 'Object' : assignedValueType(source, span, ctxForTypes)),
 				);
+			} else {
+				const loopTarget = forLoopVariableTarget(source, span);
+				if (loopTarget) {
+					report(
+						loopTarget.name,
+						loopTarget.span,
+						'assigning to it',
+						'assignmentTarget',
+						() => (
+							loopTarget.kind === 'for'
+								? 'Long'
+								: forEachElementType(source, span, loopTarget.collectionTokens, ctxForTypes)
+						),
+					);
+				}
 			}
 			for (const ref of valueReadReferences(
 				source,
@@ -629,6 +647,122 @@ function libraryQualifierNames(
 export function hasUnreadProjectReference(project: Pick<ProjectQualifiers, 'referencedProjects' | 'referencedProjectSurfaces'>): boolean {
 	const read = new Set((project.referencedProjectSurfaces ?? []).map((surface) => surface.name.toLowerCase()));
 	return (project.referencedProjects ?? []).some((name) => !read.has(name.toLowerCase()));
+}
+
+/**
+ * Extracts the loop control variable from a `For <var> = ...` or
+ * `For Each <var> In <collection>` header so Option Explicit can offer a
+ * preferred `Declare '<var>' As Long` / `Declare '<var>' As <ElementType|Variant>`
+ * quick fix (xlide_vbide #502).
+ */
+function forLoopVariableTarget(
+	source: string,
+	span: Span,
+):
+	| { kind: 'for'; name: string; span: Span }
+	| { kind: 'forEach'; name: string; span: Span; collectionTokens: VbaToken[] }
+	| undefined {
+	const toks = statementTokens(source, span);
+	const first = firstExecutableTokenIndex(toks);
+	if (tokenText(toks[first]) !== 'for') {
+		return undefined;
+	}
+	const second = toks[first + 1];
+	if (!second) {
+		return undefined;
+	}
+	if (tokenText(second) === 'each') {
+		const varTok = toks[first + 2];
+		const inTok = toks[first + 3];
+		const name = varTok && varTok.kind === 'identifier' ? tokenName(varTok) : undefined;
+		if (!name || tokenText(inTok) !== 'in') {
+			return undefined;
+		}
+		const collectionTokens: VbaToken[] = [];
+		for (let i = first + 4; i < toks.length; i++) {
+			if (toks[i].kind === 'comment' || toks[i].kind === 'colon') {
+				break;
+			}
+			collectionTokens.push(toks[i]);
+		}
+		return {
+			kind: 'forEach',
+			name,
+			span: absoluteSpan(span, varTok),
+			collectionTokens,
+		};
+	}
+	const name = second.kind === 'identifier' ? tokenName(second) : undefined;
+	if (!name || toks[first + 2]?.rawText !== '=') {
+		return undefined;
+	}
+	return {
+		kind: 'for',
+		name,
+		span: absoluteSpan(span, second),
+	};
+}
+
+/**
+ * Infers the element type of a `For Each <var> In <collection>` expression
+ * when the collection's element type is statically known, falling back to
+ * `Variant` for arrays, `Collection`, `Object`, `Variant`, or unknown types.
+ */
+function forEachElementType(
+	source: string,
+	span: Span,
+	collectionTokens: readonly VbaToken[],
+	ctx: ExpressionTypeContext,
+): string {
+	const tokens = collectionTokens.filter((tok) => tok.kind !== 'comment' && tok.kind !== 'newline');
+	if (tokens.length === 0) {
+		return 'Variant';
+	}
+	const exprSpan: Span = {
+		start: span.start + tokens[0].start,
+		end: span.start + tokens[tokens.length - 1].end,
+	};
+	const resolved = resolveExpressionType(source, exprSpan, ctx);
+	if (!resolved?.complete || /\(\s*\)$/.test(resolved.type)) {
+		return 'Variant';
+	}
+	const lower = resolved.type.trim().toLowerCase();
+	if (
+		lower === 'variant' ||
+		lower === 'object' ||
+		lower === 'collection' ||
+		lower === 'vba.collection' ||
+		lower === 'dictionary' ||
+		lower === 'scripting.dictionary'
+	) {
+		return 'Variant';
+	}
+	const qualifiedHost = resolveHostAlias(resolved.type, ctx.model) ?? resolved.type;
+	if (qualifiedHost.toLowerCase() === 'excel.range') {
+		return 'Range';
+	}
+	const hostItem = resolveHostMember(qualifiedHost, 'Item', ctx.model);
+	const hostReturns = hostItem?.returns?.trim();
+	if (hostReturns) {
+		const shortName = hostReturns.includes('.') ? hostReturns.slice(hostReturns.lastIndexOf('.') + 1) : hostReturns;
+		const shortLower = shortName.toLowerCase();
+		if (shortName && shortLower !== 'variant' && shortLower !== 'object' && shortLower !== 'any' && !/\(\s*\)$/.test(shortName)) {
+			return shortName;
+		}
+	}
+	const classShort = lower.includes('.') ? lower.slice(lower.lastIndexOf('.') + 1) : lower;
+	const projectClass = ctx.projectClassMembers?.find((cls) => cls.name.toLowerCase() === classShort);
+	const defaultMemberReturns = projectClass?.members.find((mem) => mem.defaultMember)?.returns?.trim();
+	if (defaultMemberReturns) {
+		const shortName = defaultMemberReturns.includes('.')
+			? defaultMemberReturns.slice(defaultMemberReturns.lastIndexOf('.') + 1)
+			: defaultMemberReturns;
+		const shortLower = shortName.toLowerCase();
+		if (shortName && shortLower !== 'variant' && shortLower !== 'object' && shortLower !== 'any' && !/\(\s*\)$/.test(shortName)) {
+			return shortName;
+		}
+	}
+	return 'Variant';
 }
 
 /**

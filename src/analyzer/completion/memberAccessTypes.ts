@@ -127,8 +127,10 @@ export interface MemberCompletion {
 	doc?: VbaDoc;
 	/** Source declaration locations, when this completion comes from project code. */
 	definitions?: readonly VbaProjectClassMemberDefinition[];
-	/** True when exported source marks this member as the VBA default member. */
+	/** True when exported source or '@DefaultMember marks this member as the VBA default member. */
 	defaultMember?: boolean;
+	/** True when exported source (VB_UserMemId = -4) or '@Enumerator marks this member as the For Each enumerator. */
+	enumerator?: boolean;
 	/** The setters a project property declares (issue #107); absent for host members. */
 	letAccessor?: boolean;
 	/** A project method declared as a Sub, which gives no value (issue #414). */
@@ -186,6 +188,7 @@ export type CompletionMemberSource = Pick<
 	isArray?: boolean;
 	definitions?: readonly VbaProjectClassMemberDefinition[];
 	defaultMember?: boolean;
+	enumerator?: boolean;
 	letAccessor?: boolean;
 	sub?: boolean;
 	setAccessor?: boolean;

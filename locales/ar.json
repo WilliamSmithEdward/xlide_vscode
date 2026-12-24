@@ -1172,5 +1172,9 @@
   "vba.refactor.shared.notLocalInProcedure": "'{name}' ليس متغيرًا محليًا مُصرَّحًا عنه في هذا الإجراء.",
   "vba.refactor.shared.projectMissingModule": "لا يحتوي المشروع على وحدة باسم '{name}'.",
   "vba.refactor.shared.sharesDeclarationLine": "يشترك '{name}' في سطر التصريح نفسه. قسّمه أولاً.",
-  "vba.refactor.shared.staticKeepsValue": "'{name}' مُعرَّف بـ Static، لذا يحتفظ بقيمته بين الاستدعاءات."
+  "vba.refactor.shared.staticKeepsValue": "'{name}' مُعرَّف بـ Static، لذا يحتفظ بقيمته بين الاستدعاءات.",
+  "vba.diag.pastedAttribute": "السطر الملصق '{attribute}' هو بيانات وصفية مخفية لوحدة VBA وليس تعليمة برمجية صالحة داخل جسم الوحدة. أزله أو استخدم تعليق Rubberduck التوضيحي المقابل.",
+  "vba.fix.removePastedAttributeLine": "إزالة سطر Attribute الملصق",
+  "vba.fix.removeAllPastedAttributeLines": "إزالة جميع أسطر Attribute الملصقة",
+  "rule.pasted-attribute.title": "سطر Attribute VB_* ملصق داخل جسم الوحدة"
 }

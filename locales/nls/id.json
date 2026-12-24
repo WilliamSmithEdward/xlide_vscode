@@ -155,5 +155,8 @@
   "tool.xlide_renameQuery.displayName": "XLIDE: Ganti Nama Power Query",
   "tool.xlide_deleteQuery.displayName": "XLIDE: Hapus Power Query",
   "tool.xlide_previewQuery.displayName": "XLIDE: Pratinjau Power Query",
-  "mcp.xlide.agentTools.label": "Alat VBA XLIDE"
+  "mcp.xlide.agentTools.label": "Alat VBA XLIDE",
+  "config.xlide.smartEnter.omitNextLoopVariable.description": "Saat Smart Enter menutup loop For atau For Each, sisipkan Next saja tanpa mengulang nama variabel loop.",
+  "config.xlide.smartEnter.autoInsertOnErrorGoTo0.description": "Saat menekan Enter setelah On Error GoTo <label>, sisipkan otomatis On Error GoTo 0 yang sesuai di bawahnya jika belum ada dalam prosedur.",
+  "command.xlide.exportReferenceMap.title": "Ekspor Peta Referensi"
 }

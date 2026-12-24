@@ -84,7 +84,7 @@ export function checkObjectDefaultValues(
 	const enumerators = new Map<VbaProjectClassMembers, VbaProjectClassMember | undefined>();
 	const enumeratorFor = (cls: VbaProjectClassMembers): VbaProjectClassMember | undefined => {
 		if (!enumerators.has(cls)) {
-			enumerators.set(cls, cls.members.find((member) => dispatchId(member) === -4));
+			enumerators.set(cls, cls.members.find((member) => member.enumerator === true || dispatchId(member) === -4));
 		}
 		return enumerators.get(cls);
 	};

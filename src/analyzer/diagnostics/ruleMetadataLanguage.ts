@@ -790,4 +790,15 @@ export const DIAGNOSTIC_RULES_LANGUAGE = {
 		specReference: 'user_guides/vba-doc-comments.md',
 		confidence: 'high',
 	},
+	pastedAttribute: {
+		code: 'pasted-attribute',
+		title: 'Pasted Attribute VB_* line in module body',
+		defaultSeverity: 'error',
+		category: 'syntax',
+		vbeCompileEquivalent: true,
+		diagnosticKind: 'compile-error',
+		source: 'XLIDE',
+		specReference: 'MS-VBAL 4.2 (module attributes are hidden VBE metadata, not executable VBA statements)',
+		confidence: 'high',
+	},
 } satisfies Record<string, DiagnosticRuleMetadata>;

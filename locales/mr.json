@@ -1172,5 +1172,9 @@
   "vba.refactor.shared.notLocalInProcedure": "'{name}' हे या प्रोसिजरमध्ये घोषित केलेले लोकल व्हेरिएबल नाही.",
   "vba.refactor.shared.projectMissingModule": "प्रोजेक्टमध्ये '{name}' नावाचे कोणतेही मॉड्यूल नाही.",
   "vba.refactor.shared.sharesDeclarationLine": "'{name}' ची डिक्लेरेशन ओळ सामायिक केलेली आहे. प्रथम ती विभाजित करा.",
-  "vba.refactor.shared.staticKeepsValue": "'{name}' हे Static आहे, त्यामुळे कॉल्सच्या दरम्यान ते आपले मूल्य टिकवून ठेवते."
+  "vba.refactor.shared.staticKeepsValue": "'{name}' हे Static आहे, त्यामुळे कॉल्सच्या दरम्यान ते आपले मूल्य टिकवून ठेवते.",
+  "vba.diag.pastedAttribute": "पेस्ट केलेली '{attribute}' ओळ लपलेला VBA मॉड्यूल मेटाडेटा आहे, मॉड्यूल बॉडीमधील वैध कोड नाही. ती काढून टाका किंवा संबंधित Rubberduck टिप्पणी भाष्य वापरा.",
+  "vba.fix.removePastedAttributeLine": "पेस्ट केलेली Attribute ओळ काढून टाका",
+  "vba.fix.removeAllPastedAttributeLines": "सर्व पेस्ट केलेल्या Attribute ओळी काढून टाका",
+  "rule.pasted-attribute.title": "मॉड्यूल बॉडीमध्ये पेस्ट केलेली Attribute VB_* ओळ"
 }

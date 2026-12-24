@@ -1172,5 +1172,9 @@
   "vba.refactor.shared.notLocalInProcedure": "'{name}' bukan variabel lokal yang dideklarasikan di prosedur ini.",
   "vba.refactor.shared.projectMissingModule": "Proyek tidak memiliki modul bernama '{name}'.",
   "vba.refactor.shared.sharesDeclarationLine": "'{name}' berbagi baris deklarasi. Pisahkan terlebih dahulu.",
-  "vba.refactor.shared.staticKeepsValue": "'{name}' bersifat Static, sehingga nilainya dipertahankan di antara pemanggilan."
+  "vba.refactor.shared.staticKeepsValue": "'{name}' bersifat Static, sehingga nilainya dipertahankan di antara pemanggilan.",
+  "vba.diag.pastedAttribute": "Baris yang ditempel '{attribute}' adalah metadata modul VBA tersembunyi, bukan kode yang valid di dalam badan modul. Hapus baris tersebut atau gunakan anotasi komentar Rubberduck yang sesuai.",
+  "vba.fix.removePastedAttributeLine": "Hapus baris Attribute yang ditempel",
+  "vba.fix.removeAllPastedAttributeLines": "Hapus semua baris Attribute yang ditempel",
+  "rule.pasted-attribute.title": "Baris Attribute VB_* yang ditempel di badan modul"
 }

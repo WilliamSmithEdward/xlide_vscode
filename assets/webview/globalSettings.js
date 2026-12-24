@@ -109,6 +109,14 @@
         });
 
         document.addEventListener('click', (event) => {
+            const resetAllBtn = event.target.closest?.('button[data-action="resetAllSettings"]');
+            if (resetAllBtn) {
+                persistGlobalSettingsState();
+                vscode.postMessage({
+                    type: 'resetAllSettings'
+                });
+                return;
+            }
             const button = event.target.closest?.('button[data-reset-setting]');
             if (!button) {
                 return;

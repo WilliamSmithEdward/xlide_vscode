@@ -1172,5 +1172,9 @@
   "vba.refactor.shared.notLocalInProcedure": "'{name}' no be local variable wey dem declare inside dis procedure.",
   "vba.refactor.shared.projectMissingModule": "Di project no get any module wey dem call '{name}'.",
   "vba.refactor.shared.sharesDeclarationLine": "'{name}' dey share im declaration line. Split am first.",
-  "vba.refactor.shared.staticKeepsValue": "'{name}' na Static, so e dey keep im value between calls."
+  "vba.refactor.shared.staticKeepsValue": "'{name}' na Static, so e dey keep im value between calls.",
+  "vba.diag.pastedAttribute": "Dis '{attribute}' line wey you paste na hidden VBA module metadata, no be valid code inside module body. Remove am or use di Rubberduck comment annotation wey match am.",
+  "vba.fix.removePastedAttributeLine": "Remove pasted Attribute line",
+  "vba.fix.removeAllPastedAttributeLines": "Remove all pasted Attribute lines",
+  "rule.pasted-attribute.title": "Pasted Attribute VB_* line inside module body"
 }

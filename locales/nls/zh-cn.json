@@ -155,5 +155,8 @@
   "tool.xlide_renameQuery.displayName": "XLIDE: 重命名 Power Query",
   "tool.xlide_deleteQuery.displayName": "XLIDE: 删除 Power Query",
   "tool.xlide_previewQuery.displayName": "XLIDE: 预览 Power Query",
-  "mcp.xlide.agentTools.label": "XLIDE VBA 工具"
+  "mcp.xlide.agentTools.label": "XLIDE VBA 工具",
+  "config.xlide.smartEnter.omitNextLoopVariable.description": "当智能回车关闭 For 或 For Each 循环时，仅输出 Next 而不重复循环变量名。",
+  "config.xlide.smartEnter.autoInsertOnErrorGoTo0.description": "在 On Error GoTo <label> 后按回车时，如果过程中尚未存在，则在下方自动插入匹配的 On Error GoTo 0。",
+  "command.xlide.exportReferenceMap.title": "导出引用关系图"
 }

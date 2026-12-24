@@ -144,6 +144,18 @@ export interface VbaDocCommentFix {
 	}[];
 }
 
+/** The edit(s) that remove pasted `Attribute VB_*` lines from a module body. */
+interface VbaPastedAttributeData {
+	removeLineEdit: {
+		span: Span;
+		newText: string;
+	};
+	removeAllEdits?: {
+		span: Span;
+		newText: string;
+	}[];
+}
+
 export interface VbaDiagnosticData {
 	missingRequiredArgumentPlaceholder?: VbaMissingRequiredArgumentPlaceholderData;
 	createProcedureStub?: VbaCreateProcedureStubData;
@@ -156,6 +168,7 @@ export interface VbaDiagnosticData {
 	docCommentFixes?: VbaDocCommentFix[];
 	/** The Office library a missing-reference diagnostic would have the user add. */
 	addLibraryReference?: VbaAddLibraryReferenceData;
+	pastedAttribute?: VbaPastedAttributeData;
 }
 
 /** Which library to add, for the quick fix on a missing reference. */

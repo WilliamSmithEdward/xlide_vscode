@@ -1172,5 +1172,9 @@
   "vba.refactor.shared.notLocalInProcedure": "'{name}' اس پروسیجر میں ڈیکلیئر کردہ مقامی ویری ایبل نہیں ہے۔",
   "vba.refactor.shared.projectMissingModule": "پروجیکٹ میں '{name}' نام کا کوئی ماڈیول نہیں ہے۔",
   "vba.refactor.shared.sharesDeclarationLine": "'{name}' اپنی ڈیکلریشن کی سطر دوسروں کے ساتھ شیئر کرتا ہے۔ پہلے اسے الگ کریں۔",
-  "vba.refactor.shared.staticKeepsValue": "'{name}' Static ہے، اس لیے یہ کالز کے درمیان اپنی قدر برقرار رکھتا ہے۔"
+  "vba.refactor.shared.staticKeepsValue": "'{name}' Static ہے، اس لیے یہ کالز کے درمیان اپنی قدر برقرار رکھتا ہے۔",
+  "vba.diag.pastedAttribute": "چسپاں کی گئی '{attribute}' سطر پوشیدہ VBA ماڈیول میٹا ڈیٹا ہے، ماڈیول باڈی میں درست کوڈ نہیں ہے۔ اسے ہٹائیں یا متعلقہ Rubberduck تبصرہ تشریح استعمال کریں۔",
+  "vba.fix.removePastedAttributeLine": "چسپاں کی گئی Attribute سطر ہٹائیں",
+  "vba.fix.removeAllPastedAttributeLines": "تمام چسپاں کی گئی Attribute سطریں ہٹائیں",
+  "rule.pasted-attribute.title": "ماڈیول باڈی میں چسپاں کی گئی Attribute VB_* سطر"
 }

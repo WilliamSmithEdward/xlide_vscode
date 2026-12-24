@@ -23,6 +23,8 @@ import {
     xlideEditorBlockLayoutFromConfig,
     xlideEditorContinueCommentOnNewlineFromConfig,
     xlideEditorMirrorCommentSpacingFromConfig,
+    xlideSmartEnterAutoInsertOnErrorGoTo0FromConfig,
+    xlideSmartEnterOmitNextLoopVariableFromConfig,
 } from './globalSettings';
 import { trackWithAutoDot } from './vbaWithAutoDot';
 
@@ -58,7 +60,11 @@ export function registerVbaAutoBlock(context: vscode.ExtensionContext): void {
         const normalizedOpenerLine = headerParensEdit
             ? `${openerLine.slice(0, headerParensEdit.startCol)}${headerParensEdit.newText}${openerLine.slice(headerParensEdit.endCol)}`
             : openerLine;
-        const opener = detectSmartBlockOpener(lexerStrippedLine(normalizedOpenerLine));
+        const config = vscode.workspace.getConfiguration('xlide');
+        const opener = detectSmartBlockOpener(lexerStrippedLine(normalizedOpenerLine), {
+            omitNextLoopVariable: xlideSmartEnterOmitNextLoopVariableFromConfig(config).value,
+            autoInsertOnErrorGoTo0: xlideSmartEnterAutoInsertOnErrorGoTo0FromConfig(config).value,
+        });
         if (!opener) {
             // Hold the re-entrancy guard across the continuation edits too, so a
             // second change event (the edit itself, or a fast follow-up keystroke)
@@ -87,7 +93,7 @@ export function registerVbaAutoBlock(context: vscode.ExtensionContext): void {
             eol,
             insertCloser: !closedAhead,
             indentUnit: vbaIndentUnit(editor.options),
-            layout: xlideEditorBlockLayoutFromConfig(vscode.workspace.getConfiguration('xlide')).value,
+            layout: xlideEditorBlockLayoutFromConfig(config).value,
         });
         const bodyRange = new vscode.Range(
             new vscode.Position(bodyLineIndex, 0),

@@ -96,6 +96,7 @@ import {
 	checkUnbalancedParens,
 } from './rules/expressions';
 import { checkLocalDeclarationOrder } from './rules/localDeclarationOrder';
+import { checkPastedAttributes } from './rules/pastedAttribute';
 import { checkRefusedDeclarations } from './rules/refusedDeclarations';
 import { checkStatementTypes } from './rules/statementTypes';
 
@@ -483,6 +484,10 @@ export const REGISTRY_STRUCTURE_RULES: readonly DiagnosticRuleEntry[] = [
 	{
 		name: 'moduleDeclarationsInProcedureBodies',
 		run: (ctx, push) => checkModuleDeclarationsInProcedureBodies(ctx.source, ctx.mod, ctx.activity, push),
+	},
+	{
+		name: 'pastedAttribute',
+		run: (ctx, push) => checkPastedAttributes(ctx.source, ctx.mod, ctx.activity, push),
 	},
 	{
 		name: 'moduleDeclarationsAfterProcedures',

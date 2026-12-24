@@ -155,5 +155,8 @@
   "tool.xlide_renameQuery.displayName": "XLIDE: Power Query 이름 바꾸기",
   "tool.xlide_deleteQuery.displayName": "XLIDE: Power Query 삭제",
   "tool.xlide_previewQuery.displayName": "XLIDE: Power Query 미리 보기",
-  "mcp.xlide.agentTools.label": "XLIDE VBA 도구"
+  "mcp.xlide.agentTools.label": "XLIDE VBA 도구",
+  "config.xlide.smartEnter.omitNextLoopVariable.description": "Smart Enter가 For 또는 For Each 루프를 닫을 때 루프 변수 이름을 반복하지 않고 Next만 삽입합니다.",
+  "config.xlide.smartEnter.autoInsertOnErrorGoTo0.description": "On Error GoTo <label> 뒤에 Enter를 누를 때 프로시저에 아직 없는 경우 아래에 일치하는 On Error GoTo 0을 자동으로 삽입합니다.",
+  "command.xlide.exportReferenceMap.title": "참조 맵 내보내기"
 }

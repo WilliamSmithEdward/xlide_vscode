@@ -229,6 +229,16 @@ export {
 	resolveDiagnosticCodeActions,
 	VbaTextEdit,
 } from './codeActions/diagnosticCodeActions';
+export {
+	formatVbaModule,
+	tokenStreamDifference,
+	type VbaFormatOptions,
+	type VbaFormatResult,
+} from './format/formatModule';
+export {
+	alignAsKeywordsInSource,
+	displayWidth,
+} from './format/alignAsKeywords';
 // The refactorings beyond rename (issue #69). Pure over module source: each
 // one returns edits or refuses with a reason.
 export {

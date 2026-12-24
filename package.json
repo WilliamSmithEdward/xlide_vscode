@@ -241,6 +241,18 @@
           "default": true,
           "description": "%config.xlide.editor.mirrorCommentSpacing.description%"
         },
+        "xlide.smartEnter.omitNextLoopVariable": {
+          "type": "boolean",
+          "scope": "machine",
+          "default": false,
+          "description": "%config.xlide.smartEnter.omitNextLoopVariable.description%"
+        },
+        "xlide.smartEnter.autoInsertOnErrorGoTo0": {
+          "type": "boolean",
+          "scope": "machine",
+          "default": false,
+          "description": "%config.xlide.smartEnter.autoInsertOnErrorGoTo0.description%"
+        },
         "xlide.explorer.autoExpandCollapse": {
           "type": "boolean",
           "scope": "machine",
@@ -655,6 +667,12 @@
         "icon": "$(checklist)"
       },
       {
+        "command": "xlide.exportReferenceMap",
+        "title": "%command.xlide.exportReferenceMap.title%",
+        "category": "XLIDE",
+        "icon": "$(type-hierarchy)"
+      },
+      {
         "command": "xlide.analyzeCurrentModule",
         "title": "%command.xlide.analyzeCurrentModule.title%",
         "category": "XLIDE",
@@ -1066,17 +1084,17 @@
         },
         {
           "command": "xlide.newModule",
-          "when": "view == xlide.explorer && viewItem =~ /^(xlsm|macroDocument|accessDatabase)$/",
+          "when": "view == xlide.explorer && viewItem =~ /^(xlsm|macroDocument|accessDatabase|folder|module-(standard|class|document|userform|accessform|accessreport)(-agent-pending)?)$/",
           "group": "1_create@1"
         },
         {
           "command": "xlide.newClassModule",
-          "when": "view == xlide.explorer && viewItem =~ /^(xlsm|macroDocument|accessDatabase)$/",
+          "when": "view == xlide.explorer && viewItem =~ /^(xlsm|macroDocument|accessDatabase|folder|module-(standard|class|document|userform|accessform|accessreport)(-agent-pending)?)$/",
           "group": "1_create@2"
         },
         {
           "command": "xlide.newUserForm",
-          "when": "view == xlide.explorer && viewItem =~ /^(xlsm|macroDocument)$/",
+          "when": "view == xlide.explorer && viewItem =~ /^(xlsm|macroDocument|folder|module-(standard|class|document|userform)(-agent-pending)?)$/",
           "group": "1_create@3"
         },
         {
@@ -1173,6 +1191,11 @@
           "command": "xlide.analyzeProject",
           "when": "view == xlide.explorer && viewItem =~ /^(xlsm|macroDocument|accessDatabase|vb6Project)$/",
           "group": "4_analyze@1"
+        },
+        {
+          "command": "xlide.exportReferenceMap",
+          "when": "view == xlide.explorer && viewItem =~ /^(xlsm|macroDocument|accessDatabase|vb6Project)$/",
+          "group": "4_analyze@2"
         },
         {
           "command": "xlide.runVbaTests",

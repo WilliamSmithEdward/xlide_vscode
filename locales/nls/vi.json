@@ -155,5 +155,8 @@
   "tool.xlide_renameQuery.displayName": "XLIDE: Đổi tên Power Query",
   "tool.xlide_deleteQuery.displayName": "XLIDE: Xóa Power Query",
   "tool.xlide_previewQuery.displayName": "XLIDE: Xem trước Power Query",
-  "mcp.xlide.agentTools.label": "Công cụ VBA XLIDE"
+  "mcp.xlide.agentTools.label": "Công cụ VBA XLIDE",
+  "config.xlide.smartEnter.omitNextLoopVariable.description": "Khi Smart Enter đóng vòng lặp For hoặc For Each, chỉ chèn Next mà không lặp lại tên biến vòng lặp.",
+  "config.xlide.smartEnter.autoInsertOnErrorGoTo0.description": "Khi nhấn Enter sau On Error GoTo <label>, tự động chèn On Error GoTo 0 tương ứng bên dưới nếu chưa có trong thủ tục.",
+  "command.xlide.exportReferenceMap.title": "Xuất bản đồ tham chiếu"
 }

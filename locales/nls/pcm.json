@@ -155,5 +155,8 @@
   "tool.xlide_renameQuery.displayName": "XLIDE: Rename Power Query",
   "tool.xlide_deleteQuery.displayName": "XLIDE: Delete Power Query",
   "tool.xlide_previewQuery.displayName": "XLIDE: Preview Power Query",
-  "mcp.xlide.agentTools.label": "XLIDE VBA Tools"
+  "mcp.xlide.agentTools.label": "XLIDE VBA Tools",
+  "config.xlide.smartEnter.omitNextLoopVariable.description": "When Smart Enter close For or For Each loop, write only Next without repeating di loop variable name.",
+  "config.xlide.smartEnter.autoInsertOnErrorGoTo0.description": "When you press Enter after On Error GoTo <label>, auto-insert matching On Error GoTo 0 under am if e never dey inside di procedure.",
+  "command.xlide.exportReferenceMap.title": "Export Reference Map"
 }

@@ -44,6 +44,12 @@ import {
     openModuleDocument,
 } from './shared';
 import { workspaceEditFor } from '../vbaWorkspaceEdit';
+import {
+    buildProjectReferenceMap,
+    formatProjectReferenceMap,
+    languageIdForReferenceMapFormat,
+    type ReferenceMapFormat,
+} from '../projectReferenceMap';
 import { uiT } from '../uiI18n';
 import '../uiI18nCommandsCatalog';
 
@@ -472,6 +478,64 @@ export function registerAnalysisCommands(deps: CommandDeps): vscode.Disposable[]
                     }
                 },
             );
+        }),
+
+        // Export a module-to-module reference map in Markdown, Mermaid, JSON, or CSV.
+        registerXlideCommand('xlide.exportReferenceMap', async (node?: XlideNode) => {
+            const filePath = resolveProjectPath(node);
+            if (!filePath) {
+                vscode.window.showWarningMessage(uiT('ui.commands.analysis.noFileForReferenceMap'));
+                return;
+            }
+            const formatChoices: Array<vscode.QuickPickItem & { format: ReferenceMapFormat }> = [
+                {
+                    label: uiT('ui.commands.analysis.referenceMapFormatMarkdown'),
+                    description: uiT('ui.commands.analysis.referenceMapFormatMarkdownDesc'),
+                    format: 'markdown',
+                },
+                {
+                    label: uiT('ui.commands.analysis.referenceMapFormatMermaid'),
+                    description: uiT('ui.commands.analysis.referenceMapFormatMermaidDesc'),
+                    format: 'mermaid',
+                },
+                {
+                    label: uiT('ui.commands.analysis.referenceMapFormatJson'),
+                    description: uiT('ui.commands.analysis.referenceMapFormatJsonDesc'),
+                    format: 'json',
+                },
+                {
+                    label: uiT('ui.commands.analysis.referenceMapFormatCsv'),
+                    description: uiT('ui.commands.analysis.referenceMapFormatCsvDesc'),
+                    format: 'csv',
+                },
+            ];
+            const picked = await vscode.window.showQuickPick(formatChoices, {
+                title: uiT('ui.commands.analysis.exportReferenceMapPickerTitle'),
+                placeHolder: uiT('ui.commands.analysis.exportReferenceMapPickerPlaceholder'),
+            });
+            if (!picked) { return; }
+
+            const projectName = path.basename(filePath);
+            const modules = applyOpenDocumentSources(
+                await vbaIndex.getAllModules(filePath),
+                filePath,
+            );
+            const map = buildProjectReferenceMap(projectName, modules);
+            const content = formatProjectReferenceMap(map, picked.format);
+            const doc = await vscode.workspace.openTextDocument({
+                content,
+                language: languageIdForReferenceMapFormat(picked.format),
+            });
+            await vscode.window.showTextDocument(doc, { preview: false });
+            statusMessage(uiT('ui.commands.analysis.exportedReferenceMapStatus', {
+                name: projectName,
+                format: picked.label,
+                edgeCount: map.edges.length,
+            }));
+        }, {
+            get errorPrefix() { return uiT('ui.commands.analysis.exportReferenceMapErrorPrefix'); },
+            logTag: 'exportReferenceMap',
+            log,
         }),
     ];
 }

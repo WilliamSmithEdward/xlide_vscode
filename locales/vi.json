@@ -1172,5 +1172,9 @@
   "vba.refactor.shared.notLocalInProcedure": "'{name}' không phải là biến cục bộ được khai báo trong thủ tục này.",
   "vba.refactor.shared.projectMissingModule": "Dự án không có module nào tên là '{name}'.",
   "vba.refactor.shared.sharesDeclarationLine": "'{name}' dùng chung dòng khai báo. Hãy tách nó ra trước.",
-  "vba.refactor.shared.staticKeepsValue": "'{name}' là Static, nên nó giữ nguyên giá trị giữa các lần gọi."
+  "vba.refactor.shared.staticKeepsValue": "'{name}' là Static, nên nó giữ nguyên giá trị giữa các lần gọi.",
+  "vba.diag.pastedAttribute": "Dòng đã dán '{attribute}' là siêu dữ liệu ẩn của mô-đun VBA, không phải mã hợp lệ trong thân mô-đun. Hãy xóa dòng này hoặc dùng chú thích Rubberduck tương ứng.",
+  "vba.fix.removePastedAttributeLine": "Xóa dòng Attribute đã dán",
+  "vba.fix.removeAllPastedAttributeLines": "Xóa tất cả các dòng Attribute đã dán",
+  "rule.pasted-attribute.title": "Dòng Attribute VB_* được dán trong thân mô-đun"
 }

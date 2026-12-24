@@ -125,6 +125,7 @@ export function completionFromSurfaceMember(
 		doc,
 		definitions: mem.definitions,
 		defaultMember: mem.defaultMember,
+		...(mem.enumerator ? { enumerator: true } : {}),
 		letAccessor: mem.letAccessor,
 		sub: mem.sub,
 		setAccessor: mem.setAccessor,

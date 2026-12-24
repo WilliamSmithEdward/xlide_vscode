@@ -155,5 +155,8 @@
   "tool.xlide_renameQuery.displayName": "XLIDE: Power Query umbenennen",
   "tool.xlide_deleteQuery.displayName": "XLIDE: Power Query löschen",
   "tool.xlide_previewQuery.displayName": "XLIDE: Power Query-Vorschau anzeigen",
-  "mcp.xlide.agentTools.label": "XLIDE VBA-Tools"
+  "mcp.xlide.agentTools.label": "XLIDE VBA-Tools",
+  "config.xlide.smartEnter.omitNextLoopVariable.description": "Wenn Smart Enter eine For- oder For Each-Schleife schließt, wird nur Next ohne Wiederholung der Schleifenvariablen eingefügt.",
+  "config.xlide.smartEnter.autoInsertOnErrorGoTo0.description": "Wenn nach On Error GoTo <label> die Eingabetaste gedrückt wird, wird darunter automatisch ein passendes On Error GoTo 0 eingefügt, sofern noch keines in der Prozedur vorhanden ist.",
+  "command.xlide.exportReferenceMap.title": "Referenzkarte exportieren"
 }

@@ -155,5 +155,8 @@
   "tool.xlide_renameQuery.displayName": "XLIDE: Badili Jina la Power Query",
   "tool.xlide_deleteQuery.displayName": "XLIDE: Futa Power Query",
   "tool.xlide_previewQuery.displayName": "XLIDE: Hakiki Power Query",
-  "mcp.xlide.agentTools.label": "Zana za XLIDE VBA"
+  "mcp.xlide.agentTools.label": "Zana za XLIDE VBA",
+  "config.xlide.smartEnter.omitNextLoopVariable.description": "Wakati Smart Enter inafunga kitanzi cha For au For Each, weka Next pekee bila kurudia jina la kigezo cha kitanzi.",
+  "config.xlide.smartEnter.autoInsertOnErrorGoTo0.description": "Unapobonyeza Enter baada ya On Error GoTo <label>, weka kiotomatiki On Error GoTo 0 inayolingana chini yake ikiwa haipo tayari kwenye utaratibu.",
+  "command.xlide.exportReferenceMap.title": "Hamisha Ramani ya Marejeleo"
 }

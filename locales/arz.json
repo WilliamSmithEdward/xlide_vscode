@@ -1172,5 +1172,9 @@
   "vba.refactor.shared.notLocalInProcedure": "'{name}' مش متغير محلي متعرف جوا الإجراء ده.",
   "vba.refactor.shared.projectMissingModule": "المشروع ما فيهوش موديول اسمه '{name}'.",
   "vba.refactor.shared.sharesDeclarationLine": "'{name}' مشترك في نفس سطر التعريف. افصله الأول.",
-  "vba.refactor.shared.staticKeepsValue": "'{name}' نوعه Static، عشان كده بيحتفظ بقيمته بين الاستدعاءات."
+  "vba.refactor.shared.staticKeepsValue": "'{name}' نوعه Static، عشان كده بيحتفظ بقيمته بين الاستدعاءات.",
+  "vba.diag.pastedAttribute": "السطر المنسوخ '{attribute}' عبارة عن بيانات وصفية مخفية لوحدة VBA ومش كود صالح جوه جسم الوحدة. امسحه أو استخدم تعليق Rubberduck المناسب.",
+  "vba.fix.removePastedAttributeLine": "مسح سطر Attribute المنسوخ",
+  "vba.fix.removeAllPastedAttributeLines": "مسح كل أسطر Attribute المنسوخة",
+  "rule.pasted-attribute.title": "سطر Attribute VB_* منسوخ جوه جسم الوحدة"
 }
