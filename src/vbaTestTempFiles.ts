@@ -3,7 +3,7 @@ import * as os from 'os';
 import * as path from 'path';
 
 export const XLIDE_VBA_TEST_HOST_TEMP_PREFIX = 'xlide-vba-test-host-';
-export const DEFAULT_STALE_VBA_TEST_HOST_TEMP_AGE_MS = 24 * 60 * 60 * 1000;
+const DEFAULT_STALE_VBA_TEST_HOST_TEMP_AGE_MS = 24 * 60 * 60 * 1000;
 
 export interface CleanupStaleVbaTestHostTempDirsOptions {
     tmpDir?: string;

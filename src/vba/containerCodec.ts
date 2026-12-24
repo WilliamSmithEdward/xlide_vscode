@@ -9,7 +9,7 @@
 import type { InflateOptions } from './inflate';
 import { platformCodec } from './containerCodecNode';
 
-export type { InflateOptions };
+;
 
 /** What a ZIP entry's bytes are, and which method field describes them. */
 export interface ZipPayload {

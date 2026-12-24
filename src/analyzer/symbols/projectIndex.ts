@@ -10,30 +10,14 @@
 // docs/spec/MS-VBAL.verification-map.md.
 
 import { buildModuleSymbols, type BuildModuleSymbolsOptions } from './buildModuleSymbols';
+import { resolveRawIntegerConstants } from '../constants/integerConstantExpression';
 import {
-	enumMemberRawExpression,
-	parseVbaIntegerLiteral,
-	resolveRawIntegerConstants,
-} from '../constants/integerConstantExpression';
-import {
-	isBareCallableKind,
-	isProcedureKind,
-	qualifiedProcedureKey,
 	type ModuleSymbolKind,
 	type ModuleSymbols,
-	type VbaProjectTypeKind,
 	type VbaProjectTypeName,
-	type VbaProjectClassMember,
-	type VbaProjectClassMemberDefinition,
 	type VbaProjectClassMembers,
 	type VbaSymbol,
-	type VbaSymbolAttribute,
 	type VbaProcedureSignature,
-	formatProcedureParamLabel,
-	procedureSignatureLabel,
-	procedureParamsFromSymbol,
-	procedureSignatureFromSymbol,
-	procedureSignatureWithDefTypes,
 } from './symbolModel';
 import {
 	resolveBareIdentifierBinding,
@@ -41,30 +25,49 @@ import {
 	type BareIdentifierResolution,
 } from './nameResolution';
 import type { Span } from '../parser/nodes';
-import { tokenizeCached } from '../lexer/tokenize';
-import { identifierWords } from '../lexer/tokenHelpers';
 import { mergeSheetChanges, sheetChangesIn, type SheetChanges } from './sheetChanges';
 import { writtenNamesIn } from '../diagnostics/moduleState';
 import { mergeOpenedFileNumbers, openedFileNumbersIn, type OpenedFileNumbers } from '../diagnostics/openedFileNumbers';
 import { classMemberValues } from './classMemberFacts';
 import type { EventHandlerDocumentType } from '../completion/eventHandlers';
 import { hasAuthoritativeDesignerHeader, parseUserFormControls } from '../../vbaUserFormControls';
+import {
+	addProcedureSignature,
+	appendAll,
+	computeDuplicateProcedures,
+	computeHiddenTypeNames,
+	computeReferenceScope,
+	computeRunnableProcedureNames,
+	computeVisibleModuleLevelIdentifierSymbols,
+	computeWorkspaceSymbols,
+	enclosingProcedure,
+	exportedModuleLevelMatches,
+	moduleExportedIntegerConstants,
+	moduleExportedSignatures,
+	moduleImplements,
+	moduleKindAsTypeName,
+	moduleRawIntegerConstantExpressions,
+	moduleVisibleProcedureNames,
+	moduleVisibleProcedureSignatures,
+	predeclaredIdFromSource,
+	projectTypeKind,
+	shadowedByOwnModule,
+	stringLiteralWordsIn,
+} from './projectSymbolHelpers';
+import {
+	buildObjectModuleSurface,
+	isDefaultProjectObjectMember,
+	moduleEnumMembers,
+	moduleTypeNames,
+	moduleUserTypeMembers,
+	visibleStandardModuleMembers,
+	type FormControlInfo,
+} from './projectMemberSurfaces';
 
-/**
- * A control on a UserForm, as the designer stores it: its name and type
- * ("MSForms.ListBox"), and what the designer knows of its contents where
- * the native reader got it (issue #315). Absent facts are unknown.
- */
-export interface FormControlInfo {
-	name: string;
-	type: string;
-	/** Host event-source class when it differs from `type` (e.g. Access report sections). */
-	eventClass?: string;
-	/** A MultiPage's page names, in page order. */
-	pages?: readonly string[];
-	/** A ListBox or ComboBox with no RowSource: its list starts empty. */
-	listStartsEmpty?: boolean;
-}
+export {
+	isDefaultProjectObjectMember,
+	type FormControlInfo,
+};
 
 /** Source text + project role for one module fed into the index. */
 export interface ModuleInput {
@@ -108,7 +111,7 @@ export interface ProjectIndexOptions {
 }
 
 /** How widely an identifier reference binds across the project. */
-export type ReferenceScopeKind = 'local' | 'module' | 'project';
+type ReferenceScopeKind = 'local' | 'module' | 'project';
 
 /** A procedure span (within a named module) that shadows a name with a local. */
 export interface ShadowedSpan {
@@ -141,419 +144,6 @@ export interface ReferenceScope {
 	/** Procedure spans (per module) whose locals shadow the name. */
 	shadowedSpans: ShadowedSpan[];
 }
-
-interface ModuleLevelBinding {
-	symbol: VbaSymbol;
-	exported: boolean;
-}
-
-/**
- * A top-level symbol is "exported" for cross-module lookup when it is explicitly
- * Public/Global, or when it is an unmodified procedure in a standard module
- * (procedures default to Public there - MS-VBAL 5.3.1.1). Dim/Private/Friend/
- * Static and unmodified module variables/consts stay module-private.
- */
-function isExported(symbol: VbaSymbol, moduleKind?: ModuleSymbolKind): boolean {
-	if (symbol.visibility === 'Public' || symbol.visibility === 'Global') {
-		return true;
-	}
-	if (symbol.visibility) {
-		return false;
-	}
-	// A Declare with no scope keyword is Public in a standard module, as a Sub
-	// is (issue #423, measured in Excel 16.0).
-	return moduleKind === 'standard' && (isProcedureKind(symbol.kind) || symbol.kind === 'declare');
-}
-
-function addProcedureSignature(
-	signatures: Map<string, VbaProcedureSignature[]>,
-	key: string,
-	sig: VbaProcedureSignature,
-): void {
-	const existing = signatures.get(key);
-	if (existing) {
-		existing.push(sig);
-	} else {
-		signatures.set(key, [sig]);
-	}
-}
-
-/**
- * Reads `Attribute VB_PredeclaredId` out of a module's own text, which only a
- * standalone export carries. Present and True is a default instance; present
- * and anything else is none. ABSENT returns undefined - a module whose header
- * was stripped has an unknown answer, not a negative one.
- */
-function predeclaredIdFromSource(source: string): boolean | undefined {
-	const match = /^\s*Attribute\s+VB_PredeclaredId\s*=\s*([^\r\n]*)/im.exec(source);
-	if (!match) {
-		return undefined;
-	}
-	return /^True$/i.test(match[1].trim());
-}
-
-function moduleKindAsTypeName(kind: ModuleSymbolKind): VbaProjectTypeKind | undefined {
-	switch (kind) {
-		case 'class':
-			return 'class';
-		case 'document':
-			return 'document';
-		case 'userform':
-			return 'userform';
-		default:
-			return undefined;
-	}
-}
-
-function projectTypeKind(symbol: VbaSymbol): VbaProjectTypeKind | undefined {
-	switch (symbol.kind) {
-		case 'enum':
-			return 'enum';
-		case 'type':
-			return 'userType';
-		default:
-			return undefined;
-	}
-}
-
-function isTypeExported(symbol: VbaSymbol): boolean {
-	return symbol.visibility !== 'Private';
-}
-
-/**
- * VBA's shadowing rule between modules: a type name the asking module declares
- * itself hides every declaration of that name elsewhere in the project,
- * whatever either one's visibility is.
- *
- * Measured in the VBE (oracle case `private_type_shadows_public_type_compile`):
- * a class with `Private Type JsonTextBuilder` compiles beside a standard
- * module exporting `Public Type JsonTextBuilder`, and inside the class the
- * name means the private one. Two libraries that each define a type of the
- * same name - one privately - are an ordinary way to end up here, and XLIDE
- * called it ambiguous in the module that had settled it.
- *
- * Only names the asking module declares are narrowed. A name that two OTHER
- * modules both export stays duplicated, because that one IS the compile error:
- * oracle case `two_public_types_same_name_third_module_compile` measures the
- * VBE refusing it with "Ambiguous name detected".
- */
-function shadowedByOwnModule(
-	visible: readonly VbaProjectTypeName[],
-	currentModuleLower: string,
-): VbaProjectTypeName[] {
-	const own = new Set<string>();
-	for (const typeName of visible) {
-		if (typeName.moduleName?.toLowerCase() === currentModuleLower) {
-			own.add(typeName.name.toLowerCase());
-		}
-	}
-	if (own.size === 0) {
-		return visible.slice();
-	}
-	return visible.filter(
-		(typeName) =>
-			!own.has(typeName.name.toLowerCase())
-			|| typeName.moduleName?.toLowerCase() === currentModuleLower,
-	);
-}
-
-function isEnumMemberExported(
-	enumSymbol: VbaSymbol,
-	_moduleKind?: ModuleSymbolKind,
-): boolean {
-	// An unmodified Enum defaults to Public in every module kind (MS-VBAL 5.2.3.4).
-	return isTypeExported(enumSymbol);
-}
-
-function moduleRawIntegerConstantExpressions(mod: ModuleSymbols): Map<string, string | undefined> {
-	const out = new Map<string, string | undefined>();
-	const seen = new Set<string>();
-	const add = (name: string, raw: string | undefined): void => {
-		const key = name.toLowerCase();
-		if (seen.has(key)) {
-			out.set(key, undefined);
-			out.set(`${mod.moduleName.toLowerCase()}.${key}`, undefined);
-			return;
-		}
-		seen.add(key);
-		out.set(key, raw);
-		out.set(`${mod.moduleName.toLowerCase()}.${key}`, raw);
-	};
-	for (const symbol of mod.root.children ?? []) {
-		if (symbol.kind === 'constant') {
-			add(symbol.name, symbol.defaultRaw);
-			continue;
-		}
-		if (symbol.kind === 'enum') {
-			let previousName: string | undefined;
-			for (const member of symbol.children ?? []) {
-				add(member.name, enumMemberRawExpression(member.defaultRaw, previousName));
-				previousName = member.name;
-			}
-		}
-	}
-	return out;
-}
-
-function isVisibleProjectObjectMember(symbol: VbaSymbol, mod: ModuleSymbols): boolean {
-	if (isProcedureKind(symbol.kind)) {
-		return symbol.visibility !== 'Private';
-	}
-	if (symbol.kind === 'event') {
-		return symbol.visibility !== 'Private';
-	}
-	if (symbol.kind === 'moduleVariable') {
-		return symbol.visibility === 'Public' || symbol.visibility === 'Global';
-	}
-	if (symbol.kind === 'enum') {
-		return isTypeExported(symbol);
-	}
-	if (symbol.kind === 'enumMember') {
-		const container = enumContainerForMember(mod, symbol);
-		return container ? isEnumMemberExported(container, mod.moduleKind) : false;
-	}
-	return false;
-}
-
-function isVisibleStandardModuleMember(
-	symbol: VbaSymbol,
-	mod: ModuleSymbols,
-	sameModule: boolean,
-): boolean {
-	if (!projectObjectMemberKind(symbol)) {
-		return false;
-	}
-	if (sameModule) {
-		return true;
-	}
-	if (symbol.kind === 'enum') {
-		return isTypeExported(symbol);
-	}
-	if (symbol.kind === 'enumMember') {
-		const container = enumContainerForMember(mod, symbol);
-		return container ? isEnumMemberExported(container, mod.moduleKind) : false;
-	}
-	return isExported(symbol, mod.moduleKind);
-}
-
-function projectObjectMemberKind(symbol: VbaSymbol): VbaProjectClassMember['kind'] | undefined {
-	switch (symbol.kind) {
-		case 'sub':
-		case 'function':
-		case 'declare':
-			return 'method';
-		case 'event':
-			return 'event';
-		case 'propertyGet':
-		case 'propertyLet':
-		case 'propertySet':
-		case 'moduleVariable':
-		case 'constant':
-		case 'enum':
-		case 'enumMember':
-			return 'property';
-		default:
-			return undefined;
-	}
-}
-
-function projectObjectMemberWritable(symbol: VbaSymbol): boolean | undefined {
-	switch (symbol.kind) {
-		case 'propertyLet':
-		case 'propertySet':
-		case 'moduleVariable':
-			return true;
-		case 'propertyGet':
-		case 'constant':
-		case 'enum':
-		case 'enumMember':
-			return false;
-		default:
-			return undefined;
-	}
-}
-
-function projectObjectMemberParameters(symbol: VbaSymbol, mod: ModuleSymbols) {
-	return procedureParamsFromSymbol(symbol, {includePassing:true}).map(param => ({...param,
-		type:param.type ?? mod.defTypes?.get(param.name[0]?.toLowerCase())}));
-}
-
-function projectObjectMemberWriteType(symbol: VbaSymbol, mod: ModuleSymbols): string | undefined {
-	switch (symbol.kind) {
-		case 'propertyLet':
-		case 'propertySet':
-			const value = lastParameter(symbol);
-			return value?.asType ?? (value ? mod.defTypes?.get(value.name[0]?.toLowerCase()) : undefined);
-		case 'moduleVariable':
-			return symbol.asType ?? mod.defTypes?.get(symbol.name[0]?.toLowerCase());
-		default:
-			return undefined;
-	}
-}
-
-function enumContainerForMember(
-	mod: ModuleSymbols,
-	member: VbaSymbol,
-): VbaSymbol | undefined {
-	const lower = member.containerName?.toLowerCase();
-	if (!lower) {
-		return undefined;
-	}
-	return (mod.root.children ?? []).find(
-		(symbol) => symbol.kind === 'enum' && symbol.name.toLowerCase() === lower,
-	);
-}
-
-function projectObjectMemberReturnType(symbol: VbaSymbol, mod: ModuleSymbols): string | undefined {
-	if (symbol.kind === 'enumMember') {
-		return symbol.containerName;
-	}
-	return symbol.asType ?? (['function', 'propertyGet', 'moduleVariable'].includes(symbol.kind) ? mod.defTypes?.get(symbol.name[0]?.toLowerCase()) : undefined);
-}
-
-function projectObjectMemberDefinition(symbol: VbaSymbol): VbaProjectClassMemberDefinition {
-	return {
-		moduleName: symbol.moduleName,
-		nameSpan: symbol.nameSpan,
-		fullSpan: symbol.fullSpan,
-	};
-}
-
-/**
- * OLE Automation DISPID for a type's default member (the `[default]` member,
- * DISPID_VALUE). VBE exports it as `Attribute X.VB_UserMemId = 0`; parse the
- * value numerically rather than by string match so non-canonical forms like
- * `&H0` resolve deterministically, while `-4` (DISPID_NEWENUM, the `_NewEnum`
- * enumerator) correctly stays non-default. A Public field is marked with
- * `VB_VarUserMemId`, which the VBE honours the same way (issue #256).
- */
-const DISPID_VALUE = 0;
-
-function isDefaultMemberAttribute(attr: VbaSymbolAttribute): boolean {
-	return (
-		(attr.name.toLowerCase() === 'vb_usermemid' || attr.name.toLowerCase() === 'vb_varusermemid') &&
-		parseVbaIntegerLiteral(attr.valueRaw) === DISPID_VALUE
-	);
-}
-
-export function isDefaultProjectObjectMember(symbol: VbaSymbol): boolean {
-	return (symbol.attributes ?? []).some(isDefaultMemberAttribute);
-}
-
-function mergeMemberAttributes(
-	existing: readonly VbaSymbolAttribute[] | undefined,
-	incoming: readonly VbaSymbolAttribute[] | undefined,
-): VbaSymbolAttribute[] | undefined {
-	if (!incoming || incoming.length === 0) {
-		return existing ? [...existing] : undefined;
-	}
-	const out = [...(existing ?? [])];
-	const seen = new Set(out.map((attr) => `${attr.fullSpan.start}:${attr.fullSpan.end}`));
-	for (const attr of incoming) {
-		const key = `${attr.fullSpan.start}:${attr.fullSpan.end}`;
-		if (seen.has(key)) {
-			continue;
-		}
-		seen.add(key);
-		out.push(attr);
-	}
-	return out;
-}
-
-function moduleImplements(source: string): string[] {
-	const out: string[] = [];
-	const seen = new Set<string>();
-	for (const line of source.split(/\r?\n/)) {
-		// \p{L}: a Cyrillic or Thai interface name was invisible here, so the
-		// class hierarchy came back empty and Interface_Member never resolved.
-		// `Implements As Long` is a Type member named Implements, not a
-		// statement. Any letter after As continues the name, an accented one too,
-		// so an interface named, say, As with an accented e is still read.
-		const match = /^\s*Implements\s+(?!As(?![\p{L}\p{M}\p{N}_]))([\p{L}_][\p{L}\p{M}\p{N}_]*(?:\.[\p{L}_][\p{L}\p{M}\p{N}_]*)?)/iu.exec(
-			line,
-		);
-		if (!match) {
-			continue;
-		}
-		const name = match[1];
-		const lower = name.toLowerCase();
-		if (!seen.has(lower)) {
-			seen.add(lower);
-			out.push(name);
-		}
-	}
-	return out;
-}
-
-function lastParameter(symbol: VbaSymbol): VbaSymbol | undefined {
-	const params = (symbol.children ?? []).filter((child) => child.kind === 'parameter');
-	return params[params.length - 1];
-}
-
-/** The procedure kind a member symbol is, for its recorded parameters (issue #291). */
-function memberProcedureKind(symbol: VbaSymbol): 'sub' | 'function' | 'propertyGet' | 'propertyLet' | 'propertySet' | undefined {
-	return symbol.kind === 'sub' || symbol.kind === 'function' || symbol.kind === 'propertyGet' || symbol.kind === 'propertyLet' || symbol.kind === 'propertySet'
-		? symbol.kind
-		: undefined;
-}
-
-function projectObjectMemberSignature(symbol: VbaSymbol): string | undefined {
-	const procedure = procedureSignatureFromSymbol(symbol);
-	if (procedure) {
-		return procedureSignatureLabel(procedure);
-	}
-	if (symbol.kind === 'event') {
-		// A handler must pass each parameter as the event does (issue #220),
-		// so the event's label says ByVal and ByRef.
-		const params = procedureParamsFromSymbol(symbol, { includePassing: true })
-			.map((param) => formatProcedureParamLabel(param, { includePassing: true }))
-			.join(', ');
-		return `${symbol.name}(${params})`;
-	}
-	if (symbol.kind !== 'propertyGet') {
-		return undefined;
-	}
-	const params = procedureParamsFromSymbol(symbol)
-		.map((param) => formatProcedureParamLabel(param))
-		.join(', ');
-	const returns = symbol.asType ? ` As ${symbol.asType}` : '';
-	return `${symbol.name}(${params})${returns}`;
-}
-
-function projectMemberCandidateSymbols(
-	mod: ModuleSymbols,
-	includeEnumMembers: boolean,
-): VbaSymbol[] {
-	const out: VbaSymbol[] = [];
-	for (const symbol of mod.root.children ?? []) {
-		out.push(symbol);
-		if (includeEnumMembers && symbol.kind === 'enum') {
-			out.push(...(symbol.children ?? []));
-		}
-	}
-	return out;
-}
-
-function userTypeFieldSignature(symbol: VbaSymbol): string {
-	const fixedLength = symbol.fixedLength ? ` * ${symbol.fixedLength}` : '';
-	const as = symbol.asType ? ` As ${symbol.asType}${fixedLength}` : '';
-	return `${symbol.name}${as}`;
-}
-
-/** The identifier-shaped words inside one module's string literals. */
-function stringLiteralWordsIn(source: string): ReadonlySet<string> {
-	const words = new Set<string>();
-	for (const token of tokenizeCached(source)) {
-		if (token.kind !== 'stringLiteral') {
-			continue;
-		}
-		for (const word of identifierWords(token.rawText)) {
-			words.add(word);
-		}
-	}
-	return words;
-}
-
 
 /** A project-wide symbol index built from a set of module sources. */
 export class ProjectIndex {
@@ -875,23 +465,7 @@ export class ProjectIndex {
 	 * measured in Excel 16.0).
 	 */
 	runnableProcedureNames(): ReadonlySet<string> {
-		return this.cached('runnableProcedureNames', () => {
-			const names = new Set<string>();
-			for (const symbols of this.modules.values()) {
-				if (symbols.moduleKind !== 'standard' && symbols.moduleKind !== 'document') {
-					continue;
-				}
-				const moduleName = symbols.moduleName.toLowerCase();
-				for (const child of symbols.root.children ?? []) {
-					if (child.kind === 'sub' || child.kind === 'function') {
-						const name = child.name.toLowerCase();
-						names.add(name);
-						names.add(`${moduleName}.${name}`);
-					}
-				}
-			}
-			return names;
-		});
+		return this.cached('runnableProcedureNames', () => computeRunnableProcedureNames(this.modules.values()));
 	}
 
 	/**
@@ -945,21 +519,8 @@ export class ProjectIndex {
 		const names = new Set<string>();
 		for (const mod of this.modules.values()) {
 			const sameModule = mod.moduleName.toLowerCase() === currentLower;
-			const part = this.contribution('procedureNames', mod, sameModule, () => {
-				const out: string[] = [];
-				for (const symbol of mod.root.children ?? []) {
-					if (!isBareCallableKind(symbol.kind)) {
-						continue;
-					}
-					if (
-						sameModule ||
-						(mod.moduleKind === 'standard' && isExported(symbol, mod.moduleKind))
-					) {
-						out.push(symbol.name.toLowerCase());
-					}
-				}
-				return out;
-			});
+			const part = this.contribution('procedureNames', mod, sameModule, () =>
+				moduleVisibleProcedureNames(mod, sameModule));
 			for (const name of part) {
 				names.add(name);
 			}
@@ -980,25 +541,8 @@ export class ProjectIndex {
 		for (const mod of this.modules.values()) {
 			const sameModule = mod.moduleName.toLowerCase() === currentLower;
 			if (sameModule && options.excludeCurrentModule) { continue; }
-			appendAll(out, this.contribution('procedureSignatures', mod, sameModule, () => {
-				const part: VbaProcedureSignature[] = [];
-				for (const symbol of mod.root.children ?? []) {
-					if (!isBareCallableKind(symbol.kind)) {
-						continue;
-					}
-					if (
-						!sameModule &&
-						(mod.moduleKind !== 'standard' || !isExported(symbol, mod.moduleKind))
-					) {
-						continue;
-					}
-					const signature = procedureSignatureFromSymbol(symbol);
-					if (signature) {
-						part.push(signature);
-					}
-				}
-				return part;
-			}));
+			appendAll(out, this.contribution('procedureSignatures', mod, sameModule, () =>
+				moduleVisibleProcedureSignatures(mod, sameModule)));
 		}
 		return out;
 	}
@@ -1077,39 +621,12 @@ export class ProjectIndex {
 		const addQualified = (mod: ModuleSymbols, name: string, raw: string | undefined): void => {
 			out.set(`${mod.moduleName.toLowerCase()}.${name.toLowerCase()}`, raw);
 		};
-		const resolvedRaw = (
-			resolved: ReadonlyMap<string, number | undefined>,
-			key: string,
-			fallback: string | undefined,
-		): string | undefined => {
-			const value = resolved.get(key.toLowerCase());
-			return value === undefined ? fallback : String(value);
-		};
 		for (const mod of this.modules.values()) {
 			if (mod.moduleName.toLowerCase() === currentLower) {
 				continue;
 			}
-			const part = this.contribution('integerConstants', mod, false, () => {
-				const exported: { name: string; raw: string | undefined }[] = [];
-				const moduleResolved = this.moduleIntegerConstants(mod);
-				for (const symbol of mod.root.children ?? []) {
-					if (mod.moduleKind === 'standard' && symbol.kind === 'constant' && isExported(symbol, mod.moduleKind)) {
-						const raw = resolvedRaw(moduleResolved, symbol.name, symbol.defaultRaw);
-						exported.push({ name: symbol.name, raw });
-						continue;
-					}
-					if (symbol.kind === 'enum' && isEnumMemberExported(symbol, mod.moduleKind)) {
-						let previousName: string | undefined;
-						for (const member of symbol.children ?? []) {
-							const fallback = enumMemberRawExpression(member.defaultRaw, previousName);
-							const raw = resolvedRaw(moduleResolved, member.name, fallback);
-							exported.push({ name: member.name, raw });
-							previousName = member.name;
-						}
-					}
-				}
-				return exported;
-			});
+			const part = this.contribution('integerConstants', mod, false, () =>
+				moduleExportedIntegerConstants(mod, this.moduleIntegerConstants(mod)));
 			for (const { name, raw } of part) {
 				add(name, raw);
 				if (mod.moduleKind === 'standard') {
@@ -1160,20 +677,8 @@ export class ProjectIndex {
 					continue;
 				}
 				// A module's signatures are kept until it changes (issue #1418).
-				const part = this.contribution('exportedSignatures', mod, false, () => {
-					const entries: [string, VbaProcedureSignature][] = [];
-					for (const symbol of mod.root.children ?? []) {
-						if (!isBareCallableKind(symbol.kind) || !isExported(symbol, mod.moduleKind)) {
-							continue;
-						}
-						const declared = procedureSignatureFromSymbol(symbol);
-						const sig = declared && procedureSignatureWithDefTypes(declared, mod.defTypes);
-						if (sig) {
-							entries.push([symbol.name.toLowerCase(), sig], [qualifiedProcedureKey(symbol.moduleName, symbol.name), sig]);
-						}
-					}
-					return entries;
-				});
+				const part = this.contribution('exportedSignatures', mod, false, () =>
+					moduleExportedSignatures(mod));
 				for (const [key, sig] of part) {
 					addProcedureSignature(signatures, key, sig);
 				}
@@ -1201,7 +706,7 @@ export class ProjectIndex {
 		for (const mod of this.modules.values()) {
 			const sameModule = mod.moduleName.toLowerCase() === currentLower;
 			appendAll(out, this.contribution('typeNames', mod, sameModule, () =>
-				this.moduleTypeNames(mod, sameModule)));
+				moduleTypeNames(mod, sameModule)));
 		}
 		return shadowedByOwnModule(out, currentLower);
 	}
@@ -1213,60 +718,11 @@ export class ProjectIndex {
 	 * module exports, or the asking module declares, is left out.
 	 */
 	hiddenTypeNames(moduleName: string): Set<string> {
-		const currentLower = moduleName.toLowerCase();
-		const visible = new Set(this.visibleTypeNames(moduleName).map((type) => type.name.toLowerCase()));
-		const out = new Set<string>();
-		for (const mod of this.modules.values()) {
-			if (mod.moduleName.toLowerCase() === currentLower) {
-				continue;
-			}
-			for (const symbol of mod.root.children ?? []) {
-				if (!projectTypeKind(symbol) || isTypeExported(symbol)) {
-					continue;
-				}
-				const lower = symbol.name.toLowerCase();
-				out.add(`${mod.moduleName.toLowerCase()}.${lower}`);
-				if (!visible.has(lower)) {
-					out.add(lower);
-				}
-			}
-		}
-		return out;
-	}
-
-	/** One module's part of {@link visibleTypeNames}. */
-	private moduleTypeNames(mod: ModuleSymbols, sameModule: boolean): VbaProjectTypeName[] {
-		const out: VbaProjectTypeName[] = [];
-		const moduleTypeKind = moduleKindAsTypeName(mod.moduleKind);
-		if (moduleTypeKind) {
-			out.push({
-				name: mod.moduleName,
-				kind: moduleTypeKind,
-				moduleName: mod.moduleName,
-				nameSpan: mod.root.nameSpan,
-				fullSpan: mod.root.fullSpan,
-				doc: mod.root.doc,
-			});
-		}
-		for (const symbol of mod.root.children ?? []) {
-			const kind = projectTypeKind(symbol);
-			if (!kind) {
-				continue;
-			}
-			if (!sameModule && !isTypeExported(symbol)) {
-				continue;
-			}
-			out.push({
-				name: symbol.name,
-				kind,
-				moduleName: mod.moduleName,
-				nameSpan: symbol.nameSpan,
-				fullSpan: symbol.fullSpan,
-				visibility: symbol.visibility,
-				doc: symbol.doc,
-			});
-		}
-		return out;
+		return computeHiddenTypeNames(
+			this.modules.values(),
+			moduleName.toLowerCase(),
+			this.visibleTypeNames(moduleName),
+		);
 	}
 
 	/**
@@ -1314,73 +770,28 @@ export class ProjectIndex {
 		kind: 'class' | 'document' | 'userform',
 		includeValueFacts: boolean,
 	): VbaProjectClassMembers {
-		const members = this.visibleObjectMembers(mod);
-		if (kind === 'class' && includeValueFacts) {
-			const values = this.contribution('classMemberValues', mod, false, () =>
-				classMemberValues(this.moduleSources.get(mod.moduleName.toLowerCase()) ?? '', mod.root.children ?? []));
-			for (const member of members) {
-				const value = values.get(member.name.toLowerCase());
-				if (value) {
-					member.knownValue = value;
-				}
-			}
-		}
+		const key = mod.moduleName.toLowerCase();
+		const classValues = kind === 'class' && includeValueFacts
+			? this.contribution('classMemberValues', mod, false, () =>
+				classMemberValues(this.moduleSources.get(key) ?? '', mod.root.children ?? []))
+			: undefined;
 		// A worksheet's ActiveX controls are members of it the same way
 		// (issue #225), when the workbook supplied them.
-		const sheetControls = kind === 'document' && this.moduleDesignerClassByName.has(mod.moduleName.toLowerCase())
-			&& this.moduleImplicitMembersByName.has(mod.moduleName.toLowerCase());
-		if (kind === 'userform' || sheetControls) {
-			// A form's controls are members of the form, declared by the
-			// designer rather than by code, so a qualified reference from
-			// another module (`EntryForm.NameBox`) must find them on the
-			// form's type - not only inside its own code-behind (#22).
-			const own = new Set(members.map((member) => member.name.toLowerCase()));
-			for (const control of this.moduleImplicitMembers(mod.moduleName)) {
-				if (own.has(control.name.toLowerCase())) {
-					continue;
-				}
-				members.push({
-					name: control.name,
-					kind: 'property',
-					returns: control.type,
-					moduleName: mod.moduleName,
-				});
-			}
-		}
-		const designerClass = this.moduleDesignerClassByName.get(mod.moduleName.toLowerCase());
-		const documentType = kind === 'document' ? this.moduleDocumentTypeByName.get(mod.moduleName.toLowerCase()) : undefined;
-		return {
-			name: mod.moduleName,
+		const sheetControls = kind === 'document'
+			&& this.moduleDesignerClassByName.has(key)
+			&& this.moduleImplicitMembersByName.has(key);
+		return buildObjectModuleSurface({
+			mod,
 			kind,
-			moduleName: mod.moduleName,
-			implements: this.moduleImplementsFor(mod),
-			doc: mod.root.doc,
-			// Classes are source-exhaustive. A form is exhaustive when
-			// its control list is authoritative (issue #26): with the
-			// controls and code-behind here and the UserForm base
-			// merged at resolution, the surface proves absence the
-			// same way the VBE's compiler does. That holds for an Access
-			// form or report too, whose list is its TypeInfo stream's,
-			// record-source fields included (issue #206). A worksheet is
-			// too when the workbook supplied its class and its ActiveX
-			// controls (issue #225); other document modules stay
-			// non-exhaustive: their host base carries more
-			// than any list here.
-			exhaustive: kind === 'class'
-				|| (kind === 'userform' && this.moduleImplicitMembersKnown(mod.moduleName))
-				|| sheetControls,
-			...(designerClass !== undefined ? { designerClass } : {}),
-			...(documentType !== undefined ? { documentType } : {}),
-			// Documents and forms always have one; only a class module
-			// has to be asked (issue #47).
-			predeclaredId: kind === 'class'
-				? this.modulePredeclaredId(mod.moduleName)
-				: true,
-			members,
-			privateMembers: projectMemberCandidateSymbols(mod, false)
-				.filter((symbol) => !isVisibleProjectObjectMember(symbol, mod) && projectObjectMemberKind(symbol) !== undefined)
-				.map((symbol) => symbol.name),
-		};
+			classValues,
+			sheetControls,
+			implicitMembers: kind === 'userform' || sheetControls ? this.moduleImplicitMembers(mod.moduleName) : [],
+			implicitMembersKnown: kind === 'userform' && this.moduleImplicitMembersKnown(mod.moduleName),
+			implementsList: this.moduleImplementsFor(mod),
+			designerClass: this.moduleDesignerClassByName.get(key),
+			documentType: kind === 'document' ? this.moduleDocumentTypeByName.get(key) : undefined,
+			predeclaredId: kind === 'class' ? this.modulePredeclaredId(mod.moduleName) : undefined,
+		});
 	}
 
 	/**
@@ -1399,7 +810,7 @@ export class ProjectIndex {
 			const sameModule = mod.moduleName.toLowerCase() === currentLower;
 			const base = this.contribution('standardModuleMembers', mod, sameModule, () => ({
 				name: mod.moduleName, kind: 'standardModule' as const, moduleName: mod.moduleName,
-				doc: mod.root.doc, exhaustive: true, members: this.visibleStandardModuleMembers(mod, sameModule),
+				doc: mod.root.doc, exhaustive: true, members: visibleStandardModuleMembers(mod, sameModule),
 			}));
 			out.push(!includeValueFacts ? base : this.contribution('standardModuleMembers:values', mod, sameModule, () => {
 				let values: ReturnType<typeof classMemberValues> | undefined;
@@ -1449,16 +860,7 @@ export class ProjectIndex {
 	 * case-insensitive substring query. Module roots are excluded.
 	 */
 	workspaceSymbols(query?: string): VbaSymbol[] {
-		const needle = query?.trim().toLowerCase();
-		const out: VbaSymbol[] = [];
-		for (const mod of this.modules.values()) {
-			for (const symbol of mod.all) {
-				if (!needle || symbol.name.toLowerCase().includes(needle)) {
-					out.push(symbol);
-				}
-			}
-		}
-		return out;
+		return computeWorkspaceSymbols(this.modules.values(), query);
 	}
 
 	/**
@@ -1506,7 +908,7 @@ export class ProjectIndex {
 			currentModule: home,
 			name,
 			context,
-			enclosingProcedure: this.enclosingProcedure(home, offset),
+			enclosingProcedure: enclosingProcedure(home, offset),
 			offset,
 			projectVisibleSymbols: this.bareResolutionSymbols(moduleName),
 		});
@@ -1557,7 +959,7 @@ export class ProjectIndex {
 		if (!mod) {
 			return [];
 		}
-		return this.exportedModuleLevelMatches(mod, name.toLowerCase());
+		return exportedModuleLevelMatches(mod, name.toLowerCase());
 	}
 
 	/**
@@ -1576,75 +978,13 @@ export class ProjectIndex {
 		const resolved = home
 			? this.resolveBareIdentifier(moduleName, name, offset, 'expression')
 			: undefined;
-
-		if (home && resolved) {
-			if (resolved.scope === 'local') {
-				// Reuse the enclosing procedure resolveBareIdentifier already
-				// computed instead of re-running the O(n) scan on this hot path.
-				const enclosing = resolved.enclosingProcedure;
-				return {
-					kind: 'local',
-					definitions: resolved.definitions.slice(),
-					searchModules: [home.moduleName],
-					procedureSpan: enclosing?.fullSpan,
-					shadowedSpans: [],
-				};
-			}
-			if (
-				resolved.scope === 'module' ||
-				(resolved.scope === 'ambiguous' && resolved.tier === 'module')
-			) {
-				const exportedHomeHits = this.exportedModuleLevelMatches(home, lower);
-				if (exportedHomeHits.length > 0) {
-					return this.projectScope(lower, exportedHomeHits);
-				}
-				return {
-					kind: 'module',
-					definitions: resolved.definitions.slice(),
-					searchModules: [home.moduleName],
-					shadowedSpans: this.localShadowSpans(home, lower),
-				};
-			}
-			if (resolved.scope === 'project') {
-				return this.projectScope(lower, resolved.definitions.slice());
-			}
-			if (resolved.scope === 'ambiguous' && resolved.tier === 'project') {
-				return this.projectScope(lower, resolved.definitions.slice());
-			}
-		}
-
-		// Unresolved (host member, undeclared, etc.): stay inside the home module.
-		return {
-			kind: 'module',
-			definitions: [],
-			searchModules: home ? [home.moduleName] : [moduleName],
-			shadowedSpans: home ? this.localShadowSpans(home, lower) : [],
-		};
+		return computeReferenceScope(this.modules.values(), home, moduleName, lower, resolved);
 	}
-
 
 	/** Procedure names declared more than once in a module (duplicate diagnostic). */
 	duplicateProcedures(moduleName: string): VbaSymbol[] {
 		const mod = this.modules.get(moduleName.toLowerCase());
-		if (!mod) {
-			return [];
-		}
-		const seen = new Map<string, VbaSymbol[]>();
-		for (const symbol of mod.root.children ?? []) {
-			if (isProcedureKind(symbol.kind)) {
-				const key = symbol.name.toLowerCase();
-				const list = seen.get(key) ?? [];
-				list.push(symbol);
-				seen.set(key, list);
-			}
-		}
-		const dupes: VbaSymbol[] = [];
-		for (const list of seen.values()) {
-			if (list.length > 1) {
-				appendAll(dupes, list);
-			}
-		}
-		return dupes;
+		return mod ? computeDuplicateProcedures(mod) : [];
 	}
 
 	/**
@@ -1671,239 +1011,12 @@ export class ProjectIndex {
 		return symbols;
 	}
 
-	/** Finds the procedure symbol whose full span contains `offset`. */
-	private enclosingProcedure(
-		mod: ModuleSymbols,
-		offset: number,
-	): VbaSymbol | undefined {
-		return (mod.root.children ?? []).find(
-			(c) =>
-				isProcedureKind(c.kind) &&
-				offset >= c.fullSpan.start &&
-				offset <= c.fullSpan.end,
-		);
-	}
-
-	/**
-	 * Builds a project-wide reference scope for an exported `lower` name:
-	 * searches every module that does not re-declare the name privately at module
-	 * level, and collects the procedure spans whose locals shadow it.
-	 */
-	private projectScope(lower: string, definitions: VbaSymbol[]): ReferenceScope {
-		const searchModules: string[] = [];
-		const shadowedSpans: ShadowedSpan[] = [];
-		for (const mod of this.modules.values()) {
-			const moduleHits = this.moduleLevelBindings(mod, lower);
-			const privatelyShadowed =
-				moduleHits.length > 0 &&
-				!moduleHits.some((binding) => binding.exported);
-			if (privatelyShadowed) {
-				continue;
-			}
-			searchModules.push(mod.moduleName);
-			appendAll(shadowedSpans, this.localShadowSpans(mod, lower));
-		}
-		return { kind: 'project', definitions, searchModules, shadowedSpans };
-	}
-
-	/** Procedure spans in `mod` whose params/locals/consts shadow `lower`. */
-	private localShadowSpans(mod: ModuleSymbols, lower: string): ShadowedSpan[] {
-		const spans: ShadowedSpan[] = [];
-		for (const symbol of mod.root.children ?? []) {
-			if (!isProcedureKind(symbol.kind)) {
-				continue;
-			}
-			const shadows = (symbol.children ?? []).some(
-				(c) =>
-					(c.kind === 'parameter' ||
-						c.kind === 'localVariable' ||
-						c.kind === 'constant') &&
-					c.name.toLowerCase() === lower,
-			);
-			if (shadows) {
-				spans.push({ moduleName: mod.moduleName, span: symbol.fullSpan });
-			}
-		}
-		return spans;
-	}
-
-	private isBareIdentifierVisible(
-		symbol: VbaSymbol,
-		mod: ModuleSymbols,
-		sameModule: boolean,
-	): boolean {
-		if (sameModule) {
-			return true;
-		}
-		// A Public Enum in a class module is visible across the project by its
-		// bare member names, as it is from a standard module (issue #110,
-		// measured in Excel 16.0). A class's other declarations stay behind the
-		// instance.
-		if (mod.moduleKind !== 'standard') {
-			return symbol.kind === 'enum' && isTypeExported(symbol);
-		}
-		if (symbol.kind === 'enum' || symbol.kind === 'type') {
-			return isTypeExported(symbol);
-		}
-		return isExported(symbol, mod.moduleKind);
-	}
-
 	private visibleModuleLevelIdentifierSymbols(
 		mod: ModuleSymbols,
 		sameModule: boolean,
 	): readonly VbaSymbol[] {
 		return this.contribution('identifierSymbols', mod, sameModule, () =>
-			this.computeVisibleModuleLevelIdentifierSymbols(mod, sameModule));
-	}
-
-	private computeVisibleModuleLevelIdentifierSymbols(
-		mod: ModuleSymbols,
-		sameModule: boolean,
-	): VbaSymbol[] {
-		const out: VbaSymbol[] = [];
-		for (const symbol of mod.root.children ?? []) {
-			if (!this.isBareIdentifierVisible(symbol, mod, sameModule)) {
-				continue;
-			}
-			out.push(symbol);
-			if (symbol.kind === 'enum') {
-				appendAll(out, symbol.children ?? []);
-			}
-		}
-		return out;
-	}
-
-	/** Exported module-level declarations (incl. exported enum members). */
-	private exportedModuleLevelMatches(mod: ModuleSymbols, lower: string): VbaSymbol[] {
-		return this.moduleLevelBindings(mod, lower)
-			.filter((binding) => binding.exported)
-			.map((binding) => binding.symbol);
-	}
-
-	/**
-	 * Module-level declaration bindings with their project visibility. Enum
-	 * members inherit project visibility from the containing Enum declaration.
-	 */
-	private moduleLevelBindings(mod: ModuleSymbols, lower: string): ModuleLevelBinding[] {
-		const hits: ModuleLevelBinding[] = [];
-		for (const symbol of mod.root.children ?? []) {
-			if (symbol.name.toLowerCase() === lower) {
-				hits.push({ symbol, exported: isExported(symbol, mod.moduleKind) });
-			}
-			// Enum members are referenceable at module scope by their bare name.
-			if (symbol.kind === 'enum') {
-				const exported = isEnumMemberExported(symbol, mod.moduleKind);
-				for (const member of symbol.children ?? []) {
-					if (member.name.toLowerCase() === lower) {
-						hits.push({ symbol: member, exported });
-					}
-				}
-			}
-		}
-		return hits;
-	}
-
-	private visibleObjectMembers(mod: ModuleSymbols): VbaProjectClassMember[] {
-		return this.visibleProjectMembers(
-			mod,
-			(symbol) => isVisibleProjectObjectMember(symbol, mod),
-			{ includeEnumMembers: true },
-		);
-	}
-
-	private visibleStandardModuleMembers(
-		mod: ModuleSymbols,
-		sameModule: boolean,
-	): VbaProjectClassMember[] {
-		return this.visibleProjectMembers(
-			mod,
-			(symbol) => isVisibleStandardModuleMember(symbol, mod, sameModule),
-			{ includeEnumMembers: true },
-		);
-	}
-
-	private visibleProjectMembers(
-		mod: ModuleSymbols,
-		isVisible: (symbol: VbaSymbol) => boolean,
-		options: { includeEnumMembers?: boolean } = {},
-	): VbaProjectClassMember[] {
-		const byName = new Map<string, VbaProjectClassMember>();
-		for (const symbol of projectMemberCandidateSymbols(mod, options.includeEnumMembers === true)) {
-			if (!isVisible(symbol)) {
-				continue;
-			}
-			const kind = projectObjectMemberKind(symbol);
-			if (!kind) {
-				continue;
-			}
-			const key = symbol.name.toLowerCase();
-			const existing = byName.get(key);
-			if (existing) {
-				const returns = projectObjectMemberReturnType(symbol, mod);
-				if (!existing.returns && returns) {
-					existing.returns = returns;
-				}
-				const writable = projectObjectMemberWritable(symbol);
-				if (writable === true) {
-					existing.writable = true;
-				} else if (existing.writable === undefined && writable === false) {
-					existing.writable = false;
-				}
-				if (!existing.writeType) {
-					existing.writeType = projectObjectMemberWriteType(symbol, mod);
-				}
-				if ((symbol.kind === 'propertyLet' || symbol.kind === 'propertySet') && lastParameter(symbol)?.isArray) { existing.writeIsArray = true; }
-				if (!existing.signature) {
-					existing.signature = projectObjectMemberSignature(symbol);
-				}
-				if (!existing.doc && symbol.doc) {
-					existing.doc = symbol.doc;
-				}
-				if (isDefaultProjectObjectMember(symbol)) {
-					existing.defaultMember = true;
-				}
-				if (symbol.kind === 'propertyLet') {
-					existing.letAccessor = true;
-				} else if (symbol.kind === 'propertySet') {
-					existing.setAccessor = true;
-				}
-				const procedureKind = memberProcedureKind(symbol);
-				if (procedureKind) {
-					existing.procedureParams = { ...existing.procedureParams, [procedureKind]: projectObjectMemberParameters(symbol, mod) };
-				}
-				existing.attributes = mergeMemberAttributes(existing.attributes, symbol.attributes);
-				existing.definitions = [
-					...(existing.definitions ?? []),
-					projectObjectMemberDefinition(symbol),
-				];
-				continue;
-			}
-			byName.set(key, {
-				name: symbol.name,
-				kind,
-				...(symbol.kind === 'constant' || symbol.kind === 'enum' || symbol.kind === 'enumMember'
-					? { symbolKind: symbol.kind }
-					: {}),
-				returns: projectObjectMemberReturnType(symbol, mod),
-				signature: projectObjectMemberSignature(symbol),
-				writable: projectObjectMemberWritable(symbol),
-				writeType: projectObjectMemberWriteType(symbol, mod),
-				...(symbol.kind === 'moduleVariable' && symbol.isArray ? {isArray:true} : {}),
-				...((symbol.kind === 'propertyLet' || symbol.kind === 'propertySet') && lastParameter(symbol)?.isArray ? { writeIsArray: true } : {}),
-				moduleName: mod.moduleName,
-				visibility: symbol.visibility,
-				doc: symbol.doc,
-				definitions: [projectObjectMemberDefinition(symbol)],
-				defaultMember: isDefaultProjectObjectMember(symbol) || undefined,
-				...(symbol.kind === 'propertyLet' ? { letAccessor: true } : {}),
-				...(symbol.kind === 'propertySet' ? { setAccessor: true } : {}),
-				...(symbol.kind === 'sub' ? { sub: true } : {}),
-				...(memberProcedureKind(symbol) ? { procedureParams: { [memberProcedureKind(symbol)!]: projectObjectMemberParameters(symbol, mod) } } : {}),
-				...(symbol.kind === 'event' ? { eventParams: projectObjectMemberParameters(symbol, mod) } : {}),
-				attributes: mergeMemberAttributes(undefined, symbol.attributes),
-			});
-		}
-		return [...byName.values()];
+			computeVisibleModuleLevelIdentifierSymbols(mod, sameModule));
 	}
 
 	private projectUserTypeMembers(moduleName: string): VbaProjectClassMembers[] {
@@ -1911,26 +1024,8 @@ export class ProjectIndex {
 		const out: VbaProjectClassMembers[] = [];
 		for (const mod of this.modules.values()) {
 			const sameModule = mod.moduleName.toLowerCase() === currentLower;
-			appendAll(out, this.contribution('userTypeMembers', mod, sameModule, () => {
-				const part: VbaProjectClassMembers[] = [];
-				for (const symbol of mod.root.children ?? []) {
-					if (symbol.kind !== 'type') {
-						continue;
-					}
-					if (!sameModule && !isTypeExported(symbol)) {
-						continue;
-					}
-					part.push({
-						name: symbol.name,
-						kind: 'userType',
-						moduleName: mod.moduleName,
-						doc: symbol.doc,
-						exhaustive: true,
-						members: this.userTypeFieldMembers(symbol),
-					});
-				}
-				return part;
-			}));
+			appendAll(out, this.contribution('userTypeMembers', mod, sameModule, () =>
+				moduleUserTypeMembers(mod, sameModule)));
 		}
 		return out;
 	}
@@ -1945,65 +1040,9 @@ export class ProjectIndex {
 		const out: VbaProjectClassMembers[] = [];
 		for (const mod of this.modules.values()) {
 			const sameModule = mod.moduleName.toLowerCase() === currentLower;
-			appendAll(out, this.contribution('enumMembers', mod, sameModule, () => {
-				const part: VbaProjectClassMembers[] = [];
-				for (const symbol of mod.root.children ?? []) {
-					if (symbol.kind !== 'enum') {
-						continue;
-					}
-					if (!sameModule && !isTypeExported(symbol)) {
-						continue;
-					}
-					part.push({
-						name: symbol.name,
-						kind: 'enum',
-						moduleName: mod.moduleName,
-						doc: symbol.doc,
-						exhaustive: true,
-						members: this.enumConstantMembers(symbol),
-					});
-				}
-				return part;
-			}));
+			appendAll(out, this.contribution('enumMembers', mod, sameModule, () =>
+				moduleEnumMembers(mod, sameModule)));
 		}
 		return out;
-	}
-
-	private enumConstantMembers(symbol: VbaSymbol): VbaProjectClassMember[] {
-		return (symbol.children ?? [])
-			.filter((member) => member.kind === 'enumMember')
-			.map((member) => ({
-				name: member.name,
-				kind: 'property' as const,
-				returns: symbol.name,
-				signature: `${symbol.name}.${member.name} As ${symbol.name}`,
-				writable: false,
-				moduleName: member.moduleName,
-				doc: member.doc,
-				definitions: [projectObjectMemberDefinition(member)],
-			}));
-	}
-
-	private userTypeFieldMembers(symbol: VbaSymbol): VbaProjectClassMember[] {
-		return (symbol.children ?? [])
-			.filter((field) => field.kind === 'typeField')
-			.map((field) => ({
-				name: field.name,
-				kind: 'property' as const,
-				returns: field.asType,
-				signature: userTypeFieldSignature(field),
-				writable: true,
-				writeType: field.asType,
-				...(field.isArray ? { isArray: true } : {}),
-				moduleName: field.moduleName,
-				doc: field.doc,
-				definitions: [projectObjectMemberDefinition(field)],
-			}));
-	}
-}
-
-function appendAll<T>(target: T[], items: readonly T[]): void {
-	for (const item of items) {
-		target.push(item);
 	}
 }

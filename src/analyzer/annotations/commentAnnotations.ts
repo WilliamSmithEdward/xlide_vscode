@@ -8,9 +8,9 @@
 import type { HoverInfo } from '../hover/resolveHover';
 import { lineEndAtOrAfter, lineStartAtAnyBreak } from '../../vbaSourceScan';
 
-export type CommentAnnotationScope = 'module' | 'member' | 'statement';
+type CommentAnnotationScope = 'module' | 'member' | 'statement';
 
-export interface CommentAnnotationSpec {
+interface CommentAnnotationSpec {
 	/** Canonical name including leading `@`, e.g. `@EntryPoint`. */
 	readonly name: string;
 	/** Snippet insert text for completion (without leading `'`). */
@@ -25,7 +25,7 @@ export interface CommentAnnotationSpec {
 	readonly documentation: string;
 }
 
-export interface RubberduckIgnoreMapping {
+interface RubberduckIgnoreMapping {
 	/** Canonical Rubberduck inspection name. */
 	readonly rubberduckName: string;
 	/** Corresponding XLIDE diagnostic code. */
@@ -34,7 +34,7 @@ export interface RubberduckIgnoreMapping {
 	readonly detail: string;
 }
 
-export const RUBBERDUCK_IGNORE_MAPPINGS: readonly RubberduckIgnoreMapping[] = [
+const RUBBERDUCK_IGNORE_MAPPINGS: readonly RubberduckIgnoreMapping[] = [
 	{
 		rubberduckName: 'ProcedureNotUsed',
 		xlideCode: 'unused-procedure',
@@ -72,7 +72,7 @@ export const RUBBERDUCK_IGNORE_MAPPINGS: readonly RubberduckIgnoreMapping[] = [
 	},
 ];
 
-export const COMMENT_ANNOTATION_SPECS: readonly CommentAnnotationSpec[] = [
+const COMMENT_ANNOTATION_SPECS: readonly CommentAnnotationSpec[] = [
 	// ---- Rubberduck member annotations ----
 	{
 		name: '@EntryPoint',

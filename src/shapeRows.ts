@@ -44,7 +44,7 @@ import { projectIdentityKey } from './xlideFileSystem';
  * in records the engine does not write, and an add-in presentation has no
  * slides.
  */
-export function shapeHostForPath(filePath: string): ShapeHost | undefined {
+function shapeHostForPath(filePath: string): ShapeHost | undefined {
 	switch (/\.([a-z0-9]+)$/i.exec(filePath)?.[1]?.toLowerCase()) {
 		case 'xlsm': case 'xltm': case 'xlam': return 'excel';
 		case 'docm': case 'dotm': return 'word';
@@ -106,10 +106,6 @@ export interface ShapeRowContext {
 	/** Whether the shape is inside a group or canvas. */
 	inGroup?: boolean;
 }
-
-/** The label of the folder that leads a workbook's rows, and of the one that ends its sheets. */
-export const SHEETS_FOLDER_LABEL = 'Sheets';
-export const BARE_SHEETS_FOLDER_LABEL = 'Sheets With No Code or Shapes';
 
 type ShapeFolderKind = NonNullable<XlideNode['shapeFolder']>;
 

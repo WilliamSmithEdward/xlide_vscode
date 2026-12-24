@@ -345,7 +345,7 @@ export function registerLinkedExportSync(deps: CommandDeps): vscode.Disposable[]
 			if (editor.document.isDirty) {
 				const saveKey = projectIdentityKey(editor.document.uri.fsPath);
 				suppressedSavePaths.add(saveKey);
-				let saved = false;
+				let saved: boolean;
 				try {
 					saved = await editor.document.save();
 				} finally {

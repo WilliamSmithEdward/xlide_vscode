@@ -739,4 +739,5 @@ export const CANONICAL_VBA_RULE_DIAG_MESSAGES: Readonly<Record<string, string>> 
 	"vba.diag.variantValues.returnsAnArrayWhichCannotUse": "{call} returns an array, which '{operator}' cannot use as a scalar. This will raise Run-time error '13': Type mismatch.",
 	"vba.diag.vbaLibraryMembers.cannotAssignToReadOnlyProperty": "Cannot assign to read-only property 'VBA.Err.{shown}'. This is a VBE compile error: Can't assign to read-only property.",
 	"vba.diag.vbaLibraryMembers.isNotAMemberOfThe": "'{name}' is not a member of the {hostLabel} library. This is a VBE compile error: Method or data member not found.",
+	"vba.diag.pastedAttribute": "Pasted '{attribute}' line is hidden VBA module metadata, not valid code in the module body. Remove it or use the corresponding Rubberduck comment annotation.",
 };

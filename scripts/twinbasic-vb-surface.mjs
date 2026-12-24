@@ -28,7 +28,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const ACCESS = /^(Public|Private|Friend|Protected)\b\s*/i;
 const BLOCK_OPEN = /^(?:(Public|Private|Friend)\s+)?(Class|CoClass|Interface|Module)\s+([A-Za-z_]\w*)(?:\s*\(Of\s+[^)]*\))?(?:\s+Extends\s+([\w.]+))?/i;
 const BLOCK_CLOSE = /^End\s+(Class|CoClass|Interface|Module|Enum|Type)\b/i;
 const NESTED_OPEN = /^(?:(?:Public|Private|Friend|Protected)\s+)?(Enum|Type)\s+([A-Za-z_]\w*)/i;

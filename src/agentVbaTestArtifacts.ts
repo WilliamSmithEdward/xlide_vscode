@@ -5,7 +5,7 @@ import {
 import type { VbaTestRunPipelineArtifacts } from './vbaTestRunPipeline';
 import type { EffectiveProjectTestSettings } from './projectTestSettings';
 
-export interface AgentVbaTestArtifactSettingsPayload {
+interface AgentVbaTestArtifactSettingsPayload {
     artifactFolder: string;
     artifactFolderSource: EffectiveProjectTestSettings['artifactFolderSource'];
     artifactRetention: number;
@@ -13,7 +13,7 @@ export interface AgentVbaTestArtifactSettingsPayload {
     settingsPath: string;
 }
 
-export interface AgentVbaTestArtifactSuccessPayload {
+interface AgentVbaTestArtifactSuccessPayload {
     ok: true;
     outputFolder: string;
     runDirectory: string;
@@ -27,7 +27,7 @@ export interface AgentVbaTestArtifactSuccessPayload {
     settings: AgentVbaTestArtifactSettingsPayload;
 }
 
-export interface AgentVbaTestArtifactErrorPayload {
+interface AgentVbaTestArtifactErrorPayload {
     ok: false;
     error: string;
 }
@@ -48,7 +48,7 @@ export function agentVbaTestArtifactPayloadFromPipeline(
     return agentVbaTestArtifactPayload(artifacts.artifacts, artifacts.settings);
 }
 
-export function agentVbaTestArtifactPayload(
+function agentVbaTestArtifactPayload(
     artifacts: VbaTestRunArtifactWriteResult,
     settings: EffectiveProjectTestSettings,
 ): AgentVbaTestArtifactSuccessPayload {

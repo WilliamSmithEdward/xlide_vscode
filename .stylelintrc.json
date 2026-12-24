@@ -1,0 +1,26 @@
+{
+  "extends": ["stylelint-config-standard"],
+  "ignoreFiles": [
+    "node_modules/**",
+    "out/**",
+    "dist/**",
+    "coverage/**",
+    "archive/**",
+    ".vscode-test*/**",
+    "assets/webview/xlide.starfall.css",
+    "**/*.sf.css",
+    "**/*.sf"
+  ],
+  "rules": {
+    "selector-class-pattern": null,
+    "selector-id-pattern": null,
+    "custom-property-pattern": null,
+    "keyframes-name-pattern": null,
+    "no-descending-specificity": null,
+    "color-function-notation": null,
+    "alpha-value-notation": null,
+    "declaration-block-no-redundant-longhand-properties": null,
+    "media-feature-range-notation": null,
+    "font-family-no-missing-generic-family-keyword": null
+  }
+}

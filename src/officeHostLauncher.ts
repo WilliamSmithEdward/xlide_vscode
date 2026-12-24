@@ -60,7 +60,7 @@ export class HostMacroError extends Error {
 
 const MACRO_ERROR_SENTINEL = 'XLIDE_MACRO_ERROR|';
 
-export type ExcelLaunchMode =
+type ExcelLaunchMode =
     | { kind: 'open'; readOnly: boolean; background?: boolean; place?: OfficeViewPlace }
     | { kind: 'macroReadOnly'; macroName: string };
 

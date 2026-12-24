@@ -107,7 +107,7 @@ export function takeReportedProjectFileChange(projectPath: string): boolean {
  * Checks the file once it has stopped changing, so one save is one check.
  * Shared by both watchers, so a file they both cover is checked once.
  */
-export function scheduleProjectFileCheck(projectPath: string): void {
+function scheduleProjectFileCheck(projectPath: string): void {
     const key = projectIdentityKey(projectPath);
     const pending = settling.get(key);
     if (pending) {

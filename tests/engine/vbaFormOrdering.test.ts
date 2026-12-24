@@ -39,7 +39,7 @@ function project(): string {
 function topLevelOrder(wb: string): string[] {
 	const markup = readFormMarkup(wb, 'EntryForm').markup;
 	resetProjectCacheForTests();
-	return [...markup.matchAll(/^    <\w+ Name="([^"]+)"/gm)].map((m) => m[1]);
+	return [...markup.matchAll(/^ {4}<\w+ Name="([^"]+)"/gm)].map((m) => m[1]);
 }
 
 function tabIndexOf(wb: string, name: string): number | undefined {
@@ -113,7 +113,7 @@ describe('tab order', () => {
 		const markup = readFormMarkup(wb, 'EntryForm').markup;
 		resetProjectCacheForTests();
 		// Everything at the top level that carries a tab index.
-		const named = [...markup.matchAll(/^    <\w+ Name="([^"]+)"[^>]*TabIndex="(\d+)"/gm)]
+		const named = [...markup.matchAll(/^ {4}<\w+ Name="([^"]+)"[^>]*TabIndex="(\d+)"/gm)]
 			.map((m) => ({ name: m[1], tab: Number(m[2]) }))
 			.sort((a, b) => a.tab - b.tab);
 		expect(named.length).toBeGreaterThan(3);

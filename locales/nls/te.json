@@ -155,5 +155,8 @@
   "tool.xlide_renameQuery.displayName": "XLIDE: Power Query పేరు మార్చు",
   "tool.xlide_deleteQuery.displayName": "XLIDE: Power Query తొలగించు",
   "tool.xlide_previewQuery.displayName": "XLIDE: Power Query ప్రివ్యూ చేయి",
-  "mcp.xlide.agentTools.label": "XLIDE VBA టూల్స్"
+  "mcp.xlide.agentTools.label": "XLIDE VBA టూల్స్",
+  "config.xlide.smartEnter.omitNextLoopVariable.description": "Smart Enter ఒక For లేదా For Each లూప్‌ను మూసివేసినప్పుడు, లూప్ వేరియబుల్ పేరును పునరావృతం చేయకుండా కేవలం Next మాత్రమే చేర్చండి.",
+  "config.xlide.smartEnter.autoInsertOnErrorGoTo0.description": "On Error GoTo <label> తర్వాత Enter నొక్కినప్పుడు, ప్రొసీజర్‌లో ఇప్పటికే లేకపోతే క్రింద సరిపోలే On Error GoTo 0 ను స్వయంచాలకంగా చేర్చండి.",
+  "command.xlide.exportReferenceMap.title": "రిఫరెన్స్ మ్యాప్ ఎగుమతి చేయండి"
 }

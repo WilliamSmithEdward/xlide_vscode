@@ -3,12 +3,12 @@ import * as path from 'path';
 import type { ImportMode, ModuleSyncFolderSource, ModuleSyncModeSource, ModuleSyncPlan } from './moduleSyncPlan';
 import { settingsPathForProject, type ExportMode, type FolderLayout } from './projectSettings';
 import { measurePerformance, measurePerformanceSync } from './performanceTrace';
-import { escapeAttr, escapeHtml, randomNonce, scriptJson } from './webview/html';
-import { webviewHeadHtml } from './webview/page';
+import { escapeHtml, scriptJson } from './webview/html';
+import { bindWebviewLanguageRefresh } from './webview/panelRegistry';
 import { DebouncedRefresher, RefreshGate } from './webview/refresh';
-import { renderWebviewTemplate } from './webview/templates';
+import { renderStarfallWebviewHtml } from './webview/templates';
 import { errorMessage } from './util/errors';
-import { getActiveUiLanguage, getActiveUiTextDirection, hasActiveUiMessages, onDidChangeUiLanguage, uiT } from './uiI18n';
+import { uiT } from './uiI18n';
 import './uiI18nWebviewsCatalog';
 
 export interface ModuleSyncApplyResult {
@@ -40,7 +40,7 @@ export interface ModuleSyncPreviewOptions {
 }
 
 export function openModuleSyncPreview(
-    context: vscode.ExtensionContext,
+    _context: vscode.ExtensionContext,
     plan: ModuleSyncPlan,
     onApply: (plan: ModuleSyncPlan, selectedIds: readonly string[]) => Promise<ModuleSyncApplyResult>,
     options: ModuleSyncPreviewOptions = {},
@@ -57,7 +57,7 @@ export function openModuleSyncPreview(
                 // Required: plan refreshes arrive as postMessage updates, so the
                 // stored html goes stale and the selection state lives in the DOM.
                 retainContextWhenHidden: true,
-                localResourceRoots: [context.extensionUri],
+                localResourceRoots: [],
             },
         );
         let resolved = false;
@@ -344,22 +344,8 @@ export function openModuleSyncPreview(
                 await safePostMessage({ type: 'error', error });
             }
         });
-        let pendingLanguageRefresh = false;
         const runLanguageRefresh = (): void => {
             if (disposed) {
-                return;
-            }
-            if (gate.inFlight) {
-                if (!pendingLanguageRefresh) {
-                    pendingLanguageRefresh = true;
-                    gate.onceIdle(() => {
-                        if (!pendingLanguageRefresh || disposed) {
-                            return;
-                        }
-                        pendingLanguageRefresh = false;
-                        runLanguageRefresh();
-                    });
-                }
                 return;
             }
             panel.title = currentPlan.direction === 'export'
@@ -380,8 +366,23 @@ export function openModuleSyncPreview(
                 panel.webview.html = renderModuleSyncHtml(currentPlan);
             }
         };
-        const languageSub = onDidChangeUiLanguage(() => {
-            runLanguageRefresh();
+        let idleWaitRegistered = false;
+        const languageSub = bindWebviewLanguageRefresh(panel, runLanguageRefresh, {
+            isBusy: () => {
+                if (!gate.inFlight) {
+                    return false;
+                }
+                if (!idleWaitRegistered) {
+                    idleWaitRegistered = true;
+                    gate.onceIdle(() => {
+                        idleWaitRegistered = false;
+                        if (!disposed) {
+                            languageSub.flushIfDirty();
+                        }
+                    });
+                }
+                return true;
+            },
         });
         panel.onDidDispose(() => {
             disposed = true;
@@ -399,65 +400,42 @@ export function openModuleSyncPreview(
 }
 
 export function renderModuleSyncHtml(plan: ModuleSyncPlan): string {
-    const nonce = randomNonce();
     const planJson = scriptJson(plan);
-    let js: string;
-    if (!hasActiveUiMessages()) {
-        js = renderWebviewTemplate('assets/webview/moduleSync.js', { planJson });
-    } else {
-        const planPlaceholder = '__XLIDE_MODULE_SYNC_PLAN_JSON__';
-        js = renderWebviewTemplate('assets/webview/moduleSync.js', { planJson: planPlaceholder });
-        const jsLiteral = (key: string): string => scriptJson(uiT(key));
-        const jsReplacements: ReadonlyArray<readonly [string, string]> = [
-            ["title.startsWith('Repo:')", `title.startsWith(${jsLiteral('ui.webviews.moduleSync.repoPrefix')})`],
-            ["title.startsWith('File:')", `title.startsWith(${jsLiteral('ui.webviews.moduleSync.filePrefix')})`],
-            [
-                "'skipping import unless the module already exists in the file'",
-                jsLiteral('ui.webviews.moduleSync.skippingImportSubstring'),
-            ],
-            ["'Export folder' : 'Import folder'", `${jsLiteral('ui.webviews.moduleSync.exportFolder')} : ${jsLiteral('ui.webviews.moduleSync.importFolder')}`],
-            ["el('modeLabel').textContent = 'Export mode'", `el('modeLabel').textContent = ${jsLiteral('ui.webviews.moduleSync.exportMode')}`],
-            ["el('modeLabel').textContent = 'Import mode'", `el('modeLabel').textContent = ${jsLiteral('ui.webviews.moduleSync.importMode')}`],
-            ["'Export All (No Deletes)'", jsLiteral('ui.webviews.moduleSync.exportAllOpt')],
-            ["'Export All + Delete Missing'", jsLiteral('ui.webviews.moduleSync.exportTrueUpOpt')],
-            ["'Import/Update (No Deletes)'", jsLiteral('ui.webviews.moduleSync.importUpdateOpt')],
-            ["'Import/Update + Delete Missing'", jsLiteral('ui.webviews.moduleSync.importTrueUpOpt')],
-            ["el('selectChanged').textContent = 'Select Pending'", `el('selectChanged').textContent = ${jsLiteral('ui.webviews.moduleSync.selectPending')}`],
-            ["el('apply').textContent = 'Apply Selected'", `el('apply').textContent = ${jsLiteral('ui.webviews.moduleSync.applySelected')}`],
-            ["'Hide Headers in Diff' : 'Show Headers in Diff'", `${jsLiteral('ui.webviews.moduleSync.hideHeaders')} : ${jsLiteral('ui.webviews.moduleSync.showHeaders')}`],
-            ["'No module differences found for the current settings.'", jsLiteral('ui.webviews.moduleSync.noDiffs')],
-            ["el('result').textContent = 'Refreshing...'", `el('result').textContent = ${jsLiteral('ui.webviews.moduleSync.refreshing')}`],
-            ["message.message || 'Refreshing...'", `message.message || ${jsLiteral('ui.webviews.moduleSync.refreshing')}`],
-            ["el('result').textContent = 'Choosing folder...'", `el('result').textContent = ${jsLiteral('ui.webviews.moduleSync.choosingFolder')}`],
-            ["el('result').textContent = 'Applying...'", `el('result').textContent = ${jsLiteral('ui.webviews.moduleSync.applying')}`],
-            ["el('result').textContent = 'Saving settings...'", `el('result').textContent = ${jsLiteral('ui.webviews.moduleSync.savingSettings')}`],
-            ["'Settings auto-saved.'", jsLiteral('ui.webviews.moduleSync.settingsAutoSaved')],
-            ["'Left code copied.' : 'Right code copied.'", `${jsLiteral('ui.webviews.moduleSync.leftCopied')} : ${jsLiteral('ui.webviews.moduleSync.rightCopied')}`],
-            ["el('apply').textContent = 'Applied'", `el('apply').textContent = ${jsLiteral('ui.webviews.moduleSync.applied')}`],
-            [
-                "message.message || 'Settings updated. Review the refreshed diff before applying.'",
-                `message.message || ${jsLiteral('ui.webviews.moduleSync.settingsUpdatedReview')}`,
-            ],
-        ];
-        for (const [target, replacement] of jsReplacements) {
-            js = js.replaceAll(target, () => replacement);
-        }
-        js = js.replace(planPlaceholder, () => planJson);
-    }
+    const i18nJson = scriptJson({
+        repoPrefix: uiT('ui.webviews.moduleSync.repoPrefix'),
+        filePrefix: uiT('ui.webviews.moduleSync.filePrefix'),
+        skippingImportSubstring: uiT('ui.webviews.moduleSync.skippingImportSubstring'),
+        exportFolder: uiT('ui.webviews.moduleSync.exportFolder'),
+        importFolder: uiT('ui.webviews.moduleSync.importFolder'),
+        exportMode: uiT('ui.webviews.moduleSync.exportMode'),
+        importMode: uiT('ui.webviews.moduleSync.importMode'),
+        exportAllOpt: uiT('ui.webviews.moduleSync.exportAllOpt'),
+        exportTrueUpOpt: uiT('ui.webviews.moduleSync.exportTrueUpOpt'),
+        importUpdateOpt: uiT('ui.webviews.moduleSync.importUpdateOpt'),
+        importTrueUpOpt: uiT('ui.webviews.moduleSync.importTrueUpOpt'),
+        selectPending: uiT('ui.webviews.moduleSync.selectPending'),
+        applySelected: uiT('ui.webviews.moduleSync.applySelected'),
+        hideHeaders: uiT('ui.webviews.moduleSync.hideHeaders'),
+        showHeaders: uiT('ui.webviews.moduleSync.showHeaders'),
+        noDiffs: uiT('ui.webviews.moduleSync.noDiffs'),
+        refreshing: uiT('ui.webviews.moduleSync.refreshing'),
+        choosingFolder: uiT('ui.webviews.moduleSync.choosingFolder'),
+        applying: uiT('ui.webviews.moduleSync.applying'),
+        savingSettings: uiT('ui.webviews.moduleSync.savingSettings'),
+        settingsAutoSaved: uiT('ui.webviews.moduleSync.settingsAutoSaved'),
+        leftCopied: uiT('ui.webviews.moduleSync.leftCopied'),
+        rightCopied: uiT('ui.webviews.moduleSync.rightCopied'),
+        applied: uiT('ui.webviews.moduleSync.applied'),
+        settingsUpdatedReview: uiT('ui.webviews.moduleSync.settingsUpdatedReview'),
+    });
 
-    const slots: Readonly<Record<string, string>> = {
-        HEAD: webviewHeadHtml(nonce, plan.title),
-        CSS: renderWebviewTemplate('assets/webview/moduleSync.css', {}),
-        JS: js,
-    };
-    let html = renderWebviewTemplate('assets/webview/moduleSync.html', {
-        head: '__XLIDE_SLOT_HEAD__',
-        nonce,
-        css: '__XLIDE_SLOT_CSS__',
-        js: '__XLIDE_SLOT_JS__',
-    }).replace('<html lang="en">', () => `<html lang="${escapeAttr(getActiveUiLanguage())}" dir="${getActiveUiTextDirection()}">`);
-    if (hasActiveUiMessages()) {
-        const htmlReplacements: ReadonlyArray<readonly [string, string]> = [
+    return renderStarfallWebviewHtml({
+        htmlAssetPath: 'assets/webview/moduleSync.html',
+        title: plan.title,
+        jsAssetPath: 'assets/webview/moduleSync.js',
+        slots: { planJson, i18nJson },
+        replaceAll: true,
+        localizedReplacements: [
             ['>Change</button>', `>${escapeHtml(uiT('ui.webviews.moduleSync.changeFolder'))}</button>`],
             ['>Export mode</label>', `>${escapeHtml(uiT('ui.webviews.moduleSync.exportMode'))}</label>`],
             ['>Export All (No Deletes)</option>', `>${escapeHtml(uiT('ui.webviews.moduleSync.exportAllOpt'))}</option>`],
@@ -471,14 +449,8 @@ export function renderModuleSyncHtml(plan: ModuleSyncPlan): string {
             ['>Clear</button>', `>${escapeHtml(uiT('ui.webviews.moduleSync.clear'))}</button>`],
             ['>Show Headers in Diff</button>', `>${escapeHtml(uiT('ui.webviews.moduleSync.showHeaders'))}</button>`],
             ['>Copy</button>', `>${escapeHtml(uiT('ui.webviews.moduleSync.copy'))}</button>`],
-        ];
-        for (const [target, replacement] of htmlReplacements) {
-            html = html.replaceAll(target, () => replacement);
-        }
-    }
-    return html.replace(/__XLIDE_SLOT_([A-Z_]+)__/g, (whole, key: string) => (
-        Object.prototype.hasOwnProperty.call(slots, key) ? slots[key] : whole
-    ));
+        ],
+    });
 }
 
 

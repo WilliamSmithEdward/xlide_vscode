@@ -96,7 +96,7 @@ function precedingKeyword(source: string, start: number): string | undefined {
     if (i < 0) {
         return undefined;
     }
-    let wordEnd = i + 1;
+    const wordEnd = i + 1;
     while (i >= 0 && /[A-Za-z]/.test(source[i])) {
         i -= 1;
     }

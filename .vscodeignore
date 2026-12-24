@@ -75,3 +75,12 @@ twinBASIC*/**
 archive/**
 locales/nls/**
 SECURITY.md
+AGENTS.md
+CLAUDE.md
+llms.txt
+.editorconfig
+.prettierrc.json
+.prettierignore
+.stylelintrc.json
+eslint.config.mjs
+knip.json

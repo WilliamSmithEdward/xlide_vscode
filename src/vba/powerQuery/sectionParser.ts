@@ -22,7 +22,7 @@ export interface PowerQueryStep {
 	isResult: boolean;
 }
 
-export type PowerQueryStepCategory =
+type PowerQueryStepCategory =
 	| 'source'
 	| 'filter'
 	| 'transform'
@@ -66,7 +66,7 @@ const M_KEYWORDS = new Set([
 ]);
 
 /** Returns true if `name` can be written as a bare M identifier without `#"..."`. */
-export function isBareMIdentifier(name: string): boolean {
+function isBareMIdentifier(name: string): boolean {
 	if (!name || M_KEYWORDS.has(name.toLowerCase())) {
 		return false;
 	}
@@ -425,7 +425,7 @@ function lineAtOffset(text: string, offset: number): number {
 	return line;
 }
 
-export function classifyStepExpression(expr: string, index: number): PowerQueryStepCategory {
+function classifyStepExpression(expr: string, index: number): PowerQueryStepCategory {
 	const trimmed = expr.trim();
 	if (index === 0 || /^(Excel|File|Folder|Web|OData|Sql|Access|SharePoint|Csv|Json|Xml|Html|Pdf|ActiveDirectory|AzureStorage)\.|^#table\b/i.test(trimmed)) {
 		return 'source';

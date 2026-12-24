@@ -86,6 +86,15 @@ function surfaceProjectWriteError(filePath: string, err: unknown, fallbackPrefix
     }
 }
 
+/** Resolves the target project path for module creation from a project, folder, or module row. */
+export function targetProjectPathForCreate(node?: XlideNode): string | undefined {
+    if (!node?.filePath) { return undefined; }
+    if (node.kind === 'project' || node.kind === 'folder' || node.kind === 'module') {
+        return node.filePath;
+    }
+    return undefined;
+}
+
 /**
  * Module kinds that have a design to open: a UserForm, an Access form or
  * report, and the VB6 designers, which carry their own header instead.
@@ -134,17 +143,18 @@ export function registerProjectCrudCommands(deps: CommandDeps): vscode.Disposabl
         node: XlideNode,
         kind: keyof typeof DESIGNER_WORDS,
     ): Promise<void> {
-        if (node?.kind !== 'project') { return; }
+        const filePath = targetProjectPathForCreate(node);
+        if (!filePath) { return; }
         const words = DESIGNER_WORDS[kind];
-        const name = await promptForNewModuleName(bridge, node.filePath, {
+        const name = await promptForNewModuleName(bridge, filePath, {
             prompt: uiT(words.promptKey),
             placeHolder: words.placeHolder,
         });
         if (!name) { return; }
         try {
-            const created = await runWriteWithHostCoordination(node.filePath, () =>
+            const created = await runWriteWithHostCoordination(filePath, () =>
                 bridge.call('addForm', {
-                    path: node.filePath,
+                    path: filePath,
                     module: name,
                     source: 'Option Explicit\r\n',
                     ...(kind === 'userform' ? {} : { kind }),
@@ -158,13 +168,13 @@ export function registerProjectCrudCommands(deps: CommandDeps): vscode.Disposabl
                 command: words.command,
                 operation: `create-${kind}`,
                 outcome: 'succeeded',
-                projectPath: node.filePath,
+                projectPath: filePath,
                 moduleName: opened,
                 summary: summaryText,
             });
             explorer.refresh();
             const doc = await vscode.workspace.openTextDocument(
-                encodeFormMarkupUri(node.filePath, opened),
+                encodeFormMarkupUri(filePath, opened),
             );
             await vscode.languages.setTextDocumentLanguage(doc, FORM_MARKUP_LANGUAGE_ID);
             await vscode.window.showTextDocument(doc, { preview: false });
@@ -173,13 +183,13 @@ export function registerProjectCrudCommands(deps: CommandDeps): vscode.Disposabl
                 command: words.command,
                 operation: `create-${kind}`,
                 outcome: 'failed',
-                projectPath: node.filePath,
+                projectPath: filePath,
                 moduleName: name,
                 summary: `Create ${words.title}: 0 changed, 1 failed`,
                 error: err,
             });
             surfaceProjectWriteError(
-                node.filePath, err, uiT(words.errorPrefixKey),
+                filePath, err, uiT(words.errorPrefixKey),
             );
         }
     }
@@ -315,8 +325,9 @@ export function registerProjectCrudCommands(deps: CommandDeps): vscode.Disposabl
         }),
 
         registerXlideCommand('xlide.newModule', async (node: XlideNode) => {
-            if (node?.kind !== 'project') { return; }
-            const name = await promptForNewModuleName(bridge, node.filePath, {
+            const filePath = targetProjectPathForCreate(node);
+            if (!filePath) { return; }
+            const name = await promptForNewModuleName(bridge, filePath, {
                 prompt: uiT('ui.commands.crud.newModulePrompt'),
                 placeHolder: 'Module1',
             });
@@ -325,7 +336,7 @@ export function registerProjectCrudCommands(deps: CommandDeps): vscode.Disposabl
             const stub = `Option Explicit\r\n\r\nSub ${name}_Main()\r\n\r\nEnd Sub\r\n`;
             try {
                 await writeProjectModule(deps, {
-                    filePath: node.filePath,
+                    filePath,
                     moduleName: name,
                     source: stub,
                 });
@@ -337,31 +348,32 @@ export function registerProjectCrudCommands(deps: CommandDeps): vscode.Disposabl
                     command: 'xlide.newModule',
                     operation: 'create-module',
                     outcome: 'succeeded',
-                    projectPath: node.filePath,
+                    projectPath: filePath,
                     moduleName: name,
                     summary: summaryText,
                 });
                 // Open the new module immediately
-                const doc = await openModuleDocument(node.filePath, name);
+                const doc = await openModuleDocument(filePath, name);
                 await vscode.window.showTextDocument(doc, { preview: false });
             } catch (err) {
                 recordWriteAudit({
                     command: 'xlide.newModule',
                     operation: 'create-module',
                     outcome: 'failed',
-                    projectPath: node.filePath,
+                    projectPath: filePath,
                     moduleName: name,
                     summary: 'Create module: 0 changed, 1 failed',
                     error: err,
                 });
-                surfaceProjectWriteError(node.filePath, err, uiT('ui.commands.crud.failedToCreateModule'));
+                surfaceProjectWriteError(filePath, err, uiT('ui.commands.crud.failedToCreateModule'));
             }
         }),
 
         // Add a new class module
         registerXlideCommand('xlide.newClassModule', async (node: XlideNode) => {
-            if (node?.kind !== 'project') { return; }
-            const name = await promptForNewModuleName(bridge, node.filePath, {
+            const filePath = targetProjectPathForCreate(node);
+            if (!filePath) { return; }
+            const name = await promptForNewModuleName(bridge, filePath, {
                 prompt: uiT('ui.commands.crud.newClassModulePrompt'),
                 placeHolder: 'MyClass',
             });
@@ -370,7 +382,7 @@ export function registerProjectCrudCommands(deps: CommandDeps): vscode.Disposabl
             const stub = `Option Explicit\r\n\r\nPrivate Sub Class_Initialize()\r\n\r\nEnd Sub\r\n\r\nPrivate Sub Class_Terminate()\r\n\r\nEnd Sub\r\n`;
             try {
                 await writeProjectModule(deps, {
-                    filePath: node.filePath,
+                    filePath,
                     moduleName: name,
                     source: stub,
                     kind: 'class',
@@ -383,23 +395,23 @@ export function registerProjectCrudCommands(deps: CommandDeps): vscode.Disposabl
                     command: 'xlide.newClassModule',
                     operation: 'create-class-module',
                     outcome: 'succeeded',
-                    projectPath: node.filePath,
+                    projectPath: filePath,
                     moduleName: name,
                     summary: summaryText,
                 });
-                const doc = await openModuleDocument(node.filePath, name);
+                const doc = await openModuleDocument(filePath, name);
                 await vscode.window.showTextDocument(doc, { preview: false });
             } catch (err) {
                 recordWriteAudit({
                     command: 'xlide.newClassModule',
                     operation: 'create-class-module',
                     outcome: 'failed',
-                    projectPath: node.filePath,
+                    projectPath: filePath,
                     moduleName: name,
                     summary: 'Create class module: 0 changed, 1 failed',
                     error: err,
                 });
-                surfaceProjectWriteError(node.filePath, err, uiT('ui.commands.crud.failedToCreateClassModule'));
+                surfaceProjectWriteError(filePath, err, uiT('ui.commands.crud.failedToCreateClassModule'));
             }
         }),
 
@@ -741,7 +753,7 @@ async function confirmReferenceRemoval(
     filePath: string,
     library: string,
 ): Promise<boolean> {
-    let naming: string[] = [];
+    let naming: string[];
     try {
         const modules = applyOpenDocumentSources(await loadModules(), filePath);
         naming = await projectLibraryDependencies(modules, library);

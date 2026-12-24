@@ -1172,5 +1172,9 @@
   "vba.refactor.shared.notLocalInProcedure": "'{name}' ist keine in dieser Prozedur deklarierte lokale Variable.",
   "vba.refactor.shared.projectMissingModule": "Das Projekt enthält kein Modul namens '{name}'.",
   "vba.refactor.shared.sharesDeclarationLine": "'{name}' teilt sich die Deklarationszeile. Teilen Sie diese zuerst auf.",
-  "vba.refactor.shared.staticKeepsValue": "'{name}' ist Static und behält daher seinen Wert zwischen Aufrufen."
+  "vba.refactor.shared.staticKeepsValue": "'{name}' ist Static und behält daher seinen Wert zwischen Aufrufen.",
+  "vba.diag.pastedAttribute": "Die eingefügte Zeile '{attribute}' enthält versteckte VBA-Modul-Metadaten und keinen gültigen Code im Modulkörper. Entfernen Sie sie oder verwenden Sie die entsprechende Rubberduck-Kommentarannotation.",
+  "vba.fix.removePastedAttributeLine": "Eingefügte Attribute-Zeile entfernen",
+  "vba.fix.removeAllPastedAttributeLines": "Alle eingefügten Attribute-Zeilen entfernen",
+  "rule.pasted-attribute.title": "Eingefügte Zeile Attribute VB_* im Modulkörper"
 }

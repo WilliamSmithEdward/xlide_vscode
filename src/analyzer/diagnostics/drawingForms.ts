@@ -25,7 +25,7 @@ import { tokenizeCached } from '../lexer/tokenize';
 import type { VbaToken } from '../lexer/tokenKinds';
 import { isIdentLike, matchParenFrom, tokensWithoutLeadingLineNumber, tokenWord } from '../lexer/tokenHelpers';
 
-export type DrawingMethod = 'line' | 'circle' | 'pset' | 'scale' | 'print';
+type DrawingMethod = 'line' | 'circle' | 'pset' | 'scale' | 'print';
 
 const METHODS: ReadonlySet<string> = new Set<DrawingMethod>(['line', 'circle', 'pset', 'scale', 'print']);
 

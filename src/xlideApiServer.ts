@@ -22,8 +22,8 @@ import * as os from 'os';
 import * as path from 'path';
 import { errorMessage } from './util/errors';
 
-export const XLIDE_API_PRODUCT = 'xlide_vscode';
-export const XLIDE_API_PROTOCOL = 1;
+const XLIDE_API_PRODUCT = 'xlide_vscode';
+const XLIDE_API_PROTOCOL = 1;
 
 /** What a window writes about itself for the server to find. */
 export interface XlideApiRecord {
@@ -50,14 +50,14 @@ export interface AgentEditReport {
     kind?: string;
 }
 
-export interface ModuleRenamedReport {
+interface ModuleRenamedReport {
     file: string;
     from: string;
     to: string;
 }
 
 /** A change to the file that is not a module's code: cells, shapes, references. */
-export interface FileChangedReport {
+interface FileChangedReport {
     file: string;
     what?: string;
 }

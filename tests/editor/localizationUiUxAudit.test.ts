@@ -50,12 +50,13 @@ function loadLocalePair(lang: XlideLanguage): {
 	return { analyzer, ui };
 }
 
-function extractScriptBlocks(html: string): string[] {
-	const scripts: string[] = [];
-	const re = /<script\b[^>]*>([\s\S]*?)<\/script>/gi;
+function extractScriptBlocks(html: string): Array<{ isJson: boolean; body: string }> {
+	const scripts: Array<{ isJson: boolean; body: string }> = [];
+	const re = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
 	let match: RegExpExecArray | null;
 	while ((match = re.exec(html)) !== null) {
-		scripts.push(match[1]);
+		const isJson = /\btype\s*=\s*["']application\/json["']/i.test(match[1]);
+		scripts.push({ isJson, body: match[2] });
 	}
 	return scripts;
 }
@@ -284,10 +285,17 @@ describe('multi-language UI/UX, HTML/JS syntax, CSS cleanliness, and VSIX bundli
 				const scripts = extractScriptBlocks(html);
 				expect(scripts.length, `${ctx} expected at least 1 <script>`).toBeGreaterThan(0);
 				for (let i = 0; i < scripts.length; i++) {
-					expect(
-						() => new vm.Script(scripts[i], { filename: `${surfaceName}.${lang}.script${i}.js` }),
-						`${ctx} script #${i} failed JS syntax parse`,
-					).not.toThrow();
+					if (scripts[i].isJson) {
+						expect(
+							() => JSON.parse(scripts[i].body),
+							`${ctx} script #${i} failed JSON parse`,
+						).not.toThrow();
+					} else {
+						expect(
+							() => new vm.Script(scripts[i].body, { filename: `${surfaceName}.${lang}.script${i}.js` }),
+							`${ctx} script #${i} failed JS syntax parse`,
+						).not.toThrow();
+					}
 				}
 			}
 

@@ -60,7 +60,7 @@ export interface VbaRuntimeConstant {
 	module?: string;
 }
 
-export interface VbaRuntimeObjectMember {
+interface VbaRuntimeObjectMember {
 	name: string;
 	kind: 'property' | 'method';
 	returns?: string;

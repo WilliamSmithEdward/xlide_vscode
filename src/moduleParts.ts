@@ -37,7 +37,7 @@ export type ModuleEdit =
     | { insertAfterLine: number; text: string }
     | { procedure: string; text: string };
 
-export interface AppliedModuleEdit {
+interface AppliedModuleEdit {
     label: string;
     /** Where the edit landed in the module as it now reads; undefined for a deletion. */
     newStartLine?: number;

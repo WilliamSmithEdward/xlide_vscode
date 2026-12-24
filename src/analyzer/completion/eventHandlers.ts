@@ -492,7 +492,7 @@ function definitionsForDocumentType(
 	}
 }
 
-export const ALL_EVENT_DEFINITIONS: readonly EventHandlerDefinition[] = [
+const ALL_EVENT_DEFINITIONS: readonly EventHandlerDefinition[] = [
 	...WORKBOOK_EVENTS,
 	...WORKSHEET_EVENTS,
 	...CHART_EVENTS,

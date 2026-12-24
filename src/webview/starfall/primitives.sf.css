@@ -1,0 +1,219 @@
+/* XLIDE shared StarfallCSS templates and UI primitives.
+ * Consumed by all 11 webviews via data-sf attributes.
+ */
+
+@template xlide-focus {
+  & :focus-visible {
+    outline: 2px solid var(--sf-color-focus);
+    outline-offset: 1px;
+  }
+}
+
+@macro xlide-truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@macro xlide-ltr-isolate {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+@macro xlide-surface {
+  background: var(--sf-color-surface);
+  border: 1px solid var(--sf-color-border);
+  border-radius: var(--sf-radius-md);
+}
+
+@template xlide-surface {
+  @include xlide-surface;
+}
+
+@macro xlide-menu {
+  background: var(--sf-color-menu-bg);
+  color: var(--sf-color-menu-fg);
+  border: 1px solid var(--sf-color-menu-border);
+  border-radius: var(--sf-radius-md);
+  box-shadow: var(--sf-shadow-lg);
+  z-index: var(--sf-z-menu);
+}
+
+@macro xlide-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  background: var(--sf-color-backdrop);
+  z-index: var(--sf-z-dialog);
+}
+
+@macro xlide-dialog-card {
+  background: var(--sf-color-surface-elevated);
+  border: 1px solid var(--sf-color-widget-border);
+  border-radius: var(--sf-radius-md);
+  box-shadow: var(--sf-shadow-lg);
+}
+
+@macro xlide-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--sf-radius-pill);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+@macro xlide-input {
+  background: var(--sf-color-input-bg);
+  color: var(--sf-color-input-fg);
+  border: 1px solid var(--sf-color-input-border);
+  border-radius: var(--sf-radius-sm);
+  font: inherit;
+}
+
+@macro xlide-select {
+  background: var(--sf-color-dropdown-bg);
+  color: var(--sf-color-dropdown-fg);
+  border: 1px solid var(--sf-color-dropdown-border);
+  border-radius: var(--sf-radius-sm);
+  font: inherit;
+}
+
+@macro xlide-btn-base {
+  border: 1px solid var(--sf-color-btn-border);
+  border-radius: var(--sf-radius-sm);
+  font: inherit;
+  cursor: pointer;
+}
+
+@macro xlide-btn-primary {
+  color: var(--sf-color-btn-fg);
+  background: var(--sf-color-btn-bg);
+}
+
+@macro xlide-btn-secondary {
+  color: var(--sf-color-btn-secondary-fg);
+  background: var(--sf-color-btn-secondary-bg);
+}
+
+@macro xlide-empty {
+  color: var(--sf-color-muted);
+  padding: 10px;
+}
+
+@macro xlide-th {
+  color: var(--sf-color-muted);
+  font-weight: 600;
+  text-align: start;
+  border-bottom: 1px solid var(--sf-color-border);
+}
+
+@template xlide-accent-buttons {
+  & button {
+    @include xlide-btn-base;
+    min-height: 32px;
+    padding: 5px 12px;
+    color: var(--sf-color-btn-fg);
+    background: var(--sf-color-accent-bg);
+    font-weight: 600;
+  }
+
+  & button:hover:not(:disabled) {
+    background: var(--sf-color-accent-hover);
+  }
+
+  & button:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+
+  & button.secondary {
+    @include xlide-btn-secondary;
+  }
+
+  & button.secondary:hover:not(:disabled) {
+    background: var(--sf-color-btn-secondary-hover);
+  }
+}
+
+@template xlide-page {
+  margin: 0;
+  color: var(--sf-color-fg);
+  background: var(--sf-color-bg);
+  font-family: var(--sf-font-ui);
+  font-size: var(--sf-font-size-ui);
+  line-height: 1.45;
+  box-sizing: border-box;
+}
+
+@template xlide-main {
+  max-width: 960px;
+  margin-inline: auto;
+  padding: 20px 24px;
+}
+
+@template xlide-heading {
+  margin: 0 0 6px;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--sf-color-fg);
+}
+
+@template xlide-subtle {
+  color: var(--sf-color-muted);
+  margin-block-end: 16px;
+}
+
+@template xlide-stat {
+  @use xlide-surface;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+
+  @slot value {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--sf-color-fg);
+  }
+
+  @slot label {
+    font-size: 11px;
+    color: var(--sf-color-muted);
+  }
+}
+
+@template xlide-error-box {
+  border: 1px solid var(--sf-color-error-border);
+  background: color-mix(in srgb, var(--sf-color-error-bg) 40%, transparent);
+  padding: 12px;
+  border-radius: var(--sf-radius-sm);
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+
+@template xlide-toast {
+  position: fixed;
+  inset-inline-end: 18px;
+  bottom: 18px;
+  max-width: 360px;
+  border: 1px solid var(--sf-color-border);
+  border-radius: var(--sf-radius-md);
+  padding: 10px 12px;
+  color: var(--sf-color-notif-fg);
+  background: var(--sf-color-notif-bg);
+  box-shadow: var(--sf-shadow-md);
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity var(--sf-duration-base) ease, transform var(--sf-duration-base) ease;
+  pointer-events: none;
+
+  @state open {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+    transform: none;
+  }
+}

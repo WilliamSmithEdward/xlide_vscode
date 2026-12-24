@@ -1,0 +1,602 @@
+/* XLIDE UserForm & VB6 Form Designer webview styles (StarfallCSS). */
+
+@template xlide-form-designer-page {
+  @use xlide-form-canvas;
+  margin: 0;
+  padding: 0;
+  height: 100vh;
+  background: var(--sf-color-designer-canvas);
+  user-select: none;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+
+  & .work {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    position: relative;
+  }
+
+  & .toolbar {
+    position: sticky;
+    top: 0;
+    z-index: var(--sf-z-sticky);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    align-items: center;
+    background: var(--sf-color-designer-bar);
+    color: var(--sf-color-designer-fg);
+    padding: 6px 10px;
+    font: 12px var(--sf-font-ui);
+  }
+
+  & .toolbar .tool {
+    @include xlide-btn-base;
+    background: var(--sf-color-designer-input);
+    color: var(--sf-color-designer-control-fg);
+    border-color: var(--sf-color-designer-border);
+    padding: 2px 8px;
+    border-radius: var(--sf-radius-xs);
+    white-space: nowrap;
+  }
+
+  & .toolbar .tool:hover {
+    background: var(--sf-color-btn-bg);
+    color: var(--sf-color-designer-fg-strong);
+    border-color: var(--sf-color-btn-hover);
+  }
+
+  & .toolbar label {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    margin-inline-start: 8px;
+    white-space: nowrap;
+  }
+
+  & .toolbar input[type="checkbox"] {
+    flex-shrink: 0;
+  }
+
+  & .toolbar select {
+    background: var(--sf-color-designer-input);
+    color: var(--sf-color-designer-control-fg);
+    border: 1px solid var(--sf-color-designer-border);
+    border-radius: var(--sf-radius-xs);
+    font: inherit;
+  }
+
+  & .main {
+    display: flex;
+    align-items: flex-start;
+    direction: ltr;
+  }
+
+  & .stage {
+    padding: 24px;
+    flex: 1;
+    min-width: 0;
+  }
+
+  & .props {
+    width: 240px;
+    flex: none;
+    position: sticky;
+    top: var(--toolbar-h, 40px);
+    box-sizing: border-box;
+    max-height: calc(100vh - var(--toolbar-h, 40px) - 8px);
+    overflow-y: auto;
+    background: var(--sf-color-designer-canvas);
+    color: var(--sf-color-designer-fg);
+    font: 12px var(--sf-font-ui);
+    padding: 10px;
+  }
+
+  & #propsBody {
+    @include xlide-ltr-isolate;
+    background: var(--sf-color-designer-surface);
+    border: 1px solid var(--sf-color-designer-input);
+    border-radius: var(--sf-radius-sm);
+    box-shadow: var(--sf-shadow-sm);
+    overflow: hidden;
+    padding-bottom: 6px;
+  }
+
+  & .props .props-head {
+    padding: 6px 10px;
+    font-weight: bold;
+    background: var(--sf-color-designer-bar);
+    position: sticky;
+    top: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+  }
+
+  & .props .props-head span {
+    @include xlide-truncate;
+    min-width: 0;
+    line-height: 1.45;
+  }
+
+  & .props .props-sash {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 5px;
+    cursor: col-resize;
+    z-index: 2;
+  }
+
+  & .props .props-sash:hover {
+    background: rgba(14, 99, 156, 0.4);
+  }
+
+  & .props-collapse {
+    background: none;
+    border: none;
+    color: var(--sf-color-designer-fg);
+    cursor: pointer;
+    font: inherit;
+    padding: 0 2px;
+    flex-shrink: 0;
+  }
+
+  & .props-collapse:hover {
+    color: var(--sf-color-designer-fg-strong);
+  }
+
+  & .props.collapsed {
+    width: 24px;
+    overflow: hidden;
+  }
+
+  & .props.collapsed .row,
+  & .props.collapsed .props-head span,
+  & .props.collapsed .props-sash {
+    display: none;
+  }
+
+  & .props .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.22fr);
+    align-items: center;
+    padding: 1px 8px 1px 10px;
+    column-gap: 4px;
+  }
+
+  & .props .row > * {
+    min-width: 0;
+  }
+
+  & .props .row:hover {
+    background: var(--sf-color-surface-hover);
+  }
+
+  & .props label {
+    @include xlide-truncate;
+    cursor: default;
+  }
+
+  & .props input,
+  & .props select {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    background: var(--sf-color-designer-input);
+    color: var(--sf-color-designer-control-fg);
+    border: 1px solid transparent;
+    padding: 2px 4px;
+    font: inherit;
+  }
+
+  & .props input:focus,
+  & .props select:focus {
+    border-color: var(--sf-color-btn-bg);
+    outline: none;
+  }
+
+  & .props input:disabled {
+    color: var(--sf-color-designer-muted);
+  }
+
+  & .props .colorcell {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    min-width: 0;
+  }
+
+  & .props .swatch {
+    width: 16px;
+    height: 16px;
+    flex: none;
+    border: 1px solid var(--sf-color-designer-border);
+    cursor: pointer;
+    background: transparent;
+    padding: 0;
+  }
+
+  & .colorpop {
+    position: fixed;
+    z-index: var(--sf-z-menu);
+    background: var(--sf-color-designer-bar);
+    border: 1px solid var(--sf-color-designer-border);
+    border-radius: var(--sf-radius-sm);
+    box-shadow: var(--sf-shadow-sm);
+    padding: 8px;
+    width: 208px;
+  }
+
+  & .colorpop .grid {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 3px;
+  }
+
+  & .colorpop .grid button {
+    width: 20px;
+    height: 16px;
+    border: 1px solid var(--sf-color-designer-border);
+    cursor: pointer;
+    padding: 0;
+  }
+
+  & .colorpop .grid button:hover {
+    outline: 2px solid var(--sf-color-btn-bg);
+  }
+
+  & .colorpop .sys {
+    margin-top: 6px;
+    max-height: 120px;
+    overflow-y: auto;
+  }
+
+  & .colorpop .sys button {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    width: 100%;
+    background: none;
+    border: none;
+    color: var(--sf-color-designer-fg);
+    cursor: pointer;
+    font: inherit;
+    padding: 1px 2px;
+    text-align: left;
+  }
+
+  & .colorpop .sys button:hover {
+    background: var(--sf-color-designer-input);
+  }
+
+  & .colorpop .sys i {
+    width: 12px;
+    height: 12px;
+    flex: none;
+    border: 1px solid var(--sf-color-designer-border);
+    display: inline-block;
+  }
+
+  & .toolbar .cmd {
+    @include xlide-btn-base;
+    background: var(--sf-color-designer-input);
+    color: var(--sf-color-designer-control-fg);
+    border-color: var(--sf-color-designer-border);
+    padding: 2px 8px;
+    border-radius: var(--sf-radius-xs);
+    white-space: nowrap;
+  }
+
+  & .toolbar .cmd:hover:not(:disabled) {
+    background: var(--sf-color-btn-bg);
+    color: var(--sf-color-designer-fg-strong);
+    border-color: var(--sf-color-btn-hover);
+  }
+
+  & .toolbar .cmd:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  & .toolbar .sep {
+    width: 1px;
+    align-self: stretch;
+    background: var(--sf-color-designer-border);
+    margin: 0 4px;
+  }
+
+  & .taborder {
+    position: fixed;
+    z-index: var(--sf-z-menu);
+    left: 50%;
+    top: 20%;
+    transform: translateX(-50%);
+    background: var(--sf-color-designer-surface);
+    color: var(--sf-color-designer-fg);
+    border: 1px solid var(--sf-color-designer-border);
+    border-radius: var(--sf-radius-sm);
+    box-shadow: var(--sf-shadow-lg);
+    padding: 10px;
+    width: min(380px, calc(100vw - 24px));
+    box-sizing: border-box;
+    font: 12px var(--sf-font-ui);
+  }
+
+  & .taborder h3 {
+    margin: 0 0 8px;
+    font-size: 12px;
+    font-weight: bold;
+    overflow-wrap: break-word;
+  }
+
+  & .taborder ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-height: 240px;
+    overflow-y: auto;
+    border: 1px solid var(--sf-color-designer-input);
+    background: var(--sf-color-designer-editor);
+  }
+
+  & .taborder li {
+    @include xlide-ltr-isolate;
+    padding: 3px 8px;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  & .taborder li > span:first-child {
+    @include xlide-ltr-isolate;
+    @include xlide-truncate;
+    min-width: 0;
+    line-height: 1.45;
+  }
+
+  & .taborder li.picked {
+    background: var(--sf-color-btn-bg);
+    color: var(--sf-color-designer-fg-strong);
+  }
+
+  & .taborder li span.at {
+    @include xlide-ltr-isolate;
+    color: var(--sf-color-designer-muted);
+    flex-shrink: 0;
+  }
+
+  & .taborder li.picked span.at {
+    color: var(--sf-color-designer-picked-at);
+  }
+
+  & .taborder .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+    justify-content: flex-end;
+  }
+
+  & .taborder button {
+    @include xlide-btn-base;
+    background: var(--sf-color-designer-input);
+    color: var(--sf-color-designer-control-fg);
+    border-color: var(--sf-color-designer-border);
+    padding: 3px 10px;
+    border-radius: var(--sf-radius-xs);
+    white-space: nowrap;
+  }
+
+  & .taborder button:hover:not(:disabled) {
+    background: var(--sf-color-designer-muted-border);
+  }
+
+  & .taborder button:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  & .taborder .primary {
+    @include xlide-btn-primary;
+    border-color: var(--sf-color-btn-hover);
+    color: var(--sf-color-designer-fg-strong);
+  }
+
+  & .props .fontcell {
+    display: flex;
+    gap: 2px;
+    align-items: center;
+    min-width: 0;
+  }
+
+  & .props .fontdrop {
+    flex: none;
+    width: 16px;
+    align-self: stretch;
+    background: none;
+    border: 1px solid transparent;
+    color: var(--sf-color-designer-fg);
+    cursor: pointer;
+    padding: 0;
+    font-size: 9px;
+  }
+
+  & .props .fontdrop:hover {
+    border-color: var(--sf-color-designer-border);
+  }
+
+  & .fontpop {
+    position: fixed;
+    z-index: var(--sf-z-menu);
+    background: var(--sf-color-designer-bar);
+    border: 1px solid var(--sf-color-designer-border);
+    border-radius: var(--sf-radius-sm);
+    box-shadow: var(--sf-shadow-sm);
+    padding: 4px;
+    width: 208px;
+    max-height: 240px;
+    overflow-y: auto;
+  }
+
+  & .fontpop button {
+    @include xlide-truncate;
+    display: block;
+    width: 100%;
+    background: none;
+    border: none;
+    color: var(--sf-color-designer-fg);
+    cursor: pointer;
+    padding: 2px 6px;
+    text-align: left;
+    font-size: 13px;
+  }
+
+  & .fontpop button:hover {
+    background: var(--sf-color-designer-input);
+  }
+
+  & .fontpop button.current {
+    color: var(--sf-color-designer-fg-strong);
+    background: var(--sf-color-btn-bg);
+  }
+
+  & .split-grip {
+    flex: none;
+    height: 14px;
+    background: var(--sf-color-designer-bar);
+    border-top: 1px solid var(--sf-color-designer-input);
+    display: flex;
+    align-items: stretch;
+    justify-content: center;
+  }
+
+  & .grip-dots {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 0 18px;
+    cursor: ns-resize;
+  }
+
+  & .grip-dots span {
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: var(--sf-color-disabled-fg);
+  }
+
+  & .grip-dots:hover span {
+    background: var(--sf-color-designer-fg);
+  }
+
+  & .grip-btn {
+    background: none;
+    border: none;
+    color: var(--sf-color-disabled-fg);
+    cursor: pointer;
+    font-size: 8px;
+    padding: 0 8px;
+  }
+
+  & .grip-btn:hover {
+    color: var(--sf-color-designer-fg-strong);
+  }
+
+  & .markup-pane {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    background: var(--sf-color-designer-editor);
+  }
+
+  & .markup-pane.fill {
+    flex: 1 1 auto;
+  }
+
+  & .markup-error {
+    display: none;
+    background: var(--sf-color-error-bg);
+    color: var(--sf-color-error-fg);
+    padding: 2px 10px;
+    font: 12px var(--sf-font-ui);
+    white-space: pre-wrap;
+  }
+
+  & .markup-editor {
+    @include xlide-ltr-isolate;
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+    text-align: left;
+  }
+
+  & #markupText,
+  & #markupColor {
+    @include xlide-ltr-isolate;
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    border: none;
+    box-sizing: border-box;
+    padding: 6px 10px;
+    font: 13px Consolas, "Courier New", monospace;
+    line-height: 1.4;
+    white-space: pre;
+    tab-size: 4;
+    text-align: left;
+  }
+
+  & #markupText {
+    outline: none;
+    resize: none;
+    width: 100%;
+    height: 100%;
+    background: transparent;
+    color: transparent;
+    caret-color: var(--sf-color-designer-code-fg);
+    overflow: auto;
+    user-select: text;
+    z-index: 2;
+  }
+
+  & #markupText::selection {
+    background: rgba(38, 79, 120, 0.9);
+    color: transparent;
+  }
+
+  & #markupColor {
+    overflow: hidden;
+    color: var(--sf-color-designer-code-fg);
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  & #markupColor .mk-t {
+    color: var(--sf-color-designer-mk-tag);
+  }
+
+  & #markupColor .mk-a {
+    color: var(--sf-color-designer-mk-attr);
+  }
+
+  & #markupColor .mk-s {
+    color: var(--sf-color-designer-mk-str);
+  }
+
+  & #markupColor .mk-p {
+    color: var(--sf-color-designer-mk-punct);
+  }
+
+  & #markupColor .mk-c {
+    color: var(--sf-color-designer-mk-comment);
+  }
+}

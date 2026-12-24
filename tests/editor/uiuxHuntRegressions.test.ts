@@ -29,11 +29,13 @@ describe('UI/UX, perf, and QoL hunt regressions', () => {
 		const searchJs = fs.readFileSync(path.join(root, 'assets/webview/moduleSearch.js'), 'utf8');
 		expect(searchJs).toContain('activeMatchId = data.id;');
 		expect(searchJs).toContain('id: activeMatchId');
-		expect(searchJs).toContain('if (!busy && count === 0 && !complete) { return; }');
+		expect(searchJs).toMatch(/if\s*\(!busy && count === 0 && !complete\)\s*\{\s*return;\s*\}/);
 
 		const analysisJs = fs.readFileSync(path.join(root, 'assets/webview/projectAnalysis.js'), 'utf8');
+		const commonJs = fs.readFileSync(path.join(root, 'assets/webview/common.js'), 'utf8');
 		expect(analysisJs).toContain('document.createDocumentFragment()');
-		expect(analysisJs).toContain('Math.max(8, Math.min(x, window.innerWidth - rect.width - 8))');
+		expect(analysisJs).toContain('xlideWebview.positionMenu(contextMenu, x, y, 8)');
+		expect(commonJs).toContain('window.innerWidth');
 
 		const globalSettingsHtml = fs.readFileSync(path.join(root, 'assets/webview/globalSettings.html'), 'utf8');
 		expect(globalSettingsHtml).toContain('role="status" aria-live="polite"');

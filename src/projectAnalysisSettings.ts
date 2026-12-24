@@ -21,7 +21,7 @@ import {
 } from './analysisOptions';
 import { normalizeDiagnosticRuleCode } from './analyzer/diagnostics/ruleMetadata';
 
-export type ProjectAnalysisSettingsSource = ProjectSettingSource;
+type ProjectAnalysisSettingsSource = ProjectSettingSource;
 
 export interface EffectiveProjectAnalysisSettings {
     visibleSeverities: AnalysisSeverityFilter[];

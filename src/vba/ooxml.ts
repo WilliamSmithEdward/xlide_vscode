@@ -15,7 +15,7 @@
 
 import { ZipArchive } from './zip';
 
-export const CONTENT_TYPES = '[Content_Types].xml';
+const CONTENT_TYPES = '[Content_Types].xml';
 
 export function decodeXml(text: string): string {
 	return text.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'")
@@ -167,7 +167,7 @@ export interface Relationship {
 	path: string;
 }
 
-export function relsPathOf(part: string): string {
+function relsPathOf(part: string): string {
 	const slash = part.lastIndexOf('/');
 	return `${part.slice(0, slash + 1)}_rels/${part.slice(slash + 1)}.rels`;
 }
@@ -183,7 +183,7 @@ export function resolveTarget(part: string, target: string): string {
 }
 
 /** A package path as a target relative to the folder of `part`. */
-export function relativeTarget(part: string, path: string): string {
+function relativeTarget(part: string, path: string): string {
 	const from = part.split('/').slice(0, -1);
 	const to = path.split('/');
 	let common = 0;
@@ -307,7 +307,7 @@ export class Package {
  * English Metric Units per point. DrawingML measures in EMU; the Office
  * object model, and so every number a user has seen, is in points.
  */
-export const EMU_PER_POINT = 12700;
+const EMU_PER_POINT = 12700;
 
 export function emuToPoints(emu: number): number {
 	// Two decimals: enough to round-trip any whole EMU a user typed as points,

@@ -1,6 +1,6 @@
 import { errorCategoryForSupportLog } from './xlideCommandLog';
 
-export type XlideWriteAuditOutcome = 'succeeded' | 'failed' | 'skipped';
+type XlideWriteAuditOutcome = 'succeeded' | 'failed' | 'skipped';
 
 export interface XlideWriteAuditEntry {
     timestamp: string;

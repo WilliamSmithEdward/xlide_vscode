@@ -43,7 +43,7 @@ export interface ImportApplyOptions {
 }
 
 /** A module the import wrote, with what it held before, for a review. */
-export interface ImportedModule {
+interface ImportedModule {
     moduleName: string;
     relativeName: string;
     /** The module's code before the import, as readModule gives it; empty for a module it created. */
@@ -51,7 +51,7 @@ export interface ImportedModule {
     beforeExisted: boolean;
 }
 
-export interface ImportSkip {
+interface ImportSkip {
     moduleName: string;
     relativeName: string;
     reason: string;

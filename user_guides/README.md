@@ -24,6 +24,10 @@ Available guides:
   `@xlide-test` unit tests in Excel, Word, PowerPoint, and Access files.
 - [vb6.md](vb6.md) - Visual Basic 6 projects: the tree, language services, the
   form designer, what it writes to `.frm` and `.frx`, F5, and the limits.
+- [power_query.md](power_query.md) - browsing, editing, analyzing, and
+  previewing Excel Power Query (M) formulas and nested query groups.
+- [localization.md](localization.md) - switching between XLIDE's 24 bundled
+  languages (LTR and RTL) and contributing translation improvements.
 - [automation.md](automation.md) - AI-agent file discovery, editing, analysis, test runs,
   and CI artifact flow.
 - [support.md](support.md) - safety model, Trust Center notes, file mutation,

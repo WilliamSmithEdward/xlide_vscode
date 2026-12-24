@@ -11,7 +11,7 @@ export type BareIdentifierContext =
 	| 'typeName'
 	| 'newExpression';
 
-export type BareIdentifierResolutionScope =
+type BareIdentifierResolutionScope =
 	| 'local'
 	| 'module'
 	| 'project'
@@ -76,7 +76,7 @@ export function resolveBareIdentifierBinding(
 	};
 }
 
-export function localIdentifierMatches(
+function localIdentifierMatches(
 	procedure: VbaSymbol | undefined,
 	lowerName: string,
 	context: BareIdentifierContext,
@@ -185,7 +185,7 @@ function moduleMatchIndex(root: VbaSymbol): Map<string, VbaSymbol[]> {
 	return index;
 }
 
-export function moduleLevelIdentifierMatches(
+function moduleLevelIdentifierMatches(
 	mod: ModuleSymbols,
 	lowerName: string,
 	context: BareIdentifierContext,
@@ -324,7 +324,7 @@ function procedureReturnsThroughName(
 	return procedure?.kind === 'function' || procedure?.kind === 'propertyGet';
 }
 
-export function isLocalIdentifierSymbol(symbol: VbaSymbol): boolean {
+function isLocalIdentifierSymbol(symbol: VbaSymbol): boolean {
 	return (
 		symbol.kind === 'parameter' ||
 		symbol.kind === 'localVariable' ||

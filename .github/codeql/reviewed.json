@@ -18,7 +18,7 @@
     {
       "scan": "CodeQL javascript-typescript",
       "rule": "js/incomplete-multi-character-sanitization",
-      "path": "src/vba/xlsxShapes.ts",
+      "path": "src/vba/xlsxShapesRead.ts",
       "line": "const text = decodeXml(box.replace(/\\s+/g, ' ').replace(/<br\\s*\\/?>/gi, '\\n').replace(/<[^>]+>/g, ''))",
       "reason": "Tags are stripped to produce a shape caption as plain text, and written back into VML the file keeps. No webview inserts HTML: every innerHTML use only clears a node, and captions are set as text."
     },
@@ -32,9 +32,16 @@
     {
       "scan": "CodeQL javascript-typescript",
       "rule": "js/incomplete-url-substring-sanitization",
-      "path": "src/vba/xlsx.ts",
+      "path": "src/vba/xlsxXml.ts",
       "line": "let xml = original.includes(DYNAMIC_ARRAY_NAMESPACE)",
       "reason": "Tests whether the metadata part already declares the dynamic-array XML namespace. Nothing is fetched or trusted by URL."
+    },
+    {
+      "scan": "CodeQL javascript-typescript",
+      "rule": "js/missing-origin-check",
+      "path": "assets/webview/formDesigner.js",
+      "line": "window.addEventListener('message', (e) => {",
+      "reason": "Every webview page sets the CSP default-src 'none' with nonce-only scripts, so no frame can exist inside it. The only window that can post to it is VS Code's own webview host."
     },
     {
       "scan": "CodeQL javascript-typescript",
@@ -47,7 +54,14 @@
       "scan": "CodeQL javascript-typescript",
       "rule": "js/missing-origin-check",
       "path": "assets/webview/moduleSync.js",
-      "line": "window.addEventListener('message', event => {",
+      "line": "window.addEventListener('message', (event) => {",
+      "reason": "Every webview page sets the CSP default-src 'none' with nonce-only scripts, so no frame can exist inside it. The only window that can post to it is VS Code's own webview host."
+    },
+    {
+      "scan": "CodeQL javascript-typescript",
+      "rule": "js/missing-origin-check",
+      "path": "assets/webview/pqEditor.js",
+      "line": "window.addEventListener('message', (event) => {",
       "reason": "Every webview page sets the CSP default-src 'none' with nonce-only scripts, so no frame can exist inside it. The only window that can post to it is VS Code's own webview host."
     },
     {

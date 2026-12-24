@@ -1,0 +1,17 @@
+/* XLIDE StarfallCSS entry stylesheet. */
+
+@import "./tokens.sf.css";
+@import "./primitives.sf.css";
+@import "./languagePicker.sf.css";
+@import "./globalSettings.sf.css";
+@import "./sidebar.sf.css";
+@import "./projectAnalysis.sf.css";
+@import "./vbaTests.sf.css";
+@import "./vbaTestResults.sf.css";
+@import "./moduleSync.sf.css";
+@import "./moduleSearch.sf.css";
+@import "./shapeEditor.sf.css";
+@import "./pqEditorPreview.sf.css";
+@import "./pqEditor.sf.css";
+@import "./formDesignerCanvas.sf.css";
+@import "./formDesigner.sf.css";

@@ -6,7 +6,7 @@
 
 import { registerCanonicalUiMessages } from './uiI18n';
 
-export const CANONICAL_UI_COMMANDS_MESSAGES: Readonly<Record<string, string>> = {
+const CANONICAL_UI_COMMANDS_MESSAGES: Readonly<Record<string, string>> = {
     // 1. vbaCodeActions.ts
     'ui.commands.codeAction.analyzeCurrentModule': 'XLIDE: Analyze Current Module',
     'ui.commands.codeAction.analyzeCurrentModuleCommandTitle': 'Analyze Current Module',
@@ -308,6 +308,20 @@ export const CANONICAL_UI_COMMANDS_MESSAGES: Readonly<Record<string, string>> = 
     'ui.commands.analysis.validationPassedStatus': 'XLIDE: "{name}" passed validation (no issues).',
     'ui.commands.analysis.validationIssuesWarning':
         'XLIDE: "{name}" has {count} validation issue(s). See XLIDE Output for details.',
+    'ui.commands.analysis.noFileForReferenceMap': 'XLIDE: No file selected to export a reference map.',
+    'ui.commands.analysis.exportReferenceMapPickerTitle': 'Export Project Reference Map',
+    'ui.commands.analysis.exportReferenceMapPickerPlaceholder': 'Choose an export format for the reference map',
+    'ui.commands.analysis.referenceMapFormatMarkdown': 'Markdown',
+    'ui.commands.analysis.referenceMapFormatMarkdownDesc': 'Module summary and cross-module reference tables (.md)',
+    'ui.commands.analysis.referenceMapFormatMermaid': 'Mermaid',
+    'ui.commands.analysis.referenceMapFormatMermaidDesc': 'Mermaid graph LR dependency diagram',
+    'ui.commands.analysis.referenceMapFormatJson': 'JSON',
+    'ui.commands.analysis.referenceMapFormatJsonDesc': 'Structured module and edge data (.json)',
+    'ui.commands.analysis.referenceMapFormatCsv': 'CSV',
+    'ui.commands.analysis.referenceMapFormatCsvDesc': 'Comma-separated edge list (from,to,symbols)',
+    'ui.commands.analysis.exportedReferenceMapStatus':
+        'XLIDE: Exported {format} reference map for "{name}" ({edgeCount} reference(s)).',
+    'ui.commands.analysis.exportReferenceMapErrorPrefix': 'Failed to export reference map',
     'ui.commands.analysis.validationErrorPrefix': 'Validation failed',
     'ui.commands.analysis.analyzeCurrentModuleErrorPrefix': 'Failed to analyze current module',
     'ui.commands.analysis.noFileToAnalyze': 'XLIDE: No file selected to analyze.',

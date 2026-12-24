@@ -121,19 +121,8 @@ export function getCanonicalUiMessages(): Readonly<Record<string, string>> {
     return out;
 }
 
-/** Returns a snapshot of the effective UI message catalog (`en` merged with active overrides). */
-export function getUiMessages(): Readonly<Record<string, string>> {
-    const out = getCanonicalUiMessages() as Record<string, string>;
-    if (activeUiOverrides) {
-        for (const [key, value] of activeUiOverrides) {
-            out[key] = value;
-        }
-    }
-    return out;
-}
-
 /** Extracts the set of named `{placeholder}` identifiers in a UI message template. */
-export function extractUiPlaceholders(template: string): Set<string> {
+function extractUiPlaceholders(template: string): Set<string> {
     const found = new Set<string>();
     PLACEHOLDER_RE.lastIndex = 0;
     let match: RegExpExecArray | null;

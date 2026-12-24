@@ -127,7 +127,7 @@ const GRAPHIC = {
 
 // ----------------------------------------------------------------- surfaces
 
-export type StoryKind = 'document' | 'header' | 'footer' | 'footnotes' | 'endnotes' | 'comments';
+type StoryKind = 'document' | 'header' | 'footer' | 'footnotes' | 'endnotes' | 'comments';
 
 /** One surface a Word shape can sit on: a story, which is one package part. */
 export interface StoryRef {

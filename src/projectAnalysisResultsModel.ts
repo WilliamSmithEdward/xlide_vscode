@@ -35,7 +35,7 @@ export interface ProjectAnalysisResultRow {
     specReference: string;
 }
 
-export interface ProjectAnalysisModuleGroup {
+interface ProjectAnalysisModuleGroup {
     moduleName: string;
     moduleType: string;
     moduleIcon: string;

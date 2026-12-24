@@ -155,5 +155,8 @@
   "tool.xlide_renameQuery.displayName": "XLIDE: Power Query चे नाव बदला",
   "tool.xlide_deleteQuery.displayName": "XLIDE: Power Query हटवा",
   "tool.xlide_previewQuery.displayName": "XLIDE: Power Query पूर्वावलोकन पहा",
-  "mcp.xlide.agentTools.label": "XLIDE VBA साधने"
+  "mcp.xlide.agentTools.label": "XLIDE VBA साधने",
+  "config.xlide.smartEnter.omitNextLoopVariable.description": "Smart Enter जेव्हा For किंवा For Each लूप बंद करतो, तेव्हा लूप व्हेरिएबलचे नाव पुन्हा न लिहिता फक्त Next टाका.",
+  "config.xlide.smartEnter.autoInsertOnErrorGoTo0.description": "On Error GoTo <label> नंतर Enter दाबल्यावर, प्रोसीजरमध्ये आधीपासून नसल्यास खाली स्वयंचलितपणे जुळणारे On Error GoTo 0 टाका.",
+  "command.xlide.exportReferenceMap.title": "संदर्भ नकाशा निर्यात करा"
 }

@@ -6,10 +6,11 @@ import { moduleIdentityKey, projectIdentityKey } from './projectIdentity';
 import { workspaceUriFor } from './util/workspaceUris';
 import { errorMessage } from './util/errors';
 import { readExtensionTextAsset } from './extensionAssets';
-import { escapeAttr, escapeHtml, randomNonce, scriptJson } from './webview/html';
+import { escapeAttr, escapeHtml, scriptJson } from './webview/html';
+import { renderStarfallWebviewHtml } from './webview/templates';
 import { moduleSearchChangePreview, moduleSearchPreviewer, moduleSearchReplacement, validateModuleSearchMatches,
     type ModuleSearchMatch, type ModuleSearchQuery } from './moduleSearchModel';
-import { getActiveUiLanguage, getActiveUiTextDirection, hasActiveUiMessages, onDidChangeUiLanguage, uiT } from './uiI18n';
+import { hasActiveUiMessages, onDidChangeUiLanguage, uiT } from './uiI18n';
 import './uiI18nWebviewsCatalog';
 
 const MAX_MATCHES = 5000;
@@ -341,14 +342,17 @@ export class ModuleSearchPanel implements vscode.Disposable {
 }
 
 export function renderModuleSearchHtml(): string {
-    const nonce = randomNonce();
     const worker = readExtensionTextAsset('assets/webview/moduleSearchWorker.js');
     const ui = localizeModuleSearchScript(readExtensionTextAsset('assets/webview/moduleSearch.js'));
-    return localizeModuleSearchHtml(readExtensionTextAsset('assets/webview/moduleSearch.html'))
-        .replace('<html lang="en">', () => `<html lang="${escapeAttr(getActiveUiLanguage())}" dir="${getActiveUiTextDirection()}">`)
-        .replaceAll('{{nonce}}', () => nonce)
-        .replace('{{worker}}', () => scriptJson(worker))
-        .replace('{{script}}', () => ui);
+    return renderStarfallWebviewHtml({
+        htmlAssetPath: 'assets/webview/moduleSearch.html',
+        title: uiT('ui.webviews.moduleSearch.panelTitle'),
+        headOptions: { workerSrc: 'blob:' },
+        js: ui,
+        jsSlotName: 'script',
+        slots: { worker: scriptJson(worker) },
+        transformLocalizedHtml: localizeModuleSearchHtml,
+    });
 }
 
 function localizeModuleSearchHtml(html: string): string {

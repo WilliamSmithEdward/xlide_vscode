@@ -90,8 +90,7 @@ describe.runIf(wordFree)('Word', () => {
         await ps(inDocument(['$d.Content.InsertAfter("XLIDE-TYPED")']));
         expect(await state()).toMatchObject({ saved: 'False', typed: 'True' });
         const failure = await runWriteWithHostCoordination(file, probe(file, 'second'), log).then(() => undefined, (err: Error) => err);
-        expect(failure?.message).toMatch(/EPERM/);
-        expect(failure?.message).toMatch(/\(held open by Microsoft Word \(WINWORD\.EXE, process \d+\)\)$/);
+        expect(failure?.message).toMatch(/has unsaved changes in Word, so XLIDE did not close it/);
         expect(await state()).toMatchObject({ readOnly: 'True', saved: 'False', typed: 'True' });
     });
 
@@ -171,7 +170,7 @@ describe.runIf(powerpointFree)('PowerPoint', () => {
         const before = await state();
         expect(before).toMatchObject({ saved: '0', slides: '3' });
         const failure = await runWriteWithHostCoordination(file, probe(file, 'second'), log).then(() => undefined, (err: Error) => err);
-        expect(failure?.message).toMatch(/\(held open by .*POWERPNT\.EXE, process \d+\)\)$/);
+        expect(failure?.message).toMatch(/has unsaved changes in PowerPoint, so XLIDE did not close it/);
         expect(await state()).toMatchObject({ saved: '0', slides: '3' });
 
         const f5 = await ps(buildPowerPointMacroLaunchScript(file, 'XlideProbe.Probe'));

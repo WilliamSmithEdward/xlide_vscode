@@ -1,0 +1,453 @@
+/* XLIDE UserForm & VB6 Form Designer canvas and control styles (StarfallCSS). */
+
+@template xlide-form-canvas {
+  & .dialog {
+    width: var(--form-w);
+    box-shadow: 2px 2px 8px rgba(0, 0, 0, 0.5);
+    position: relative;
+  }
+
+  & .dialog.form-selected {
+    outline: 1px dashed var(--sf-color-btn-bg);
+    outline-offset: 2px;
+  }
+
+  & .form-handle {
+    position: absolute;
+    width: 7px;
+    height: 7px;
+    background: #fff;
+    border: 1px solid var(--sf-color-btn-bg);
+    z-index: 7;
+  }
+
+  & .titlebar {
+    background: #fff;
+    color: #000;
+    padding: 4px 8px;
+    border-bottom: 1px solid #e5e5e5;
+    font: 9pt "Segoe UI", Tahoma, sans-serif;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  & .client {
+    position: relative;
+    width: var(--form-w);
+    height: var(--form-h);
+    background: var(--form-bg);
+    overflow: hidden;
+    color: var(--form-fg);
+  }
+
+  & .rail {
+    position: absolute;
+    background: #d4d0c8;
+    border: 1px solid #a0a0a0;
+    z-index: 3;
+    pointer-events: none;
+  }
+
+  & .rail.v {
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: 11pt;
+  }
+
+  & .rail.h {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 11pt;
+  }
+
+  & img.cpic {
+    max-width: none;
+    max-height: none;
+  }
+
+  & .menubar {
+    background: #f0f0f0;
+    border-bottom: 1px solid #a0a0a0;
+    padding: 1px 4px;
+    font: 8.25pt "MS Sans Serif", Tahoma, sans-serif;
+    color: #000;
+    display: flex;
+    gap: 12px;
+  }
+
+  & .frame.picture {
+    border: 2px inset #d9d9d9;
+  }
+
+  & .frame.picture > .surface,
+  & .foreign > .surface {
+    position: absolute;
+    inset: 0;
+  }
+
+  & .line {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    overflow: visible;
+  }
+
+  & .line svg {
+    display: block;
+    overflow: visible;
+  }
+
+  & .shape {
+    box-shadow: none;
+  }
+
+  & .timer {
+    background: #f0f0f0;
+    border: 1px solid #808080;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12pt;
+  }
+
+  & .data {
+    background: #d4d0c8;
+    border: 2px inset #d9d9d9;
+    display: flex;
+    align-items: center;
+    gap: 1px;
+    overflow: hidden;
+    padding: 1px;
+  }
+
+  & .data .nav {
+    background: #d4d0c8;
+    border: 1px outset #f0f0f0;
+    min-width: 14px;
+    text-align: center;
+    font-size: 7pt;
+    line-height: 1.4;
+  }
+
+  & .data .cap {
+    flex: 1 1 auto;
+    text-align: center;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  & .ole {
+    background: #fff;
+    border: 1px solid #a0a0a0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--sf-color-designer-ole-fg);
+    overflow: hidden;
+  }
+
+  &.grid-on [data-surface]::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(circle, #c9c9c9 0.7px, transparent 0.7px);
+    background-size: 6pt 6pt;
+    background-position: -3pt -3pt;
+    pointer-events: none;
+  }
+
+  & .ctl {
+    position: absolute;
+    box-sizing: border-box;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  & .ctl.selected {
+    outline: 1px dashed var(--sf-color-btn-bg);
+    outline-offset: 1px;
+    cursor: move;
+  }
+
+  & .ctl.co-selected {
+    outline: 2px solid rgba(14, 99, 156, 0.85);
+    outline-offset: 1px;
+  }
+
+  & .ctl:hover:not(:has(.ctl:hover)) {
+    outline: 1px solid rgba(74, 106, 157, 0.8);
+    outline-offset: 1px;
+  }
+
+  & .client,
+  & .ctl {
+    cursor: pointer;
+  }
+
+  & .ctl.dragging {
+    z-index: 5;
+    opacity: 0.85;
+    pointer-events: none;
+  }
+
+  & .client.gesture-resize,
+  & .client.gesture-resize * {
+    cursor: inherit;
+  }
+
+  & .label {
+    display: flex;
+    align-items: flex-start;
+  }
+
+  & .edit {
+    background: #fff;
+    color: #000;
+    border: 1px solid #7a7a7a;
+    padding: 1px 2px;
+    box-shadow: inset 1px 1px 2px rgba(0, 0, 0, 0.08);
+  }
+
+  & .combo {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  & .combo .drop {
+    border-left: 1px solid #a0a0a0;
+    background: #f0f0f0;
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    padding: 0 2px;
+  }
+
+  & .opt {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  & .opt .box {
+    width: 9pt;
+    height: 9pt;
+    background: #fff;
+    border: 1px solid #7a7a7a;
+    flex: none;
+  }
+
+  & .opt .box.on::after {
+    content: "\2713";
+    display: block;
+    text-align: center;
+    line-height: 9pt;
+  }
+
+  & .opt .radio {
+    width: 9pt;
+    height: 9pt;
+    background: #fff;
+    border: 1px solid #7a7a7a;
+    border-radius: 50%;
+    flex: none;
+  }
+
+  & .opt .radio.on {
+    background: radial-gradient(circle at center, #000 35%, #fff 40%);
+  }
+
+  & .button {
+    background: linear-gradient(#f6f6f6, #e8e8e8);
+    border: 1px solid #8b8b8b;
+    border-radius: var(--sf-radius-2xs);
+    box-shadow: 0 1px 1px rgba(0, 0, 0, 0.1);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  & .button.pressed {
+    border-style: inset;
+  }
+
+  & .image,
+  & .foreign {
+    border: 1px solid #a0a0a0;
+    background: repeating-linear-gradient(45deg, #ddd 0 6px, #eee 6px 12px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #555;
+    font-size: 7pt;
+  }
+
+  & .image.pictured {
+    background: #fff;
+  }
+
+  & .spin {
+    display: flex;
+    flex-direction: column;
+  }
+
+  & .spin span {
+    flex: 1;
+    background: #f0f0f0;
+    border: 1px solid #a0a0a0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 6pt;
+  }
+
+  & .scroll {
+    background: #d4d0c8;
+    border: 1px solid #a0a0a0;
+  }
+
+  & .scroll::after {
+    content: "";
+    position: absolute;
+    left: 1px;
+    right: 1px;
+    top: 15%;
+    height: 30%;
+    background: #f0f0f0;
+    border: 1px solid #808080;
+  }
+
+  & .frame {
+    border: 1px solid #bdbdbd;
+    box-shadow: inset 0 0 0 1px #fbfbfb;
+    overflow: visible;
+  }
+
+  & .frame .legend {
+    position: absolute;
+    top: 0;
+    left: 6pt;
+    transform: translateY(-55%);
+    background: var(--form-bg);
+    padding: 0 3px;
+    line-height: 1.1;
+    z-index: 1;
+  }
+
+  & .frame .surface {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    background: #f0f0f0;
+  }
+
+  & .tabs {
+    display: flex;
+    gap: 1px;
+    padding: 0 2px;
+    height: 14pt;
+    align-items: flex-end;
+    position: relative;
+    z-index: 1;
+  }
+
+  & .tab {
+    background: #f0f0f0;
+    border: 1px solid #a0a0a0;
+    border-bottom: none;
+    padding: 0 8px 1px;
+    border-radius: var(--sf-radius-xs) var(--sf-radius-xs) 0 0;
+    cursor: pointer;
+  }
+
+  & .tab.active {
+    background: #fff;
+    position: relative;
+    top: 1px;
+  }
+
+  & .tabstrip,
+  & .multipage {
+    background: #f0f0f0;
+    overflow: visible;
+  }
+
+  & .tabbody,
+  & .pagearea {
+    position: absolute;
+    inset: 14pt 0 0;
+    border: 1px solid #bdbdbd;
+    box-shadow: inset 0 0 0 1px #fbfbfb;
+    background: #f0f0f0;
+    overflow: hidden;
+  }
+
+  & .page {
+    position: absolute;
+    inset: 0;
+    background: #f0f0f0;
+  }
+
+  & .handle {
+    position: absolute;
+    width: 6px;
+    height: 6px;
+    background: #fff;
+    border: 1px solid var(--sf-color-btn-bg);
+    z-index: 5;
+  }
+
+  & .marquee {
+    position: absolute;
+    border: 1px dashed var(--sf-color-btn-bg);
+    background: rgba(14, 99, 156, 0.1);
+    z-index: 6;
+    pointer-events: none;
+  }
+
+  & .guide {
+    position: absolute;
+    background: #e51400;
+    z-index: 4;
+    pointer-events: none;
+  }
+
+  & .guide.v {
+    width: 1px;
+    top: 0;
+    bottom: 0;
+  }
+
+  & .guide.h {
+    height: 1px;
+    left: 0;
+    right: 0;
+  }
+
+  & .cpic {
+    flex: none;
+    pointer-events: none;
+  }
+
+  & .diag {
+    @include xlide-ltr-isolate;
+    color: var(--sf-color-designer-diag);
+    margin-inline-start: 12px;
+    font-weight: bold;
+  }
+
+  & .ghost {
+    position: absolute;
+    border: 1px dashed var(--sf-color-btn-bg);
+    background: rgba(14, 99, 156, 0.12);
+    z-index: 6;
+    pointer-events: none;
+  }
+
+  & .drop-target {
+    outline: 2px solid var(--sf-color-btn-bg);
+    outline-offset: -2px;
+  }
+}

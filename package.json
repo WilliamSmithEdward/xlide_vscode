@@ -2,7 +2,7 @@
   "name": "xlide",
   "displayName": "%displayName%",
   "description": "%description%",
-  "version": "13.0.0",
+  "version": "14.0.0",
   "publisher": "WilliamSmithE",
   "license": "MIT",
   "icon": "assets/images/extension_logo.png",
@@ -240,6 +240,18 @@
           "scope": "machine",
           "default": true,
           "description": "%config.xlide.editor.mirrorCommentSpacing.description%"
+        },
+        "xlide.smartEnter.omitNextLoopVariable": {
+          "type": "boolean",
+          "scope": "machine",
+          "default": false,
+          "description": "%config.xlide.smartEnter.omitNextLoopVariable.description%"
+        },
+        "xlide.smartEnter.autoInsertOnErrorGoTo0": {
+          "type": "boolean",
+          "scope": "machine",
+          "default": false,
+          "description": "%config.xlide.smartEnter.autoInsertOnErrorGoTo0.description%"
         },
         "xlide.explorer.autoExpandCollapse": {
           "type": "boolean",
@@ -655,6 +667,12 @@
         "icon": "$(checklist)"
       },
       {
+        "command": "xlide.exportReferenceMap",
+        "title": "%command.xlide.exportReferenceMap.title%",
+        "category": "XLIDE",
+        "icon": "$(type-hierarchy)"
+      },
+      {
         "command": "xlide.analyzeCurrentModule",
         "title": "%command.xlide.analyzeCurrentModule.title%",
         "category": "XLIDE",
@@ -1066,17 +1084,17 @@
         },
         {
           "command": "xlide.newModule",
-          "when": "view == xlide.explorer && viewItem =~ /^(xlsm|macroDocument|accessDatabase)$/",
+          "when": "view == xlide.explorer && viewItem =~ /^(xlsm|macroDocument|accessDatabase|folder|module-(standard|class|document|userform|accessform|accessreport)(-agent-pending)?)$/",
           "group": "1_create@1"
         },
         {
           "command": "xlide.newClassModule",
-          "when": "view == xlide.explorer && viewItem =~ /^(xlsm|macroDocument|accessDatabase)$/",
+          "when": "view == xlide.explorer && viewItem =~ /^(xlsm|macroDocument|accessDatabase|folder|module-(standard|class|document|userform|accessform|accessreport)(-agent-pending)?)$/",
           "group": "1_create@2"
         },
         {
           "command": "xlide.newUserForm",
-          "when": "view == xlide.explorer && viewItem =~ /^(xlsm|macroDocument)$/",
+          "when": "view == xlide.explorer && viewItem =~ /^(xlsm|macroDocument|folder|module-(standard|class|document|userform)(-agent-pending)?)$/",
           "group": "1_create@3"
         },
         {
@@ -1173,6 +1191,11 @@
           "command": "xlide.analyzeProject",
           "when": "view == xlide.explorer && viewItem =~ /^(xlsm|macroDocument|accessDatabase|vb6Project)$/",
           "group": "4_analyze@1"
+        },
+        {
+          "command": "xlide.exportReferenceMap",
+          "when": "view == xlide.explorer && viewItem =~ /^(xlsm|macroDocument|accessDatabase|vb6Project)$/",
+          "group": "4_analyze@2"
         },
         {
           "command": "xlide.runVbaTests",
@@ -2933,11 +2956,25 @@
     "vscode:prepublish": "npm run package && node scripts/stage-package-nls.mjs",
     "compile": "npm run check-types && node esbuild.js",
     "watch": "node scripts/watch.mjs",
+    "watch:starfall": "node scripts/build-starfall.mjs --watch",
     "watch:esbuild": "node esbuild.js --watch",
     "watch:tsc": "tsc --noEmit --watch --project tsconfig.json",
+    "build:starfall": "node scripts/build-starfall.mjs",
+    "check:starfall": "node scripts/build-starfall.mjs --check && npx --no-install starfall check -t src/webview/starfall/index.sf.css -c assets/webview --strict",
+    "format:sf": "npx --no-install starfall format src/webview/starfall",
+    "format:sf:check": "npx --no-install starfall format src/webview/starfall --check",
+    "audit:ui": "node scripts/audit-starfall-ui.mjs",
     "package": "npm run check-types && node esbuild.js --production",
     "vsix": "node -e \"const {execSync}=require('child_process'),{version}=require('./package.json');require('fs').mkdirSync('dist',{recursive:true});try{execSync('npx @vscode/vsce package --out dist/xlide-'+version+'.vsix',{stdio:'inherit'})}finally{execSync('node scripts/stage-package-nls.mjs --clean',{stdio:'inherit'})}\"",
     "check-types": "tsc --noEmit",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "lint:css": "stylelint \"**/*.css\" --allow-empty-input",
+    "format": "prettier --write \"src/webview/**/*.ts\" \"assets/webview/*.js\" scripts/build-starfall.mjs scripts/audit-starfall-ui.mjs scripts/generate-llms-index.mjs eslint.config.mjs .prettierrc.json .stylelintrc.json knip.json",
+    "format:check": "prettier --check \"src/webview/**/*.ts\" \"assets/webview/*.js\" scripts/build-starfall.mjs scripts/audit-starfall-ui.mjs scripts/generate-llms-index.mjs eslint.config.mjs .prettierrc.json .stylelintrc.json knip.json",
+    "knip": "knip",
+    "llms:sync": "node scripts/generate-llms-index.mjs",
+    "llms:check": "node scripts/generate-llms-index.mjs --check",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:integration": "npm run compile && vscode-test",
@@ -2953,6 +2990,7 @@
     "generate:reference:hosts": "node scripts/generate-host-object-model.mjs word && node scripts/generate-host-object-model.mjs powerpoint && node scripts/generate-host-object-model.mjs access"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
     "@types/mocha": "10.0.10",
     "@types/node": "20.19.43",
     "@types/vscode": "1.95.0",
@@ -2961,10 +2999,19 @@
     "@vscode/test-electron": "3.1.0",
     "@vscode/vsce": "4.1.1",
     "esbuild": "0.28.2",
+    "eslint": "10.17.0",
+    "eslint-config-prettier": "10.2.0",
     "fast-check": "4.11.0",
+    "globals": "17.15.1",
+    "knip": "6.58.0",
     "mocha": "12.0.3",
     "ovsx": "1.5.0",
-    "typescript": "7.0.2",
+    "prettier": "3.10.3",
+    "starfallcss": "1.4.0",
+    "stylelint": "18.3.0",
+    "stylelint-config-standard": "41.1.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.77.0",
     "vitest": "4.1.12"
   },
   "overrides": {

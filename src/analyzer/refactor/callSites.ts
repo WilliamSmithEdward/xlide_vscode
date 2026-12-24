@@ -156,7 +156,7 @@ export function callSitesOf(source: string, procedureName: string, options: Call
 				const text = source.slice(start, end), comment = text.indexOf("'");
 				if (comment >= 0 && !text.slice(0, comment).includes('"')) { end = start + comment; }
 			}
-			line = undefined; seen = false;
+			line = undefined;
 			if (start !== offset - occurrence.column || /[\r\n]/.test(source.slice(start, end)) || /[:'#\[]|\b(?:Rem|Else|TypeOf)\b/i.test(source.slice(start, end))) { line = new CallLine(source, start, end); }
 		} else if (seen && !line) { line = new CallLine(source, start, end); }
 		seen = true;

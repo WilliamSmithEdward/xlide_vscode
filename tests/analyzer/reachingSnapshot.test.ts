@@ -27,7 +27,8 @@ describe('bounded reaching snapshots', () => {
   expect(state.get('k999')?.[0].rawText).toBe('999');
  });
  it.each([0, 63, 64, 1000])('preserves native lookup and ordered iteration through updates/compaction (base=%s)', (size) => {
-  let actual: ReachingAssignments = initial(size), expected = new Map(actual);
+  let actual: ReachingAssignments = initial(size);
+  const expected = new Map(actual);
   const snapshots: [ReachingAssignments, Map<string, readonly ReturnType<typeof value>[number][]>][] = [];
   for (let i = 0; i < 150; i++) {
    if (i % 20 === 0) snapshots.push([actual, new Map(expected)]);

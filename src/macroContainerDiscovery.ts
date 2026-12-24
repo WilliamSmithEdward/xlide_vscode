@@ -18,10 +18,10 @@ import {
 } from './xlideIgnore';
 
 /** Dependency folders no XLIDE surface should walk or list. */
-export const MACRO_CONTAINER_FIND_EXCLUDES = '{**/node_modules/**,**/.venv/**,**/venv/**}';
+const MACRO_CONTAINER_FIND_EXCLUDES = '{**/node_modules/**,**/.venv/**,**/venv/**}';
 
 /** Glob matching root and nested .xlideignore files across workspace folders. */
-export const XLIDE_IGNORE_GLOB = '**/.xlideignore';
+const XLIDE_IGNORE_GLOB = '**/.xlideignore';
 
 const xlideIgnoreChanged = new vscode.EventEmitter<void>();
 
@@ -193,11 +193,6 @@ export async function getXlideIgnoreMatcherForPaths(
         }
     }));
     return new XlideIgnoreMatcher(files);
-}
-
-/** Clears the cached `.xlideignore` contents so the next lookup reloads from disk. */
-export function invalidateXlideIgnoreCache(): void {
-    ignoreFileCache.clear();
 }
 
 /**

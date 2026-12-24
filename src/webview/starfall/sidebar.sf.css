@@ -1,0 +1,426 @@
+/* XLIDE Sidebar webview view styles (StarfallCSS). */
+
+@template xlide-sidebar-page {
+  @use xlide-page;
+  padding: 12px;
+  background: var(--sf-color-surface);
+
+  & .shell {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  & .section {
+    @include xlide-surface;
+    border-color: var(--sf-color-sidebar-header-border);
+    overflow: hidden;
+  }
+
+  & .section.hasCustomSelect {
+    overflow: visible;
+  }
+
+  & .sectionHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    min-width: 0;
+    overflow-wrap: break-word;
+    font-weight: 700;
+    color: var(--sf-color-sidebar-title);
+    background: var(--sf-color-sidebar-header-bg);
+    border-bottom: 1px solid var(--sf-color-sidebar-header-border);
+  }
+
+  & .sectionBody {
+    display: flex;
+    flex-direction: column;
+  }
+
+  & .row {
+    display: grid;
+    grid-template-columns: 14px minmax(0, 1fr) auto;
+    gap: 8px;
+    align-items: center;
+    padding: 9px 10px;
+    min-width: 0;
+  }
+
+  & .noDotRow {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  & .buttonOnlyRow {
+    grid-template-columns: 1fr;
+  }
+
+  & .buttonOnlyRow button {
+    width: 100%;
+  }
+
+  & .row + .row {
+    border-top: 1px solid var(--sf-color-border);
+  }
+
+  & .dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--sf-color-muted);
+    box-shadow: 0 0 0 2px color-mix(in srgb, currentColor 10%, transparent);
+  }
+
+  & .pass {
+    background: var(--sf-color-success);
+  }
+
+  & .warn {
+    background: var(--sf-color-warn-queued);
+  }
+
+  & .fail {
+    background: var(--sf-color-fail);
+  }
+
+  & .unknown {
+    background: var(--sf-color-muted);
+  }
+
+  & .rowText {
+    min-width: 0;
+  }
+
+  & .label {
+    font-weight: 600;
+    color: var(--sf-color-fg);
+    overflow-wrap: break-word;
+    white-space: normal;
+  }
+
+  & .description {
+    margin-top: 1px;
+    color: var(--sf-color-muted);
+    overflow-wrap: break-word;
+    white-space: normal;
+  }
+
+  & button {
+    @include xlide-btn-base;
+    @include xlide-btn-primary;
+    padding: 4px 8px;
+    min-height: 24px;
+  }
+
+  & button:hover {
+    background: var(--sf-color-btn-hover);
+  }
+
+  & button:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+
+  & button:disabled:hover {
+    background: var(--sf-color-btn-secondary-bg);
+  }
+
+  & button.secondary {
+    @include xlide-btn-secondary;
+  }
+
+  & button.secondary:hover {
+    background: var(--sf-color-btn-secondary-hover);
+  }
+
+  & .actionGrid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+    padding: 10px;
+  }
+
+  & .actionCard {
+    width: 100%;
+    text-align: start;
+    padding: 8px 9px;
+    border-color: var(--sf-color-btn-secondary-bg);
+  }
+
+  & .actionCard .label {
+    color: inherit;
+  }
+
+  & .actionCard .description {
+    color: color-mix(in srgb, currentColor 74%, transparent);
+  }
+
+  & .selectRow {
+    grid-template-columns: 14px minmax(0, 1fr);
+  }
+
+  & .selectRow.noDotRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  & .customSelect {
+    position: relative;
+    margin-top: 7px;
+  }
+
+  & .selectButton {
+    @include xlide-select;
+    width: 100%;
+    min-height: 30px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    align-items: center;
+    border-color: var(--sf-color-sidebar-accent-border);
+    text-align: start;
+  }
+
+  & .selectButton:hover,
+  & .selectButton[aria-expanded="true"] {
+    background: color-mix(in srgb, var(--sf-color-accent-blue) 18%, var(--sf-color-dropdown-bg));
+  }
+
+  & .selectButton:focus {
+    outline: 1px solid var(--sf-color-sidebar-accent-border);
+    outline-offset: 1px;
+  }
+
+  & .selectButtonLabel {
+    @include xlide-truncate;
+    line-height: 1.55;
+    padding-block: 1px;
+  }
+
+  & .selectChevron {
+    color: var(--sf-color-muted);
+    font-size: 12px;
+  }
+
+  & .selectMenu {
+    @include xlide-menu;
+    position: absolute;
+    inset-inline: 0;
+    top: calc(100% + 3px);
+    max-height: 320px;
+    overflow: auto;
+    border-color: var(--sf-color-sidebar-accent-border);
+    border-radius: var(--sf-radius-sm);
+    padding: 2px;
+    background: var(--sf-color-dropdown-bg);
+    box-shadow: var(--sf-shadow-md);
+  }
+
+  & .selectMenu.flipUp {
+    top: auto;
+    bottom: calc(100% + 4px);
+    max-height: 320px;
+    overflow-y: auto;
+  }
+
+  & .selectOption {
+    width: 100%;
+    min-height: 28px;
+    display: block;
+    border: 0;
+    border-radius: var(--sf-radius-xs);
+    padding: 5px 7px;
+    line-height: 1.5;
+    color: var(--sf-color-dropdown-fg);
+    background: transparent;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+
+  & .ltrPath,
+  & .selectOption[data-select-id="project.targetProject"]:not([data-select-value=""]) {
+    @include xlide-ltr-isolate;
+    text-align: start;
+  }
+
+  & .selectOption:hover,
+  & .selectOption:focus {
+    outline: none;
+    background: var(--sf-color-surface-hover);
+  }
+
+  & .selectOption[aria-selected="true"] {
+    color: var(--sf-color-btn-fg);
+    background: var(--sf-color-sidebar-accent-bg);
+  }
+
+  & .selectOption[aria-selected="true"]:hover,
+  & .selectOption[aria-selected="true"]:focus {
+    background: var(--sf-color-sidebar-accent-hover);
+  }
+
+  & .empty {
+    @include xlide-empty;
+  }
+
+  & .dialogBackdrop {
+    @include xlide-dialog-backdrop;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 20px 8px 8px;
+  }
+
+  & .dialogCard {
+    @include xlide-dialog-card;
+    width: 100%;
+    max-height: 100%;
+    overflow: auto;
+    background: var(--sf-color-surface-sidebar-elevated);
+    padding-bottom: 4px;
+  }
+
+  & .dialogHead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px 6px;
+  }
+
+  & .dialogTitle {
+    min-width: 0;
+    overflow-wrap: break-word;
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  & .dialogClose {
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-size: 16px;
+    line-height: 1;
+    opacity: 0.75;
+  }
+
+  & .dialogClose:hover {
+    opacity: 1;
+    background: var(--sf-color-toolbar-hover);
+  }
+
+  & .agentCard {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-bottom: 12px;
+  }
+
+  & .agentSteps {
+    margin: 0;
+    padding-block: 0;
+    padding-inline: 30px 12px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  & .agentSteps li + li {
+    margin-top: 4px;
+  }
+
+  & .agentSteps code {
+    @include xlide-ltr-isolate;
+    font-family: var(--sf-font-mono);
+    font-size: 0.95em;
+    overflow-wrap: anywhere;
+  }
+
+  & .agentTextLabel {
+    padding: 0 12px;
+    font-weight: 600;
+  }
+
+  & .agentText {
+    @include xlide-ltr-isolate;
+    @include xlide-input;
+    display: block;
+    width: calc(100% - 24px);
+    margin: -6px 12px 0;
+    min-height: 180px;
+    height: 45vh;
+    resize: vertical;
+    padding: 6px 8px;
+    font-family: var(--sf-font-mono);
+    font-size: 12px;
+    line-height: 1.45;
+    text-align: left;
+  }
+
+  & .agentText:focus {
+    outline: 1px solid var(--sf-color-focus);
+    outline-offset: -1px;
+  }
+
+  & .agentActions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 0 12px;
+  }
+
+  & .agentActions button {
+    min-width: 72px;
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  & .agentStatus {
+    flex: 1 1 100%;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--sf-color-muted);
+  }
+
+  & .agentMirror {
+    margin: 0 12px;
+    padding: 8px 10px;
+    border: 1px solid var(--sf-color-widget-border);
+    border-radius: var(--sf-radius-sm);
+  }
+
+  & .agentMirrorToggle {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  & .agentMirrorToggle input {
+    flex-shrink: 0;
+    margin: 2px 0 0;
+    width: 16px;
+    height: 16px;
+  }
+
+  & .agentMirrorHint {
+    margin-block: 4px 0;
+    margin-inline: 24px 0;
+    line-height: 1.45;
+    color: var(--sf-color-muted);
+  }
+
+  & .agentMirror .agentStatus:not(:empty) {
+    display: block;
+    margin-block: 4px 0;
+    margin-inline: 24px 0;
+  }
+}

@@ -64,6 +64,8 @@ interface XlideGlobalSettingValues {
     'editor.blockLayout': VbaSmartBlockLayout;
     'editor.continueCommentOnNewline': boolean;
     'editor.mirrorCommentSpacing': boolean;
+    'smartEnter.omitNextLoopVariable': boolean;
+    'smartEnter.autoInsertOnErrorGoTo0': boolean;
     'explorer.autoExpandCollapse': boolean;
     'explorer.view': XlideExplorerView;
     'explorer.memberSort': XlideExplorerMemberSort;
@@ -143,7 +145,7 @@ function normalizeOfficeReopenMode(value: unknown): OfficeReopenMode {
 
 const FORM_RUN_INJECT_SHOW_MACRO_VALUES = ['ask', 'always', 'never'] as const;
 
-export type FormRunInjectShowMacro = (typeof FORM_RUN_INJECT_SHOW_MACRO_VALUES)[number];
+type FormRunInjectShowMacro = (typeof FORM_RUN_INJECT_SHOW_MACRO_VALUES)[number];
 
 function normalizeFormRunInjectShowMacro(value: unknown): FormRunInjectShowMacro {
     return (FORM_RUN_INJECT_SHOW_MACRO_VALUES as readonly string[]).includes(value as string)
@@ -327,6 +329,30 @@ const XLIDE_GLOBAL_SETTINGS: {
             section: 'editor',
             label: 'Mirror Comment Spacing',
             description: "When continuing a comment, copy the run of spaces that follows the apostrophe on the line above so the text lines up. Turn off to insert just the apostrophe with no space. Only applies when 'Continue Comment On New Line' is on.",
+            control: { kind: 'boolean' },
+        },
+    },
+    'smartEnter.omitNextLoopVariable': {
+        defaultValue: () => false,
+        normalize: normalizeBoolean(false),
+        validate: expectBoolean,
+        manifest: { type: 'boolean' },
+        webviewCard: {
+            section: 'editor',
+            label: 'Omit Loop Variable On Smart Enter Next',
+            description: 'When Smart Enter closes a For or For Each loop, emit bare Next without repeating the loop variable name.',
+            control: { kind: 'boolean' },
+        },
+    },
+    'smartEnter.autoInsertOnErrorGoTo0': {
+        defaultValue: () => false,
+        normalize: normalizeBoolean(false),
+        validate: expectBoolean,
+        manifest: { type: 'boolean' },
+        webviewCard: {
+            section: 'editor',
+            label: 'Auto-Insert On Error GoTo 0 On Smart Enter',
+            description: 'When pressing Enter after On Error GoTo <label>, automatically insert a matching On Error GoTo 0 below when one is not already present in the procedure.',
             control: { kind: 'boolean' },
         },
     },
@@ -651,6 +677,14 @@ function xlideEditorMirrorCommentSpacingFromConfig(config: vscode.WorkspaceConfi
     return xlideGlobalSettingFromConfig(config, 'editor.mirrorCommentSpacing');
 }
 
+function xlideSmartEnterOmitNextLoopVariableFromConfig(config: vscode.WorkspaceConfiguration) {
+    return xlideGlobalSettingFromConfig(config, 'smartEnter.omitNextLoopVariable');
+}
+
+function xlideSmartEnterAutoInsertOnErrorGoTo0FromConfig(config: vscode.WorkspaceConfiguration) {
+    return xlideGlobalSettingFromConfig(config, 'smartEnter.autoInsertOnErrorGoTo0');
+}
+
 function xlideExplorerAutoExpandCollapseFromConfig(config: vscode.WorkspaceConfiguration) {
     return xlideGlobalSettingFromConfig(config, 'explorer.autoExpandCollapse');
 }
@@ -967,15 +1001,15 @@ function problem(key: string, message: string): XlideGlobalSettingsProblem {
 }
 
 export {
-    DEFAULT_DOC_METADATA_GLOB,
+    
     XLIDE_GLOBAL_SETTING_KEYS,
     type ResolvedXlideGlobalSetting,
     type XlideGlobalSettingCard,
-    type XlideGlobalSettingControl,
+    
     type XlideGlobalSettingKey,
     type XlideGlobalSettingSection,
     type XlideGlobalSettingSource,
-    type XlideGlobalSettingUpdateResult,
+    
     type XlideGlobalSettingsProblem,
     clearXlideGlobalAnalysisRuleSeverityOverride,
     resolvedXlideGlobalSettingsFromConfig,
@@ -1002,6 +1036,8 @@ export {
     xlideEditorBlockLayoutFromConfig,
     xlideEditorContinueCommentOnNewlineFromConfig,
     xlideEditorMirrorCommentSpacingFromConfig,
+    xlideSmartEnterOmitNextLoopVariableFromConfig,
+    xlideSmartEnterAutoInsertOnErrorGoTo0FromConfig,
     xlideExplorerAutoExpandCollapseFromConfig,
     xlideExplorerViewFromConfig,
     xlideExplorerMemberSortFromConfig,

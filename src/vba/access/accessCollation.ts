@@ -66,7 +66,7 @@ interface CharacterKey {
 const EMPTY: CharacterKey = { elements: [], kana: false, smallKana: false };
 
 /** Whether the code point has a non-zero canonical combining class. */
-export function isCombining(codePoint: number): boolean {
+function isCombining(codePoint: number): boolean {
 	for (let i = 0; i < COMBINING_RUNS.length; i += 2) {
 		const start = COMBINING_RUNS[i];
 		if (codePoint < start) {

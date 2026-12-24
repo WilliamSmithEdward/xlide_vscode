@@ -1,0 +1,334 @@
+/* XLIDE VBA Unit Tests webview styles (StarfallCSS). */
+
+@template xlide-vba-tests-page {
+  @use xlide-page;
+  @use xlide-accent-buttons;
+
+  & .shell {
+    max-width: 1040px;
+    padding: 22px;
+  }
+
+  & header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    border-bottom: 1px solid var(--sf-color-border);
+    padding-bottom: 16px;
+  }
+
+  & h1 {
+    margin: 0 0 4px;
+    font-size: 20px;
+    font-weight: 700;
+  }
+
+  & h2 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  & .subtle {
+    color: var(--sf-color-muted);
+    line-height: 1.45;
+  }
+
+  & main {
+    display: grid;
+    gap: 16px;
+    padding-top: 16px;
+  }
+
+  & .statusGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+    gap: 16px;
+    align-items: stretch;
+  }
+
+  & section {
+    @include xlide-surface;
+  }
+
+  & .sectionHeader {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 13px 15px;
+    border-bottom: 1px solid var(--sf-color-border);
+  }
+
+  & .sectionHeader button {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  & .sectionBody {
+    padding: 15px;
+  }
+
+  & .statusRow {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 12px;
+    align-items: start;
+  }
+
+  & .statusDot {
+    width: 11px;
+    height: 11px;
+    margin-top: 4px;
+    border-radius: 50%;
+    background: var(--sf-color-muted);
+  }
+
+  & .status-installed .statusDot {
+    background: var(--sf-color-success);
+  }
+
+  & .status-missing .statusDot,
+  & .status-outdated .statusDot,
+  & .status-unknown .statusDot {
+    background: var(--sf-color-warn-queued);
+  }
+
+  & .status-blocked .statusDot {
+    background: var(--sf-color-errored);
+  }
+
+  & .statusTitle {
+    margin-bottom: 3px;
+    font-weight: 700;
+  }
+
+  & .helpText {
+    max-width: 760px;
+    color: var(--sf-color-muted);
+    line-height: 1.5;
+  }
+
+  & .runGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 10px;
+  }
+
+  & .runButton {
+    width: 100%;
+    min-height: 44px;
+    border-color: var(--sf-color-accent-border);
+    text-align: start;
+  }
+
+  & .filterPanel {
+    display: grid;
+    gap: 12px;
+    margin-top: 14px;
+    border-top: 1px solid var(--sf-color-border);
+    padding-top: 14px;
+  }
+
+  & .filterHeader,
+  & .filterColumnHeader,
+  & .filterActions,
+  & .testListHeader,
+  & .checkRow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  & .filterHeader {
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
+  & .testListHeader {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    min-height: 30px;
+  }
+
+  & .filterTitle {
+    font-weight: 700;
+  }
+
+  & .filterSummary {
+    color: var(--sf-color-muted);
+    font-size: 12px;
+  }
+
+  & .filterColumns {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 12px;
+  }
+
+  & .filterColumn {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  & .filterColumnHeader {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    min-height: 30px;
+  }
+
+  & .filterColumnTitle {
+    font-weight: 700;
+  }
+
+  & .filterTools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  & .filterTools button {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  & button.compact {
+    min-height: 28px;
+    padding: 3px 8px;
+    font-size: 12px;
+  }
+
+  & .tagList {
+    display: grid;
+    gap: 6px;
+  }
+
+  & .testList {
+    display: grid;
+    gap: 6px;
+    max-height: 290px;
+    overflow: auto;
+    padding-inline-end: 2px;
+  }
+
+  & .tagChoice {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 9px;
+    align-items: center;
+    min-height: 32px;
+    border: 1px solid var(--sf-color-border);
+    border-radius: var(--sf-radius-sm);
+    padding: 5px 8px;
+    background: var(--sf-color-bg);
+  }
+
+  & .testChoice {
+    display: grid;
+    grid-template-columns: auto minmax(180px, 1fr) minmax(120px, 0.55fr);
+    gap: 10px;
+    align-items: center;
+    min-height: 32px;
+    border: 1px solid var(--sf-color-border);
+    border-radius: var(--sf-radius-sm);
+    padding: 7px 8px;
+    background: var(--sf-color-bg);
+    min-width: 0;
+  }
+
+  & .tagChoice input,
+  & .testChoice input,
+  & .checkRow input {
+    flex-shrink: 0;
+    accent-color: var(--sf-color-checkbox-select);
+  }
+
+  & .tagName {
+    @include xlide-truncate;
+    line-height: 1.45;
+    padding-block: 1px;
+    font-weight: 600;
+  }
+
+  & .tagCount {
+    flex-shrink: 0;
+    white-space: nowrap;
+    color: var(--sf-color-muted);
+    font-size: 12px;
+  }
+
+  & .testInfo {
+    min-width: 0;
+    line-height: 1.45;
+    padding-block: 1px;
+    overflow: hidden;
+  }
+
+  & .testName {
+    @include xlide-ltr-isolate;
+    @include xlide-truncate;
+    display: block;
+    line-height: 1.45;
+    padding-block: 1px;
+    font-weight: 700;
+  }
+
+  & .testMeta,
+  & .testTags {
+    @include xlide-truncate;
+    line-height: 1.45;
+    padding-block: 1px;
+    color: var(--sf-color-muted);
+    font-size: 12px;
+  }
+
+  & .testMeta {
+    @include xlide-ltr-isolate;
+    display: block;
+  }
+
+  & .testTags {
+    text-align: end;
+  }
+
+  & .testTag {
+    @include xlide-badge;
+    margin-inline-start: 4px;
+    border: 1px solid var(--sf-color-border);
+    padding-block: 1px;
+    padding-inline: 6px;
+    color: var(--sf-color-muted);
+    background: color-mix(in srgb, var(--sf-color-surface) 80%, var(--sf-color-btn-secondary-bg));
+    font-size: inherit;
+    font-weight: 400;
+  }
+
+  & .emptyState {
+    @include xlide-empty;
+    border: 1px dashed var(--sf-color-border);
+    border-radius: var(--sf-radius-sm);
+  }
+
+  @media (max-width: 620px) {
+    & .shell {
+      padding: 16px;
+    }
+
+    & header,
+    & .sectionHeader {
+      display: grid;
+    }
+
+    & .testChoice {
+      grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    & .testTags {
+      grid-column: 2;
+      text-align: start;
+    }
+  }
+}

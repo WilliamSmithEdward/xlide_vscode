@@ -31,7 +31,7 @@ import { parseVbpManifest, type VbpManifest, type VbpModuleKind, type VbpModuleR
  * was written, else Windows-1252 where there is no machine to ask. A UTF-8
  * byte-order mark, which a later editor may have added, overrides all three.
  */
-export const VB6_DEFAULT_CODE_PAGE = 1252;
+const VB6_DEFAULT_CODE_PAGE = 1252;
 
 let configuredCodePage: number | undefined;
 
@@ -58,7 +58,7 @@ export function vb6CodePage(): number {
 
 /** The module kinds a project can hold. The last three are recognized and
  * listed, but their designers are opaque to the engine for now. */
-export type Vb6ModuleType = 'standard' | 'class' | 'userform' | 'usercontrol' | 'propertypage' | 'designer';
+type Vb6ModuleType = 'standard' | 'class' | 'userform' | 'usercontrol' | 'propertypage' | 'designer';
 
 export interface Vb6ModuleEntry {
 	name: string;
@@ -78,14 +78,14 @@ export interface Vb6ModuleEntry {
 	folder?: string;
 }
 
-export interface Vb6Project {
+interface Vb6Project {
 	vbpPath: string;
 	dir: string;
 	manifest: VbpManifest;
 	modules: Vb6ModuleEntry[];
 }
 
-export class Vb6ProjectError extends Error {}
+class Vb6ProjectError extends Error {}
 
 /** Whether a path names a VB6 project manifest, by extension. */
 export function isVb6ProjectPath(filePath: string): boolean {
@@ -169,7 +169,7 @@ function projectCacheKey(vbpPath: string): string {
  * alone - a member file the manifest names but the disk lacks is still a
  * module, and reading it is what fails, with the file named.
  */
-export function openVb6Project(vbpPath: string): Vb6Project {
+function openVb6Project(vbpPath: string): Vb6Project {
 	const resolved = path.resolve(vbpPath);
 	let stat;
 	try {

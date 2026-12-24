@@ -138,8 +138,8 @@ function classifySegment(
 	const mark = (t: VbaToken, kind: ReferenceKind): void => {
 		if (wanted.has(t.start)) { out.set(t.start, kind); }
 	};
-	let head = 0;
-	let headWord = tokenWord(seg[head]);
+	const head = 0;
+	const headWord = tokenWord(seg[head]);
 
 	// Set / Let are assignment statements with a keyword prefix.
 	if (headWord === 'set' || headWord === 'let' || headWord === 'lset' || headWord === 'rset') {

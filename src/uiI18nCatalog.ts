@@ -7,7 +7,7 @@ import './uiI18nWebviewsCatalog';
 import './uiI18nCommandsCatalog';
 import { registerCanonicalUiMessages } from './uiI18n';
 
-export const CANONICAL_UI_EXTENSION_MESSAGES: Readonly<Record<string, string>> = {
+const CANONICAL_UI_EXTENSION_MESSAGES: Readonly<Record<string, string>> = {
     'ui.extension.agentReviewOne': '1 agent edit awaiting review',
     'ui.extension.agentReviewMany': '{count} agent edits awaiting review',
     'ui.extension.explorerViewPersistWarning': 'XLIDE: the explorer view changed for this window, but could not be saved. Reloading the window restores saving.',

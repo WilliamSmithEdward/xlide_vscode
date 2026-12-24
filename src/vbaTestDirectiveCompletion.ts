@@ -1,4 +1,4 @@
-export interface VbaTestDirectiveCompletionRange {
+interface VbaTestDirectiveCompletionRange {
     start: number;
     end: number;
 }

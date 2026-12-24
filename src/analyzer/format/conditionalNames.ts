@@ -22,7 +22,7 @@ import { tokenize } from '../lexer/tokenize';
 import { tokenWord } from '../lexer/tokenHelpers';
 
 /** VBA's own compiler constants, spelled as the VBE prints them. */
-export const VBA_COMPILER_CONSTANTS: readonly string[] = ['VBA6', 'VBA7', 'Win16', 'Win32', 'Win64', 'Mac'];
+const VBA_COMPILER_CONSTANTS: readonly string[] = ['VBA6', 'VBA7', 'Win16', 'Win32', 'Win64', 'Mac'];
 
 /** Cheap test for a `#Const` anywhere, before the module is lexed. */
 const MAY_DECLARE = /#[ \t]*(?:_[ \t]*\r?\n[ \t]*)*Const\b/i;

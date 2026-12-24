@@ -8,7 +8,7 @@ import {
 
 export const ANALYSIS_SEVERITIES = ['error', 'warning', 'information'] as const;
 export type AnalysisSeverityFilter = typeof ANALYSIS_SEVERITIES[number];
-export type AnalysisRuleSeverityOverride = DiagnosticSeverityOverride;
+type AnalysisRuleSeverityOverride = DiagnosticSeverityOverride;
 export type AnalysisRuleSeverityOverrides = Record<string, AnalysisRuleSeverityOverride>;
 
 export interface AnalysisRuleTrackingUpdate {
@@ -97,7 +97,7 @@ export function normalizeAnalysisRuleSeverityOverrides(value: unknown): Analysis
     return normalizeDiagnosticSeverityOverrides(value);
 }
 
-export function allowedAnalysisRuleSeverityOverrides(
+function allowedAnalysisRuleSeverityOverrides(
     code: string | undefined,
 ): readonly AnalysisRuleSeverityOverride[] {
     return allowedDiagnosticSeverityOverridesForCode(code);

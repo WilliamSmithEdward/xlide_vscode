@@ -354,7 +354,7 @@ export function twipsToPt(twips: number): string {
 }
 
 /** A VB6 property value spelled as the designer writes it: a quoted string, a number, a color, a boolean gloss. */
-export function unquoteVb6(value: string): string {
+function unquoteVb6(value: string): string {
 	const trimmed = value.trim();
 	if (trimmed.length >= 2 && trimmed.startsWith('"') && trimmed.endsWith('"')) {
 		return trimmed.slice(1, -1).replace(/""/g, '"');

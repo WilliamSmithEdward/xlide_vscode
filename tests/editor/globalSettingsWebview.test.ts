@@ -57,8 +57,8 @@ describe('globalSettingsWebview', () => {
         expect(html).toContain('Option Explicit is not specified');
         expect(html).toContain('option-explicit-missing');
         expect(html).toContain('Source: Machine');
-        expect(html).toContain('color: var(--vscode-foreground)');
-        expect(html).toContain('background: var(--vscode-editorWidget-background, var(--vscode-input-background))');
+        expect(html).toContain('color: var(--sf-color-fg)');
+        expect(html).toContain('--sf-color-surface-elevated: var(--vscode-editorWidget-background');
         expect(html).toContain('persistGlobalSettingsState();');
         expect(html).toContain('restoreGlobalSettingsState();');
         expect(html).toContain('overrideListScrollTop');

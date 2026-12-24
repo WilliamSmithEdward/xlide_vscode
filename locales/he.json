@@ -1172,5 +1172,9 @@
   "vba.refactor.shared.notLocalInProcedure": "'{name}' אינו משתנה מקומי המוצהר בפרוצדורה זו.",
   "vba.refactor.shared.projectMissingModule": "בפרויקט אין מודול בשם '{name}'.",
   "vba.refactor.shared.sharesDeclarationLine": "'{name}' חולק את שורת ההצהרה שלו. פצל אותה תחילה.",
-  "vba.refactor.shared.staticKeepsValue": "'{name}' הוא Static, ולכן הוא שומר על ערכו בין קריאות."
+  "vba.refactor.shared.staticKeepsValue": "'{name}' הוא Static, ולכן הוא שומר על ערכו בין קריאות.",
+  "vba.diag.pastedAttribute": "השורה שהודבקה '{attribute}' היא מטא-נתונים מוסתרים של מודול VBA, ואינה קוד חוקי בגוף המודול. הסר אותה או השתמש בהערת Rubberduck המתאימה.",
+  "vba.fix.removePastedAttributeLine": "הסר שורת Attribute שהודבקה",
+  "vba.fix.removeAllPastedAttributeLines": "הסר את כל שורות Attribute שהודבקו",
+  "rule.pasted-attribute.title": "שורת Attribute VB_* שהודבקה בגוף המודול"
 }

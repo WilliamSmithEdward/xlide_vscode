@@ -1172,5 +1172,9 @@
   "vba.refactor.shared.notLocalInProcedure": "'{name}' এই প্রসিডিউরে ঘোষিত কোনো লোকাল ভেরিয়েবল নয়।",
   "vba.refactor.shared.projectMissingModule": "প্রজেক্টটিতে '{name}' নামে কোনো মডিউল নেই।",
   "vba.refactor.shared.sharesDeclarationLine": "'{name}' তার ডিক্লারেশন লাইন অন্যদের সাথে ভাগ করে। প্রথমে এটি আলাদা করুন।",
-  "vba.refactor.shared.staticKeepsValue": "'{name}' হলো Static, তাই এটি কলগুলোর মাঝে নিজের মান ধরে রাখে।"
+  "vba.refactor.shared.staticKeepsValue": "'{name}' হলো Static, তাই এটি কলগুলোর মাঝে নিজের মান ধরে রাখে।",
+  "vba.diag.pastedAttribute": "পেস্ট করা '{attribute}' লাইনটি লুকানো VBA মডিউল মেটাডেটা, মডিউলের মূল অংশে বৈধ কোড নয়। এটি সরান বা সংশ্লিষ্ট Rubberduck কমেন্ট অ্যানোটেশন ব্যবহার করুন।",
+  "vba.fix.removePastedAttributeLine": "পেস্ট করা Attribute লাইন সরান",
+  "vba.fix.removeAllPastedAttributeLines": "সব পেস্ট করা Attribute লাইন সরান",
+  "rule.pasted-attribute.title": "মডিউল বডিতে পেস্ট করা Attribute VB_* লাইন"
 }

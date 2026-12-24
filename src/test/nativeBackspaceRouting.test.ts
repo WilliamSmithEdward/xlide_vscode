@@ -70,7 +70,7 @@ suite('Native Backspace renderer routing', () => {
                 result = await runRendererBackspaceProbe('cleanup', false, {
                     line: fixture.line, before: fixture.before, after: [fixture.after],
                 });
-            } catch (error) { throw new Error(`${String(error)}; events=${JSON.stringify(events)}`); }
+            } catch (error) { throw new Error(`${String(error)}; events=${JSON.stringify(events)}`, { cause: error }); }
             finally { subscriptions.forEach(subscription => subscription.dispose()); }
             assert.equal(document.lineAt(fixture.line).text, fixture.after);
             await vscode.commands.executeCommand('undo');

@@ -14,8 +14,8 @@
 
 const MAGIC = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
 
-export const FREESECT = 0xffffffff;
-export const ENDOFCHAIN = 0xfffffffe;
+const FREESECT = 0xffffffff;
+const ENDOFCHAIN = 0xfffffffe;
 const FATSECT = 0xfffffffd;
 const DIFSECT = 0xfffffffc;
 /** FAT sector numbers the header itself holds ([MS-CFB] 2.2). */

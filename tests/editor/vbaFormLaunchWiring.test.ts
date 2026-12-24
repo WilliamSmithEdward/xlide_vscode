@@ -196,6 +196,7 @@ describe('F5 on a VB6 form', () => {
 		contributes: { keybindings: { command: string; key: string; when: string }[] };
 	};
 	const DESIGNER_SOURCE = readFileSync(path.join(__dirname, '..', '..', 'src', 'vb6FormDesigner.ts'), 'utf8');
+	const FORM_HOST_SOURCE = readFileSync(path.join(__dirname, '..', '..', 'src', 'webview', 'formDesignerHost.ts'), 'utf8');
 
 	it('is bound in the VB6 designer and on a VB6 module document', () => {
 		const f5 = PACKAGE.contributes.keybindings.filter((k) => k.command === 'xlide.launchFormHost' && k.key === 'F5');
@@ -209,8 +210,9 @@ describe('F5 on a VB6 form', () => {
 	it('knows which project a focused VB6 form belongs to', () => {
 		// The canvas has no text editor, so it says when it is on screen; a
 		// focused module file names its project through the locator.
-		expect(DESIGNER_SOURCE).toContain('setActiveFormDesigner(');
-		expect(DESIGNER_SOURCE).toContain('onDidChangeViewState');
+		expect(DESIGNER_SOURCE).toContain('createFormDesignerHost(');
+		expect(FORM_HOST_SOURCE).toContain('setActiveFormDesigner(');
+		expect(FORM_HOST_SOURCE).toContain('onDidChangeViewState');
 		expect(LAUNCH_SOURCE).toContain('lastFormLaunchTarget()');
 		expect(LAUNCH_SOURCE).toContain('isVb6ProjectPath(location.projectPath)');
 	});
@@ -222,11 +224,11 @@ describe('F5 on a VB6 form', () => {
 		expect(LAUNCH_SOURCE).toContain('const onScreen = activeFormLaunchTarget();');
 		expect(LAUNCH_SOURCE.indexOf('const onScreen = activeFormLaunchTarget();'))
 			.toBeLessThan(LAUNCH_SOURCE.indexOf("active.document.uri.scheme === XLIDE_SCHEME"));
-		// Both designers report their own focus, and release it when they go.
-		for (const source of [LAUNCH_SOURCE, DESIGNER_SOURCE]) {
-			expect(source).toContain('setActiveFormDesigner(panelOwner, undefined)');
-			expect(source).toContain('e.webviewPanel.active ?');
-		}
+		// Both designers report their own focus via the shared host, and release it when they go.
+		expect(LAUNCH_SOURCE).toContain('createFormDesignerHost(');
+		expect(DESIGNER_SOURCE).toContain('createFormDesignerHost(');
+		expect(FORM_HOST_SOURCE).toContain('setActiveFormDesigner(panelOwner, undefined)');
+		expect(FORM_HOST_SOURCE).toContain('e.webviewPanel.active ?');
 	});
 
 	it('saves every dirty file of the project before opening it', () => {

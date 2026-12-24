@@ -40,7 +40,7 @@ export class MacroContainerError extends Error {}
 // site for the state a container can be in.
 export { NoVbaProjectError } from './noVbaProject';
 
-export type MacroContainerKind = 'excel' | 'word' | 'powerpoint' | 'access';
+type MacroContainerKind = 'excel' | 'word' | 'powerpoint' | 'access';
 
 export interface MacroContainer {
 	kind: MacroContainerKind;

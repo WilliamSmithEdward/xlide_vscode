@@ -19,7 +19,7 @@ import {
  * Parity with xlide_vbide's AttributeRewriter.
  */
 
-export interface AttributeChange {
+interface AttributeChange {
 	/** The procedure or variable, or `module`. */
 	target: string;
 	attribute: string;
@@ -43,7 +43,7 @@ const MODULE_ATTRIBUTE = /^\s*Attribute\s+(VB_[A-Za-z_]+)\s*=\s*(.*?)\s*$/i;
 const HEADER_PREAMBLE = /^\s*(?:VERSION\s|BEGIN\b|END\b|MultiUse\s|\s*Attribute\s)/i;
 
 /** A VBA string literal: quotes doubled, the whole thing quoted. */
-export function vbaAttributeLiteral(text: string): string {
+function vbaAttributeLiteral(text: string): string {
 	return `"${text.replace(/"/g, '""')}"`;
 }
 
@@ -51,7 +51,7 @@ export function vbaAttributeLiteral(text: string): string {
  * What the editor stores for an Excel macro hotkey: the letter, a literal
  * backslash-n, and 14.
  */
-export function excelInvokeFuncFor(letter: string): string {
+function excelInvokeFuncFor(letter: string): string {
 	return `${letter}\\n14`;
 }
 

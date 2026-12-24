@@ -37,13 +37,12 @@ import {
 import {
 	findActiveCallSite,
 	type VbaCallSite as CallSite,
-	STATEMENT_KEYWORDS,
 } from '../call/callContext';
 import { runtimeSignatureParameterText, splitSignatureTopLevel } from '../diagnostics/typeInference';
 import { identifiersIn } from '../lexer/tokenHelpers';
 
 /** A single parameter slot within a signature label. */
-export interface SignatureParameter {
+interface SignatureParameter {
 	/** The parameter text exactly as it appears in `SignatureInfo.label`. */
 	label: string;
 	/** Markdown note for this parameter (from `<param name="...">`). */
@@ -82,7 +81,7 @@ export interface SignatureHelpContext extends MemberCompletionContext {
 	docRegistry?: DocRegistry;
 }
 
-export { STATEMENT_KEYWORDS };
+;
 
 function formatParam(p: ParameterNode): string {
 	// Matches the VBE call-tip convention: optional parameters are shown in

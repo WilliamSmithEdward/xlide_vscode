@@ -155,5 +155,8 @@
   "tool.xlide_renameQuery.displayName": "XLIDE: Power Query রিনেম করুন",
   "tool.xlide_deleteQuery.displayName": "XLIDE: Power Query মুছুন",
   "tool.xlide_previewQuery.displayName": "XLIDE: Power Query প্রিভিউ করুন",
-  "mcp.xlide.agentTools.label": "XLIDE VBA টুলস"
+  "mcp.xlide.agentTools.label": "XLIDE VBA টুলস",
+  "config.xlide.smartEnter.omitNextLoopVariable.description": "Smart Enter যখন কোনো For বা For Each লুপ বন্ধ করে, তখন লুপ ভেরিয়েবলের নাম পুনরাবৃত্তি না করে শুধু Next যোগ করে।",
+  "config.xlide.smartEnter.autoInsertOnErrorGoTo0.description": "On Error GoTo <label>-এর পরে Enter চাপলে, প্রসিডিউরে আগে থেকে না থাকলে নিচে স্বয়ংক্রিয়ভাবে একটি মিল থাকা On Error GoTo 0 যোগ করে।",
+  "command.xlide.exportReferenceMap.title": "রেফারেন্স ম্যাপ এক্সপোর্ট করুন"
 }

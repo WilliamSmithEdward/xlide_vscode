@@ -62,7 +62,7 @@ export interface Annotation {
 }
 
 /** An annotation that cannot mean what it says where it sits, with the reason. */
-export interface AnnotationProblem {
+interface AnnotationProblem {
 	line: number;
 	message: string;
 }
@@ -94,18 +94,18 @@ export function spelledAnnotation(kind: AnnotationKind): string {
 }
 
 /** Whether the kind binds to the module rather than a procedure or variable. */
-export function isModuleAnnotation(kind: AnnotationKind): boolean {
+function isModuleAnnotation(kind: AnnotationKind): boolean {
 	return kind === 'ModuleDescription' || kind === 'PredeclaredId' || kind === 'Exposed';
 }
 
 /** Whether the kind carries text. */
-export function annotationNeedsArgument(kind: AnnotationKind): boolean {
+function annotationNeedsArgument(kind: AnnotationKind): boolean {
 	return kind === 'ModuleDescription' || kind === 'Description'
 		|| kind === 'ExcelHotkey' || kind === 'VariableDescription';
 }
 
 /** A hotkey is one letter; its case says whether Shift is held. */
-export function isHotkeyArgument(argument: string | undefined): boolean {
+function isHotkeyArgument(argument: string | undefined): boolean {
 	return argument !== undefined && argument.length === 1 && /\p{L}/u.test(argument);
 }
 

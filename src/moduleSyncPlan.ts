@@ -28,11 +28,11 @@ import { classifyModuleType } from './vba/projectService';
 import { uiT } from './uiI18n';
 import './uiI18nWebviewsCatalog';
 
-export type ModuleSyncDirection = 'export' | 'import';
+type ModuleSyncDirection = 'export' | 'import';
 export type ImportMode = 'updateOnly' | 'trueUpStandardClass';
 export type ModuleSyncFolderSource = 'project' | 'session' | 'missing';
 export type ModuleSyncModeSource = ProjectSettingSource | 'session';
-export type ModuleSyncItemStatus =
+type ModuleSyncItemStatus =
     | 'will-write'
     | 'unchanged'
     | 'will-create'
@@ -718,7 +718,7 @@ export function editorPreviewSource(source: string): string {
     return lines.join('\n');
 }
 
-export function statusLabel(status: ModuleSyncItemStatus): string {
+function statusLabel(status: ModuleSyncItemStatus): string {
     switch (status) {
         case 'will-write':
             return uiT('ui.webviews.moduleSync.status.willWrite');

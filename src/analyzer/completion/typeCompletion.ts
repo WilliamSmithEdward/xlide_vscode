@@ -77,7 +77,7 @@ export interface TypeCompletionContext {
  * is intentionally omitted: it is not directly declarable in VBA (only reachable
  * via `Variant`/`CDec`), so suggesting it would mislead.
  */
-export const VBA_PRIMITIVE_TYPES: readonly string[] = [
+const VBA_PRIMITIVE_TYPES: readonly string[] = [
 	'Boolean',
 	'Byte',
 	'Currency',

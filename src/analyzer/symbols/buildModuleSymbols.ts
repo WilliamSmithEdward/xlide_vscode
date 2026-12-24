@@ -27,6 +27,7 @@ import type {
 	VariableGroupNode,
 } from '../parser/nodes';
 import { parseModule } from '../parser/parseModule';
+import { readAttributeAnnotations } from '../annotations/attributeAnnotations';
 import { extractLeadingDoc, extractModuleHeaderDoc } from '../docs/docComment';
 import type { VbaDoc } from '../docs/docModel';
 import type {
@@ -143,6 +144,60 @@ function attachMemberAttributes(
 		for (const symbol of byName.get(attr.targetName.toLowerCase()) ?? []) {
 			symbol.attributes = [...(symbol.attributes ?? []), attr];
 		}
+	}
+}
+
+function attachAnnotationAttributes(source: string, symbols: VbaSymbol[]): void {
+	const { annotations } = readAttributeAnnotations(source);
+	if (annotations.length === 0) {
+		return;
+	}
+	const procsByName = new Map<string, VbaSymbol[]>();
+	for (const symbol of symbols) {
+		if (
+			symbol.kind !== 'sub' &&
+			symbol.kind !== 'function' &&
+			symbol.kind !== 'propertyGet' &&
+			symbol.kind !== 'propertyLet' &&
+			symbol.kind !== 'propertySet'
+		) {
+			continue;
+		}
+		const lower = symbol.name.toLowerCase();
+		const list = procsByName.get(lower);
+		if (list) { list.push(symbol); }
+		else { procsByName.set(lower, [symbol]); }
+	}
+	for (const annotation of annotations) {
+		if ((annotation.kind !== 'DefaultMember' && annotation.kind !== 'Enumerator') || !annotation.target) {
+			continue;
+		}
+		const candidates = procsByName.get(annotation.target.toLowerCase());
+		if (!candidates || candidates.length === 0) {
+			continue;
+		}
+		const targetSymbol = annotation.targetOccurrence !== undefined
+			? candidates[annotation.targetOccurrence] ?? candidates[0]
+			: candidates[0];
+		const valueRaw = annotation.kind === 'DefaultMember' ? '0' : '-4';
+		const alreadyMarked = (targetSymbol.attributes ?? []).some(
+			(attr) =>
+				(attr.name.toLowerCase() === 'vb_usermemid' || attr.name.toLowerCase() === 'vb_varusermemid') &&
+				attr.valueRaw.trim() === valueRaw,
+		);
+		if (alreadyMarked) {
+			continue;
+		}
+		targetSymbol.attributes = [
+			...(targetSymbol.attributes ?? []),
+			{
+				name: 'VB_UserMemId',
+				targetName: targetSymbol.name,
+				valueRaw,
+				nameSpan: targetSymbol.nameSpan,
+				fullSpan: targetSymbol.nameSpan,
+			},
+		];
 	}
 }
 
@@ -542,6 +597,7 @@ export function buildModuleSymbols(
 	}
 
 	attachMemberAttributes(rootChildren, memberAttributes);
+	attachAnnotationAttributes(source, rootChildren);
 
 	const moduleSymbolKind: VbaSymbolKind = 'module';
 	const root: VbaSymbol = {

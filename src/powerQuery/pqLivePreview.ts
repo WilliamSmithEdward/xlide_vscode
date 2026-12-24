@@ -13,7 +13,7 @@ import {
 } from '../vba/powerQuery/sectionParser';
 import { tryExtractLiteralTablePreview } from './mLanguage';
 
-export type PowerQueryInferredColumnType = 'number' | 'text' | 'logical' | 'date' | 'mixed' | 'empty';
+type PowerQueryInferredColumnType = 'number' | 'text' | 'logical' | 'date' | 'mixed' | 'empty';
 
 export interface PowerQueryColumnProfile {
 	name: string;

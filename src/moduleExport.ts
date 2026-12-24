@@ -527,22 +527,22 @@ async function exportProjectModules(
 
 export {
     type ModuleInfo,
-    type ExportModulesParams,
-    type ExportModulesResult,
-    type ExportModuleParams,
-    type ExportModuleResult,
-    type ProjectModulesWithSources,
+    
+    
+    
+    
+    
     computeStaleExportFiles,
     ensureClassExportPreamble,
-    extensionForModuleType,
+    
     folderPathFromRelativeName,
-    folderPathToSegments,
+    
     listVbaModuleFiles,
     loadProjectModulesWithSources,
     pruneEmptyParentDirs,
     relativeNameForModule,
     sanitizeFileName,
-    sanitizeFolderSegment,
+    
     exportProjectModule,
     exportProjectModules,
 };

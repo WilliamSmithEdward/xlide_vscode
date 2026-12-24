@@ -26,7 +26,6 @@ const corpus: { cases: OracleCase[] } = JSON.parse(
 	fs.readFileSync(path.join(process.cwd(), 'syntax_corpus', 'oracle', 'vbe_oracle_cases.json'), 'utf8'),
 );
 const measured = corpus.cases.filter((oracleCase) => oracleCase.id.startsWith('referenced_class_'));
-const byId = (id: string): OracleCase => measured.find((oracleCase) => oracleCase.id === id)!;
 
 /**
  * Where XLIDE cannot tell, the VBE's error is left unreported rather than

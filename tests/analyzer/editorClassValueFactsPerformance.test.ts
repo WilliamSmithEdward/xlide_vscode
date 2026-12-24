@@ -39,7 +39,7 @@ describe('editor class surfaces skip diagnostic value facts', () => {
             Untouched: 'nothing', EmptyValue: 'empty', NothingValue: 'nothing', ScalarValue: 'scalar',
         });
         expect(editorMembers).toEqual(snapshot);
-        expect(diagnosticMembers.map(({ knownValue, ...member }) => member)).toEqual(editorMembers);
+        expect(diagnosticMembers.map(({ knownValue: _knownValue, ...member }) => member)).toEqual(editorMembers);
         expect(projectEditorSymbolContextForModule(index, 'Caller').analysisOptions.projectClassMembers).toEqual(editor.analysisOptions.projectClassMembers);
         expect(index.projectClassMembers()[0].members).toEqual(diagnosticMembers);
     });

@@ -21,7 +21,7 @@
 import type { VbaToken } from '../lexer/tokenKinds';
 import { matchParenFrom, splitTopLevelTokenGroups } from '../lexer/tokenHelpers';
 import { isBareOrVbaQualifiedIntrinsicCall } from './rules/shared';
-import { stringLiteralValue } from './typeInference';
+import { stringLiteralValue } from './typeInferencePrimitives';
 import { tokenName, tokenText } from './walker';
 
 export type ModuleCompare = 'binary' | 'text' | 'database';

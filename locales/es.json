@@ -1172,5 +1172,9 @@
   "vba.refactor.shared.notLocalInProcedure": "'{name}' no es una variable local declarada en este procedimiento.",
   "vba.refactor.shared.projectMissingModule": "El proyecto no tiene ningún módulo llamado '{name}'.",
   "vba.refactor.shared.sharesDeclarationLine": "'{name}' comparte su línea de declaración. Divídala primero.",
-  "vba.refactor.shared.staticKeepsValue": "'{name}' es Static, por lo que conserva su valor entre llamadas."
+  "vba.refactor.shared.staticKeepsValue": "'{name}' es Static, por lo que conserva su valor entre llamadas.",
+  "vba.diag.pastedAttribute": "La línea pegada '{attribute}' es metadato oculto de un módulo VBA y no código válido en el cuerpo del módulo. Elimínela o use la anotación de comentario de Rubberduck correspondiente.",
+  "vba.fix.removePastedAttributeLine": "Eliminar línea Attribute pegada",
+  "vba.fix.removeAllPastedAttributeLines": "Eliminar todas las líneas Attribute pegadas",
+  "rule.pasted-attribute.title": "Línea Attribute VB_* pegada en el cuerpo del módulo"
 }

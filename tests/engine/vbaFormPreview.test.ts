@@ -46,8 +46,8 @@ describe('the rendered form', () => {
 	it('draws the dialog at the form size with its caption', () => {
 		const html = fixtureHtml();
 		expect(html).toContain('Quarter Entry');
-		expect(html).toContain('width: 348pt');
-		expect(html).toContain('height: 291pt');
+		expect(html).toContain('--form-w:348pt');
+		expect(html).toContain('--form-h:291pt');
 	});
 
 	it('places every control at its real bounds', () => {

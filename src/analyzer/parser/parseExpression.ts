@@ -787,7 +787,7 @@ class ExpressionParser {
 	}
 
 	private literalFor(token: VbaToken): LiteralExpr | null {
-		let literalKind: LiteralKind | null = null;
+		let literalKind: LiteralKind | null;
 		switch (token.kind) {
 			case 'integerLiteral':
 				literalKind = 'integer';

@@ -13,7 +13,7 @@ it.skipIf(!process.env.XLIDE_PERF_WORKBOOK)('compares class member surfaces with
         const measureFull = () => { const start = performance.now(); const result = full.projectMemberSurfaces('ROneCOne'); facts.push(performance.now() - start); return result; };
         const measureEditor = () => { const start = performance.now(); const result = fast.projectMemberSurfaces('ROneCOne', { includeClassValueFacts: false }); editor.push(performance.now() - start); return result; };
         const [fullResult, editorResult] = i % 2 ? [measureFull(), measureEditor()] : (() => { const fastResult = measureEditor(); return [measureFull(), fastResult]; })();
-        expect(editorResult).toEqual(fullResult.map(type => ({ ...type, members: type.members.map(({ knownValue, ...member }) => member) })));
+        expect(editorResult).toEqual(fullResult.map(type => ({ ...type, members: type.members.map(({ knownValue: _knownValue, ...member }) => member) })));
     }
     const summarize = (samples: number[]) => { const sorted = samples.sort((a,b) => a-b); return { medianMs: sorted[10], maxMs: sorted[20] }; };
     process.stdout.write('Actual class member surfaces: ' + JSON.stringify({ withValueFacts: summarize(facts), editor: summarize(editor) }) + '\n');

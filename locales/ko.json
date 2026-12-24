@@ -1172,5 +1172,9 @@
   "vba.refactor.shared.notLocalInProcedure": "'{name}'은(는) 이 프로시저에 선언된 지역 변수가 아닙니다.",
   "vba.refactor.shared.projectMissingModule": "프로젝트에 '{name}'이라는 모듈이 없습니다.",
   "vba.refactor.shared.sharesDeclarationLine": "'{name}'이(가) 같은 줄에 다른 선언과 함께 있습니다. 먼저 선언을 분리하세요.",
-  "vba.refactor.shared.staticKeepsValue": "'{name}'은(는) Static 변수이므로 호출 간에도 값이 유지됩니다."
+  "vba.refactor.shared.staticKeepsValue": "'{name}'은(는) Static 변수이므로 호출 간에도 값이 유지됩니다.",
+  "vba.diag.pastedAttribute": "붙여넣은 '{attribute}' 줄은 숨겨진 VBA 모듈 메타데이터이며 모듈 본문에서 유효한 코드가 아닙니다. 삭제하거나 해당하는 Rubberduck 주석 어노테이션을 사용하세요.",
+  "vba.fix.removePastedAttributeLine": "붙여넣은 Attribute 줄 제거",
+  "vba.fix.removeAllPastedAttributeLines": "붙여넣은 모든 Attribute 줄 제거",
+  "rule.pasted-attribute.title": "모듈 본문에 붙여넣은 Attribute VB_* 줄"
 }

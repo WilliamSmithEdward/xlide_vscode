@@ -10,7 +10,7 @@ import {
 } from './agentInstructions';
 import { registerCanonicalUiMessages } from './uiI18n';
 
-export const CANONICAL_UI_VIEWS_MESSAGES: Readonly<Record<string, string>> = {
+const CANONICAL_UI_VIEWS_MESSAGES: Readonly<Record<string, string>> = {
     // Sidebar model (`src/xlideSidebarModel.ts`)
     'ui.views.sidebar.sectionWelcome': 'Welcome',
     'ui.views.sidebar.fileTree': 'File Tree',

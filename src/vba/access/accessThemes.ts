@@ -27,7 +27,7 @@ export interface AccessTheme {
 }
 
 /** Access's theme colour slots, in the order its ThemeColorIndex counts them. */
-export const ACCESS_THEME_SLOTS = [
+const ACCESS_THEME_SLOTS = [
 	'dk1', 'lt1', 'dk2', 'lt2', 'accent1', 'accent2', 'accent3', 'accent4', 'accent5', 'accent6',
 	'hlink', 'folHlink',
 ] as const;
@@ -53,7 +53,7 @@ export function sameAccessTheme(a: AccessTheme, b: AccessTheme): boolean {
 }
 
 /** The fonts and colours of a `.thmx` package; undefined when it has no usable scheme. */
-export function parseAccessTheme(thmx: Buffer): AccessTheme | undefined {
+function parseAccessTheme(thmx: Buffer): AccessTheme | undefined {
 	let xml: string;
 	try {
 		const zip = ZipArchive.read(thmx);

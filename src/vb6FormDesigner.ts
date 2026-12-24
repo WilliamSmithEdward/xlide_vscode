@@ -14,13 +14,10 @@ import type { ProjectEngine } from './projectEngine';
 import { moduleLocationOfDocument } from './vbaDocumentLocation';
 import { ensureVb6ProjectsLoaded } from './vb6ProjectLocator';
 import { frmDesignerOpOfGesture, vb6FormHandlerPrefix, vb6HeaderEndOf, vb6PendingRecordsToWrite } from './vba/vb6/frmDesignerOps';
-import type { DesignerMessage, GestureMessage } from './vba/oforms/designerMessages';
+import type { GestureMessage } from './vba/oforms/designerMessages';
 import { openOrCreateEventHandler } from './vbaEventHandlerNavigation';
-import { setActiveFormDesigner } from './vbaFormLaunchTarget';
 import { errorMessage } from './util/errors';
-import { renderWebviewErrorPageHtml } from './webview/page';
-import { getActiveUiLanguage, getActiveUiTextDirection, getUiMessageSlice, onDidChangeUiLanguage } from './uiI18n';
-import './uiI18nWebviewsCatalog';
+import { createFormDesignerHost, FORM_DESIGNER_EDITOR_OPTIONS } from './webview/formDesignerHost';
 
 export const VB6_FORM_DESIGNER_VIEW_TYPE = 'xlideVb6FormDesigner';
 
@@ -105,86 +102,22 @@ export function registerVb6FormDesigner(
 			// restored with the window opens before that scan finishes.
 			const locate = (): ReturnType<typeof moduleLocationOfDocument> => moduleLocationOfDocument(document);
 			void ensureVb6ProjectsLoaded();
-			panel.webview.options = { enableScripts: true };
-			// F5 from this canvas has no text editor to read, and the one VS
-			// Code reports belongs to whatever the user touched last. This
-			// panel says when it is the thing on screen.
-			const panelOwner = {};
 			const resolveTarget = (): { projectPath: string; moduleName: string } | undefined => {
 				const found = locate();
 				return found ? { projectPath: found.projectPath, moduleName: found.moduleName } : undefined;
 			};
-			setActiveFormDesigner(panelOwner, panel.active ? resolveTarget : undefined);
-			const viewStateListener = panel.onDidChangeViewState((e) => {
-				setActiveFormDesigner(panelOwner, e.webviewPanel.active ? resolveTarget : undefined);
-			});
 
-			let disposed = false;
-			/** Text this provider just placed in the document (a gesture echo). */
-			let suppressEcho: string | null = null;
-			/** The document text the webview last rendered, to skip repeats. */
-			let lastRenderedText: string | null = null;
 			/** The form header slice last rendered, so code edits below the header skip reloading. */
 			let lastRenderedHeader: string | null = null;
 			/** The header text the pane placed last, which need not parse while it is being typed. */
 			let paneHeader: string | null = null;
-			/** All work runs through one lane: edits never interleave. */
-			let queue: Promise<void> = Promise.resolve();
 
 			const currentHeaderOf = (text: string): string | null => {
 				const end = vb6HeaderEndOf(text, paneHeader ?? undefined);
 				return end !== undefined ? text.slice(0, end) : null;
 			};
 
-			const enqueue = (work: () => Promise<void>): void => {
-				queue = queue.then(async () => {
-					if (disposed) { return; }
-					await work();
-				}).catch((err) => {
-					if (!disposed) {
-						void vscode.window.showErrorMessage(`XLIDE: ${errorMessage(err)}`);
-					}
-				});
-			};
-
 			const pendingOf = (): PendingSidecar | undefined => pendingSidecars.get(key);
-			let showingErrorPage = false;
-
-			const render = async (selected?: string): Promise<void> => {
-				if (disposed) { return; }
-				const text = document.getText();
-				const pending = pendingOf();
-				try {
-					const { html } = await bridge.call<{ html: string }>('readVb6FormPreview', {
-						path: modulePath,
-						text,
-						selected,
-						vbpPath: locate()?.projectPath,
-						pending: pending ? { file: pending.file, base: pending.base, records: pending.records } : undefined,
-					});
-					if (disposed) { return; }
-					panel.webview.html = html;
-					showingErrorPage = false;
-					lastRenderedText = text;
-					lastRenderedHeader = currentHeaderOf(text);
-				} catch (err) {
-					lastRenderedText = null;
-					lastRenderedHeader = null;
-					if (disposed) { return; }
-					if (panel.webview.html && !showingErrorPage) {
-						// The canvas keeps the last good form; the strip names the problem.
-						void panel.webview.postMessage({ type: 'markupError', message: errorMessage(err) }).then(undefined, () => undefined);
-						return;
-					}
-					showingErrorPage = true;
-					panel.webview.html = renderWebviewErrorPageHtml({
-						title: 'XLIDE Form Designer Error',
-						heading: 'XLIDE Could Not Render This Form',
-						subtitle: document.fileName,
-						error: errorMessage(err),
-					});
-				}
-			};
 
 			/**
 			 * Replaces the document's header - the span [0, end) - with
@@ -195,11 +128,11 @@ export function registerVb6FormDesigner(
 			const replaceHeader = async (end: number, header: string, suppress: boolean): Promise<void> => {
 				const current = document.getText();
 				if (current.slice(0, end) === header) { return; }
-				suppressEcho = suppress ? header + current.slice(end) : null;
-				const edit = new vscode.WorkspaceEdit();
-				edit.replace(document.uri, new vscode.Range(document.positionAt(0), document.positionAt(end)), header);
-				const applied = await vscode.workspace.applyEdit(edit);
-				if (!applied) { suppressEcho = null; }
+				await host.applyDocumentEdit(
+					new vscode.Range(document.positionAt(0), document.positionAt(end)),
+					header,
+					suppress ? header + current.slice(end) : null,
+				);
 			};
 
 			/** A record a gesture placed joins the document's pending sidecar. */
@@ -225,22 +158,22 @@ export function registerVb6FormDesigner(
 						op,
 						pendingBytes: pendingOf()?.bytes ?? 0,
 					});
-					if (disposed) { return; }
+					if (host.disposed) { return; }
 					// The gesture rewrote the header of the text it was given. The
 					// document may have moved on below that header meanwhile; only
 					// the header span is replaced, and only while it is still the
 					// header the gesture saw.
 					if (!document.getText().startsWith(text.slice(0, result.oldHeaderEnd))) {
-						await render();
+						await host.render();
 						return;
 					}
 					if (result.sidecar) { takePending(result.sidecar); }
 					await replaceHeader(result.oldHeaderEnd, result.text.slice(0, result.headerEnd), true);
 					paneHeader = null;
-					await render(selectAfter(result));
+					await host.render(selectAfter(result));
 				} catch (err) {
 					void vscode.window.showErrorMessage(`XLIDE: ${errorMessage(err)}`);
-					await render();
+					await host.render();
 				}
 			};
 
@@ -256,12 +189,10 @@ export function registerVb6FormDesigner(
 				if (!header.endsWith(eol)) { header += eol; }
 				const end = vb6HeaderEndOf(text, paneHeader ?? undefined);
 				if (end === undefined) {
-					if (!disposed) {
-						void panel.webview.postMessage({
-							type: 'markupError',
-							message: 'The document no longer opens with a form header this text can replace; edit the file in the text editor.',
-						}).then(undefined, () => undefined);
-					}
+					host.postMessage({
+						type: 'markupError',
+						message: 'The document no longer opens with a form header this text can replace; edit the file in the text editor.',
+					});
 					return;
 				}
 				paneHeader = header;
@@ -289,75 +220,38 @@ export function registerVb6FormDesigner(
 				}
 			};
 
-			// Text changes from any face - the pane, undo, a text editor on the
-			// same file - repaint the canvas after a breath. A gesture's own
-			// echo is already rendered.
-			let changeTimer: ReturnType<typeof setTimeout> | undefined;
-			const changeListener = vscode.workspace.onDidChangeTextDocument((e) => {
-				if (e.document !== document || e.contentChanges.length === 0) { return; }
-				if (suppressEcho !== null && document.getText() === suppressEcho) {
-					suppressEcho = null;
-					return;
-				}
-				suppressEcho = null;
-				if (changeTimer) { clearTimeout(changeTimer); }
-				changeTimer = setTimeout(() => enqueue(async () => {
+			const host = createFormDesignerHost({
+				document,
+				panel,
+				resolveLaunchTarget: resolveTarget,
+				errorSubtitle: document.fileName,
+				renderHtml: async (text, selected) => {
+					const pending = pendingOf();
+					const { html } = await bridge.call<{ html: string }>('readVb6FormPreview', {
+						path: modulePath,
+						text,
+						selected,
+						vbpPath: locate()?.projectPath,
+						pending: pending ? { file: pending.file, base: pending.base, records: pending.records } : undefined,
+					});
+					return html;
+				},
+				onRendered: (text) => { lastRenderedHeader = currentHeaderOf(text); },
+				onRenderError: () => { lastRenderedHeader = null; },
+				onDocumentChange: async () => {
 					const text = document.getText();
-					if (text === lastRenderedText) { return; }
+					if (text === host.lastRenderedText) { return; }
 					const header = currentHeaderOf(text);
 					if (header !== null && header === lastRenderedHeader) { return; }
-					await render();
-				}), 250);
+					await host.render();
+				},
+				onMarkupEdit: applyMarkupEdit,
+				onOpenHandler: openHandler,
+				queueOpenHandler: true,
+				onGesture: applyGesture,
 			});
 
-			const messageListener = panel.webview.onDidReceiveMessage((message: DesignerMessage) => {
-				switch (message.type) {
-					case 'openHandler':
-						enqueue(() => openHandler(message.name, message.event));
-						break;
-					case 'markupEdit':
-						enqueue(() => applyMarkupEdit(message.text));
-						break;
-					case 'docUndo':
-						enqueue(async () => { await vscode.commands.executeCommand('undo'); });
-						break;
-					case 'docRedo':
-						enqueue(async () => { await vscode.commands.executeCommand('redo'); });
-						break;
-					case 'docSave':
-						enqueue(async () => { await vscode.workspace.save(document.uri); });
-						break;
-					default:
-						enqueue(() => applyGesture(message));
-						break;
-				}
-			});
-
-			const languageListener = onDidChangeUiLanguage(() => {
-				if (disposed) { return; }
-				if (showingErrorPage) {
-					void render();
-					return;
-				}
-				void panel.webview.postMessage({
-					type: 'i18n',
-					lang: getActiveUiLanguage(),
-					dir: getActiveUiTextDirection(),
-					ui: getUiMessageSlice('ui.webviews.formDesigner.'),
-				}).then(undefined, () => undefined);
-			});
-
-			panel.onDidDispose(() => {
-				disposed = true;
-				if (changeTimer) { clearTimeout(changeTimer); }
-				changeListener.dispose();
-				messageListener.dispose();
-				viewStateListener.dispose();
-				languageListener.dispose();
-				setActiveFormDesigner(panelOwner, undefined);
-			});
-
-			enqueue(() => render());
+			host.enqueue(() => host.render());
 		}
 	}
 
@@ -365,10 +259,7 @@ export function registerVb6FormDesigner(
 		vscode.window.registerCustomEditorProvider(
 			VB6_FORM_DESIGNER_VIEW_TYPE,
 			new Vb6FormDesignerProvider(),
-			{
-				webviewOptions: { retainContextWhenHidden: true },
-				supportsMultipleEditorsPerDocument: false,
-			},
+			FORM_DESIGNER_EDITOR_OPTIONS,
 		),
 	);
 }

@@ -17,7 +17,7 @@ export function setAnalysisFailureLog(log: ((line: string) => void) | undefined)
 }
 
 /** What a failure cost, in words. */
-export function describeAnalysisFailure(failure: VbaModuleAnalysisFailure): string {
+function describeAnalysisFailure(failure: VbaModuleAnalysisFailure): string {
     switch (failure.stage) {
         case 'options':
             return `an option was left out: ${failure.message}`;

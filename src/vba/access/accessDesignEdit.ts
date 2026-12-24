@@ -91,7 +91,7 @@ function record(slot: readonly number[], value: Buffer): AccessDesignRecord {
 }
 
 /** One property's value as its slot says to write it. */
-export function encodeDesignProperty(
+function encodeDesignProperty(
 	slot: readonly number[],
 	value: AccessDesignValue,
 ): Buffer {
@@ -345,7 +345,7 @@ function withPrototype(
 }
 
 /** One control, as the records Access writes for a new one. */
-export function designControlObject(
+function designControlObject(
 	controlType: string,
 	name: string,
 	guid: Buffer,
@@ -692,13 +692,13 @@ export function designPrototypes(design: AccessDesign): AccessDesignPrototypes {
 // what the tests hold it to.
 
 /** One control and whatever it holds. */
-export interface AccessDesignNode {
+interface AccessDesignNode {
 	object: AccessDesignObject;
 	children: AccessDesignNode[];
 }
 
 /** A design's objects as the shape they describe. */
-export interface AccessDesignTree {
+interface AccessDesignTree {
 	/** The design's own object, always first. */
 	own: AccessDesignObject;
 	/** The control-defaults objects, which sit ahead of the first section. */
@@ -717,7 +717,7 @@ function nodesOf(
 	}));
 }
 
-export function readDesignTree(design: AccessDesign): AccessDesignTree {
+function readDesignTree(design: AccessDesign): AccessDesignTree {
 	const objects = design.objects;
 	const firstSection = objects.findIndex(isAccessDesignSection);
 	const end = firstSection < 0 ? objects.length : firstSection;
@@ -742,7 +742,7 @@ function emit(nodes: readonly AccessDesignNode[], out: AccessDesignObject[]): vo
 	});
 }
 
-export function writeDesignTree(design: AccessDesign, tree: AccessDesignTree): AccessDesign {
+function writeDesignTree(design: AccessDesign, tree: AccessDesignTree): AccessDesign {
 	// The prototypes and the sections are one run at the top level, so they
 	// are marked together the way Access marks them.
 	const top = placed([...tree.prototypes, ...tree.sections.map((section) => section.object)]);

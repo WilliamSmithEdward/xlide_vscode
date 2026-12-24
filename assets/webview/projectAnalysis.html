@@ -6,7 +6,7 @@
 {{css}}
     </style>
 </head>
-<body>
+<body data-sf="xlide-analysis-page">
     <div class="shell">
         <header>
             <div>
@@ -86,6 +86,10 @@
         </section>
     </div>
     {{toastHtml}}
+    <script type="application/json" id="xlide-model">{{modelJson}}</script>
+    <script type="application/json" id="xlide-i18n">{{i18nJson}}</script>
+    <script nonce="{{nonce}}">{{commonScript}}</script>
+    <script nonce="{{nonce}}">{{toastScript}}</script>
     <script nonce="{{nonce}}">
 {{js}}
     </script>

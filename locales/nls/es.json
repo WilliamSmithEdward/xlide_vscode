@@ -155,5 +155,8 @@
   "tool.xlide_renameQuery.displayName": "XLIDE: Renombrar consulta de Power Query",
   "tool.xlide_deleteQuery.displayName": "XLIDE: Eliminar consulta de Power Query",
   "tool.xlide_previewQuery.displayName": "XLIDE: Vista previa de Power Query",
-  "mcp.xlide.agentTools.label": "Herramientas VBA de XLIDE"
+  "mcp.xlide.agentTools.label": "Herramientas VBA de XLIDE",
+  "config.xlide.smartEnter.omitNextLoopVariable.description": "Cuando Smart Enter cierra un bucle For o For Each, inserta solo Next sin repetir el nombre de la variable de bucle.",
+  "config.xlide.smartEnter.autoInsertOnErrorGoTo0.description": "Al pulsar Enter después de On Error GoTo <label>, inserta automáticamente un On Error GoTo 0 debajo si aún no existe uno en el procedimiento.",
+  "command.xlide.exportReferenceMap.title": "Exportar mapa de referencias"
 }

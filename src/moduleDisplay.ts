@@ -98,7 +98,7 @@ export function defaultMemberVisibility(kind: string | undefined): MemberVisibil
     return word === 'const' ? 'Private' : 'Public';
 }
 
-export function effectiveMemberVisibility(
+function effectiveMemberVisibility(
     kind: string | undefined,
     visibility: MemberVisibility | undefined,
 ): MemberVisibility {

@@ -14,7 +14,7 @@ const ATTR_LINE_RE = /^Attribute\s+VB_/i;
 const PROC_RE =
 	/^[ \t]*((?:(?:Public|Private|Friend|Static)\s+)*)(Sub|Function|Property\s+(?:Get|Let|Set))\s+([\p{L}_][\p{L}\p{M}\p{N}_]*)\s*[(\r\n]/gimu;
 
-export type MemberVisibility = 'Public' | 'Private' | 'Friend';
+type MemberVisibility = 'Public' | 'Private' | 'Friend';
 
 export interface ProcedureEntry {
 	name: string;

@@ -40,6 +40,7 @@ const INTEGER_MAX = 32767;
 const LONG_MAX = 2147483647;
 const LONGLONG_MAX = 9223372036854775807n;
 const SINGLE_MAX = 3.4028235e38;
+// eslint-disable-next-line no-loss-of-precision
 const CURRENCY_MAX = 922337203685477.5807;
 
 export function checkSuffixedLiteralOverflow(

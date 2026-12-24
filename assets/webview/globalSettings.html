@@ -6,18 +6,28 @@
 {{css}}
     </style>
 </head>
-<body>
+<body data-sf="xlide-settings-page">
     <main class="shell">
         <header class="pageHeader">
             <div>
                 <h1>XLIDE Global Settings</h1>
                 <div class="subtitle">VS Code / Machine</div>
             </div>
+            <div class="pageHeaderActions">
+                <button type="button" data-action="resetAllSettings">Reset All Settings</button>
+            </div>
         </header>
         {{problemBanner}}
         {{sections}}
     </main>
-    <div class="toast{{toastClass}}" id="toast" role="status" aria-live="polite">{{toastText}}</div>
+    <div class="toast{{toastClass}}" id="toast" data-sf="xlide-toast"{{toastState}} role="status" aria-live="polite">{{toastText}}</div>
+    <script type="application/json" id="xlide-i18n">{{i18nJson}}</script>
+    <script nonce="{{nonce}}">
+{{commonScript}}
+    </script>
+    <script nonce="{{nonce}}">
+{{toastScript}}
+    </script>
     <script nonce="{{nonce}}">
 {{js}}
     </script>

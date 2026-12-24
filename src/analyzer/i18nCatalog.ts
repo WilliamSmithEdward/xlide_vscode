@@ -61,6 +61,8 @@ export const CANONICAL_VBA_FIX_MESSAGES: Readonly<Record<string, string>> = {
 	'vba.fix.addOptionExplicit': 'Add Option Explicit',
 	'vba.fix.moveOptionBeforeDeclarations': 'Move Option statement before declarations',
 	'vba.fix.splitDeclarationInitializer': 'Split declaration initializer',
+	'vba.fix.removePastedAttributeLine': 'Remove pasted Attribute line',
+	'vba.fix.removeAllPastedAttributeLines': 'Remove all pasted Attribute lines',
 };
 
 export const CANONICAL_VBA_HOVER_MESSAGES: Readonly<Record<string, string>> = {

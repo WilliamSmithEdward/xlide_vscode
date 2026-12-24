@@ -51,7 +51,7 @@ export interface McpEditMirrorOptions extends McpEditMirrorDeps {
 }
 
 /** Whether mirroring is on: xlide.agent.mirrorMcpEdits. */
-export function mcpEditMirrorEnabled(): boolean {
+function mcpEditMirrorEnabled(): boolean {
     return xlideAgentMirrorMcpEditsFromConfig(vscode.workspace.getConfiguration('xlide')).value === true;
 }
 

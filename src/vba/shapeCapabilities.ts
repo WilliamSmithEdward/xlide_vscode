@@ -22,7 +22,7 @@ export const SHEET_FORMATTABLE: Record<FormatProperty, readonly ShapeKind[]> = {
 };
 
 /** Excel's form controls, whose look is VML and which Excel does not rotate. */
-export const SHEET_CONTROLS: readonly ShapeKind[] = [
+const SHEET_CONTROLS: readonly ShapeKind[] = [
 	'button', 'checkBox', 'optionButton', 'dropDown', 'listBox', 'scrollBar', 'spinner',
 	'label', 'groupBox', 'editBox', 'formControl',
 ];

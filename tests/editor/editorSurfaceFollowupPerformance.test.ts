@@ -493,8 +493,8 @@ describe('hover and call-tip document lifetimes', () => {
 
     it.each(['hover', 'signature'] as const)('does not resolve %s against a context arriving after close', async kind => {
         const doc = documentFor('Sub Demo()\nRemoteCall(\nEnd Sub\n');
-        let finish!: (value: {}) => void;
-        const loaded = new Promise<{}>(resolve => { finish = resolve; });
+        let finish!: (value: Record<string, never>) => void;
+        const loaded = new Promise<Record<string, never>>(resolve => { finish = resolve; });
         const resolver = kind === 'hover' ? vi.spyOn(analyzer, 'resolveHover') : vi.spyOn(analyzer, 'resolveSignatureHelp');
         resolver.mockReturnValue(undefined);
         const context = {

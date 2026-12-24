@@ -1172,5 +1172,9 @@
   "vba.refactor.shared.notLocalInProcedure": "'{name}' ba mai canji na gida (local) da aka bayyana a wannan tsarin ba ne.",
   "vba.refactor.shared.projectMissingModule": "Aikin (project) ba shi da module mai suna '{name}'.",
   "vba.refactor.shared.sharesDeclarationLine": "'{name}' yana raba layin bayyaninsa. Raba shi tukuna.",
-  "vba.refactor.shared.staticKeepsValue": "'{name}' Static ne, don haka yana riƙe ƙimarsa tsakanin kira."
+  "vba.refactor.shared.staticKeepsValue": "'{name}' Static ne, don haka yana riƙe ƙimarsa tsakanin kira.",
+  "vba.diag.pastedAttribute": "Layin da aka liƙa '{attribute}' ɓoyayyen bayanin metadata na VBA ne, ba lambar aiki mai inganci a cikin jikin module ba. Cire shi ko yi amfani da bayanin sharhin Rubberduck da ya dace.",
+  "vba.fix.removePastedAttributeLine": "Cire layin Attribute da aka liƙa",
+  "vba.fix.removeAllPastedAttributeLines": "Cire dukkan layukan Attribute da aka liƙa",
+  "rule.pasted-attribute.title": "Layin Attribute VB_* da aka liƙa a cikin jikin module"
 }

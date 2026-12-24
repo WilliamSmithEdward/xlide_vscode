@@ -532,7 +532,7 @@ suite('Completion editor surface', () => {
             await until(() => document.getText() === source || undefined,
                 'undo should restore the source without generating another Smart Enter edit', 4000);
         } catch (error) {
-            throw new Error(`${String(error)}; actual=${JSON.stringify(document.getText())}`);
+            throw new Error(`${String(error)}; actual=${JSON.stringify(document.getText())}`, { cause: error });
         }
     });
     test('Smart Backspace clears a continued comment then its remaining indent', async () => {

@@ -69,6 +69,7 @@ const search = (extra = {}) => send({ type: 'search', pattern: 'needle', scope: 
 
 beforeEach(() => {
     state.messages = []; state.docs = []; state.files = new Map(); state.reply = true;
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
     state.search = require('../../assets/webview/moduleSearchWorker.js').searchModule;
     state.applyEdit.mockReset().mockResolvedValue(true);
     state.confirm.mockReset().mockResolvedValue('Apply replacements');

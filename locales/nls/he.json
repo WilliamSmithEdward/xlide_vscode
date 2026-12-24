@@ -155,5 +155,8 @@
   "tool.xlide_renameQuery.displayName": "XLIDE: שנה שם שאילתת Power Query",
   "tool.xlide_deleteQuery.displayName": "XLIDE: מחק שאילתת Power Query",
   "tool.xlide_previewQuery.displayName": "XLIDE: תצוגה מקדימה של שאילתת Power Query",
-  "mcp.xlide.agentTools.label": "כלי VBA של XLIDE"
+  "mcp.xlide.agentTools.label": "כלי VBA של XLIDE",
+  "config.xlide.smartEnter.omitNextLoopVariable.description": "כאשר Smart Enter סוגר לולאת For או For Each, הוסף Next בלבד מבלי לחזור על שם משתנה הלולאה.",
+  "config.xlide.smartEnter.autoInsertOnErrorGoTo0.description": "בלחיצה על Enter אחרי On Error GoTo <label>, הוסף אוטומטית On Error GoTo 0 תואם מתחת אם עדיין אין אחד כזה בפרוצדורה.",
+  "command.xlide.exportReferenceMap.title": "ייצוא מפת הפניות"
 }

@@ -1,0 +1,224 @@
+/* XLIDE Shape Editor webview styles (StarfallCSS). */
+
+@template xlide-shape-page {
+  @use xlide-page;
+  @use xlide-focus;
+  @use xlide-accent-buttons;
+  line-height: 1.5;
+
+  & .shell {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 24px 16px 96px;
+  }
+
+  & .pageHeader {
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--sf-color-border);
+    margin-bottom: 16px;
+  }
+
+  & h1 {
+    margin: 0;
+    font-size: 22px;
+    line-height: 1.35;
+  }
+
+  & h2 {
+    margin: 0 0 12px;
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  & .sub,
+  & .hint {
+    margin: 4px 0 0;
+    color: var(--sf-color-muted);
+  }
+
+  & .hint:empty {
+    display: none;
+  }
+
+  & .card {
+    @include xlide-surface;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+
+  & .field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 12px;
+    min-width: 0;
+  }
+
+  & .grid,
+  & .colorRow {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 0 16px;
+    align-items: end;
+  }
+
+  & label,
+  & legend {
+    font-weight: 600;
+  }
+
+  & input[type="text"],
+  & textarea,
+  & select {
+    @include xlide-input;
+    width: 100%;
+    min-height: 28px;
+    padding: 4px 8px;
+    border-radius: var(--sf-radius-xs);
+  }
+
+  & select {
+    @include xlide-select;
+    border-radius: var(--sf-radius-xs);
+  }
+
+  & textarea {
+    resize: vertical;
+    font-family: var(--sf-font-mono);
+  }
+
+  & input[type="color"] {
+    width: 64px;
+    height: 32px;
+    padding: 2px;
+    border: 1px solid var(--sf-color-input-border);
+    border-radius: var(--sf-radius-xs);
+    background: var(--sf-color-input-bg);
+  }
+
+  & [aria-invalid="true"] {
+    border-color: var(--sf-color-error-border);
+  }
+
+  & .fieldError {
+    margin: 0;
+    color: var(--sf-color-error-fg);
+  }
+
+  & fieldset {
+    margin: 0 0 12px;
+    padding: 0;
+    border: 0;
+  }
+
+  & .radios,
+  & .checks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+  }
+
+  & .check {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    min-height: 28px;
+    margin-bottom: 8px;
+  }
+
+  & .check label,
+  & .radios label {
+    font-weight: 400;
+  }
+
+  & .check input,
+  & .radios input {
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    margin-top: 2px;
+  }
+
+  & .radios > div {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    min-height: 28px;
+  }
+
+  & .inline {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  & .inline select {
+    flex: 1;
+    min-width: 0;
+  }
+
+  & #goToMacro {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  & .visuallyHidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  & button.danger {
+    color: var(--sf-color-error-fg);
+  }
+
+  & .actions {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 12px 16px;
+    border-top: 1px solid var(--sf-color-border);
+    background: var(--sf-color-bg);
+  }
+
+  & .spacer {
+    flex: 1;
+  }
+
+  & .errorSummary {
+    padding: 12px 16px;
+    margin-bottom: 16px;
+    border: 1px solid var(--sf-color-error-border);
+    border-radius: var(--sf-radius-sm);
+    background: color-mix(in srgb, var(--sf-color-error-bg) 40%, transparent);
+  }
+
+  & .errorSummary p {
+    margin: 0 0 4px;
+    font-weight: 600;
+  }
+
+  & .errorSummary ul {
+    margin: 0;
+    padding-inline-start: 20px;
+  }
+
+  & .errorSummary a {
+    color: var(--sf-color-link);
+  }
+
+  & .status {
+    position: fixed;
+    inset-inline-end: 16px;
+    bottom: 64px;
+    color: var(--sf-color-muted);
+  }
+}

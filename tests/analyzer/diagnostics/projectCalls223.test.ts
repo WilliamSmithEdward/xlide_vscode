@@ -4,7 +4,6 @@
 import { describe, it, expect } from 'vitest';
 import { analyzeModule } from '../../../src/analyzer';
 import { getExcelObjectModel } from '../../../src/analyzer/host/excelObjectModel';
-import { byCode } from '../../helpers/diagnostics';
 
 const HELPERS = [
 	'Private Function Two(ByVal a As Long, ByVal b As Long) As Long',

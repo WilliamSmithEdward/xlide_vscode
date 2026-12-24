@@ -59,7 +59,7 @@ export class OformsWriter {
 }
 
 /** HIMETRIC (0.01 mm) per point: 2540 per inch over 72 points per inch. */
-export const HIMETRIC_PER_POINT = 2540 / 72;
+const HIMETRIC_PER_POINT = 2540 / 72;
 
 export function himetricToPoints(h: number): number {
 	return h / HIMETRIC_PER_POINT;

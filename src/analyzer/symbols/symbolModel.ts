@@ -279,8 +279,10 @@ export interface VbaProjectClassMember {
 	doc?: VbaDoc;
 	/** Source declaration locations for go-to-definition. */
 	definitions?: VbaProjectClassMemberDefinition[];
-	/** True when exported source marks this member as the VBA default member. */
+	/** True when exported source or '@DefaultMember marks this member as the VBA default member. */
 	defaultMember?: boolean;
+	/** True when exported source (VB_UserMemId = -4) or '@Enumerator marks this member as the For Each enumerator. */
+	enumerator?: boolean;
 	/**
 	 * Which setters the property declares. `h.Item = x` compiles only with a
 	 * Property Let and `Set h.Item = x` only with a Property Set (issue #107,

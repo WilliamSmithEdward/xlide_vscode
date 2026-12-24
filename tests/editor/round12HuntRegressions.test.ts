@@ -57,7 +57,7 @@ describe('Round 12 bug, perf, and UIUX regressions', () => {
 
 		const shapeJs = fs.readFileSync(path.join(REPO, 'assets', 'webview', 'shapeEditor.js'), 'utf8');
 		expect(shapeJs).toContain('initialValuesJson');
-		expect(shapeJs).toContain('!event.defaultPrevented && !event.isComposing');
+		expect(shapeJs).toMatch(/!event\.defaultPrevented\s*&&\s*!event\.isComposing/);
 		expect(shapeJs).toContain('child.dataset.errorKey === key');
 
 		const shapeTs = fs.readFileSync(path.join(REPO, 'src', 'shapeEditor.ts'), 'utf8');

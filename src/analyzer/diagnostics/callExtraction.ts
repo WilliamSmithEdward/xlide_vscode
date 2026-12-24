@@ -84,7 +84,7 @@ export interface CallableTypeSignature {
  * `Call Arr(1)` (issue #609, measured in Excel 16.0). A scalar or a typed
  * array result refuses the argument at compile.
  */
-export function callThenIndex(sig: CallableTypeSignature, call: CallArguments): boolean {
+function callThenIndex(sig: CallableTypeSignature, call: CallArguments): boolean {
 	// VBA's own Now, Time and Command give a Variant, which `v = Now(1)`
 	// indexes: it compiles, and raises 13 when it runs. Date is a keyword
 	// there, and Timer, Time$, Command$, Erl and DoEvents refuse the
@@ -484,7 +484,7 @@ export function callableAcceptsZeroArguments(sig: CallableTypeSignature): boolea
 }
 
 /** Describes a procedure's acceptable argument-count range for a message. */
-export function describeArity(required: number, max: number): string {
+function describeArity(required: number, max: number): string {
 	if (max === Infinity) {
 		return `at least ${required} argument${required === 1 ? '' : 's'}`;
 	}

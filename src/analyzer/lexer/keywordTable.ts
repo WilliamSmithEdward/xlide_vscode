@@ -39,7 +39,7 @@ export const STATEMENT_KEYWORDS: readonly string[] = [
 ];
 
 /** rem-keyword (MS-VBAL section 3.3.5.2). */
-export const REM_KEYWORD = 'Rem';
+const REM_KEYWORD = 'Rem';
 
 /** marker-keyword (MS-VBAL section 3.3.5.2). */
 export const MARKER_KEYWORDS: readonly string[] = [
@@ -149,7 +149,7 @@ const KEYWORD_CASING_LISTS: readonly (readonly string[])[] = [
  * `Function Local()` is "Expected: identifier" (Excel 16.0 build 20326,
  * 2026-09-26, issue #98), so it can never be a name.
  */
-export const MEASURED_RESERVED: readonly string[] = ['Local'];
+const MEASURED_RESERVED: readonly string[] = ['Local'];
 
 const RESERVED_IDENTIFIER_LISTS: readonly (readonly string[])[] = [
 	...KEYWORD_CASING_LISTS,

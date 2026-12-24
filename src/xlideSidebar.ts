@@ -29,9 +29,9 @@ import {
     type XlideSidebarProjectChoice,
 } from './xlideSidebarModel';
 import { measurePerformance, startPerformanceTrace } from './performanceTrace';
-import { escapeAttr, escapeHtml, randomNonce } from './webview/html';
+import { escapeAttr, escapeHtml, randomNonce, scriptJson } from './webview/html';
 import { webviewHeadHtml } from './webview/page';
-import { WEBVIEW_BODY_CSS, xlideAccentPaletteCss } from './webview/styles';
+import { getStarfallCss } from './webview/starfallCss';
 import { errorMessage } from './util/errors';
 import { fileExists } from './util/fs';
 import { debounce } from './util/debounce';
@@ -93,7 +93,7 @@ class XlideSidebarProvider implements vscode.WebviewViewProvider {
         this._view = view;
         this._lastRenderedModelJson = undefined;
         this._renderDirty = false;
-        view.webview.options = { enableScripts: true };
+        view.webview.options = { enableScripts: true, localResourceRoots: [] };
         const msgSub = view.webview.onDidReceiveMessage((message: unknown) => {
             void this._handleMessage(message).catch(() => { /* prevent unhandled rejection */ });
         });
@@ -428,13 +428,13 @@ async function sidebarProjectForPath(
 
 function renderXlideSidebarHtml(sections: readonly XlideSidebarNode[], page: XlideSidebarPageOptions = {}): string {
     const nonce = randomNonce();
-    const sidebarI18nJson = JSON.stringify({
+    const sidebarI18nJson = scriptJson({
         copy: uiT('ui.views.sidebar.dialogCopy'),
         copied: uiT('ui.views.sidebar.dialogCopied'),
         copiedStatus: uiT('ui.views.sidebar.dialogCopiedStatus'),
         copyFailedStatus: uiT('ui.views.sidebar.dialogCopyFailedStatus'),
         settingChangeFailed: uiT('ui.views.sidebar.dialogSettingChangeFailed'),
-    }).replace(/</g, '\\u003c');
+    });
     const lang = escapeAttr(getActiveUiLanguage());
     const dir = getActiveUiTextDirection();
     return `<!DOCTYPE html>
@@ -442,417 +442,10 @@ function renderXlideSidebarHtml(sections: readonly XlideSidebarNode[], page: Xli
 <head>
     ${webviewHeadHtml(nonce, 'XLIDE')}
     <style nonce="${nonce}">
-        :root {
-            color-scheme: light dark;
-            ${xlideAccentPaletteCss({
-                surface: 'var(--vscode-sideBar-background)',
-                accentBorder: 'color-mix(in srgb, var(--xlide-accent-blue) 72%, var(--vscode-dropdown-border))',
-            })}
-        }
-        * {
-            box-sizing: border-box;
-        }
-        ${WEBVIEW_BODY_CSS}
-        body {
-            padding: 12px;
-            background: var(--vscode-sideBar-background);
-            line-height: 1.45;
-        }
-        :lang(hi), :lang(mr), :lang(bn), :lang(te), :lang(ar), :lang(arz) {
-            line-height: 1.6;
-        }
-        :lang(ur) {
-            line-height: 1.78;
-        }
-        .shell {
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-            min-width: 0;
-        }
-        .section {
-            border: 1px solid var(--vscode-sideBarSectionHeader-border, var(--vscode-panel-border));
-            border-radius: 6px;
-            background: var(--vscode-sideBar-background);
-            overflow: hidden;
-        }
-        .section.hasCustomSelect {
-            overflow: visible;
-        }
-        .sectionHeader {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-            padding: 8px 10px;
-            min-width: 0;
-            overflow-wrap: break-word;
-            font-weight: 700;
-            color: var(--vscode-sideBarTitle-foreground, var(--vscode-foreground));
-            background: var(--vscode-sideBarSectionHeader-background);
-            border-bottom: 1px solid var(--vscode-sideBarSectionHeader-border, var(--vscode-panel-border));
-        }
-        .sectionBody {
-            display: flex;
-            flex-direction: column;
-        }
-        .row {
-            display: grid;
-            grid-template-columns: 14px minmax(0, 1fr) auto;
-            gap: 8px;
-            align-items: center;
-            padding: 9px 10px;
-            min-width: 0;
-        }
-        .noDotRow {
-            grid-template-columns: minmax(0, 1fr) auto;
-        }
-        .buttonOnlyRow {
-            grid-template-columns: 1fr;
-        }
-        .buttonOnlyRow button {
-            width: 100%;
-        }
-        .row + .row {
-            border-top: 1px solid var(--vscode-panel-border);
-        }
-        .dot {
-            width: 9px;
-            height: 9px;
-            border-radius: 50%;
-            background: var(--vscode-descriptionForeground);
-            box-shadow: 0 0 0 2px color-mix(in srgb, currentColor 10%, transparent);
-        }
-        .pass {
-            background: var(--vscode-testing-iconPassed);
-        }
-        .warn {
-            background: var(--vscode-testing-iconQueued, var(--vscode-editorWarning-foreground));
-        }
-        .fail {
-            background: var(--vscode-testing-iconFailed);
-        }
-        .unknown {
-            background: var(--vscode-descriptionForeground);
-        }
-        .rowText {
-            min-width: 0;
-        }
-        .label {
-            font-weight: 600;
-            color: var(--vscode-foreground);
-            overflow-wrap: break-word;
-            white-space: normal;
-        }
-        .description {
-            margin-top: 1px;
-            color: var(--vscode-descriptionForeground);
-            overflow-wrap: break-word;
-            white-space: normal;
-        }
-        button {
-            border: 1px solid var(--vscode-button-border, transparent);
-            border-radius: 4px;
-            padding: 4px 8px;
-            color: var(--vscode-button-foreground);
-            background: var(--vscode-button-background);
-            font: inherit;
-            cursor: pointer;
-            min-height: 24px;
-        }
-        button:hover {
-            background: var(--vscode-button-hoverBackground);
-        }
-        button:disabled {
-            opacity: 0.55;
-            cursor: default;
-        }
-        button:disabled:hover {
-            background: var(--vscode-button-secondaryBackground);
-        }
-        button.secondary {
-            color: var(--vscode-button-secondaryForeground);
-            background: var(--vscode-button-secondaryBackground);
-        }
-        button.secondary:hover {
-            background: var(--vscode-button-secondaryHoverBackground);
-        }
-        .actionGrid {
-            display: grid;
-            grid-template-columns: 1fr;
-            gap: 8px;
-            padding: 10px;
-        }
-        .actionCard {
-            width: 100%;
-            text-align: start;
-            padding: 8px 9px;
-            border-color: var(--vscode-button-secondaryBackground);
-        }
-        .actionCard .label {
-            color: inherit;
-        }
-        .actionCard .description {
-            color: color-mix(in srgb, currentColor 74%, transparent);
-        }
-        .selectRow {
-            grid-template-columns: 14px minmax(0, 1fr);
-        }
-        .selectRow.noDotRow {
-            grid-template-columns: minmax(0, 1fr);
-        }
-        .customSelect {
-            position: relative;
-            margin-top: 7px;
-        }
-        .selectButton {
-            width: 100%;
-            min-height: 30px;
-            display: grid;
-            grid-template-columns: minmax(0, 1fr) auto;
-            gap: 8px;
-            align-items: center;
-            border-color: var(--xlide-accent-border);
-            color: var(--vscode-dropdown-foreground);
-            background: var(--vscode-dropdown-background);
-            text-align: start;
-        }
-        .selectButton:hover,
-        .selectButton[aria-expanded="true"] {
-            background: color-mix(in srgb, var(--xlide-accent-blue) 18%, var(--vscode-dropdown-background));
-        }
-        .selectButton:focus {
-            outline: 1px solid var(--xlide-accent-border);
-            outline-offset: 1px;
-        }
-        .selectButtonLabel {
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-            line-height: 1.55;
-            padding-block: 1px;
-        }
-        .selectChevron {
-            color: var(--vscode-descriptionForeground);
-            font-size: 12px;
-        }
-        .selectMenu {
-            position: absolute;
-            z-index: 20;
-            inset-inline: 0;
-            top: calc(100% + 3px);
-            max-height: 320px;
-            overflow: auto;
-            border: 1px solid var(--xlide-accent-border);
-            border-radius: 4px;
-            padding: 2px;
-            background: var(--vscode-dropdown-background);
-            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.32);
-        }
-        .selectMenu[hidden] {
-            display: none;
-        }
-        .selectMenu.flipUp {
-            top: auto;
-            bottom: calc(100% + 4px);
-            max-height: 320px;
-            overflow-y: auto;
-        }
-        .selectOption {
-            width: 100%;
-            min-height: 28px;
-            display: block;
-            border: 0;
-            border-radius: 3px;
-            padding: 5px 7px;
-            line-height: 1.5;
-            color: var(--vscode-dropdown-foreground);
-            background: transparent;
-            text-align: start;
-            overflow-wrap: anywhere;
-        }
-        .ltrPath,
-        .selectOption[data-select-id="project.targetProject"]:not([data-select-value=""]) {
-            direction: ltr;
-            unicode-bidi: isolate;
-            text-align: start;
-        }
-        .selectOption:hover,
-        .selectOption:focus {
-            outline: none;
-            background: var(--vscode-list-hoverBackground);
-        }
-        .selectOption[aria-selected="true"] {
-            color: var(--vscode-button-foreground);
-            background: var(--xlide-accent-background);
-        }
-        .selectOption[aria-selected="true"]:hover,
-        .selectOption[aria-selected="true"]:focus {
-            background: var(--xlide-accent-hover-background);
-        }
-        .empty {
-            padding: 10px;
-            color: var(--vscode-descriptionForeground);
-        }
-        /* A sidebar is narrow, so the card takes its full width behind a slim
-           margin rather than floating as a fixed-width dialog would. */
-        .dialogBackdrop {
-            position: fixed;
-            inset: 0;
-            z-index: 50;
-            display: flex;
-            align-items: flex-start;
-            justify-content: center;
-            padding: 20px 8px 8px;
-            background: rgba(0, 0, 0, 0.35);
-        }
-        .dialogBackdrop[hidden] {
-            display: none;
-        }
-        .dialogCard {
-            width: 100%;
-            max-height: 100%;
-            overflow: auto;
-            background: var(--vscode-editorWidget-background, var(--vscode-sideBar-background));
-            border: 1px solid var(--vscode-editorWidget-border, var(--vscode-panel-border));
-            border-radius: 6px;
-            box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
-            padding-bottom: 4px;
-        }
-        .dialogHead {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-            padding: 10px 12px 6px;
-        }
-        .dialogTitle {
-            min-width: 0;
-            overflow-wrap: break-word;
-            font-size: 15px;
-            font-weight: 600;
-        }
-        .dialogClose {
-            flex-shrink: 0;
-            width: 24px;
-            height: 24px;
-            min-height: 0;
-            padding: 0;
-            border: 0;
-            background: transparent;
-            color: inherit;
-            font-size: 16px;
-            line-height: 1;
-            opacity: 0.75;
-        }
-        .dialogClose:hover {
-            opacity: 1;
-            background: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.2));
-        }
-        /* The agent instructions: steps for the person, then the text for the
-           agent in a box that can be selected and scrolled but not edited. */
-        .agentCard {
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-            padding-bottom: 12px;
-        }
-        .agentSteps {
-            margin: 0;
-            padding-block: 0;
-            padding-inline: 30px 12px;
-            line-height: 1.5;
-            overflow-wrap: anywhere;
-        }
-        .agentSteps li + li {
-            margin-top: 4px;
-        }
-        .agentSteps code {
-            font-family: var(--vscode-editor-font-family, monospace);
-            font-size: 0.95em;
-            overflow-wrap: anywhere;
-            direction: ltr;
-            unicode-bidi: isolate;
-        }
-        .agentTextLabel {
-            padding: 0 12px;
-            font-weight: 600;
-        }
-        .agentText {
-            display: block;
-            width: calc(100% - 24px);
-            margin: -6px 12px 0;
-            min-height: 180px;
-            height: 45vh;
-            resize: vertical;
-            padding: 6px 8px;
-            border: 1px solid var(--vscode-input-border, var(--vscode-panel-border));
-            border-radius: 4px;
-            color: var(--vscode-input-foreground);
-            background: var(--vscode-input-background);
-            font-family: var(--vscode-editor-font-family, monospace);
-            font-size: 12px;
-            line-height: 1.45;
-            direction: ltr;
-            unicode-bidi: isolate;
-            text-align: left;
-        }
-        .agentText:focus {
-            outline: 1px solid var(--vscode-focusBorder);
-            outline-offset: -1px;
-        }
-        .agentActions {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 8px;
-            padding: 0 12px;
-        }
-        .agentActions button {
-            min-width: 72px;
-            flex-shrink: 0;
-            white-space: nowrap;
-        }
-        .agentStatus {
-            flex: 1 1 100%;
-            min-width: 0;
-            overflow-wrap: anywhere;
-            color: var(--vscode-descriptionForeground);
-        }
-        /* The mirroring toggle, set apart from the steps above it. */
-        .agentMirror {
-            margin: 0 12px;
-            padding: 8px 10px;
-            border: 1px solid var(--vscode-editorWidget-border, var(--vscode-panel-border));
-            border-radius: 4px;
-        }
-        .agentMirrorToggle {
-            display: flex;
-            align-items: flex-start;
-            gap: 8px;
-            font-weight: 600;
-            cursor: pointer;
-        }
-        .agentMirrorToggle input {
-            flex-shrink: 0;
-            margin: 2px 0 0;
-            width: 16px;
-            height: 16px;
-        }
-        .agentMirrorHint {
-            margin-block: 4px 0;
-            margin-inline: 24px 0;
-            line-height: 1.45;
-            color: var(--vscode-descriptionForeground);
-        }
-        .agentMirror .agentStatus:not(:empty) {
-            display: block;
-            margin-block: 4px 0;
-            margin-inline: 24px 0;
-        }
+${getStarfallCss()}
     </style>
 </head>
-<body>
+<body data-sf="xlide-sidebar-page">
     <main class="shell">
         ${sections.map((section) => renderSection(section, page)).join('')}
     </main>
@@ -1414,8 +1007,8 @@ function slugId(value: string): string {
 
 export {
     XlideSidebarProvider,
-    type XlideSidebarRegistration,
+    
     registerXlideSidebar,
     renderXlideSidebarHtml,
-    projectFiles,
+    
 };

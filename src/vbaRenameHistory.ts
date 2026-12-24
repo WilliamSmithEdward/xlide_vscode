@@ -13,7 +13,7 @@
 //
 // Kept free of any `vscode` import so the bookkeeping can be unit-tested.
 
-export interface RenamedModuleImage {
+interface RenamedModuleImage {
     moduleName: string;
     /** Module source exactly as read immediately before the rename was written. */
     before: string;

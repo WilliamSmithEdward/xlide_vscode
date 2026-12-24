@@ -117,9 +117,35 @@ function ruleSpecificDiagnosticCodeActions(
 		case 'doc-returns-unexpected':
 		case 'doc-tag-duplicate':
 			return docCommentFixActions(diagnostic);
+		case 'pasted-attribute':
+			return pastedAttributeActions(diagnostic);
 		default:
 			return [];
 	}
+}
+
+function pastedAttributeActions(
+	diagnostic: VbaDiagnosticCodeActionInput,
+): VbaDiagnosticCodeAction[] {
+	const data = diagnostic.data?.pastedAttribute;
+	if (!data) {
+		return [];
+	}
+	const actions: VbaDiagnosticCodeAction[] = [{
+		title: t('vba.fix.removePastedAttributeLine'),
+		kind: 'quickfix',
+		isPreferred: true,
+		edits: [data.removeLineEdit],
+	}];
+	if (data.removeAllEdits && data.removeAllEdits.length > 1) {
+		actions.push({
+			title: t('vba.fix.removeAllPastedAttributeLines'),
+			kind: 'quickfix',
+			isPreferred: false,
+			edits: data.removeAllEdits,
+		});
+	}
+	return actions;
 }
 
 /** The analyzer works out a doc comment's fixes; each one is an action. */

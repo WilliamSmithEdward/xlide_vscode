@@ -1,0 +1,119 @@
+/* XLIDE Language Picker webview styles (StarfallCSS). */
+
+@template xlide-picker-page {
+  @use xlide-page;
+  padding: 20px 24px;
+  max-width: 600px;
+  line-height: 1.55;
+
+  & h1 {
+    margin: 0 0 12px;
+    font-size: 1.35em;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  & .banner {
+    margin: 0 0 18px;
+    padding: 10px 12px;
+    border-inline-start: 3px solid var(--sf-color-accent-border);
+    background: var(--sf-color-quote-bg);
+    border-radius: var(--sf-radius-xs);
+    overflow-wrap: anywhere;
+  }
+
+  & .field {
+    margin: 0 0 16px;
+  }
+
+  & .field label {
+    display: block;
+    margin-bottom: 6px;
+    font-weight: 600;
+  }
+
+  & select {
+    @include xlide-select;
+    width: 100%;
+    max-width: 400px;
+    min-width: 0;
+    min-height: 34px;
+    line-height: 1.55;
+    padding: 6px 8px;
+    border-radius: var(--sf-radius-xs);
+  }
+
+  & select:focus {
+    outline: 1px solid var(--sf-color-focus);
+  }
+
+  & .checkboxRow {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin: 0 0 18px;
+    cursor: pointer;
+  }
+
+  & .checkboxRow input {
+    flex-shrink: 0;
+    margin: 3px 0 0;
+    width: 15px;
+    height: 15px;
+  }
+
+  & .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 0 22px;
+  }
+
+  & button {
+    @include xlide-btn-base;
+    flex-shrink: 0;
+    white-space: nowrap;
+    min-height: 32px;
+    line-height: 1.45;
+    padding: 6px 14px;
+    border-color: transparent;
+    border-radius: var(--sf-radius-xs);
+  }
+
+  & button.primary {
+    @include xlide-btn-primary;
+  }
+
+  & button.primary:hover {
+    background: var(--sf-color-btn-hover);
+  }
+
+  & button.secondary {
+    @include xlide-btn-secondary;
+  }
+
+  & button.secondary:hover {
+    background: var(--sf-color-btn-secondary-hover);
+  }
+
+  & .disclaimer {
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px solid var(--sf-color-border);
+    font-size: 0.9em;
+    color: var(--sf-color-muted);
+    overflow-wrap: anywhere;
+  }
+
+  & a {
+    @include xlide-ltr-isolate;
+    color: var(--sf-color-link);
+    text-decoration: none;
+    display: inline-block;
+    overflow-wrap: anywhere;
+  }
+
+  & a:hover {
+    text-decoration: underline;
+  }
+}

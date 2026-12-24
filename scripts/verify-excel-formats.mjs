@@ -93,7 +93,7 @@ function main(svc, workDir) {
     if (completed.stderr?.trim()) { process.stderr.write(completed.stderr); }
 
     const results = JSON.parse(fs.readFileSync(path.join(workDir, 'results.json'), 'utf8')
-        .replace(/^﻿/, ''));
+        .replace(/^\uFEFF/, ''));
     let failed = 0;
     for (const [extension, , expectAddin, expectFormat] of FORMATS) {
         const name = `Probe${extension}`;
@@ -130,7 +130,7 @@ if (!excelComRegistered()) {
 }
 
 const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'xlide-formats-'));
-let failed = 1;
+let failed;
 try {
     failed = main(await loadProjectService(workDir), workDir);
 } finally {

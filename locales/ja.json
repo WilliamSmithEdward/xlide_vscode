@@ -1172,5 +1172,9 @@
   "vba.refactor.shared.notLocalInProcedure": "'{name}' はこのプロシージャ内で宣言されたローカル変数ではありません。",
   "vba.refactor.shared.projectMissingModule": "プロジェクトに '{name}' という名前のモジュールがありません。",
   "vba.refactor.shared.sharesDeclarationLine": "'{name}' は他の宣言と同じ行に記述されています。先に宣言を分割してください。",
-  "vba.refactor.shared.staticKeepsValue": "'{name}' は Static であるため、呼び出し間で値が保持されます。"
+  "vba.refactor.shared.staticKeepsValue": "'{name}' は Static であるため、呼び出し間で値が保持されます。",
+  "vba.diag.pastedAttribute": "貼り付けられた '{attribute}' 行は非表示の VBA モジュールメタデータであり、モジュール本体内の有効なコードではありません。削除するか、対応する Rubberduck コメント注釈を使用してください。",
+  "vba.fix.removePastedAttributeLine": "貼り付けられた Attribute 行を削除",
+  "vba.fix.removeAllPastedAttributeLines": "貼り付けられたすべての Attribute 行を削除",
+  "rule.pasted-attribute.title": "モジュール本体に貼り付けられた Attribute VB_* 行"
 }

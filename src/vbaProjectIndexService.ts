@@ -52,7 +52,7 @@ const PROJECT_INDEX_CONTEXT_TTL_MS = 10 * 60_000;
 
 export type VbaProjectViewMode = 'live' | 'strict';
 
-export interface VbaProjectModuleMetadata {
+interface VbaProjectModuleMetadata {
     moduleName: string;
     moduleType?: string;
     moduleKind: ModuleSymbolKind;

@@ -175,5 +175,5 @@ export {
     recordPerformanceTrace,
     setPerformanceTraceLogger,
     startPerformanceTrace,
-    type PerformanceTraceEntry,
+    
 };

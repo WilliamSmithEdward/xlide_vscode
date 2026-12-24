@@ -1,4 +1,4 @@
-export type VbaTestHostOracleIssueCode =
+type VbaTestHostOracleIssueCode =
     | 'empty-trace'
     | 'single-owned-host-instance'
     | 'attached-host-instance'
@@ -24,8 +24,8 @@ export interface VbaTestHostOracleIssue {
     eventIndex?: number;
 }
 
-export type VbaTestMacroOutcome = 'passed' | 'failed' | 'timeout' | 'hung' | 'modal-blocked' | 'runner-error';
-export type VbaTestHostPhase =
+type VbaTestMacroOutcome = 'passed' | 'failed' | 'timeout' | 'hung' | 'modal-blocked' | 'runner-error';
+type VbaTestHostPhase =
     | 'host-create'
     | 'file-open'
     | 'file-close'

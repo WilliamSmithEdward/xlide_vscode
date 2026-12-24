@@ -203,7 +203,7 @@ suite('The MCP server\'s edits, mirrored', () => {
 			await settle();
 			const state = await viewState();
 			assert.deepEqual(modules(state), [`module:${moduleName}`], `${after}: ${JSON.stringify(state)}`);
-			assert.deepEqual(state.selected, [`sub:Sub ${moduleName}Second`], `${after}: ${JSON.stringify(state)}`);
+			assert.deepEqual(state.selected, [`sub:${moduleName}Second`], `${after}: ${JSON.stringify(state)}`);
 		}
 
 		suiteSetup(async () => {

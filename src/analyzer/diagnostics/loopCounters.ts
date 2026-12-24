@@ -363,7 +363,7 @@ function wholeNumber(toks: readonly VbaToken[]): number | undefined {
 }
 
 /** A bound: a whole number, or an atom plus or minus one. */
-export function counterValue(tokens: readonly VbaToken[]): CounterValue | undefined {
+function counterValue(tokens: readonly VbaToken[]): CounterValue | undefined {
 	const toks = tokens.filter((tok) => tok.kind !== 'comment');
 	const whole = wholeNumber(toks);
 	if (whole !== undefined) {
@@ -560,7 +560,7 @@ function blockMayLeave(source: string, body: readonly BodyNode[]): boolean {
 }
 
 /** The number a counter value is, given what each atom is; undefined when an atom is unknown. */
-export function counterNumber(
+function counterNumber(
 	value: CounterValue | undefined,
 	counter: LoopCounter,
 	atomValue: (atom: CounterAtom, counter: LoopCounter) => number | undefined,

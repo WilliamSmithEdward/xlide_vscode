@@ -1172,5 +1172,9 @@
   "vba.refactor.shared.notLocalInProcedure": "'{name}' не является локальной переменной, объявленной в этой процедуре.",
   "vba.refactor.shared.projectMissingModule": "В проекте нет модуля с именем '{name}'.",
   "vba.refactor.shared.sharesDeclarationLine": "'{name}' находится в одной строке объявления с другими элементами. Сначала разделите объявление.",
-  "vba.refactor.shared.staticKeepsValue": "'{name}' объявлен как Static, поэтому сохраняет свое значение между вызовами."
+  "vba.refactor.shared.staticKeepsValue": "'{name}' объявлен как Static, поэтому сохраняет свое значение между вызовами.",
+  "vba.diag.pastedAttribute": "Вставленная строка '{attribute}' является скрытыми метаданными модуля VBA, а не допустимым кодом в теле модуля. Удалите её или используйте соответствующую аннотацию комментария Rubberduck.",
+  "vba.fix.removePastedAttributeLine": "Удалить вставленную строку Attribute",
+  "vba.fix.removeAllPastedAttributeLines": "Удалить все вставленные строки Attribute",
+  "rule.pasted-attribute.title": "Вставленная строка Attribute VB_* в теле модуля"
 }

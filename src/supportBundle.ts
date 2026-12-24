@@ -31,7 +31,7 @@ export interface SupportBundleProjectSummary {
     activeModuleType?: string;
 }
 
-export interface SupportBundleAnonymizedAnalysisModule {
+interface SupportBundleAnonymizedAnalysisModule {
     moduleIndex: number;
     moduleType: string;
     problemCount: number;

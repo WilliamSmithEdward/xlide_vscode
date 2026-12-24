@@ -16,7 +16,7 @@ it.skipIf(!process.env.XLIDE_PERF_WORKBOOK)('profiles the actual large class aft
             const before = performance.now(); const result = run(); times[name] = performance.now() - before; return result;
         };
         const tokens = measure('tokenize', () => tokenizeCached(source));
-        const ast = measure('parse', () => parseModule(source));
+        measure('parse', () => parseModule(source));
         measure('symbols', () => editorModuleSymbols('ROneCOne', 'class', source));
         const project = measure('singleModuleIndex', () => buildLiveVbaProjectIndex([{ moduleName: 'ROneCOne', moduleKind: 'class', source }]));
         measure('editorProjection', () => projectEditorSymbolContextForModule(project, 'ROneCOne'));

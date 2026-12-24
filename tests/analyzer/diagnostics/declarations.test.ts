@@ -7,7 +7,6 @@ import { analyzeModule } from '../../../src/analyzer';
 import { byCode, expectDiagnostic, expectDiagnostics, spanText } from '../../helpers/diagnostics';
 import {
 	analyzeProjectModule,
-	projectClassMembers,
 	visibleProjectNonTypeNames,
 	visibleProjectTypes,
 } from './helpers';

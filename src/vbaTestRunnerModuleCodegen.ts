@@ -66,7 +66,7 @@ export function buildVbaTestDirectRunnerModule(
     ].join('\r\n');
 }
 
-export function validateVbaTestDispatcherIdentifiers(
+function validateVbaTestDispatcherIdentifiers(
     tests: readonly VbaTestCase[],
     runnerModuleName = XLIDE_TEST_RUNNER_MODULE_NAME,
 ): void {

@@ -87,7 +87,7 @@ function definition(length: number, kind: number, row: number, page: number, sta
 }
 
 /** A fresh long-value page, taken from the free map. */
-export function newLongValuePage(store: AccessPageStore, stamp = 0): number {
+function newLongValuePage(store: AccessPageStore, stamp = 0): number {
 	const page = allocatePage(store);
 	const raw = Buffer.alloc(ACCESS_PAGE_SIZE);
 	raw[0] = PAGE_DATA;

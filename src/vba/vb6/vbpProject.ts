@@ -28,7 +28,7 @@ export interface VbpModuleRef {
 }
 
 /** One `Reference=*\G{GUID}#major.minor#lcid#path#description` line. */
-export interface VbpReference {
+interface VbpReference {
 	guid: string;
 	version: string;
 	lcid: string;
@@ -39,7 +39,7 @@ export interface VbpReference {
 }
 
 /** One `Object={GUID}#version#0; file.ocx` line. */
-export interface VbpObject {
+interface VbpObject {
 	guid: string;
 	version: string;
 	file: string;
@@ -48,7 +48,7 @@ export interface VbpObject {
 }
 
 /** A manifest line as read: the raw text, and its key/value when it has one. */
-export interface VbpLine {
+interface VbpLine {
 	raw: string;
 	/** The `[Section]` the line sits under, when any. */
 	section?: string;

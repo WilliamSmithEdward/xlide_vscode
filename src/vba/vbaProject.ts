@@ -119,7 +119,7 @@ export function readDirRecords(raw: Buffer): DirRecord[] {
 		pos = dataEnd;
 		out.push({ id, start, dataStart, dataEnd, end: pos });
 		if (id === REC_DIR_TERMINATOR) {
-			pos += 4; // trailing reserved u32
+			// Followed by trailing reserved u32.
 			break;
 		}
 	}
@@ -824,7 +824,7 @@ export function serializeProjectStream(
  * so Office regenerates p-code rather than trusting a stale cache after a
  * mutating save ([MS-OVBA] 2.3.4.1).
  */
-export function invalidateVbaProjectCache(
+function invalidateVbaProjectCache(
 	cfb: Cfb,
 	storage: string | undefined = 'VBA',
 ): boolean {

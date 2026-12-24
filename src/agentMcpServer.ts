@@ -40,7 +40,7 @@ export interface AgentMcpToolManifestEntry {
     inputSchema?: Record<string, unknown>;
 }
 
-export interface AgentMcpToolCallResult {
+interface AgentMcpToolCallResult {
     text: string;
     isError?: boolean;
 }

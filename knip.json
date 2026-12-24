@@ -1,0 +1,29 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "entry": [
+    "src/analyzer/index.ts",
+    "src/analyzer/i18n.ts",
+    "src/extensionAssetsWeb.ts",
+    "src/enginePrimingWeb.ts",
+    "src/officeHostLauncherWeb.ts",
+    "src/platformFeaturesWeb.ts",
+    "src/util/fsWeb.ts",
+    "src/util/osPlatformWeb.ts",
+    "src/util/powershellWeb.ts",
+    "src/util/webBuffer.ts",
+    "src/util/webBufferInject.ts",
+    "src/util/webCrypto.ts",
+    "src/util/webPath.ts",
+    "src/util/workspaceFilesWeb.ts",
+    "src/vba/containerCodecWeb.ts",
+    "src/vba/hostPlatformWeb.ts",
+    "webBuild.js"
+  ],
+  "project": ["src/**/*.ts", "tests/**/*.ts"],
+  "ignore": ["syntax_corpus/**", "src/vba/access/accessDesignTable.ts"],
+  "ignoreDependencies": ["@types/vscode", "@vscode/test-electron"],
+  "ignoreBinaries": ["jq", "tasklist.exe", "taskkill.exe", "reg", "libreoffice"],
+  "ignoreIssues": {
+    "tests/**": ["unresolved", "exports", "types"]
+  }
+}

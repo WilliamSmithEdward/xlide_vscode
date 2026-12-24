@@ -199,7 +199,7 @@ export function registerXlideLocalization(options: XlideLocalizationOptions): Xl
             'xlide.languagePicker',
             LOCALIZATION_POPUP_COPY[initialLanguage].title,
             vscode.ViewColumn.Active,
-            { enableScripts: true, retainContextWhenHidden: false },
+            { enableScripts: true, retainContextWhenHidden: false, localResourceRoots: [] },
         );
         activePopupPanel = panel;
         panel.webview.html = renderLanguagePickerHtml(initialLanguage, showDontShowAgain, initialDismissed);

@@ -1172,5 +1172,9 @@
   "vba.refactor.shared.notLocalInProcedure": "'{name}' 不是在此程序中宣告的區域變數。",
   "vba.refactor.shared.projectMissingModule": "專案中沒有名為 '{name}' 的模組。",
   "vba.refactor.shared.sharesDeclarationLine": "'{name}' 與其他項目共用同一行宣告。請先將其拆開。",
-  "vba.refactor.shared.staticKeepsValue": "'{name}' 為 Static，因此在多次呼叫之間會保留其值。"
+  "vba.refactor.shared.staticKeepsValue": "'{name}' 為 Static，因此在多次呼叫之間會保留其值。",
+  "vba.diag.pastedAttribute": "貼上的 '{attribute}' 行是隱藏的 VBA 模組中繼資料，並非模組主體中的有效程式碼。請將其移除或改用對應的 Rubberduck 註解標註。",
+  "vba.fix.removePastedAttributeLine": "移除貼上的 Attribute 行",
+  "vba.fix.removeAllPastedAttributeLines": "移除所有貼上的 Attribute 行",
+  "rule.pasted-attribute.title": "模組主體中貼上的 Attribute VB_* 行"
 }

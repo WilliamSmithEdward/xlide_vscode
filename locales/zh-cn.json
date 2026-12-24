@@ -1172,5 +1172,9 @@
   "vba.refactor.shared.notLocalInProcedure": "'{name}' 不是在此过程中声明的局部变量。",
   "vba.refactor.shared.projectMissingModule": "此工程中没有名为 '{name}' 的模块。",
   "vba.refactor.shared.sharesDeclarationLine": "'{name}' 与其他变量共用同一声明行，请先拆分。",
-  "vba.refactor.shared.staticKeepsValue": "'{name}' 为 Static 变量，会在多次调用之间保留其值。"
+  "vba.refactor.shared.staticKeepsValue": "'{name}' 为 Static 变量，会在多次调用之间保留其值。",
+  "vba.diag.pastedAttribute": "粘贴的 '{attribute}' 行是隐藏的 VBA 模块元数据，并非模块正文中的有效代码。请将其删除或改用对应的 Rubberduck 注释标注。",
+  "vba.fix.removePastedAttributeLine": "删除粘贴的 Attribute 行",
+  "vba.fix.removeAllPastedAttributeLines": "删除所有粘贴的 Attribute 行",
+  "rule.pasted-attribute.title": "模块正文中粘贴的 Attribute VB_* 行"
 }

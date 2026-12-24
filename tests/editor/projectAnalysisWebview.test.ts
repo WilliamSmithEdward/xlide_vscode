@@ -278,8 +278,8 @@ describe('project analysis webview', () => {
             },
         );
 
-        expect(html).toContain('<strong>0</strong><span>Suppressed</span>');
-        expect(html).toContain('<strong>1</strong><span>Untracked</span>');
+        expect(html).toContain('<strong data-sf="xlide-stat::value">0</strong><span data-sf="xlide-stat::label">Suppressed</span>');
+        expect(html).toContain('<strong data-sf="xlide-stat::value">1</strong><span data-sf="xlide-stat::label">Untracked</span>');
         expect(html).toContain('data-suppressed="yes"');
         expect(html).toContain('data-status="untracked"');
         expect(html).toContain('<span class="cell status">Untracked Globally</span>');

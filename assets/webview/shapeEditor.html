@@ -6,7 +6,7 @@
 {{css}}
     </style>
 </head>
-<body>
+<body data-sf="xlide-shape-page">
     <main class="shell">
         <header class="pageHeader">
             <h1 id="title"></h1>
@@ -199,6 +199,11 @@
         </footer>
         <div class="status" id="status" role="status" aria-live="polite"></div>
     </main>
+    <script type="application/json" id="xlide-model">{{modelJson}}</script>
+    <script type="application/json" id="xlide-i18n">{{i18nJson}}</script>
+    <script nonce="{{nonce}}">
+{{commonScript}}
+    </script>
     <script nonce="{{nonce}}">
 {{js}}
     </script>

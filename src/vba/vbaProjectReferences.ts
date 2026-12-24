@@ -36,7 +36,7 @@ export const MSFORMS_TYPELIB_GUID = '{0D452EE1-E08F-101A-852E-02608C4D0BB4}';
  * writes, measured on a machine whose registry points at a different location
  * entirely, so it is what the format carries rather than what is installed.
  */
-export const MSFORMS_DEFAULT_PATH = 'C:\\WINDOWS\\system32\\FM20.DLL';
+const MSFORMS_DEFAULT_PATH = 'C:\\WINDOWS\\system32\\FM20.DLL';
 const MSFORMS_DESCRIPTION = 'Microsoft Forms 2.0 Object Library';
 /** A control reference's twiddled libid is the null one; the real identity is the extended half. */
 const NULL_LIBID = '*\\G{00000000-0000-0000-0000-000000000000}#0.0#0##';

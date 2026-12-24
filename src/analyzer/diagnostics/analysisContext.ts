@@ -63,7 +63,7 @@ export interface VbaDiagnostic {
 	walkMemberStart?: number;
 }
 
-export interface VbaMissingRequiredArgumentPlaceholderData {
+interface VbaMissingRequiredArgumentPlaceholderData {
 	parameterName: string;
 	edit: {
 		span: Span;
@@ -71,7 +71,7 @@ export interface VbaMissingRequiredArgumentPlaceholderData {
 	};
 }
 
-export interface VbaCreateProcedureStubData {
+interface VbaCreateProcedureStubData {
 	procedureName: string;
 	edit: {
 		span: Span;
@@ -80,7 +80,7 @@ export interface VbaCreateProcedureStubData {
 }
 
 /** A `Dim` the editor can insert for a name Option Explicit says is missing. */
-export interface VbaDeclareVariableData {
+interface VbaDeclareVariableData {
 	variableName: string;
 	/** The type the declaration will name, e.g. `Long` or `Variant`. */
 	declaredType: string;
@@ -91,7 +91,7 @@ export interface VbaDeclareVariableData {
 }
 
 /** The edit that removes a declaration nothing uses. */
-export interface VbaRemoveDeclarationData {
+interface VbaRemoveDeclarationData {
 	variableName: string;
 	edit: {
 		span: Span;
@@ -100,7 +100,7 @@ export interface VbaRemoveDeclarationData {
 }
 
 /** The edit that removes the statements nothing can reach. */
-export interface VbaRemoveUnreachableCodeData {
+interface VbaRemoveUnreachableCodeData {
 	edit: {
 		span: Span;
 		newText: string;
@@ -108,7 +108,7 @@ export interface VbaRemoveUnreachableCodeData {
 }
 
 /** The edit that annotates a Private procedure as a Rubberduck `'@EntryPoint`. */
-export interface VbaMarkEntryPointData {
+interface VbaMarkEntryPointData {
 	procedureName: string;
 	edit: {
 		span: Span;
@@ -117,7 +117,7 @@ export interface VbaMarkEntryPointData {
 }
 
 /** The edit that removes an unused Private procedure (with its attached comments). */
-export interface VbaRemoveProcedureData {
+interface VbaRemoveProcedureData {
 	procedureName: string;
 	edit: {
 		span: Span;
@@ -126,7 +126,7 @@ export interface VbaRemoveProcedureData {
 }
 
 /** The edit that removes an unused line label. */
-export interface VbaRemoveLabelData {
+interface VbaRemoveLabelData {
 	labelName: string;
 	edit: {
 		span: Span;
@@ -144,6 +144,18 @@ export interface VbaDocCommentFix {
 	}[];
 }
 
+/** The edit(s) that remove pasted `Attribute VB_*` lines from a module body. */
+interface VbaPastedAttributeData {
+	removeLineEdit: {
+		span: Span;
+		newText: string;
+	};
+	removeAllEdits?: {
+		span: Span;
+		newText: string;
+	}[];
+}
+
 export interface VbaDiagnosticData {
 	missingRequiredArgumentPlaceholder?: VbaMissingRequiredArgumentPlaceholderData;
 	createProcedureStub?: VbaCreateProcedureStubData;
@@ -156,10 +168,11 @@ export interface VbaDiagnosticData {
 	docCommentFixes?: VbaDocCommentFix[];
 	/** The Office library a missing-reference diagnostic would have the user add. */
 	addLibraryReference?: VbaAddLibraryReferenceData;
+	pastedAttribute?: VbaPastedAttributeData;
 }
 
 /** Which library to add, for the quick fix on a missing reference. */
-export interface VbaAddLibraryReferenceData {
+interface VbaAddLibraryReferenceData {
 	/** The host token the engine adds a reference for: excel, word, ... */
 	library: string;
 }

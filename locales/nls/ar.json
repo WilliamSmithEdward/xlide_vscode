@@ -155,5 +155,8 @@
   "tool.xlide_renameQuery.displayName": "XLIDE: إعادة تسمية استعلام Power Query",
   "tool.xlide_deleteQuery.displayName": "XLIDE: حذف استعلام Power Query",
   "tool.xlide_previewQuery.displayName": "XLIDE: معاينة استعلام Power Query",
-  "mcp.xlide.agentTools.label": "أدوات VBA في XLIDE"
+  "mcp.xlide.agentTools.label": "أدوات VBA في XLIDE",
+  "config.xlide.smartEnter.omitNextLoopVariable.description": "عندما يغلق الإدخال الذكي حلقة For أو For Each، يدرج Next فقط دون تكرار اسم متغير الحلقة.",
+  "config.xlide.smartEnter.autoInsertOnErrorGoTo0.description": "عند الضغط على Enter بعد On Error GoTo <label>، يتم إدراج On Error GoTo 0 مطابق أسفله تلقائياً إذا لم يكن موجوداً بالفعل في الإجراء.",
+  "command.xlide.exportReferenceMap.title": "تصدير خريطة المراجع"
 }

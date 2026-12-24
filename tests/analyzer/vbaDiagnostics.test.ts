@@ -12,7 +12,7 @@ import {
 	projectAnalysisOptionsForModule,
 } from '../../src/vbaProjectAnalysis';
 
-import { byCode, expectDiagnostic } from '../helpers/diagnostics';
+import { byCode } from '../helpers/diagnostics';
 import {
 	analyzeProjectModule,
 	projectClassMembers,

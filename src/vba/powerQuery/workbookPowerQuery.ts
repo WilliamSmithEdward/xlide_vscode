@@ -24,8 +24,6 @@ import {
 	type PowerQueryStep,
 } from './sectionParser';
 
-export const POWER_QUERY_EXCEL_EXTENSIONS = ['xlsx', 'xlsm', 'xlsb', 'xlam', 'xltm'] as const;
-
 export function isPowerQueryExcelPath(filePath: string): boolean {
 	return /\.(xlsx|xlsm|xlsb|xlam|xltm)$/i.test(filePath);
 }
