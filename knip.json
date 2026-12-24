@@ -23,6 +23,8 @@
     "scripts/watch.mjs",
     "scripts/stage-package-nls.mjs",
     "scripts/generate-llms-index.mjs",
+    "scripts/build-starfall.mjs",
+    "scripts/audit-starfall-ui.mjs",
     "vitest.config.ts",
     "vitest.office.config.ts"
   ],

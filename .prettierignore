@@ -14,6 +14,7 @@ syntax_corpus/
 **/*.sf.css
 **/*.sf
 **/starfall-env.d.ts
+assets/webview/xlide.starfall.css
 src/analyzer/host/*ObjectModelData.ts
 src/analyzer/host/excelReferenceMembers.ts
 src/analyzer/host/officeReferenceConstants.ts

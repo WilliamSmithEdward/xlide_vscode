@@ -16,7 +16,7 @@ if (!npmCli) {
   process.exit(1);
 }
 
-const children = ['watch:esbuild', 'watch:tsc'].map((script) =>
+const children = ['watch:starfall', 'watch:esbuild', 'watch:tsc'].map((script) =>
   spawn(process.execPath, [npmCli, 'run', script], { stdio: 'inherit' }),
 );
 

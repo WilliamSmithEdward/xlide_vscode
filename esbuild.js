@@ -1,3 +1,4 @@
+const { execFileSync } = require("child_process");
 const esbuild = require("esbuild");
 const { webLeafSwap, webInject } = require("./webBuild.js");
 
@@ -22,6 +23,13 @@ const esbuildProblemMatcherPlugin = {
 };
 
 async function main() {
+  // Compile StarfallCSS before bundling so webBuild.js's collectBundledAssets()
+  // always embeds the freshly built assets/webview/xlide.starfall.css.
+  execFileSync(process.execPath, ["scripts/build-starfall.mjs"], {
+    cwd: __dirname,
+    stdio: "inherit",
+  });
+
   // Only the extension host code is bundled. Runtime text assets -- the
   // webview templates under assets/webview/ and the test-host sources under
   // assets/testhost/ -- are NOT bundled or copied here: they are read from
