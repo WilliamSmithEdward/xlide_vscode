@@ -14,6 +14,8 @@ import { siteName, siteId, siteIsContainer, siteCacheIndex, type SiteModel } fro
 import { controlKindOfSite, type FormPackage } from './formPackage';
 import { decodeArrayStrings, effectiveVariousPropertyBits, formatOleColor } from './markup';
 import { parseStdFont } from './formStream';
+import { webviewHeadHtml } from '../../webview/page';
+import { getStarfallCss } from '../../webview/starfallCss';
 import { getActiveUiLanguage, getActiveUiTextDirection, getUiMessageSlice, uiT } from '../../uiI18n';
 import '../../uiI18nWebviewsCatalog';
 
@@ -672,274 +674,12 @@ export function renderFormSceneHtml(scene: FormScene, options: FormPreviewOption
 	return `<!DOCTYPE html>
 <html lang="${lang}" dir="${dir}">
 <head>
-<meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'nonce-${nonce}';">
+${webviewHeadHtml(nonce, caption || 'UserForm', { imgSrc: 'data: blob:', styleSrc: "'unsafe-inline'" })}
 <style>
-	:root { color-scheme: light; }
-	html, body { height: 100%; }
-	body { margin: 0; padding: 0; background: #808080; user-select: none;
-		display: flex; flex-direction: column; overflow: hidden; }
-	/* The scrolling half of the ONE editor: toolbar, canvas, properties.
-	   The markup pane below shares the same document and the same tab. */
-	.work { flex: 1 1 auto; min-height: 0; overflow: auto; position: relative; }
-	.toolbar { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; gap: 4px;
-		align-items: center; background: #2d2d2d; color: #ccc; padding: 6px 10px;
-		font: 12px var(--vscode-font-family, sans-serif); }
-	.toolbar .tool { background: #3c3c3c; color: #ddd; border: 1px solid #555; padding: 2px 8px;
-		border-radius: 3px; cursor: pointer; white-space: nowrap; }
-	/* The blue is ROLLOVER feedback, not a latch: an armed tool shows no
-	   fill (the canvas's crosshair announces placing mode instead). */
-	.toolbar .tool:hover { background: #0e639c; color: #fff; border-color: #1177bb; }
-	.toolbar label { display: flex; gap: 4px; align-items: center; margin-inline-start: 8px; white-space: nowrap; }
-	.toolbar input[type="checkbox"] { flex-shrink: 0; }
-	.toolbar select { background: #3c3c3c; color: #ddd; border: 1px solid #555;
-		border-radius: 3px; font: inherit; }
-	.main { display: flex; align-items: flex-start; direction: ltr; }
-	.stage { padding: 24px; flex: 1; min-width: 0; }
-	/* The pane floats: the aside's gutter wears the designer's own gray, and
-	   the content is a dark card with its own edge and shadow. */
-	.props { width: 240px; flex: none; position: sticky; top: var(--toolbar-h, 40px); box-sizing: border-box;
-		max-height: calc(100vh - var(--toolbar-h, 40px) - 8px); overflow-y: auto; background: #808080; color: #ccc;
-		font: 12px var(--vscode-font-family, sans-serif); padding: 10px; }
-	#propsBody { background: #252526; border: 1px solid #3c3c3c; border-radius: 4px;
-		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); overflow: hidden; padding-bottom: 6px;
-		direction: ltr; unicode-bidi: isolate; }
-	.props .props-head { padding: 6px 10px; font-weight: bold; background: #2d2d2d;
-		position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-	.props .props-head span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.45; }
-	.props .props-sash { position: absolute; left: 0; top: 0; bottom: 0; width: 5px;
-		cursor: col-resize; z-index: 2; }
-	.props .props-sash:hover { background: rgba(14, 99, 156, 0.4); }
-	.props-collapse { background: none; border: none; color: #ccc; cursor: pointer;
-		font: inherit; padding: 0 2px; flex-shrink: 0; }
-	.props-collapse:hover { color: #fff; }
-	.props.collapsed { width: 24px !important; overflow: hidden; }
-	.props.collapsed .row, .props.collapsed .props-head span, .props.collapsed .props-sash { display: none; }
-	.props .row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.22fr); align-items: center;
-		padding: 1px 8px 1px 10px; column-gap: 4px; }
-	.props .row > * { min-width: 0; }
-	.props .row:hover { background: #2a2d2e; }
-	.props label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-		cursor: default; }
-	.props input { width: 100%; min-width: 0; box-sizing: border-box; background: #3c3c3c; color: #ddd;
-		border: 1px solid transparent; padding: 2px 4px; font: inherit; }
-	.props input:focus { border-color: #0e639c; outline: none; }
-	.props input:disabled { color: #888; }
-	.props select { width: 100%; min-width: 0; box-sizing: border-box; background: #3c3c3c; color: #ddd;
-		border: 1px solid transparent; padding: 2px 2px; font: inherit; }
-	.props select:focus { border-color: #0e639c; outline: none; }
-	.props .colorcell { display: flex; gap: 4px; align-items: center; min-width: 0; }
-	.props .swatch { width: 16px; height: 16px; flex: none; border: 1px solid #555;
-		cursor: pointer; background: transparent; padding: 0; }
-	.colorpop { position: fixed; z-index: 30; background: #2d2d2d; border: 1px solid #555;
-		border-radius: 4px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5); padding: 8px; width: 208px; }
-	.colorpop .grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; }
-	.colorpop .grid button { width: 20px; height: 16px; border: 1px solid #555; cursor: pointer;
-		padding: 0; }
-	.colorpop .grid button:hover { outline: 2px solid #0e639c; }
-	.colorpop .sys { margin-top: 6px; max-height: 120px; overflow-y: auto; }
-	.colorpop .sys button { display: flex; gap: 6px; align-items: center; width: 100%;
-		background: none; border: none; color: #ccc; cursor: pointer; font: inherit;
-		padding: 1px 2px; text-align: left; }
-	.colorpop .sys button:hover { background: #3c3c3c; }
-	.colorpop .sys i { width: 12px; height: 12px; flex: none; border: 1px solid #555;
-		display: inline-block; }
-	.toolbar .cmd { background: #3c3c3c; color: #ddd; border: 1px solid #555; padding: 2px 8px;
-		border-radius: 3px; cursor: pointer; font: inherit; white-space: nowrap; }
-	.toolbar .cmd:hover:not(:disabled) { background: #0e639c; color: #fff; border-color: #1177bb; }
-	.toolbar .cmd:disabled { opacity: 0.45; cursor: default; }
-	.toolbar .sep { width: 1px; align-self: stretch; background: #555; margin: 0 4px; }
-	/* The Tab Order dialog, the VBE's own: one list, Move Up and Move Down. */
-	.taborder { position: fixed; z-index: 40; left: 50%; top: 20%; transform: translateX(-50%);
-		background: #252526; color: #ccc; border: 1px solid #555; border-radius: 4px;
-		box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55); padding: 10px; width: min(380px, calc(100vw - 24px));
-		box-sizing: border-box; font: 12px var(--vscode-font-family, sans-serif); }
-	.taborder h3 { margin: 0 0 8px; font-size: 12px; font-weight: bold; overflow-wrap: break-word; }
-	.taborder ol { list-style: none; margin: 0; padding: 0; max-height: 240px; overflow-y: auto;
-		border: 1px solid #3c3c3c; background: #1e1e1e; }
-	.taborder li { padding: 3px 8px; cursor: pointer; display: flex; justify-content: space-between; gap: 8px; direction: ltr; unicode-bidi: isolate; }
-	.taborder li > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.45; direction: ltr; unicode-bidi: isolate; }
-	.taborder li.picked { background: #0e639c; color: #fff; }
-	.taborder li span.at { color: #808080; flex-shrink: 0; direction: ltr; unicode-bidi: isolate; }
-	.taborder li.picked span.at { color: #cfe3f5; }
-	.taborder .row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; justify-content: flex-end; }
-	.taborder button { background: #3c3c3c; color: #ddd; border: 1px solid #555; padding: 3px 10px;
-		border-radius: 3px; cursor: pointer; font: inherit; white-space: nowrap; }
-	.taborder button:hover:not(:disabled) { background: #4a4a4a; }
-	.taborder button:disabled { opacity: 0.45; cursor: default; }
-	.taborder .primary { background: #0e639c; border-color: #1177bb; color: #fff; }
-	.props .fontcell { display: flex; gap: 2px; align-items: center; min-width: 0; }
-	.props .fontdrop { flex: none; width: 16px; align-self: stretch; background: none;
-		border: 1px solid transparent; color: #ccc; cursor: pointer; padding: 0; font-size: 9px; }
-	.props .fontdrop:hover { border-color: #555; }
-	.fontpop { position: fixed; z-index: 30; background: #2d2d2d; border: 1px solid #555;
-		border-radius: 4px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5); padding: 4px; width: 208px;
-		max-height: 240px; overflow-y: auto; }
-	.fontpop button { display: block; width: 100%; background: none; border: none; color: #ccc;
-		cursor: pointer; padding: 2px 6px; text-align: left; font-size: 13px; white-space: nowrap;
-		overflow: hidden; text-overflow: ellipsis; }
-	.fontpop button:hover { background: #3c3c3c; }
-	.fontpop button.current { color: #fff; background: #0e639c; }
-	.dialog { width: ${width}pt; box-shadow: 2px 2px 8px rgba(0,0,0,.5); position: relative; }
-	.dialog.form-selected { outline: 1px dashed #0e639c; outline-offset: 2px; }
-	.form-handle { position: absolute; width: 7px; height: 7px; background: #fff;
-		border: 1px solid #0e639c; z-index: 7; }
-	.titlebar { background: #fff; color: #000; padding: 4px 8px; border-bottom: 1px solid #e5e5e5;
-		font: 9pt 'Segoe UI', Tahoma, sans-serif; display: flex; justify-content: space-between; }
-	.client { position: relative; width: ${width}pt; height: ${height}pt;
-		background: ${formBack}; overflow: hidden; color: ${formFore}; ${formBorder}${formPicture}${formFont} }
-	.rail { position: absolute; background: #d4d0c8; border: 1px solid #a0a0a0; z-index: 3;
-		pointer-events: none; }
-	.rail.v { right: 0; top: 0; bottom: 0; width: 11pt; }
-	.rail.h { left: 0; right: 0; bottom: 0; height: 11pt; }
-	img.cpic { max-width: none; max-height: none; }
-	/* VB6 kinds the MSForms canvas never had: a menu bar, a PictureBox
-	   (a sunken surface without a legend), a Line drawn between its two
-	   points, a Shape in its own shape, a Timer's design-time icon. */
-	.menubar { background: #f0f0f0; border-bottom: 1px solid #a0a0a0; padding: 1px 4px;
-		font: 8.25pt 'MS Sans Serif', Tahoma, sans-serif; color: #000; display: flex; gap: 12px; }
-	.frame.picture { border: 2px inset #d9d9d9; }
-	.frame.picture > .surface { position: absolute; inset: 0; }
-	.foreign > .surface { position: absolute; inset: 0; }
-	.line { background: transparent; border: none; box-shadow: none; overflow: visible; }
-	.line svg { display: block; overflow: visible; }
-	.shape { box-shadow: none; }
-	.timer { background: #f0f0f0; border: 1px solid #808080; display: flex; align-items: center;
-		justify-content: center; font-size: 12pt; }
-	/* A Data control: its record navigator, with the caption between the arrows. */
-	.data { background: #d4d0c8; border: 2px inset #d9d9d9; display: flex; align-items: center; gap: 1px;
-		overflow: hidden; padding: 1px; }
-	.data .nav { background: #d4d0c8; border: 1px outset #f0f0f0; min-width: 14px; text-align: center;
-		font-size: 7pt; line-height: 1.4; }
-	.data .cap { flex: 1 1 auto; text-align: center; overflow: hidden; white-space: nowrap; }
-	/* An OLE container: the empty frame the designer shows until an object is inserted. */
-	.ole { background: #fff; border: 1px solid #a0a0a0; display: flex; align-items: center; justify-content: center;
-		color: #808080; overflow: hidden; }
-	/* While grid snap is on, every design surface shows the 6pt lattice the
-	   snapping answers to, as the VBE's dotted face does. The half-cell
-	   offset centers a dot on each grid point, so dots mark exactly where a
-	   snapped edge lands.
-
-	   A control with no fill of its own is transparent, as a label usually is,
-	   so the lattice shows through its text: it is drawn light enough to read
-	   through rather than dark enough to compete with the glyphs. */
-	body.grid-on [data-surface]::before { content: ''; position: absolute; inset: 0;
-		background-image: radial-gradient(circle, #c9c9c9 0.7px, transparent 0.7px);
-		background-size: 6pt 6pt; background-position: -3pt -3pt; pointer-events: none; }
-	.ctl { position: absolute; box-sizing: border-box; overflow: hidden; white-space: nowrap; }
-	.ctl.selected { outline: 1px dashed #0e639c; outline-offset: 1px; }
-	/* A multi-selection: the ANCHOR keeps the dashed outline and the resize
-	   handles, the others wear a solid tint. Align and Make Same Size read
-	   the anchor, so which control that is has to be visible. */
-	.ctl.co-selected { outline: 2px solid rgba(14, 99, 156, 0.85); outline-offset: 1px; }
-	/* Hover ergonomics, adopted from the vbide designer (settled 2026-08-15):
-	   the control a click would select lights up, and only the DEEPEST hovered
-	   one does - without :has, a Frame outlines under its own children. The
-	   HAND across the whole face because every inch responds to a press; the
-	   four-way MOVE only on the control a press would actually pick up and
-	   carry; a handle keeps its own resize cursor; a drag in flight paints
-	   the whole canvas with its gesture's cursor. */
-	.ctl:hover:not(:has(.ctl:hover)) { outline: 1px solid rgba(74, 106, 157, 0.8); outline-offset: 1px; }
-	.client, .ctl { cursor: pointer; }
-	.ctl.selected { cursor: move; }
-	.ctl.dragging { z-index: 5; opacity: 0.85; pointer-events: none; }
-	.client.gesture-move, .client.gesture-move * { cursor: move !important; }
-	.client.gesture-resize, .client.gesture-resize * { cursor: inherit; }
-	.label { display: flex; align-items: flex-start; }
-	.edit { background: #fff; color: #000; border: 1px solid #7a7a7a; padding: 1px 2px;
-		box-shadow: inset 1px 1px 2px rgba(0, 0, 0, 0.08); }
-	.combo { display: flex; justify-content: space-between; align-items: center; }
-	.combo .drop { border-left: 1px solid #a0a0a0; background: #f0f0f0; align-self: stretch;
-		display: flex; align-items: center; padding: 0 2px; }
-	.opt { display: flex; align-items: center; gap: 4px; }
-	.opt .box { width: 9pt; height: 9pt; background: #fff; border: 1px solid #7a7a7a; flex: none; }
-	.opt .box.on::after { content: '\\2713'; display: block; text-align: center; line-height: 9pt; }
-	.opt .radio { width: 9pt; height: 9pt; background: #fff; border: 1px solid #7a7a7a;
-		border-radius: 50%; flex: none; }
-	.opt .radio.on { background: radial-gradient(circle at center, #000 35%, #fff 40%); }
-	.button { background: linear-gradient(#f6f6f6, #e8e8e8); border: 1px solid #8b8b8b;
-		border-radius: 2px; box-shadow: 0 1px 1px rgba(0, 0, 0, 0.10);
-		display: flex; align-items: center; justify-content: center; }
-	.button.pressed { border-style: inset; }
-	.image, .foreign { border: 1px solid #a0a0a0;
-		background: repeating-linear-gradient(45deg, #ddd 0 6px, #eee 6px 12px);
-		display: flex; align-items: center; justify-content: center; color: #555; font-size: 7pt; }
-	.image.pictured { background: #fff; }
-	.spin { display: flex; flex-direction: column; }
-	.spin span { flex: 1; background: #f0f0f0; border: 1px solid #a0a0a0;
-		display: flex; align-items: center; justify-content: center; font-size: 6pt; }
-	/* No position here: .ctl already places the control absolutely, and that
-	   is the containing block ::after needs. Saying relative again took the
-	   scroll bar out of its stated place and into the flow. */
-	.scroll { background: #d4d0c8; border: 1px solid #a0a0a0; }
-	.scroll::after { content: ''; position: absolute; left: 1px; right: 1px; top: 15%; height: 30%;
-		background: #f0f0f0; border: 1px solid #808080; }
-	.frame { border: 1px solid #bdbdbd; box-shadow: inset 0 0 0 1px #fbfbfb;
-		overflow: visible; }
-	.frame .legend { position: absolute; top: 0; left: 6pt; transform: translateY(-55%);
-		background: ${formBack}; padding: 0 3px; line-height: 1.1; z-index: 1; }
-	.frame .surface { position: absolute; inset: 0; overflow: hidden; background: #f0f0f0; }
-	.tabs { display: flex; gap: 1px; padding: 0 2px; height: 14pt; align-items: flex-end;
-		position: relative; z-index: 1; }
-	.tab { background: #f0f0f0; border: 1px solid #a0a0a0; border-bottom: none;
-		padding: 0 8px 1px; border-radius: 3px 3px 0 0; cursor: pointer; }
-	.tab.active { background: #fff; position: relative; top: 1px; }
-	.tabstrip, .multipage { background: #f0f0f0; overflow: visible; }
-	.tabbody, .pagearea { position: absolute; inset: 14pt 0 0; border: 1px solid #bdbdbd;
-		box-shadow: inset 0 0 0 1px #fbfbfb; background: #f0f0f0; overflow: hidden; }
-	.page { position: absolute; inset: 0; background: #f0f0f0; }
-	.handle { position: absolute; width: 6px; height: 6px; background: #fff;
-		border: 1px solid #0e639c; z-index: 5; }
-	.marquee { position: absolute; border: 1px dashed #0e639c; background: rgba(14, 99, 156, 0.10);
-		z-index: 6; pointer-events: none; }
-	.guide { position: absolute; background: #e51400; z-index: 4; pointer-events: none; }
-	.guide.v { width: 1px; top: 0; bottom: 0; }
-	.guide.h { height: 1px; left: 0; right: 0; }
-	.cpic { flex: none; pointer-events: none; }
-	.diag { color: #ff6b6b; margin-inline-start: 12px; font-weight: bold; direction: ltr; unicode-bidi: isolate; }
-	.placing, .placing .ctl { cursor: crosshair !important; }
-	.ghost { position: absolute; border: 1px dashed #0e639c; background: rgba(14, 99, 156, 0.12);
-		z-index: 6; pointer-events: none; }
-	.drop-target { outline: 2px solid #0e639c; outline-offset: -2px; }
-	/* The vbide splitter chrome between the canvas and the markup pane: an
-	   arrow either side of the dots collapses one half or the other, and the
-	   dots DRAG the split - all inside this one editor now. */
-	.split-grip { flex: none; height: 14px;
-		background: #2d2d2d; border-top: 1px solid #3c3c3c; display: flex;
-		align-items: stretch; justify-content: center; }
-	.grip-dots { display: flex; align-items: center; justify-content: center; gap: 3px;
-		padding: 0 18px; cursor: ns-resize; }
-	.grip-dots span { width: 3px; height: 3px; border-radius: 50%; background: #777; }
-	.grip-dots:hover span { background: #ccc; }
-	.grip-btn { background: none; border: none; color: #777; cursor: pointer;
-		font-size: 8px; padding: 0 8px; }
-	.grip-btn:hover { color: #fff; }
-	/* The markup pane: the .form document itself, one face of one editor.
-	   The COLOR rides a layer under a transparent-text textarea - the caret,
-	   selection, and IME stay native while the paint underneath speaks the
-	   dialect. The two layers MUST share every text metric. */
-	.markup-pane { flex: none; display: flex; flex-direction: column; min-height: 0;
-		background: #1e1e1e; }
-	.markup-pane.fill { flex: 1 1 auto; }
-	.markup-error { display: none; background: #5a1d1d; color: #f48771; padding: 2px 10px;
-		font: 12px var(--vscode-font-family, sans-serif); white-space: pre-wrap; }
-	.markup-editor { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; direction: ltr; unicode-bidi: isolate; text-align: left; }
-	#markupText, #markupColor { position: absolute; inset: 0; margin: 0; border: none;
-		box-sizing: border-box; padding: 6px 10px; font: 13px Consolas, 'Courier New', monospace;
-		line-height: 1.4; white-space: pre; tab-size: 4; direction: ltr; unicode-bidi: isolate; text-align: left; }
-	#markupText { outline: none; resize: none; width: 100%; height: 100%;
-		background: transparent; color: transparent; caret-color: #d4d4d4;
-		overflow: auto; user-select: text; z-index: 2; }
-	#markupText::selection { background: rgba(38, 79, 120, 0.9); color: transparent; }
-	#markupColor { overflow: hidden; color: #d4d4d4; pointer-events: none; z-index: 1; }
-	#markupColor .mk-t { color: #569cd6; }
-	#markupColor .mk-a { color: #9cdcfe; }
-	#markupColor .mk-s { color: #ce9178; }
-	#markupColor .mk-p { color: #808080; }
-	#markupColor .mk-c { color: #6a9955; }
+${getStarfallCss()}
 </style>
 </head>
-<body>
+<body data-sf="xlide-form-designer-page">
 	<div class="work">
 ${interactive ? `	<div class="toolbar" id="toolbar">
 		<span id="toolboxLabel">${esc(uiT('ui.webviews.formDesigner.addLabel'))}</span>
@@ -974,9 +714,9 @@ ${interactive ? `	<div class="toolbar" id="toolbar">
 	</div>` : ''}
 	<div class="main">
 	<div class="stage">
-	<div class="dialog${options.selected === '' ? ' form-selected' : ''}">
+	<div class="dialog${options.selected === '' ? ' form-selected' : ''}" style="--form-w:${width}pt;--form-h:${height}pt;--form-bg:${formBack};--form-fg:${formFore};">
 		<div class="titlebar"><span>${esc(caption)}</span><span>&#10005;</span></div>${menuBar}
-		<div class="client" data-surface="">${scrollRails}
+		<div class="client" data-surface="" style="${formBorder}${formPicture}${formFont}">${scrollRails}
 ${surfaceHtml}
 		</div>
 	</div>

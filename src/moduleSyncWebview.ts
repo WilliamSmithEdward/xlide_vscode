@@ -6,6 +6,7 @@ import { measurePerformance, measurePerformanceSync } from './performanceTrace';
 import { escapeHtml, randomNonce, scriptJson } from './webview/html';
 import { webviewHeadHtml } from './webview/page';
 import { DebouncedRefresher, RefreshGate } from './webview/refresh';
+import { getStarfallCss } from './webview/starfallCss';
 import { renderLocalizedWebviewTemplate, renderWebviewTemplate } from './webview/templates';
 import { errorMessage } from './util/errors';
 import { hasActiveUiMessages, onDidChangeUiLanguage, uiT } from './uiI18n';
@@ -450,7 +451,7 @@ export function renderModuleSyncHtml(plan: ModuleSyncPlan): string {
         substitutions: { nonce },
         slots: {
             head: webviewHeadHtml(nonce, plan.title),
-            css: renderWebviewTemplate('assets/webview/moduleSync.css', {}),
+            css: getStarfallCss(),
             js,
         },
         replaceAll: true,

@@ -5,12 +5,11 @@ import { escapeAttr, escapeHtml, randomNonce, scriptJson } from './webview/html'
 import {
     statHtml,
     webviewHeadHtml,
-    WEBVIEW_TOAST_CSS,
     WEBVIEW_TOAST_HTML,
     WEBVIEW_TOAST_SCRIPT,
 } from './webview/page';
 import { bridgeWebviewMessages, createWebviewPanelRegistry } from './webview/panelRegistry';
-import { WEBVIEW_BODY_CSS, WEBVIEW_PRIMARY_BUTTON_CSS, xlideAccentPaletteCss } from './webview/styles';
+import { getStarfallCss } from './webview/starfallCss';
 import { renderLocalizedWebviewTemplate, renderWebviewTemplate } from './webview/templates';
 import { getActiveUiLanguage, hasActiveUiMessages, onDidChangeUiLanguage, uiT } from './uiI18n';
 import './uiI18nWebviewsCatalog';
@@ -180,12 +179,7 @@ export function renderVbaTestResultsHtml(
         substitutions: { nonce },
         slots: {
             head: webviewHeadHtml(nonce, uiT('ui.webviews.vbaTestResults.title')),
-            css: renderWebviewTemplate('assets/webview/vbaTestResults.css', {
-                accentPalette: xlideAccentPaletteCss(),
-                bodyCss: WEBVIEW_BODY_CSS,
-                primaryButtonCss: WEBVIEW_PRIMARY_BUTTON_CSS,
-                toastCss: WEBVIEW_TOAST_CSS,
-            }),
+            css: getStarfallCss(),
             subtitle: escapeHtml(
                 selectionDescription
                     ? `${report.projectName} - ${selectionDescription}`

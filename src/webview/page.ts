@@ -66,27 +66,6 @@ export function statHtml(value: string | number, label: string): string {
 
 export const WEBVIEW_TOAST_HTML = '<div class="toast" id="toast" data-sf="xlide-toast" role="status" aria-live="polite"></div>';
 
-export const WEBVIEW_TOAST_CSS = `.toast {
-            position: fixed;
-            inset-inline-end: 18px;
-            bottom: 18px;
-            max-width: 360px;
-            border: 1px solid var(--vscode-panel-border);
-            border-radius: 6px;
-            padding: 10px 12px;
-            color: var(--vscode-notifications-foreground);
-            background: var(--vscode-notifications-background);
-            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.32);
-            opacity: 0;
-            transform: translateY(8px);
-            transition: opacity 120ms ease, transform 120ms ease;
-            pointer-events: none;
-        }
-        .toast.visible {
-            opacity: 1;
-            transform: translateY(0);
-        }`;
-
 /** In-webview toast helper; supports both legacy .visible and Starfall data-state="open". */
 export const WEBVIEW_TOAST_SCRIPT = `const toast = document.getElementById('toast');
         let toastTimer;

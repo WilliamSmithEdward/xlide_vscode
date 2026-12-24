@@ -1,0 +1,178 @@
+/* XLIDE Module Search webview styles (StarfallCSS). */
+
+@template xlide-search-page {
+  @use xlide-page;
+  margin: 16px;
+
+  & header {
+    position: sticky;
+    top: 0;
+    background: var(--sf-color-bg);
+    padding-bottom: 12px;
+    z-index: 1;
+  }
+
+  & h1 {
+    font-size: 20px;
+    font-weight: 500;
+  }
+
+  & .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin: 8px 0;
+  }
+
+  & input[type="text"],
+  & select {
+    color: var(--sf-color-input-fg);
+    background: var(--sf-color-input-bg);
+    border: 1px solid var(--sf-color-input-border);
+    padding: 6px;
+  }
+
+  & select {
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  & input[type="checkbox"] {
+    flex-shrink: 0;
+  }
+
+  & input[type="text"] {
+    flex: 1;
+    min-width: 150px;
+  }
+
+  & button {
+    cursor: pointer;
+    border: 0;
+    padding: 6px 10px;
+    color: var(--sf-color-btn-fg);
+    background: var(--sf-color-btn-bg);
+  }
+
+  & button:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  & button:hover:enabled {
+    background: var(--sf-color-btn-hover);
+  }
+
+  & button.link {
+    background: none;
+    color: var(--sf-color-link);
+    padding: 2px;
+    text-align: start;
+  }
+
+  & :focus-visible {
+    outline: 1px solid var(--sf-color-focus);
+    outline-offset: 2px;
+  }
+
+  & .match {
+    border-bottom: 1px solid var(--sf-color-border);
+    padding: 7px 0;
+  }
+
+  & .snippet,
+  & .replacement {
+    font-family: var(--sf-font-mono);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    margin-block: 4px;
+    margin-inline: 24px 0;
+    direction: ltr;
+    unicode-bidi: isolate;
+    text-align: left;
+  }
+
+  & .diff-line {
+    display: flex;
+    gap: 12px;
+    padding: 6px 8px;
+    border-left: 3px solid;
+    direction: ltr;
+    unicode-bidi: isolate;
+    text-align: left;
+  }
+
+  & .diff-label {
+    flex: 0 0 auto;
+    min-width: 84px;
+    white-space: nowrap;
+    font-family: var(--sf-font-ui);
+    font-weight: 600;
+    user-select: none;
+    unicode-bidi: isolate;
+  }
+
+  & .diff-line code {
+    font-family: inherit;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+    direction: ltr;
+    unicode-bidi: isolate;
+    text-align: left;
+  }
+
+  & .before {
+    background: var(--sf-color-diff-del-bg);
+    border-color: var(--sf-color-git-deleted);
+  }
+
+  & .after {
+    background: var(--sf-color-diff-add-bg);
+    border-color: var(--sf-color-git-added);
+  }
+
+  & del {
+    background: var(--sf-color-diff-del-text);
+    text-decoration: line-through;
+  }
+
+  & ins {
+    background: var(--sf-color-diff-add-text);
+    text-decoration: none;
+  }
+
+  & .empty-change {
+    font-style: italic;
+    text-decoration: none;
+  }
+
+  & summary {
+    cursor: pointer;
+    padding: 8px 0;
+  }
+
+  & .muted {
+    color: var(--sf-color-muted);
+    font-size: 12px;
+  }
+
+  & details details {
+    margin-inline-start: 16px;
+  }
+
+  & mark {
+    color: inherit;
+    background: var(--sf-color-find-match);
+  }
+
+  & #status {
+    white-space: pre-wrap;
+  }
+
+  & #errors {
+    color: var(--sf-color-error-fg);
+    white-space: pre-wrap;
+  }
+}

@@ -60,13 +60,24 @@ function resolveStarfallImport(specifier) {
   return fs.readFileSync(resolved, 'utf8');
 }
 
-// Script-aware line-height rules that cannot be expressed inside @template.
+// Script-aware line-height, RTL, keyframes, and gesture rules that sit in sf.reset / sf.overrides.
 const LANG_LINE_HEIGHT_CSS = [
   '@layer sf.reset {',
   '  :lang(vi) body { line-height: 1.52; }',
   '  :lang(hi) body, :lang(mr) body, :lang(bn) body, :lang(te) body, :lang(ar) body, :lang(arz) body { line-height: 1.6; }',
   '  :lang(ur) body { line-height: 1.78; }',
   '  [hidden] { display: none !important; }',
+  '  [dir="rtl"] .submenuChevron, [dir="rtl"] .group-chevron { display: inline-block; transform: scaleX(-1); }',
+  '  [dir="rtl"] .testName, [dir="rtl"] .testMeta, [dir="rtl"] .meta, [dir="rtl"] .contract { text-align: right; }',
+  '  [dir="rtl"] main aside, [dir="rtl"] .pane { direction: rtl; }',
+  '  @keyframes xlideSpin { to { transform: rotate(360deg); } }',
+  '}',
+  '@layer sf.overrides {',
+  '  body.resizing-col, body.resizing-col * { cursor: col-resize; user-select: none; }',
+  '  body.resizing-row, body.resizing-row * { cursor: row-resize; user-select: none; }',
+  '  .client.gesture-move, .client.gesture-move * { cursor: move; }',
+  '  .placing, .placing .ctl { cursor: crosshair; }',
+  '  @media (prefers-reduced-motion: reduce) { * { transition: none; } }',
   '}',
   '',
 ].join('\n');

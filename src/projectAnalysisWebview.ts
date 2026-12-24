@@ -30,13 +30,12 @@ import {
     renderWebviewErrorPageHtml,
     statHtml,
     webviewHeadHtml,
-    WEBVIEW_TOAST_CSS,
     WEBVIEW_TOAST_HTML,
     WEBVIEW_TOAST_SCRIPT,
 } from './webview/page';
 import { bridgeWebviewMessages, createWebviewPanelRegistry } from './webview/panelRegistry';
 import { DebouncedRefresher } from './webview/refresh';
-import { WEBVIEW_BODY_CSS, xlideAccentPaletteCss } from './webview/styles';
+import { getStarfallCss } from './webview/starfallCss';
 import { renderLocalizedWebviewTemplate, renderWebviewTemplate } from './webview/templates';
 import { errorMessage } from './util/errors';
 import { getActiveUiLanguage, hasActiveUiMessages, onDidChangeUiLanguage, uiT } from './uiI18n';
@@ -666,11 +665,7 @@ export function renderProjectAnalysisResultsHtml(
         },
         slots: {
             head: webviewHeadHtml(nonce, uiT('ui.webviews.projectAnalysis.title')),
-            css: renderWebviewTemplate('assets/webview/projectAnalysis.css', {
-                accentPalette: xlideAccentPaletteCss(),
-                bodyCss: WEBVIEW_BODY_CSS,
-                toastCss: WEBVIEW_TOAST_CSS,
-            }),
+            css: getStarfallCss(),
             projectName: escapeHtml(model.projectName),
             lastAnalyzedAt: escapeAttr(clientModel.lastAnalyzedAt ?? ''),
             lastAnalysisLabel: escapeHtml(clientModel.lastAnalyzedAt

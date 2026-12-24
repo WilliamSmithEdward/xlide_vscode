@@ -22,8 +22,8 @@ import {
     type XlideGlobalSettingsProblem,
 } from './globalSettings';
 import { escapeAttr, escapeHtml, randomNonce, scriptJson } from './webview/html';
-import { webviewHeadHtml, WEBVIEW_TOAST_CSS } from './webview/page';
-import { WEBVIEW_BODY_CSS } from './webview/styles';
+import { webviewHeadHtml } from './webview/page';
+import { getStarfallCss } from './webview/starfallCss';
 import { renderLocalizedWebviewTemplate, renderWebviewTemplate } from './webview/templates';
 import { registerXlideCommand } from './xlideCommandRegistration';
 import { errorMessage } from './util/errors';
@@ -251,10 +251,7 @@ function renderXlideGlobalSettingsHtml(
     }
     const slots: Readonly<Record<string, string>> = {
         head: webviewHeadHtml(nonce, uiT('ui.webviews.globalSettings.title')),
-        css: renderWebviewTemplate('assets/webview/globalSettings.css', {
-            bodyCss: WEBVIEW_BODY_CSS,
-            toastCss: WEBVIEW_TOAST_CSS,
-        }),
+        css: getStarfallCss(),
         problemBanner: model.problems.length > 0 ? `<div class="problemBanner">${escapeHtml(model.problems.length === 1
         ? model.problems[0].message
         : uiT('ui.webviews.globalSettings.problemsNeedAttention', { count: model.problems.length }))}</div>` : '',

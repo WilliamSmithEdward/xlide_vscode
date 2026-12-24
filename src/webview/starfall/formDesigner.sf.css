@@ -1,0 +1,618 @@
+/* XLIDE UserForm & VB6 Form Designer webview styles (StarfallCSS). */
+
+@template xlide-form-designer-page {
+  @use xlide-form-canvas;
+  margin: 0;
+  padding: 0;
+  height: 100vh;
+  background: var(--sf-color-designer-canvas);
+  user-select: none;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+
+  & .work {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    position: relative;
+  }
+
+  & .toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    align-items: center;
+    background: #2d2d2d;
+    color: #ccc;
+    padding: 6px 10px;
+    font: 12px var(--sf-font-ui);
+  }
+
+  & .toolbar .tool {
+    background: #3c3c3c;
+    color: #ddd;
+    border: 1px solid #555;
+    padding: 2px 8px;
+    border-radius: 3px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  & .toolbar .tool:hover {
+    background: #0e639c;
+    color: #fff;
+    border-color: #1177bb;
+  }
+
+  & .toolbar label {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    margin-inline-start: 8px;
+    white-space: nowrap;
+  }
+
+  & .toolbar input[type="checkbox"] {
+    flex-shrink: 0;
+  }
+
+  & .toolbar select {
+    background: #3c3c3c;
+    color: #ddd;
+    border: 1px solid #555;
+    border-radius: 3px;
+    font: inherit;
+  }
+
+  & .main {
+    display: flex;
+    align-items: flex-start;
+    direction: ltr;
+  }
+
+  & .stage {
+    padding: 24px;
+    flex: 1;
+    min-width: 0;
+  }
+
+  & .props {
+    width: 240px;
+    flex: none;
+    position: sticky;
+    top: var(--toolbar-h, 40px);
+    box-sizing: border-box;
+    max-height: calc(100vh - var(--toolbar-h, 40px) - 8px);
+    overflow-y: auto;
+    background: var(--sf-color-designer-canvas);
+    color: var(--sf-color-designer-fg);
+    font: 12px var(--sf-font-ui);
+    padding: 10px;
+  }
+
+  & #propsBody {
+    background: #252526;
+    border: 1px solid #3c3c3c;
+    border-radius: var(--sf-radius-sm);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+    overflow: hidden;
+    padding-bottom: 6px;
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
+
+  & .props .props-head {
+    padding: 6px 10px;
+    font-weight: bold;
+    background: #2d2d2d;
+    position: sticky;
+    top: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+  }
+
+  & .props .props-head span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    line-height: 1.45;
+  }
+
+  & .props .props-sash {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 5px;
+    cursor: col-resize;
+    z-index: 2;
+  }
+
+  & .props .props-sash:hover {
+    background: rgba(14, 99, 156, 0.4);
+  }
+
+  & .props-collapse {
+    background: none;
+    border: none;
+    color: #ccc;
+    cursor: pointer;
+    font: inherit;
+    padding: 0 2px;
+    flex-shrink: 0;
+  }
+
+  & .props-collapse:hover {
+    color: #fff;
+  }
+
+  & .props.collapsed {
+    width: 24px;
+    overflow: hidden;
+  }
+
+  & .props.collapsed .row,
+  & .props.collapsed .props-head span,
+  & .props.collapsed .props-sash {
+    display: none;
+  }
+
+  & .props .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.22fr);
+    align-items: center;
+    padding: 1px 8px 1px 10px;
+    column-gap: 4px;
+  }
+
+  & .props .row > * {
+    min-width: 0;
+  }
+
+  & .props .row:hover {
+    background: #2a2d2e;
+  }
+
+  & .props label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: default;
+  }
+
+  & .props input,
+  & .props select {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    background: #3c3c3c;
+    color: #ddd;
+    border: 1px solid transparent;
+    padding: 2px 4px;
+    font: inherit;
+  }
+
+  & .props input:focus,
+  & .props select:focus {
+    border-color: #0e639c;
+    outline: none;
+  }
+
+  & .props input:disabled {
+    color: #888;
+  }
+
+  & .props .colorcell {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    min-width: 0;
+  }
+
+  & .props .swatch {
+    width: 16px;
+    height: 16px;
+    flex: none;
+    border: 1px solid #555;
+    cursor: pointer;
+    background: transparent;
+    padding: 0;
+  }
+
+  & .colorpop {
+    position: fixed;
+    z-index: 30;
+    background: #2d2d2d;
+    border: 1px solid #555;
+    border-radius: var(--sf-radius-sm);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+    padding: 8px;
+    width: 208px;
+  }
+
+  & .colorpop .grid {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 3px;
+  }
+
+  & .colorpop .grid button {
+    width: 20px;
+    height: 16px;
+    border: 1px solid #555;
+    cursor: pointer;
+    padding: 0;
+  }
+
+  & .colorpop .grid button:hover {
+    outline: 2px solid #0e639c;
+  }
+
+  & .colorpop .sys {
+    margin-top: 6px;
+    max-height: 120px;
+    overflow-y: auto;
+  }
+
+  & .colorpop .sys button {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    width: 100%;
+    background: none;
+    border: none;
+    color: #ccc;
+    cursor: pointer;
+    font: inherit;
+    padding: 1px 2px;
+    text-align: left;
+  }
+
+  & .colorpop .sys button:hover {
+    background: #3c3c3c;
+  }
+
+  & .colorpop .sys i {
+    width: 12px;
+    height: 12px;
+    flex: none;
+    border: 1px solid #555;
+    display: inline-block;
+  }
+
+  & .toolbar .cmd {
+    background: #3c3c3c;
+    color: #ddd;
+    border: 1px solid #555;
+    padding: 2px 8px;
+    border-radius: 3px;
+    cursor: pointer;
+    font: inherit;
+    white-space: nowrap;
+  }
+
+  & .toolbar .cmd:hover:not(:disabled) {
+    background: #0e639c;
+    color: #fff;
+    border-color: #1177bb;
+  }
+
+  & .toolbar .cmd:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  & .toolbar .sep {
+    width: 1px;
+    align-self: stretch;
+    background: #555;
+    margin: 0 4px;
+  }
+
+  & .taborder {
+    position: fixed;
+    z-index: 40;
+    left: 50%;
+    top: 20%;
+    transform: translateX(-50%);
+    background: #252526;
+    color: #ccc;
+    border: 1px solid #555;
+    border-radius: var(--sf-radius-sm);
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55);
+    padding: 10px;
+    width: min(380px, calc(100vw - 24px));
+    box-sizing: border-box;
+    font: 12px var(--sf-font-ui);
+  }
+
+  & .taborder h3 {
+    margin: 0 0 8px;
+    font-size: 12px;
+    font-weight: bold;
+    overflow-wrap: break-word;
+  }
+
+  & .taborder ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-height: 240px;
+    overflow-y: auto;
+    border: 1px solid #3c3c3c;
+    background: #1e1e1e;
+  }
+
+  & .taborder li {
+    padding: 3px 8px;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
+
+  & .taborder li > span:first-child {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    line-height: 1.45;
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
+
+  & .taborder li.picked {
+    background: #0e639c;
+    color: #fff;
+  }
+
+  & .taborder li span.at {
+    color: #808080;
+    flex-shrink: 0;
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
+
+  & .taborder li.picked span.at {
+    color: #cfe3f5;
+  }
+
+  & .taborder .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+    justify-content: flex-end;
+  }
+
+  & .taborder button {
+    background: #3c3c3c;
+    color: #ddd;
+    border: 1px solid #555;
+    padding: 3px 10px;
+    border-radius: 3px;
+    cursor: pointer;
+    font: inherit;
+    white-space: nowrap;
+  }
+
+  & .taborder button:hover:not(:disabled) {
+    background: #4a4a4a;
+  }
+
+  & .taborder button:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  & .taborder .primary {
+    background: #0e639c;
+    border-color: #1177bb;
+    color: #fff;
+  }
+
+  & .props .fontcell {
+    display: flex;
+    gap: 2px;
+    align-items: center;
+    min-width: 0;
+  }
+
+  & .props .fontdrop {
+    flex: none;
+    width: 16px;
+    align-self: stretch;
+    background: none;
+    border: 1px solid transparent;
+    color: #ccc;
+    cursor: pointer;
+    padding: 0;
+    font-size: 9px;
+  }
+
+  & .props .fontdrop:hover {
+    border-color: #555;
+  }
+
+  & .fontpop {
+    position: fixed;
+    z-index: 30;
+    background: #2d2d2d;
+    border: 1px solid #555;
+    border-radius: var(--sf-radius-sm);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+    padding: 4px;
+    width: 208px;
+    max-height: 240px;
+    overflow-y: auto;
+  }
+
+  & .fontpop button {
+    display: block;
+    width: 100%;
+    background: none;
+    border: none;
+    color: #ccc;
+    cursor: pointer;
+    padding: 2px 6px;
+    text-align: left;
+    font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  & .fontpop button:hover {
+    background: #3c3c3c;
+  }
+
+  & .fontpop button.current {
+    color: #fff;
+    background: #0e639c;
+  }
+
+  & .split-grip {
+    flex: none;
+    height: 14px;
+    background: #2d2d2d;
+    border-top: 1px solid #3c3c3c;
+    display: flex;
+    align-items: stretch;
+    justify-content: center;
+  }
+
+  & .grip-dots {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 0 18px;
+    cursor: ns-resize;
+  }
+
+  & .grip-dots span {
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: #777;
+  }
+
+  & .grip-dots:hover span {
+    background: #ccc;
+  }
+
+  & .grip-btn {
+    background: none;
+    border: none;
+    color: #777;
+    cursor: pointer;
+    font-size: 8px;
+    padding: 0 8px;
+  }
+
+  & .grip-btn:hover {
+    color: #fff;
+  }
+
+  & .markup-pane {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    background: #1e1e1e;
+  }
+
+  & .markup-pane.fill {
+    flex: 1 1 auto;
+  }
+
+  & .markup-error {
+    display: none;
+    background: #5a1d1d;
+    color: #f48771;
+    padding: 2px 10px;
+    font: 12px var(--sf-font-ui);
+    white-space: pre-wrap;
+  }
+
+  & .markup-editor {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+    direction: ltr;
+    unicode-bidi: isolate;
+    text-align: left;
+  }
+
+  & #markupText,
+  & #markupColor {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    border: none;
+    box-sizing: border-box;
+    padding: 6px 10px;
+    font: 13px Consolas, "Courier New", monospace;
+    line-height: 1.4;
+    white-space: pre;
+    tab-size: 4;
+    direction: ltr;
+    unicode-bidi: isolate;
+    text-align: left;
+  }
+
+  & #markupText {
+    outline: none;
+    resize: none;
+    width: 100%;
+    height: 100%;
+    background: transparent;
+    color: transparent;
+    caret-color: #d4d4d4;
+    overflow: auto;
+    user-select: text;
+    z-index: 2;
+  }
+
+  & #markupText::selection {
+    background: rgba(38, 79, 120, 0.9);
+    color: transparent;
+  }
+
+  & #markupColor {
+    overflow: hidden;
+    color: #d4d4d4;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  & #markupColor .mk-t {
+    color: #569cd6;
+  }
+
+  & #markupColor .mk-a {
+    color: #9cdcfe;
+  }
+
+  & #markupColor .mk-s {
+    color: #ce9178;
+  }
+
+  & #markupColor .mk-p {
+    color: #808080;
+  }
+
+  & #markupColor .mk-c {
+    color: #6a9955;
+  }
+}

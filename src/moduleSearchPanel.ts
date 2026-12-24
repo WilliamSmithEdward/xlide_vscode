@@ -7,9 +7,12 @@ import { workspaceUriFor } from './util/workspaceUris';
 import { errorMessage } from './util/errors';
 import { readExtensionTextAsset } from './extensionAssets';
 import { escapeAttr, escapeHtml, randomNonce, scriptJson } from './webview/html';
+import { webviewHeadHtml } from './webview/page';
+import { getStarfallCss } from './webview/starfallCss';
+import { renderLocalizedWebviewTemplate } from './webview/templates';
 import { moduleSearchChangePreview, moduleSearchPreviewer, moduleSearchReplacement, validateModuleSearchMatches,
     type ModuleSearchMatch, type ModuleSearchQuery } from './moduleSearchModel';
-import { getActiveUiLanguage, getActiveUiTextDirection, hasActiveUiMessages, onDidChangeUiLanguage, uiT } from './uiI18n';
+import { hasActiveUiMessages, onDidChangeUiLanguage, uiT } from './uiI18n';
 import './uiI18nWebviewsCatalog';
 
 const MAX_MATCHES = 5000;
@@ -344,11 +347,17 @@ export function renderModuleSearchHtml(): string {
     const nonce = randomNonce();
     const worker = readExtensionTextAsset('assets/webview/moduleSearchWorker.js');
     const ui = localizeModuleSearchScript(readExtensionTextAsset('assets/webview/moduleSearch.js'));
-    return localizeModuleSearchHtml(readExtensionTextAsset('assets/webview/moduleSearch.html'))
-        .replace('<html lang="en">', () => `<html lang="${escapeAttr(getActiveUiLanguage())}" dir="${getActiveUiTextDirection()}">`)
-        .replaceAll('{{nonce}}', () => nonce)
-        .replace('{{worker}}', () => scriptJson(worker))
-        .replace('{{script}}', () => ui);
+    return renderLocalizedWebviewTemplate({
+        assetRelativePath: 'assets/webview/moduleSearch.html',
+        substitutions: { nonce },
+        slots: {
+            head: webviewHeadHtml(nonce, uiT('ui.webviews.moduleSearch.panelTitle'), { workerSrc: 'blob:' }),
+            css: getStarfallCss(),
+            worker: scriptJson(worker),
+            script: ui,
+        },
+        transformLocalizedHtml: localizeModuleSearchHtml,
+    });
 }
 
 function localizeModuleSearchHtml(html: string): string {

@@ -7,7 +7,7 @@
     "coverage/**",
     "archive/**",
     ".vscode-test*/**",
-    "assets/webview/*.css",
+    "assets/webview/xlide.starfall.css",
     "**/*.sf.css",
     "**/*.sf"
   ],

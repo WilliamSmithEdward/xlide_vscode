@@ -1,0 +1,321 @@
+/* XLIDE VBA Test Results webview styles (StarfallCSS). */
+
+@template xlide-test-results-page {
+  @use xlide-page;
+  padding: 24px;
+  font: 13px/1.45 var(--sf-font-ui);
+
+  & .shell {
+    max-width: 1120px;
+    margin: 0 auto;
+  }
+
+  & .header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--sf-color-border);
+  }
+
+  & .headerRight {
+    display: grid;
+    gap: 12px;
+    justify-items: end;
+  }
+
+  & h1 {
+    margin: 0;
+    font-size: 22px;
+    line-height: 1.35;
+  }
+
+  & .subtitle,
+  & .meta,
+  & .contract,
+  & .empty {
+    color: var(--sf-color-muted);
+  }
+
+  & .runTiming {
+    display: grid;
+    gap: 4px;
+    min-width: min(260px, 100%);
+    text-align: end;
+  }
+
+  & .runTimingRow {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 10px;
+    align-items: baseline;
+  }
+
+  & .runTimingLabel {
+    color: var(--sf-color-muted);
+  }
+
+  & .runTimingValue {
+    font-weight: 650;
+  }
+
+  & .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: flex-end;
+  }
+
+  & button {
+    min-height: 32px;
+    border: 1px solid var(--sf-color-btn-border);
+    border-radius: var(--sf-radius-sm);
+    padding: 5px 12px;
+    color: var(--sf-color-btn-fg);
+    background: var(--sf-color-accent-bg);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  & button:hover:not(:disabled) {
+    background: var(--sf-color-accent-hover);
+  }
+
+  & button:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+
+  & .toast.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  & .stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(110px, 1fr));
+    gap: 10px;
+    margin: 20px 0;
+  }
+
+  & .stat {
+    min-width: 0;
+    overflow-wrap: break-word;
+    border: 1px solid var(--sf-color-border);
+    background: var(--sf-color-surface-sidebar-elevated);
+    border-radius: var(--sf-radius-md);
+    padding: 12px;
+  }
+
+  & .stat strong {
+    display: block;
+    font-size: 20px;
+    line-height: 1.25;
+  }
+
+  & .stat span {
+    color: var(--sf-color-muted);
+  }
+
+  & .tableWrap {
+    overflow-x: auto;
+    width: 100%;
+  }
+
+  & table {
+    width: 100%;
+    border-collapse: collapse;
+    border: 1px solid var(--sf-color-border);
+    table-layout: fixed;
+  }
+
+  & th,
+  & td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--sf-color-border);
+    text-align: start;
+    vertical-align: top;
+  }
+
+  & th {
+    color: var(--sf-color-muted);
+    background: var(--sf-color-surface-sidebar-elevated);
+    font-weight: 600;
+  }
+
+  & tr:last-child td {
+    border-bottom: 0;
+  }
+
+  & .testNameLink {
+    display: inline;
+    border: 0;
+    padding: 0;
+    color: var(--sf-color-link);
+    background: transparent;
+    font: inherit;
+    font-weight: 650;
+    text-align: left;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    min-height: 0;
+  }
+
+  & .testNameLink:hover,
+  & .testNameLink:focus-visible {
+    color: var(--sf-color-link-hover);
+    background: transparent;
+  }
+
+  & .testNameLink:focus:not(:focus-visible) {
+    outline: none;
+  }
+
+  & .testNameLink:focus-visible {
+    outline: 1px solid var(--sf-color-focus);
+    outline-offset: 2px;
+  }
+
+  & th:nth-child(1),
+  & td:nth-child(1) {
+    width: 168px;
+  }
+
+  & th:nth-child(3),
+  & td:nth-child(3) {
+    width: 210px;
+  }
+
+  & th:nth-child(4),
+  & td:nth-child(4) {
+    width: 104px;
+  }
+
+  & .testNameLink,
+  & .meta,
+  & .contract,
+  & .tag,
+  & .outputLine {
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
+
+  & .testNameLink,
+  & .meta {
+    overflow-wrap: anywhere;
+  }
+
+  & .detailsCell {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  & .errorMessage {
+    unicode-bidi: plaintext;
+  }
+
+  & .testOutput {
+    margin-top: 8px;
+    color: var(--sf-color-muted);
+  }
+
+  & .detailsCell > .testOutput:first-child {
+    margin-top: 0;
+  }
+
+  & .outputLabel {
+    margin-bottom: 2px;
+    font-weight: 650;
+    color: var(--sf-color-fg);
+  }
+
+  & .outputLine {
+    padding-left: 10px;
+    border-left: 2px solid var(--sf-color-border);
+    text-align: left;
+  }
+
+  & .status {
+    display: inline-block;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    border-radius: var(--sf-radius-pill);
+    padding: 3px 9px;
+    line-height: 1.55;
+    text-align: center;
+    font-weight: 650;
+  }
+
+  & .passed .status {
+    color: var(--sf-color-success);
+    background: color-mix(in srgb, var(--sf-color-success) 16%, transparent);
+  }
+
+  & .failed .status {
+    color: var(--sf-color-fail);
+    background: color-mix(in srgb, var(--sf-color-fail) 16%, transparent);
+  }
+
+  & .timeout .status,
+  & .host-error .status {
+    color: var(--sf-color-error-fg);
+    background: color-mix(in srgb, var(--sf-color-error-fg) 16%, transparent);
+  }
+
+  & .skipped .status,
+  & .xfail .status {
+    color: var(--sf-color-skipped);
+    background: color-mix(in srgb, var(--sf-color-skipped) 16%, transparent);
+  }
+
+  & .xpass .status {
+    color: var(--sf-color-warn-queued);
+    background: color-mix(in srgb, var(--sf-color-warn-queued) 16%, transparent);
+  }
+
+  & .tagSet {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin: 0;
+  }
+
+  & .tag {
+    border: 1px solid var(--sf-color-border);
+    border-radius: var(--sf-radius-pill);
+    padding: 1px 8px;
+    color: var(--sf-color-muted);
+    background: color-mix(in srgb, var(--sf-color-accent-blue) 14%, transparent);
+    font-weight: 600;
+    line-height: 1.45;
+  }
+
+  & .contract {
+    margin-top: 16px;
+  }
+
+  @media (max-width: 720px) {
+    & {
+      padding: 16px;
+    }
+
+    & .header {
+      display: block;
+    }
+
+    & .runTiming {
+      margin-top: 12px;
+      text-align: start;
+    }
+
+    & .stats {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+}

@@ -23,8 +23,8 @@ import { shapeKindLabel } from './shapeRows';
 import { runWriteWithHostCoordination } from './officeWriteCoordinator';
 import { escapeHtml, randomNonce, scriptJson } from './webview/html';
 import { webviewHeadHtml } from './webview/page';
+import { getStarfallCss } from './webview/starfallCss';
 import { renderLocalizedWebviewTemplate, renderWebviewTemplate } from './webview/templates';
-import { WEBVIEW_BODY_CSS, WEBVIEW_PRIMARY_BUTTON_CSS, xlideAccentPaletteCss } from './webview/styles';
 import { errorMessage } from './util/errors';
 import { isProjectLockedError, projectIdentityKey, reportProjectLocked } from './xlideFileSystem';
 import { formatChangeSummary, withWriteAudit } from './xlideWriteAudit';
@@ -384,11 +384,7 @@ export function renderShapeEditorHtml(model: ShapeEditorWebviewModel): string {
 		substitutions: { nonce },
 		slots: {
 			head: webviewHeadHtml(nonce, headTitle),
-			css: renderWebviewTemplate('assets/webview/shapeEditor.css', {
-				accentCss: xlideAccentPaletteCss(),
-				bodyCss: WEBVIEW_BODY_CSS,
-				buttonCss: WEBVIEW_PRIMARY_BUTTON_CSS,
-			}),
+			css: getStarfallCss(),
 			js,
 		},
 		localizedReplacements: [

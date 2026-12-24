@@ -5,13 +5,12 @@ import { escapeAttr, escapeHtml, randomNonce, scriptJson } from './webview/html'
 import {
     renderWebviewErrorPageHtml,
     webviewHeadHtml,
-    WEBVIEW_TOAST_CSS,
     WEBVIEW_TOAST_HTML,
     WEBVIEW_TOAST_SCRIPT,
 } from './webview/page';
 import { bridgeWebviewMessages, createWebviewPanelRegistry } from './webview/panelRegistry';
 import { DebouncedRefresher } from './webview/refresh';
-import { WEBVIEW_BODY_CSS, WEBVIEW_PRIMARY_BUTTON_CSS, xlideAccentPaletteCss } from './webview/styles';
+import { getStarfallCss } from './webview/starfallCss';
 import { renderLocalizedWebviewTemplate, renderWebviewTemplate } from './webview/templates';
 import { errorMessage } from './util/errors';
 import { XLIDE_SCHEME, decodeModuleUri, projectIdentityKey } from './xlideFileSystem';
@@ -434,12 +433,7 @@ export function renderVbaTestsHtml(model: VbaTestsPanelModel): string {
         },
         slots: {
             head: webviewHeadHtml(nonce, uiT('ui.webviews.vbaTests.headTitle')),
-            css: renderWebviewTemplate('assets/webview/vbaTests.css', {
-                accentPalette: xlideAccentPaletteCss(),
-                bodyCss: WEBVIEW_BODY_CSS,
-                primaryButtonCss: WEBVIEW_PRIMARY_BUTTON_CSS,
-                toastCss: WEBVIEW_TOAST_CSS,
-            }),
+            css: getStarfallCss(),
             projectName: escapeHtml(model.projectName),
             installTitle: escapeAttr(installTitle),
             installLabel: escapeHtml(model.support.actionLabel),
@@ -478,14 +472,17 @@ function renderVbaTestsLoadingHtml(projectName: string): string {
     const title = uiT('ui.webviews.vbaTests.panelTitle', { projectName });
     return /* html */`<!DOCTYPE html>
 <html lang="${escapeAttr(getActiveUiLanguage())}" dir="${getActiveUiTextDirection()}">
+<head>
 ${webviewHeadHtml(nonce, title, { allowScripts: false })}
 <style nonce="${nonce}">
-body { font-family: var(--vscode-font-family, sans-serif); color: var(--vscode-foreground); padding: 20px; }
-.loading { color: var(--vscode-descriptionForeground); font-size: 13px; }
+${getStarfallCss()}
 </style>
-<body>
-<h2>${escapeHtml(title)}</h2>
-<p class="loading">${escapeHtml(uiT('ui.webviews.vbaTests.loading'))}</p>
+</head>
+<body data-sf="xlide-page">
+<main data-sf="xlide-main">
+<h2 data-sf="xlide-heading">${escapeHtml(title)}</h2>
+<p data-sf="xlide-subtle">${escapeHtml(uiT('ui.webviews.vbaTests.loading'))}</p>
+</main>
 </body>
 </html>`;
 }
