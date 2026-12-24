@@ -290,11 +290,6 @@
     border-bottom: 0;
   }
 
-  & .toast.visible {
-    opacity: 1;
-    transform: translateY(0);
-  }
-
   @media (max-width: 640px) {
     & .shell {
       padding: 16px;

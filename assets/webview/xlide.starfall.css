@@ -139,7 +139,6 @@
     --sf-color-surface-hover: var(--vscode-list-hoverBackground, #2a2d2e);
     --sf-color-surface-active: var(--vscode-list-activeSelectionBackground, #094771);
     --sf-color-surface-active-fg: var(--vscode-list-activeSelectionForeground, #ffffff);
-    --sf-color-surface-inactive: var(--vscode-list-inactiveSelectionBackground, #37373d);
     --sf-color-border: var(--vscode-panel-border, #3c3c3c);
     --sf-color-widget-border: var(--vscode-editorWidget-border, var(--vscode-widget-border, var(--vscode-panel-border, #454545)));
     --sf-color-sidebar-title: var(--vscode-sideBarTitle-foreground, var(--vscode-foreground, #cccccc));
@@ -154,7 +153,6 @@
     --sf-color-input-bg: var(--vscode-input-background, #3c3c3c);
     --sf-color-input-fg: var(--vscode-input-foreground, #cccccc);
     --sf-color-input-border: var(--vscode-input-border, var(--vscode-panel-border, #3c3c3c));
-    --sf-color-input-placeholder: var(--vscode-input-placeholderForeground, #a6a6a6);
     --sf-color-dropdown-bg: var(--vscode-dropdown-background, #3c3c3c);
     --sf-color-dropdown-fg: var(--vscode-dropdown-foreground, #f0f0f0);
     --sf-color-dropdown-border: var(--vscode-dropdown-border, var(--vscode-input-border, #3c3c3c));
@@ -201,6 +199,8 @@
     --sf-color-diff-del-text: var(--vscode-diffEditor-removedTextBackground, rgba(255, 0, 0, 0.33));
     --sf-color-find-match: var(--vscode-editor-findMatchHighlightBackground, #725c00);
     --sf-color-pq-accent: #217346;
+    --sf-color-pq-ok: #3fb950;
+    --sf-color-pq-empty: #8b949e;
     --sf-color-designer-canvas: #808080;
     --sf-color-designer-surface: #252526;
     --sf-color-designer-bar: #2d2d2d;
@@ -218,7 +218,6 @@
     --sf-color-designer-mk-punct: #9a9a9a;
     --sf-color-designer-mk-comment: #6a9955;
     --sf-color-accent-blue: #2d5f94;
-    --sf-color-accent-blue-hover: #376fa8;
     --sf-color-accent-bg: color-mix(in srgb, #2d5f94 82%, var(--vscode-editor-background, #1e1e1e));
     --sf-color-accent-hover: color-mix(in srgb, #376fa8 84%, var(--vscode-editor-background, #1e1e1e));
     --sf-color-accent-border: color-mix(in srgb, #2d5f94 78%, var(--vscode-panel-border, #3c3c3c));
@@ -231,7 +230,6 @@
     --sf-font-size-mono: var(--vscode-editor-font-size, 12px);
     --sf-radius-sm: 4px;
     --sf-radius-md: 6px;
-    --sf-radius-lg: 8px;
     --sf-radius-pill: 999px;
   }
   [data-theme="dark"], :host([data-theme="dark"]), .dark {
@@ -273,7 +271,6 @@
     --sf-color-surface-hover: var(--vscode-list-hoverBackground, #2a2d2e);
     --sf-color-surface-active: var(--vscode-list-activeSelectionBackground, #094771);
     --sf-color-surface-active-fg: var(--vscode-list-activeSelectionForeground, #ffffff);
-    --sf-color-surface-inactive: var(--vscode-list-inactiveSelectionBackground, #37373d);
     --sf-color-border: var(--vscode-panel-border, #3c3c3c);
     --sf-color-widget-border: var(--vscode-editorWidget-border, var(--vscode-widget-border, var(--vscode-panel-border, #454545)));
     --sf-color-sidebar-title: var(--vscode-sideBarTitle-foreground, var(--vscode-foreground, #cccccc));
@@ -288,7 +285,6 @@
     --sf-color-input-bg: var(--vscode-input-background, #3c3c3c);
     --sf-color-input-fg: var(--vscode-input-foreground, #cccccc);
     --sf-color-input-border: var(--vscode-input-border, var(--vscode-panel-border, #3c3c3c));
-    --sf-color-input-placeholder: var(--vscode-input-placeholderForeground, #a6a6a6);
     --sf-color-dropdown-bg: var(--vscode-dropdown-background, #3c3c3c);
     --sf-color-dropdown-fg: var(--vscode-dropdown-foreground, #f0f0f0);
     --sf-color-dropdown-border: var(--vscode-dropdown-border, var(--vscode-input-border, #3c3c3c));
@@ -335,6 +331,8 @@
     --sf-color-diff-del-text: var(--vscode-diffEditor-removedTextBackground, rgba(255, 0, 0, 0.33));
     --sf-color-find-match: var(--vscode-editor-findMatchHighlightBackground, #725c00);
     --sf-color-pq-accent: #217346;
+    --sf-color-pq-ok: #3fb950;
+    --sf-color-pq-empty: #8b949e;
     --sf-color-designer-canvas: #808080;
     --sf-color-designer-surface: #252526;
     --sf-color-designer-bar: #2d2d2d;
@@ -352,7 +350,6 @@
     --sf-color-designer-mk-punct: #9a9a9a;
     --sf-color-designer-mk-comment: #6a9955;
     --sf-color-accent-blue: #2d5f94;
-    --sf-color-accent-blue-hover: #376fa8;
     --sf-color-accent-bg: color-mix(in srgb, #2d5f94 82%, var(--vscode-editor-background, #1e1e1e));
     --sf-color-accent-hover: color-mix(in srgb, #376fa8 84%, var(--vscode-editor-background, #1e1e1e));
     --sf-color-accent-border: color-mix(in srgb, #2d5f94 78%, var(--vscode-panel-border, #3c3c3c));
@@ -365,7 +362,6 @@
     --sf-font-size-mono: var(--vscode-editor-font-size, 12px);
     --sf-radius-sm: 4px;
     --sf-radius-md: 6px;
-    --sf-radius-lg: 8px;
     --sf-radius-pill: 999px;
   }
   @media (prefers-color-scheme: dark) {
@@ -408,7 +404,6 @@
       --sf-color-surface-hover: var(--vscode-list-hoverBackground, #2a2d2e);
       --sf-color-surface-active: var(--vscode-list-activeSelectionBackground, #094771);
       --sf-color-surface-active-fg: var(--vscode-list-activeSelectionForeground, #ffffff);
-      --sf-color-surface-inactive: var(--vscode-list-inactiveSelectionBackground, #37373d);
       --sf-color-border: var(--vscode-panel-border, #3c3c3c);
       --sf-color-widget-border: var(--vscode-editorWidget-border, var(--vscode-widget-border, var(--vscode-panel-border, #454545)));
       --sf-color-sidebar-title: var(--vscode-sideBarTitle-foreground, var(--vscode-foreground, #cccccc));
@@ -423,7 +418,6 @@
       --sf-color-input-bg: var(--vscode-input-background, #3c3c3c);
       --sf-color-input-fg: var(--vscode-input-foreground, #cccccc);
       --sf-color-input-border: var(--vscode-input-border, var(--vscode-panel-border, #3c3c3c));
-      --sf-color-input-placeholder: var(--vscode-input-placeholderForeground, #a6a6a6);
       --sf-color-dropdown-bg: var(--vscode-dropdown-background, #3c3c3c);
       --sf-color-dropdown-fg: var(--vscode-dropdown-foreground, #f0f0f0);
       --sf-color-dropdown-border: var(--vscode-dropdown-border, var(--vscode-input-border, #3c3c3c));
@@ -470,6 +464,8 @@
       --sf-color-diff-del-text: var(--vscode-diffEditor-removedTextBackground, rgba(255, 0, 0, 0.33));
       --sf-color-find-match: var(--vscode-editor-findMatchHighlightBackground, #725c00);
       --sf-color-pq-accent: #217346;
+      --sf-color-pq-ok: #3fb950;
+      --sf-color-pq-empty: #8b949e;
       --sf-color-designer-canvas: #808080;
       --sf-color-designer-surface: #252526;
       --sf-color-designer-bar: #2d2d2d;
@@ -487,7 +483,6 @@
       --sf-color-designer-mk-punct: #9a9a9a;
       --sf-color-designer-mk-comment: #6a9955;
       --sf-color-accent-blue: #2d5f94;
-      --sf-color-accent-blue-hover: #376fa8;
       --sf-color-accent-bg: color-mix(in srgb, #2d5f94 82%, var(--vscode-editor-background, #1e1e1e));
       --sf-color-accent-hover: color-mix(in srgb, #376fa8 84%, var(--vscode-editor-background, #1e1e1e));
       --sf-color-accent-border: color-mix(in srgb, #2d5f94 78%, var(--vscode-panel-border, #3c3c3c));
@@ -500,7 +495,6 @@
       --sf-font-size-mono: var(--vscode-editor-font-size, 12px);
       --sf-radius-sm: 4px;
       --sf-radius-md: 6px;
-      --sf-radius-lg: 8px;
       --sf-radius-pill: 999px;
     }
   }
@@ -1081,11 +1075,6 @@
 
   [data-sf~="xlide-settings-page"] .overrideRow:last-child {
     border-bottom: 0;
-  }
-
-  [data-sf~="xlide-settings-page"] .toast.visible {
-    opacity: 1;
-    transform: translateY(0);
   }
 
   @media (max-width: 640px) {
@@ -1922,11 +1911,6 @@
     color: var(--sf-color-muted);
   }
 
-  [data-sf~="xlide-analysis-page"] .toast.visible {
-    opacity: 1;
-    transform: translateY(0);
-  }
-
   [data-sf~="xlide-analysis-page"] .contextMenu {
     position: fixed;
     z-index: 10;
@@ -2621,11 +2605,6 @@
     color: var(--sf-color-muted);
   }
 
-  [data-sf~="xlide-vba-tests-page"] .toast.visible {
-    opacity: 1;
-    transform: translateY(0);
-  }
-
   @media (max-width: 620px) {
     [data-sf~="xlide-vba-tests-page"] .shell {
       padding: 16px;
@@ -2732,11 +2711,6 @@
   [data-sf~="xlide-test-results-page"] button:disabled {
     cursor: not-allowed;
     opacity: 0.55;
-  }
-
-  [data-sf~="xlide-test-results-page"] .toast.visible {
-    opacity: 1;
-    transform: translateY(0);
   }
 
   [data-sf~="xlide-test-results-page"] .stats {
@@ -3957,7 +3931,7 @@
 
   [data-sf~="xlide-pq-preview"] .badge.excel {
     border-color: var(--sf-color-pq-accent);
-    color: #3fb950;
+    color: var(--sf-color-pq-ok);
   }
 
   [data-sf~="xlide-pq-preview"] .badge.warn {
@@ -4088,11 +4062,11 @@
   }
 
   [data-sf~="xlide-pq-preview"] .qual-ok {
-    background: #3fb950;
+    background: var(--sf-color-pq-ok);
   }
 
   [data-sf~="xlide-pq-preview"] .qual-empty {
-    background: #8b949e;
+    background: var(--sf-color-pq-empty);
   }
 
   [data-sf~="xlide-pq-preview"] .qual-err {
@@ -4503,7 +4477,7 @@
 
   [data-sf~="xlide-pq-page"] .badge.excel {
     border-color: var(--sf-color-pq-accent);
-    color: #3fb950;
+    color: var(--sf-color-pq-ok);
   }
 
   [data-sf~="xlide-pq-page"] .badge.warn {
@@ -4634,11 +4608,11 @@
   }
 
   [data-sf~="xlide-pq-page"] .qual-ok {
-    background: #3fb950;
+    background: var(--sf-color-pq-ok);
   }
 
   [data-sf~="xlide-pq-page"] .qual-empty {
-    background: #8b949e;
+    background: var(--sf-color-pq-empty);
   }
 
   [data-sf~="xlide-pq-page"] .qual-err {
@@ -4999,7 +4973,7 @@
 
   [data-sf~="xlide-pq-page"] button.pq-green {
     background: var(--sf-color-pq-accent);
-    color: #fff;
+    color: var(--sf-color-btn-fg);
   }
 
   [data-sf~="xlide-pq-page"] button.dirty-pulse {
@@ -5853,7 +5827,7 @@
   }
 
   [data-sf~="xlide-form-canvas"] .diag {
-    color: #ff6b6b;
+    color: var(--sf-color-designer-diag);
     margin-inline-start: 12px;
     font-weight: bold;
     direction: ltr;
@@ -6309,7 +6283,7 @@
   }
 
   [data-sf~="xlide-form-designer-page"] .diag {
-    color: #ff6b6b;
+    color: var(--sf-color-designer-diag);
     margin-inline-start: 12px;
     font-weight: bold;
     direction: ltr;
@@ -6344,14 +6318,14 @@
     flex-wrap: wrap;
     gap: 4px;
     align-items: center;
-    background: #2d2d2d;
-    color: #ccc;
+    background: var(--sf-color-designer-bar);
+    color: var(--sf-color-designer-fg);
     padding: 6px 10px;
     font: 12px var(--sf-font-ui);
   }
 
   [data-sf~="xlide-form-designer-page"] .toolbar .tool {
-    background: #3c3c3c;
+    background: var(--sf-color-designer-input);
     color: #ddd;
     border: 1px solid #555;
     padding: 2px 8px;
@@ -6362,7 +6336,7 @@
 
   [data-sf~="xlide-form-designer-page"] .toolbar .tool:hover {
     background: #0e639c;
-    color: #fff;
+    color: var(--sf-color-designer-fg-strong);
     border-color: #1177bb;
   }
 
@@ -6379,7 +6353,7 @@
   }
 
   [data-sf~="xlide-form-designer-page"] .toolbar select {
-    background: #3c3c3c;
+    background: var(--sf-color-designer-input);
     color: #ddd;
     border: 1px solid #555;
     border-radius: 3px;
@@ -6413,8 +6387,8 @@
   }
 
   [data-sf~="xlide-form-designer-page"] #propsBody {
-    background: #252526;
-    border: 1px solid #3c3c3c;
+    background: var(--sf-color-designer-surface);
+    border: 1px solid var(--sf-color-designer-input);
     border-radius: var(--sf-radius-sm);
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
     overflow: hidden;
@@ -6426,7 +6400,7 @@
   [data-sf~="xlide-form-designer-page"] .props .props-head {
     padding: 6px 10px;
     font-weight: bold;
-    background: #2d2d2d;
+    background: var(--sf-color-designer-bar);
     position: sticky;
     top: 0;
     display: flex;
@@ -6460,7 +6434,7 @@
   [data-sf~="xlide-form-designer-page"] .props-collapse {
     background: none;
     border: none;
-    color: #ccc;
+    color: var(--sf-color-designer-fg);
     cursor: pointer;
     font: inherit;
     padding: 0 2px;
@@ -6468,7 +6442,7 @@
   }
 
   [data-sf~="xlide-form-designer-page"] .props-collapse:hover {
-    color: #fff;
+    color: var(--sf-color-designer-fg-strong);
   }
 
   [data-sf~="xlide-form-designer-page"] .props.collapsed {
@@ -6507,7 +6481,7 @@
     width: 100%;
     min-width: 0;
     box-sizing: border-box;
-    background: #3c3c3c;
+    background: var(--sf-color-designer-input);
     color: #ddd;
     border: 1px solid transparent;
     padding: 2px 4px;
@@ -6520,7 +6494,7 @@
   }
 
   [data-sf~="xlide-form-designer-page"] .props input:disabled {
-    color: #888;
+    color: var(--sf-color-designer-muted);
   }
 
   [data-sf~="xlide-form-designer-page"] .props .colorcell {
@@ -6543,7 +6517,7 @@
   [data-sf~="xlide-form-designer-page"] .colorpop {
     position: fixed;
     z-index: 30;
-    background: #2d2d2d;
+    background: var(--sf-color-designer-bar);
     border: 1px solid #555;
     border-radius: var(--sf-radius-sm);
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
@@ -6582,7 +6556,7 @@
     width: 100%;
     background: none;
     border: none;
-    color: #ccc;
+    color: var(--sf-color-designer-fg);
     cursor: pointer;
     font: inherit;
     padding: 1px 2px;
@@ -6590,7 +6564,7 @@
   }
 
   [data-sf~="xlide-form-designer-page"] .colorpop .sys button:hover {
-    background: #3c3c3c;
+    background: var(--sf-color-designer-input);
   }
 
   [data-sf~="xlide-form-designer-page"] .colorpop .sys i {
@@ -6602,7 +6576,7 @@
   }
 
   [data-sf~="xlide-form-designer-page"] .toolbar .cmd {
-    background: #3c3c3c;
+    background: var(--sf-color-designer-input);
     color: #ddd;
     border: 1px solid #555;
     padding: 2px 8px;
@@ -6614,7 +6588,7 @@
 
   [data-sf~="xlide-form-designer-page"] .toolbar .cmd:hover:not(:disabled) {
     background: #0e639c;
-    color: #fff;
+    color: var(--sf-color-designer-fg-strong);
     border-color: #1177bb;
   }
 
@@ -6636,8 +6610,8 @@
     left: 50%;
     top: 20%;
     transform: translateX(-50%);
-    background: #252526;
-    color: #ccc;
+    background: var(--sf-color-designer-surface);
+    color: var(--sf-color-designer-fg);
     border: 1px solid #555;
     border-radius: var(--sf-radius-sm);
     box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55);
@@ -6660,8 +6634,8 @@
     padding: 0;
     max-height: 240px;
     overflow-y: auto;
-    border: 1px solid #3c3c3c;
-    background: #1e1e1e;
+    border: 1px solid var(--sf-color-designer-input);
+    background: var(--sf-color-designer-editor);
   }
 
   [data-sf~="xlide-form-designer-page"] .taborder li {
@@ -6686,18 +6660,18 @@
 
   [data-sf~="xlide-form-designer-page"] .taborder li.picked {
     background: #0e639c;
-    color: #fff;
+    color: var(--sf-color-designer-fg-strong);
   }
 
   [data-sf~="xlide-form-designer-page"] .taborder li span.at {
-    color: #808080;
+    color: var(--sf-color-designer-muted);
     flex-shrink: 0;
     direction: ltr;
     unicode-bidi: isolate;
   }
 
   [data-sf~="xlide-form-designer-page"] .taborder li.picked span.at {
-    color: #cfe3f5;
+    color: var(--sf-color-designer-picked-at);
   }
 
   [data-sf~="xlide-form-designer-page"] .taborder .row {
@@ -6709,7 +6683,7 @@
   }
 
   [data-sf~="xlide-form-designer-page"] .taborder button {
-    background: #3c3c3c;
+    background: var(--sf-color-designer-input);
     color: #ddd;
     border: 1px solid #555;
     padding: 3px 10px;
@@ -6731,7 +6705,7 @@
   [data-sf~="xlide-form-designer-page"] .taborder .primary {
     background: #0e639c;
     border-color: #1177bb;
-    color: #fff;
+    color: var(--sf-color-designer-fg-strong);
   }
 
   [data-sf~="xlide-form-designer-page"] .props .fontcell {
@@ -6747,7 +6721,7 @@
     align-self: stretch;
     background: none;
     border: 1px solid transparent;
-    color: #ccc;
+    color: var(--sf-color-designer-fg);
     cursor: pointer;
     padding: 0;
     font-size: 9px;
@@ -6760,7 +6734,7 @@
   [data-sf~="xlide-form-designer-page"] .fontpop {
     position: fixed;
     z-index: 30;
-    background: #2d2d2d;
+    background: var(--sf-color-designer-bar);
     border: 1px solid #555;
     border-radius: var(--sf-radius-sm);
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
@@ -6775,7 +6749,7 @@
     width: 100%;
     background: none;
     border: none;
-    color: #ccc;
+    color: var(--sf-color-designer-fg);
     cursor: pointer;
     padding: 2px 6px;
     text-align: left;
@@ -6786,19 +6760,19 @@
   }
 
   [data-sf~="xlide-form-designer-page"] .fontpop button:hover {
-    background: #3c3c3c;
+    background: var(--sf-color-designer-input);
   }
 
   [data-sf~="xlide-form-designer-page"] .fontpop button.current {
-    color: #fff;
+    color: var(--sf-color-designer-fg-strong);
     background: #0e639c;
   }
 
   [data-sf~="xlide-form-designer-page"] .split-grip {
     flex: none;
     height: 14px;
-    background: #2d2d2d;
-    border-top: 1px solid #3c3c3c;
+    background: var(--sf-color-designer-bar);
+    border-top: 1px solid var(--sf-color-designer-input);
     display: flex;
     align-items: stretch;
     justify-content: center;
@@ -6821,7 +6795,7 @@
   }
 
   [data-sf~="xlide-form-designer-page"] .grip-dots:hover span {
-    background: #ccc;
+    background: var(--sf-color-designer-fg);
   }
 
   [data-sf~="xlide-form-designer-page"] .grip-btn {
@@ -6834,7 +6808,7 @@
   }
 
   [data-sf~="xlide-form-designer-page"] .grip-btn:hover {
-    color: #fff;
+    color: var(--sf-color-designer-fg-strong);
   }
 
   [data-sf~="xlide-form-designer-page"] .markup-pane {
@@ -6842,7 +6816,7 @@
     display: flex;
     flex-direction: column;
     min-height: 0;
-    background: #1e1e1e;
+    background: var(--sf-color-designer-editor);
   }
 
   [data-sf~="xlide-form-designer-page"] .markup-pane.fill {
@@ -6910,23 +6884,23 @@
   }
 
   [data-sf~="xlide-form-designer-page"] #markupColor .mk-t {
-    color: #569cd6;
+    color: var(--sf-color-designer-mk-tag);
   }
 
   [data-sf~="xlide-form-designer-page"] #markupColor .mk-a {
-    color: #9cdcfe;
+    color: var(--sf-color-designer-mk-attr);
   }
 
   [data-sf~="xlide-form-designer-page"] #markupColor .mk-s {
-    color: #ce9178;
+    color: var(--sf-color-designer-mk-str);
   }
 
   [data-sf~="xlide-form-designer-page"] #markupColor .mk-p {
-    color: #808080;
+    color: var(--sf-color-designer-mk-punct);
   }
 
   [data-sf~="xlide-form-designer-page"] #markupColor .mk-c {
-    color: #6a9955;
+    color: var(--sf-color-designer-mk-comment);
   }
 }
 

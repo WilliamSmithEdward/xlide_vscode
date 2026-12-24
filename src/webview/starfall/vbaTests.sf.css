@@ -352,11 +352,6 @@
     color: var(--sf-color-muted);
   }
 
-  & .toast.visible {
-    opacity: 1;
-    transform: translateY(0);
-  }
-
   @media (max-width: 620px) {
     & .shell {
       padding: 16px;

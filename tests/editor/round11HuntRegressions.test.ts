@@ -22,17 +22,18 @@ describe('Round 11 bug, perf, and UIUX regressions', () => {
 	});
 
 	it('hardens Form Designer, Project Analysis, Module Sync, and VBA Tests webviews', () => {
-		const previewSrc = fs.readFileSync(path.join(REPO, 'src', 'vba', 'oforms', 'preview.ts'), 'utf8');
-		expect(previewSrc).toContain('e.target instanceof HTMLInputElement');
-		expect(previewSrc).toContain('e.target.blur();');
+		const formDesignerJs = fs.readFileSync(path.join(REPO, 'assets', 'webview', 'formDesigner.js'), 'utf8');
+		expect(formDesignerJs).toContain('e.target instanceof HTMLInputElement');
+		expect(formDesignerJs).toContain('e.target.blur();');
+
+		const formDesignerHostSrc = fs.readFileSync(path.join(REPO, 'src', 'webview', 'formDesignerHost.ts'), 'utf8');
+		expect(formDesignerHostSrc).toContain('renderWebviewErrorPageHtml');
 
 		const vbaFormSrc = fs.readFileSync(path.join(REPO, 'src', 'vbaFormPreview.ts'), 'utf8');
 		expect(vbaFormSrc).toContain("type: 'markupError'");
-		expect(vbaFormSrc).toContain('renderWebviewErrorPageHtml');
 		expect(vbaFormSrc).not.toContain('style="font-family:sans-serif;padding:16px"');
 
 		const vb6FormSrc = fs.readFileSync(path.join(REPO, 'src', 'vb6FormDesigner.ts'), 'utf8');
-		expect(vb6FormSrc).toContain('renderWebviewErrorPageHtml');
 		expect(vb6FormSrc).not.toContain('style="font-family:sans-serif;padding:16px"');
 
 		const analysisWebviewSrc = fs.readFileSync(path.join(REPO, 'src', 'projectAnalysisWebview.ts'), 'utf8');
@@ -60,10 +61,11 @@ describe('Round 11 bug, perf, and UIUX regressions', () => {
 		expect(sharedSrc).toContain('XLIDE_PQ_SCHEME');
 		expect(sharedSrc).toContain('decodePowerQueryUri');
 
-		const agentToolsSrc = fs.readFileSync(path.join(REPO, 'src', 'agentTools.ts'), 'utf8');
-		expect(agentToolsSrc).toContain('findPowerQueryXlsxFiles()');
-		expect(agentToolsSrc).toContain("typeof formula !== 'string'");
-		expect(agentToolsSrc).toContain('presentAgentModuleWrite(filePath, pqAgentReviewKey(queryName)');
+		const agentToolsReadSrc = fs.readFileSync(path.join(REPO, 'src', 'agentToolsRead.ts'), 'utf8');
+		expect(agentToolsReadSrc).toContain('findPowerQueryXlsxFiles()');
+		const agentToolsPqSrc = fs.readFileSync(path.join(REPO, 'src', 'agentToolsPowerQuery.ts'), 'utf8');
+		expect(agentToolsPqSrc).toContain("typeof formula !== 'string'");
+		expect(agentToolsPqSrc).toContain('presentAgentModuleWrite(filePath, pqAgentReviewKey(queryName)');
 		const agentDiffSrc = fs.readFileSync(path.join(REPO, 'src', 'xlideAgentDiff.ts'), 'utf8');
 		expect(agentDiffSrc).toContain('preserveFocus: true');
 	});

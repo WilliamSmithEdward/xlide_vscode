@@ -794,6 +794,8 @@ describe('VBA language configuration', () => {
 			'xlide.outline.followCursor',
 			'xlide.outline.sort',
 			'xlide.performance.trace',
+			'xlide.smartEnter.autoInsertOnErrorGoTo0',
+			'xlide.smartEnter.omitNextLoopVariable',
 			'xlide.vb6.codePage',
 		]);
 
@@ -956,7 +958,12 @@ describe('VBA language configuration', () => {
 			.filter((command) => command !== undefined && !elsewhere.has(command));
 		// These answer a palette pick themselves: the open form or project, or
 		// a message saying what to select.
-		const answersThePalette = new Set(['xlide.previewForm', 'xlide.analyzeProject', 'xlide.runVbaTests']);
+		const answersThePalette = new Set([
+			'xlide.previewForm',
+			'xlide.analyzeProject',
+			'xlide.runVbaTests',
+			'xlide.exportReferenceMap',
+		]);
 
 		expect(rowOnly.filter((command) => !palette.has(command!) && !answersThePalette.has(command!))).toEqual([]);
 		for (const command of [

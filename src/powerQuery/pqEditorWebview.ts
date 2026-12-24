@@ -116,7 +116,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 			'xlide.powerQueryEditor',
 			uiT('ui.webviews.pqEditor.panelTitle', { fileName: path.basename(_projectPath) }),
 			vscode.ViewColumn.Active,
-			{ enableScripts: true, retainContextWhenHidden: true },
+			{ enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [] },
 		);
 		this._panel.webview.html = this._renderShellHtml();
 		this._panel.onDidDispose(() => this.dispose(), null, this._disposables);

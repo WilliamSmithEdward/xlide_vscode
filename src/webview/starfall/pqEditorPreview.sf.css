@@ -94,7 +94,7 @@
 
   & .badge.excel {
     border-color: var(--sf-color-pq-accent);
-    color: #3fb950;
+    color: var(--sf-color-pq-ok);
   }
 
   & .badge.warn {
@@ -228,11 +228,11 @@
   }
 
   & .qual-ok {
-    background: #3fb950;
+    background: var(--sf-color-pq-ok);
   }
 
   & .qual-empty {
-    background: #8b949e;
+    background: var(--sf-color-pq-empty);
   }
 
   & .qual-err {

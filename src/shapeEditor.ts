@@ -173,7 +173,7 @@ async function createShapeEditor(
 
 function openShapeEditorPanel(
 	deps: ShapeEditorDeps,
-	context: vscode.ExtensionContext,
+	_context: vscode.ExtensionContext,
 	filePath: string,
 	buildModel: () => ShapeEditorWebviewModel,
 	key: string,
@@ -191,7 +191,7 @@ function openShapeEditorPanel(
 			enableScripts: true,
 			// The form holds what the user typed; hidden, it must not reset.
 			retainContextWhenHidden: true,
-			localResourceRoots: [context.extensionUri],
+			localResourceRoots: [],
 		},
 	);
 	openEditors.set(key, panel);

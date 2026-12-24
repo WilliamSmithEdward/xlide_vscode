@@ -110,6 +110,7 @@ function registerXlideGlobalSettingsWebview(out: vscode.OutputChannel): vscode.D
                 // No retainContextWhenHidden: the document is rebuilt on every
                 // config change and scroll/search restore via vscode.getState.
                 enableScripts: true,
+                localResourceRoots: [],
             },
         );
         const panelDisposables: vscode.Disposable[] = [];
@@ -282,6 +283,7 @@ function renderXlideGlobalSettingsHtml(
         substitutions: {
             nonce,
             toastClass: initialError ? ' visible' : '',
+            toastState: initialError ? ' data-state="open"' : '',
         },
         slots,
         localizedReplacements: [

@@ -88,11 +88,6 @@
     opacity: 0.55;
   }
 
-  & .toast.visible {
-    opacity: 1;
-    transform: translateY(0);
-  }
-
   & .stats {
     display: grid;
     grid-template-columns: repeat(4, minmax(110px, 1fr));

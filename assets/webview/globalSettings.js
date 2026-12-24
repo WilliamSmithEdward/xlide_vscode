@@ -17,12 +17,19 @@
         function showToast(message) {
             toast.textContent = message;
             toast.classList.add('visible');
+            toast.setAttribute('data-state', 'open');
             clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => toast.classList.remove('visible'), 2600);
+            toastTimer = setTimeout(() => {
+                toast.classList.remove('visible');
+                toast.removeAttribute('data-state');
+            }, 2600);
         }
 
-        if (toast && toast.classList.contains('visible')) {
-            toastTimer = setTimeout(() => toast.classList.remove('visible'), 2600);
+        if (toast && (toast.classList.contains('visible') || toast.getAttribute('data-state') === 'open')) {
+            toastTimer = setTimeout(() => {
+                toast.classList.remove('visible');
+                toast.removeAttribute('data-state');
+            }, 2600);
         }
 
         window.addEventListener('message', (event) => {

@@ -93,7 +93,7 @@ class XlideSidebarProvider implements vscode.WebviewViewProvider {
         this._view = view;
         this._lastRenderedModelJson = undefined;
         this._renderDirty = false;
-        view.webview.options = { enableScripts: true };
+        view.webview.options = { enableScripts: true, localResourceRoots: [] };
         const msgSub = view.webview.onDidReceiveMessage((message: unknown) => {
             void this._handleMessage(message).catch(() => { /* prevent unhandled rejection */ });
         });

@@ -163,6 +163,8 @@ describe('globalSettings', () => {
             'xlide.outline.followCursor',
             'xlide.outline.sort',
             'xlide.performance.trace',
+            'xlide.smartEnter.autoInsertOnErrorGoTo0',
+            'xlide.smartEnter.omitNextLoopVariable',
             'xlide.vb6.codePage',
         ]);
         expect(settings.find((setting) => setting.key === 'xlide.docs.metadataGlob')).toMatchObject({

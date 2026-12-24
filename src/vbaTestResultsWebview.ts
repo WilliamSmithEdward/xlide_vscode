@@ -66,6 +66,7 @@ export function openVbaTestResults(
             // Required: setVbaTestResultsRunning posts running-state updates
             // while the panel may be hidden; a dead iframe would drop them.
             retainContextWhenHidden: true,
+            localResourceRoots: [],
         },
     );
     const entry: OpenVbaTestResultsPanelEntry = {

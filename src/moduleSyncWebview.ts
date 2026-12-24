@@ -41,7 +41,7 @@ export interface ModuleSyncPreviewOptions {
 }
 
 export function openModuleSyncPreview(
-    context: vscode.ExtensionContext,
+    _context: vscode.ExtensionContext,
     plan: ModuleSyncPlan,
     onApply: (plan: ModuleSyncPlan, selectedIds: readonly string[]) => Promise<ModuleSyncApplyResult>,
     options: ModuleSyncPreviewOptions = {},
@@ -58,7 +58,7 @@ export function openModuleSyncPreview(
                 // Required: plan refreshes arrive as postMessage updates, so the
                 // stored html goes stale and the selection state lives in the DOM.
                 retainContextWhenHidden: true,
-                localResourceRoots: [context.extensionUri],
+                localResourceRoots: [],
             },
         );
         let resolved = false;

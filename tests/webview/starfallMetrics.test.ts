@@ -49,6 +49,29 @@ describe('StarfallCSS architecture and metrics', () => {
 		}
 	});
 
+	it('references every custom token declared in tokens.sf.css in at least one .sf.css module', () => {
+		const tokensPath = path.join(STARFALL_DIR, 'tokens.sf.css');
+		const tokensSource = fs.readFileSync(tokensPath, 'utf8');
+		const declaredTokens = new Set<string>();
+		for (const line of tokensSource.split(/\r?\n/)) {
+			const match = /^\s*([a-z][a-z0-9-]*)\s*:/.exec(line);
+			if (match) {
+				declaredTokens.add(match[1]);
+			}
+		}
+		expect(declaredTokens.size).toBeGreaterThan(0);
+
+		const consumerSources = sfFiles
+			.filter((file) => path.basename(file) !== 'tokens.sf.css')
+			.map((file) => fs.readFileSync(file, 'utf8'))
+			.join('\n');
+
+		const unusedTokens = [...declaredTokens].filter(
+			(token) => !new RegExp(`var\\(--sf-${token}(?=[),\\s])`).test(consumerSources),
+		);
+		expect(unusedTokens, `Unused tokens in tokens.sf.css: ${unusedTokens.join(', ')}`).toEqual([]);
+	});
+
 	it('compiles assets/webview/xlide.starfall.css with the 8-tier Starfall layer declaration', () => {
 		expect(fs.existsSync(COMPILED_CSS)).toBe(true);
 		const css = fs.readFileSync(COMPILED_CSS, 'utf8');

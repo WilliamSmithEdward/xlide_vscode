@@ -14634,6 +14634,17 @@
       "notes": "Issue #308: new rule. PasteSpecial onto a range after the clipboard was emptied, with no Copy, Cut or call into the project's code since."
     },
     {
+      "code": "pasted-attribute",
+      "status": "spec-derived",
+      "diagnosticKind": "compile-error",
+      "sourceOfTruth": "MS-VBAL 4.2 (module Attribute VB_* lines are hidden VBE metadata, not executable VBA statements)",
+      "corpusInfluence": "none",
+      "assertedOracleCases": [],
+      "observeOnlyOracleCases": [],
+      "pendingLegacyCorpusFiles": [],
+      "notes": "Flags pasted Attribute VB_* metadata lines inside module bodies that the VBE rejects on compile."
+    },
+    {
       "code": "scalar-indexed",
       "status": "vbe-oracle-verified",
       "diagnosticKind": "compile-error",

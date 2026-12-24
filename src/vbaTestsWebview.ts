@@ -148,6 +148,7 @@ export function openVbaTestsPanel(
             // No retainContextWhenHidden: every refresh reassigns webview.html,
             // and the script restores its filter state from vscode.getState.
             enableScripts: true,
+            localResourceRoots: [],
         },
     );
     panel.webview.html = renderVbaTestsLoadingHtml(path.basename(filePath));

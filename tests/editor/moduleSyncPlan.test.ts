@@ -421,7 +421,7 @@ describe('module sync preview stays responsive on huge modules', () => {
 		path.join(__dirname, '..', '..', 'assets', 'webview', 'moduleSync.js'), 'utf8',
 	);
 	const styles = fs.readFileSync(
-		path.join(__dirname, '..', '..', 'assets', 'webview', 'moduleSync.css'), 'utf8',
+		path.join(__dirname, '..', '..', 'src', 'webview', 'starfall', 'moduleSync.sf.css'), 'utf8',
 	);
 
 	it('renders only the visible diff rows', () => {
@@ -431,8 +431,8 @@ describe('module sync preview stays responsive on huge modules', () => {
 		expect(script).toMatch(/el\('diff'\)\.addEventListener\('scroll', paintDiffWindow/);
 		// Absolute placement on a full-height canvas is what keeps the
 		// scrollbar honest while most rows are absent.
-		expect(styles).toContain('.diffCanvas { position: relative; }');
-		expect(styles).toContain('.diffCanvas > .line { position: absolute;');
+		expect(styles).toMatch(/\.diffCanvas\s*\{\s*position:\s*relative;/);
+		expect(styles).toMatch(/\.diffCanvas\s*>\s*\.line\s*\{\s*position:\s*absolute;/);
 	});
 
 	it('skips diff rebuilds that cannot change what is shown', () => {

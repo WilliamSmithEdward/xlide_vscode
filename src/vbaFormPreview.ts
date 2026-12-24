@@ -25,7 +25,7 @@ import { HostMacroError, runHostMacro, showAccessDesign } from './officeHostLaun
 import { officeHostForPath } from './officeHostApps';
 import { revokeVbaProjectAuthorization } from './vba/projectProtection';
 import { containerAppNameForPath } from './macroContainerUi';
-import { renderWebviewErrorPageHtml } from './webview/page';
+import { createFormDesignerHost, FORM_DESIGNER_EDITOR_OPTIONS } from './webview/formDesignerHost';
 import { accessDesignOfModuleName } from './vba/access/accessVbaWriter';
 import {
 	composeLauncherSource,
@@ -38,12 +38,10 @@ import { errorMessage } from './util/errors';
 import { isVb6ProjectPath } from './vba/vb6/vb6Project';
 import { VB6_FORM_DESIGNER_VIEW_TYPE } from './vb6FormDesigner';
 import { vb6ProjectAssociation } from './vb6ProjectAssociation';
-import type { DesignerMessage, GestureMessage as GestureMessageAny } from './vba/oforms/designerMessages';
+import type { GestureMessage as GestureMessageAny } from './vba/oforms/designerMessages';
 import { openOrCreateEventHandler } from './vbaEventHandlerNavigation';
-import { activeFormLaunchTarget, lastFormLaunchTarget, setActiveFormDesigner } from './vbaFormLaunchTarget';
+import { activeFormLaunchTarget, lastFormLaunchTarget } from './vbaFormLaunchTarget';
 import { moduleLocationOfDocument } from './vbaDocumentLocation';
-import { getActiveUiLanguage, getActiveUiTextDirection, getUiMessageSlice, onDidChangeUiLanguage } from './uiI18n';
-import './uiI18nWebviewsCatalog';
 
 const FORM_DESIGNER_VIEW_TYPE = 'xlideFormDesigner';
 
@@ -141,10 +139,6 @@ export function registerFormPreview(
 			panel: vscode.WebviewPanel,
 		): Promise<void> {
 			const { projectPath, moduleName } = decodeModuleUri(document.uri);
-			panel.webview.options = { enableScripts: true };
-			// This panel's identity, so its own focus claim is the only one it clears.
-			const panelOwner = {};
-			setActiveFormDesigner(panelOwner, panel.active ? () => ({ projectPath, moduleName }) : undefined);
 
 			// The pid keeps two windows on the same form from sharing a scratch;
 			// a crash's orphan falls to the age sweep above.
@@ -158,35 +152,19 @@ export function registerFormPreview(
 			let baselineMtime = -1;
 			/** Document text currently applied to the scratch; null = bare copy. */
 			let appliedText: string | null = null;
-			/** Text this provider just placed in the document (a gesture echo). */
-			let suppressEcho: string | null = null;
-			/** All work runs through one lane: edits never interleave. */
-			let queue: Promise<void> = Promise.resolve();
-			let disposed = false;
-
-			const enqueue = (work: () => Promise<void>): void => {
-				queue = queue.then(async () => {
-					if (disposed) { return; }
-					await work();
-				}).catch((err) => {
-					if (!disposed) {
-						void vscode.window.showErrorMessage(`XLIDE: ${errorMessage(err)}`);
-					}
-				});
-			};
 
 			/** A fresh copy of the project, which a protected project's unlock covers. */
 			const copyScratch = async (): Promise<void> => {
-				if (disposed) { return; }
+				if (host.disposed) { return; }
 				await fs.promises.copyFile(projectPath, scratchPath);
 				appliedText = null;
-				if (disposed) { return; }
+				if (host.disposed) { return; }
 				await bridge.call('shareProjectAccess', { path: projectPath, copy: scratchPath });
 			};
 
 			/** Copies the real project under the scratch when it moved. */
 			const ensureScratch = async (): Promise<void> => {
-				if (disposed) { return; }
+				if (host.disposed) { return; }
 				const mtime = Math.floor((await fs.promises.stat(projectPath)).mtimeMs);
 				let scratchExists = true;
 				try {
@@ -216,60 +194,22 @@ export function registerFormPreview(
 				appliedText = text;
 			};
 
-			/** The document text the webview last rendered, to skip repeats. */
-			let lastRenderedText: string | null = null;
-			let showingErrorPage = false;
-			const render = async (selected?: string): Promise<void> => {
-				if (disposed) { return; }
-				try {
-					const markup = document.getText();
-					const { html } = await bridge.call<{ html: string }>('readFormPreview', {
-						path: scratchPath,
-						module: moduleName,
-						selected,
-						markup,
-						identityPath: projectPath,
-					});
-					if (disposed) { return; }
-					panel.webview.html = html;
-					showingErrorPage = false;
-					lastRenderedText = markup;
-				} catch (err) {
-					lastRenderedText = null;
-					if (disposed) { return; }
-					if (panel.webview.html && !showingErrorPage) {
-						// Keep the live designer canvas intact and surface the error on the status strip.
-						void panel.webview.postMessage({ type: 'markupError', message: errorMessage(err) }).then(undefined, () => undefined);
-						return;
-					}
-					showingErrorPage = true;
-					panel.webview.html = renderWebviewErrorPageHtml({
-						title: 'XLIDE Form Designer Error',
-						heading: 'XLIDE Could Not Render This Form',
-						subtitle: moduleName,
-						error: errorMessage(err),
-					});
-				}
-			};
-
 			/** A text change lands on the canvas, or its error on the strip. */
 			const syncAndRender = async (): Promise<void> => {
-				if (disposed) { return; }
+				if (host.disposed) { return; }
 				try {
 					await syncScratchToText(document.getText());
 				} catch (err) {
-					if (!disposed) {
-						void panel.webview.postMessage({ type: 'markupError', message: errorMessage(err) }).then(undefined, () => undefined);
-					}
+					host.postMessage({ type: 'markupError', message: errorMessage(err) });
 					return;
 				}
-				if (disposed) { return; }
-				void panel.webview.postMessage({ type: 'markupOk' }).then(undefined, () => undefined);
+				if (host.disposed) { return; }
+				host.postMessage({ type: 'markupOk' });
 				// A pending typing debounce can fire right after a gesture
 				// already rendered this very text; repeating the render only
 				// flickers.
-				if (document.getText() === lastRenderedText) { return; }
-				await render();
+				if (document.getText() === host.lastRenderedText) { return; }
+				await host.render();
 			};
 
 			/**
@@ -280,15 +220,11 @@ export function registerFormPreview(
 			 */
 			const setDocumentText = async (text: string, suppress: boolean): Promise<void> => {
 				if (document.getText() === text) { return; }
-				suppressEcho = suppress ? text : null;
-				const edit = new vscode.WorkspaceEdit();
-				edit.replace(
-					document.uri,
+				await host.applyDocumentEdit(
 					new vscode.Range(new vscode.Position(0, 0), document.positionAt(document.getText().length)),
 					text,
+					suppress ? text : null,
 				);
-				const applied = await vscode.workspace.applyEdit(edit);
-				if (!applied) { suppressEcho = null; }
 			};
 
 			/**
@@ -312,13 +248,13 @@ export function registerFormPreview(
 						'readFormMarkup',
 						{ path: scratchPath, module: moduleName },
 					);
-					if (disposed) { return; }
+					if (host.disposed) { return; }
 					appliedText = markup;
 					await setDocumentText(markup, true);
-					await render(selectAfter(result));
+					await host.render(selectAfter(result));
 				} catch (err) {
 					void vscode.window.showErrorMessage(`XLIDE: could not ${verb}: ${errorMessage(err)}`);
-					await render();
+					await host.render();
 				}
 			};
 
@@ -360,7 +296,7 @@ export function registerFormPreview(
 						'readFormMarkup',
 						{ path: scratchPath, module: moduleName },
 					);
-					if (disposed) { return; }
+					if (host.disposed) { return; }
 					appliedText = markup;
 					await setDocumentText(markup, true);
 					const keepSelected = message.type === 'remove'
@@ -374,27 +310,12 @@ export function registerFormPreview(
 									: message.type === 'setProp'
 										? (result.newName ?? message.name)
 										: message.type === 'add' ? result.newName : message.name;
-					await render(keepSelected);
+					await host.render(keepSelected);
 				} catch (err) {
 					void vscode.window.showErrorMessage(`XLIDE: ${errorMessage(err)}`);
-					await render();
+					await host.render();
 				}
 			};
-
-			// Text changes from ANY face - the markup pane, undo/redo, a
-			// reopened text editor - re-apply to the scratch after a breath.
-			// A gesture's own echo is already applied and already rendered.
-			let changeTimer: ReturnType<typeof setTimeout> | undefined;
-			const changeListener = vscode.workspace.onDidChangeTextDocument((e) => {
-				if (e.document !== document || e.contentChanges.length === 0) { return; }
-				if (suppressEcho !== null && document.getText() === suppressEcho) {
-					suppressEcho = null;
-					return;
-				}
-				suppressEcho = null;
-				if (changeTimer) { clearTimeout(changeTimer); }
-				changeTimer = setTimeout(() => enqueue(syncAndRender), 250);
-			});
 
 			// A save writes the real project through the .form provider; the
 			// scratch already says the same, so only the baseline stamp moves.
@@ -405,65 +326,36 @@ export function registerFormPreview(
 				} catch { /* the next gesture recopies */ }
 			});
 
-			const viewStateListener = panel.onDidChangeViewState((e) => {
-				setActiveFormDesigner(panelOwner, e.webviewPanel.active ? () => ({ projectPath, moduleName }) : undefined);
-			});
-
-			const messageListener = panel.webview.onDidReceiveMessage((message: DesignerMessage) => {
-				switch (message.type) {
-					case 'openHandler':
-						void openEventHandler(projectPath, moduleName, message.name, message.event);
-						break;
-					case 'paste':
-						enqueue(() => applyPaste(message.names));
-						break;
-					case 'removeMany':
-						enqueue(() => applyRemoveMany(message.names));
-						break;
-					case 'markupEdit':
-						enqueue(() => setDocumentText(message.text, false));
-						break;
-					case 'docUndo':
-						enqueue(async () => { await vscode.commands.executeCommand('undo'); });
-						break;
-					case 'docRedo':
-						enqueue(async () => { await vscode.commands.executeCommand('redo'); });
-						break;
-					case 'docSave':
-						enqueue(async () => { await vscode.workspace.save(document.uri); });
-						break;
-					default:
-						enqueue(() => applyGesture(message));
-						break;
-				}
-			});
-
-			const languageListener = onDidChangeUiLanguage(() => {
-				if (disposed) { return; }
-				if (showingErrorPage) {
-					void render();
-					return;
-				}
-				void panel.webview.postMessage({
-					type: 'i18n',
-					lang: getActiveUiLanguage(),
-					dir: getActiveUiTextDirection(),
-					ui: getUiMessageSlice('ui.webviews.formDesigner.'),
-				}).then(undefined, () => undefined);
-			});
-
-			panel.onDidDispose(() => {
-				disposed = true;
-				if (changeTimer) { clearTimeout(changeTimer); }
-				changeListener.dispose();
-				saveListener.dispose();
-				viewStateListener.dispose();
-				messageListener.dispose();
-				languageListener.dispose();
-				setActiveFormDesigner(panelOwner, undefined);
-				revokeVbaProjectAuthorization(scratchPath);
-				try { fs.unlinkSync(scratchPath); } catch { /* already gone */ }
-				void queue.finally(() => fs.promises.unlink(scratchPath).catch(() => undefined));
+			const host = createFormDesignerHost({
+				document,
+				panel,
+				resolveLaunchTarget: () => ({ projectPath, moduleName }),
+				errorSubtitle: moduleName,
+				renderHtml: async (markup, selected) => {
+					const { html } = await bridge.call<{ html: string }>('readFormPreview', {
+						path: scratchPath,
+						module: moduleName,
+						selected,
+						markup,
+						identityPath: projectPath,
+					});
+					return html;
+				},
+				onDocumentChange: syncAndRender,
+				onMarkupEdit: (text) => setDocumentText(text, false),
+				onOpenHandler: (name, event) => openEventHandler(projectPath, moduleName, name, event),
+				onPaste: applyPaste,
+				onRemoveMany: applyRemoveMany,
+				onGesture: (message) => {
+					if (message.type === 'paste' || message.type === 'removeMany') { return Promise.resolve(); }
+					return applyGesture(message);
+				},
+				onDispose: (queue) => {
+					saveListener.dispose();
+					revokeVbaProjectAuthorization(scratchPath);
+					try { fs.unlinkSync(scratchPath); } catch { /* already gone */ }
+					void queue.finally(() => fs.promises.unlink(scratchPath).catch(() => undefined));
+				},
 			});
 
 			// First light: the document may already be dirty (a restored
@@ -473,14 +365,14 @@ export function registerFormPreview(
 			// parse-and-diff on every designer open.
 			if (!document.isDirty) {
 				const baseline = document.getText();
-				enqueue(async () => {
+				host.enqueue(async () => {
 					try {
 						await ensureScratch();
 						appliedText = baseline;
 					} catch { /* the first sync will surface the real failure */ }
 				});
 			}
-			enqueue(syncAndRender);
+			host.enqueue(syncAndRender);
 		}
 	}
 
@@ -488,10 +380,7 @@ export function registerFormPreview(
 		vscode.window.registerCustomEditorProvider(
 			FORM_DESIGNER_VIEW_TYPE,
 			new FormDesignerProvider(),
-			{
-				webviewOptions: { retainContextWhenHidden: true },
-				supportsMultipleEditorsPerDocument: false,
-			},
+			FORM_DESIGNER_EDITOR_OPTIONS,
 		),
 
 		vscode.commands.registerCommand('xlide.previewForm', async (node?: { kind?: string; filePath?: string; moduleName?: string; moduleType?: string }) => {

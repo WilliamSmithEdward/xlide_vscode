@@ -16,7 +16,6 @@
   color-surface-hover: var(--vscode-list-hoverBackground, #2a2d2e);
   color-surface-active: var(--vscode-list-activeSelectionBackground, #094771);
   color-surface-active-fg: var(--vscode-list-activeSelectionForeground, #ffffff);
-  color-surface-inactive: var(--vscode-list-inactiveSelectionBackground, #37373d);
   color-border: var(--vscode-panel-border, #3c3c3c);
   color-widget-border: var(--vscode-editorWidget-border, var(--vscode-widget-border, var(--vscode-panel-border, #454545)));
   color-sidebar-title: var(--vscode-sideBarTitle-foreground, var(--vscode-foreground, #cccccc));
@@ -31,7 +30,6 @@
   color-input-bg: var(--vscode-input-background, #3c3c3c);
   color-input-fg: var(--vscode-input-foreground, #cccccc);
   color-input-border: var(--vscode-input-border, var(--vscode-panel-border, #3c3c3c));
-  color-input-placeholder: var(--vscode-input-placeholderForeground, #a6a6a6);
   color-dropdown-bg: var(--vscode-dropdown-background, #3c3c3c);
   color-dropdown-fg: var(--vscode-dropdown-foreground, #f0f0f0);
   color-dropdown-border: var(--vscode-dropdown-border, var(--vscode-input-border, #3c3c3c));
@@ -78,6 +76,8 @@
   color-diff-del-text: var(--vscode-diffEditor-removedTextBackground, rgba(255, 0, 0, 0.33));
   color-find-match: var(--vscode-editor-findMatchHighlightBackground, #725c00);
   color-pq-accent: #217346;
+  color-pq-ok: #3fb950;
+  color-pq-empty: #8b949e;
   color-designer-canvas: #808080;
   color-designer-surface: #252526;
   color-designer-bar: #2d2d2d;
@@ -95,7 +95,6 @@
   color-designer-mk-punct: #9a9a9a;
   color-designer-mk-comment: #6a9955;
   color-accent-blue: #2d5f94;
-  color-accent-blue-hover: #376fa8;
   color-accent-bg: color-mix(in srgb, #2d5f94 82%, var(--vscode-editor-background, #1e1e1e));
   color-accent-hover: color-mix(in srgb, #376fa8 84%, var(--vscode-editor-background, #1e1e1e));
   color-accent-border: color-mix(in srgb, #2d5f94 78%, var(--vscode-panel-border, #3c3c3c));
@@ -108,7 +107,6 @@
   font-size-mono: var(--vscode-editor-font-size, 12px);
   radius-sm: 4px;
   radius-md: 6px;
-  radius-lg: 8px;
   radius-pill: 999px;
 }
 

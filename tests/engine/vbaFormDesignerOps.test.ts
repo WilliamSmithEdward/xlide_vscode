@@ -462,7 +462,7 @@ describe('the interactive canvas contract', () => {
 
 	it('paints the 6pt lattice on every surface while grid snap is on', () => {
 		const { html } = readFormPreview(project(), 'EntryForm');
-		expect(html).toContain('body.grid-on [data-surface]::before');
+		expect(html).toContain('[data-sf~="xlide-form-designer-page"].grid-on [data-surface]::before');
 		expect(html).toContain('syncGridDots');
 	});
 
@@ -526,8 +526,8 @@ describe('the interactive canvas contract', () => {
 		set('NameBox', 'MultiLine', 'True');
 		resetProjectCacheForTests();
 		const { html } = readFormPreview(wb, 'EntryForm');
-		expect(html).toContain('color: #aa0000');
-		expect(html).toMatch(/\.client[^}]*border:1px solid #7a7a7a/);
+		expect(html).toContain('--form-fg:#aa0000');
+		expect(html).toMatch(/class="client"[^>]*border:1px solid #7a7a7a/);
 		expect(html.split('class="rail').length - 1).toBe(2);
 		expect(html).toContain('const FORM_ZOOM = 150 / 100;');
 		expect(html).toMatch(/data-name="NameLabel"[^>]*border:1px solid/);
@@ -627,7 +627,7 @@ describe('the one-unit canvas', () => {
 		// one font, padding, and line-height rule or the paint drifts off the
 		// glyphs; the scanner and its classes must survive generation.
 		expect(html).toContain('id="markupColor"');
-		expect(html).toContain('#markupText, #markupColor {');
+		expect(html).toContain('[data-sf~="xlide-form-designer-page"] #markupText, [data-sf~="xlide-form-designer-page"] #markupColor {');
 		expect(html).toMatch(/#markupText \{[^}]*color: transparent/);
 		expect(html).toContain('paintMarkup');
 		for (const cls of ['mk-t', 'mk-a', 'mk-s', 'mk-p', 'mk-c']) {

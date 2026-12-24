@@ -68,7 +68,7 @@
 
   & button.pq-green {
     background: var(--sf-color-pq-accent);
-    color: #fff;
+    color: var(--sf-color-btn-fg);
   }
 
   & button.dirty-pulse {

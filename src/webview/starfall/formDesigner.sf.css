@@ -26,14 +26,14 @@
     flex-wrap: wrap;
     gap: 4px;
     align-items: center;
-    background: #2d2d2d;
-    color: #ccc;
+    background: var(--sf-color-designer-bar);
+    color: var(--sf-color-designer-fg);
     padding: 6px 10px;
     font: 12px var(--sf-font-ui);
   }
 
   & .toolbar .tool {
-    background: #3c3c3c;
+    background: var(--sf-color-designer-input);
     color: #ddd;
     border: 1px solid #555;
     padding: 2px 8px;
@@ -44,7 +44,7 @@
 
   & .toolbar .tool:hover {
     background: #0e639c;
-    color: #fff;
+    color: var(--sf-color-designer-fg-strong);
     border-color: #1177bb;
   }
 
@@ -61,7 +61,7 @@
   }
 
   & .toolbar select {
-    background: #3c3c3c;
+    background: var(--sf-color-designer-input);
     color: #ddd;
     border: 1px solid #555;
     border-radius: 3px;
@@ -95,8 +95,8 @@
   }
 
   & #propsBody {
-    background: #252526;
-    border: 1px solid #3c3c3c;
+    background: var(--sf-color-designer-surface);
+    border: 1px solid var(--sf-color-designer-input);
     border-radius: var(--sf-radius-sm);
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
     overflow: hidden;
@@ -108,7 +108,7 @@
   & .props .props-head {
     padding: 6px 10px;
     font-weight: bold;
-    background: #2d2d2d;
+    background: var(--sf-color-designer-bar);
     position: sticky;
     top: 0;
     display: flex;
@@ -142,7 +142,7 @@
   & .props-collapse {
     background: none;
     border: none;
-    color: #ccc;
+    color: var(--sf-color-designer-fg);
     cursor: pointer;
     font: inherit;
     padding: 0 2px;
@@ -150,7 +150,7 @@
   }
 
   & .props-collapse:hover {
-    color: #fff;
+    color: var(--sf-color-designer-fg-strong);
   }
 
   & .props.collapsed {
@@ -192,7 +192,7 @@
     width: 100%;
     min-width: 0;
     box-sizing: border-box;
-    background: #3c3c3c;
+    background: var(--sf-color-designer-input);
     color: #ddd;
     border: 1px solid transparent;
     padding: 2px 4px;
@@ -206,7 +206,7 @@
   }
 
   & .props input:disabled {
-    color: #888;
+    color: var(--sf-color-designer-muted);
   }
 
   & .props .colorcell {
@@ -229,7 +229,7 @@
   & .colorpop {
     position: fixed;
     z-index: 30;
-    background: #2d2d2d;
+    background: var(--sf-color-designer-bar);
     border: 1px solid #555;
     border-radius: var(--sf-radius-sm);
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
@@ -268,7 +268,7 @@
     width: 100%;
     background: none;
     border: none;
-    color: #ccc;
+    color: var(--sf-color-designer-fg);
     cursor: pointer;
     font: inherit;
     padding: 1px 2px;
@@ -276,7 +276,7 @@
   }
 
   & .colorpop .sys button:hover {
-    background: #3c3c3c;
+    background: var(--sf-color-designer-input);
   }
 
   & .colorpop .sys i {
@@ -288,7 +288,7 @@
   }
 
   & .toolbar .cmd {
-    background: #3c3c3c;
+    background: var(--sf-color-designer-input);
     color: #ddd;
     border: 1px solid #555;
     padding: 2px 8px;
@@ -300,7 +300,7 @@
 
   & .toolbar .cmd:hover:not(:disabled) {
     background: #0e639c;
-    color: #fff;
+    color: var(--sf-color-designer-fg-strong);
     border-color: #1177bb;
   }
 
@@ -322,8 +322,8 @@
     left: 50%;
     top: 20%;
     transform: translateX(-50%);
-    background: #252526;
-    color: #ccc;
+    background: var(--sf-color-designer-surface);
+    color: var(--sf-color-designer-fg);
     border: 1px solid #555;
     border-radius: var(--sf-radius-sm);
     box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55);
@@ -346,8 +346,8 @@
     padding: 0;
     max-height: 240px;
     overflow-y: auto;
-    border: 1px solid #3c3c3c;
-    background: #1e1e1e;
+    border: 1px solid var(--sf-color-designer-input);
+    background: var(--sf-color-designer-editor);
   }
 
   & .taborder li {
@@ -372,18 +372,18 @@
 
   & .taborder li.picked {
     background: #0e639c;
-    color: #fff;
+    color: var(--sf-color-designer-fg-strong);
   }
 
   & .taborder li span.at {
-    color: #808080;
+    color: var(--sf-color-designer-muted);
     flex-shrink: 0;
     direction: ltr;
     unicode-bidi: isolate;
   }
 
   & .taborder li.picked span.at {
-    color: #cfe3f5;
+    color: var(--sf-color-designer-picked-at);
   }
 
   & .taborder .row {
@@ -395,7 +395,7 @@
   }
 
   & .taborder button {
-    background: #3c3c3c;
+    background: var(--sf-color-designer-input);
     color: #ddd;
     border: 1px solid #555;
     padding: 3px 10px;
@@ -417,7 +417,7 @@
   & .taborder .primary {
     background: #0e639c;
     border-color: #1177bb;
-    color: #fff;
+    color: var(--sf-color-designer-fg-strong);
   }
 
   & .props .fontcell {
@@ -433,7 +433,7 @@
     align-self: stretch;
     background: none;
     border: 1px solid transparent;
-    color: #ccc;
+    color: var(--sf-color-designer-fg);
     cursor: pointer;
     padding: 0;
     font-size: 9px;
@@ -446,7 +446,7 @@
   & .fontpop {
     position: fixed;
     z-index: 30;
-    background: #2d2d2d;
+    background: var(--sf-color-designer-bar);
     border: 1px solid #555;
     border-radius: var(--sf-radius-sm);
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
@@ -461,7 +461,7 @@
     width: 100%;
     background: none;
     border: none;
-    color: #ccc;
+    color: var(--sf-color-designer-fg);
     cursor: pointer;
     padding: 2px 6px;
     text-align: left;
@@ -472,19 +472,19 @@
   }
 
   & .fontpop button:hover {
-    background: #3c3c3c;
+    background: var(--sf-color-designer-input);
   }
 
   & .fontpop button.current {
-    color: #fff;
+    color: var(--sf-color-designer-fg-strong);
     background: #0e639c;
   }
 
   & .split-grip {
     flex: none;
     height: 14px;
-    background: #2d2d2d;
-    border-top: 1px solid #3c3c3c;
+    background: var(--sf-color-designer-bar);
+    border-top: 1px solid var(--sf-color-designer-input);
     display: flex;
     align-items: stretch;
     justify-content: center;
@@ -507,7 +507,7 @@
   }
 
   & .grip-dots:hover span {
-    background: #ccc;
+    background: var(--sf-color-designer-fg);
   }
 
   & .grip-btn {
@@ -520,7 +520,7 @@
   }
 
   & .grip-btn:hover {
-    color: #fff;
+    color: var(--sf-color-designer-fg-strong);
   }
 
   & .markup-pane {
@@ -528,7 +528,7 @@
     display: flex;
     flex-direction: column;
     min-height: 0;
-    background: #1e1e1e;
+    background: var(--sf-color-designer-editor);
   }
 
   & .markup-pane.fill {
@@ -597,22 +597,22 @@
   }
 
   & #markupColor .mk-t {
-    color: #569cd6;
+    color: var(--sf-color-designer-mk-tag);
   }
 
   & #markupColor .mk-a {
-    color: #9cdcfe;
+    color: var(--sf-color-designer-mk-attr);
   }
 
   & #markupColor .mk-s {
-    color: #ce9178;
+    color: var(--sf-color-designer-mk-str);
   }
 
   & #markupColor .mk-p {
-    color: #808080;
+    color: var(--sf-color-designer-mk-punct);
   }
 
   & #markupColor .mk-c {
-    color: #6a9955;
+    color: var(--sf-color-designer-mk-comment);
   }
 }
