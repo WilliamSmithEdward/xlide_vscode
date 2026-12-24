@@ -1,4 +1,6 @@
         const vscode = acquireVsCodeApi();
+        const t = xlideWebview.createI18n();
+        const store = xlideWebview.createStateStore(vscode);
 
         for (const input of document.querySelectorAll('input[data-setting-kind="text"]')) {
             if (input.dataset.committedValue === undefined) {
@@ -22,7 +24,7 @@
 
         window.addEventListener('message', (event) => {
             if (event.data?.type === 'error') {
-                showToast(event.data.error || 'XLIDE settings update failed');
+                showToast(event.data.error || t('updateFailedFallback', 'XLIDE settings update failed'));
             }
         });
 
@@ -159,7 +161,7 @@
         }
 
         function persistGlobalSettingsState() {
-            vscode.setState({
+            store.patch({
                 pageScrollTop: window.scrollY,
                 ruleSearch: document.getElementById('ruleSearch')?.value ?? '',
                 ruleListScrollTop: document.getElementById('ruleList')?.scrollTop ?? 0,
@@ -169,7 +171,7 @@
         }
 
         function restoreGlobalSettingsState() {
-            const state = typeof vscode.getState === 'function' ? vscode.getState() || {} : {};
+            const state = store.get();
             const ruleSearch = document.getElementById('ruleSearch');
             if (ruleSearch && typeof state.ruleSearch === 'string') {
                 ruleSearch.value = state.ruleSearch;
@@ -183,24 +185,9 @@
                     }
                 }
             }
-            const savedPageScrollTop = state.pageScrollTop;
-            const savedRuleListScrollTop = state.ruleListScrollTop;
-            const savedOverrideListScrollTop = state.overrideListScrollTop;
-            const applyScroll = () => {
-                if (typeof savedPageScrollTop === 'number') {
-                    window.scrollTo(0, savedPageScrollTop);
-                }
-                const ruleList = document.getElementById('ruleList');
-                if (ruleList && typeof savedRuleListScrollTop === 'number') {
-                    ruleList.scrollTop = savedRuleListScrollTop;
-                }
-                const overrideList = document.getElementById('overrideList');
-                if (overrideList && typeof savedOverrideListScrollTop === 'number') {
-                    overrideList.scrollTop = savedOverrideListScrollTop;
-                }
-            };
-            applyScroll();
-            if (typeof requestAnimationFrame === 'function') {
-                requestAnimationFrame(applyScroll);
-            }
+            xlideWebview.restoreScroll([
+                { el: window, top: state.pageScrollTop },
+                { el: document.getElementById('ruleList'), top: state.ruleListScrollTop },
+                { el: document.getElementById('overrideList'), top: state.overrideListScrollTop },
+            ]);
         }

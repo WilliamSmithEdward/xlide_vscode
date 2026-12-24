@@ -52,12 +52,10 @@
   & .filterButton,
   & .moduleFilter,
   & .secondaryButton {
-    border: 1px solid var(--sf-color-btn-panel-border);
-    color: var(--sf-color-btn-secondary-fg);
-    background: var(--sf-color-btn-secondary-bg);
-    border-radius: var(--sf-radius-sm);
+    @include xlide-btn-base;
+    @include xlide-btn-secondary;
+    border-color: var(--sf-color-btn-panel-border);
     padding: 5px 10px;
-    cursor: pointer;
   }
 
   & .actionButton:hover,
@@ -634,12 +632,9 @@
   }
 
   & .settingsRuleSelect {
+    @include xlide-select;
     min-width: 150px;
     min-height: 30px;
-    color: var(--sf-color-dropdown-fg);
-    background: var(--sf-color-dropdown-bg);
-    border: 1px solid var(--sf-color-dropdown-border);
-    border-radius: var(--sf-radius-sm);
     padding: 3px 8px;
     line-height: 1.45;
   }

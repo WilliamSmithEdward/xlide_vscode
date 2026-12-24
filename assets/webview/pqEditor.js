@@ -148,8 +148,8 @@
       const sel = state.selectedQuery && state.selectedQuery.name === q.name;
       const badge = q.isParameter ? 'param' : q.isFunction ? 'fn' : (q.stepCount === 1 ? i18n('oneStep', '1 step') : (q.stepCount + ' steps'));
       const tip = q.name + ' (' + badge + ')' + (q.description ? '\n' + q.description : '');
-      const padStyle = depth > 0 ? ' style="padding-inline-start:' + (8 + depth * 12) + 'px"' : '';
-      return '<div class="q-item' + (depth > 0 ? ' in-group' : '') + (sel ? ' selected' : '') + '" role="option" tabindex="0" aria-selected="' + (sel ? 'true' : 'false') + '" data-q="' + esc(q.name) + '" title="' + esc(tip) + '"' + padStyle + '><span class="q-name">' + esc(q.name) + '</span><span class="q-meta">' + esc(badge) + '</span></div>';
+      const depthAttr = ' data-depth="' + Math.min(depth, 8) + '"';
+      return '<div class="q-item' + (depth > 0 ? ' in-group' : '') + (sel ? ' selected' : '') + '" role="option" tabindex="0" aria-selected="' + (sel ? 'true' : 'false') + '" data-q="' + esc(q.name) + '" title="' + esc(tip) + '"' + depthAttr + '><span class="q-name">' + esc(q.name) + '</span><span class="q-meta">' + esc(badge) + '</span></div>';
     };
 
     let html = '';
@@ -175,8 +175,8 @@
       if (subtreeCount === 0 && term) return;
       const isCollapsed = !term && collapsedGroups.has(g.id);
       const chevron = isCollapsed ? '▸' : '▾';
-      const padStyle = depth > 0 ? ' style="padding-inline-start:' + (6 + depth * 12) + 'px"' : '';
-      html += '<div class="group-hdr collapsible" data-gid="' + esc(g.id) + '" data-gname="' + esc(g.name) + '" role="button" tabindex="0" aria-expanded="' + (isCollapsed ? 'false' : 'true') + '"' + padStyle + '>'
+      const depthAttr = ' data-depth="' + Math.min(depth, 8) + '"';
+      html += '<div class="group-hdr collapsible" data-gid="' + esc(g.id) + '" data-gname="' + esc(g.name) + '" role="button" tabindex="0" aria-expanded="' + (isCollapsed ? 'false' : 'true') + '"' + depthAttr + '>'
         + '<span class="group-hdr-label"><span class="group-chevron">' + chevron + '</span><span class="group-name" title="' + esc(g.name) + '">' + esc(g.name) + '</span><span class="group-count">(' + subtreeCount + ')</span></span>'
         + '<span class="group-actions">'
         + '<button data-gop="rename" data-gid="' + esc(g.id) + '" data-gname="' + esc(g.name) + '" title="Rename group" aria-label="Rename group">✎</button>'

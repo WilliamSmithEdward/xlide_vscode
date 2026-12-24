@@ -1,5 +1,7 @@
         const vscode = acquireVsCodeApi();
-        let model = JSON.parse(document.getElementById('xlide-model').textContent);
+        const t = xlideWebview.createI18n();
+        const store = xlideWebview.createStateStore(vscode);
+        let model = xlideWebview.readJson('xlide-model', {});
         const severityIds = ['error', 'warning', 'information'];
         let analysisSettingsKey = model.analysisSettingsKey;
         let visibleSeverities = new Set(normalizeSeverityList(model.visibleSeverities ?? severityIds));
@@ -35,10 +37,7 @@
         const lastAnalyzedAt = document.getElementById('lastAnalyzedAt');
 
         function persistAnalysisState() {
-            if (typeof vscode.setState !== 'function') {
-                return;
-            }
-            vscode.setState({
+            store.patch({
                 activeModule,
                 visibleSeverities: Array.from(visibleSeverities),
                 analysisSettingsKey,
@@ -53,7 +52,7 @@
             });
         }
 
-        const initialSavedState = typeof vscode.getState === 'function' ? vscode.getState() : undefined;
+        const initialSavedState = store.get();
         if (initialSavedState && typeof initialSavedState === 'object') {
             if (
                 Array.isArray(initialSavedState.visibleSeverities)
@@ -84,12 +83,14 @@
 
         function syncAnalysisRunState() {
             runAnalysisButton.disabled = analysisRunning || !model.canRunAnalysis;
-            runAnalysisButton.textContent = analysisRunning ? 'Running Analysis...' : 'Run Analysis';
+            runAnalysisButton.textContent = analysisRunning
+                ? t('runningAnalysis', 'Running Analysis...')
+                : t('runAnalysis', 'Run Analysis');
             runAnalysisButton.setAttribute('aria-busy', String(analysisRunning));
             lastAnalyzedAt.dateTime = model.lastAnalyzedAt ?? '';
             lastAnalyzedAt.textContent = model.lastAnalyzedAt
                 ? new Date(model.lastAnalyzedAt).toLocaleString(model.activeLanguage && model.activeLanguage !== 'en' ? model.activeLanguage : undefined)
-                : 'Unavailable';
+                : t('unavailable', 'Unavailable');
         }
 
         function applyModel(next) {
@@ -131,12 +132,12 @@
         function renderStats() {
             statsSection.textContent = '';
             for (const [value, label] of [
-                [model.errorCount, 'Errors'],
-                [model.warningCount, 'Warnings'],
-                [model.informationCount, 'Information'],
-                [model.suppressedCount, 'Suppressed'],
-                [model.untrackedCount, 'Untracked'],
-                [model.moduleCount, 'Modules'],
+                [model.errorCount, t('statErrors', 'Errors')],
+                [model.warningCount, t('statWarnings', 'Warnings')],
+                [model.informationCount, t('statInformation', 'Information')],
+                [model.suppressedCount, t('statSuppressed', 'Suppressed')],
+                [model.untrackedCount, t('statUntracked', 'Untracked')],
+                [model.moduleCount, t('statModules', 'Modules')],
             ]) {
                 const stat = element('div', 'stat');
                 stat.appendChild(element('strong', undefined, String(value)));
@@ -158,7 +159,7 @@
             moduleList.textContent = '';
             moduleList.appendChild(buildModuleFilterButton(
                 'all',
-                document.createTextNode('All modules '),
+                document.createTextNode(t('allModules', 'All modules') + ' '),
                 model.totalProblems,
             ));
             for (const group of model.groups) {
@@ -181,7 +182,7 @@
             }
             rows = model.rows.map(buildProblemRow);
             if (rows.length === 0) {
-                table.appendChild(element('div', 'empty', 'No analysis findings.'));
+                table.appendChild(element('div', 'empty', t('noFindings', 'No analysis findings.')));
                 return;
             }
             const frag = document.createDocumentFragment();
@@ -223,13 +224,17 @@
         }
 
         function renderProjectUntrackedRules() {
-            settingsSource.textContent = 'Source: ' + (model.rulesSourceIsProject ? 'File settings' : 'No file override');
+            settingsSource.textContent = t('sourceWord', 'Source') + ': ' + (
+                model.rulesSourceIsProject
+                    ? t('rulesSourceFile', 'File settings')
+                    : t('rulesSourceNone', 'No file override')
+            );
             settingsResetButton.disabled = !model.rulesSourceIsProject;
             projectUntrackedRulesContainer.textContent = '';
             const rules = model.projectUntrackedRules ?? [];
             if (rules.length === 0) {
                 projectUntrackedRulesContainer.appendChild(
-                    element('div', 'settingsEmpty', 'No project rules are manually untracked.'),
+                    element('div', 'settingsEmpty', t('noUntrackedRules', 'No project rules are manually untracked.')),
                 );
                 return;
             }
@@ -237,9 +242,9 @@
             const head = element('thead');
             const headRow = element('tr');
             for (const [className, label] of [
-                ['settingsTableCode', 'Rule'],
-                [undefined, 'Title'],
-                ['settingsTableAction', 'Action'],
+                ['settingsTableCode', t('settingsColRule', 'Rule')],
+                [undefined, t('settingsColTitle', 'Title')],
+                ['settingsTableAction', t('settingsColAction', 'Action')],
             ]) {
                 const cell = element('th', className, label);
                 cell.scope = 'col';
@@ -253,7 +258,7 @@
                 ruleRow.appendChild(element('td', 'settingsTableCode', rule.code));
                 ruleRow.appendChild(element('td', undefined, rule.title));
                 const action = element('td', 'settingsTableAction');
-                const track = element('button', 'secondaryButton', 'Track');
+                const track = element('button', 'secondaryButton', t('track', 'Track'));
                 track.type = 'button';
                 track.dataset.settingsTrackRuleCode = rule.code;
                 action.appendChild(track);
@@ -330,7 +335,7 @@
                 if (!filterEmpty) {
                     filterEmpty = document.createElement('div');
                     filterEmpty.className = 'empty filterEmpty';
-                    filterEmpty.textContent = 'No findings match the current filters.';
+                    filterEmpty.textContent = t('noFilteredFindings', 'No findings match the current filters.');
                     table.appendChild(filterEmpty);
                 }
                 filterEmpty.hidden = false;
@@ -549,10 +554,10 @@
             const source = row.dataset.trackingSource === 'project' ? 'project' : 'global';
             return configureTrackingAction(trackingProjectAction, {
                 hidden: !hasRuleCode || (!tracked && source !== 'project'),
-                label: tracked ? 'Untrack In Project' : 'Track In Project',
+                label: tracked ? t('untrackInProject', 'Untrack In Project') : t('trackInProject', 'Track In Project'),
             }) + configureTrackingAction(trackingGlobalAction, {
                 hidden: !hasRuleCode || (!tracked && source !== 'global'),
-                label: tracked ? 'Untrack Globally' : 'Track Globally',
+                label: tracked ? t('untrackGlobally', 'Untrack Globally') : t('trackGlobally', 'Track Globally'),
             });
         }
 
@@ -812,29 +817,29 @@
                 analysisRunning = event.data.running === true;
                 syncAnalysisRunState();
             } else if (event.data?.type === 'copied') {
-                showToast('Copied');
+                showToast(t('toastCopied', 'Copied'));
             } else if (event.data?.type === 'exported') {
-                showToast('Exported');
+                showToast(t('toastExported', 'Exported'));
             } else if (event.data?.type === 'suppressed') {
-                showToast('Analysis ignore directive inserted');
+                showToast(t('toastSuppressed', 'Analysis ignore directive inserted'));
             } else if (event.data?.type === 'quickFixed') {
-                showToast('Quick fix applied');
+                showToast(t('toastQuickFixed', 'Quick fix applied'));
             } else if (event.data?.type === 'quickFixUnavailable') {
-                showToast('No quick fix available');
+                showToast(t('toastQuickFixUnavailable', 'No quick fix available'));
             } else if (event.data?.type === 'ruleTrackingChanged') {
                 const code = String(event.data.code ?? '').toLowerCase();
                 if (model.activeLanguage && model.activeLanguage !== 'en') {
-                    const updatedLabel = 'Rule tracking updated';
+                    const updatedLabel = t('toastRuleTrackingUpdated', 'Rule tracking updated');
                     showToast(code ? `${updatedLabel} (${code})` : updatedLabel);
                 } else {
                     const tracked = event.data.tracked === true;
                     const scope = event.data.scope === 'global' ? 'globally' : 'in this file';
                     showToast(code
                         ? (tracked ? 'Tracked ' : 'Untracked ') + code + ' ' + scope
-                        : 'Rule tracking updated');
+                        : t('toastRuleTrackingUpdated', 'Rule tracking updated'));
                 }
             } else if (event.data?.type === 'error') {
-                showToast(event.data.error || 'XLIDE action failed');
+                showToast(event.data.error || t('toastActionFailed', 'XLIDE action failed'));
             }
         });
 
@@ -848,33 +853,12 @@
         updateRows();
 
         if (initialSavedState && typeof initialSavedState === 'object') {
-            const savedScrollY = initialSavedState.scrollY;
-            const savedModuleScrollTop = initialSavedState.moduleListScrollTop;
-            const savedTableScrollTop = initialSavedState.tableScrollTop;
-            const savedTableScrollLeft = initialSavedState.tableScrollLeft;
-            const applySavedScroll = () => {
-                if (typeof savedScrollY === 'number') {
-                    window.scrollTo(0, savedScrollY);
-                }
-                if (typeof savedModuleScrollTop === 'number') {
-                    if (aside) {
-                        aside.scrollTop = savedModuleScrollTop;
-                    }
-                    if (moduleList) {
-                        moduleList.scrollTop = savedModuleScrollTop;
-                    }
-                }
-                if (table && typeof savedTableScrollTop === 'number') {
-                    table.scrollTop = savedTableScrollTop;
-                }
-                if (table && typeof savedTableScrollLeft === 'number') {
-                    table.scrollLeft = savedTableScrollLeft;
-                }
-            };
-            applySavedScroll();
-            if (typeof requestAnimationFrame === 'function') {
-                requestAnimationFrame(applySavedScroll);
-            }
+            xlideWebview.restoreScroll([
+                { el: window, top: initialSavedState.scrollY },
+                { el: aside, top: initialSavedState.moduleListScrollTop },
+                { el: moduleList, top: initialSavedState.moduleListScrollTop },
+                { el: table, top: initialSavedState.tableScrollTop, left: initialSavedState.tableScrollLeft },
+            ]);
         }
 
         window.addEventListener('scroll', () => {

@@ -21,6 +21,10 @@
         {{sections}}
     </main>
     <div class="toast{{toastClass}}" id="toast" data-sf="xlide-toast"{{toastState}} role="status" aria-live="polite">{{toastText}}</div>
+    <script type="application/json" id="xlide-i18n">{{i18nJson}}</script>
+    <script nonce="{{nonce}}">
+{{commonScript}}
+    </script>
     <script nonce="{{nonce}}">
 {{toastScript}}
     </script>

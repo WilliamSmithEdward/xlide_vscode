@@ -39,12 +39,11 @@
   }
 
   & button {
-    background: var(--sf-color-btn-secondary-bg);
-    color: var(--sf-color-btn-secondary-fg);
-    border: 1px solid transparent;
+    @include xlide-btn-base;
+    @include xlide-btn-secondary;
+    border-color: transparent;
     border-radius: var(--sf-radius-xs);
     padding: 4px 8px;
-    cursor: pointer;
     font-size: 12px;
   }
 
@@ -58,8 +57,7 @@
   }
 
   & button.primary {
-    background: var(--sf-color-btn-bg);
-    color: var(--sf-color-btn-fg);
+    @include xlide-btn-primary;
   }
 
   & button.pq-green {
@@ -148,14 +146,12 @@
   }
 
   & .formula-input {
+    @include xlide-input;
     flex: 1 1 180px;
     min-width: 0;
     font-family: var(--sf-font-mono);
     font-size: 13px;
     line-height: 1.45;
-    background: var(--sf-color-input-bg);
-    color: var(--sf-color-input-fg);
-    border: 1px solid var(--sf-color-input-border);
     border-radius: var(--sf-radius-xs);
     padding: 5px 10px;
     resize: none;
@@ -341,12 +337,11 @@
   }
 
   & .search-box {
+    @include xlide-input;
     width: 100%;
     padding: 4px 7px;
     margin-bottom: 6px;
-    background: var(--sf-color-input-bg);
-    color: var(--sf-color-input-fg);
-    border: 1px solid var(--sf-color-border);
+    border-color: var(--sf-color-border);
     border-radius: var(--sf-radius-xs);
     font-size: 12px;
   }
@@ -496,6 +491,51 @@
     justify-content: center;
     font-size: 11px;
     line-height: 1;
+  }
+
+  & .q-item[data-depth="0"],
+  & .group-hdr[data-depth="0"] {
+    padding-inline-start: 8px;
+  }
+
+  & .q-item[data-depth="1"],
+  & .group-hdr[data-depth="1"] {
+    padding-inline-start: 20px;
+  }
+
+  & .q-item[data-depth="2"],
+  & .group-hdr[data-depth="2"] {
+    padding-inline-start: 32px;
+  }
+
+  & .q-item[data-depth="3"],
+  & .group-hdr[data-depth="3"] {
+    padding-inline-start: 44px;
+  }
+
+  & .q-item[data-depth="4"],
+  & .group-hdr[data-depth="4"] {
+    padding-inline-start: 56px;
+  }
+
+  & .q-item[data-depth="5"],
+  & .group-hdr[data-depth="5"] {
+    padding-inline-start: 68px;
+  }
+
+  & .q-item[data-depth="6"],
+  & .group-hdr[data-depth="6"] {
+    padding-inline-start: 80px;
+  }
+
+  & .q-item[data-depth="7"],
+  & .group-hdr[data-depth="7"] {
+    padding-inline-start: 92px;
+  }
+
+  & .q-item[data-depth="8"],
+  & .group-hdr[data-depth="8"] {
+    padding-inline-start: 104px;
   }
 
   & td.cell-empty {

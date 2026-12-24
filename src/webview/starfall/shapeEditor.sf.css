@@ -70,20 +70,16 @@
   & input[type="text"],
   & textarea,
   & select {
+    @include xlide-input;
     width: 100%;
     min-height: 28px;
     padding: 4px 8px;
-    border: 1px solid var(--sf-color-input-border);
     border-radius: var(--sf-radius-xs);
-    color: var(--sf-color-input-fg);
-    background: var(--sf-color-input-bg);
-    font: inherit;
   }
 
   & select {
-    color: var(--sf-color-dropdown-fg);
-    background: var(--sf-color-dropdown-bg);
-    border-color: var(--sf-color-dropdown-border);
+    @include xlide-select;
+    border-radius: var(--sf-radius-xs);
   }
 
   & textarea {

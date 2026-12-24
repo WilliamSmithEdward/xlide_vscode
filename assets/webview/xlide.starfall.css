@@ -544,13 +544,16 @@
 
   [data-sf~="xlide-accent-buttons"] button {
     min-height: 32px;
-    border: 1px solid var(--sf-color-btn-border);
-    border-radius: var(--sf-radius-sm);
     padding: 5px 12px;
     color: var(--sf-color-btn-fg);
     background: var(--sf-color-accent-bg);
-    font: inherit;
     font-weight: 600;
+  }
+
+  [data-sf~="xlide-accent-buttons"] button {
+    border: 1px solid var(--sf-color-btn-border);
+    border-radius: var(--sf-radius-sm);
+    font: inherit;
     cursor: pointer;
   }
 
@@ -697,10 +700,14 @@
     min-height: 34px;
     line-height: 1.55;
     padding: 6px 8px;
-    border: 1px solid var(--sf-color-dropdown-border);
     border-radius: var(--sf-radius-xs);
+  }
+
+  [data-sf~="xlide-picker-page"] select {
     background: var(--sf-color-dropdown-bg);
     color: var(--sf-color-dropdown-fg);
+    border: 1px solid var(--sf-color-dropdown-border);
+    border-radius: var(--sf-radius-sm);
     font: inherit;
   }
 
@@ -736,15 +743,20 @@
     min-height: 32px;
     line-height: 1.45;
     padding: 6px 14px;
-    border: 1px solid transparent;
+    border-color: transparent;
     border-radius: var(--sf-radius-xs);
+  }
+
+  [data-sf~="xlide-picker-page"] button {
+    border: 1px solid var(--sf-color-btn-border);
+    border-radius: var(--sf-radius-sm);
     font: inherit;
     cursor: pointer;
   }
 
   [data-sf~="xlide-picker-page"] button.primary {
-    background: var(--sf-color-btn-bg);
     color: var(--sf-color-btn-fg);
+    background: var(--sf-color-btn-bg);
   }
 
   [data-sf~="xlide-picker-page"] button.primary:hover {
@@ -752,8 +764,8 @@
   }
 
   [data-sf~="xlide-picker-page"] button.secondary {
-    background: var(--sf-color-btn-secondary-bg);
     color: var(--sf-color-btn-secondary-fg);
+    background: var(--sf-color-btn-secondary-bg);
   }
 
   [data-sf~="xlide-picker-page"] button.secondary:hover {
@@ -948,13 +960,16 @@
     width: 100%;
     min-width: 0;
     min-height: 32px;
+    padding: 6px 8px;
+    line-height: 1.45;
+  }
+
+  [data-sf~="xlide-settings-page"] input[type="text"], [data-sf~="xlide-settings-page"] input[type="search"], [data-sf~="xlide-settings-page"] select {
+    background: var(--sf-color-input-bg);
+    color: var(--sf-color-input-fg);
     border: 1px solid var(--sf-color-input-border);
     border-radius: var(--sf-radius-sm);
-    padding: 6px 8px;
-    color: var(--sf-color-input-fg);
-    background: var(--sf-color-input-bg);
     font: inherit;
-    line-height: 1.45;
   }
 
   [data-sf~="xlide-settings-page"] input[type="checkbox"] {
@@ -969,14 +984,20 @@
   }
 
   [data-sf~="xlide-settings-page"] button {
+    padding: 4px 8px;
+    min-height: 26px;
+  }
+
+  [data-sf~="xlide-settings-page"] button {
     border: 1px solid var(--sf-color-btn-border);
     border-radius: var(--sf-radius-sm);
-    padding: 4px 8px;
-    color: var(--sf-color-btn-secondary-fg);
-    background: var(--sf-color-btn-secondary-bg);
     font: inherit;
     cursor: pointer;
-    min-height: 26px;
+  }
+
+  [data-sf~="xlide-settings-page"] button {
+    color: var(--sf-color-btn-secondary-fg);
+    background: var(--sf-color-btn-secondary-bg);
   }
 
   [data-sf~="xlide-settings-page"] button:hover {
@@ -1222,14 +1243,20 @@
   }
 
   [data-sf~="xlide-sidebar-page"] button {
+    padding: 4px 8px;
+    min-height: 24px;
+  }
+
+  [data-sf~="xlide-sidebar-page"] button {
     border: 1px solid var(--sf-color-btn-border);
     border-radius: var(--sf-radius-sm);
-    padding: 4px 8px;
-    color: var(--sf-color-btn-fg);
-    background: var(--sf-color-btn-bg);
     font: inherit;
     cursor: pointer;
-    min-height: 24px;
+  }
+
+  [data-sf~="xlide-sidebar-page"] button {
+    color: var(--sf-color-btn-fg);
+    background: var(--sf-color-btn-bg);
   }
 
   [data-sf~="xlide-sidebar-page"] button:hover {
@@ -1297,9 +1324,15 @@
     gap: 8px;
     align-items: center;
     border-color: var(--sf-color-sidebar-accent-border);
-    color: var(--sf-color-dropdown-fg);
-    background: var(--sf-color-dropdown-bg);
     text-align: start;
+  }
+
+  [data-sf~="xlide-sidebar-page"] .selectButton {
+    background: var(--sf-color-dropdown-bg);
+    color: var(--sf-color-dropdown-fg);
+    border: 1px solid var(--sf-color-dropdown-border);
+    border-radius: var(--sf-radius-sm);
+    font: inherit;
   }
 
   [data-sf~="xlide-sidebar-page"] .selectButton:hover, [data-sf~="xlide-sidebar-page"] .selectButton[aria-expanded="true"] {
@@ -1504,10 +1537,6 @@
     height: 45vh;
     resize: vertical;
     padding: 6px 8px;
-    border: 1px solid var(--sf-color-input-border);
-    border-radius: var(--sf-radius-sm);
-    color: var(--sf-color-input-fg);
-    background: var(--sf-color-input-bg);
     font-family: var(--sf-font-mono);
     font-size: 12px;
     line-height: 1.45;
@@ -1517,6 +1546,14 @@
   [data-sf~="xlide-sidebar-page"] .agentText {
     direction: ltr;
     unicode-bidi: isolate;
+  }
+
+  [data-sf~="xlide-sidebar-page"] .agentText {
+    background: var(--sf-color-input-bg);
+    color: var(--sf-color-input-fg);
+    border: 1px solid var(--sf-color-input-border);
+    border-radius: var(--sf-radius-sm);
+    font: inherit;
   }
 
   [data-sf~="xlide-sidebar-page"] .agentText:focus {
@@ -1632,12 +1669,20 @@
   }
 
   [data-sf~="xlide-analysis-page"] .actionButton, [data-sf~="xlide-analysis-page"] .filterButton, [data-sf~="xlide-analysis-page"] .moduleFilter, [data-sf~="xlide-analysis-page"] .secondaryButton {
-    border: 1px solid var(--sf-color-btn-panel-border);
+    border-color: var(--sf-color-btn-panel-border);
+    padding: 5px 10px;
+  }
+
+  [data-sf~="xlide-analysis-page"] .actionButton, [data-sf~="xlide-analysis-page"] .filterButton, [data-sf~="xlide-analysis-page"] .moduleFilter, [data-sf~="xlide-analysis-page"] .secondaryButton {
+    border: 1px solid var(--sf-color-btn-border);
+    border-radius: var(--sf-radius-sm);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  [data-sf~="xlide-analysis-page"] .actionButton, [data-sf~="xlide-analysis-page"] .filterButton, [data-sf~="xlide-analysis-page"] .moduleFilter, [data-sf~="xlide-analysis-page"] .secondaryButton {
     color: var(--sf-color-btn-secondary-fg);
     background: var(--sf-color-btn-secondary-bg);
-    border-radius: var(--sf-radius-sm);
-    padding: 5px 10px;
-    cursor: pointer;
   }
 
   [data-sf~="xlide-analysis-page"] .actionButton:hover, [data-sf~="xlide-analysis-page"] .filterButton:hover, [data-sf~="xlide-analysis-page"] .moduleFilter:hover, [data-sf~="xlide-analysis-page"] .secondaryButton:hover {
@@ -2255,12 +2300,16 @@
   [data-sf~="xlide-analysis-page"] .settingsRuleSelect {
     min-width: 150px;
     min-height: 30px;
-    color: var(--sf-color-dropdown-fg);
-    background: var(--sf-color-dropdown-bg);
-    border: 1px solid var(--sf-color-dropdown-border);
-    border-radius: var(--sf-radius-sm);
     padding: 3px 8px;
     line-height: 1.45;
+  }
+
+  [data-sf~="xlide-analysis-page"] .settingsRuleSelect {
+    background: var(--sf-color-dropdown-bg);
+    color: var(--sf-color-dropdown-fg);
+    border: 1px solid var(--sf-color-dropdown-border);
+    border-radius: var(--sf-radius-sm);
+    font: inherit;
   }
 
   [data-sf~="xlide-analysis-page"] .settingsTable {
@@ -2338,13 +2387,16 @@
 
   [data-sf~="xlide-vba-tests-page"] button {
     min-height: 32px;
-    border: 1px solid var(--sf-color-btn-border);
-    border-radius: var(--sf-radius-sm);
     padding: 5px 12px;
     color: var(--sf-color-btn-fg);
     background: var(--sf-color-accent-bg);
-    font: inherit;
     font-weight: 600;
+  }
+
+  [data-sf~="xlide-vba-tests-page"] button {
+    border: 1px solid var(--sf-color-btn-border);
+    border-radius: var(--sf-radius-sm);
+    font: inherit;
     cursor: pointer;
   }
 
@@ -2734,13 +2786,16 @@
 
   [data-sf~="xlide-test-results-page"] button {
     min-height: 32px;
-    border: 1px solid var(--sf-color-btn-border);
-    border-radius: var(--sf-radius-sm);
     padding: 5px 12px;
     color: var(--sf-color-btn-fg);
     background: var(--sf-color-accent-bg);
-    font: inherit;
     font-weight: 600;
+  }
+
+  [data-sf~="xlide-test-results-page"] button {
+    border: 1px solid var(--sf-color-btn-border);
+    border-radius: var(--sf-radius-sm);
+    font: inherit;
     cursor: pointer;
   }
 
@@ -3148,15 +3203,22 @@
   [data-sf~="xlide-module-sync-page"] .folderValue {
     min-height: 28px;
     padding: 5px 8px;
-    border: 1px solid var(--sync-border);
-    background: var(--sf-color-input-bg);
-    color: var(--sf-color-input-fg);
+    border-color: var(--sync-border);
+    border-radius: 0;
   }
 
   [data-sf~="xlide-module-sync-page"] .folderValue {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  [data-sf~="xlide-module-sync-page"] .folderValue {
+    background: var(--sf-color-input-bg);
+    color: var(--sf-color-input-fg);
+    border: 1px solid var(--sf-color-input-border);
+    border-radius: var(--sf-radius-sm);
+    font: inherit;
   }
 
   [data-sf~="xlide-module-sync-page"] .settingMeta {
@@ -3177,10 +3239,16 @@
     max-width: 100%;
     min-width: 0;
     min-height: 28px;
-    color: var(--sf-color-dropdown-fg);
-    background: var(--sf-color-dropdown-bg);
-    border: 1px solid var(--sf-color-dropdown-border);
+    border-radius: 0;
     padding: 3px 8px;
+  }
+
+  [data-sf~="xlide-module-sync-page"] select {
+    background: var(--sf-color-dropdown-bg);
+    color: var(--sf-color-dropdown-fg);
+    border: 1px solid var(--sf-color-dropdown-border);
+    border-radius: var(--sf-radius-sm);
+    font: inherit;
   }
 
   [data-sf~="xlide-module-sync-page"] .hidden {
@@ -3195,13 +3263,22 @@
   }
 
   [data-sf~="xlide-module-sync-page"] button {
-    color: var(--sf-color-btn-fg);
-    background: var(--sf-color-btn-bg);
     border: 0;
     padding: 5px 10px;
     min-height: 28px;
     border-radius: var(--sf-radius-2xs);
+  }
+
+  [data-sf~="xlide-module-sync-page"] button {
+    border: 1px solid var(--sf-color-btn-border);
+    border-radius: var(--sf-radius-sm);
+    font: inherit;
     cursor: pointer;
+  }
+
+  [data-sf~="xlide-module-sync-page"] button {
+    color: var(--sf-color-btn-fg);
+    background: var(--sf-color-btn-bg);
   }
 
   [data-sf~="xlide-module-sync-page"] button.secondary {
@@ -3599,10 +3676,16 @@
   }
 
   [data-sf~="xlide-search-page"] input[type="text"], [data-sf~="xlide-search-page"] select {
-    color: var(--sf-color-input-fg);
-    background: var(--sf-color-input-bg);
-    border: 1px solid var(--sf-color-input-border);
+    border-radius: 0;
     padding: 6px;
+  }
+
+  [data-sf~="xlide-search-page"] input[type="text"], [data-sf~="xlide-search-page"] select {
+    background: var(--sf-color-input-bg);
+    color: var(--sf-color-input-fg);
+    border: 1px solid var(--sf-color-input-border);
+    border-radius: var(--sf-radius-sm);
+    font: inherit;
   }
 
   [data-sf~="xlide-search-page"] select {
@@ -3620,9 +3703,19 @@
   }
 
   [data-sf~="xlide-search-page"] button {
-    cursor: pointer;
     border: 0;
+    border-radius: 0;
     padding: 6px 10px;
+  }
+
+  [data-sf~="xlide-search-page"] button {
+    border: 1px solid var(--sf-color-btn-border);
+    border-radius: var(--sf-radius-sm);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  [data-sf~="xlide-search-page"] button {
     color: var(--sf-color-btn-fg);
     background: var(--sf-color-btn-bg);
   }
@@ -3769,13 +3862,16 @@
 
   [data-sf~="xlide-shape-page"] button {
     min-height: 32px;
-    border: 1px solid var(--sf-color-btn-border);
-    border-radius: var(--sf-radius-sm);
     padding: 5px 12px;
     color: var(--sf-color-btn-fg);
     background: var(--sf-color-accent-bg);
-    font: inherit;
     font-weight: 600;
+  }
+
+  [data-sf~="xlide-shape-page"] button {
+    border: 1px solid var(--sf-color-btn-border);
+    border-radius: var(--sf-radius-sm);
+    font: inherit;
     cursor: pointer;
   }
 
@@ -3864,17 +3960,27 @@
     width: 100%;
     min-height: 28px;
     padding: 4px 8px;
-    border: 1px solid var(--sf-color-input-border);
     border-radius: var(--sf-radius-xs);
-    color: var(--sf-color-input-fg);
+  }
+
+  [data-sf~="xlide-shape-page"] input[type="text"], [data-sf~="xlide-shape-page"] textarea, [data-sf~="xlide-shape-page"] select {
     background: var(--sf-color-input-bg);
+    color: var(--sf-color-input-fg);
+    border: 1px solid var(--sf-color-input-border);
+    border-radius: var(--sf-radius-sm);
     font: inherit;
   }
 
   [data-sf~="xlide-shape-page"] select {
-    color: var(--sf-color-dropdown-fg);
+    border-radius: var(--sf-radius-xs);
+  }
+
+  [data-sf~="xlide-shape-page"] select {
     background: var(--sf-color-dropdown-bg);
-    border-color: var(--sf-color-dropdown-border);
+    color: var(--sf-color-dropdown-fg);
+    border: 1px solid var(--sf-color-dropdown-border);
+    border-radius: var(--sf-radius-sm);
+    font: inherit;
   }
 
   [data-sf~="xlide-shape-page"] textarea {
@@ -4072,12 +4178,18 @@
   }
 
   [data-sf~="xlide-pq-preview"] .preview-tools input, [data-sf~="xlide-pq-preview"] .preview-tools select {
-    background: var(--sf-color-input-bg);
-    color: var(--sf-color-input-fg);
-    border: 1px solid var(--sf-color-border);
+    border-color: var(--sf-color-border);
     border-radius: var(--sf-radius-xs);
     padding: 3px 6px;
     font-size: 11px;
+  }
+
+  [data-sf~="xlide-pq-preview"] .preview-tools input, [data-sf~="xlide-pq-preview"] .preview-tools select {
+    background: var(--sf-color-input-bg);
+    color: var(--sf-color-input-fg);
+    border: 1px solid var(--sf-color-input-border);
+    border-radius: var(--sf-radius-sm);
+    font: inherit;
   }
 
   [data-sf~="xlide-pq-preview"] .preview-tools input {
@@ -4345,13 +4457,19 @@
     min-height: 120px;
     font-family: var(--sf-font-mono);
     font-size: 13px;
-    background: var(--sf-color-input-bg);
-    color: var(--sf-color-input-fg);
-    border: 1px solid var(--sf-color-border);
+    border-color: var(--sf-color-border);
     border-radius: var(--sf-radius-xs);
     padding: 10px;
     resize: none;
     tab-size: 4;
+  }
+
+  [data-sf~="xlide-pq-preview"] .code-area {
+    background: var(--sf-color-input-bg);
+    color: var(--sf-color-input-fg);
+    border: 1px solid var(--sf-color-input-border);
+    border-radius: var(--sf-radius-sm);
+    font: inherit;
   }
 
   [data-sf~="xlide-pq-preview"] .diag-sash {
@@ -4413,13 +4531,18 @@
 
   [data-sf~="xlide-pq-preview"] .prop-row input, [data-sf~="xlide-pq-preview"] .prop-row select, [data-sf~="xlide-pq-preview"] .prop-row textarea {
     width: 100%;
-    background: var(--sf-color-input-bg);
-    color: var(--sf-color-input-fg);
-    border: 1px solid var(--sf-color-border);
+    border-color: var(--sf-color-border);
     border-radius: var(--sf-radius-xs);
     padding: 4px 6px;
     font-size: 12px;
-    font-family: inherit;
+  }
+
+  [data-sf~="xlide-pq-preview"] .prop-row input, [data-sf~="xlide-pq-preview"] .prop-row select, [data-sf~="xlide-pq-preview"] .prop-row textarea {
+    background: var(--sf-color-input-bg);
+    color: var(--sf-color-input-fg);
+    border: 1px solid var(--sf-color-input-border);
+    border-radius: var(--sf-radius-sm);
+    font: inherit;
   }
 
   [data-sf~="xlide-pq-preview"] .prop-name-row {
@@ -4648,12 +4771,18 @@
   }
 
   [data-sf~="xlide-pq-page"] .preview-tools input, [data-sf~="xlide-pq-page"] .preview-tools select {
-    background: var(--sf-color-input-bg);
-    color: var(--sf-color-input-fg);
-    border: 1px solid var(--sf-color-border);
+    border-color: var(--sf-color-border);
     border-radius: var(--sf-radius-xs);
     padding: 3px 6px;
     font-size: 11px;
+  }
+
+  [data-sf~="xlide-pq-page"] .preview-tools input, [data-sf~="xlide-pq-page"] .preview-tools select {
+    background: var(--sf-color-input-bg);
+    color: var(--sf-color-input-fg);
+    border: 1px solid var(--sf-color-input-border);
+    border-radius: var(--sf-radius-sm);
+    font: inherit;
   }
 
   [data-sf~="xlide-pq-page"] .preview-tools input {
@@ -4921,13 +5050,19 @@
     min-height: 120px;
     font-family: var(--sf-font-mono);
     font-size: 13px;
-    background: var(--sf-color-input-bg);
-    color: var(--sf-color-input-fg);
-    border: 1px solid var(--sf-color-border);
+    border-color: var(--sf-color-border);
     border-radius: var(--sf-radius-xs);
     padding: 10px;
     resize: none;
     tab-size: 4;
+  }
+
+  [data-sf~="xlide-pq-page"] .code-area {
+    background: var(--sf-color-input-bg);
+    color: var(--sf-color-input-fg);
+    border: 1px solid var(--sf-color-input-border);
+    border-radius: var(--sf-radius-sm);
+    font: inherit;
   }
 
   [data-sf~="xlide-pq-page"] .diag-sash {
@@ -4989,13 +5124,18 @@
 
   [data-sf~="xlide-pq-page"] .prop-row input, [data-sf~="xlide-pq-page"] .prop-row select, [data-sf~="xlide-pq-page"] .prop-row textarea {
     width: 100%;
-    background: var(--sf-color-input-bg);
-    color: var(--sf-color-input-fg);
-    border: 1px solid var(--sf-color-border);
+    border-color: var(--sf-color-border);
     border-radius: var(--sf-radius-xs);
     padding: 4px 6px;
     font-size: 12px;
-    font-family: inherit;
+  }
+
+  [data-sf~="xlide-pq-page"] .prop-row input, [data-sf~="xlide-pq-page"] .prop-row select, [data-sf~="xlide-pq-page"] .prop-row textarea {
+    background: var(--sf-color-input-bg);
+    color: var(--sf-color-input-fg);
+    border: 1px solid var(--sf-color-input-border);
+    border-radius: var(--sf-radius-sm);
+    font: inherit;
   }
 
   [data-sf~="xlide-pq-page"] .prop-name-row {
@@ -5183,13 +5323,22 @@
   }
 
   [data-sf~="xlide-pq-page"] button {
-    background: var(--sf-color-btn-secondary-bg);
-    color: var(--sf-color-btn-secondary-fg);
-    border: 1px solid transparent;
+    border-color: transparent;
     border-radius: var(--sf-radius-xs);
     padding: 4px 8px;
-    cursor: pointer;
     font-size: 12px;
+  }
+
+  [data-sf~="xlide-pq-page"] button {
+    border: 1px solid var(--sf-color-btn-border);
+    border-radius: var(--sf-radius-sm);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  [data-sf~="xlide-pq-page"] button {
+    color: var(--sf-color-btn-secondary-fg);
+    background: var(--sf-color-btn-secondary-bg);
   }
 
   [data-sf~="xlide-pq-page"] button:hover:not(:disabled) {
@@ -5202,8 +5351,8 @@
   }
 
   [data-sf~="xlide-pq-page"] button.primary {
-    background: var(--sf-color-btn-bg);
     color: var(--sf-color-btn-fg);
+    background: var(--sf-color-btn-bg);
   }
 
   [data-sf~="xlide-pq-page"] button.pq-green {
@@ -5302,9 +5451,6 @@
     font-family: var(--sf-font-mono);
     font-size: 13px;
     line-height: 1.45;
-    background: var(--sf-color-input-bg);
-    color: var(--sf-color-input-fg);
-    border: 1px solid var(--sf-color-input-border);
     border-radius: var(--sf-radius-xs);
     padding: 5px 10px;
     resize: none;
@@ -5312,6 +5458,14 @@
     height: var(--fx-h, 32px);
     min-height: 32px;
     max-height: 280px;
+  }
+
+  [data-sf~="xlide-pq-page"] .formula-input {
+    background: var(--sf-color-input-bg);
+    color: var(--sf-color-input-fg);
+    border: 1px solid var(--sf-color-input-border);
+    border-radius: var(--sf-radius-sm);
+    font: inherit;
   }
 
   [data-sf~="xlide-pq-page"] .formula-input:focus {
@@ -5482,11 +5636,17 @@
     width: 100%;
     padding: 4px 7px;
     margin-bottom: 6px;
-    background: var(--sf-color-input-bg);
-    color: var(--sf-color-input-fg);
-    border: 1px solid var(--sf-color-border);
+    border-color: var(--sf-color-border);
     border-radius: var(--sf-radius-xs);
     font-size: 12px;
+  }
+
+  [data-sf~="xlide-pq-page"] .search-box {
+    background: var(--sf-color-input-bg);
+    color: var(--sf-color-input-fg);
+    border: 1px solid var(--sf-color-input-border);
+    border-radius: var(--sf-radius-sm);
+    font: inherit;
   }
 
   [data-sf~="xlide-pq-page"] .q-item, [data-sf~="xlide-pq-page"] .step-item {
@@ -5639,6 +5799,42 @@
     justify-content: center;
     font-size: 11px;
     line-height: 1;
+  }
+
+  [data-sf~="xlide-pq-page"] .q-item[data-depth="0"], [data-sf~="xlide-pq-page"] .group-hdr[data-depth="0"] {
+    padding-inline-start: 8px;
+  }
+
+  [data-sf~="xlide-pq-page"] .q-item[data-depth="1"], [data-sf~="xlide-pq-page"] .group-hdr[data-depth="1"] {
+    padding-inline-start: 20px;
+  }
+
+  [data-sf~="xlide-pq-page"] .q-item[data-depth="2"], [data-sf~="xlide-pq-page"] .group-hdr[data-depth="2"] {
+    padding-inline-start: 32px;
+  }
+
+  [data-sf~="xlide-pq-page"] .q-item[data-depth="3"], [data-sf~="xlide-pq-page"] .group-hdr[data-depth="3"] {
+    padding-inline-start: 44px;
+  }
+
+  [data-sf~="xlide-pq-page"] .q-item[data-depth="4"], [data-sf~="xlide-pq-page"] .group-hdr[data-depth="4"] {
+    padding-inline-start: 56px;
+  }
+
+  [data-sf~="xlide-pq-page"] .q-item[data-depth="5"], [data-sf~="xlide-pq-page"] .group-hdr[data-depth="5"] {
+    padding-inline-start: 68px;
+  }
+
+  [data-sf~="xlide-pq-page"] .q-item[data-depth="6"], [data-sf~="xlide-pq-page"] .group-hdr[data-depth="6"] {
+    padding-inline-start: 80px;
+  }
+
+  [data-sf~="xlide-pq-page"] .q-item[data-depth="7"], [data-sf~="xlide-pq-page"] .group-hdr[data-depth="7"] {
+    padding-inline-start: 92px;
+  }
+
+  [data-sf~="xlide-pq-page"] .q-item[data-depth="8"], [data-sf~="xlide-pq-page"] .group-hdr[data-depth="8"] {
+    padding-inline-start: 104px;
   }
 
   [data-sf~="xlide-pq-page"] td.cell-empty {
@@ -6583,11 +6779,17 @@
   [data-sf~="xlide-form-designer-page"] .toolbar .tool {
     background: var(--sf-color-designer-input);
     color: var(--sf-color-designer-control-fg);
-    border: 1px solid var(--sf-color-designer-border);
+    border-color: var(--sf-color-designer-border);
     padding: 2px 8px;
     border-radius: var(--sf-radius-xs);
-    cursor: pointer;
     white-space: nowrap;
+  }
+
+  [data-sf~="xlide-form-designer-page"] .toolbar .tool {
+    border: 1px solid var(--sf-color-btn-border);
+    border-radius: var(--sf-radius-sm);
+    font: inherit;
+    cursor: pointer;
   }
 
   [data-sf~="xlide-form-designer-page"] .toolbar .tool:hover {
@@ -6843,12 +7045,17 @@
   [data-sf~="xlide-form-designer-page"] .toolbar .cmd {
     background: var(--sf-color-designer-input);
     color: var(--sf-color-designer-control-fg);
-    border: 1px solid var(--sf-color-designer-border);
+    border-color: var(--sf-color-designer-border);
     padding: 2px 8px;
     border-radius: var(--sf-radius-xs);
-    cursor: pointer;
-    font: inherit;
     white-space: nowrap;
+  }
+
+  [data-sf~="xlide-form-designer-page"] .toolbar .cmd {
+    border: 1px solid var(--sf-color-btn-border);
+    border-radius: var(--sf-radius-sm);
+    font: inherit;
+    cursor: pointer;
   }
 
   [data-sf~="xlide-form-designer-page"] .toolbar .cmd:hover:not(:disabled) {
@@ -6962,12 +7169,17 @@
   [data-sf~="xlide-form-designer-page"] .taborder button {
     background: var(--sf-color-designer-input);
     color: var(--sf-color-designer-control-fg);
-    border: 1px solid var(--sf-color-designer-border);
+    border-color: var(--sf-color-designer-border);
     padding: 3px 10px;
     border-radius: var(--sf-radius-xs);
-    cursor: pointer;
-    font: inherit;
     white-space: nowrap;
+  }
+
+  [data-sf~="xlide-form-designer-page"] .taborder button {
+    border: 1px solid var(--sf-color-btn-border);
+    border-radius: var(--sf-radius-sm);
+    font: inherit;
+    cursor: pointer;
   }
 
   [data-sf~="xlide-form-designer-page"] .taborder button:hover:not(:disabled) {
@@ -6980,9 +7192,13 @@
   }
 
   [data-sf~="xlide-form-designer-page"] .taborder .primary {
-    background: var(--sf-color-btn-bg);
     border-color: var(--sf-color-btn-hover);
     color: var(--sf-color-designer-fg-strong);
+  }
+
+  [data-sf~="xlide-form-designer-page"] .taborder .primary {
+    color: var(--sf-color-btn-fg);
+    background: var(--sf-color-btn-bg);
   }
 
   [data-sf~="xlide-form-designer-page"] .props .fontcell {

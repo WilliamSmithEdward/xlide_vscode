@@ -28,9 +28,8 @@
 
   & input[type="text"],
   & select {
-    color: var(--sf-color-input-fg);
-    background: var(--sf-color-input-bg);
-    border: 1px solid var(--sf-color-input-border);
+    @include xlide-input;
+    border-radius: 0;
     padding: 6px;
   }
 
@@ -49,11 +48,11 @@
   }
 
   & button {
-    cursor: pointer;
+    @include xlide-btn-base;
+    @include xlide-btn-primary;
     border: 0;
+    border-radius: 0;
     padding: 6px 10px;
-    color: var(--sf-color-btn-fg);
-    background: var(--sf-color-btn-bg);
   }
 
   & button:disabled {

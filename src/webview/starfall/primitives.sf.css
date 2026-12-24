@@ -62,17 +62,47 @@
   line-height: 1.45;
 }
 
+@macro xlide-input {
+  background: var(--sf-color-input-bg);
+  color: var(--sf-color-input-fg);
+  border: 1px solid var(--sf-color-input-border);
+  border-radius: var(--sf-radius-sm);
+  font: inherit;
+}
+
+@macro xlide-select {
+  background: var(--sf-color-dropdown-bg);
+  color: var(--sf-color-dropdown-fg);
+  border: 1px solid var(--sf-color-dropdown-border);
+  border-radius: var(--sf-radius-sm);
+  font: inherit;
+}
+
+@macro xlide-btn-base {
+  border: 1px solid var(--sf-color-btn-border);
+  border-radius: var(--sf-radius-sm);
+  font: inherit;
+  cursor: pointer;
+}
+
+@macro xlide-btn-primary {
+  color: var(--sf-color-btn-fg);
+  background: var(--sf-color-btn-bg);
+}
+
+@macro xlide-btn-secondary {
+  color: var(--sf-color-btn-secondary-fg);
+  background: var(--sf-color-btn-secondary-bg);
+}
+
 @template xlide-accent-buttons {
   & button {
+    @include xlide-btn-base;
     min-height: 32px;
-    border: 1px solid var(--sf-color-btn-border);
-    border-radius: var(--sf-radius-sm);
     padding: 5px 12px;
     color: var(--sf-color-btn-fg);
     background: var(--sf-color-accent-bg);
-    font: inherit;
     font-weight: 600;
-    cursor: pointer;
   }
 
   & button:hover:not(:disabled) {
@@ -85,8 +115,7 @@
   }
 
   & button.secondary {
-    color: var(--sf-color-btn-secondary-fg);
-    background: var(--sf-color-btn-secondary-bg);
+    @include xlide-btn-secondary;
   }
 
   & button.secondary:hover:not(:disabled) {

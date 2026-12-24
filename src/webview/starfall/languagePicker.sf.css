@@ -33,17 +33,14 @@
   }
 
   & select {
+    @include xlide-select;
     width: 100%;
     max-width: 400px;
     min-width: 0;
     min-height: 34px;
     line-height: 1.55;
     padding: 6px 8px;
-    border: 1px solid var(--sf-color-dropdown-border);
     border-radius: var(--sf-radius-xs);
-    background: var(--sf-color-dropdown-bg);
-    color: var(--sf-color-dropdown-fg);
-    font: inherit;
   }
 
   & select:focus {
@@ -73,20 +70,18 @@
   }
 
   & button {
+    @include xlide-btn-base;
     flex-shrink: 0;
     white-space: nowrap;
     min-height: 32px;
     line-height: 1.45;
     padding: 6px 14px;
-    border: 1px solid transparent;
+    border-color: transparent;
     border-radius: var(--sf-radius-xs);
-    font: inherit;
-    cursor: pointer;
   }
 
   & button.primary {
-    background: var(--sf-color-btn-bg);
-    color: var(--sf-color-btn-fg);
+    @include xlide-btn-primary;
   }
 
   & button.primary:hover {
@@ -94,8 +89,7 @@
   }
 
   & button.secondary {
-    background: var(--sf-color-btn-secondary-bg);
-    color: var(--sf-color-btn-secondary-fg);
+    @include xlide-btn-secondary;
   }
 
   & button.secondary:hover {

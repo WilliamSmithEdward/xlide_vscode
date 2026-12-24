@@ -1,5 +1,7 @@
         const vscode = acquireVsCodeApi();
-        let plan = JSON.parse(document.getElementById('xlide-plan').textContent);
+        const t = xlideWebview.createI18n();
+        const store = xlideWebview.createStateStore(vscode);
+        let plan = xlideWebview.readJson('xlide-plan', { items: [], warnings: [] });
         let selected = new Set();
         let activeId = plan.items[0]?.id;
         let applying = false;
@@ -34,14 +36,11 @@
         }
 
         function persistSyncState() {
-            if (typeof vscode.setState !== 'function') {
-                return;
-            }
             const layout = el('layout');
             const listEl = el('list');
             const diffEl = el('diff');
             const resultEl = el('result');
-            vscode.setState({
+            store.patch({
                 planKind: getPlanKind(plan),
                 selectedIds: Array.from(selected),
                 hasCustomSelection: true,
@@ -136,10 +135,10 @@
                 return item.existsInProject ? 'No module code in the file to copy.' : 'The module does not exist in the file yet.';
             }
             const title = side === 'left' ? item.leftTitle : item.rightTitle;
-            if (title.startsWith('Repo:')) {
+            if (title.startsWith(t('repoPrefix', 'Repo:'))) {
                 return item.existsInRepo ? 'No repo file code to copy.' : 'Repo file does not exist yet.';
             }
-            if (title.startsWith('File:')) {
+            if (title.startsWith(t('filePrefix', 'File:'))) {
                 return item.existsInProject ? 'No module code in the file to copy.' : 'The module does not exist in the file yet.';
             }
             return side === 'left' ? 'No left-side code to copy.' : 'No right-side code to copy.';
@@ -147,15 +146,16 @@
 
         function shouldShowWarnings() {
             if (plan.warnings.length === 0) return false;
+            const skippingText = t('skippingImportSubstring', 'skipping import unless the module already exists in the file');
             if (Array.isArray(plan.items) && plan.items.some(item => typeof item.hasSkippingImportWarning === 'boolean')) {
                 const skippingItems = plan.items.filter(item => item.hasSkippingImportWarning);
                 if (skippingItems.length === 0) return plan.warnings.length > 0;
                 if (plan.warnings.length > skippingItems.length) return true;
                 return plan.warnings.some(warning =>
                     !skippingItems.some(item => String(warning).includes(item.moduleName)) &&
-                    !String(warning).includes('skipping import unless the module already exists in the file'));
+                    !String(warning).includes(skippingText));
             }
-            return plan.warnings.some(warning => !warning.includes('skipping import unless the module already exists in the file'));
+            return plan.warnings.some(warning => !warning.includes(skippingText));
         }
 
         function currentSettings() {
@@ -308,7 +308,7 @@
         function renderChrome() {
             el('title').textContent = plan.title;
             el('subtitle').textContent = `${plan.projectPath} <-> ${plan.folderPath}${plan.exportMode ? '  [' + plan.exportMode + ']' : ''}`;
-            el('folderLabel').textContent = plan.direction === 'export' ? 'Export folder' : 'Import folder';
+            el('folderLabel').textContent = plan.direction === 'export' ? t('exportFolder', 'Export folder') : t('importFolder', 'Import folder');
             el('folderValue').textContent = plan.folderPath;
             el('folderSource').textContent = `Source: ${folderSourceLabel(plan.folderPathSource)}`;
             setTooltip('folderValue', plan.direction === 'export'
@@ -322,14 +322,14 @@
             const mode = el('syncMode');
             mode.innerHTML = '';
             if (plan.direction === 'export') {
-                el('modeLabel').textContent = 'Export mode';
-                mode.append(option('exportAll', 'Export All (No Deletes)', modeDescription('exportAll')));
-                mode.append(option('trueUp', 'Export All + Delete Missing', modeDescription('trueUp')));
+                el('modeLabel').textContent = t('exportMode', 'Export mode');
+                mode.append(option('exportAll', t('exportAllOpt', 'Export All (No Deletes)'), modeDescription('exportAll')));
+                mode.append(option('trueUp', t('exportTrueUpOpt', 'Export All + Delete Missing'), modeDescription('trueUp')));
                 mode.value = plan.exportMode || 'exportAll';
             } else {
-                el('modeLabel').textContent = 'Import mode';
-                mode.append(option('updateOnly', 'Import/Update (No Deletes)', modeDescription('updateOnly')));
-                mode.append(option('trueUpStandardClass', 'Import/Update + Delete Missing', modeDescription('trueUpStandardClass')));
+                el('modeLabel').textContent = t('importMode', 'Import mode');
+                mode.append(option('updateOnly', t('importUpdateOpt', 'Import/Update (No Deletes)'), modeDescription('updateOnly')));
+                mode.append(option('trueUpStandardClass', t('importTrueUpOpt', 'Import/Update + Delete Missing'), modeDescription('trueUpStandardClass')));
                 mode.value = plan.importMode || 'updateOnly';
             }
             const modeSource = plan.direction === 'export' ? plan.exportModeSource : plan.importModeSource;
@@ -341,7 +341,7 @@
             setTooltip('folderLayout', 'By @Folder Annotation (default) mirrors Rubberduck @Folder("A.B") paths into subfolders. Flat stores all modules in one folder.');
             setTooltip('layoutSource', `This layout uses a project override when present, otherwise the built-in default (By @Folder Annotation).${settingsPathDescription()}`);
             updateModeTitle();
-            el('selectChanged').textContent = 'Select Pending';
+            el('selectChanged').textContent = t('selectPending', 'Select Pending');
             setTooltip('selectChanged', plan.direction === 'import'
                 ? 'Select every pending import row that will create, update, or delete a module under the current import mode.'
                 : 'Select every pending export row that will create, overwrite, or remove files under the current export mode.');
@@ -369,7 +369,7 @@
                 : plan.items[0]?.id;
             applying = false;
             applied = false;
-            el('apply').textContent = 'Apply Selected';
+            el('apply').textContent = t('applySelected', 'Apply Selected');
             el('result').textContent = message || '';
             renderChrome();
             renderList();
@@ -618,7 +618,7 @@
             if ('checked' in el('toggleHeaders')) {
                 el('toggleHeaders').checked = showHeaders;
             }
-            el('toggleHeaders').textContent = showHeaders ? 'Hide Headers in Diff' : 'Show Headers in Diff';
+            el('toggleHeaders').textContent = showHeaders ? t('hideHeaders', 'Hide Headers in Diff') : t('showHeaders', 'Show Headers in Diff');
             el('toggleHeaders').setAttribute('aria-pressed', String(showHeaders));
             if (!item) {
                 const diff = el('diff');
@@ -632,7 +632,7 @@
                 el('copyRight').disabled = true;
                 el('toggleHeaders').disabled = true;
                 const empty = document.createElement('pre');
-                empty.textContent = 'No module differences found for the current settings.';
+                empty.textContent = t('noDiffs', 'No module differences found for the current settings.');
                 diff.append(empty);
                 return;
             }
@@ -686,7 +686,7 @@
                 vscode.postMessage({ type: 'save-settings', quiet: true, ...currentSettings() });
             }
             applying = true;
-            el('result').textContent = 'Refreshing...';
+            el('result').textContent = t('refreshing', 'Refreshing...');
             renderCounts();
             persistSyncState();
             vscode.postMessage({ type: 'refresh-settings', autoSaveSettings: true, ...currentSettings() });
@@ -765,7 +765,7 @@
         el('chooseFolder').addEventListener('click', () => {
             clearSettingsAutosave();
             applying = true;
-            el('result').textContent = 'Choosing folder...';
+            el('result').textContent = t('choosingFolder', 'Choosing folder...');
             renderCounts();
             vscode.postMessage({ type: 'choose-folder', autoSaveSettings: true, ...currentSettings() });
         });
@@ -788,7 +788,7 @@
                 vscode.postMessage({ type: 'save-settings', quiet: true, ...currentSettings() });
             }
             applying = true;
-            el('result').textContent = 'Applying...';
+            el('result').textContent = t('applying', 'Applying...');
             renderCounts();
             vscode.postMessage({ type: 'apply', selectedIds: Array.from(selected) });
         });
@@ -797,11 +797,11 @@
             const message = event.data;
             if (message.type === 'applying') {
                 applying = true;
-                el('result').textContent = 'Applying...';
+                el('result').textContent = t('applying', 'Applying...');
                 renderCounts();
             } else if (message.type === 'refreshing') {
                 applying = true;
-                el('result').textContent = message.message || 'Refreshing...';
+                el('result').textContent = message.message || t('refreshing', 'Refreshing...');
                 renderCounts();
             } else if (message.type === 'ready') {
                 applying = false;
@@ -809,24 +809,24 @@
                 renderCounts();
                 persistSyncState();
             } else if (message.type === 'plan') {
-                setPlan(message.plan, message.message || 'Settings updated. Review the refreshed diff before applying.', message.autoSaveSettings === true);
+                setPlan(message.plan, message.message || t('settingsUpdatedReview', 'Settings updated. Review the refreshed diff before applying.'), message.autoSaveSettings === true);
             } else if (message.type === 'saving-settings') {
                 settingsSaving = true;
-                el('result').textContent = 'Saving settings...';
+                el('result').textContent = t('savingSettings', 'Saving settings...');
                 renderCounts();
             } else if (message.type === 'settings-saved') {
                 settingsSaving = false;
-                el('result').textContent = message.quiet ? 'Settings auto-saved.' : message.result.summary;
+                el('result').textContent = message.quiet ? t('settingsAutoSaved', 'Settings auto-saved.') : message.result.summary;
                 renderCounts();
                 persistSyncState();
             } else if (message.type === 'copied') {
-                el('result').textContent = message.side === 'left' ? 'Left code copied.' : 'Right code copied.';
+                el('result').textContent = message.side === 'left' ? t('leftCopied', 'Left code copied.') : t('rightCopied', 'Right code copied.');
                 persistSyncState();
             } else if (message.type === 'applied') {
                 applying = false;
                 applied = true;
                 el('result').textContent = message.result.summary;
-                el('apply').textContent = 'Applied';
+                el('apply').textContent = t('applied', 'Applied');
                 renderCounts();
                 persistSyncState();
             } else if (message.type === 'error') {
@@ -838,7 +838,7 @@
             }
         });
 
-        const initialSavedState = typeof vscode.getState === 'function' ? vscode.getState() : undefined;
+        const initialSavedState = store.get();
         const matchingSavedState = initialSavedState
             && typeof initialSavedState === 'object'
             && initialSavedState.planKind === getPlanKind(plan)
@@ -879,7 +879,7 @@
             }
         }
         if (applied) {
-            el('apply').textContent = 'Applied';
+            el('apply').textContent = t('applied', 'Applied');
         }
         if (matchingSavedState && typeof matchingSavedState.resultText === 'string' && matchingSavedState.resultText.length > 0) {
             el('result').textContent = matchingSavedState.resultText;

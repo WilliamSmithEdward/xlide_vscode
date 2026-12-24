@@ -1,5 +1,7 @@
         const vscode = acquireVsCodeApi();
-        const model = JSON.parse(document.getElementById('xlide-model').textContent);
+        const t = xlideWebview.createI18n();
+        const store = xlideWebview.createStateStore(vscode);
+        const model = xlideWebview.readJson('xlide-model', {});
         const $ = (id) => document.getElementById(id);
         const form = $('form');
         const buttons = ['save', 'cancel', 'delete'].map($);
@@ -95,7 +97,9 @@
             show('controlSection', fields.linkedCell || fields.inputRange);
             $('delete').hidden = !fields.delete;
             const kind = model.mode === 'add' ? $('type').value : (model.shape && model.shape.kind);
-            $('textLabel').textContent = ['button', 'checkBox', 'optionButton', 'label', 'groupBox'].includes(kind) ? 'Caption' : 'Text';
+            $('textLabel').textContent = ['button', 'checkBox', 'optionButton', 'label', 'groupBox'].includes(kind)
+                ? t('caption', 'Caption')
+                : t('text', 'Text');
         }
 
         function stackText() {
@@ -111,7 +115,7 @@
         function fillMacros(current) {
             const select = $('macro');
             select.textContent = '';
-            option(select, '', '(none)');
+            option(select, '', t('noneOption', '(none)'));
             const known = new Map();
             for (const macro of model.macros) {
                 const key = macro.macro.toLowerCase();
@@ -129,7 +133,7 @@
             }
             select.value = selected;
             $('macroHint').textContent = model.macros.length === 0
-                ? 'The project has no Public Sub without required parameters to run yet.'
+                ? t('noPublicSubHint', 'The project has no Public Sub without required parameters to run yet.')
                 : '';
             updateGoTo();
         }
@@ -142,11 +146,11 @@
             const v = model.values;
             const hostName = HOSTS[model.host] || model.host;
             if (model.mode === 'add') {
-                $('title').textContent = 'New shape';
+                $('title').textContent = t('newShapeTitle', 'New shape');
                 $('subtitle').textContent = 'On ' + model.surface + ' in ' + model.fileName + ' (' + hostName + ')';
                 for (const type of model.types) { option($('type'), type.value, type.label); }
                 $('type').value = v.type;
-                $('save').textContent = 'Add Shape';
+                $('save').textContent = t('addShape', 'Add Shape');
                 $('nameHint').textContent = 'Leave empty for the name ' + hostName + ' would give it.';
             } else {
                 const kind = model.kindLabel || model.shape.kind;
@@ -231,7 +235,7 @@
                 item.appendChild(link);
                 list.appendChild(item);
             }
-            $('errorSummaryText').textContent = general || 'Fix these to save:';
+            $('errorSummaryText').textContent = general || t('fixToSave', 'Fix these to save:');
             $('errorSummary').hidden = false;
             $('errorSummary').focus();
         }
@@ -254,22 +258,18 @@
             form.dataset.dirty = isDirty() ? 'true' : 'false';
         }
         function persistDraftState() {
-            if (typeof vscode.setState === 'function') {
-                vscode.setState({
-                    shapeKey,
-                    draftValues: values(),
-                    scrollY: window.scrollY || 0,
-                });
-            }
+            store.patch({
+                shapeKey,
+                draftValues: values(),
+                scrollY: window.scrollY || 0,
+            });
         }
         function clearDraftState() {
-            if (typeof vscode.setState === 'function') {
-                vscode.setState({
-                    shapeKey,
-                    draftValues: null,
-                    scrollY: 0,
-                });
-            }
+            store.patch({
+                shapeKey,
+                draftValues: null,
+                scrollY: 0,
+            });
         }
         function applyDraftValues(draft) {
             if (!draft || typeof draft !== 'object') { return; }
@@ -319,7 +319,7 @@
             vscode.postMessage({ type: 'cancel', dirty });
         }
 
-        const savedState = typeof vscode.getState === 'function' ? vscode.getState() : undefined;
+        const savedState = store.get();
         if (savedState && savedState.shapeKey === shapeKey && savedState.draftValues) {
             applyDraftValues(savedState.draftValues);
             applyFields();
@@ -333,13 +333,13 @@
             event.preventDefault();
             if ($('save').disabled) { return; }
             clearErrors();
-            busy(model.mode === 'add' ? 'Adding...' : 'Saving...');
+            busy(model.mode === 'add' ? t('adding', 'Adding...') : t('saving', 'Saving...'));
             vscode.postMessage({ type: 'save', values: values() });
         });
         $('cancel').addEventListener('click', requestCancel);
         $('delete').addEventListener('click', () => {
             clearErrors();
-            busy('Deleting...');
+            busy(t('deleting', 'Deleting...'));
             vscode.postMessage({ type: 'delete' });
         });
         $('goToMacro').addEventListener('click', () => vscode.postMessage({ type: 'goToMacro', macro: $('macro').value }));

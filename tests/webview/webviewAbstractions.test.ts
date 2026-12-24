@@ -74,6 +74,8 @@ describe('shared webview abstractions', () => {
 					problemBanner: '',
 					sections: '<section>XLIDE Global Settings</section>',
 					toastText: '',
+					i18nJson: '{}',
+					commonScript: '',
 					toastScript: '',
 					js: 'console.log("XLIDE Global Settings");',
 				},
@@ -101,6 +103,26 @@ describe('shared webview abstractions', () => {
 		expect(html).toContain('<title>Power Query Test</title>');
 		expect(html).toContain('@layer sf.reset, sf.tokens');
 		expect(html).toContain('<script nonce="fixednonce123">');
+	});
+
+	it('injects assets/webview/common.js automatically when {{commonScript}} is present', () => {
+		const html = renderStarfallWebviewHtml({
+			htmlAssetPath: 'assets/webview/globalSettings.html',
+			title: 'Settings Test',
+			nonce: 'commonnonce456',
+			jsAssetPath: 'assets/webview/globalSettings.js',
+			substitutions: { toastClass: '', toastState: '' },
+			slots: {
+				problemBanner: '',
+				sections: '',
+				toastText: '',
+				i18nJson: '{"updateFailedFallback":"Custom error"}',
+				toastScript: '',
+			},
+		});
+		expect(html).toContain('window.xlideWebview');
+		expect(html).toContain('<script type="application/json" id="xlide-i18n">{"updateFailedFallback":"Custom error"}</script>');
+		expect(html).toContain('<script nonce="commonnonce456">');
 	});
 
 	it('renders script-free message pages with optional body and help', () => {

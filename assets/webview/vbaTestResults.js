@@ -1,4 +1,6 @@
         const vscode = acquireVsCodeApi();
+        const t = xlideWebview.createI18n();
+        const store = xlideWebview.createStateStore(vscode);
         const tableWrap = document.querySelector('.tableWrap');
         let running = Boolean(document.querySelector('button[data-action="rerunFailed"][data-initial-running="true"]'));
 
@@ -14,34 +16,18 @@
         }
 
         function persistResultsState() {
-            if (typeof vscode.setState !== 'function') {
-                return;
-            }
-            vscode.setState({
+            store.patch({
                 scrollY: window.scrollY,
                 tableScrollLeft: tableWrap ? tableWrap.scrollLeft : 0,
             });
         }
 
         function restoreResultsState() {
-            const saved = typeof vscode.getState === 'function' ? vscode.getState() : undefined;
-            if (!saved || typeof saved !== 'object') {
-                return;
-            }
-            const savedScrollY = saved.scrollY;
-            const savedTableScrollLeft = saved.tableScrollLeft;
-            const apply = () => {
-                if (typeof savedScrollY === 'number') {
-                    window.scrollTo(0, savedScrollY);
-                }
-                if (tableWrap && typeof savedTableScrollLeft === 'number') {
-                    tableWrap.scrollLeft = savedTableScrollLeft;
-                }
-            };
-            apply();
-            if (typeof requestAnimationFrame === 'function') {
-                requestAnimationFrame(apply);
-            }
+            const saved = store.get();
+            xlideWebview.restoreScroll([
+                { el: window, top: saved.scrollY },
+                { el: tableWrap, left: saved.tableScrollLeft },
+            ]);
         }
 
         restoreResultsState();
@@ -68,7 +54,7 @@
         window.addEventListener('message', (event) => {
             if (event.data?.type === 'error') {
                 setRunning(false);
-                showToast(event.data.error || 'XLIDE test action failed');
+                showToast(event.data.error || t('actionFailed', 'XLIDE test action failed'));
             } else if (event.data?.type === 'rerunComplete') {
                 setRunning(false);
             } else if (event.data?.type === 'setRunning') {

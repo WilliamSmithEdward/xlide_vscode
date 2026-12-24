@@ -109,13 +109,9 @@
   }
 
   & button {
-    border: 1px solid var(--sf-color-btn-border);
-    border-radius: var(--sf-radius-sm);
+    @include xlide-btn-base;
+    @include xlide-btn-primary;
     padding: 4px 8px;
-    color: var(--sf-color-btn-fg);
-    background: var(--sf-color-btn-bg);
-    font: inherit;
-    cursor: pointer;
     min-height: 24px;
   }
 
@@ -133,8 +129,7 @@
   }
 
   & button.secondary {
-    color: var(--sf-color-btn-secondary-fg);
-    background: var(--sf-color-btn-secondary-bg);
+    @include xlide-btn-secondary;
   }
 
   & button.secondary:hover {
@@ -177,6 +172,7 @@
   }
 
   & .selectButton {
+    @include xlide-select;
     width: 100%;
     min-height: 30px;
     display: grid;
@@ -184,8 +180,6 @@
     gap: 8px;
     align-items: center;
     border-color: var(--sf-color-sidebar-accent-border);
-    color: var(--sf-color-dropdown-fg);
-    background: var(--sf-color-dropdown-bg);
     text-align: start;
   }
 
@@ -356,6 +350,7 @@
 
   & .agentText {
     @include xlide-ltr-isolate;
+    @include xlide-input;
     display: block;
     width: calc(100% - 24px);
     margin: -6px 12px 0;
@@ -363,10 +358,6 @@
     height: 45vh;
     resize: vertical;
     padding: 6px 8px;
-    border: 1px solid var(--sf-color-input-border);
-    border-radius: var(--sf-radius-sm);
-    color: var(--sf-color-input-fg);
-    background: var(--sf-color-input-bg);
     font-family: var(--sf-font-mono);
     font-size: 12px;
     line-height: 1.45;

@@ -120,6 +120,7 @@ export default [
         ...globals.es2022,
         model: 'off',
         acquireVsCodeApi: 'readonly',
+        xlideWebview: 'readonly',
       },
     },
     rules: {

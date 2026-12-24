@@ -22,13 +22,13 @@ import type { ShapeMacro } from './vba/projectService';
 import { shapeKindLabel } from './shapeRows';
 import { runWriteWithHostCoordination } from './officeWriteCoordinator';
 import { escapeHtml, scriptJson } from './webview/html';
-import { renderStarfallWebviewHtml, renderWebviewTemplate } from './webview/templates';
+import { renderStarfallWebviewHtml } from './webview/templates';
 import { errorMessage } from './util/errors';
 import { isProjectLockedError, projectIdentityKey, reportProjectLocked } from './xlideFileSystem';
 import { formatChangeSummary, withWriteAudit } from './xlideWriteAudit';
 import type { ShapeEdit, ShapeInfo } from './vba/shapes';
 import { canRunMacro } from './vba/shapeCapabilities';
-import { hasActiveUiMessages, onDidChangeUiLanguage, uiT } from './uiI18n';
+import { onDidChangeUiLanguage, uiT } from './uiI18n';
 import './uiI18nWebviewsCatalog';
 
 export interface ShapeEditorDeps {
@@ -350,32 +350,24 @@ export function renderShapeEditorHtml(model: ShapeEditorWebviewModel): string {
 		? uiT('ui.webviews.shapeEditor.headTitleAdd')
 		: uiT('ui.webviews.shapeEditor.panelTitleEdit', { shapeName: model.shape!.name });
 	const modelJson = scriptJson(model);
-	let js = renderWebviewTemplate('assets/webview/shapeEditor.js', {});
-	if (hasActiveUiMessages()) {
-		const jsLiteral = (key: string): string => scriptJson(uiT(key));
-		const jsReplacements: ReadonlyArray<readonly [string, string]> = [
-			["? 'Caption' : 'Text'", `? ${jsLiteral('ui.webviews.shapeEditor.ui.caption')} : ${jsLiteral('ui.webviews.shapeEditor.ui.text')}`],
-			["option(select, '', '(none)')", `option(select, '', ${jsLiteral('ui.webviews.shapeEditor.ui.noneOption')})`],
-			[
-				"'The project has no Public Sub without required parameters to run yet.'",
-				jsLiteral('ui.webviews.shapeEditor.ui.noPublicSubHint'),
-			],
-			["$('title').textContent = 'New shape'", `$('title').textContent = ${jsLiteral('ui.webviews.shapeEditor.ui.newShapeTitle')}`],
-			["$('save').textContent = 'Add Shape'", `$('save').textContent = ${jsLiteral('ui.webviews.shapeEditor.ui.addShape')}`],
-			["general || 'Fix these to save:'", `general || ${jsLiteral('ui.webviews.shapeEditor.ui.fixToSave')}`],
-			["model.mode === 'add' ? 'Adding...' : 'Saving...'", `model.mode === 'add' ? ${jsLiteral('ui.webviews.shapeEditor.ui.adding')} : ${jsLiteral('ui.webviews.shapeEditor.ui.saving')}`],
-			["busy('Deleting...')", `busy(${jsLiteral('ui.webviews.shapeEditor.ui.deleting')})`],
-		];
-		for (const [target, replacement] of jsReplacements) {
-			js = js.replace(target, () => replacement);
-		}
-	}
+	const i18nJson = scriptJson({
+		caption: uiT('ui.webviews.shapeEditor.ui.caption'),
+		text: uiT('ui.webviews.shapeEditor.ui.text'),
+		noneOption: uiT('ui.webviews.shapeEditor.ui.noneOption'),
+		noPublicSubHint: uiT('ui.webviews.shapeEditor.ui.noPublicSubHint'),
+		newShapeTitle: uiT('ui.webviews.shapeEditor.ui.newShapeTitle'),
+		addShape: uiT('ui.webviews.shapeEditor.ui.addShape'),
+		fixToSave: uiT('ui.webviews.shapeEditor.ui.fixToSave'),
+		adding: uiT('ui.webviews.shapeEditor.ui.adding'),
+		saving: uiT('ui.webviews.shapeEditor.ui.saving'),
+		deleting: uiT('ui.webviews.shapeEditor.ui.deleting'),
+	});
 
 	return renderStarfallWebviewHtml({
 		htmlAssetPath: 'assets/webview/shapeEditor.html',
 		title: headTitle,
-		js,
-		slots: { modelJson },
+		jsAssetPath: 'assets/webview/shapeEditor.js',
+		slots: { modelJson, i18nJson },
 		localizedReplacements: [
 			['<h2 id="generalHeading">Shape</h2>', `<h2 id="generalHeading">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.shapeHeading'))}</h2>`],
 			['<label for="type">Type</label>', `<label for="type">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.type'))}</label>`],

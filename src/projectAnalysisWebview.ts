@@ -39,7 +39,7 @@ import {
     registerOwnedPanel,
 } from './webview/panelRegistry';
 import { DebouncedRefresher } from './webview/refresh';
-import { renderStarfallWebviewHtml, renderWebviewTemplate } from './webview/templates';
+import { renderStarfallWebviewHtml } from './webview/templates';
 import { errorMessage } from './util/errors';
 import { getActiveUiLanguage, hasActiveUiMessages, uiT } from './uiI18n';
 import './uiI18nWebviewsCatalog';
@@ -653,11 +653,10 @@ export function renderProjectAnalysisResultsHtml(
         statHtml(String(clientModel.moduleCount), uiT('ui.webviews.projectAnalysis.stat.modules')),
     ].join('');
 
-    const js = renderProjectAnalysisClientJs();
     return renderStarfallWebviewHtml({
         htmlAssetPath: 'assets/webview/projectAnalysis.html',
         title: uiT('ui.webviews.projectAnalysis.title'),
-        js,
+        jsAssetPath: 'assets/webview/projectAnalysis.js',
         substitutions: {
             runAnalysisDisabled: clientModel.canRunAnalysis ? '' : 'disabled',
             rulesResetDisabled: rulesSourceIsProject ? '' : 'disabled',
@@ -688,56 +687,47 @@ export function renderProjectAnalysisResultsHtml(
             projectUntrackedRules: projectUntrackedRulesHtml,
             toastHtml: WEBVIEW_TOAST_HTML,
             modelJson,
+            i18nJson: projectAnalysisI18nJson(),
             toastScript: WEBVIEW_TOAST_SCRIPT,
         },
         transformLocalizedHtml: localizeProjectAnalysisStaticHtml,
     });
 }
 
-function renderProjectAnalysisClientJs(): string {
-    let js = renderWebviewTemplate('assets/webview/projectAnalysis.js', {});
-    if (!hasActiveUiMessages()) {
-        return js;
-    }
-    const jsLiteral = (key: string): string => scriptJson(uiT(key));
-    const jsRaw = (value: string): string => scriptJson(value);
-    const jsReplacements: ReadonlyArray<readonly [string, string]> = [
-        ["'Running Analysis...'", jsLiteral('ui.webviews.projectAnalysis.runningAnalysis')],
-        [": 'Run Analysis'", `: ${jsLiteral('ui.webviews.projectAnalysis.runAnalysis')}`],
-        [": 'Unavailable'", `: ${jsLiteral('ui.webviews.projectAnalysis.unavailable')}`],
-        ["[model.errorCount, 'Errors']", `[model.errorCount, ${jsLiteral('ui.webviews.projectAnalysis.stat.errors')}]`],
-        ["[model.warningCount, 'Warnings']", `[model.warningCount, ${jsLiteral('ui.webviews.projectAnalysis.stat.warnings')}]`],
-        ["[model.informationCount, 'Information']", `[model.informationCount, ${jsLiteral('ui.webviews.projectAnalysis.stat.information')}]`],
-        ["[model.suppressedCount, 'Suppressed']", `[model.suppressedCount, ${jsLiteral('ui.webviews.projectAnalysis.stat.suppressed')}]`],
-        ["[model.untrackedCount, 'Untracked']", `[model.untrackedCount, ${jsLiteral('ui.webviews.projectAnalysis.stat.untracked')}]`],
-        ["[model.moduleCount, 'Modules']", `[model.moduleCount, ${jsLiteral('ui.webviews.projectAnalysis.stat.modules')}]`],
-        ["document.createTextNode('All modules ')", `document.createTextNode(${jsRaw(`${uiT('ui.webviews.projectAnalysis.allModules')} `)})`],
-        ["'No analysis findings.'", jsLiteral('ui.webviews.projectAnalysis.noFindings')],
-        [
-            "'Source: ' + (model.rulesSourceIsProject ? 'File settings' : 'No file override')",
-            `${jsRaw(`${uiT('ui.webviews.projectAnalysis.sourceWord')}: `)} + (model.rulesSourceIsProject ? ${jsLiteral('ui.webviews.projectAnalysis.rulesSource.file')} : ${jsLiteral('ui.webviews.projectAnalysis.rulesSource.none')})`,
-        ],
-        ["'No project rules are manually untracked.'", jsLiteral('ui.webviews.projectAnalysis.noUntrackedRules')],
-        ["['settingsTableCode', 'Rule']", `['settingsTableCode', ${jsLiteral('ui.webviews.projectAnalysis.settingsCol.rule')}]`],
-        ["[undefined, 'Title']", `[undefined, ${jsLiteral('ui.webviews.projectAnalysis.settingsCol.title')}]`],
-        ["['settingsTableAction', 'Action']", `['settingsTableAction', ${jsLiteral('ui.webviews.projectAnalysis.settingsCol.action')}]`],
-        ["element('button', 'secondaryButton', 'Track')", `element('button', 'secondaryButton', ${jsLiteral('ui.webviews.projectAnalysis.track')})`],
-        ["'No findings match the current filters.'", jsLiteral('ui.webviews.projectAnalysis.noFilteredFindings')],
-        ["'Untrack In Project' : 'Track In Project'", `${jsLiteral('ui.webviews.projectAnalysis.untrackInProject')} : ${jsLiteral('ui.webviews.projectAnalysis.trackInProject')}`],
-        ["'Untrack Globally' : 'Track Globally'", `${jsLiteral('ui.webviews.projectAnalysis.untrackGlobally')} : ${jsLiteral('ui.webviews.projectAnalysis.trackGlobally')}`],
-        ["showToast('Copied')", `showToast(${jsLiteral('ui.webviews.projectAnalysis.toast.copied')})`],
-        ["showToast('Exported')", `showToast(${jsLiteral('ui.webviews.projectAnalysis.toast.exported')})`],
-        ["showToast('Analysis ignore directive inserted')", `showToast(${jsLiteral('ui.webviews.projectAnalysis.toast.suppressed')})`],
-        ["showToast('Quick fix applied')", `showToast(${jsLiteral('ui.webviews.projectAnalysis.toast.quickFixed')})`],
-        ["showToast('No quick fix available')", `showToast(${jsLiteral('ui.webviews.projectAnalysis.toast.quickFixUnavailable')})`],
-        ["= 'Rule tracking updated'", `= ${jsLiteral('ui.webviews.projectAnalysis.toast.ruleTrackingUpdated')}`],
-        [": 'Rule tracking updated'", `: ${jsLiteral('ui.webviews.projectAnalysis.toast.ruleTrackingUpdated')}`],
-        ["|| 'XLIDE action failed'", `|| ${jsLiteral('ui.webviews.projectAnalysis.toast.actionFailed')}`],
-    ];
-    for (const [target, replacement] of jsReplacements) {
-        js = js.replace(target, () => replacement);
-    }
-    return js;
+function projectAnalysisI18nJson(): string {
+    return scriptJson({
+        runningAnalysis: uiT('ui.webviews.projectAnalysis.runningAnalysis'),
+        runAnalysis: uiT('ui.webviews.projectAnalysis.runAnalysis'),
+        unavailable: uiT('ui.webviews.projectAnalysis.unavailable'),
+        statErrors: uiT('ui.webviews.projectAnalysis.stat.errors'),
+        statWarnings: uiT('ui.webviews.projectAnalysis.stat.warnings'),
+        statInformation: uiT('ui.webviews.projectAnalysis.stat.information'),
+        statSuppressed: uiT('ui.webviews.projectAnalysis.stat.suppressed'),
+        statUntracked: uiT('ui.webviews.projectAnalysis.stat.untracked'),
+        statModules: uiT('ui.webviews.projectAnalysis.stat.modules'),
+        allModules: uiT('ui.webviews.projectAnalysis.allModules'),
+        noFindings: uiT('ui.webviews.projectAnalysis.noFindings'),
+        sourceWord: uiT('ui.webviews.projectAnalysis.sourceWord'),
+        rulesSourceFile: uiT('ui.webviews.projectAnalysis.rulesSource.file'),
+        rulesSourceNone: uiT('ui.webviews.projectAnalysis.rulesSource.none'),
+        noUntrackedRules: uiT('ui.webviews.projectAnalysis.noUntrackedRules'),
+        settingsColRule: uiT('ui.webviews.projectAnalysis.settingsCol.rule'),
+        settingsColTitle: uiT('ui.webviews.projectAnalysis.settingsCol.title'),
+        settingsColAction: uiT('ui.webviews.projectAnalysis.settingsCol.action'),
+        track: uiT('ui.webviews.projectAnalysis.track'),
+        noFilteredFindings: uiT('ui.webviews.projectAnalysis.noFilteredFindings'),
+        untrackInProject: uiT('ui.webviews.projectAnalysis.untrackInProject'),
+        trackInProject: uiT('ui.webviews.projectAnalysis.trackInProject'),
+        untrackGlobally: uiT('ui.webviews.projectAnalysis.untrackGlobally'),
+        trackGlobally: uiT('ui.webviews.projectAnalysis.trackGlobally'),
+        toastCopied: uiT('ui.webviews.projectAnalysis.toast.copied'),
+        toastExported: uiT('ui.webviews.projectAnalysis.toast.exported'),
+        toastSuppressed: uiT('ui.webviews.projectAnalysis.toast.suppressed'),
+        toastQuickFixed: uiT('ui.webviews.projectAnalysis.toast.quickFixed'),
+        toastQuickFixUnavailable: uiT('ui.webviews.projectAnalysis.toast.quickFixUnavailable'),
+        toastRuleTrackingUpdated: uiT('ui.webviews.projectAnalysis.toast.ruleTrackingUpdated'),
+        toastActionFailed: uiT('ui.webviews.projectAnalysis.toast.actionFailed'),
+    });
 }
 
 function localizeProjectAnalysisStaticHtml(html: string): string {

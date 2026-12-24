@@ -60,9 +60,8 @@
 
   & .preview-tools input,
   & .preview-tools select {
-    background: var(--sf-color-input-bg);
-    color: var(--sf-color-input-fg);
-    border: 1px solid var(--sf-color-border);
+    @include xlide-input;
+    border-color: var(--sf-color-border);
     border-radius: var(--sf-radius-xs);
     padding: 3px 6px;
     font-size: 11px;
@@ -310,14 +309,13 @@
   }
 
   & .code-area {
+    @include xlide-input;
     width: 100%;
     flex: 1;
     min-height: 120px;
     font-family: var(--sf-font-mono);
     font-size: 13px;
-    background: var(--sf-color-input-bg);
-    color: var(--sf-color-input-fg);
-    border: 1px solid var(--sf-color-border);
+    border-color: var(--sf-color-border);
     border-radius: var(--sf-radius-xs);
     padding: 10px;
     resize: none;
@@ -384,14 +382,12 @@
   & .prop-row input,
   & .prop-row select,
   & .prop-row textarea {
+    @include xlide-input;
     width: 100%;
-    background: var(--sf-color-input-bg);
-    color: var(--sf-color-input-fg);
-    border: 1px solid var(--sf-color-border);
+    border-color: var(--sf-color-border);
     border-radius: var(--sf-radius-xs);
     padding: 4px 6px;
     font-size: 12px;
-    font-family: inherit;
   }
 
   & .prop-name-row {

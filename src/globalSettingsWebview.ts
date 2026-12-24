@@ -24,11 +24,11 @@ import {
 import { escapeAttr, escapeHtml, scriptJson } from './webview/html';
 import { WEBVIEW_TOAST_SCRIPT } from './webview/page';
 import { bindWebviewLanguageRefresh, bridgeWebviewMessages } from './webview/panelRegistry';
-import { renderStarfallWebviewHtml, renderWebviewTemplate } from './webview/templates';
+import { renderStarfallWebviewHtml } from './webview/templates';
 import { registerXlideCommand } from './xlideCommandRegistration';
 import { errorMessage } from './util/errors';
 import { xlideLanguageOptionFor, type XlideLanguage } from './localizationCore';
-import { hasActiveUiMessages, uiT } from './uiI18n';
+import { uiT } from './uiI18n';
 import { CANONICAL_UI_WEBVIEWS_MESSAGES } from './uiI18nWebviewsCatalog';
 
 interface XlideGlobalSettingsRuleOption {
@@ -268,17 +268,10 @@ function renderXlideGlobalSettingsHtml(
 ): string {
     const model = maybeModel ?? webviewOrModel as XlideGlobalSettingsModel;
     const settingProblems = settingProblemsByKey(model.problems);
-    let js = renderWebviewTemplate('assets/webview/globalSettings.js', {});
-    if (hasActiveUiMessages()) {
-        js = js.replace(
-            "'XLIDE settings update failed'",
-            () => scriptJson(uiT('ui.webviews.globalSettings.updateFailedFallback')),
-        );
-    }
     return renderStarfallWebviewHtml({
         htmlAssetPath: 'assets/webview/globalSettings.html',
         title: uiT('ui.webviews.globalSettings.title'),
-        js,
+        jsAssetPath: 'assets/webview/globalSettings.js',
         substitutions: {
             toastClass: initialError ? ' visible' : '',
             toastState: initialError ? ' data-state="open"' : '',
@@ -292,6 +285,9 @@ function renderXlideGlobalSettingsHtml(
                 title: uiT(section.titleKey),
             })).join('\n        '),
             toastText: initialError ? escapeHtml(initialError) : '',
+            i18nJson: scriptJson({
+                updateFailedFallback: uiT('ui.webviews.globalSettings.updateFailedFallback'),
+            }),
             toastScript: WEBVIEW_TOAST_SCRIPT,
         },
         localizedReplacements: [

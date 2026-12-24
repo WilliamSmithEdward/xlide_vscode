@@ -157,15 +157,11 @@
   & input[type="text"],
   & input[type="search"],
   & select {
+    @include xlide-input;
     width: 100%;
     min-width: 0;
     min-height: 32px;
-    border: 1px solid var(--sf-color-input-border);
-    border-radius: var(--sf-radius-sm);
     padding: 6px 8px;
-    color: var(--sf-color-input-fg);
-    background: var(--sf-color-input-bg);
-    font: inherit;
     line-height: 1.45;
   }
 
@@ -183,13 +179,9 @@
   }
 
   & button {
-    border: 1px solid var(--sf-color-btn-border);
-    border-radius: var(--sf-radius-sm);
+    @include xlide-btn-base;
+    @include xlide-btn-secondary;
     padding: 4px 8px;
-    color: var(--sf-color-btn-secondary-fg);
-    background: var(--sf-color-btn-secondary-bg);
-    font: inherit;
-    cursor: pointer;
     min-height: 26px;
   }
 

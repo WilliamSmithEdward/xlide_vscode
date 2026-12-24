@@ -13,7 +13,7 @@ import {
     createWebviewPanelRegistry,
     registerOwnedPanel,
 } from './webview/panelRegistry';
-import { renderStarfallWebviewHtml, renderWebviewTemplate } from './webview/templates';
+import { renderStarfallWebviewHtml } from './webview/templates';
 import { getActiveUiLanguage, hasActiveUiMessages, uiT } from './uiI18n';
 import './uiI18nWebviewsCatalog';
 
@@ -162,18 +162,10 @@ export function renderVbaTestResultsHtml(
         </tr>
     `).join('');
 
-    let js = renderWebviewTemplate('assets/webview/vbaTestResults.js', {});
-    if (hasActiveUiMessages()) {
-        js = js.replace(
-            "|| 'XLIDE test action failed'",
-            () => `|| ${scriptJson(uiT('ui.webviews.vbaTests.actionFailed'))}`,
-        );
-    }
-
     return renderStarfallWebviewHtml({
         htmlAssetPath: 'assets/webview/vbaTestResults.html',
         title: uiT('ui.webviews.vbaTestResults.title'),
-        js,
+        jsAssetPath: 'assets/webview/vbaTestResults.js',
         slots: {
             subtitle: escapeHtml(
                 selectionDescription
@@ -210,6 +202,9 @@ export function renderVbaTestResultsHtml(
                 : `<div class="empty">${escapeHtml(emptyResultsMessage(report, selectionDescription))}</div>`,
             contract: escapeHtml(report.discovery.contract),
             toastHtml: WEBVIEW_TOAST_HTML,
+            i18nJson: scriptJson({
+                actionFailed: uiT('ui.webviews.vbaTests.actionFailed'),
+            }),
             toastScript: WEBVIEW_TOAST_SCRIPT,
         },
         localizedReplacements: [

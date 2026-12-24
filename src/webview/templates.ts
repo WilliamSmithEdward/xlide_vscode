@@ -111,6 +111,8 @@ export interface StarfallWebviewHtmlOptions {
     js?: string;
     /** Template slot name for the rendered JS; defaults to 'js'. */
     jsSlotName?: string;
+    /** Inject `assets/webview/common.js` into the `{{commonScript}}` slot when true or when the template references it. */
+    includeCommonScript?: boolean;
     /** Direct template substitutions merged alongside `nonce`. */
     substitutions?: Readonly<Record<string, string>>;
     /** Protected dynamic slots merged alongside `head`, `css`, and `js`. */
@@ -137,9 +139,19 @@ export function renderStarfallWebviewHtml(options: StarfallWebviewHtmlOptions): 
             : undefined;
     const head = webviewHeadHtml(nonce, options.title, options.headOptions);
     const css = getStarfallCss();
+    const shouldIncludeCommon = options.includeCommonScript === true
+        || (
+            options.includeCommonScript !== false
+            && !Object.prototype.hasOwnProperty.call(options.slots ?? {}, 'commonScript')
+            && readExtensionTextAsset(options.htmlAssetPath).includes('{{commonScript}}')
+        );
+    const commonScript = shouldIncludeCommon
+        ? renderWebviewTemplate('assets/webview/common.js', {})
+        : undefined;
     const slots: Record<string, string> = {
         head,
         css,
+        ...(commonScript !== undefined ? { commonScript } : {}),
         ...(resolvedJs !== undefined ? { [options.jsSlotName ?? 'js']: resolvedJs } : {}),
         ...(options.slots ?? {}),
     };
