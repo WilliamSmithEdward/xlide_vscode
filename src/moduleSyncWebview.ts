@@ -402,12 +402,8 @@ export function openModuleSyncPreview(
 export function renderModuleSyncHtml(plan: ModuleSyncPlan): string {
     const nonce = randomNonce();
     const planJson = scriptJson(plan);
-    let js: string;
-    if (!hasActiveUiMessages()) {
-        js = renderWebviewTemplate('assets/webview/moduleSync.js', { planJson });
-    } else {
-        const planPlaceholder = '__XLIDE_MODULE_SYNC_PLAN_JSON__';
-        js = renderWebviewTemplate('assets/webview/moduleSync.js', { planJson: planPlaceholder });
+    let js = renderWebviewTemplate('assets/webview/moduleSync.js', {});
+    if (hasActiveUiMessages()) {
         const jsLiteral = (key: string): string => scriptJson(uiT(key));
         const jsReplacements: ReadonlyArray<readonly [string, string]> = [
             ["title.startsWith('Repo:')", `title.startsWith(${jsLiteral('ui.webviews.moduleSync.repoPrefix')})`],
@@ -443,7 +439,6 @@ export function renderModuleSyncHtml(plan: ModuleSyncPlan): string {
         for (const [target, replacement] of jsReplacements) {
             js = js.replaceAll(target, () => replacement);
         }
-        js = js.replace(planPlaceholder, () => planJson);
     }
 
     return renderLocalizedWebviewTemplate({
@@ -452,6 +447,7 @@ export function renderModuleSyncHtml(plan: ModuleSyncPlan): string {
         slots: {
             head: webviewHeadHtml(nonce, plan.title),
             css: getStarfallCss(),
+            planJson,
             js,
         },
         replaceAll: true,

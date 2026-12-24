@@ -1,5 +1,4 @@
         const vscode = acquireVsCodeApi();
-        {{toastScript}}
         const tableWrap = document.querySelector('.tableWrap');
         let running = Boolean(document.querySelector('button[data-action="rerunFailed"][data-initial-running="true"]'));
 

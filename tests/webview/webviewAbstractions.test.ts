@@ -53,7 +53,7 @@ describe('shared webview abstractions', () => {
 			setUiMessages({ 'ui.webviews.globalSettings.title': 'LOCALIZED_TITLE' }, 'ar');
 			const html = renderLocalizedWebviewTemplate({
 				assetRelativePath: 'assets/webview/globalSettings.html',
-				substitutions: { nonce: 'n1', toastClass: '' },
+				substitutions: { nonce: 'n1', toastClass: '', toastState: '' },
 				slots: {
 					head: '<title>XLIDE Global Settings</title>',
 					css: '/* XLIDE Global Settings */',

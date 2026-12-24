@@ -46,7 +46,6 @@ export default [
       '.oracle-sandbox/**',
       'syntax_corpus/**',
       'scripts/benchmarks/**',
-      'assets/webview/**/*.js',
       '**/*.sf.css',
       '**/*.sf',
       '**/*.css',
@@ -119,6 +118,7 @@ export default [
       globals: {
         ...globals.browser,
         ...globals.es2022,
+        model: 'off',
         acquireVsCodeApi: 'readonly',
       },
     },
@@ -132,6 +132,35 @@ export default [
           caughtErrorsIgnorePattern: '^_',
         },
       ],
+    },
+  },
+  {
+    files: [
+      'assets/webview/projectAnalysis.js',
+      'assets/webview/vbaTestResults.js',
+      'assets/webview/vbaTests.js',
+    ],
+    languageOptions: {
+      globals: {
+        showToast: 'readonly',
+      },
+    },
+  },
+  {
+    files: ['assets/webview/moduleSearch.js'],
+    languageOptions: {
+      globals: {
+        searchWorkerSource: 'readonly',
+      },
+    },
+  },
+  {
+    files: ['assets/webview/moduleSearchWorker.js'],
+    languageOptions: {
+      globals: {
+        ...globals.worker,
+        module: 'readonly',
+      },
     },
   },
   {

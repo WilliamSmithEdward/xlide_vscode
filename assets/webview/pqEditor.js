@@ -1,5 +1,5 @@
   const vscode = acquireVsCodeApi();
-  let I18N = {{i18nJson}};
+  let I18N = JSON.parse(document.getElementById('xlide-i18n').textContent);
   const i18n = (k, fb) => I18N[k] || fb;
   let state = null;
   let activeTab = 'preview';
@@ -358,7 +358,6 @@
       const timingInfo = typeof p.elapsedMs === 'number' ? (' | ' + p.elapsedMs + 'ms' + (p.sessionReused ? ' warm' : '')) : '';
       const stepInfo = p.stepName ? (' | Step: ' + p.stepName) : '';
 
-      const filterLower = previewRowFilter.trim().toLowerCase();
       const computeDisplayRows = () => {
         const term = previewRowFilter.trim().toLowerCase();
         let rows = p.rows.map((row, origIdx) => ({ row, origIdx }));

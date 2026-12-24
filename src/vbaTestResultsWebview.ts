@@ -165,9 +165,7 @@ export function renderVbaTestResultsHtml(
         </tr>
     `).join('');
 
-    let js = renderWebviewTemplate('assets/webview/vbaTestResults.js', {
-        toastScript: WEBVIEW_TOAST_SCRIPT,
-    });
+    let js = renderWebviewTemplate('assets/webview/vbaTestResults.js', {});
     if (hasActiveUiMessages()) {
         js = js.replace(
             "|| 'XLIDE test action failed'",
@@ -216,6 +214,7 @@ export function renderVbaTestResultsHtml(
                 : `<div class="empty">${escapeHtml(emptyResultsMessage(report, selectionDescription))}</div>`,
             contract: escapeHtml(report.discovery.contract),
             toastHtml: WEBVIEW_TOAST_HTML,
+            toastScript: WEBVIEW_TOAST_SCRIPT,
             js,
         },
         localizedReplacements: [

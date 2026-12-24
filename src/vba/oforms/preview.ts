@@ -663,30 +663,33 @@ export function renderFormSceneHtml(scene: FormScene, options: FormPreviewOption
 	const interactive = options.interactive !== false;
 	const surfaceHtml = renderSceneControls(scene.controls, 'c', options.selected);
 	const picturesJson = scriptJson(scene.pictures);
-	const interactiveScript = interactive
-		? renderWebviewTemplate('assets/webview/formDesigner.js', {
-			designerI18nJson: scriptJson(getUiMessageSlice('ui.webviews.formDesigner.')),
-			identityJson: scriptJson({
+	const bootstrapJson = interactive
+		? scriptJson({
+			designerI18n: getUiMessageSlice('ui.webviews.formDesigner.'),
+			identity: {
 				wb: options.identity?.project ?? '',
 				mod: options.identity?.module ?? '',
-			}),
-			propsJson: scriptJson(options.properties ?? {}),
-			formNameJson: scriptJson(options.formName),
-			boolsJson: scriptJson(scene.bools ?? []),
+			},
+			props: options.properties ?? {},
+			formName: options.formName,
+			bools: scene.bools ?? [],
 			// The scene's own tables win, and a scene that spells the same property
 			// names with different values behind them leaves MSForms' out entirely.
-			enumsJson: scriptJson({
+			enums: {
 				...(scene.paneBareEnums === false ? {} : MSFORMS_PANE_ENUMS),
 				...(scene.enums ?? {}),
-			}),
-			editorsJson: scriptJson({
+			},
+			editors: {
 				...MSFORMS_PANE_EDITORS,
 				...(scene.paneEditors ?? {}),
-			}),
-			systemColorsJson: scriptJson(WINDOWS_PALETTE),
-			defaultEventsJson: scriptJson(scene.defaultEvents ?? {}),
-			formZoom: String(formZoom),
+			},
+			systemColors: WINDOWS_PALETTE,
+			defaultEvents: scene.defaultEvents ?? {},
+			formZoom,
 		})
+		: '';
+	const interactiveScript = interactive
+		? renderWebviewTemplate('assets/webview/formDesigner.js', {})
 		: '';
 	const lang = esc(getActiveUiLanguage());
 	const dir = getActiveUiTextDirection();
@@ -823,7 +826,8 @@ ${interactive ? `	<div class="split-grip" id="splitGrip"><button class="grip-btn
 			});
 		});
 	</script>
-${interactive ? `	<script nonce="${nonce}">
+${interactive ? `	<script type="application/json" id="xlide-designer-bootstrap">${bootstrapJson}</script>
+	<script nonce="${nonce}">
 ${interactiveScript}
 	</script>` : ''}
 </body>

@@ -3,17 +3,13 @@
 @template xlide-pq-page {
   @use xlide-pq-preview;
   @use xlide-page;
+  @use xlide-focus;
   color: var(--sf-color-editor-fg);
   font-size: 13px;
   height: 100vh;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-
-  & :focus-visible {
-    outline: 2px solid var(--sf-color-focus);
-    outline-offset: 1px;
-  }
 
   & .ribbon {
     display: flex;

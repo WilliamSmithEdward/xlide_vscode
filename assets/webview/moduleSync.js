@@ -1,5 +1,5 @@
         const vscode = acquireVsCodeApi();
-        let plan = {{planJson}};
+        let plan = JSON.parse(document.getElementById('xlide-plan').textContent);
         let selected = new Set();
         let activeId = plan.items[0]?.id;
         let applying = false;

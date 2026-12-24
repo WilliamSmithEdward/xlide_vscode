@@ -380,31 +380,22 @@ export function renderVbaTestsHtml(model: VbaTestsPanelModel): string {
                 { count: failedCount },
             )
             : uiT('ui.webviews.vbaTests.rerunFailedEmptyTitle');
-    const tagNamesJson = scriptJson(model.discovery.tags.map((tag) => tag.name));
-    const testIdsJson = scriptJson(model.discovery.tests.map((test) => test.id));
-    const projectPathJson = scriptJson(model.filePath);
-    const canRunJson = JSON.stringify(runEnabled);
-    const hasTagsJson = JSON.stringify(hasTagFilters);
-    const hasTestsJson = JSON.stringify(hasTests);
-    const hasLastFailedJson = JSON.stringify(hasLastFailed);
-    const i18nPlaceholder = '__XLIDE_VBA_TESTS_I18N_JSON__';
-    const i18nJson = scriptJson({
-        activeLanguage: getActiveUiLanguage(),
-        includeTagsLabel: uiT('ui.webviews.vbaTests.includeTags'),
-        excludeTagsLabel: uiT('ui.webviews.vbaTests.excludeTags'),
-        discoveredTemplate: uiT('ui.webviews.vbaTests.discoveredCount', { count: '{total}' }),
+    const bootstrapJson = scriptJson({
+        projectPath: model.filePath,
+        tagNames: model.discovery.tags.map((tag) => tag.name),
+        testIds: model.discovery.tests.map((test) => test.id),
+        canRun: runEnabled,
+        hasTags: hasTagFilters,
+        hasTests,
+        hasLastFailed,
+        i18n: {
+            activeLanguage: getActiveUiLanguage(),
+            includeTagsLabel: uiT('ui.webviews.vbaTests.includeTags'),
+            excludeTagsLabel: uiT('ui.webviews.vbaTests.excludeTags'),
+            discoveredTemplate: uiT('ui.webviews.vbaTests.discoveredCount', { count: '{total}' }),
+        },
     });
-    let js = renderWebviewTemplate('assets/webview/vbaTests.js', {
-        toastScript: WEBVIEW_TOAST_SCRIPT,
-        projectPathJson,
-        tagNamesJson,
-        testIdsJson,
-        canRunJson,
-        hasTagsJson,
-        hasTestsJson,
-        hasLastFailedJson,
-        i18nJson: i18nPlaceholder,
-    });
+    let js = renderWebviewTemplate('assets/webview/vbaTests.js', {});
     if (hasActiveUiMessages()) {
         js = js
             .replace(
@@ -416,7 +407,6 @@ export function renderVbaTestsHtml(model: VbaTestsPanelModel): string {
                 () => `showToast(${scriptJson(uiT('ui.webviews.vbaTests.supportRefreshed'))})`,
             );
     }
-    js = js.replace(i18nPlaceholder, () => i18nJson);
 
     const rerunCountSuffix = hasLastFailed ? ` (${failedCount})` : '';
     return renderLocalizedWebviewTemplate({
@@ -450,6 +440,8 @@ export function renderVbaTestsHtml(model: VbaTestsPanelModel): string {
             testSelection: renderTestSelection(model),
             tagFilters: renderTagFilters(model),
             toastHtml: WEBVIEW_TOAST_HTML,
+            bootstrapJson,
+            toastScript: WEBVIEW_TOAST_SCRIPT,
             js,
         },
         localizedReplacements: [

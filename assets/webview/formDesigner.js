@@ -1,7 +1,8 @@
 	(() => {
 		const vscode = typeof acquireVsCodeApi === 'function' ? acquireVsCodeApi() : undefined;
 		const post = (msg) => { if (vscode) { vscode.postMessage(msg); } };
-		let UI = {{designerI18nJson}};
+		const bootstrap = JSON.parse(document.getElementById('xlide-designer-bootstrap').textContent);
+		let UI = bootstrap.designerI18n;
 		const ui = (k, fb, params) => {
 			let s = UI[k] || fb;
 			if (params) {
@@ -31,7 +32,7 @@
 		// The panel's identity rides in webview state, so a window reload can
 		// deserialize the designer back onto its form.
 		if (vscode?.setState) {
-			vscode.setState({ ...(vscode.getState?.() ?? {}), ...{{identityJson}} });
+			vscode.setState({ ...(vscode.getState?.() ?? {}), ...bootstrap.identity });
 		}
 
 		// The Properties pane, following the selection the way the VBE's
@@ -39,8 +40,8 @@
 		// from the engine (the same fields the markup prints); committing an
 		// edit posts ONE property write, and the canvas re-renders from the
 		// bytes. Escape in a row reverts it without touching the selection.
-		const PROPS = {{propsJson}};
-		const FORM_NAME = {{formNameJson}};
+		const PROPS = bootstrap.props;
+		const FORM_NAME = bootstrap.formName;
 		const propsPane = document.getElementById('props');
 		const propsBody = document.getElementById('propsBody');
 		const mergeState = (patch) => {
@@ -60,14 +61,14 @@
 		const BOOL_PROPS = new Set(['Enabled', 'Locked', 'MultiLine', 'WordWrap', 'AutoSize',
 			'Visible', 'TabStop', 'Default', 'Cancel', 'Font.Bold', 'Font.Italic',
 			'Font.Underline', 'Font.Strikethrough', 'ShowModal', 'WhatsThisButton']);
-		for (const prop of {{boolsJson}}) { BOOL_PROPS.add(prop); }
+		for (const prop of bootstrap.bools) { BOOL_PROPS.add(prop); }
 		// Both tables are keyed by Kind.Prop first and by bare property name
 		// after, and the generator has already merged in whatever the host's
 		// own vocabulary adds.
-		const ENUM_OPTIONS = {{enumsJson}};
-		const ROW_EDITORS = {{editorsJson}};
+		const ENUM_OPTIONS = bootstrap.enums;
+		const ROW_EDITORS = bootstrap.editors;
 		const editorOf = (kind, prop) => ROW_EDITORS[kind + '.' + prop] || ROW_EDITORS[prop];
-		const SYSTEM_COLORS = {{systemColorsJson}};
+		const SYSTEM_COLORS = bootstrap.systemColors;
 		// Every face the picker offers: the common Windows set plus whatever
 		// the form already uses, kept when the renderer can actually resolve
 		// it (in-use names always stay - the list must not hide the truth).
@@ -323,7 +324,7 @@
 			ComboBox: 'Change', ListBox: 'Click', CheckBox: 'Click', OptionButton: 'Click',
 			ToggleButton: 'Click', Frame: 'Click', MultiPage: 'Change', TabStrip: 'Change',
 			ScrollBar: 'Change', SpinButton: 'Change', Image: 'Click',
-		}, {{defaultEventsJson}});
+		}, bootstrap.defaultEvents);
 		document.addEventListener('dblclick', (e) => {
 			if (e.target.closest('.toolbar') || e.target.closest('.props')) { return; }
 			if (!e.target.closest('.dialog')) { return; }
@@ -450,7 +451,7 @@
 		// large document reads plain instead - a giant paste must never make
 		// typing crawl.
 		const MK_PAINT_LIMIT = 200000;
-		const MK_RE = /<!--[\s\S]*?-->|<\/?[A-Za-z_][A-Za-z0-9_.\-]*|\/?>|"[^"]*"|[A-Za-z_][A-Za-z0-9_.]*(?=\s*=)/g;
+		const MK_RE = /<!--[\s\S]*?-->|<\/?[A-Za-z_][A-Za-z0-9_.-]*|\/?>|"[^"]*"|[A-Za-z_][A-Za-z0-9_.]*(?=\s*=)/g;
 		const mkEsc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 		const mkSpan = (cls, text) => "<span class=\"" + cls + "\">" + mkEsc(text) + "</span>";
 		const paintMarkup = () => {
@@ -630,7 +631,7 @@
 		const PX_PER_PT = 96 / 72;
 		const GRID = 6;
 		const SNAP_TOL = 3;
-		const FORM_ZOOM = {{formZoom}} / 100;
+		const FORM_ZOOM = bootstrap.formZoom / 100;
 		let ZOOM = FORM_ZOOM;
 		const px2pt = (px) => px / (PX_PER_PT * ZOOM);
 		const gridOn = () => document.getElementById('snapGrid').checked;
@@ -1230,14 +1231,13 @@
 				}
 			}
 			clearGuides();
-			const surface = drag.el.parentElement.closest('[data-surface]') || drag.el.parentElement;
 			const lines = neighborsOn() ? snapLines(drag.el.parentElement, drag.el) : { xs: [], ys: [] };
 			if (drag.kind === 'move') {
 				let left = drag.start.left + dx;
 				let top = drag.start.top + dy;
 				if (gridOn()) { left = Math.round(left / GRID) * GRID; top = Math.round(top / GRID) * GRID; }
 				const g = drag.start;
-				for (const [edge, base] of [[left, 0], [left + g.width, 0], [left + g.width / 2, 0]]) {
+				for (const edge of [left, left + g.width, left + g.width / 2]) {
 					const hit = snapValue(edge, lines.xs);
 					if (hit !== null) { left += hit - edge; drawGuide(drag.el.parentElement, 'v', hit); break; }
 				}
@@ -1419,7 +1419,6 @@
 			if (!selected) { return; }
 			const name = selected.dataset.name;
 			const step = e.shiftKey ? GRID : 1;
-			const g = geometryOf(selected);
 			// A nudge carries the WHOLE selection, and the shift is clamped
 			// once for the group so the controls keep their spacing when one
 			// of them reaches the edge.

@@ -2,6 +2,7 @@
 
 @template xlide-vba-tests-page {
   @use xlide-page;
+  @use xlide-accent-buttons;
 
   & .shell {
     max-width: 1040px;
@@ -32,36 +33,6 @@
   & .subtle {
     color: var(--sf-color-muted);
     line-height: 1.45;
-  }
-
-  & button {
-    min-height: 32px;
-    border: 1px solid var(--sf-color-btn-border);
-    border-radius: var(--sf-radius-sm);
-    padding: 5px 12px;
-    color: var(--sf-color-btn-fg);
-    background: var(--sf-color-accent-bg);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-  }
-
-  & button:hover:not(:disabled) {
-    background: var(--sf-color-accent-hover);
-  }
-
-  & button:disabled {
-    cursor: not-allowed;
-    opacity: 0.55;
-  }
-
-  & button.secondary {
-    color: var(--sf-color-btn-secondary-fg);
-    background: var(--sf-color-btn-secondary-bg);
-  }
-
-  & button.secondary:hover:not(:disabled) {
-    background: var(--sf-color-btn-secondary-hover);
   }
 
   & main {

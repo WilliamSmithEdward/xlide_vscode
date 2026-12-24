@@ -529,7 +529,7 @@ describe('the interactive canvas contract', () => {
 		expect(html).toContain('--form-fg:#aa0000');
 		expect(html).toMatch(/class="client"[^>]*border:1px solid #7a7a7a/);
 		expect(html.split('class="rail').length - 1).toBe(2);
-		expect(html).toContain('const FORM_ZOOM = 150 / 100;');
+		expect(html).toContain('"formZoom":150');
 		expect(html).toMatch(/data-name="NameLabel"[^>]*border:1px solid/);
 		expect(html).toMatch(/data-name="Taxable"[^>]*border:2px inset/);
 		expect(html).toMatch(/data-name="NameBox"[^>]*white-space:pre-wrap/);

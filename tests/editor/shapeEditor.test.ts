@@ -84,7 +84,7 @@ const shape = (surface: string, name: string) => shapesOn(surface).find((s) => s
 
 /** The model the page was drawn from, as its script holds it. */
 function pageModel(targetPanel: FakePanel = panel): ShapeEditorModel {
-    const json = /const model = (\{.*\});/.exec(targetPanel.webview.html)?.[1];
+    const json = /<script type="application\/json" id="xlide-model">([\s\S]*?)<\/script>/.exec(targetPanel.webview.html)?.[1];
     expect(json, 'the page carries its model').toBeDefined();
     return JSON.parse(json!) as ShapeEditorModel;
 }

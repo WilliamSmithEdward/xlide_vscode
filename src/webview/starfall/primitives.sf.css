@@ -3,8 +3,8 @@
  */
 
 @template xlide-focus {
-  &:focus-visible {
-    outline: 1px solid var(--sf-color-focus);
+  & :focus-visible {
+    outline: 2px solid var(--sf-color-focus);
     outline-offset: 1px;
   }
 }
@@ -15,10 +15,36 @@
   border-radius: var(--sf-radius-md);
 }
 
-@template xlide-truncate {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+@template xlide-accent-buttons {
+  & button {
+    min-height: 32px;
+    border: 1px solid var(--sf-color-btn-border);
+    border-radius: var(--sf-radius-sm);
+    padding: 5px 12px;
+    color: var(--sf-color-btn-fg);
+    background: var(--sf-color-accent-bg);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  & button:hover:not(:disabled) {
+    background: var(--sf-color-accent-hover);
+  }
+
+  & button:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+
+  & button.secondary {
+    color: var(--sf-color-btn-secondary-fg);
+    background: var(--sf-color-btn-secondary-bg);
+  }
+
+  & button.secondary:hover:not(:disabled) {
+    background: var(--sf-color-btn-secondary-hover);
+  }
 }
 
 @template xlide-page {
@@ -47,101 +73,6 @@
 @template xlide-subtle {
   color: var(--sf-color-muted);
   margin-block-end: 16px;
-}
-
-@template xlide-card {
-  @use xlide-surface;
-  padding: 14px 16px;
-}
-
-@template xlide-btn {
-  @use xlide-focus;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 32px;
-  border: 1px solid var(--sf-color-btn-border);
-  border-radius: var(--sf-radius-sm);
-  padding: 5px 12px;
-  color: var(--sf-color-btn-fg);
-  background: var(--sf-color-accent-bg);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-
-  @state hover {
-    background: var(--sf-color-accent-hover);
-  }
-
-  @state disabled {
-    cursor: not-allowed;
-    opacity: 0.55;
-  }
-
-  @variant secondary {
-    color: var(--sf-color-btn-secondary-fg);
-    background: var(--sf-color-btn-secondary-bg);
-  }
-
-  @variant ghost {
-    color: var(--sf-color-fg);
-    background: transparent;
-    border-color: transparent;
-  }
-
-  @variant danger {
-    color: var(--sf-color-btn-fg);
-    background: var(--sf-color-error-border);
-  }
-}
-
-@template xlide-input {
-  @use xlide-focus;
-  min-height: 30px;
-  padding: 4px 8px;
-  color: var(--sf-color-input-fg);
-  background: var(--sf-color-input-bg);
-  border: 1px solid var(--sf-color-input-border);
-  border-radius: var(--sf-radius-sm);
-  font: inherit;
-}
-
-@template xlide-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
-  border-radius: var(--sf-radius-pill);
-  font-size: 11px;
-  font-weight: 600;
-  background: var(--sf-color-badge-bg);
-  color: var(--sf-color-badge-fg);
-
-  @variant info {
-    background: var(--sf-color-info-bg);
-    color: var(--sf-color-info);
-    border: 1px solid var(--sf-color-info-border);
-  }
-
-  @variant warn {
-    background: var(--sf-color-warn-bg);
-    color: var(--sf-color-warn);
-    border: 1px solid var(--sf-color-warn-border);
-  }
-
-  @variant error {
-    background: var(--sf-color-error-bg);
-    color: var(--sf-color-error);
-    border: 1px solid var(--sf-color-error-border);
-  }
-
-  @variant success {
-    color: var(--sf-color-success);
-    border: 1px solid var(--sf-color-success);
-    background: transparent;
-  }
 }
 
 @template xlide-stat {
@@ -191,21 +122,5 @@
   @state open {
     opacity: 1;
     transform: translateY(0);
-  }
-}
-
-@template xlide-sash {
-  flex: 0 0 6px;
-  position: relative;
-  cursor: col-resize;
-  background: transparent;
-  user-select: none;
-
-  @variant horizontal {
-    cursor: row-resize;
-  }
-
-  @state hover {
-    background: var(--sf-color-focus);
   }
 }

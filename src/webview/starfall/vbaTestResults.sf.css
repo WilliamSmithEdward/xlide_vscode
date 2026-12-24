@@ -2,6 +2,8 @@
 
 @template xlide-test-results-page {
   @use xlide-page;
+  @use xlide-focus;
+  @use xlide-accent-buttons;
   padding: 24px;
   font: 13px/1.45 var(--sf-font-ui);
 
@@ -65,27 +67,6 @@
     flex-wrap: wrap;
     gap: 8px;
     justify-content: flex-end;
-  }
-
-  & button {
-    min-height: 32px;
-    border: 1px solid var(--sf-color-btn-border);
-    border-radius: var(--sf-radius-sm);
-    padding: 5px 12px;
-    color: var(--sf-color-btn-fg);
-    background: var(--sf-color-accent-bg);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-  }
-
-  & button:hover:not(:disabled) {
-    background: var(--sf-color-accent-hover);
-  }
-
-  & button:disabled {
-    cursor: not-allowed;
-    opacity: 0.55;
   }
 
   & .stats {

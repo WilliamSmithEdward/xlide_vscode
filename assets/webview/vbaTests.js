@@ -1,13 +1,14 @@
         const vscode = acquireVsCodeApi();
-        {{toastScript}}
-        const projectPath = {{projectPathJson}};
-        const tagNames = {{tagNamesJson}};
-        const testIds = {{testIdsJson}};
-        const canRun = {{canRunJson}};
-        const hasTags = {{hasTagsJson}};
-        const hasTests = {{hasTestsJson}};
-        const hasLastFailed = {{hasLastFailedJson}};
-        const i18n = {{i18nJson}};
+        const {
+            projectPath,
+            tagNames,
+            testIds,
+            canRun,
+            hasTags,
+            hasTests,
+            hasLastFailed,
+            i18n,
+        } = JSON.parse(document.getElementById('xlide-bootstrap').textContent);
         let filterState = initialFilterState();
         let running = false;
         const installInitiallyDisabled = Boolean(document.querySelector('button[data-action="installSupport"]')?.disabled);

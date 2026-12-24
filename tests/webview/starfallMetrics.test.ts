@@ -72,6 +72,63 @@ describe('StarfallCSS architecture and metrics', () => {
 		expect(unusedTokens, `Unused tokens in tokens.sf.css: ${unusedTokens.join(', ')}`).toEqual([]);
 	});
 
+	it('references every @template declared in src/webview/starfall/*.sf.css via @use/extends or data-sf', () => {
+		const sfSources = sfFiles.map((file) => ({
+			file,
+			source: fs.readFileSync(file, 'utf8'),
+		}));
+
+		const declaredTemplates = new Set<string>();
+		for (const { source } of sfSources) {
+			for (const match of source.matchAll(/@template\s+([a-zA-Z0-9_-]+)/g)) {
+				declaredTemplates.add(match[1]);
+			}
+		}
+		expect(declaredTemplates.size).toBeGreaterThan(0);
+
+		const allSfSource = sfSources.map((entry) => entry.source).join('\n');
+
+		function listMarkupSources(dir: string, out: string[] = []): string[] {
+			if (!fs.existsSync(dir)) {
+				return out;
+			}
+			for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+				const full = path.join(dir, entry.name);
+				if (entry.isDirectory()) {
+					if (entry.name === 'starfall' || entry.name === 'node_modules') {
+						continue;
+					}
+					listMarkupSources(full, out);
+				} else if (
+					entry.isFile() &&
+					/\.(ts|html|js)$/i.test(entry.name) &&
+					entry.name !== 'starfall-env.d.ts'
+				) {
+					out.push(full);
+				}
+			}
+			return out;
+		}
+
+		const markupSource = [
+			...listMarkupSources(path.join(ROOT, 'src')),
+			...listMarkupSources(path.join(ROOT, 'assets', 'webview')),
+		]
+			.map((file) => fs.readFileSync(file, 'utf8'))
+			.join('\n');
+
+		const unusedTemplates = [...declaredTemplates].filter((name) => {
+			const usedInSf = new RegExp(`(?:@use|extends)\\s+${name}(?=[\\s;,{])`).test(allSfSource);
+			const usedInMarkup = new RegExp(`data-sf\\s*=\\s*["'\`][^"'\`]*\\b${name}\\b`).test(markupSource);
+			return !usedInSf && !usedInMarkup;
+		});
+
+		expect(
+			unusedTemplates,
+			`Unused Starfall templates in src/webview/starfall/*.sf.css: ${unusedTemplates.join(', ')}`,
+		).toEqual([]);
+	});
+
 	it('compiles assets/webview/xlide.starfall.css with the 8-tier Starfall layer declaration', () => {
 		expect(fs.existsSync(COMPILED_CSS)).toBe(true);
 		const css = fs.readFileSync(COMPILED_CSS, 'utf8');

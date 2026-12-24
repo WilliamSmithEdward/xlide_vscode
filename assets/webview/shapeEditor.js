@@ -1,5 +1,5 @@
         const vscode = acquireVsCodeApi();
-        const model = {{modelJson}};
+        const model = JSON.parse(document.getElementById('xlide-model').textContent);
         const $ = (id) => document.getElementById(id);
         const form = $('form');
         const buttons = ['save', 'cancel', 'delete'].map($);

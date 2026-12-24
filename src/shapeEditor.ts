@@ -353,12 +353,8 @@ export function renderShapeEditorHtml(model: ShapeEditorWebviewModel): string {
 		? uiT('ui.webviews.shapeEditor.headTitleAdd')
 		: uiT('ui.webviews.shapeEditor.panelTitleEdit', { shapeName: model.shape!.name });
 	const modelJson = scriptJson(model);
-	let js: string;
-	if (!hasActiveUiMessages()) {
-		js = renderWebviewTemplate('assets/webview/shapeEditor.js', { modelJson });
-	} else {
-		const modelPlaceholder = '__XLIDE_SHAPE_EDITOR_MODEL_JSON__';
-		js = renderWebviewTemplate('assets/webview/shapeEditor.js', { modelJson: modelPlaceholder });
+	let js = renderWebviewTemplate('assets/webview/shapeEditor.js', {});
+	if (hasActiveUiMessages()) {
 		const jsLiteral = (key: string): string => scriptJson(uiT(key));
 		const jsReplacements: ReadonlyArray<readonly [string, string]> = [
 			["? 'Caption' : 'Text'", `? ${jsLiteral('ui.webviews.shapeEditor.ui.caption')} : ${jsLiteral('ui.webviews.shapeEditor.ui.text')}`],
@@ -376,7 +372,6 @@ export function renderShapeEditorHtml(model: ShapeEditorWebviewModel): string {
 		for (const [target, replacement] of jsReplacements) {
 			js = js.replace(target, () => replacement);
 		}
-		js = js.replace(modelPlaceholder, () => modelJson);
 	}
 
 	return renderLocalizedWebviewTemplate({
@@ -385,6 +380,7 @@ export function renderShapeEditorHtml(model: ShapeEditorWebviewModel): string {
 		slots: {
 			head: webviewHeadHtml(nonce, headTitle),
 			css: getStarfallCss(),
+			modelJson,
 			js,
 		},
 		localizedReplacements: [

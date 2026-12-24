@@ -1,6 +1,5 @@
         const vscode = acquireVsCodeApi();
-        {{toastScript}}
-        let model = {{modelJson}};
+        let model = JSON.parse(document.getElementById('xlide-model').textContent);
         const severityIds = ['error', 'warning', 'information'];
         let analysisSettingsKey = model.analysisSettingsKey;
         let visibleSeverities = new Set(normalizeSeverityList(model.visibleSeverities ?? severityIds));

@@ -2,6 +2,7 @@
 
 @template xlide-search-page {
   @use xlide-page;
+  @use xlide-focus;
   margin: 16px;
 
   & header {
@@ -69,11 +70,6 @@
     color: var(--sf-color-link);
     padding: 2px;
     text-align: start;
-  }
-
-  & :focus-visible {
-    outline: 1px solid var(--sf-color-focus);
-    outline-offset: 2px;
   }
 
   & .match {

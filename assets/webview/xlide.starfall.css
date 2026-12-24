@@ -171,8 +171,6 @@
     --sf-color-btn-secondary-fg: var(--vscode-button-secondaryForeground, #ffffff);
     --sf-color-btn-secondary-hover: var(--vscode-button-secondaryHoverBackground, #45494e);
     --sf-color-checkbox-select: var(--vscode-checkbox-selectBackground, color-mix(in srgb, #2d5f94 82%, var(--vscode-editor-background, #1e1e1e)));
-    --sf-color-badge-bg: var(--vscode-badge-background, #4d4d4d);
-    --sf-color-badge-fg: var(--vscode-badge-foreground, #ffffff);
     --sf-color-notif-bg: var(--vscode-notifications-background, #252526);
     --sf-color-notif-fg: var(--vscode-notifications-foreground, #cccccc);
     --sf-color-error: var(--vscode-editorError-foreground, var(--vscode-errorForeground, #f48771));
@@ -181,11 +179,7 @@
     --sf-color-error-border: var(--vscode-inputValidation-errorBorder, #be1100);
     --sf-color-warn: var(--vscode-editorWarning-foreground, #cca700);
     --sf-color-warn-queued: var(--vscode-testing-iconQueued, var(--vscode-editorWarning-foreground, #cca700));
-    --sf-color-warn-bg: var(--vscode-inputValidation-warningBackground, #352a05);
-    --sf-color-warn-border: var(--vscode-inputValidation-warningBorder, #b89500);
     --sf-color-info: var(--vscode-editorInfo-foreground, #3794ff);
-    --sf-color-info-bg: var(--vscode-inputValidation-infoBackground, #063b49);
-    --sf-color-info-border: var(--vscode-inputValidation-infoBorder, #007acc);
     --sf-color-success: var(--vscode-testing-iconPassed, #73c991);
     --sf-color-fail: var(--vscode-testing-iconFailed, #f14c4c);
     --sf-color-errored: var(--vscode-testing-iconErrored, #f14c4c);
@@ -303,8 +297,6 @@
     --sf-color-btn-secondary-fg: var(--vscode-button-secondaryForeground, #ffffff);
     --sf-color-btn-secondary-hover: var(--vscode-button-secondaryHoverBackground, #45494e);
     --sf-color-checkbox-select: var(--vscode-checkbox-selectBackground, color-mix(in srgb, #2d5f94 82%, var(--vscode-editor-background, #1e1e1e)));
-    --sf-color-badge-bg: var(--vscode-badge-background, #4d4d4d);
-    --sf-color-badge-fg: var(--vscode-badge-foreground, #ffffff);
     --sf-color-notif-bg: var(--vscode-notifications-background, #252526);
     --sf-color-notif-fg: var(--vscode-notifications-foreground, #cccccc);
     --sf-color-error: var(--vscode-editorError-foreground, var(--vscode-errorForeground, #f48771));
@@ -313,11 +305,7 @@
     --sf-color-error-border: var(--vscode-inputValidation-errorBorder, #be1100);
     --sf-color-warn: var(--vscode-editorWarning-foreground, #cca700);
     --sf-color-warn-queued: var(--vscode-testing-iconQueued, var(--vscode-editorWarning-foreground, #cca700));
-    --sf-color-warn-bg: var(--vscode-inputValidation-warningBackground, #352a05);
-    --sf-color-warn-border: var(--vscode-inputValidation-warningBorder, #b89500);
     --sf-color-info: var(--vscode-editorInfo-foreground, #3794ff);
-    --sf-color-info-bg: var(--vscode-inputValidation-infoBackground, #063b49);
-    --sf-color-info-border: var(--vscode-inputValidation-infoBorder, #007acc);
     --sf-color-success: var(--vscode-testing-iconPassed, #73c991);
     --sf-color-fail: var(--vscode-testing-iconFailed, #f14c4c);
     --sf-color-errored: var(--vscode-testing-iconErrored, #f14c4c);
@@ -436,8 +424,6 @@
       --sf-color-btn-secondary-fg: var(--vscode-button-secondaryForeground, #ffffff);
       --sf-color-btn-secondary-hover: var(--vscode-button-secondaryHoverBackground, #45494e);
       --sf-color-checkbox-select: var(--vscode-checkbox-selectBackground, color-mix(in srgb, #2d5f94 82%, var(--vscode-editor-background, #1e1e1e)));
-      --sf-color-badge-bg: var(--vscode-badge-background, #4d4d4d);
-      --sf-color-badge-fg: var(--vscode-badge-foreground, #ffffff);
       --sf-color-notif-bg: var(--vscode-notifications-background, #252526);
       --sf-color-notif-fg: var(--vscode-notifications-foreground, #cccccc);
       --sf-color-error: var(--vscode-editorError-foreground, var(--vscode-errorForeground, #f48771));
@@ -446,11 +432,7 @@
       --sf-color-error-border: var(--vscode-inputValidation-errorBorder, #be1100);
       --sf-color-warn: var(--vscode-editorWarning-foreground, #cca700);
       --sf-color-warn-queued: var(--vscode-testing-iconQueued, var(--vscode-editorWarning-foreground, #cca700));
-      --sf-color-warn-bg: var(--vscode-inputValidation-warningBackground, #352a05);
-      --sf-color-warn-border: var(--vscode-inputValidation-warningBorder, #b89500);
       --sf-color-info: var(--vscode-editorInfo-foreground, #3794ff);
-      --sf-color-info-bg: var(--vscode-inputValidation-infoBackground, #063b49);
-      --sf-color-info-border: var(--vscode-inputValidation-infoBorder, #007acc);
       --sf-color-success: var(--vscode-testing-iconPassed, #73c991);
       --sf-color-fail: var(--vscode-testing-iconFailed, #f14c4c);
       --sf-color-errored: var(--vscode-testing-iconErrored, #f14c4c);
@@ -501,8 +483,8 @@
 }
 
 @layer sf.templates {
-  [data-sf~="xlide-focus"]:focus-visible {
-    outline: 1px solid var(--sf-color-focus);
+  [data-sf~="xlide-focus"] :focus-visible {
+    outline: 2px solid var(--sf-color-focus);
     outline-offset: 1px;
   }
 
@@ -512,10 +494,34 @@
     border-radius: var(--sf-radius-md);
   }
 
-  [data-sf~="xlide-truncate"] {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  [data-sf~="xlide-accent-buttons"] button {
+    min-height: 32px;
+    border: 1px solid var(--sf-color-btn-border);
+    border-radius: var(--sf-radius-sm);
+    padding: 5px 12px;
+    color: var(--sf-color-btn-fg);
+    background: var(--sf-color-accent-bg);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  [data-sf~="xlide-accent-buttons"] button:hover:not(:disabled) {
+    background: var(--sf-color-accent-hover);
+  }
+
+  [data-sf~="xlide-accent-buttons"] button:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+
+  [data-sf~="xlide-accent-buttons"] button.secondary {
+    color: var(--sf-color-btn-secondary-fg);
+    background: var(--sf-color-btn-secondary-bg);
+  }
+
+  [data-sf~="xlide-accent-buttons"] button.secondary:hover:not(:disabled) {
+    background: var(--sf-color-btn-secondary-hover);
   }
 
   [data-sf~="xlide-page"] {
@@ -544,71 +550,6 @@
   [data-sf~="xlide-subtle"] {
     color: var(--sf-color-muted);
     margin-block-end: 16px;
-  }
-
-  [data-sf~="xlide-card"] {
-    background: var(--sf-color-surface);
-    border: 1px solid var(--sf-color-border);
-    border-radius: var(--sf-radius-md);
-    padding: 14px 16px;
-  }
-
-  [data-sf~="xlide-btn"] {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    min-height: 32px;
-    border: 1px solid var(--sf-color-btn-border);
-    border-radius: var(--sf-radius-sm);
-    padding: 5px 12px;
-    color: var(--sf-color-btn-fg);
-    background: var(--sf-color-accent-bg);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-    white-space: nowrap;
-  }
-
-  [data-sf~="xlide-btn"]:focus-visible {
-    outline: 1px solid var(--sf-color-focus);
-    outline-offset: 1px;
-  }
-
-  [data-sf~="xlide-btn"]:hover {
-    background: var(--sf-color-accent-hover);
-  }
-
-  [data-sf~="xlide-btn"]:is(:disabled, [aria-disabled="true"], [data-disabled]) {
-    cursor: not-allowed;
-    opacity: 0.55;
-  }
-
-  [data-sf~="xlide-input"] {
-    min-height: 30px;
-    padding: 4px 8px;
-    color: var(--sf-color-input-fg);
-    background: var(--sf-color-input-bg);
-    border: 1px solid var(--sf-color-input-border);
-    border-radius: var(--sf-radius-sm);
-    font: inherit;
-  }
-
-  [data-sf~="xlide-input"]:focus-visible {
-    outline: 1px solid var(--sf-color-focus);
-    outline-offset: 1px;
-  }
-
-  [data-sf~="xlide-badge"] {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 2px 8px;
-    border-radius: var(--sf-radius-pill);
-    font-size: 11px;
-    font-weight: 600;
-    background: var(--sf-color-badge-bg);
-    color: var(--sf-color-badge-fg);
   }
 
   [data-sf~="xlide-stat"] {
@@ -650,18 +591,6 @@
   [data-sf~="xlide-toast"]:is([open], :popover-open, [aria-expanded="true"], [data-state="open"], [data-open="true"]) {
     opacity: 1;
     transform: translateY(0);
-  }
-
-  [data-sf~="xlide-sash"] {
-    flex: 0 0 6px;
-    position: relative;
-    cursor: col-resize;
-    background: transparent;
-    user-select: none;
-  }
-
-  [data-sf~="xlide-sash"]:hover {
-    background: var(--sf-color-focus);
   }
 
   [data-sf~="xlide-picker-page"] {
@@ -2265,6 +2194,36 @@
     box-sizing: border-box;
   }
 
+  [data-sf~="xlide-vba-tests-page"] button {
+    min-height: 32px;
+    border: 1px solid var(--sf-color-btn-border);
+    border-radius: var(--sf-radius-sm);
+    padding: 5px 12px;
+    color: var(--sf-color-btn-fg);
+    background: var(--sf-color-accent-bg);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  [data-sf~="xlide-vba-tests-page"] button:hover:not(:disabled) {
+    background: var(--sf-color-accent-hover);
+  }
+
+  [data-sf~="xlide-vba-tests-page"] button:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+
+  [data-sf~="xlide-vba-tests-page"] button.secondary {
+    color: var(--sf-color-btn-secondary-fg);
+    background: var(--sf-color-btn-secondary-bg);
+  }
+
+  [data-sf~="xlide-vba-tests-page"] button.secondary:hover:not(:disabled) {
+    background: var(--sf-color-btn-secondary-hover);
+  }
+
   [data-sf~="xlide-vba-tests-page"] .shell {
     max-width: 1040px;
     padding: 22px;
@@ -2294,36 +2253,6 @@
   [data-sf~="xlide-vba-tests-page"] .subtle {
     color: var(--sf-color-muted);
     line-height: 1.45;
-  }
-
-  [data-sf~="xlide-vba-tests-page"] button {
-    min-height: 32px;
-    border: 1px solid var(--sf-color-btn-border);
-    border-radius: var(--sf-radius-sm);
-    padding: 5px 12px;
-    color: var(--sf-color-btn-fg);
-    background: var(--sf-color-accent-bg);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-  }
-
-  [data-sf~="xlide-vba-tests-page"] button:hover:not(:disabled) {
-    background: var(--sf-color-accent-hover);
-  }
-
-  [data-sf~="xlide-vba-tests-page"] button:disabled {
-    cursor: not-allowed;
-    opacity: 0.55;
-  }
-
-  [data-sf~="xlide-vba-tests-page"] button.secondary {
-    color: var(--sf-color-btn-secondary-fg);
-    background: var(--sf-color-btn-secondary-bg);
-  }
-
-  [data-sf~="xlide-vba-tests-page"] button.secondary:hover:not(:disabled) {
-    background: var(--sf-color-btn-secondary-hover);
   }
 
   [data-sf~="xlide-vba-tests-page"] main {
@@ -2633,6 +2562,41 @@
     font: 13px/1.45 var(--sf-font-ui);
   }
 
+  [data-sf~="xlide-test-results-page"] :focus-visible {
+    outline: 2px solid var(--sf-color-focus);
+    outline-offset: 1px;
+  }
+
+  [data-sf~="xlide-test-results-page"] button {
+    min-height: 32px;
+    border: 1px solid var(--sf-color-btn-border);
+    border-radius: var(--sf-radius-sm);
+    padding: 5px 12px;
+    color: var(--sf-color-btn-fg);
+    background: var(--sf-color-accent-bg);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  [data-sf~="xlide-test-results-page"] button:hover:not(:disabled) {
+    background: var(--sf-color-accent-hover);
+  }
+
+  [data-sf~="xlide-test-results-page"] button:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+
+  [data-sf~="xlide-test-results-page"] button.secondary {
+    color: var(--sf-color-btn-secondary-fg);
+    background: var(--sf-color-btn-secondary-bg);
+  }
+
+  [data-sf~="xlide-test-results-page"] button.secondary:hover:not(:disabled) {
+    background: var(--sf-color-btn-secondary-hover);
+  }
+
   [data-sf~="xlide-test-results-page"] .shell {
     max-width: 1120px;
     margin: 0 auto;
@@ -2690,27 +2654,6 @@
     flex-wrap: wrap;
     gap: 8px;
     justify-content: flex-end;
-  }
-
-  [data-sf~="xlide-test-results-page"] button {
-    min-height: 32px;
-    border: 1px solid var(--sf-color-btn-border);
-    border-radius: var(--sf-radius-sm);
-    padding: 5px 12px;
-    color: var(--sf-color-btn-fg);
-    background: var(--sf-color-accent-bg);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-  }
-
-  [data-sf~="xlide-test-results-page"] button:hover:not(:disabled) {
-    background: var(--sf-color-accent-hover);
-  }
-
-  [data-sf~="xlide-test-results-page"] button:disabled {
-    cursor: not-allowed;
-    opacity: 0.55;
   }
 
   [data-sf~="xlide-test-results-page"] .stats {
@@ -3410,6 +3353,11 @@
     margin: 16px;
   }
 
+  [data-sf~="xlide-search-page"] :focus-visible {
+    outline: 2px solid var(--sf-color-focus);
+    outline-offset: 1px;
+  }
+
   [data-sf~="xlide-search-page"] header {
     position: sticky;
     top: 0;
@@ -3474,11 +3422,6 @@
     color: var(--sf-color-link);
     padding: 2px;
     text-align: start;
-  }
-
-  [data-sf~="xlide-search-page"] :focus-visible {
-    outline: 1px solid var(--sf-color-focus);
-    outline-offset: 2px;
   }
 
   [data-sf~="xlide-search-page"] .match {
@@ -3591,6 +3534,11 @@
     line-height: 1.5;
   }
 
+  [data-sf~="xlide-shape-page"] :focus-visible {
+    outline: 2px solid var(--sf-color-focus);
+    outline-offset: 1px;
+  }
+
   [data-sf~="xlide-shape-page"] button {
     min-height: 32px;
     border: 1px solid var(--sf-color-btn-border);
@@ -3610,6 +3558,15 @@
   [data-sf~="xlide-shape-page"] button:disabled {
     cursor: not-allowed;
     opacity: 0.55;
+  }
+
+  [data-sf~="xlide-shape-page"] button.secondary {
+    color: var(--sf-color-btn-secondary-fg);
+    background: var(--sf-color-btn-secondary-bg);
+  }
+
+  [data-sf~="xlide-shape-page"] button.secondary:hover:not(:disabled) {
+    background: var(--sf-color-btn-secondary-hover);
   }
 
   [data-sf~="xlide-shape-page"] .shell {
@@ -3702,11 +3659,6 @@
     background: var(--sf-color-input-bg);
   }
 
-  [data-sf~="xlide-shape-page"] input:focus-visible, [data-sf~="xlide-shape-page"] textarea:focus-visible, [data-sf~="xlide-shape-page"] select:focus-visible, [data-sf~="xlide-shape-page"] button:focus-visible, [data-sf~="xlide-shape-page"] .errorSummary:focus-visible {
-    outline: 2px solid var(--sf-color-focus);
-    outline-offset: 1px;
-  }
-
   [data-sf~="xlide-shape-page"] [aria-invalid="true"] {
     border-color: var(--sf-color-error-border);
   }
@@ -3778,15 +3730,6 @@
     overflow: hidden;
     clip: rect(0 0 0 0);
     white-space: nowrap;
-  }
-
-  [data-sf~="xlide-shape-page"] button.secondary {
-    color: var(--sf-color-btn-secondary-fg);
-    background: var(--sf-color-btn-secondary-bg);
-  }
-
-  [data-sf~="xlide-shape-page"] button.secondary:hover:not(:disabled) {
-    background: var(--sf-color-btn-secondary-hover);
   }
 
   [data-sf~="xlide-shape-page"] button.danger {
@@ -6915,52 +6858,6 @@
       font-size: 11px;
       color: var(--sf-color-muted);
     }
-  }
-}
-
-@layer sf.variants {
-  [data-sf~="xlide-btn"][data-sf~="secondary"] {
-    color: var(--sf-color-btn-secondary-fg);
-    background: var(--sf-color-btn-secondary-bg);
-  }
-
-  [data-sf~="xlide-btn"][data-sf~="ghost"] {
-    color: var(--sf-color-fg);
-    background: transparent;
-    border-color: transparent;
-  }
-
-  [data-sf~="xlide-btn"][data-sf~="danger"] {
-    color: var(--sf-color-btn-fg);
-    background: var(--sf-color-error-border);
-  }
-
-  [data-sf~="xlide-badge"][data-sf~="info"] {
-    background: var(--sf-color-info-bg);
-    color: var(--sf-color-info);
-    border: 1px solid var(--sf-color-info-border);
-  }
-
-  [data-sf~="xlide-badge"][data-sf~="warn"] {
-    background: var(--sf-color-warn-bg);
-    color: var(--sf-color-warn);
-    border: 1px solid var(--sf-color-warn-border);
-  }
-
-  [data-sf~="xlide-badge"][data-sf~="error"] {
-    background: var(--sf-color-error-bg);
-    color: var(--sf-color-error);
-    border: 1px solid var(--sf-color-error-border);
-  }
-
-  [data-sf~="xlide-badge"][data-sf~="success"] {
-    color: var(--sf-color-success);
-    border: 1px solid var(--sf-color-success);
-    background: transparent;
-  }
-
-  [data-sf~="xlide-sash"][data-sf~="horizontal"] {
-    cursor: row-resize;
   }
 }
 

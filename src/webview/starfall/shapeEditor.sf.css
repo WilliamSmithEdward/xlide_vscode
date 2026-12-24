@@ -2,28 +2,9 @@
 
 @template xlide-shape-page {
   @use xlide-page;
+  @use xlide-focus;
+  @use xlide-accent-buttons;
   line-height: 1.5;
-
-  & button {
-    min-height: 32px;
-    border: 1px solid var(--sf-color-btn-border);
-    border-radius: var(--sf-radius-sm);
-    padding: 5px 12px;
-    color: var(--sf-color-btn-fg);
-    background: var(--sf-color-accent-bg);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-  }
-
-  & button:hover:not(:disabled) {
-    background: var(--sf-color-accent-hover);
-  }
-
-  & button:disabled {
-    cursor: not-allowed;
-    opacity: 0.55;
-  }
 
   & .shell {
     max-width: 760px;
@@ -120,15 +101,6 @@
     background: var(--sf-color-input-bg);
   }
 
-  & input:focus-visible,
-  & textarea:focus-visible,
-  & select:focus-visible,
-  & button:focus-visible,
-  & .errorSummary:focus-visible {
-    outline: 2px solid var(--sf-color-focus);
-    outline-offset: 1px;
-  }
-
   & [aria-invalid="true"] {
     border-color: var(--sf-color-error-border);
   }
@@ -203,15 +175,6 @@
     overflow: hidden;
     clip: rect(0 0 0 0);
     white-space: nowrap;
-  }
-
-  & button.secondary {
-    color: var(--sf-color-btn-secondary-fg);
-    background: var(--sf-color-btn-secondary-bg);
-  }
-
-  & button.secondary:hover:not(:disabled) {
-    background: var(--sf-color-btn-secondary-hover);
   }
 
   & button.danger {

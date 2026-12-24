@@ -13,7 +13,7 @@ export function renderPowerQueryEditorShellHtmlForTest(projectPath: string): str
 	const nonce = randomNonce();
 	const title = uiT('ui.webviews.pqEditor.htmlTitle', { fileName: path.basename(projectPath) });
 	const i18nJson = scriptJson(getUiMessageSlice('ui.webviews.pqEditor.'));
-	const js = renderWebviewTemplate('assets/webview/pqEditor.js', { i18nJson });
+	const js = renderWebviewTemplate('assets/webview/pqEditor.js', {});
 
 	const localizedReplacements: ReadonlyArray<readonly [string, string]> = [
 		['aria-label="Power Query actions"', `aria-label="${escapeAttr(uiT('ui.webviews.pqEditor.ribbonAria'))}"`],
@@ -61,6 +61,7 @@ export function renderPowerQueryEditorShellHtmlForTest(projectPath: string): str
 		slots: {
 			head: webviewHeadHtml(nonce, title),
 			css: getStarfallCss(),
+			i18nJson,
 			js,
 		},
 		localizedReplacements,

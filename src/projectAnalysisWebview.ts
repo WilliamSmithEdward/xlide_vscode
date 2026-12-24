@@ -656,7 +656,7 @@ export function renderProjectAnalysisResultsHtml(
         statHtml(String(clientModel.moduleCount), uiT('ui.webviews.projectAnalysis.stat.modules')),
     ].join('');
 
-    const js = renderProjectAnalysisClientJs(modelJson);
+    const js = renderProjectAnalysisClientJs();
     return renderLocalizedWebviewTemplate({
         assetRelativePath: 'assets/webview/projectAnalysis.html',
         substitutions: {
@@ -691,24 +691,19 @@ export function renderProjectAnalysisResultsHtml(
                 : uiT('ui.webviews.projectAnalysis.rulesSource.none')),
             projectUntrackedRules: projectUntrackedRulesHtml,
             toastHtml: WEBVIEW_TOAST_HTML,
+            modelJson,
+            toastScript: WEBVIEW_TOAST_SCRIPT,
             js,
         },
         transformLocalizedHtml: localizeProjectAnalysisStaticHtml,
     });
 }
 
-function renderProjectAnalysisClientJs(modelJson: string): string {
+function renderProjectAnalysisClientJs(): string {
+    let js = renderWebviewTemplate('assets/webview/projectAnalysis.js', {});
     if (!hasActiveUiMessages()) {
-        return renderWebviewTemplate('assets/webview/projectAnalysis.js', {
-            toastScript: WEBVIEW_TOAST_SCRIPT,
-            modelJson,
-        });
+        return js;
     }
-    const modelPlaceholder = '__XLIDE_PROJECT_ANALYSIS_MODEL_JSON__';
-    let js = renderWebviewTemplate('assets/webview/projectAnalysis.js', {
-        toastScript: WEBVIEW_TOAST_SCRIPT,
-        modelJson: modelPlaceholder,
-    });
     const jsLiteral = (key: string): string => JSON.stringify(uiT(key)).replace(/</g, '\\u003c');
     const jsRaw = (value: string): string => JSON.stringify(value).replace(/</g, '\\u003c');
     const jsReplacements: ReadonlyArray<readonly [string, string]> = [
@@ -747,7 +742,7 @@ function renderProjectAnalysisClientJs(modelJson: string): string {
     for (const [target, replacement] of jsReplacements) {
         js = js.replace(target, () => replacement);
     }
-    return js.replace(modelPlaceholder, () => modelJson);
+    return js;
 }
 
 function localizeProjectAnalysisStaticHtml(html: string): string {

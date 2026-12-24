@@ -48,8 +48,6 @@
   color-btn-secondary-fg: var(--vscode-button-secondaryForeground, #ffffff);
   color-btn-secondary-hover: var(--vscode-button-secondaryHoverBackground, #45494e);
   color-checkbox-select: var(--vscode-checkbox-selectBackground, color-mix(in srgb, #2d5f94 82%, var(--vscode-editor-background, #1e1e1e)));
-  color-badge-bg: var(--vscode-badge-background, #4d4d4d);
-  color-badge-fg: var(--vscode-badge-foreground, #ffffff);
   color-notif-bg: var(--vscode-notifications-background, #252526);
   color-notif-fg: var(--vscode-notifications-foreground, #cccccc);
   color-error: var(--vscode-editorError-foreground, var(--vscode-errorForeground, #f48771));
@@ -58,11 +56,7 @@
   color-error-border: var(--vscode-inputValidation-errorBorder, #be1100);
   color-warn: var(--vscode-editorWarning-foreground, #cca700);
   color-warn-queued: var(--vscode-testing-iconQueued, var(--vscode-editorWarning-foreground, #cca700));
-  color-warn-bg: var(--vscode-inputValidation-warningBackground, #352a05);
-  color-warn-border: var(--vscode-inputValidation-warningBorder, #b89500);
   color-info: var(--vscode-editorInfo-foreground, #3794ff);
-  color-info-bg: var(--vscode-inputValidation-infoBackground, #063b49);
-  color-info-border: var(--vscode-inputValidation-infoBorder, #007acc);
   color-success: var(--vscode-testing-iconPassed, #73c991);
   color-fail: var(--vscode-testing-iconFailed, #f14c4c);
   color-errored: var(--vscode-testing-iconErrored, #f14c4c);
