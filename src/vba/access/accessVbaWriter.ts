@@ -78,7 +78,7 @@ import {
  * `access/_vba.py` and `docs/access_engine.md`.
  */
 
-export class AccessVbaWriteError extends Error {}
+class AccessVbaWriteError extends Error {}
 
 /**
  * Where a new module's unpredictable parts come from. A storage row name is 28

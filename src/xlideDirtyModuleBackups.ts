@@ -33,7 +33,7 @@ function backupName(uri: vscode.Uri): string {
     return `${crypto.createHash('sha256').update(uri.toString()).digest('hex')}.json`;
 }
 
-export class XlideDirtyModuleBackups implements vscode.Disposable {
+class XlideDirtyModuleBackups implements vscode.Disposable {
     private readonly _dir: string;
     private readonly _dirReady: Promise<void>;
     private readonly _disposables: vscode.Disposable[] = [];

@@ -17,7 +17,7 @@ import { resolveProjectPath, statusMessage, type CommandDeps } from './shared';
 import { uiT } from '../uiI18n';
 import '../uiI18nCommandsCatalog';
 
-export interface FormatAllModulesOptions {
+interface FormatAllModulesOptions {
 	/** Skip the confirmation; the integration suite has no one to click it. */
 	withoutPrompt?: boolean;
 }

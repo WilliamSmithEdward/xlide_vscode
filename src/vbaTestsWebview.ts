@@ -17,7 +17,7 @@ import { XLIDE_SCHEME, decodeModuleUri, projectIdentityKey } from './xlideFileSy
 import { getActiveUiLanguage, getActiveUiTextDirection, hasActiveUiMessages, onDidChangeUiLanguage, uiT } from './uiI18n';
 import './uiI18nWebviewsCatalog';
 
-export type VbaTestSupportState = 'installed' | 'missing' | 'outdated' | 'blocked' | 'unknown';
+type VbaTestSupportState = 'installed' | 'missing' | 'outdated' | 'blocked' | 'unknown';
 
 export interface VbaTestSupportStatusModel {
     state: VbaTestSupportState;
@@ -28,21 +28,21 @@ export interface VbaTestSupportStatusModel {
     canRun: boolean;
 }
 
-export type VbaTestRuntimeState = 'installed' | 'missing' | 'blocked' | 'unknown';
+type VbaTestRuntimeState = 'installed' | 'missing' | 'blocked' | 'unknown';
 
-export interface VbaTestRuntimeStatusModel {
+interface VbaTestRuntimeStatusModel {
     state: VbaTestRuntimeState;
     title: string;
     description: string;
     canRun: boolean;
 }
 
-export interface VbaTestTagFilterModel {
+interface VbaTestTagFilterModel {
     name: string;
     testCount: number;
 }
 
-export interface VbaTestListItemModel {
+interface VbaTestListItemModel {
     id: string;
     qualifiedName: string;
     moduleName: string;
@@ -51,7 +51,7 @@ export interface VbaTestListItemModel {
     tags: string[];
 }
 
-export interface VbaTestDiscoveryStatusModel {
+interface VbaTestDiscoveryStatusModel {
     totalTests: number;
     taggedTests: number;
     untaggedTests: number;
@@ -60,7 +60,7 @@ export interface VbaTestDiscoveryStatusModel {
     error?: string;
 }
 
-export interface VbaTestLastFailedModel {
+interface VbaTestLastFailedModel {
     count: number;
     tests: Array<{
         id: string;
@@ -89,7 +89,7 @@ export interface VbaTestsRunSelectedRequest {
     failFast: boolean;
 }
 
-export interface VbaTestsRunModeRequest {
+interface VbaTestsRunModeRequest {
     failFast: boolean;
 }
 

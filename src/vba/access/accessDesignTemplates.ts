@@ -235,7 +235,7 @@ function themedFace(
  * where the object's family byte goes when the theme's face needs one and
  * the object has none.
  */
-export function rethemedAccessRecords(
+function rethemedAccessRecords(
 	records: readonly AccessDesignRecord[],
 	theme: AccessTheme,
 	familyId: number | undefined,

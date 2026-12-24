@@ -199,7 +199,7 @@ export function sameModuleCallableSignatures(
 	return out;
 }
 
-export function callableTypeSignatureFromSymbol(symbol: VbaSymbol): CallableTypeSignature {
+function callableTypeSignatureFromSymbol(symbol: VbaSymbol): CallableTypeSignature {
 	return {
 		name: symbol.name,
 		params: procedureParamsFromSymbol(symbol, { includePassing: true }).map((p) => ({
@@ -564,7 +564,7 @@ export function declarationShapeEnvironmentFor(
 	return out;
 }
 
-export function isValueDeclarationSymbol(sym: VbaSymbol): boolean {
+function isValueDeclarationSymbol(sym: VbaSymbol): boolean {
 	return (
 		sym.kind === 'parameter' ||
 		sym.kind === 'localVariable' ||
@@ -967,7 +967,7 @@ export function scopedIntegerConstantLookup(
 	};
 }
 
-export function inferBareExternalConstantExpressionType(
+function inferBareExternalConstantExpressionType(
 	name: string,
 	span: Span,
 	sourceNames?: SourceNameScope,
@@ -986,7 +986,7 @@ export function inferBareExternalConstantExpressionType(
 	return { ...candidates[0], span };
 }
 
-export function inferBareExternalObjectExpressionType(
+function inferBareExternalObjectExpressionType(
 	name: string,
 	span: Span,
 	sourceNames?: SourceNameScope,
@@ -1008,7 +1008,7 @@ export function inferBareExternalObjectExpressionType(
 
 const HOST_CONSTANT_QUALIFIERS = new Set(['excel', 'word', 'powerpoint', 'access', 'office']);
 
-export function inferQualifiedExternalConstantExpressionType(
+function inferQualifiedExternalConstantExpressionType(
 	qualifier: string,
 	name: string,
 	span: Span,
@@ -1028,7 +1028,7 @@ export function inferQualifiedExternalConstantExpressionType(
 	return undefined;
 }
 
-export function inferredExternalConstant(
+function inferredExternalConstant(
 	displayName: string,
 	constant: { type?: string; value?: string | number } | undefined,
 ): InferredArgumentType | undefined {
@@ -1060,7 +1060,7 @@ export function inferredExternalConstant(
 	return undefined;
 }
 
-export function isIntegerConstantBindingSymbol(symbol: VbaSymbol): boolean {
+function isIntegerConstantBindingSymbol(symbol: VbaSymbol): boolean {
 	return symbol.kind === 'constant' || symbol.kind === 'enumMember';
 }
 
@@ -1087,7 +1087,7 @@ export function returnAssignmentTypeFor(proc: ProcedureNode): string | undefined
 		: undefined;
 }
 
-export function returnAssignmentIsArray(proc: ProcedureNode): boolean {
+function returnAssignmentIsArray(proc: ProcedureNode): boolean {
 	return /\(\s*\)\s*$/i.test(returnAssignmentTypeFor(proc) ?? '');
 }
 
@@ -1207,7 +1207,7 @@ function isRedimTargetAt(toks: readonly VbaToken[], index: number, firstExecutab
 	return prev === 'redim' || prev === 'preserve' || prev === ',';
 }
 
-export interface ParenthesizedCallName {
+interface ParenthesizedCallName {
 	name: string;
 	/** The name without its type-declaration character, where it has one. */
 	baseName?: string;
@@ -1218,7 +1218,7 @@ export interface ParenthesizedCallName {
 /** The type-declaration characters, which the lexer gives as a token of their own. */
 const CALL_TYPE_CHARACTERS: ReadonlySet<string> = new Set(['$', '%', '&', '^', '@', '!', '#']);
 
-export function parenthesizedCallNameAt(
+function parenthesizedCallNameAt(
 	toks: readonly VbaToken[],
 	nameIndex: number,
 ): ParenthesizedCallName | undefined {
@@ -1407,7 +1407,7 @@ export function memberStatementCalls(
 	return out;
 }
 
-export function isPropertyResultIndexing(
+function isPropertyResultIndexing(
 	member: MemberCompletion,
 	signature: CallableTypeSignature,
 	inner: readonly VbaToken[],
@@ -1466,7 +1466,7 @@ export function isMemberStatementChainThrough(
 	return false;
 }
 
-export function isMemberParenlessArgumentStart(tok: VbaToken): boolean {
+function isMemberParenlessArgumentStart(tok: VbaToken): boolean {
 	if (
 		tok.kind === 'identifier' ||
 		tok.kind === 'keyword' ||
@@ -1781,7 +1781,7 @@ const ARITHMETIC_OPERATORS: ReadonlySet<string> = new Set(['+', '-', '*', '/', '
  * locals declared a scalar type, `b + 0` or `d * 2`, with no call, member
  * or parenthesis in it: its value is a scalar (issue #647).
  */
-export function arithmeticOfScalars(toks: readonly VbaToken[], env: ReadonlyMap<string, string>): boolean {
+function arithmeticOfScalars(toks: readonly VbaToken[], env: ReadonlyMap<string, string>): boolean {
 	let operand = true;
 	let operators = 0;
 	for (const tok of toks) {
@@ -2048,7 +2048,7 @@ export function sameByRefType(actual: string | undefined, expected: string | und
 	return widen(actual) === widen(expected);
 }
 
-export function isKnownByRefExactType(type: string | undefined): boolean {
+function isKnownByRefExactType(type: string | undefined): boolean {
 	if (!type || type === 'variant') {
 		return false;
 	}
@@ -2100,7 +2100,7 @@ export function callableSignatureFor(
 	return sig;
 }
 
-export function runtimeTypeSignature(runtime: VbaRuntimeFunction): CallableTypeSignature {
+function runtimeTypeSignature(runtime: VbaRuntimeFunction): CallableTypeSignature {
 	if (runtime.params) {
 		return {
 			name: runtime.name,
@@ -2197,7 +2197,7 @@ export function runtimeSignatureParameterText(signature: string): string | undef
 	return undefined;
 }
 
-export function parseRuntimeParamType(raw: string): CallableParamType | undefined {
+function parseRuntimeParamType(raw: string): CallableParamType | undefined {
 	let text = raw.trim();
 	if (!text) {
 		return undefined;
@@ -2395,7 +2395,7 @@ function inferExpressionTypeInner(
 	);
 }
 
-export function inferSignedNumericLiteral(
+function inferSignedNumericLiteral(
 	toks: VbaToken[],
 	sliceStart: number,
 ): InferredArgumentType | undefined {
@@ -2439,7 +2439,7 @@ export function inferSignedNumericLiteral(
 	};
 }
 
-export function inferAtomicExpressionType(
+function inferAtomicExpressionType(
 	toks: VbaToken[],
 	sliceStart: number,
 	env: ReadonlyMap<string, string>,
@@ -2694,7 +2694,7 @@ function inferBareHostGlobalCallType(
 	};
 }
 
-export function inferIntrinsicCverrErrorVariant(
+function inferIntrinsicCverrErrorVariant(
 	toks: readonly VbaToken[],
 	sliceStart: number,
 	moduleSignatures: ReadonlyMap<string, CallableTypeSignature>,
@@ -2783,7 +2783,7 @@ export function inferMemberExpressionType(
 	};
 }
 
-export function memberExpressionReturnType(
+function memberExpressionReturnType(
 	member: MemberCompletion,
 	argumentTokens: readonly VbaToken[] | undefined,
 	memberCtx: MemberCompletionContext,
@@ -2816,7 +2816,7 @@ export function memberExpressionReturnType(
 	return member.returns ?? 'Variant';
 }
 
-export function defaultHostItemReturnType(
+function defaultHostItemReturnType(
 	typeName: string,
 	memberCtx: MemberCompletionContext,
 ): string | undefined {
@@ -2848,7 +2848,7 @@ export function defaultHostItemReturnType(
 	return undefined;
 }
 
-export function finalMemberTokenInExpression(
+function finalMemberTokenInExpression(
 	toks: readonly VbaToken[],
 ): { name: string; token: VbaToken; called: boolean; argumentTokens?: readonly VbaToken[] } | undefined {
 	const last = toks[toks.length - 1];
@@ -2877,7 +2877,7 @@ export function finalMemberTokenInExpression(
 	};
 }
 
-export function matchingOpenParenIndex(toks: readonly VbaToken[], close: number): number {
+function matchingOpenParenIndex(toks: readonly VbaToken[], close: number): number {
 	let depth = 0;
 	for (let i = close; i >= 0; i--) {
 		const raw = toks[i].rawText;
@@ -2893,7 +2893,7 @@ export function matchingOpenParenIndex(toks: readonly VbaToken[], close: number)
 	return -1;
 }
 
-export function hasTopLevelOperator(toks: readonly VbaToken[]): boolean {
+function hasTopLevelOperator(toks: readonly VbaToken[]): boolean {
 	let depth = 0;
 	for (const tok of toks) {
 		const raw = tok.rawText;
@@ -2908,14 +2908,14 @@ export function hasTopLevelOperator(toks: readonly VbaToken[]): boolean {
 	return false;
 }
 
-export function memberAcceptsZeroArguments(member: MemberCompletion): boolean {
+function memberAcceptsZeroArguments(member: MemberCompletion): boolean {
 	if (!member.signature) {
 		return false;
 	}
 	return callableAcceptsZeroArguments(parseRuntimeDisplaySignature(member.name, member.signature));
 }
 
-export function parameterlessValueSignature(
+function parameterlessValueSignature(
 	name: string,
 	moduleSignatures: ReadonlyMap<string, CallableTypeSignature>,
 	sourceNames?: SourceNameScope,
@@ -2946,7 +2946,7 @@ export function unwrapOuterParens(toks: VbaToken[]): VbaToken[] {
 	return depth === 0 && wrappers > 0 ? toks.slice(wrappers, -wrappers) : toks;
 }
 
-export function inferArithmeticExpressionType(
+function inferArithmeticExpressionType(
 	toks: VbaToken[],
 	sliceStart: number,
 	env: ReadonlyMap<string, string>,
@@ -2998,7 +2998,7 @@ export function nonnumericStringArithmeticOperand(
 	return findNonnumericStringInArithmeticExpression(toks, sliceStart);
 }
 
-export function findNonnumericStringInArithmeticExpression(
+function findNonnumericStringInArithmeticExpression(
 	toks: VbaToken[],
 	sliceStart: number,
 	depth = 0,
@@ -3061,7 +3061,7 @@ export function findNonnumericStringInArithmeticExpression(
 	return undefined;
 }
 
-export function inferStringConcatenationExpressionType(
+function inferStringConcatenationExpressionType(
 	toks: VbaToken[],
 	sliceStart: number,
 	env: ReadonlyMap<string, string>,
@@ -3100,7 +3100,7 @@ export function inferStringConcatenationExpressionType(
 	};
 }
 
-export function splitTopLevelArithmeticOperands(toks: VbaToken[]): VbaToken[][] {
+function splitTopLevelArithmeticOperands(toks: VbaToken[]): VbaToken[][] {
 	const parts = splitTopLevelOperands(toks, '+', '-', '*', '/', '\\', '^');
 	if (parts.length < 2) {
 		return [];
@@ -3108,7 +3108,7 @@ export function splitTopLevelArithmeticOperands(toks: VbaToken[]): VbaToken[][] 
 	return parts;
 }
 
-export function splitTopLevelOperands(toks: VbaToken[], ...operators: string[]): VbaToken[][] {
+function splitTopLevelOperands(toks: VbaToken[], ...operators: string[]): VbaToken[][] {
 	const allowed = new Set(operators);
 	const parts: VbaToken[][] = [];
 	let start = 0;
@@ -3154,7 +3154,7 @@ export function splitTopLevelOperands(toks: VbaToken[], ...operators: string[]):
 	return parts;
 }
 
-export function isStringConcatenationOperandType(type: string): boolean {
+function isStringConcatenationOperandType(type: string): boolean {
 	return (
 		type === 'string' ||
 		type === 'boolean' ||
@@ -3238,7 +3238,7 @@ export function incompatibilityReason(
 	return undefined;
 }
 
-export function numericLiteralOverflowReason(
+function numericLiteralOverflowReason(
 	expected: string,
 	actual: InferredArgumentType,
 ): string | undefined {
@@ -3366,7 +3366,7 @@ function getRuntimeEnumNames(): ReadonlySet<string> {
  * True when `typeRaw` names a known VBA runtime, host, or project Enum.
  * In VBA (MS-VBAL 5.2.3.1.2), every Enum has underlying storage type Long.
  */
-export function isKnownEnumType(typeRaw: string | undefined, memberCtx?: MemberCompletionContext): boolean {
+function isKnownEnumType(typeRaw: string | undefined, memberCtx?: MemberCompletionContext): boolean {
 	if (!typeRaw) {
 		return false;
 	}
@@ -3457,7 +3457,7 @@ export function createObjectAssignmentTypeResolver(
  * project object module shares: a name the project gives a value type hides
  * a library class of that name. One pass over the project's surfaces.
  */
-export function projectValueTypeNames(memberCtx: MemberCompletionContext): ReadonlySet<string> {
+function projectValueTypeNames(memberCtx: MemberCompletionContext): ReadonlySet<string> {
 	const cached = PROJECT_VALUE_TYPE_NAMES.get(memberCtx);
 	if (cached) {
 		return cached;
@@ -3558,7 +3558,7 @@ function documentModuleHostClasses(memberCtx: MemberCompletionContext): Readonly
 const DOCUMENT_MODULE_HOST_CLASSES = new WeakMap<MemberCompletionContext, ReadonlyMap<string, string>>();
 
 /** The document module a bare name is, as a value, or undefined. */
-export function documentModuleNamed(name: string, memberCtx: MemberCompletionContext | undefined): string | undefined {
+function documentModuleNamed(name: string, memberCtx: MemberCompletionContext | undefined): string | undefined {
 	return memberCtx && documentModuleHostClasses(memberCtx).has(name.toLowerCase())
 		? memberCtx.projectClassMembers?.find((candidate) => (candidate.kind === 'document' || candidate.kind === 'userform') && candidate.name.toLowerCase() === name.toLowerCase())?.name
 		: undefined;
@@ -3946,7 +3946,7 @@ function moduleMemberNames(symbols: ReturnType<typeof buildModuleSymbols>): Read
  * locals are left out: Empty and Nothing are not the values these rules ask
  * about.
  */
-export function knownLocalLiteralValues(
+function knownLocalLiteralValues(
 	source: string,
 	proc: ProcedureNode,
 	symbols: ReturnType<typeof buildModuleSymbols>,
@@ -5322,7 +5322,7 @@ function plainLiteralTextAsWritten(value: VbaToken[], kind: 'number' | 'string',
 	return undefined;
 }
 
-export function simpleTypeNameForAssignment(type: string): string | undefined {
+function simpleTypeNameForAssignment(type: string): string | undefined {
 	const trimmed = type.replace(/\s*\(\s*\)\s*$/, '').trim();
 	return IDENT_RE.test(trimmed) ? trimmed : undefined;
 }
@@ -5623,7 +5623,7 @@ const MODULE_NON_CALLABLE_SYMBOLS = new WeakMap<
 	Map<string, VbaSymbol>
 >();
 
-export function moduleNonCallableSymbols(
+function moduleNonCallableSymbols(
 	symbols: ReturnType<typeof buildModuleSymbols>,
 ): Map<string, VbaSymbol> {
 	const cached = MODULE_NON_CALLABLE_SYMBOLS.get(symbols);

@@ -26,7 +26,7 @@ import {
 } from './frmScene';
 import type { GestureMessage } from '../oforms/designerMessages';
 
-export interface FrmGeometry {
+interface FrmGeometry {
 	name: string;
 	left?: number;
 	top?: number;

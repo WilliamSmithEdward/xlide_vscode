@@ -54,7 +54,7 @@ export interface AccessIndexPage {
 	entries: AccessIndexEntry[];
 }
 
-export function parseIndexPage(store: AccessPageStore, number: number): AccessIndexPage {
+function parseIndexPage(store: AccessPageStore, number: number): AccessIndexPage {
 	const raw = store.read(number);
 	const kind = raw[0];
 	if (kind !== AccessPageType.IndexNode && kind !== AccessPageType.IndexLeaf) {

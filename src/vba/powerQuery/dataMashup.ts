@@ -22,7 +22,6 @@ import {
 } from './sectionParser';
 
 export const DATA_MASHUP_NS = 'http://schemas.microsoft.com/DataMashup';
-export const DATA_MASHUP_TEMP_NS = 'http://schemas.microsoft.com/DataMashup/TempSerialNumber';
 
 export class DataMashupError extends Error {
 	constructor(message: string) {
@@ -42,7 +41,7 @@ export interface PowerQueryGroup {
 	extraFields?: Record<string, unknown>;
 }
 
-export interface PowerQueryMetadataEntry {
+interface PowerQueryMetadataEntry {
 	queryId?: string;
 	groupId?: string;
 	isPrivate?: boolean;

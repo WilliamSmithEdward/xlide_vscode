@@ -185,5 +185,4 @@ export function encodeIndexKey(
 }
 
 /** An index with this flag holds no entry for a row whose key is all null. */
-export const INDEX_IGNORE_NULLS = 0x02;
-export const INDEX_UNIQUE = 0x01;
+const INDEX_IGNORE_NULLS = 0x02;

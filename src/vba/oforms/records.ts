@@ -17,20 +17,20 @@
 import { OformsReader, OformsWriter } from './bytes';
 
 /** How a DataBlock field's bytes are interpreted. */
-export type DataFieldKind =
+type DataFieldKind =
 	| 'u'         // unsigned integer of `size`
 	| 'i'         // signed integer of `size`
 	| 'lenBytes'  // CountOfBytesWithCompressionFlag for an ExtraDataBlock string
 	| 'marker';   // 0xFFFF placeholder for StreamData content (pictures, fonts)
 
-export interface DataFieldSpec {
+interface DataFieldSpec {
 	bit: number;
 	name: string;
 	size: 1 | 2 | 4;
 	kind: DataFieldKind;
 }
 
-export interface ExtraFieldSpec {
+interface ExtraFieldSpec {
 	bit: number;
 	name: string;
 	kind:

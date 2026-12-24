@@ -120,7 +120,7 @@ function writeReferenceSlot(
 }
 
 /** Set or clear a page in a map and write the change through. */
-export function setUsageBit(
+function setUsageBit(
 	store: AccessPageStore,
 	map: AccessUsageMap,
 	page: number,

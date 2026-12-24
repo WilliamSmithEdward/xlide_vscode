@@ -24,7 +24,7 @@ import { evictOldest } from './util/boundedMap';
 import { uiT } from './uiI18n';
 import './uiI18nCommandsCatalog';
 
-export const XLIDE_AGENT_BEFORE_SCHEME = 'xlide-vba-before';
+const XLIDE_AGENT_BEFORE_SCHEME = 'xlide-vba-before';
 
 const PQ_AGENT_REVIEW_PREFIX = 'pq:';
 

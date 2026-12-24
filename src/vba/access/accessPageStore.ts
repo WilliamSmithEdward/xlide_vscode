@@ -26,7 +26,7 @@ export const GLOBAL_USAGE_MAP_PAGE = 1;
 export const GLOBAL_USAGE_MAP_ROW = 0;
 
 /** Split a u32 usage-map reference into the page and row that hold it. */
-export function usageMapLocation(reference: number): { page: number; row: number } {
+function usageMapLocation(reference: number): { page: number; row: number } {
 	return { page: reference >>> 8, row: reference & 0xff };
 }
 
@@ -138,7 +138,7 @@ export class AccessPageStore {
 }
 
 /** A row's bytes on a data page, or undefined when the slot holds none. */
-export function rowBytes(page: Buffer, row: number): Buffer | undefined {
+function rowBytes(page: Buffer, row: number): Buffer | undefined {
 	return new AccessDataPage(page).row(row);
 }
 

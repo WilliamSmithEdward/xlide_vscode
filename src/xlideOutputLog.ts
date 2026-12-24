@@ -23,7 +23,7 @@ const POSIX_PATH_RE = new RegExp(String.raw`\/(?:${PATH_PREFIXES})\/${PATH_BODY}
 
 const outputLog: XlideOutputLogEntry[] = [];
 
-export function recordXlideOutputLine(line: string, now = new Date()): void {
+function recordXlideOutputLine(line: string, now = new Date()): void {
     for (const part of String(line).split(/\r\n|\r|\n/)) {
         outputLog.push({
             timestamp: now.toISOString(),

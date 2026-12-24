@@ -76,7 +76,7 @@ export function localDeclaration(body: readonly BodyNode[], name: string): Varia
 }
 
 /** The assignment or plain statement whose span holds `offset`. */
-export function statementAtOffset(body: readonly BodyNode[], offset: number): BodyNode | undefined {
+function statementAtOffset(body: readonly BodyNode[], offset: number): BodyNode | undefined {
 	for (const node of walkBody(body)) {
 		if (offset >= node.span.start && offset <= node.span.end
 			&& (node.kind === 'Assignment' || node.kind === 'Statement')) {

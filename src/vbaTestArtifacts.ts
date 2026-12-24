@@ -12,10 +12,10 @@ import { isNodeError } from './util/errors';
 
 export const DEFAULT_VBA_TEST_ARTIFACT_FOLDER = 'tests';
 export const DEFAULT_VBA_TEST_ARTIFACT_RETENTION = 20;
-export const VBA_TEST_CI_STATUS_FILE_NAME = 'status_for_ci.json';
+const VBA_TEST_CI_STATUS_FILE_NAME = 'status_for_ci.json';
 
-export type VbaTestCiStatusValue = 'pass' | 'fail' | 'error';
-export type VbaTestCiReason =
+type VbaTestCiStatusValue = 'pass' | 'fail' | 'error';
+type VbaTestCiReason =
     | 'passed'
     | 'test-failures'
     | 'timeouts'
@@ -71,14 +71,14 @@ export interface VbaTestCiStatus {
 }
 
 /** How the application that hosted the run came and went. */
-export interface VbaTestCiHostLifecycle {
+interface VbaTestCiHostLifecycle {
     created: number;
     quitNormally: boolean;
     killed: number;
     killReasons: string[];
 }
 
-export interface VbaTestCiHostMetadata {
+interface VbaTestCiHostMetadata {
     eventCount: number;
     /** The hosting application's lifecycle: Excel, Word, PowerPoint or Access. */
     application: VbaTestCiHostLifecycle;
@@ -97,7 +97,7 @@ export interface VbaTestCiHostMetadata {
     phases: VbaTestCiHostPhaseSummary[];
 }
 
-export interface VbaTestCiBlockedModal {
+interface VbaTestCiBlockedModal {
     qualifiedName: string;
     title?: string;
     message?: string;
@@ -106,7 +106,7 @@ export interface VbaTestCiBlockedModal {
     reason: string;
 }
 
-export interface VbaTestCiHostPhaseSummary {
+interface VbaTestCiHostPhaseSummary {
     phase: string;
     count: number;
     failed: number;
@@ -114,7 +114,7 @@ export interface VbaTestCiHostPhaseSummary {
     maxDurationMs: number;
 }
 
-export interface VbaTestCiFailedTest {
+interface VbaTestCiFailedTest {
     id: string;
     module: string;
     procedure: string;
@@ -225,7 +225,7 @@ export function sanitizeVbaTestHostTraceForArtifacts(
     }) as VbaTestHostOracleEvent[];
 }
 
-export function renderVbaTestOutputLog(report: VbaTestRunReport, ciStatus: VbaTestCiStatus): string {
+function renderVbaTestOutputLog(report: VbaTestRunReport, ciStatus: VbaTestCiStatus): string {
     const lines = [
         'XLIDE VBA Test Run',
         `File: ${report.projectName}`,

@@ -12,7 +12,6 @@ import { findMacroContainerFiles, onDidChangeXlideIgnore } from './macroContaine
 import { isVb6ProjectPath } from './macroContainerUi';
 import { sanitizeFileName } from './moduleExport';
 import { effectiveProjectModuleSyncSettings } from './projectModuleSyncSettings';
-import { projectIdentityKey } from './projectIdentity';
 import type { FolderLayout } from './projectSettings';
 import { isPathInside } from './util/fs';
 
@@ -130,12 +129,6 @@ export function linkedExportModuleOwnerOf(fsPath: string): LinkedExportModuleOwn
 /** Full resolution result, including ambiguity when multiple projects share an exportFolder. */
 export function linkedExportResolutionOf(fsPath: string): LinkedExportResolution {
 	return resolveLinkedExportModule(fsPath, linkedEntries);
-}
-
-/** The linked export folder entry for a given Office project, if configured. */
-export function linkedExportEntryForProject(projectPath: string): LinkedExportFolderEntry | undefined {
-	const wanted = projectIdentityKey(projectPath);
-	return linkedEntries.find((entry) => projectIdentityKey(entry.projectPath) === wanted);
 }
 
 /** Refreshes the linked export folder map from workspace project settings. */

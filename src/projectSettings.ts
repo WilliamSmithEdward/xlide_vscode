@@ -550,12 +550,12 @@ function findJsonRootEnd(raw: string, start: number): number | undefined {
 export {
     type ExportMode,
     type FolderLayout,
-    type ResolvedProjectSetting,
+    
     type ProjectAnalysisSettingsConfig,
     type ProjectSettingSource,
     type ProjectSettingsConfig,
-    type ProjectTestSettingsConfig,
-    ProjectSettingsError,
+    
+    
     isProjectSettingsError,
     normalizeExportMode,
     normalizeFolderLayout,

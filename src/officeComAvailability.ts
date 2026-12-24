@@ -3,7 +3,7 @@ import { OFFICE_HOST_APPS as PROBE_HOSTS, type OfficeHostApp } from './officeHos
 import { uiT } from './uiI18n';
 import './uiI18nWebviewsCatalog';
 
-export type OfficeComAvailabilityState = 'installed' | 'missing' | 'blocked' | 'unknown';
+type OfficeComAvailabilityState = 'installed' | 'missing' | 'blocked' | 'unknown';
 
 /** The Office applications the test host can drive; the probe checks the one
  * the file's container belongs to. */

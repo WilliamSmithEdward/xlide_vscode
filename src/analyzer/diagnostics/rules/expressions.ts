@@ -642,7 +642,7 @@ const NON_UNARY_BINARY_OPERATORS = new Set([
  * concatenation operator. `s$`, `n%`, `x!`, `d#` and `c@` lex the same way;
  * only `&` doubles as an operator, so only it needs asking.
  */
-export function isGluedTypeSuffixAmpersand(toks: readonly VbaToken[], index: number): boolean {
+function isGluedTypeSuffixAmpersand(toks: readonly VbaToken[], index: number): boolean {
 	const tok = toks[index];
 	const prev = toks[index - 1];
 	return tok?.kind === 'operator' && tok.rawText === '&' && prev !== undefined

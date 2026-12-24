@@ -13,7 +13,7 @@ import {
 	type RawMParam,
 } from './mCatalogData';
 
-export interface MParameterInfo {
+interface MParameterInfo {
 	name: string;
 	type: string;
 	optional: boolean;

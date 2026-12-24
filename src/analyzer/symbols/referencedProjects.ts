@@ -64,7 +64,7 @@ export interface ReferencedObjectMember {
 }
 
 /** A Public Enum of a referenced project's module. */
-export interface ReferencedEnum {
+interface ReferencedEnum {
 	name: string;
 	members: string[];
 }

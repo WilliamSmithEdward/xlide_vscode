@@ -124,7 +124,7 @@ function encodeXmlAttr(text: string): string {
 
 // ------------------------------------------------------------ A1 conversions
 
-export function parseCellRef(ref: string): { row: number; col: number } {
+function parseCellRef(ref: string): { row: number; col: number } {
 	const m = /^\$?([A-Za-z]{1,3})\$?(\d{1,7})$/.exec(ref.trim());
 	const row = m ? Number(m[2]) : 0;
 	const col = m ? columnToIndex(m[1]) : 0;

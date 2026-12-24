@@ -248,7 +248,7 @@ interface ReceiverChainSegment {
 	hasArguments: boolean;
 }
 
-export interface ReceiverChain {
+interface ReceiverChain {
 	segments: ReceiverChainSegment[];
 	startIndex: number;
 }

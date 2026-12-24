@@ -1553,7 +1553,7 @@ const BORDER_DEFAULTS: Readonly<Record<string, { BorderStyle: number; SpecialEff
 	Image: { BorderStyle: 1, SpecialEffect: 0 },
 };
 /** Kinds whose TripleState the file keeps in the MultiSelect field. */
-export const TRIPLE_STATE_KINDS: ReadonlySet<string> = new Set(['CheckBox', 'OptionButton', 'ToggleButton']);
+const TRIPLE_STATE_KINDS: ReadonlySet<string> = new Set(['CheckBox', 'OptionButton', 'ToggleButton']);
 /** CommandButton PropMask bit 9: set, with no data, when TakeFocusOnClick is False. */
 const TAKE_FOCUS_OFF_BIT = 1 << 9;
 

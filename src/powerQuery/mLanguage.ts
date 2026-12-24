@@ -18,7 +18,7 @@ import {
 } from './mStdLib';
 import { t } from '../analyzer/i18n';
 
-export type MTokenKind =
+type MTokenKind =
 	| 'keyword'
 	| 'type'
 	| 'intrinsic'

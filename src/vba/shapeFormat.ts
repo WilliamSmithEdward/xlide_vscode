@@ -77,7 +77,7 @@ export type LineEdit = { type: 'none' } | { type: 'solid'; color?: string; weigh
 /** A font change: what is given is set, and a color of '' goes back to the style's. */
 export type FontEdit = Partial<ShapeFont>;
 
-export class ShapeFormatError extends Error {}
+class ShapeFormatError extends Error {}
 
 // -------------------------------------------------------------------- colors
 
@@ -798,7 +798,7 @@ export function vmlColorOf(value: string | undefined): string | undefined {
 }
 
 /** DrawingML's dash names as VML spells them. */
-export const VML_DASH: Record<ShapeDash, string> = {
+const VML_DASH: Record<ShapeDash, string> = {
 	solid: 'solid', dot: 'dot', dash: 'dash', lgDash: 'longDash', dashDot: 'dashDot', lgDashDot: 'longDashDot',
 	lgDashDotDot: 'longDashDotDot', sysDash: 'shortDash', sysDot: 'shortDot', sysDashDot: 'shortDashDot',
 	sysDashDotDot: 'shortDashDotDot',

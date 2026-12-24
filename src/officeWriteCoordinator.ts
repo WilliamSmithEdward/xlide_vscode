@@ -441,7 +441,7 @@ export async function closeFileInHost(
     };
 }
 
-export interface CoordinatedCloseOutcome {
+interface CoordinatedCloseOutcome {
     attempted: boolean;
     freed: boolean;
     /** Something the user was looking at went away: a close, or a forced kill. */
@@ -458,7 +458,7 @@ export interface CoordinatedCloseOutcome {
  * `attempted: false`) off-Windows, or when neither the mode nor the
  * read-only-copy rule lets this file be closed.
  */
-export async function tryCoordinatedClose(
+async function tryCoordinatedClose(
     filePath: string,
     log: (message: string) => void = sharedLog,
     settings: HostCoordinationSettings = resolveHostCoordinationSettings(),
@@ -601,7 +601,7 @@ const readOnlyRefreshPending = new Set<string>();
  * not dropped: the refresh runs once more when the current one ends, so the
  * copy always ends up showing the last save.
  */
-export async function refreshReadOnlyViewAfterSave(
+async function refreshReadOnlyViewAfterSave(
     filePath: string,
     log: (message: string) => void = sharedLog,
 ): Promise<void> {

@@ -46,7 +46,7 @@ import { ShapeRows, type ShapeRowContext } from './shapeRows';
 import type { ShapeInfo } from './vba/shapes';
 import { onDidUnlockVbaProject } from './projectPasswordPrompt';
 
-export type XlideNodeKind = 'project' | 'folder' | 'module' | 'designer' | 'sub' | 'loadError' | 'empty'
+type XlideNodeKind = 'project' | 'folder' | 'module' | 'designer' | 'sub' | 'loadError' | 'empty'
     // The shape rows, drawn by ShapeRows (shapeRows.ts): a Shapes or Slides
     // folder, a slide or story, a shape, and the row an empty one shows.
     | 'shapes' | 'surface' | 'shape' | 'noShapes'

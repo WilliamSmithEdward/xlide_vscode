@@ -13,10 +13,10 @@ import {
     type ProjectSettingsConfig,
 } from './projectSettings';
 
-export const DEFAULT_PROJECT_EXPORT_MODE: ExportMode = 'exportAll';
-export const DEFAULT_PROJECT_IMPORT_MODE: ImportMode = 'updateOnly';
-export const DEFAULT_PROJECT_FOLDER_LAYOUT: FolderLayout = 'folders';
-export const DEFAULT_PROJECT_AUTO_IMPORT_ON_SAVE = false;
+const DEFAULT_PROJECT_EXPORT_MODE: ExportMode = 'exportAll';
+const DEFAULT_PROJECT_IMPORT_MODE: ImportMode = 'updateOnly';
+const DEFAULT_PROJECT_FOLDER_LAYOUT: FolderLayout = 'folders';
+const DEFAULT_PROJECT_AUTO_IMPORT_ON_SAVE = false;
 
 export type ProjectModuleSyncFolderSource = 'project' | 'session' | 'missing';
 export type ProjectModuleSyncModeSource = ModuleSyncModeSource;
@@ -117,7 +117,7 @@ export async function setProjectModuleSyncAutoImportOnSave(
     return updateProjectModuleSyncSettings(projectPath, { autoImportOnSave });
 }
 
-export function projectSettingsWithModuleSyncPatch(
+function projectSettingsWithModuleSyncPatch(
     existing: ProjectSettingsConfig,
     patch: ProjectModuleSyncSettingsPatch,
 ): ProjectSettingsConfig {

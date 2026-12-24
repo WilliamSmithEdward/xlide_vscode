@@ -14,7 +14,7 @@
 import type { Cfb } from './cfb';
 import type { ZipArchive } from './zip';
 
-export type SheetKind = 'worksheet' | 'chartsheet' | 'dialogsheet' | 'macrosheet';
+type SheetKind = 'worksheet' | 'chartsheet' | 'dialogsheet' | 'macrosheet';
 
 export interface WorkbookSheet {
 	name: string;
@@ -25,7 +25,7 @@ export interface WorkbookSheet {
 	state?: 'hidden' | 'veryHidden';
 }
 
-export class WorkbookSheetsError extends Error {}
+class WorkbookSheetsError extends Error {}
 
 /**
  * How much of a sheet part to read for its properties. `sheetPr` is the

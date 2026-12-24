@@ -38,7 +38,7 @@ import type { VbaCaretPosition } from './vbaCaretProcedure';
 import type { XlideNode } from './projectExplorer';
 
 /** What following needs from the explorer. */
-export interface FollowedExplorer {
+interface FollowedExplorer {
     /** Rows drawn again: one module's rows, or (undefined) every row. */
     readonly onDidReplaceRows: vscode.Event<{ filePath: string; moduleName: string } | undefined>;
     resolveModuleNode(filePath: string, moduleName: string): Promise<XlideNode | undefined>;

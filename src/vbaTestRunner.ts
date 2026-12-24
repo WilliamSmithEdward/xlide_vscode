@@ -8,7 +8,7 @@ import { measurePerformance } from './performanceTrace';
 import { uiT } from './uiI18n';
 import './uiI18nWebviewsCatalog';
 
-export const XLIDE_VBA_TEST_DIRECTIVE = '@xlide-test';
+const XLIDE_VBA_TEST_DIRECTIVE = '@xlide-test';
 export const VBA_TEST_DIRECTIVE_DIAGNOSTIC_CODE = 'vba-test-directive';
 
 export type VbaTestStatus =
@@ -38,7 +38,7 @@ export interface VbaTestCase {
     metadata: VbaTestMetadata;
 }
 
-export interface VbaTestMetadata {
+interface VbaTestMetadata {
     tags: string[];
     owner?: string;
     requirement?: string;
@@ -259,7 +259,7 @@ export async function discoverProjectVbaTests(
     });
 }
 
-export function filterVbaTests(
+function filterVbaTests(
     tests: readonly VbaTestCase[],
     selection?: VbaTestSelectionOptions,
 ): VbaTestCase[] {

@@ -14,7 +14,7 @@
 import { decodeXml, encodeXml, findElement, type Span } from './ooxml';
 import type { FillEdit, FontEdit, LineEdit, ShapeFill, ShapeFont, ShapeLine } from './shapeFormat';
 
-export type { FillEdit, FontEdit, LineEdit, ShapeDash, ShapeFill, ShapeFont, ShapeLine } from './shapeFormat';
+export type { FillEdit, FontEdit, LineEdit, ShapeDash,    } from './shapeFormat';
 
 export class ShapeError extends Error {}
 
@@ -31,7 +31,7 @@ export type ShapeKind =
 	| 'placeholder' | 'table' | 'canvas' | 'other';
 
 /** Where a Word shape sits relative to the text. */
-export type ShapePlacement = 'inline' | 'anchored';
+type ShapePlacement = 'inline' | 'anchored';
 
 export interface ShapeInfo {
 	name: string;

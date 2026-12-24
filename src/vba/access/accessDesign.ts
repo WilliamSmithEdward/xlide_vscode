@@ -37,7 +37,6 @@ const MARKERS = new Set([OPEN_SECTION, OPEN_SIBLING, OPEN_CONTROL]);
 
 /** `MSysObjects.Type` for each kind. */
 export const ACCESS_FORM_TYPE = -32768;
-export const ACCESS_REPORT_TYPE = -32764;
 
 /** Control and section types, by the `u16` an `0xFF` marker carries. */
 export const ACCESS_CONTROL_TYPES: Readonly<Record<number, string>> = {

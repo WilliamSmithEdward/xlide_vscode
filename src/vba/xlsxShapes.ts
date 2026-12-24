@@ -71,8 +71,8 @@ import {
 	SHEET_LISTED,
 } from './shapeCapabilities';
 
-export { ShapeError } from './shapes';
-export type { NewShapeType, ShapeEdit, ShapeInfo, ShapeKind } from './shapes';
+;
+export type {  ShapeEdit, ShapeInfo,  } from './shapes';
 
 const REL = {
 	drawing: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing',

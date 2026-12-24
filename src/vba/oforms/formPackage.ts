@@ -35,7 +35,7 @@ export interface FormPackage {
 }
 
 /** The `iNN` storage name for a container site ID ([MS-OFORMS] 2.1.2.2.2). */
-export function containerStorageName(id: number): string {
+function containerStorageName(id: number): string {
 	return `i${id < 10 ? `0${id}` : String(id)}`;
 }
 

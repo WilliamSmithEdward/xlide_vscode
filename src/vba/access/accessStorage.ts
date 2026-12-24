@@ -173,8 +173,7 @@ export function readAccessVbaStreams(data: Buffer): Map<string, Buffer> {
 }
 
 /** A storage row's Type: 1 is a folder, 2 a stream. */
-export const ACCESS_STORAGE_FOLDER = 1;
-export const ACCESS_STORAGE_STREAM = 2;
+const ACCESS_STORAGE_STREAM = 2;
 const STREAM = ACCESS_STORAGE_STREAM;
 
 /** A form or a report, with the design the file describes it by. */

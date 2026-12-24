@@ -78,7 +78,7 @@ export interface ShapeFormValues {
  * points, by its size alone (a Word shape inline with the text), or not at
  * all here (a shape in an Excel group moves with the group).
  */
-export type ShapePositionField = 'range' | 'box' | 'size' | 'none';
+type ShapePositionField = 'range' | 'box' | 'size' | 'none';
 
 /** Which parts of the form a shape has. */
 export interface ShapeFormFields {
@@ -196,7 +196,7 @@ function shown(value: number | undefined): string {
 }
 
 /** The values the form starts from: the shape's own, or a new shape's. */
-export function shapeFormValues(shape: ShapeInfo | undefined, defaults: { type?: string; surface?: string } = {}): ShapeFormValues {
+function shapeFormValues(shape: ShapeInfo | undefined, defaults: { type?: string; surface?: string } = {}): ShapeFormValues {
 	const fill = shape?.fill;
 	const line = shape?.line;
 	const font = shape?.font;

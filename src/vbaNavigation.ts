@@ -8,13 +8,12 @@ import {
     type VbaProjectTypeName,
 } from './analyzer';
 import {
-    buildVbaProjectIndex,
     moduleKindFromType,
     type VbaProjectModuleInput,
 } from './vbaProjectAnalysis';
 import { lineStartOffsets } from './vbaSourceScan';
 
-export { buildVbaProjectIndex, moduleKindFromType };
+export { moduleKindFromType };
 
 export type VbaNavigationModule = VbaProjectModuleInput;
 
@@ -154,7 +153,7 @@ export function retargetModuleLocation(
     );
 }
 
-export function retargetClassModuleLocation(
+function retargetClassModuleLocation(
     location: vscode.Location,
     projectPath: string,
     oldName: string,

@@ -252,7 +252,7 @@ const DOCUMENT_NAME_RE = /^(Sheet|Feuil|Hoja|Tabelle|Foglio|Planilha)\d*$/i;
 // project reader; they are re-exported here so every caller keeps its import.
 export { joinVbaSource, splitVbaSource } from './moduleSource';
 export type { ProcedureEntry } from './moduleSource';
-export { atomicWrite } from './atomicWrite';
+;
 
 export function classifyModuleType(name: string, source: string): ModuleType {
 	const vbBase = attributeValue(source, 'VB_Base');

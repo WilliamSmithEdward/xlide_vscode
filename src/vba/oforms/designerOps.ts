@@ -34,14 +34,14 @@ import {
 } from './markup';
 import { recordHas, setRecordString, setRecordValue, type ParsedRecord } from './records';
 
-export interface ControlLocation {
+interface ControlLocation {
 	pkg: FormPackage;
 	site: SiteModel;
 	entry: FormPackage['entries'][number];
 }
 
 /** Finds a control by name anywhere in the form tree. */
-export function findControl(root: FormPackage, name: string): ControlLocation | undefined {
+function findControl(root: FormPackage, name: string): ControlLocation | undefined {
 	let found: ControlLocation | undefined;
 	walkPackages(root, (pkg) => {
 		if (found) { return; }
@@ -56,7 +56,7 @@ export function findControl(root: FormPackage, name: string): ControlLocation | 
 }
 
 /** Finds a container surface (a Frame or Page package) by its name; '' is the root. */
-export function findSurface(root: FormPackage, containerName: string): FormPackage | undefined {
+function findSurface(root: FormPackage, containerName: string): FormPackage | undefined {
 	if (!containerName) { return root; }
 	let found: FormPackage | undefined;
 	walkPackages(root, (pkg) => {
@@ -141,7 +141,7 @@ export function setControlGeometry(root: FormPackage, name: string, geometry: Ge
 }
 
 /** A fresh name for a kind, unique across the whole tree: Label1, Label2... */
-export function nextControlName(root: FormPackage, kind: string): string {
+function nextControlName(root: FormPackage, kind: string): string {
 	const taken = new Set<string>();
 	walkPackages(root, (pkg) => {
 		for (const site of pkg.form.sites) { taken.add(siteName(site).toLowerCase()); }
@@ -153,7 +153,7 @@ export function nextControlName(root: FormPackage, kind: string): string {
 }
 
 /** The default size a new control of `kind` takes on the canvas, in points. */
-export function defaultSizePt(kind: string): { width: number; height: number } {
+function defaultSizePt(kind: string): { width: number; height: number } {
 	switch (kind) {
 		case 'Label': return { width: 72, height: 12 };
 		case 'CommandButton': case 'ToggleButton': return { width: 72, height: 24 };

@@ -2751,7 +2751,7 @@ const DIAGNOSTIC_METADATA_BY_CODE = new Map<string, DiagnosticRuleMetadata>(
 	ALL_DIAGNOSTIC_RULE_ENTRIES.map((rule) => [rule.code, rule]),
 );
 
-export const XLIDE_DIAGNOSTIC_SOURCE = 'XLIDE';
+const XLIDE_DIAGNOSTIC_SOURCE = 'XLIDE';
 
 /** Returns metadata for semantic and structural diagnostic codes. */
 export function diagnosticMetadataForCode(
@@ -2815,7 +2815,7 @@ export function normalizeDiagnosticSeverityOverrides(
 }
 
 /** True when a raw value is part of the severity-override vocabulary. */
-export function isDiagnosticSeverityOverride(value: unknown): value is DiagnosticSeverityOverride {
+function isDiagnosticSeverityOverride(value: unknown): value is DiagnosticSeverityOverride {
 	return value === 'off' || value === 'information' || value === 'warning' || value === 'error';
 }
 

@@ -18,13 +18,11 @@ export const ACCESS_PAGE_SIZE = 4096;
 
 /** Page types, by the first byte of a page. */
 export const enum AccessPageType {
-	Header = 0x00,
 	Data = 0x01,
 	TableDefinition = 0x02,
 	IndexNode = 0x03,
 	IndexLeaf = 0x04,
-	PageUsageBitmap = 0x05,
-}
+	}
 
 /** The catalog table, which names every other table and where its definition is. */
 export const MSYS_OBJECTS_PAGE = 2;
@@ -123,7 +121,7 @@ export function pageCount(data: Buffer): number {
 	return Math.floor(data.length / ACCESS_PAGE_SIZE);
 }
 
-export function pageAt(data: Buffer, page: number): Buffer {
+function pageAt(data: Buffer, page: number): Buffer {
 	if (page < 0 || page >= pageCount(data)) {
 		throw new AccessFormatError(`Page ${page} is outside the database.`);
 	}
@@ -159,7 +157,7 @@ export interface AccessPageSource {
 }
 
 /** A whole-file buffer, as a page source. */
-export function bufferPages(data: Buffer): AccessPageSource {
+function bufferPages(data: Buffer): AccessPageSource {
 	return { read: (page: number) => pageAt(data, page) };
 }
 

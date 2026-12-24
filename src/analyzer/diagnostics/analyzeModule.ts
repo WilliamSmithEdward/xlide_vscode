@@ -57,11 +57,11 @@ import {
 export type {
 	AnalysisFailure,
 	AnalyzeModuleOptions,
-	DiagnosticSeverityOverrides,
-	VbaCreateProcedureStubData,
+	
+	
 	VbaDiagnostic,
 	VbaDiagnosticData,
-	VbaMissingRequiredArgumentPlaceholderData,
+	
 } from './analysisContext';
 import { isObjectModuleKind } from './analysisContext';
 import type {

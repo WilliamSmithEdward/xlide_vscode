@@ -74,7 +74,7 @@ const committedSources = new Map<string, string>();
 let versionCounter = 0;
 
 /** Serves the committed module text the diff view's left side reads. */
-export function registerGitCompareContentProvider(): vscode.Disposable {
+function registerGitCompareContentProvider(): vscode.Disposable {
 	return vscode.workspace.registerTextDocumentContentProvider(XLIDE_GIT_SCHEME, {
 		provideTextDocumentContent(uri: vscode.Uri): string {
 			return committedSources.get(uri.toString()) ?? '';
@@ -212,14 +212,14 @@ export function registerGitCompareCommands(
 
 // ---------------------------------------------------------------- history
 
-export interface ModuleHistoryOptions {
+interface ModuleHistoryOptions {
 	/** Open the diff of this commit (hash or prefix) without the picker; the integration suite has no one to pick. */
 	commit?: string;
 	/** How many of the file's commits to look through, newest first. */
 	limit?: number;
 }
 
-export type ModuleHistoryKind = 'modified' | 'added' | 'removed';
+type ModuleHistoryKind = 'modified' | 'added' | 'removed';
 
 /** One commit in which the module's text differed from the commit before it. */
 export interface ModuleHistoryEntry {
@@ -337,7 +337,7 @@ function changeKindLabel(kind: ModuleChangeKind | ModuleHistoryKind): string {
 }
 
 /** Lists the commits that changed the module and opens the diff of the one picked. */
-export async function moduleHistory(
+async function moduleHistory(
 	deps: GitModuleCompareDeps,
 	projectPath: string,
 	moduleName: string,
@@ -453,7 +453,7 @@ async function openHistoryDiff(projectPath: string, moduleName: string, entry: M
 	await vscode.commands.executeCommand('vscode.diff', leftUri, rightUri, title, { preview: true });
 }
 
-export interface RestoreModuleOptions {
+interface RestoreModuleOptions {
 	/** Skip the confirmation; the integration suite has no one to click it. */
 	withoutPrompt?: boolean;
 }
@@ -465,7 +465,7 @@ export interface RestoreModuleOptions {
  * usual path when it had no unsaved edits; when it had some, the restore
  * lands on top of them and the save is left to the user.
  */
-export async function restoreModule(
+async function restoreModule(
 	deps: GitModuleCompareDeps,
 	projectPath: string,
 	moduleName: string,
@@ -628,7 +628,7 @@ async function pickCommit(deps: GitModuleCompareDeps, projectPath: string): Prom
 }
 
 /** Opens the diff of one module between a revision and its current text. */
-export async function compareModule(
+async function compareModule(
 	deps: GitModuleCompareDeps,
 	projectPath: string,
 	moduleName: string,
@@ -671,7 +671,7 @@ export async function compareModule(
  * Lists the modules that differ between a revision and the file on disk,
  * and opens the diff of the one picked.
  */
-export async function compareProject(deps: GitModuleCompareDeps, projectPath: string, revision: string): Promise<void> {
+async function compareProject(deps: GitModuleCompareDeps, projectPath: string, revision: string): Promise<void> {
 	const ref = await trackedRef(deps, projectPath);
 	if (!ref) {
 		return;
@@ -734,7 +734,7 @@ export async function compareProject(deps: GitModuleCompareDeps, projectPath: st
 }
 
 /** One changed module with the diff that shows the change, for an agent or a report. */
-export interface ModuleChangeWithDiff extends ModuleChange {
+interface ModuleChangeWithDiff extends ModuleChange {
 	/** Unified diff, committed on the left, current on the right; empty for a removed module's text. */
 	diff: string;
 }

@@ -1,9 +1,8 @@
 {
   "$schema": "https://unpkg.com/knip@5/schema.json",
   "entry": [
-    "src/extension.ts",
-    "src/analysisWorker.ts",
-    "src/test/integration.test.ts",
+    "src/analyzer/index.ts",
+    "src/analyzer/i18n.ts",
     "src/extensionAssetsWeb.ts",
     "src/enginePrimingWeb.ts",
     "src/officeHostLauncherWeb.ts",
@@ -18,39 +17,24 @@
     "src/util/workspaceFilesWeb.ts",
     "src/vba/containerCodecWeb.ts",
     "src/vba/hostPlatformWeb.ts",
-    "esbuild.js",
-    "webBuild.js",
-    "scripts/watch.mjs",
-    "scripts/stage-package-nls.mjs",
-    "scripts/generate-llms-index.mjs",
-    "scripts/build-starfall.mjs",
-    "scripts/audit-starfall-ui.mjs",
-    "vitest.config.ts",
-    "vitest.office.config.ts"
+    "webBuild.js"
   ],
   "project": ["src/**/*.ts", "tests/**/*.ts"],
   "ignore": [
-    "scripts/benchmarks/**",
     "syntax_corpus/**",
-    "archive/**",
-    "reference/**",
-    "assets/webview/**",
-    "src/analyzer/host/*ObjectModelData.ts",
-    "src/analyzer/host/excelReferenceMembers.ts",
-    "src/analyzer/host/officeReferenceConstants.ts",
     "src/vba/access/accessDesignTable.ts"
   ],
   "ignoreDependencies": [
-    "@vscode/test-cli",
-    "@vscode/test-electron",
-    "@vscode/vsce",
-    "@vitest/coverage-v8",
-    "ovsx",
-    "mocha",
-    "@types/mocha",
-    "starfallcss",
-    "stylelint",
-    "stylelint-config-standard",
-    "prettier"
-  ]
+    "@vscode/test-electron"
+  ],
+  "ignoreBinaries": [
+    "jq",
+    "tasklist.exe",
+    "taskkill.exe",
+    "reg",
+    "libreoffice"
+  ],
+  "ignoreIssues": {
+    "tests/**": ["unresolved", "exports", "types"]
+  }
 }

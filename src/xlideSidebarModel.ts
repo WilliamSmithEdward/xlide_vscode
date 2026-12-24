@@ -355,9 +355,9 @@ export {
     buildXlideSidebarModel,
     type XlideSidebarActiveProject,
     type XlideSidebarCommand,
-    type XlideSidebarModelInput,
+    
     type XlideSidebarNode,
-    type XlideSidebarNodeKind,
+    
     type XlideSidebarProjectChoice,
-    type XlideSidebarStatus,
+    
 };

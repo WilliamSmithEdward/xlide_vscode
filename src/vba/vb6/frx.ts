@@ -44,7 +44,7 @@ export interface FrxRecord {
 const LIST_PROPERTIES = new Set(['list', 'itemdata']);
 
 /** The ranges the referenced offsets cut the sidecar into: offset -> end. */
-export function frxSpans(blob: Buffer, offsets: readonly number[]): Map<number, number> {
+function frxSpans(blob: Buffer, offsets: readonly number[]): Map<number, number> {
 	const sorted = [...new Set(offsets)].sort((a, b) => a - b);
 	const spans = new Map<number, number>();
 	for (let i = 0; i < sorted.length; i++) {
@@ -60,14 +60,14 @@ export function frxSpans(blob: Buffer, offsets: readonly number[]): Map<number, 
  * record's (a record nothing references any more, left by an editor that
  * appends and never rewrites).
  */
-export function decodeFrxLongString(bytes: Buffer, decode: (b: Buffer) => string, allowTrailing = false): string | undefined {
+function decodeFrxLongString(bytes: Buffer, decode: (b: Buffer) => string, allowTrailing = false): string | undefined {
 	// The same 32-bit-length framing a picture record uses.
 	const payload = decodeFrxPicture(bytes, allowTrailing);
 	return payload === undefined ? undefined : decode(payload);
 }
 
 /** An 8-bit-length string, when the bytes are exactly one (or start with one, with `allowTrailing`). */
-export function decodeFrxShortString(bytes: Buffer, decode: (b: Buffer) => string, allowTrailing = false): string | undefined {
+function decodeFrxShortString(bytes: Buffer, decode: (b: Buffer) => string, allowTrailing = false): string | undefined {
 	if (bytes.length < 1) {
 		return undefined;
 	}
@@ -102,7 +102,7 @@ export function decodeFrxList(bytes: Buffer, decode: (b: Buffer) => string, allo
 }
 
 /** A 32-bit-length picture record, when the bytes are exactly one (or start with one, with `allowTrailing`). */
-export function decodeFrxPicture(bytes: Buffer, allowTrailing = false): Buffer | undefined {
+function decodeFrxPicture(bytes: Buffer, allowTrailing = false): Buffer | undefined {
 	if (bytes.length < 4) {
 		return undefined;
 	}

@@ -51,7 +51,7 @@ export interface ReferenceSpan {
     kind?: ReferenceKind;
 }
 
-export type { ReferenceKind } from './analyzer';
+;
 
 export interface SymbolReferenceResult {
     references: ReferenceSpan[];

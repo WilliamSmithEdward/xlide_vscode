@@ -24,7 +24,7 @@ import type {
  * The values a directive expression has beside the plain ones: Empty, Null,
  * Nothing and a Date, which is its serial (issue #208).
  */
-export type ConditionalSpecialValue =
+type ConditionalSpecialValue =
 	| { readonly kind: 'empty' }
 	| { readonly kind: 'null' }
 	| { readonly kind: 'nothing' }
@@ -44,7 +44,7 @@ export interface ConditionalDirectiveOccurrence {
 		| { kind: 'procedure'; name: string; span: Span };
 }
 
-export interface ConditionalConstDefinition {
+interface ConditionalConstDefinition {
 	name: string;
 	nameSpan: Span;
 	valueRaw?: string;
@@ -738,10 +738,10 @@ interface ConditionalReading {
 }
 
 /** What a string was needed as: True or False, a number, or a date. */
-export type StringConversion = 'boolean' | 'number' | 'date';
+type StringConversion = 'boolean' | 'number' | 'date';
 
 /** A string an expression could not convert, and what it was needed as. */
-export interface StringMismatch {
+interface StringMismatch {
 	value: string;
 	as: StringConversion;
 }

@@ -23,7 +23,7 @@ import {
 	readGuidAndPicture,
 } from './records';
 
-export const FORM_SPEC: RecordSpec = {
+const FORM_SPEC: RecordSpec = {
 	type: 'Form',
 	major: 0x04,
 	stopAfterExtra: true,

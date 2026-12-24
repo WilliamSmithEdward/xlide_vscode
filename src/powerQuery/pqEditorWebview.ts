@@ -85,7 +85,7 @@ export function escapeMStringLiteral(value: string): string {
 	return `"${escaped}"`;
 }
 
-export type DatabaseQueryKind =
+type DatabaseQueryKind =
 	| 'sqlServer'
 	| 'sqlite'
 	| 'odbc'

@@ -99,7 +99,7 @@ const LIMITS: ReadonlyMap<string, ReadonlyMap<string, HostValueLimit>> = new Map
 ]);
 
 /** The number a value's tokens spell: a numeric literal, optionally signed. */
-export function signedNumericLiteral(tokens: readonly VbaToken[]): number | undefined {
+function signedNumericLiteral(tokens: readonly VbaToken[]): number | undefined {
 	const toks = tokens.filter((tok) => tok.kind !== 'comment');
 	const signed = toks.length === 2 && (toks[0].rawText === '-' || toks[0].rawText === '+');
 	const literal = signed ? toks[1] : toks.length === 1 ? toks[0] : undefined;

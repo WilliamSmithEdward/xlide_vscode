@@ -328,7 +328,7 @@ export interface SceneControl {
 	pages: { name: string; caption: string; children: SceneControl[] }[];
 }
 
-export interface SceneForm {
+interface SceneForm {
 	name: string;
 	caption: string;
 	widthPt: string;
@@ -458,7 +458,7 @@ function sceneControlsOfPackage(pkg: FormPackage, pictures: Map<string, string>)
 }
 
 /** Renders scene controls to the inner HTML of their surface. */
-export function renderSceneControls(
+function renderSceneControls(
 	controls: readonly SceneControl[],
 	idPrefix: string,
 	selected: string | undefined,
@@ -580,7 +580,7 @@ const OFORMS_TOOLBOX = ['Label', 'TextBox', 'ComboBox', 'ListBox', 'CheckBox', '
 	'ToggleButton', 'Frame', 'CommandButton', 'TabStrip', 'ScrollBar', 'SpinButton', 'Image'];
 
 /** Reads an OFORMS package into the scene the canvas draws. */
-export function sceneOfPackage(pkg: FormPackage, options: FormPreviewOptions): FormScene {
+function sceneOfPackage(pkg: FormPackage, options: FormPreviewOptions): FormScene {
 	const record = pkg.form.record;
 	const size = record.sizes.get('DisplayedSize') ?? { width: 0, height: 0 };
 	const caption = options.caption ?? record.strings.get('Caption')?.text ?? options.formName;

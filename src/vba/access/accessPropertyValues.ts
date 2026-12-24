@@ -83,7 +83,7 @@ function isColorSlot(name: string, slot: readonly number[]): boolean {
 	return slot[2] === COLOR_TYPE && slot[4] === 4 && name.endsWith('Color');
 }
 
-export type AccessPaneEditor = 'color' | 'font' | 'number';
+type AccessPaneEditor = 'color' | 'font' | 'number';
 
 export interface AccessPaneVocabulary {
 	/** Dropdown options by property name, lowest value first. */

@@ -1007,8 +1007,8 @@ function slugId(value: string): string {
 
 export {
     XlideSidebarProvider,
-    type XlideSidebarRegistration,
+    
     registerXlideSidebar,
     renderXlideSidebarHtml,
-    projectFiles,
+    
 };

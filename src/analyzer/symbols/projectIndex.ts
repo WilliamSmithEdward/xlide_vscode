@@ -108,7 +108,7 @@ export interface ProjectIndexOptions {
 }
 
 /** How widely an identifier reference binds across the project. */
-export type ReferenceScopeKind = 'local' | 'module' | 'project';
+type ReferenceScopeKind = 'local' | 'module' | 'project';
 
 /** A procedure span (within a named module) that shadows a name with a local. */
 export interface ShadowedSpan {

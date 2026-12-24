@@ -10,7 +10,7 @@ import {
     type ProjectSettingsConfig,
 } from './projectSettings';
 
-export type ProjectTestSettingsSource = ProjectSettingSource;
+type ProjectTestSettingsSource = ProjectSettingSource;
 
 export interface EffectiveProjectTestSettings {
     artifactFolder: string;

@@ -39,6 +39,8 @@ jobs:
         run: npm run lint:css
       - name: Check StarfallCSS build, rules, and formatting
         run: npm run check:starfall && npm run format:sf:check
+      - name: Check dead code and unused exports
+        run: npm run knip
       - name: Check llms.txt index freshness
         run: npm run llms:check
 

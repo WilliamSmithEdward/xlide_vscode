@@ -6,7 +6,7 @@
 
 import { registerCanonicalUiMessages } from './uiI18n';
 
-export const CANONICAL_UI_COMMANDS_MESSAGES: Readonly<Record<string, string>> = {
+const CANONICAL_UI_COMMANDS_MESSAGES: Readonly<Record<string, string>> = {
     // 1. vbaCodeActions.ts
     'ui.commands.codeAction.analyzeCurrentModule': 'XLIDE: Analyze Current Module',
     'ui.commands.codeAction.analyzeCurrentModuleCommandTitle': 'Analyze Current Module',

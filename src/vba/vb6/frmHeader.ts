@@ -51,7 +51,7 @@ export interface FrmControl {
 }
 
 /** `Object = "{GUID}#2.0#0"; "mscomctl.ocx"`: an OCX the form uses. */
-export interface FrmObjectRef {
+interface FrmObjectRef {
 	guid: string;
 	version: string;
 	file: string;

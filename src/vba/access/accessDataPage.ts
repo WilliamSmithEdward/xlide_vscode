@@ -22,7 +22,7 @@ import { ACCESS_PAGE_SIZE, AccessFormatError } from './accessFormat';
 
 export const PAGE_DATA = 0x01;
 /** A data-shaped page emptied of rows and given back. */
-export const PAGE_RETIRED = 0x09;
+const PAGE_RETIRED = 0x09;
 export const LVAL_OWNER_TAG = 0x4c41564c;
 
 const OFFSET_FREE_SPACE = 0x02;

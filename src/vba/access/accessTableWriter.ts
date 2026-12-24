@@ -20,7 +20,7 @@ import { decodeLongValue, freeLongValue, writeLongValue, type AccessLongValueMap
 import { AccessBTree } from './accessIndex';
 import { encodeIndexKey } from './accessIndexKey';
 import { encodeAccessScalar, type AccessScalar } from './accessValue';
-import { encodeRow, splitRow, type AccessRawRow } from './accessRow';
+import { encodeRow, splitRow } from './accessRow';
 
 /** The row count, a u32 in the table definition's header. */
 const TDEF_ROW_COUNT = 0x10;
@@ -613,4 +613,4 @@ export class AccessTable {
 	}
 }
 
-export type { AccessRawRow };
+;

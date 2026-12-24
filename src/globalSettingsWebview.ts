@@ -546,6 +546,6 @@ export {
     buildXlideGlobalSettingsModel,
     registerXlideGlobalSettingsWebview,
     renderXlideGlobalSettingsHtml,
-    type XlideGlobalSettingsModel,
-    type XlideGlobalSettingsRuleOption,
+    
+    
 };

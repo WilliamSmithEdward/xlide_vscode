@@ -143,7 +143,7 @@ function normalizeOfficeReopenMode(value: unknown): OfficeReopenMode {
 
 const FORM_RUN_INJECT_SHOW_MACRO_VALUES = ['ask', 'always', 'never'] as const;
 
-export type FormRunInjectShowMacro = (typeof FORM_RUN_INJECT_SHOW_MACRO_VALUES)[number];
+type FormRunInjectShowMacro = (typeof FORM_RUN_INJECT_SHOW_MACRO_VALUES)[number];
 
 function normalizeFormRunInjectShowMacro(value: unknown): FormRunInjectShowMacro {
     return (FORM_RUN_INJECT_SHOW_MACRO_VALUES as readonly string[]).includes(value as string)
@@ -967,15 +967,15 @@ function problem(key: string, message: string): XlideGlobalSettingsProblem {
 }
 
 export {
-    DEFAULT_DOC_METADATA_GLOB,
+    
     XLIDE_GLOBAL_SETTING_KEYS,
     type ResolvedXlideGlobalSetting,
     type XlideGlobalSettingCard,
-    type XlideGlobalSettingControl,
+    
     type XlideGlobalSettingKey,
     type XlideGlobalSettingSection,
     type XlideGlobalSettingSource,
-    type XlideGlobalSettingUpdateResult,
+    
     type XlideGlobalSettingsProblem,
     clearXlideGlobalAnalysisRuleSeverityOverride,
     resolvedXlideGlobalSettingsFromConfig,

@@ -1,5 +1,4 @@
 import {
-	accessControlTypeName,
 	accessDesignObjectName,
 	isAccessDesignSection,
 	type AccessDesign,
@@ -272,4 +271,4 @@ export function sceneOfAccessDesign(
 	};
 }
 
-export { accessControlTypeName };
+;

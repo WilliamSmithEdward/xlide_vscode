@@ -45,7 +45,7 @@ import { moduleLocationOfDocument } from './vbaDocumentLocation';
 import { getActiveUiLanguage, getActiveUiTextDirection, getUiMessageSlice, onDidChangeUiLanguage } from './uiI18n';
 import './uiI18nWebviewsCatalog';
 
-export const FORM_DESIGNER_VIEW_TYPE = 'xlideFormDesigner';
+const FORM_DESIGNER_VIEW_TYPE = 'xlideFormDesigner';
 
 // The project and form behind the most recently focused designer live in
 // vbaFormLaunchTarget.ts, which the VB6 designer writes to as well.

@@ -824,7 +824,7 @@ export function serializeProjectStream(
  * so Office regenerates p-code rather than trusting a stale cache after a
  * mutating save ([MS-OVBA] 2.3.4.1).
  */
-export function invalidateVbaProjectCache(
+function invalidateVbaProjectCache(
 	cfb: Cfb,
 	storage: string | undefined = 'VBA',
 ): boolean {

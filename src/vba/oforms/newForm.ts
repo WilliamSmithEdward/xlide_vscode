@@ -11,7 +11,7 @@ import { hostPlatform } from '../hostPlatform';
 import { OformsWriter, pointsToHimetric } from './bytes';
 
 /** The Forms 2.0 CompObj stream for a top-level form, as Excel writes it. */
-export const FORMS20_COMPOBJ: Buffer = Buffer.from(
+const FORMS20_COMPOBJ: Buffer = Buffer.from(
 	'0100feff030a0000ffffffff00000000000000000000000000000000'
 	+ '190000004d6963726f736f667420466f726d7320322e3020466f726d'
 	+ '0010000000456d626564646564204f626a6563740000000000f439b271'

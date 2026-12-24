@@ -18,7 +18,7 @@ import {
 	type VbaSmartBlockSnippetSpec,
 } from '../../vbaSmartBlockSnippets';
 
-export type KeywordCompletionKind = 'keyword' | 'snippet';
+type KeywordCompletionKind = 'keyword' | 'snippet';
 
 export interface KeywordCompletion {
 	label: string;

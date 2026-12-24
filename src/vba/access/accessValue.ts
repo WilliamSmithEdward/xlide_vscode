@@ -21,7 +21,7 @@ const MS_PER_DAY = 86400000;
 export type AccessScalar = number | string | boolean | Buffer | Date | null;
 
 /** Compress when every character fits one byte, as Access does. */
-export function encodeAccessText(text: string): Buffer {
+function encodeAccessText(text: string): Buffer {
 	if (text.length > 0 && [...text].every((ch) => {
 		const code = ch.codePointAt(0)!;
 		return code >= 1 && code <= 0xff;
@@ -32,7 +32,7 @@ export function encodeAccessText(text: string): Buffer {
 }
 
 /** The OLE automation serial a Date stores as. */
-export function accessDateSerial(when: Date): number {
+function accessDateSerial(when: Date): number {
 	return when.getTime() / MS_PER_DAY + OLE_EPOCH_OFFSET;
 }
 
