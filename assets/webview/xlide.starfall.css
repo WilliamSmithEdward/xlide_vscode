@@ -559,6 +559,12 @@
     cursor: row-resize;
   }
 }
+
+@layer sf.utilities {
+  [data-sf~="mt:3"] {
+    margin-top: var(--sf-space-3);
+  }
+}
 @layer sf.reset {
   :lang(vi) body { line-height: 1.52; }
   :lang(hi) body, :lang(mr) body, :lang(bn) body, :lang(te) body, :lang(ar) body, :lang(arz) body { line-height: 1.6; }

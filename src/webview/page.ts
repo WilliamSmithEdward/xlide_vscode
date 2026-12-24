@@ -1,16 +1,38 @@
 import { escapeAttr, escapeHtml, randomNonce } from './html';
+import { getStarfallCss } from './starfallCss';
 import { getActiveUiLanguage, getActiveUiTextDirection } from '../uiI18n';
 
+export interface WebviewHeadOptions {
+    /** Include script-src 'nonce-...' (default true). */
+    allowScripts?: boolean;
+    /** Optional img-src policy (e.g. "data: blob:"). */
+    imgSrc?: string;
+    /** Optional worker-src policy (e.g. "blob:"). */
+    workerSrc?: string;
+    /** Override style-src policy; defaults to "'nonce-<nonce>'". */
+    styleSrc?: string;
+}
+
 /** Charset/CSP/viewport/title head block shared by all XLIDE webviews. */
-export function webviewHeadHtml(nonce: string, title: string, options: { allowScripts?: boolean } = {}): string {
-    const scriptSrc = options.allowScripts === false ? '' : ` script-src 'nonce-${nonce}';`;
+export function webviewHeadHtml(nonce: string, title: string, options: WebviewHeadOptions = {}): string {
+    const directives = ["default-src 'none'"];
+    if (options.imgSrc) {
+        directives.push(`img-src ${options.imgSrc}`);
+    }
+    if (options.workerSrc) {
+        directives.push(`worker-src ${options.workerSrc}`);
+    }
+    directives.push(`style-src ${options.styleSrc ?? `'nonce-${nonce}'`}`);
+    if (options.allowScripts !== false) {
+        directives.push(`script-src 'nonce-${nonce}'`);
+    }
     return `<meta charset="UTF-8">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-${nonce}';${scriptSrc}">
+    <meta http-equiv="Content-Security-Policy" content="${directives.join('; ')};">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>${escapeHtml(title)}</title>`;
 }
 
-/** Script-free error page shared by the feature panels. */
+/** Script-free error page shared by the feature panels, styled with StarfallCSS. */
 export function renderWebviewErrorPageHtml(options: {
     title: string;
     heading: string;
@@ -24,55 +46,25 @@ export function renderWebviewErrorPageHtml(options: {
 <head>
     ${webviewHeadHtml(nonce, options.title, { allowScripts: false })}
     <style nonce="${nonce}">
-        body {
-            margin: 0;
-            padding: 24px;
-            color: var(--vscode-foreground);
-            background: var(--vscode-editor-background);
-            font-family: var(--vscode-font-family);
-            line-height: 1.5;
-        }
-        main {
-            max-width: 900px;
-        }
-        h1 {
-            margin: 0 0 6px;
-            font-size: 18px;
-        }
-        .subtle {
-            color: var(--vscode-descriptionForeground);
-            margin-bottom: 18px;
-        }
-        .error {
-            border: 1px solid var(--vscode-inputValidation-errorBorder);
-            background: color-mix(in srgb, var(--vscode-inputValidation-errorBackground) 40%, transparent);
-            padding: 12px;
-            border-radius: 4px;
-            line-height: 1.45;
-            white-space: pre-wrap;
-        }
-        .help {
-            margin-top: 12px;
-            color: var(--vscode-descriptionForeground);
-        }
+${getStarfallCss()}
     </style>
 </head>
-<body>
-    <main>
-        <h1>${escapeHtml(options.heading)}</h1>
-        <div class="subtle">${escapeHtml(options.subtitle)}</div>
-        <div class="error">${escapeHtml(options.error)}</div>
-        ${options.help ? `<div class="help">${escapeHtml(options.help)}</div>` : ''}
+<body data-sf="xlide-page">
+    <main data-sf="xlide-main">
+        <h1 data-sf="xlide-heading">${escapeHtml(options.heading)}</h1>
+        <div class="subtle" data-sf="xlide-subtle">${escapeHtml(options.subtitle)}</div>
+        <div class="error" data-sf="xlide-error-box">${escapeHtml(options.error)}</div>
+        ${options.help ? `<div class="help" data-sf="xlide-subtle mt:3">${escapeHtml(options.help)}</div>` : ''}
     </main>
 </body>
 </html>`;
 }
 
 export function statHtml(value: string | number, label: string): string {
-    return `<div class="stat"><strong>${escapeHtml(String(value))}</strong><span>${escapeHtml(label)}</span></div>`;
+    return `<div class="stat" data-sf="xlide-stat"><strong data-sf="xlide-stat::value">${escapeHtml(String(value))}</strong><span data-sf="xlide-stat::label">${escapeHtml(label)}</span></div>`;
 }
 
-export const WEBVIEW_TOAST_HTML = '<div class="toast" id="toast" role="status" aria-live="polite"></div>';
+export const WEBVIEW_TOAST_HTML = '<div class="toast" id="toast" data-sf="xlide-toast" role="status" aria-live="polite"></div>';
 
 export const WEBVIEW_TOAST_CSS = `.toast {
             position: fixed;
@@ -95,12 +87,16 @@ export const WEBVIEW_TOAST_CSS = `.toast {
             transform: translateY(0);
         }`;
 
-/** In-webview toast helper; expects the shared toast markup and CSS. */
+/** In-webview toast helper; supports both legacy .visible and Starfall data-state="open". */
 export const WEBVIEW_TOAST_SCRIPT = `const toast = document.getElementById('toast');
         let toastTimer;
         function showToast(message) {
             toast.textContent = message;
             toast.classList.add('visible');
+            toast.setAttribute('data-state', 'open');
             clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => toast.classList.remove('visible'), 2600);
+            toastTimer = setTimeout(() => {
+                toast.classList.remove('visible');
+                toast.removeAttribute('data-state');
+            }, 2600);
         }`;

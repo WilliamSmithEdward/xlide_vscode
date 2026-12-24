@@ -24,11 +24,11 @@ import {
 import { escapeAttr, escapeHtml, randomNonce, scriptJson } from './webview/html';
 import { webviewHeadHtml, WEBVIEW_TOAST_CSS } from './webview/page';
 import { WEBVIEW_BODY_CSS } from './webview/styles';
-import { renderWebviewTemplate } from './webview/templates';
+import { renderLocalizedWebviewTemplate, renderWebviewTemplate } from './webview/templates';
 import { registerXlideCommand } from './xlideCommandRegistration';
 import { errorMessage } from './util/errors';
 import { xlideLanguageOptionFor, type XlideLanguage } from './localizationCore';
-import { getActiveUiLanguage, getActiveUiTextDirection, hasActiveUiMessages, onDidChangeUiLanguage, uiT } from './uiI18n';
+import { hasActiveUiMessages, onDidChangeUiLanguage, uiT } from './uiI18n';
 import { CANONICAL_UI_WEBVIEWS_MESSAGES } from './uiI18nWebviewsCatalog';
 
 interface XlideGlobalSettingsRuleOption {
@@ -250,39 +250,33 @@ function renderXlideGlobalSettingsHtml(
         );
     }
     const slots: Readonly<Record<string, string>> = {
-        HEAD: webviewHeadHtml(nonce, uiT('ui.webviews.globalSettings.title')),
-        CSS: renderWebviewTemplate('assets/webview/globalSettings.css', {
+        head: webviewHeadHtml(nonce, uiT('ui.webviews.globalSettings.title')),
+        css: renderWebviewTemplate('assets/webview/globalSettings.css', {
             bodyCss: WEBVIEW_BODY_CSS,
             toastCss: WEBVIEW_TOAST_CSS,
         }),
-        PROBLEM_BANNER: model.problems.length > 0 ? `<div class="problemBanner">${escapeHtml(model.problems.length === 1
+        problemBanner: model.problems.length > 0 ? `<div class="problemBanner">${escapeHtml(model.problems.length === 1
         ? model.problems[0].message
         : uiT('ui.webviews.globalSettings.problemsNeedAttention', { count: model.problems.length }))}</div>` : '',
-        SECTIONS: SETTING_SECTIONS.map((section) => renderSettingsSection(model, settingProblems, {
+        sections: SETTING_SECTIONS.map((section) => renderSettingsSection(model, settingProblems, {
             id: section.id,
             title: uiT(section.titleKey),
         })).join('\n        '),
-        TOAST_TEXT: initialError ? escapeHtml(initialError) : '',
-        JS: js,
+        toastText: initialError ? escapeHtml(initialError) : '',
+        js,
     };
-    let html = renderWebviewTemplate('assets/webview/globalSettings.html', {
-        head: '__XLIDE_SLOT_HEAD__',
-        nonce,
-        toastClass: initialError ? ' visible' : '',
-        toastText: '__XLIDE_SLOT_TOAST_TEXT__',
-        css: '__XLIDE_SLOT_CSS__',
-        problemBanner: '__XLIDE_SLOT_PROBLEM_BANNER__',
-        sections: '__XLIDE_SLOT_SECTIONS__',
-        js: '__XLIDE_SLOT_JS__',
-    }).replace('<html lang="en">', () => `<html lang="${escapeAttr(getActiveUiLanguage())}" dir="${getActiveUiTextDirection()}">`);
-    if (hasActiveUiMessages()) {
-        html = html
-            .replace('<h1>XLIDE Global Settings</h1>', () => `<h1>${escapeHtml(uiT('ui.webviews.globalSettings.title'))}</h1>`)
-            .replace('<div class="subtitle">VS Code / Machine</div>', () => `<div class="subtitle">${escapeHtml(uiT('ui.webviews.globalSettings.subtitle'))}</div>`);
-    }
-    return html.replace(/__XLIDE_SLOT_([A-Z_]+)__/g, (whole, key: string) => (
-        Object.prototype.hasOwnProperty.call(slots, key) ? slots[key] : whole
-    ));
+    return renderLocalizedWebviewTemplate({
+        assetRelativePath: 'assets/webview/globalSettings.html',
+        substitutions: {
+            nonce,
+            toastClass: initialError ? ' visible' : '',
+        },
+        slots,
+        localizedReplacements: [
+            ['<h1>XLIDE Global Settings</h1>', `<h1>${escapeHtml(uiT('ui.webviews.globalSettings.title'))}</h1>`],
+            ['<div class="subtitle">VS Code / Machine</div>', `<div class="subtitle">${escapeHtml(uiT('ui.webviews.globalSettings.subtitle'))}</div>`],
+        ],
+    });
 }
 
 function renderSettingsSection(

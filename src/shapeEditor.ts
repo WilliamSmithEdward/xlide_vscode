@@ -21,16 +21,16 @@ import {
 import type { ShapeMacro } from './vba/projectService';
 import { shapeKindLabel } from './shapeRows';
 import { runWriteWithHostCoordination } from './officeWriteCoordinator';
-import { escapeAttr, escapeHtml, randomNonce, scriptJson } from './webview/html';
+import { escapeHtml, randomNonce, scriptJson } from './webview/html';
 import { webviewHeadHtml } from './webview/page';
-import { renderWebviewTemplate } from './webview/templates';
+import { renderLocalizedWebviewTemplate, renderWebviewTemplate } from './webview/templates';
 import { WEBVIEW_BODY_CSS, WEBVIEW_PRIMARY_BUTTON_CSS, xlideAccentPaletteCss } from './webview/styles';
 import { errorMessage } from './util/errors';
 import { isProjectLockedError, projectIdentityKey, reportProjectLocked } from './xlideFileSystem';
 import { formatChangeSummary, withWriteAudit } from './xlideWriteAudit';
 import type { ShapeEdit, ShapeInfo } from './vba/shapes';
 import { canRunMacro } from './vba/shapeCapabilities';
-import { getActiveUiLanguage, getActiveUiTextDirection, hasActiveUiMessages, onDidChangeUiLanguage, uiT } from './uiI18n';
+import { hasActiveUiMessages, onDidChangeUiLanguage, uiT } from './uiI18n';
 import './uiI18nWebviewsCatalog';
 
 export interface ShapeEditorDeps {
@@ -379,23 +379,19 @@ export function renderShapeEditorHtml(model: ShapeEditorWebviewModel): string {
 		js = js.replace(modelPlaceholder, () => modelJson);
 	}
 
-	const slots: Readonly<Record<string, string>> = {
-		HEAD: webviewHeadHtml(nonce, headTitle),
-		CSS: renderWebviewTemplate('assets/webview/shapeEditor.css', {
-			accentCss: xlideAccentPaletteCss(),
-			bodyCss: WEBVIEW_BODY_CSS,
-			buttonCss: WEBVIEW_PRIMARY_BUTTON_CSS,
-		}),
-		JS: js,
-	};
-	let html = renderWebviewTemplate('assets/webview/shapeEditor.html', {
-		head: '__XLIDE_SLOT_HEAD__',
-		nonce,
-		css: '__XLIDE_SLOT_CSS__',
-		js: '__XLIDE_SLOT_JS__',
-	}).replace('<html lang="en">', () => `<html lang="${escapeAttr(getActiveUiLanguage())}" dir="${getActiveUiTextDirection()}">`);
-	if (hasActiveUiMessages()) {
-		const htmlReplacements: ReadonlyArray<readonly [string, string]> = [
+	return renderLocalizedWebviewTemplate({
+		assetRelativePath: 'assets/webview/shapeEditor.html',
+		substitutions: { nonce },
+		slots: {
+			head: webviewHeadHtml(nonce, headTitle),
+			css: renderWebviewTemplate('assets/webview/shapeEditor.css', {
+				accentCss: xlideAccentPaletteCss(),
+				bodyCss: WEBVIEW_BODY_CSS,
+				buttonCss: WEBVIEW_PRIMARY_BUTTON_CSS,
+			}),
+			js,
+		},
+		localizedReplacements: [
 			['<h2 id="generalHeading">Shape</h2>', `<h2 id="generalHeading">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.shapeHeading'))}</h2>`],
 			['<label for="type">Type</label>', `<label for="type">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.type'))}</label>`],
 			['<label for="surface">Where</label>', `<label for="surface">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.where'))}</label>`],
@@ -444,12 +440,6 @@ export function renderShapeEditorHtml(model: ShapeEditorWebviewModel): string {
 			['>Delete Shape</button>', `>${escapeHtml(uiT('ui.webviews.shapeEditor.ui.deleteShape'))}</button>`],
 			['>Cancel</button>', `>${escapeHtml(uiT('ui.webviews.shapeEditor.ui.cancel'))}</button>`],
 			['>Save</button>', `>${escapeHtml(uiT('ui.webviews.shapeEditor.ui.save'))}</button>`],
-		];
-		for (const [target, replacement] of htmlReplacements) {
-			html = html.replace(target, () => replacement);
-		}
-	}
-	return html.replace(/__XLIDE_SLOT_([A-Z_]+)__/g, (whole, key: string) => (
-		Object.prototype.hasOwnProperty.call(slots, key) ? slots[key] : whole
-	));
+		],
+	});
 }

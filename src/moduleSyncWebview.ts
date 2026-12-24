@@ -3,12 +3,12 @@ import * as path from 'path';
 import type { ImportMode, ModuleSyncFolderSource, ModuleSyncModeSource, ModuleSyncPlan } from './moduleSyncPlan';
 import { settingsPathForProject, type ExportMode, type FolderLayout } from './projectSettings';
 import { measurePerformance, measurePerformanceSync } from './performanceTrace';
-import { escapeAttr, escapeHtml, randomNonce, scriptJson } from './webview/html';
+import { escapeHtml, randomNonce, scriptJson } from './webview/html';
 import { webviewHeadHtml } from './webview/page';
 import { DebouncedRefresher, RefreshGate } from './webview/refresh';
-import { renderWebviewTemplate } from './webview/templates';
+import { renderLocalizedWebviewTemplate, renderWebviewTemplate } from './webview/templates';
 import { errorMessage } from './util/errors';
-import { getActiveUiLanguage, getActiveUiTextDirection, hasActiveUiMessages, onDidChangeUiLanguage, uiT } from './uiI18n';
+import { hasActiveUiMessages, onDidChangeUiLanguage, uiT } from './uiI18n';
 import './uiI18nWebviewsCatalog';
 
 export interface ModuleSyncApplyResult {
@@ -445,19 +445,16 @@ export function renderModuleSyncHtml(plan: ModuleSyncPlan): string {
         js = js.replace(planPlaceholder, () => planJson);
     }
 
-    const slots: Readonly<Record<string, string>> = {
-        HEAD: webviewHeadHtml(nonce, plan.title),
-        CSS: renderWebviewTemplate('assets/webview/moduleSync.css', {}),
-        JS: js,
-    };
-    let html = renderWebviewTemplate('assets/webview/moduleSync.html', {
-        head: '__XLIDE_SLOT_HEAD__',
-        nonce,
-        css: '__XLIDE_SLOT_CSS__',
-        js: '__XLIDE_SLOT_JS__',
-    }).replace('<html lang="en">', () => `<html lang="${escapeAttr(getActiveUiLanguage())}" dir="${getActiveUiTextDirection()}">`);
-    if (hasActiveUiMessages()) {
-        const htmlReplacements: ReadonlyArray<readonly [string, string]> = [
+    return renderLocalizedWebviewTemplate({
+        assetRelativePath: 'assets/webview/moduleSync.html',
+        substitutions: { nonce },
+        slots: {
+            head: webviewHeadHtml(nonce, plan.title),
+            css: renderWebviewTemplate('assets/webview/moduleSync.css', {}),
+            js,
+        },
+        replaceAll: true,
+        localizedReplacements: [
             ['>Change</button>', `>${escapeHtml(uiT('ui.webviews.moduleSync.changeFolder'))}</button>`],
             ['>Export mode</label>', `>${escapeHtml(uiT('ui.webviews.moduleSync.exportMode'))}</label>`],
             ['>Export All (No Deletes)</option>', `>${escapeHtml(uiT('ui.webviews.moduleSync.exportAllOpt'))}</option>`],
@@ -471,14 +468,8 @@ export function renderModuleSyncHtml(plan: ModuleSyncPlan): string {
             ['>Clear</button>', `>${escapeHtml(uiT('ui.webviews.moduleSync.clear'))}</button>`],
             ['>Show Headers in Diff</button>', `>${escapeHtml(uiT('ui.webviews.moduleSync.showHeaders'))}</button>`],
             ['>Copy</button>', `>${escapeHtml(uiT('ui.webviews.moduleSync.copy'))}</button>`],
-        ];
-        for (const [target, replacement] of htmlReplacements) {
-            html = html.replaceAll(target, () => replacement);
-        }
-    }
-    return html.replace(/__XLIDE_SLOT_([A-Z_]+)__/g, (whole, key: string) => (
-        Object.prototype.hasOwnProperty.call(slots, key) ? slots[key] : whole
-    ));
+        ],
+    });
 }
 
 

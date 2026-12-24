@@ -24,6 +24,7 @@ import {
 } from '../xlideAgentDiff';
 import { errorMessage } from '../util/errors';
 import { escapeAttr, escapeHtml, randomNonce, scriptJson } from '../webview/html';
+import { webviewHeadHtml } from '../webview/page';
 import { projectIdentityKey } from '../projectIdentity';
 import { getActiveUiLanguage, getActiveUiTextDirection, getUiMessageSlice, hasActiveUiMessages, onDidChangeUiLanguage, uiT } from '../uiI18n';
 import '../uiI18nWebviewsCatalog';
@@ -1398,22 +1399,14 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 
 export function renderPowerQueryEditorShellHtmlForTest(projectPath: string): string {
 	const nonce = randomNonce();
-	const csp = [
-		"default-src 'none'",
-		`style-src 'nonce-${nonce}'`,
-		`script-src 'nonce-${nonce}'`,
-	].join('; ');
 	const lang = escapeAttr(getActiveUiLanguage());
 	const dir = getActiveUiTextDirection();
-	const title = escapeHtml(uiT('ui.webviews.pqEditor.htmlTitle', { fileName: path.basename(projectPath) }));
+	const title = uiT('ui.webviews.pqEditor.htmlTitle', { fileName: path.basename(projectPath) });
 	const i18nJson = scriptJson(getUiMessageSlice('ui.webviews.pqEditor.'));
 	let markupHtml = `<!DOCTYPE html>
 <html lang="${lang}" dir="${dir}">
 <head>
-<meta charset="UTF-8" />
-<meta http-equiv="Content-Security-Policy" content="${csp}" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>${title}</title>
+${webviewHeadHtml(nonce, title)}
 <style nonce="${nonce}">
   :root {
     --bg: var(--vscode-editor-background);
