@@ -39,6 +39,13 @@
     {
       "scan": "CodeQL javascript-typescript",
       "rule": "js/missing-origin-check",
+      "path": "assets/webview/formDesigner.js",
+      "line": "window.addEventListener('message', (e) => {",
+      "reason": "Every webview page sets the CSP default-src 'none' with nonce-only scripts, so no frame can exist inside it. The only window that can post to it is VS Code's own webview host."
+    },
+    {
+      "scan": "CodeQL javascript-typescript",
+      "rule": "js/missing-origin-check",
       "path": "assets/webview/globalSettings.js",
       "line": "window.addEventListener('message', (event) => {",
       "reason": "Every webview page sets the CSP default-src 'none' with nonce-only scripts, so no frame can exist inside it. The only window that can post to it is VS Code's own webview host."
@@ -47,6 +54,13 @@
       "scan": "CodeQL javascript-typescript",
       "rule": "js/missing-origin-check",
       "path": "assets/webview/moduleSync.js",
+      "line": "window.addEventListener('message', (event) => {",
+      "reason": "Every webview page sets the CSP default-src 'none' with nonce-only scripts, so no frame can exist inside it. The only window that can post to it is VS Code's own webview host."
+    },
+    {
+      "scan": "CodeQL javascript-typescript",
+      "rule": "js/missing-origin-check",
+      "path": "assets/webview/pqEditor.js",
       "line": "window.addEventListener('message', (event) => {",
       "reason": "Every webview page sets the CSP default-src 'none' with nonce-only scripts, so no frame can exist inside it. The only window that can post to it is VS Code's own webview host."
     },

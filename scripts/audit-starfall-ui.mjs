@@ -169,13 +169,13 @@ function main() {
                 );
                 const match = /<div id="audit-out">([^<]+)<\/div>/.exec(dom);
                 if (!match) {
-                    console.error(`FAIL ${themeName}/${dir}: missing audit output`);
+                    console.error('FAIL %s/%s: missing audit output', themeName, dir);
                     failures++;
                     continue;
                 }
                 const report = JSON.parse(match[1]);
                 if (!Array.isArray(report.results) || report.results.length !== PAGE_TEMPLATES.length) {
-                    console.error(`FAIL ${themeName}/${dir}: expected ${PAGE_TEMPLATES.length} template results`);
+                    console.error('FAIL %s/%s: expected %d template results', themeName, dir, PAGE_TEMPLATES.length);
                     failures++;
                     continue;
                 }
@@ -183,25 +183,38 @@ function main() {
                 for (const item of report.results) {
                     totalChecks++;
                     if (item.overflow) {
-                        console.error(`FAIL ${themeName}/${dir} ${item.template}: horizontal overflow detected`, item);
+                        console.error(
+                            'FAIL %s/%s %s: horizontal overflow detected',
+                            themeName,
+                            dir,
+                            item.template,
+                            item,
+                        );
                         failures++;
                         comboFailures++;
                     } else if (isTransparent(item.bg)) {
                         console.error(
-                            `FAIL ${themeName}/${dir} ${item.template}: body background is transparent`,
+                            'FAIL %s/%s %s: body background is transparent',
+                            themeName,
+                            dir,
+                            item.template,
                             item,
                         );
                         failures++;
                         comboFailures++;
                     } else if (isTransparent(item.fg)) {
-                        console.error(`FAIL ${themeName}/${dir} ${item.template}: body color is transparent`, item);
+                        console.error('FAIL %s/%s %s: body color is transparent', themeName, dir, item.template, item);
                         failures++;
                         comboFailures++;
                     }
                 }
                 if (comboFailures === 0) {
                     console.log(
-                        `PASS ${themeName}/${dir}: ${report.results.length}/${PAGE_TEMPLATES.length} templates verified`,
+                        'PASS %s/%s: %d/%d templates verified',
+                        themeName,
+                        dir,
+                        report.results.length,
+                        PAGE_TEMPLATES.length,
                     );
                 }
             }
@@ -210,7 +223,10 @@ function main() {
         fs.rmSync(tmpDir, { recursive: true, force: true });
     }
     console.log(
-        `Audit summary: ${totalChecks - failures}/${totalChecks} checks passed across ${PAGE_TEMPLATES.length} templates.`,
+        'Audit summary: %d/%d checks passed across %d templates.',
+        totalChecks - failures,
+        totalChecks,
+        PAGE_TEMPLATES.length,
     );
     if (failures > 0) {
         process.exit(1);

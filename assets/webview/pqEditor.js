@@ -1,7 +1,13 @@
 const vscode = acquireVsCodeApi();
 let I18N = xlideWebview.readJson('xlide-i18n', {});
 const i18n = (k, fb) => I18N[k] || fb;
-const esc = xlideWebview.escapeHtml;
+const esc = (s) =>
+    String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
 let state = null;
 let activeTab = 'preview';
 let selectedStepIndex = -1;
@@ -392,31 +398,24 @@ function renderDiagnosticsPanel() {
     badge.textContent = errs + ' err, ' + warns + ' warn (' + lastDiagnostics.length + ' total)';
     list.classList.remove('hidden');
     if (sash) sash.classList.remove('hidden');
-    list.innerHTML = lastDiagnostics
-        .map(
-            (d, idx) =>
-                '<div class="diag-row" data-didx="' +
-                idx +
-                '">' +
-                '<span class="diag-sev-' +
-                esc(d.severity) +
-                '">' +
-                esc(d.severity.toUpperCase()) +
-                '</span>' +
-                '<span class="q-meta">Ln ' +
-                d.line +
-                ':' +
-                d.col +
-                '</span>' +
-                '<span>' +
-                esc(d.message) +
-                '</span>' +
-                '</div>',
-        )
-        .join('');
-    list.querySelectorAll('.diag-row').forEach((row) => {
+    list.textContent = '';
+    const diagFrag = document.createDocumentFragment();
+    for (const d of lastDiagnostics) {
+        const row = document.createElement('div');
+        row.className = 'diag-row';
+        const sevSpan = document.createElement('span');
+        const sev = d.severity === 'error' ? 'error' : d.severity === 'warning' ? 'warning' : 'info';
+        sevSpan.className = 'diag-sev-' + sev;
+        sevSpan.textContent = String(d.severity || '').toUpperCase();
+        const locSpan = document.createElement('span');
+        locSpan.className = 'q-meta';
+        locSpan.textContent = 'Ln ' + Number(d.line) + ':' + Number(d.col);
+        const msgSpan = document.createElement('span');
+        msgSpan.textContent = String(d.message || '');
+        row.appendChild(sevSpan);
+        row.appendChild(locSpan);
+        row.appendChild(msgSpan);
         row.addEventListener('click', () => {
-            const d = lastDiagnostics[Number(row.getAttribute('data-didx'))];
             const ta = $('codeEditor');
             if (ta && d) {
                 ta.focus();
@@ -425,7 +424,9 @@ function renderDiagnosticsPanel() {
                 ta.scrollTop = Math.max(0, (d.line - 3) * lineHeight);
             }
         });
-    });
+        diagFrag.appendChild(row);
+    }
+    list.appendChild(diagFrag);
 }
 
 function renderCenter() {
@@ -701,20 +702,20 @@ function renderCenter() {
                             (prof.min !== undefined ? ' | Range: ' + prof.min + ' .. ' + prof.max : '');
                         qualHtml =
                             '<div class="qual-bar"><div class="qual-ok" data-w="' +
-                            okPct +
+                            Number(okPct) +
                             '"></div><div class="qual-empty" data-w="' +
-                            empPct +
+                            Number(empPct) +
                             '"></div><div class="qual-err" data-w="' +
-                            errPct +
+                            Number(errPct) +
                             '"></div></div>' +
                             '<div class="qual-meta">' +
-                            prof.distinctCount +
+                            Number(prof.distinctCount) +
                             ' distinct' +
-                            (prof.emptyCount > 0 ? ', ' + prof.emptyCount + ' empty' : '') +
-                            (prof.errorCount > 0 ? ', ' + prof.errorCount + ' err' : '') +
+                            (Number(prof.emptyCount) > 0 ? ', ' + Number(prof.emptyCount) + ' empty' : '') +
+                            (Number(prof.errorCount) > 0 ? ', ' + Number(prof.errorCount) + ' err' : '') +
                             '</div>';
                     }
-                    const pill = prof ? '<span class="type-pill">' + typeBadge(prof.inferredType) + '</span>' : '';
+                    const pill = prof ? '<span class="type-pill">' + esc(typeBadge(prof.inferredType)) + '</span>' : '';
                     return (
                         '<th data-ci="' +
                         ci +
@@ -880,6 +881,7 @@ function renderCenter() {
             }
             const mdCell = (v) =>
                 String(v ?? '')
+                    .replace(/\\/g, '\\\\')
                     .replace(/\|/g, '\\|')
                     .replace(/[\r\n]+/g, ' ');
             return [
@@ -1857,11 +1859,11 @@ window.addEventListener('message', (event) => {
     } else if (msg.type === 'confirmDiscardResult') {
         const cb = pendingConfirms.get(msg.requestId);
         pendingConfirms.delete(msg.requestId);
-        if (cb) cb(msg.choice);
+        if (typeof cb === 'function') cb(msg.choice);
     } else if (msg.type === 'saveResult') {
         const cb = pendingSaves.get(msg.saveId);
         pendingSaves.delete(msg.saveId);
-        if (cb && msg.ok) cb();
+        if (typeof cb === 'function' && msg.ok) cb();
     } else if (msg.type === 'formatted') {
         const changed = msg.formula !== draftFormula;
         draftFormula = msg.formula;
