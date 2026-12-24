@@ -99,11 +99,27 @@
         }
     }
 
+    function positionMenu(menu, x, y, pad) {
+        if (!menu) {
+            return { left: 0, top: 0, width: 0, height: 0 };
+        }
+        const margin = typeof pad === 'number' && Number.isFinite(pad) ? pad : 6;
+        menu.style.left = '0px';
+        menu.style.top = '0px';
+        const rect = menu.getBoundingClientRect();
+        const left = Math.max(margin, Math.min(x, window.innerWidth - rect.width - margin));
+        const top = Math.max(margin, Math.min(y, window.innerHeight - rect.height - margin));
+        menu.style.left = left + 'px';
+        menu.style.top = top + 'px';
+        return { left, top, width: rect.width, height: rect.height };
+    }
+
     window.xlideWebview = {
         readJson,
         createI18n,
         createStateStore,
         escapeHtml,
         restoreScroll,
+        positionMenu,
     };
 })();

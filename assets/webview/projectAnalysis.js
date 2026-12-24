@@ -509,18 +509,13 @@
                 trackingDivider.hidden = visibleTrackingActions === 0;
             }
             contextMenu.hidden = false;
-            contextMenu.style.left = '0px';
-            contextMenu.style.top = '0px';
-            const rect = contextMenu.getBoundingClientRect();
-            const clampedLeft = Math.max(8, Math.min(x, window.innerWidth - rect.width - 8));
-            contextMenu.style.left = clampedLeft + 'px';
-            contextMenu.style.top = Math.max(8, Math.min(y, window.innerHeight - rect.height - 8)) + 'px';
+            const pos = xlideWebview.positionMenu(contextMenu, x, y, 8);
             const isRtl = document.documentElement.dir === 'rtl';
             quickFixSubmenu.classList.toggle(
                 'flipLeft',
                 isRtl
-                    ? clampedLeft - 264 < 8
-                    : clampedLeft + rect.width + 264 > window.innerWidth - 8,
+                    ? pos.left - 264 < 8
+                    : pos.left + pos.width + 264 > window.innerWidth - 8,
             );
         }
 

@@ -233,13 +233,11 @@
   }
 
   & .tableHeader {
+    @include xlide-th;
     position: sticky;
     top: 0;
     z-index: 1;
     background: var(--sf-color-bg);
-    color: var(--sf-color-muted);
-    border-bottom: 1px solid var(--sf-color-border);
-    font-weight: 600;
   }
 
   & .sortHeader {
@@ -367,8 +365,8 @@
   }
 
   & .empty {
+    @include xlide-empty;
     padding: 32px 14px;
-    color: var(--sf-color-muted);
   }
 
   & .contextMenu {
@@ -655,9 +653,8 @@
   }
 
   & .settingsTable th {
-    color: var(--sf-color-muted);
+    @include xlide-th;
     font-size: 12px;
-    font-weight: 600;
   }
 
   & .settingsTable td {

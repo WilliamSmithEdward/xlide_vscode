@@ -1,6 +1,7 @@
   const vscode = acquireVsCodeApi();
-  let I18N = JSON.parse(document.getElementById('xlide-i18n').textContent);
+  let I18N = xlideWebview.readJson('xlide-i18n', {});
   const i18n = (k, fb) => I18N[k] || fb;
+  const esc = xlideWebview.escapeHtml;
   let state = null;
   let activeTab = 'preview';
   let selectedStepIndex = -1;
@@ -914,14 +915,8 @@
       else { html += '<div class="ctx-item" role="menuitem" tabindex="-1" data-midx="' + idx + '">' + esc(it.label) + '</div>'; }
     });
     m.innerHTML = html;
-    m.style.left = '0px';
-    m.style.top = '0px';
     m.classList.add('visible');
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    const rect = m.getBoundingClientRect();
-    m.style.left = Math.max(4, Math.min(x, vw - rect.width - 6)) + 'px';
-    m.style.top = Math.max(4, Math.min(y, vh - rect.height - 6)) + 'px';
+    xlideWebview.positionMenu(m, x, y, 6);
     const menuItems = Array.from(m.querySelectorAll('.ctx-item'));
     menuItems.forEach((el, mi) => {
       el.addEventListener('click', () => {
@@ -983,10 +978,6 @@
     });
   }
 
-  function esc(s) {
-    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-  }
-
   document.querySelectorAll('.tab').forEach(t => {
     t.addEventListener('click', () => setActiveTab(t.getAttribute('data-tab')));
   });
@@ -1005,11 +996,10 @@
   $('btnRefresh').addEventListener('click', () => confirmDiscardIfDirty(() => vscode.postMessage({ type: 'refresh' })));
   $('querySearch').addEventListener('input', (e) => { searchFilter = e.target.value; renderQueries(); });
   const LAYOUT_DEFAULTS = { leftW: 240, rightW: 320, fxH: 32, diagH: 120 };
-  const savedLayout = (() => {
-    try { return Object.assign({}, LAYOUT_DEFAULTS, vscode.getState() || {}); } catch { return { ...LAYOUT_DEFAULTS }; }
-  })();
+  const layoutStore = xlideWebview.createStateStore(vscode, LAYOUT_DEFAULTS);
+  const savedLayout = layoutStore.get();
   function persistLayout() {
-    try { vscode.setState(savedLayout); } catch {}
+    layoutStore.patch(savedLayout);
   }
   function clampPaneWidths() {
     const vw = window.innerWidth || 1024;

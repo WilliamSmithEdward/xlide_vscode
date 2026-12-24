@@ -1427,8 +1427,8 @@
   }
 
   [data-sf~="xlide-sidebar-page"] .empty {
-    padding: 10px;
     color: var(--sf-color-muted);
+    padding: 10px;
   }
 
   [data-sf~="xlide-sidebar-page"] .dialogBackdrop {
@@ -1867,9 +1867,13 @@
     top: 0;
     z-index: 1;
     background: var(--sf-color-bg);
+  }
+
+  [data-sf~="xlide-analysis-page"] .tableHeader {
     color: var(--sf-color-muted);
-    border-bottom: 1px solid var(--sf-color-border);
     font-weight: 600;
+    text-align: start;
+    border-bottom: 1px solid var(--sf-color-border);
   }
 
   [data-sf~="xlide-analysis-page"] .sortHeader {
@@ -2001,7 +2005,11 @@
 
   [data-sf~="xlide-analysis-page"] .empty {
     padding: 32px 14px;
+  }
+
+  [data-sf~="xlide-analysis-page"] .empty {
     color: var(--sf-color-muted);
+    padding: 10px;
   }
 
   [data-sf~="xlide-analysis-page"] .contextMenu {
@@ -2327,9 +2335,14 @@
   }
 
   [data-sf~="xlide-analysis-page"] .settingsTable th {
-    color: var(--sf-color-muted);
     font-size: 12px;
+  }
+
+  [data-sf~="xlide-analysis-page"] .settingsTable th {
+    color: var(--sf-color-muted);
     font-weight: 600;
+    text-align: start;
+    border-bottom: 1px solid var(--sf-color-border);
   }
 
   [data-sf~="xlide-analysis-page"] .settingsTable td {
@@ -2747,8 +2760,11 @@
   [data-sf~="xlide-vba-tests-page"] .emptyState {
     border: 1px dashed var(--sf-color-border);
     border-radius: var(--sf-radius-sm);
-    padding: 10px;
+  }
+
+  [data-sf~="xlide-vba-tests-page"] .emptyState {
     color: var(--sf-color-muted);
+    padding: 10px;
   }
 
   @media (max-width: 620px) {
@@ -2926,9 +2942,14 @@
   }
 
   [data-sf~="xlide-test-results-page"] th {
-    color: var(--sf-color-muted);
     background: var(--sf-color-surface-sidebar-elevated);
+  }
+
+  [data-sf~="xlide-test-results-page"] th {
+    color: var(--sf-color-muted);
     font-weight: 600;
+    text-align: start;
+    border-bottom: 1px solid var(--sf-color-border);
   }
 
   [data-sf~="xlide-test-results-page"] tr:last-child td {
@@ -4313,13 +4334,20 @@
   }
 
   [data-sf~="xlide-pq-preview"] table.grid th {
+    color: var(--sf-color-editor-fg);
     background: var(--sf-color-surface);
     position: sticky;
     top: 0;
-    font-weight: 600;
     cursor: pointer;
     user-select: none;
     z-index: 2;
+  }
+
+  [data-sf~="xlide-pq-preview"] table.grid th {
+    color: var(--sf-color-muted);
+    font-weight: 600;
+    text-align: start;
+    border-bottom: 1px solid var(--sf-color-border);
   }
 
   [data-sf~="xlide-pq-preview"] table.grid th:hover {
@@ -4647,8 +4675,12 @@
 
   [data-sf~="xlide-pq-preview"] .empty-state {
     padding: 24px;
-    color: var(--sf-color-muted);
     text-align: center;
+  }
+
+  [data-sf~="xlide-pq-preview"] .empty-state {
+    color: var(--sf-color-muted);
+    padding: 10px;
   }
 
   [data-sf~="xlide-pq-preview"] .empty-actions {
@@ -4906,13 +4938,20 @@
   }
 
   [data-sf~="xlide-pq-page"] table.grid th {
+    color: var(--sf-color-editor-fg);
     background: var(--sf-color-surface);
     position: sticky;
     top: 0;
-    font-weight: 600;
     cursor: pointer;
     user-select: none;
     z-index: 2;
+  }
+
+  [data-sf~="xlide-pq-page"] table.grid th {
+    color: var(--sf-color-muted);
+    font-weight: 600;
+    text-align: start;
+    border-bottom: 1px solid var(--sf-color-border);
   }
 
   [data-sf~="xlide-pq-page"] table.grid th:hover {
@@ -5240,8 +5279,12 @@
 
   [data-sf~="xlide-pq-page"] .empty-state {
     padding: 24px;
-    color: var(--sf-color-muted);
     text-align: center;
+  }
+
+  [data-sf~="xlide-pq-page"] .empty-state {
+    color: var(--sf-color-muted);
+    padding: 10px;
   }
 
   [data-sf~="xlide-pq-page"] .empty-actions {

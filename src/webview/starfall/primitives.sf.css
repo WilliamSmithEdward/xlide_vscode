@@ -95,6 +95,18 @@
   background: var(--sf-color-btn-secondary-bg);
 }
 
+@macro xlide-empty {
+  color: var(--sf-color-muted);
+  padding: 10px;
+}
+
+@macro xlide-th {
+  color: var(--sf-color-muted);
+  font-weight: 600;
+  text-align: start;
+  border-bottom: 1px solid var(--sf-color-border);
+}
+
 @template xlide-accent-buttons {
   & button {
     @include xlide-btn-base;

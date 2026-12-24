@@ -262,8 +262,7 @@
   }
 
   & .empty {
-    padding: 10px;
-    color: var(--sf-color-muted);
+    @include xlide-empty;
   }
 
   & .dialogBackdrop {

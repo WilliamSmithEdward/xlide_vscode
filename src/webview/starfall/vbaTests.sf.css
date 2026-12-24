@@ -307,10 +307,9 @@
   }
 
   & .emptyState {
+    @include xlide-empty;
     border: 1px dashed var(--sf-color-border);
     border-radius: var(--sf-radius-sm);
-    padding: 10px;
-    color: var(--sf-color-muted);
   }
 
   @media (max-width: 620px) {

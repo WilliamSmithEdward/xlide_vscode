@@ -1,10 +1,11 @@
 (() => {
     const vscode = acquireVsCodeApi();
+    const store = xlideWebview.createStateStore(vscode);
     const el = id => document.getElementById(id);
     const projects = new Map(), groups = new Map(), rows = new Map(), previewedRows = new Set();
     let worker, url, activeMatchId, count = 0, selectedCount = 0, complete = false, busy = false, incomplete = false;
-    const savedState = typeof vscode.getState === 'function' ? vscode.getState() : undefined;
-    let pendingRestore = savedState && typeof savedState === 'object' ? savedState : null;
+    const savedState = store.get();
+    let pendingRestore = Object.keys(savedState).length > 0 ? savedState : null;
     let pendingPreviewScrollRestore = null;
     let currentPreviewState = { active: false, all: false, ids: [] };
     const send = data => vscode.postMessage(data);
@@ -34,12 +35,9 @@
     }
 
     function persistSearchState() {
-        if (typeof vscode.setState !== 'function') {
-            return;
-        }
         const resultsScrollTop = el('results').scrollTop || 0;
         const windowScrollY = window.scrollY || 0;
-        vscode.setState({
+        store.patch({
             pattern: el('pattern').value,
             replacement: el('replacement').value,
             scope: el('scope').value,
@@ -67,14 +65,10 @@
         const fallback = typeof state.scrollTop === 'number' ? state.scrollTop : 0;
         const resultsTarget = typeof state.resultsScrollTop === 'number' ? state.resultsScrollTop : fallback;
         const windowTarget = typeof state.windowScrollY === 'number' ? state.windowScrollY : fallback;
-        const apply = () => {
-            el('results').scrollTop = resultsTarget;
-            window.scrollTo(0, windowTarget);
-        };
-        apply();
-        if (typeof requestAnimationFrame === 'function') {
-            requestAnimationFrame(apply);
-        }
+        xlideWebview.restoreScroll([
+            { el: el('results'), top: resultsTarget },
+            { el: window, top: windowTarget },
+        ]);
     }
 
     function resetWorker() {

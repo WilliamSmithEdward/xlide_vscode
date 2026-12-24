@@ -1,4 +1,5 @@
         const vscode = acquireVsCodeApi();
+        const store = xlideWebview.createStateStore(vscode);
         const {
             projectPath,
             tagNames,
@@ -8,13 +9,13 @@
             hasTests,
             hasLastFailed,
             i18n,
-        } = JSON.parse(document.getElementById('xlide-bootstrap').textContent);
+        } = xlideWebview.readJson('xlide-bootstrap', {});
         let filterState = initialFilterState();
         let running = false;
         const installInitiallyDisabled = Boolean(document.querySelector('button[data-action="installSupport"]')?.disabled);
 
         function initialFilterState() {
-            const saved = vscode.getState?.();
+            const saved = store.get();
             if (saved?.projectPath === projectPath) {
                 return {
                     projectPath,
@@ -59,7 +60,7 @@
             filterState.scrollY = window.scrollY;
             const testList = document.querySelector('.testList');
             filterState.testListScrollTop = testList ? testList.scrollTop : 0;
-            vscode.setState?.(filterState);
+            store.patch(filterState);
         }
 
         function setRunning(next) {
@@ -266,21 +267,10 @@
         });
 
         function restoreScrollState() {
-            const savedScrollY = filterState.scrollY;
-            const savedTestListScrollTop = filterState.testListScrollTop;
-            const apply = () => {
-                if (typeof savedScrollY === 'number') {
-                    window.scrollTo(0, savedScrollY);
-                }
-                const testList = document.querySelector('.testList');
-                if (testList && typeof savedTestListScrollTop === 'number') {
-                    testList.scrollTop = savedTestListScrollTop;
-                }
-            };
-            apply();
-            if (typeof requestAnimationFrame === 'function') {
-                requestAnimationFrame(apply);
-            }
+            xlideWebview.restoreScroll([
+                { el: window, top: filterState.scrollY },
+                { el: document.querySelector('.testList'), top: filterState.testListScrollTop },
+            ]);
         }
 
         syncFilterUi();

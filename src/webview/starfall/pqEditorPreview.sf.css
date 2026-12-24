@@ -177,10 +177,11 @@
   }
 
   & table.grid th {
+    @include xlide-th;
+    color: var(--sf-color-editor-fg);
     background: var(--sf-color-surface);
     position: sticky;
     top: 0;
-    font-weight: 600;
     cursor: pointer;
     user-select: none;
     z-index: 2;
@@ -497,8 +498,8 @@
   }
 
   & .empty-state {
+    @include xlide-empty;
     padding: 24px;
-    color: var(--sf-color-muted);
     text-align: center;
   }
 

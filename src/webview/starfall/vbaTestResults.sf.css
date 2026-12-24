@@ -115,9 +115,8 @@
   }
 
   & th {
-    color: var(--sf-color-muted);
+    @include xlide-th;
     background: var(--sf-color-surface-sidebar-elevated);
-    font-weight: 600;
   }
 
   & tr:last-child td {
