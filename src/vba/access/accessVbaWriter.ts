@@ -1,6 +1,6 @@
 import { compress, decompress } from '../ovba';
 import { decodeCodePage, encodeCodePage } from '../codePages';
-import { readDirRecords, VbaProject } from '../vbaProject';
+import { VbaProject } from '../vbaProject';
 import {
 	isModuleExposed,
 	joinVbaSource,
@@ -9,17 +9,12 @@ import {
 } from '../moduleSource';
 import { accessVbaCfb } from '../accessDatabase';
 import type { Cfb } from '../cfb';
-import { decodeRowValues, isAccessFile, type AccessValue } from './accessFormat';
+import { decodeRowValues, isAccessFile } from './accessFormat';
 import { AccessPageStore } from './accessPageStore';
 import { AccessTable, type AccessRowId } from './accessTableWriter';
 import { decodeLongValue, readLongValueFrom } from './accessLongValue';
 import { splitRow } from './accessRow';
 import type { AccessScalar } from './accessValue';
-import {
-	readAccessCatalog,
-	readAccessStorage,
-	type AccessStorageEntry,
-} from './accessStorage';
 import { buildAccessDesign, parseAccessDesign, type AccessDesign } from './accessDesign';
 import { updateTypeInfo } from './accessTypeInfo';
 import {
@@ -55,6 +50,38 @@ import {
 	splitModuleSource,
 	type AccessModuleKind,
 } from './accessVbaStreams';
+import {
+	AccessVbaWriteError,
+	DESIGN_CONTAINERS,
+	DIR_DATA,
+	accessDesignModuleName,
+	accessNow,
+	assertModuleName,
+	moduleBlocks,
+	modulesRecordAt,
+	normalizeBody,
+	numberOf,
+	projectCodePage,
+	referenceSection,
+	stripAttributes,
+	withoutClassPreamble,
+	type ModuleBlock,
+} from './accessVbaWriterHelpers';
+import {
+	addDesignCatalogRows,
+	addModuleCatalogRows,
+	deleteDesignCatalogRows,
+	deleteModuleCatalogRows,
+	openCatalogTable,
+	renameDesignCatalogRows,
+	renameModuleCatalogRows,
+} from './accessVbaCatalog';
+
+export {
+	accessDesignModuleName,
+	accessDesignOfModuleName,
+	readAccessDesignNames,
+} from './accessVbaWriterHelpers';
 
 /**
  * Writing the VBA project of an Access database
@@ -78,8 +105,6 @@ import {
  * `access/_vba.py` and `docs/access_engine.md`.
  */
 
-class AccessVbaWriteError extends Error {}
-
 /**
  * Where a new module's unpredictable parts come from. A storage row name is 28
  * random capitals and a module's MODULEEND2 cookie is two random bytes, and
@@ -91,17 +116,6 @@ export interface AccessVbaWriterOptions {
 	/** The OLE automation serial to stamp rows with. */
 	now?: () => number;
 }
-
-/** [MS-OVBA] dir record ids this writer reads or patches. */
-const REC_PROJECTCODEPAGE = 0x0003;
-const REC_PROJECTMODULES = 0x000f;
-const REC_MODULENAME = 0x0019;
-const REC_MODULENAME_UNICODE = 0x0047;
-const REC_MODULESTREAMNAME = 0x001a;
-const REC_MODULESTREAMNAME_UNICODE = 0x0032;
-const REC_MODULEOFFSET = 0x0031;
-const REC_MODULETYPE_PROCEDURAL = 0x0021;
-const REC_MODULETYPE_CLASS = 0x0022;
 
 /** `_VBA_PROJECT` opens `cc 61 <u16 version>`. */
 const CACHE_SIGNATURE = Buffer.from([0xcc, 0x61]);
@@ -116,35 +130,6 @@ const STALE_VERSION = 0x0099;
 const TYPE_FOLDER = 1;
 const TYPE_STREAM = 2;
 const STORAGE_TABLE = 'MSysAccessStorage';
-/** The container's listing stream, whose name opens with a 0x03 byte. */
-const DIR_DATA = '\x03DirData';
-
-/** `MSysObjects.Type` for a module, and the type a container row carries. */
-const OBJECT_MODULE = -32761;
-const OBJECT_CONTAINER = 3;
-/** `MSysObjects.Type` for a form and for a report. */
-const OBJECT_TYPES: Readonly<Record<AccessDesignKind, number>> = {
-	form: -32768, report: -32764,
-};
-/** The navigation pane's own type for each. */
-const NAV_DESIGN_TYPES: Readonly<Record<AccessDesignKind, number>> = {
-	form: 32768, report: 32772,
-};
-/** The storage container and the catalog container each kind lives under. */
-const DESIGN_CONTAINERS: Readonly<Record<AccessDesignKind, string>> = {
-	form: 'Forms', report: 'Reports',
-};
-/** The navigation pane's own type for a module, and the group it files under. */
-const NAV_MODULE_TYPE = 32775;
-const NAV_MODULE_GROUP = 8;
-/**
- * A new object, module or design, takes the highest negative id in the
- * catalog plus one, and a freed id is never reused (issue #150, measured
- * against Access 16.0 over COM: a form added after modules takes the next id
- * after theirs, and a module added after a delete skips the freed one).
- */
-const OBJECT_ID_STEP = 1;
-const MAX_MODULE_NAME = 64;
 
 /** One form or report, with the design it is described by. */
 export interface AccessDesignEntry {
@@ -188,7 +173,7 @@ export class AccessVbaWriter {
 		this.store = new AccessPageStore(data);
 		this.random = options.random ?? Math.random;
 		this.now = options.now ?? accessNow;
-		this.storage = this.table(STORAGE_TABLE, data);
+		this.storage = openCatalogTable(this.store, STORAGE_TABLE, data);
 	}
 
 	// -- reading ---------------------------------------------------------------
@@ -403,7 +388,7 @@ export class AccessVbaWriter {
 				moduleDirBlock(name, streamName, cookie, kind, codePage, kind === 'class' && !isModuleExposed(source)),
 			)),
 		);
-		this.addCatalogRows(name, when);
+		addModuleCatalogRows(this.store, name, when);
 		this.invalidateCache(this.rows());
 	}
 
@@ -444,7 +429,7 @@ export class AccessVbaWriter {
 		if (listing) {
 			this.writeStream(listing, renameDirData(listing.bytes!, from, newName));
 		}
-		this.renameCatalogRows(from, newName);
+		renameModuleCatalogRows(this.store, from, newName);
 		this.invalidateCache(this.rows());
 	}
 
@@ -592,7 +577,7 @@ export class AccessVbaWriter {
 			this.storage.deleteRow(row.rowId, false);
 		}
 		if (owned) {
-			this.deleteCatalogRows(block.name);
+			deleteModuleCatalogRows(this.store, block.name);
 		}
 		return block.name;
 	}
@@ -759,7 +744,7 @@ export class AccessVbaWriter {
 		}
 
 		this.addToContainerListing(folderRow.id, name, folder, when);
-		this.addDesignCatalogRows(name, kind, when, catalogProperties);
+		addDesignCatalogRows(this.store, name, kind, when, catalogProperties);
 	}
 
 	/**
@@ -804,7 +789,7 @@ export class AccessVbaWriter {
 		if (folderList) {
 			this.writeStream(folderList, refileInFolderList(folderList.bytes!, found.ordinal));
 		}
-		this.renameDesignCatalogRows(found.name, newName, found.kind);
+		renameDesignCatalogRows(this.store, found.name, newName, found.kind);
 		this.invalidateCache(this.rows());
 	}
 
@@ -845,221 +830,8 @@ export class AccessVbaWriter {
 		if (this.moduleNames().some((entry) => entry.toLowerCase() === module.toLowerCase())) {
 			this.deleteModuleRows(module, false);
 		}
-		this.deleteDesignCatalogRows(found.name, found.kind);
+		deleteDesignCatalogRows(this.store, found.name, found.kind);
 		this.invalidateCache(this.rows());
-	}
-
-	private addDesignCatalogRows(
-		name: string,
-		kind: AccessDesignKind,
-		when: number,
-		properties: Buffer,
-	): void {
-		const objects = this.table('MSysObjects');
-		const catalog = objects.rows()
-			.map((row) => decodeRowValues(row.bytes, objects.definition))
-			.filter((values): values is Map<string, AccessValue> => values !== undefined);
-		const container = catalog.find(
-			(values) => values.get('Name') === DESIGN_CONTAINERS[kind]
-				&& numberOf(values.get('Type')) === OBJECT_CONTAINER,
-		);
-		if (!container) {
-			throw new AccessVbaWriteError(
-				`The catalog has no ${DESIGN_CONTAINERS[kind]} container.`,
-			);
-		}
-		const owner = catalog.find((values) => Buffer.isBuffer(values.get('Owner')))?.get('Owner');
-		const negative = catalog
-			.map((values) => numberOf(values.get('Id')) ?? 0)
-			.filter((id) => id < 0);
-		const objectId = maxOrDefault(negative, -(2 ** 31)) + OBJECT_ID_STEP;
-		objects.insertNamedRow(new Map<string, AccessScalar>([
-			['Id', objectId], ['ParentId', numberOf(container.get('Id'))!], ['Name', name],
-			['Type', OBJECT_TYPES[kind]], ['Flags', 0],
-			['Owner', Buffer.isBuffer(owner) ? owner : null],
-			['LvProp', properties],
-			['DateCreate', when], ['DateUpdate', when],
-		]));
-		this.optionalTable('MSysNavPaneObjectIDs')?.insertNamedRow(new Map<string, AccessScalar>([
-			['Id', objectId], ['Name', name], ['Type', NAV_DESIGN_TYPES[kind]],
-		]));
-	}
-
-	private renameDesignCatalogRows(
-		name: string,
-		newName: string,
-		kind: AccessDesignKind,
-	): void {
-		const objects = this.table('MSysObjects');
-		let objectId: number | undefined;
-		for (const row of objects.rows()) {
-			const values = decodeRowValues(row.bytes, objects.definition);
-			if (numberOf(values?.get('Type')) === OBJECT_TYPES[kind]
-				&& values?.get('Name') === name) {
-				objectId = numberOf(values.get('Id'));
-				objects.updateNamedRow(row.id, new Map<string, AccessScalar>([['Name', newName]]));
-				break;
-			}
-		}
-		if (objectId === undefined) {
-			return;
-		}
-		const nav = this.optionalTable('MSysNavPaneObjectIDs');
-		for (const row of nav?.rows() ?? []) {
-			const values = decodeRowValues(row.bytes, nav!.definition);
-			if (numberOf(values?.get('Id')) === objectId) {
-				nav!.updateNamedRow(row.id, new Map<string, AccessScalar>([['Name', newName]]));
-			}
-		}
-	}
-
-	private deleteDesignCatalogRows(name: string, kind: AccessDesignKind): void {
-		const objects = this.table('MSysObjects');
-		let objectId: number | undefined;
-		for (const row of objects.rows()) {
-			const values = decodeRowValues(row.bytes, objects.definition);
-			if (numberOf(values?.get('Type')) === OBJECT_TYPES[kind]
-				&& values?.get('Name') === name) {
-				objectId = numberOf(values.get('Id'));
-				objects.deleteRow(row.id, false);
-				break;
-			}
-		}
-		if (objectId === undefined) {
-			return;
-		}
-		const nav = this.optionalTable('MSysNavPaneObjectIDs');
-		for (const row of nav?.rows() ?? []) {
-			const values = decodeRowValues(row.bytes, nav!.definition);
-			if (numberOf(values?.get('Id')) === objectId) {
-				nav!.deleteRow(row.id, false);
-			}
-		}
-		const groups = this.optionalTable('MSysNavPaneGroupToObjects');
-		for (const row of groups?.rows() ?? []) {
-			const values = decodeRowValues(row.bytes, groups!.definition);
-			if (numberOf(values?.get('ObjectID')) === objectId) {
-				groups!.deleteRow(row.id, false);
-			}
-		}
-	}
-
-	// -- the catalog -----------------------------------------------------------
-
-	private table(name: string, data?: Buffer): AccessTable {
-		const table = this.optionalTable(name, data);
-		if (!table) {
-			throw new AccessVbaWriteError(`This database has no ${name} table.`);
-		}
-		return table;
-	}
-
-	/**
-	 * A table that need not be there. Access creates the navigation-pane
-	 * tables the first time it shows the pane, so a database it has only ever
-	 * run has none, and a module that does not appear in a pane the database
-	 * does not have is not a problem to write around.
-	 */
-	private optionalTable(name: string, data?: Buffer): AccessTable | undefined {
-		const catalog = readAccessCatalog(data ?? this.store.toBuffer())
-			.find((entry) => entry.name.toLowerCase() === name.toLowerCase());
-		return catalog ? new AccessTable(this.store, catalog.definitionPage) : undefined;
-	}
-
-	private addCatalogRows(name: string, when: number): void {
-		const objects = this.table('MSysObjects');
-		const catalog = objects.rows()
-			.map((row) => decodeRowValues(row.bytes, objects.definition))
-			.filter((values): values is Map<string, AccessValue> => values !== undefined);
-		const container = catalog.find((values) => values.get('Name') === 'Modules'
-			&& numberOf(values.get('Type')) === OBJECT_CONTAINER);
-		if (!container) {
-			throw new AccessVbaWriteError('The catalog has no Modules container.');
-		}
-		// The security descriptor every catalog row carries. A module's own is
-		// the closest match, but a database with no modules yet has none, and
-		// a row without one is a row Access leaves out of AllModules.
-		const owner = (catalog.find((values) => numberOf(values.get('Type')) === OBJECT_MODULE
-			&& Buffer.isBuffer(values.get('Owner')))
-			?? catalog.find((values) => Buffer.isBuffer(values.get('Owner'))))?.get('Owner');
-		const negative = catalog
-			.map((values) => numberOf(values.get('Id')) ?? 0)
-			.filter((id) => id < 0);
-		const objectId = maxOrDefault(negative, -(2 ** 31)) + OBJECT_ID_STEP;
-		objects.insertNamedRow(new Map<string, AccessScalar>([
-			['Id', objectId], ['ParentId', numberOf(container.get('Id'))!], ['Name', name],
-			['Type', OBJECT_MODULE], ['Flags', 0],
-			['Owner', Buffer.isBuffer(owner) ? owner : null],
-			['DateCreate', when], ['DateUpdate', when],
-		]));
-		this.optionalTable('MSysNavPaneObjectIDs')?.insertNamedRow(new Map<string, AccessScalar>([
-			['Id', objectId], ['Name', name], ['Type', NAV_MODULE_TYPE],
-		]));
-		const groups = this.optionalTable('MSysNavPaneGroupToObjects');
-		if (!groups) {
-			return;
-		}
-		const positions = groups.rows()
-			.map((row) => decodeRowValues(row.bytes, groups.definition))
-			.filter((values) => numberOf(values?.get('GroupID')) === NAV_MODULE_GROUP)
-			.map((values) => numberOf(values?.get('Position')) ?? -1);
-		groups.insertNamedRow(new Map<string, AccessScalar>([
-			['GroupID', NAV_MODULE_GROUP], ['ObjectID', objectId], ['Flags', 0], ['Icon', 0],
-			['Position', maxOrDefault(positions, -1) + 1],
-		]));
-	}
-
-	private renameCatalogRows(name: string, newName: string): void {
-		const objects = this.table('MSysObjects');
-		let objectId: number | undefined;
-		for (const row of objects.rows()) {
-			const values = decodeRowValues(row.bytes, objects.definition);
-			if (numberOf(values?.get('Type')) === OBJECT_MODULE && values?.get('Name') === name) {
-				objectId = numberOf(values.get('Id'));
-				objects.updateNamedRow(row.id, new Map<string, AccessScalar>([['Name', newName]]));
-				break;
-			}
-		}
-		if (objectId === undefined) {
-			return;
-		}
-		const nav = this.optionalTable('MSysNavPaneObjectIDs');
-		for (const row of nav?.rows() ?? []) {
-			const values = decodeRowValues(row.bytes, nav!.definition);
-			if (numberOf(values?.get('Id')) === objectId) {
-				nav!.updateNamedRow(row.id, new Map<string, AccessScalar>([['Name', newName]]));
-			}
-		}
-	}
-
-	private deleteCatalogRows(name: string): void {
-		const objects = this.table('MSysObjects');
-		let objectId: number | undefined;
-		for (const row of objects.rows()) {
-			const values = decodeRowValues(row.bytes, objects.definition);
-			if (numberOf(values?.get('Type')) === OBJECT_MODULE && values?.get('Name') === name) {
-				objectId = numberOf(values.get('Id'));
-				objects.deleteRow(row.id, false);
-				break;
-			}
-		}
-		if (objectId === undefined) {
-			return;
-		}
-		const nav = this.optionalTable('MSysNavPaneObjectIDs');
-		for (const row of nav?.rows() ?? []) {
-			const values = decodeRowValues(row.bytes, nav!.definition);
-			if (numberOf(values?.get('Id')) === objectId) {
-				nav!.deleteRow(row.id, false);
-			}
-		}
-		const groups = this.optionalTable('MSysNavPaneGroupToObjects');
-		for (const row of groups?.rows() ?? []) {
-			const values = decodeRowValues(row.bytes, groups!.definition);
-			if (numberOf(values?.get('ObjectID')) === objectId) {
-				groups!.deleteRow(row.id, false);
-			}
-		}
 	}
 
 	/**
@@ -1119,78 +891,6 @@ export class AccessVbaWriter {
 		this.storage.setLongValue(row.rowId, 'Lv', bytes);
 		row.bytes = bytes;
 	}
-}
-
-/**
- * The module Access binds a design's code to. It exists only once the code
- * window has been opened, but the name is fixed either way.
- */
-export function accessDesignModuleName(kind: AccessDesignKind, name: string): string {
-	return `${kind === 'form' ? 'Form' : 'Report'}_${name}`;
-}
-
-/** The design a module holds the code of: accessDesignModuleName, read backwards. */
-export function accessDesignOfModuleName(
-	moduleName: string,
-): { kind: AccessDesignKind; name: string } | undefined {
-	const match = /^(Form|Report)_(.+)$/i.exec(moduleName);
-	return match
-		? { kind: match[1].toLowerCase() === 'form' ? 'form' : 'report', name: match[2] }
-		: undefined;
-}
-
-/**
- * The forms and reports a database holds, by name and kind. Cheaper than
- * `AccessVbaWriter.designs()`, which parses every design blob; a listing only
- * needs what the containers' own listings say is there. Each entry keeps its
- * design's bytes and its member list's, unparsed, for a caller that goes on to
- * ask what is on it.
- */
-export function readAccessDesignNames(
-	data: Buffer,
-): Array<{ name: string; kind: AccessDesignKind; blob?: Buffer; typeInfo?: Buffer }> {
-	let roots;
-	try {
-		roots = readAccessStorage(data);
-	} catch {
-		return [];
-	}
-	if (!roots) {
-		return [];
-	}
-	const out: Array<{ name: string; kind: AccessDesignKind; blob?: Buffer; typeInfo?: Buffer }> = [];
-	const walk = (nodes: readonly AccessStorageEntry[]): void => {
-		for (const node of nodes) {
-			const kind = node.name === 'Forms' ? 'form' : node.name === 'Reports' ? 'report' : undefined;
-			if (kind) {
-				const listing = node.children.find(
-					(child) => child.name.endsWith(DIR_DATA) && child.bytes,
-				);
-				const folders = new Map(node.children
-					.filter((child) => /^\d+$/.test(child.name))
-					.map((child) => [child.name, child]));
-				for (const entry of listing ? dirDataEntries(listing.bytes!) : []) {
-					// A listing can outlive the folder it names; the folder is
-					// what actually holds the design.
-					const folder = folders.get(entry.folder);
-					if (folder) {
-						const blob = folder.children.find((child) => child.name === 'Blob')?.bytes;
-						const typeInfo = folder.children.find((child) => child.name === 'TypeInfo')?.bytes;
-						out.push({
-							name: entry.name,
-							kind,
-							...(blob?.length ? { blob } : {}),
-							...(typeInfo?.length ? { typeInfo } : {}),
-						});
-					}
-				}
-				continue;
-			}
-			walk(node.children);
-		}
-	};
-	walk(roots);
-	return out;
 }
 
 /**
@@ -1280,156 +980,6 @@ export function applyAccessVbaProject(data: Buffer, project: Cfb): Buffer {
 		writer.setModuleText(module.name, module.source);
 	}
 	return writer.toBuffer();
-}
-
-function stripAttributes(source: string): string {
-	return splitModuleSource(source.replace(/\r\n?|\n/g, '\r\n')).body.join('\r\n');
-}
-
-interface ModuleBlock {
-	name: string;
-	streamName: string;
-	kind: AccessModuleKind;
-	/** MODULEOFFSET: where the compressed source starts in the stream. */
-	offset: number;
-	/** Where that offset's four bytes sit in the dir stream. */
-	offsetAt: number;
-}
-
-function moduleBlocks(dir: Buffer, codePage: number): ModuleBlock[] {
-	const out: ModuleBlock[] = [];
-	let block: Partial<ModuleBlock> & { nameUnicode?: string; streamNameUnicode?: string } = {};
-	for (const record of readDirRecords(dir)) {
-		const payload = dir.subarray(record.dataStart, record.dataEnd);
-		switch (record.id) {
-			case REC_MODULENAME:
-				block = { name: decodeCodePage(payload, codePage) };
-				break;
-			case REC_MODULENAME_UNICODE:
-				block.nameUnicode = payload.toString('utf16le');
-				break;
-			case REC_MODULESTREAMNAME:
-				block.streamName = decodeCodePage(payload, codePage);
-				break;
-			case REC_MODULESTREAMNAME_UNICODE:
-				block.streamNameUnicode = payload.toString('utf16le');
-				break;
-			case REC_MODULEOFFSET:
-				block.offset = payload.length >= 4 ? payload.readUInt32LE(0) : 0;
-				block.offsetAt = record.dataStart;
-				break;
-			case REC_MODULETYPE_PROCEDURAL:
-			case REC_MODULETYPE_CLASS:
-				if (block.name !== undefined && block.streamName !== undefined
-					&& block.offsetAt !== undefined) {
-					out.push({
-						name: trueName(block.name, block.nameUnicode, codePage),
-						streamName: trueName(block.streamName, block.streamNameUnicode, codePage),
-						kind: record.id === REC_MODULETYPE_CLASS ? 'class' : 'module',
-						offset: block.offset ?? 0,
-						offsetAt: block.offsetAt,
-					});
-					block = {};
-				}
-				break;
-			default:
-				break;
-		}
-	}
-	return out;
-}
-
-/**
- * A name whose characters the project's code page cannot hold is carried in
- * full only by the unicode record; the ANSI record beside it holds the
- * '?'-folded projection. Where the two show exactly that relationship the
- * unicode one is the real name, so lookups speak it. Anything else - a unicode
- * record absent, empty, or disagreeing in some other way - leaves the ANSI name
- * alone, since only the folding relationship proves which is which.
- */
-function trueName(ansi: string, unicode: string | undefined, codePage: number): string {
-	if (!unicode || unicode === ansi) {
-		return ansi;
-	}
-	return decodeCodePage(encodeCodePage(unicode, codePage), codePage) === ansi ? unicode : ansi;
-}
-
-/**
- * The PROJECTCODEPAGE the dir stream declares. [MS-OVBA] 2.3.4.2.1.4 makes the
- * record mandatory, so the fallback is a damaged-file path rather than a real
- * one, and it matches what the reader assumes.
- */
-function projectCodePage(dir: Buffer): number {
-	for (const record of readDirRecords(dir)) {
-		if (record.id === REC_PROJECTCODEPAGE && record.dataEnd - record.dataStart >= 2) {
-			return dir.readUInt16LE(record.dataStart);
-		}
-	}
-	return 1252;
-}
-
-/** Where a dir stream's PROJECTMODULES record starts, which ends its reference section. */
-function modulesRecordAt(dir: Buffer): number {
-	const record = readDirRecords(dir).find((one) => one.id === REC_PROJECTMODULES);
-	if (!record) {
-		throw new AccessVbaWriteError('The dir stream has no PROJECTMODULES record.');
-	}
-	return record.start;
-}
-
-/** The dir stream in front of its module section: the project's information and references. */
-function referenceSection(dir: Buffer): Buffer {
-	return dir.subarray(0, modulesRecordAt(dir));
-}
-
-/**
- * Drop the `VERSION 1.0 CLASS / BEGIN ... END` preamble a CFB class module
- * carries. An Access class module has none - its stream opens straight at the
- * attributes - so text brought in from a workbook or a `.cls` sheds it here.
- */
-function withoutClassPreamble(lines: string[]): string[] {
-	if (!/^VERSION\s/i.test(lines[0] ?? '')) {
-		return lines;
-	}
-	const end = lines.findIndex((line) => line.trim().toUpperCase() === 'END');
-	return end < 0 ? lines.slice(1) : lines.slice(end + 1);
-}
-
-/** A new module's body: whatever attribute block it carried is replaced. */
-function normalizeBody(text: string): string[] {
-	return splitModuleSource(
-		withoutClassPreamble(text.replace(/\r\n?|\n/g, '\r\n').split('\r\n')).join('\r\n'),
-	).body;
-}
-
-function assertModuleName(name: string): void {
-	if (!name || name.length > MAX_MODULE_NAME) {
-		throw new AccessVbaWriteError(`A module name is 1 to ${MAX_MODULE_NAME} characters.`);
-	}
-}
-
-/** The stamp Access puts on a row it writes: now, to the second. */
-function accessNow(): number {
-	const now = new Date();
-	now.setMilliseconds(0);
-	return now.getTime() / 86400000 + 25569;
-}
-
-function numberOf(value: AccessValue | undefined): number | undefined {
-	return typeof value === 'number' ? value : undefined;
-}
-
-function maxOrDefault(values: readonly number[], fallback: number): number {
-	if (values.length === 0) {
-		return fallback;
-	}
-	let best = values[0];
-	for (let i = 1; i < values.length; i += 1) {
-		if (values[i] > best) {
-			best = values[i];
-		}
-	}
-	return best;
 }
 
 export type { AccessModuleKind };
