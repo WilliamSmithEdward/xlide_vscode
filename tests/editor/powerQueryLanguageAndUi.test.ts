@@ -640,7 +640,7 @@ describe('Power Query M language intelligence & Excel surface', () => {
 		expect(combinedMarkup).toContain('class="sash-grip"');
 		expect(webviewCss).toContain('cursor: col-resize');
 		expect(webviewCss).toContain('cursor: row-resize');
-		expect(webviewJs).toContain('vscode.setState(savedLayout)');
+		expect(webviewJs).toContain('layoutStore.patch(savedLayout)');
 
 		// Left sidebar alignment: single-line ellipsis on query names, grouped indentation, singular "1 step"
 		expect(webviewJs).toContain('class="q-name"');

@@ -47,7 +47,7 @@
       "scan": "CodeQL javascript-typescript",
       "rule": "js/missing-origin-check",
       "path": "assets/webview/moduleSync.js",
-      "line": "window.addEventListener('message', event => {",
+      "line": "window.addEventListener('message', (event) => {",
       "reason": "Every webview page sets the CSP default-src 'none' with nonce-only scripts, so no frame can exist inside it. The only window that can post to it is VS Code's own webview host."
     },
     {
