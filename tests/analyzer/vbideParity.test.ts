@@ -224,6 +224,43 @@ describe('xlide_vbide parity (#489, #497, #502, #468/#505)', () => {
 			expect(updated).toContain('    Dim i As Long\n    For i = 1 To 10');
 		});
 
+		it('infers Double for floating-point For loop bounds/step and supports contextual keyword loop variables', () => {
+			const floatSrc = [
+				'Option Explicit',
+				'Sub StepFloat()',
+				'    For x = 0 To 1 Step 0.5',
+				'        Debug.Print x',
+				'    Next x',
+				'End Sub',
+				'',
+			].join('\n');
+
+			const floatHits = byCode(floatSrc, 'undeclared-variable', { knownIdentifiers: new Set() });
+			const xDiag = floatHits.find((d) => floatSrc.slice(d.span.start, d.span.end) === 'x');
+			expect(xDiag).toBeDefined();
+			const floatActions = resolveDiagnosticCodeActions(floatSrc, xDiag!);
+			expect(floatActions).toHaveLength(1);
+			expect(floatActions[0].title).toBe("Declare 'x' As Double in this procedure");
+			expect(floatActions[0].isPreferred).toBe(true);
+
+			const kwSrc = [
+				'Option Explicit',
+				'Sub WalkBase()',
+				'    For base = 1 To 10',
+				'        Debug.Print base',
+				'    Next base',
+				'End Sub',
+				'',
+			].join('\n');
+			const kwHits = byCode(kwSrc, 'undeclared-variable', { knownIdentifiers: new Set() });
+			const baseDiag = kwHits.find((d) => kwSrc.slice(d.span.start, d.span.end) === 'base');
+			expect(baseDiag).toBeDefined();
+			const kwActions = resolveDiagnosticCodeActions(kwSrc, baseDiag!);
+			expect(kwActions).toHaveLength(1);
+			expect(kwActions[0].title).toBe("Declare 'base' As Long in this procedure");
+			expect(kwActions[0].isPreferred).toBe(true);
+		});
+
 		it('offers preferred Declare As Variant for undeclared For Each over Collection', () => {
 			const src = [
 				'Option Explicit',

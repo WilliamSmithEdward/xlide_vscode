@@ -19,6 +19,7 @@ import {
 	absoluteSpan,
 	activeModuleMembers,
 	matchParenFrom,
+	statementTokens,
 	statementTokensAfterLeadingLabel,
 	tokenName,
 	tokenText
@@ -255,7 +256,7 @@ function redimTargetFromGroup(
 	};
 }
 
-export function comparableArrayBoundKey(
+function comparableArrayBoundKey(
 	toks: readonly VbaToken[],
 ): { key?: string; lowerKey?: string; lowerValue?: number; upperValue?: number } {
 	const toIndex = toks.findIndex((tok) => tokenText(tok) === 'to');
@@ -535,4 +536,63 @@ export function moduleOptionBase(mod: ModuleNode, activity: ConditionalActivityT
 		}
 	}
 	return 0;
+}
+
+/** One dimension of an array whose bounds the code fixes. */
+export interface ArrayDimensionBound {
+	lower: number;
+	upper: number;
+	/** False when the lower bound came from Option Base rather than the text. */
+	explicitLower: boolean;
+}
+
+/**
+ * Parses the literal bounds of a fixed-size array declaration, one entry per
+ * dimension. Undefined unless every dimension's upper bound (and any explicit
+ * lower bound) folds to a literal integer. A dimension with no `To` takes
+ * Option Base as its lower bound (issue #120: `Option Base 1` then `Dim a(3)`
+ * refuses `a(0)`).
+ */
+export function parseFixedArrayBoundsForDecl(
+	source: string,
+	decl: { span: Span },
+	optionBase: number,
+): ArrayDimensionBound[] | undefined {
+	const toks = statementTokens(source, decl.span);
+	const open = toks.findIndex((tok) => tok.rawText === '(');
+	if (open < 0) {
+		return undefined;
+	}
+	const close = matchParenFrom(toks, open);
+	if (close < 0) {
+		return undefined;
+	}
+	return literalDimensions(toks.slice(open + 1, close), optionBase);
+}
+
+/** The bounds a parenthesised bounds list states, `2, 1 To 3`, when every one is a literal. */
+export function literalDimensions(inner: readonly VbaToken[], optionBase: number): ArrayDimensionBound[] | undefined {
+	const dims = splitTopLevelTokenGroups(inner, ',')
+		.map((part) => part.filter((tok) => tok.kind !== 'comment'))
+		.filter((dimTokens) => dimTokens.length > 0);
+	if (dims.length === 0) {
+		return undefined;
+	}
+	const out: ArrayDimensionBound[] = [];
+	for (const dim of dims) {
+		const bound = comparableArrayBoundKey(dim);
+		if (bound.upperValue === undefined) {
+			return undefined; // a Const or variable bound is not statically known
+		}
+		const hasTo = dim.some((tok) => tokenText(tok) === 'to');
+		if (hasTo && bound.lowerValue === undefined) {
+			return undefined;
+		}
+		out.push({
+			lower: bound.lowerValue ?? optionBase,
+			upper: bound.upperValue,
+			explicitLower: bound.lowerValue !== undefined,
+		});
+	}
+	return out;
 }

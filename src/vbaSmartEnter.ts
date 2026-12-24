@@ -458,7 +458,12 @@ export function isSmartBlockClosedAhead(
         for (let i = openerIdx + 1; i < strippedLines.length; i++) {
             const t = strippedLines[i].trim();
             if (!t) { continue; }
-            if (endRe.test(t)) { return true; }
+            for (const seg of splitColonStatements(t)) {
+                const s = seg.trim();
+                if (!s) { continue; }
+                const afterLabel = s.replace(/^[\p{L}_][\p{L}\p{M}\p{N}_]*:\s*/u, '');
+                if (endRe.test(afterLabel)) { return true; }
+            }
             if (isProcedureOpener(t) || PROCEDURE_CLOSER_RE.test(t)) { return false; }
         }
         return false;

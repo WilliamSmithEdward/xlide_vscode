@@ -134,6 +134,13 @@ describe('VBIDE UX parity (#507, #472, #475, #494, #515)', () => {
                 opener!,
             )).toBe(true);
 
+            // Already closed on a labeled or colon-separated line -> true.
+            expect(isSmartBlockClosedAhead(
+                ['Sub A()', '    On Error GoTo ErrHandler', '    ', 'CleanExit: On Error GoTo 0', 'End Sub'],
+                1,
+                opener!,
+            )).toBe(true);
+
             // Only closed in a later procedure -> false (stops at End Sub).
             expect(isSmartBlockClosedAhead(
                 [

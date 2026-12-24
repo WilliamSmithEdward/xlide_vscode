@@ -365,7 +365,7 @@ export function checkUndeclaredVariables(
 						'assignmentTarget',
 						() => (
 							loopTarget.kind === 'for'
-								? 'Long'
+								? (loopTarget.isFloatingPoint ? 'Double' : 'Long')
 								: forEachElementType(source, span, loopTarget.collectionTokens, ctxForTypes)
 						),
 					);
@@ -659,7 +659,7 @@ function forLoopVariableTarget(
 	source: string,
 	span: Span,
 ):
-	| { kind: 'for'; name: string; span: Span }
+	| { kind: 'for'; name: string; span: Span; isFloatingPoint: boolean }
 	| { kind: 'forEach'; name: string; span: Span; collectionTokens: VbaToken[] }
 	| undefined {
 	const toks = statementTokens(source, span);
@@ -674,7 +674,9 @@ function forLoopVariableTarget(
 	if (tokenText(second) === 'each') {
 		const varTok = toks[first + 2];
 		const inTok = toks[first + 3];
-		const name = varTok && varTok.kind === 'identifier' ? tokenName(varTok) : undefined;
+		const name = varTok && (varTok.kind === 'identifier' || varTok.kind === 'keyword')
+			? tokenName(varTok)
+			: undefined;
 		if (!name || tokenText(inTok) !== 'in') {
 			return undefined;
 		}
@@ -692,15 +694,45 @@ function forLoopVariableTarget(
 			collectionTokens,
 		};
 	}
-	const name = second.kind === 'identifier' ? tokenName(second) : undefined;
+	const name = (second.kind === 'identifier' || second.kind === 'keyword') ? tokenName(second) : undefined;
 	if (!name || toks[first + 2]?.rawText !== '=') {
 		return undefined;
+	}
+	let isFloatingPoint = false;
+	for (let i = first + 3; i < toks.length; i++) {
+		if (toks[i].kind === 'comment' || toks[i].kind === 'colon') {
+			break;
+		}
+		if (toks[i].kind === 'floatLiteral') {
+			isFloatingPoint = true;
+			break;
+		}
 	}
 	return {
 		kind: 'for',
 		name,
 		span: absoluteSpan(span, second),
+		isFloatingPoint,
 	};
+}
+
+function usableElementTypeName(raw: string | undefined): string | undefined {
+	const trimmed = raw?.trim();
+	if (!trimmed) {
+		return undefined;
+	}
+	const shortName = trimmed.includes('.') ? trimmed.slice(trimmed.lastIndexOf('.') + 1) : trimmed;
+	const shortLower = shortName.toLowerCase();
+	if (
+		!shortName ||
+		shortLower === 'variant' ||
+		shortLower === 'object' ||
+		shortLower === 'any' ||
+		/\(\s*\)$/.test(shortName)
+	) {
+		return undefined;
+	}
+	return shortName;
 }
 
 /**
@@ -742,25 +774,15 @@ function forEachElementType(
 		return 'Range';
 	}
 	const hostItem = resolveHostMember(qualifiedHost, 'Item', ctx.model);
-	const hostReturns = hostItem?.returns?.trim();
-	if (hostReturns) {
-		const shortName = hostReturns.includes('.') ? hostReturns.slice(hostReturns.lastIndexOf('.') + 1) : hostReturns;
-		const shortLower = shortName.toLowerCase();
-		if (shortName && shortLower !== 'variant' && shortLower !== 'object' && shortLower !== 'any' && !/\(\s*\)$/.test(shortName)) {
-			return shortName;
-		}
+	const hostShort = usableElementTypeName(hostItem?.returns);
+	if (hostShort) {
+		return hostShort;
 	}
 	const classShort = lower.includes('.') ? lower.slice(lower.lastIndexOf('.') + 1) : lower;
 	const projectClass = ctx.projectClassMembers?.find((cls) => cls.name.toLowerCase() === classShort);
-	const defaultMemberReturns = projectClass?.members.find((mem) => mem.defaultMember)?.returns?.trim();
-	if (defaultMemberReturns) {
-		const shortName = defaultMemberReturns.includes('.')
-			? defaultMemberReturns.slice(defaultMemberReturns.lastIndexOf('.') + 1)
-			: defaultMemberReturns;
-		const shortLower = shortName.toLowerCase();
-		if (shortName && shortLower !== 'variant' && shortLower !== 'object' && shortLower !== 'any' && !/\(\s*\)$/.test(shortName)) {
-			return shortName;
-		}
+	const memberShort = usableElementTypeName(projectClass?.members.find((mem) => mem.defaultMember)?.returns);
+	if (memberShort) {
+		return memberShort;
 	}
 	return 'Variant';
 }

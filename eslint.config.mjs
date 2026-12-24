@@ -136,6 +136,7 @@ export default [
   },
   {
     files: [
+      'assets/webview/globalSettings.js',
       'assets/webview/projectAnalysis.js',
       'assets/webview/vbaTestResults.js',
       'assets/webview/vbaTests.js',

@@ -1,6 +1,4 @@
         const vscode = acquireVsCodeApi();
-        const toast = document.getElementById('toast');
-        let toastTimer;
 
         for (const input of document.querySelectorAll('input[data-setting-kind="text"]')) {
             if (input.dataset.committedValue === undefined) {
@@ -14,21 +12,11 @@
         document.getElementById('ruleList')?.addEventListener('scroll', persistGlobalSettingsState, { passive: true });
         document.getElementById('overrideList')?.addEventListener('scroll', persistGlobalSettingsState, { passive: true });
 
-        function showToast(message) {
-            toast.textContent = message;
-            toast.classList.add('visible');
-            toast.setAttribute('data-state', 'open');
-            clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => {
-                toast.classList.remove('visible');
-                toast.removeAttribute('data-state');
-            }, 2600);
-        }
-
-        if (toast && (toast.classList.contains('visible') || toast.getAttribute('data-state') === 'open')) {
-            toastTimer = setTimeout(() => {
-                toast.classList.remove('visible');
-                toast.removeAttribute('data-state');
+        const initialToast = document.getElementById('toast');
+        if (initialToast && (initialToast.classList.contains('visible') || initialToast.getAttribute('data-state') === 'open')) {
+            setTimeout(() => {
+                initialToast.classList.remove('visible');
+                initialToast.removeAttribute('data-state');
             }, 2600);
         }
 
@@ -118,6 +106,9 @@
         document.addEventListener('click', (event) => {
             const resetAllBtn = event.target.closest?.('button[data-action="resetAllSettings"]');
             if (resetAllBtn) {
+                for (const input of document.querySelectorAll('input[data-setting-kind="text"]')) {
+                    input.value = input.dataset.committedValue ?? input.getAttribute('value') ?? '';
+                }
                 persistGlobalSettingsState();
                 vscode.postMessage({
                     type: 'resetAllSettings'

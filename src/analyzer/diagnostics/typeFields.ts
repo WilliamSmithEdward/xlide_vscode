@@ -10,7 +10,7 @@ import type { buildModuleSymbols } from '../symbols/buildModuleSymbols';
 import type { VbaSymbol } from '../symbols/symbolModel';
 import { procedureSymbolFor } from './analysisContext';
 import { blockHeaderStatements } from './blockHeaders';
-import { parseFixedArrayBoundsForDecl, type ArrayDimensionBound } from './rules/arrays';
+import { parseFixedArrayBoundsForDecl, type ArrayDimensionBound } from './rules/arraysTokens';
 import { collectModuleLiteralIntegerConstants } from './constExpr';
 import { splitTopLevelTokenGroups, statementTokensCached } from '../lexer/tokenHelpers';
 import { activeModuleMembers, isInactiveNode, matchParenFrom, statementTokensAfterLeadingLabel, tokenName, tokenText } from './walker';

@@ -22,7 +22,7 @@ import {
     type XlideGlobalSettingsProblem,
 } from './globalSettings';
 import { escapeAttr, escapeHtml, randomNonce, scriptJson } from './webview/html';
-import { webviewHeadHtml } from './webview/page';
+import { webviewHeadHtml, WEBVIEW_TOAST_SCRIPT } from './webview/page';
 import { getStarfallCss } from './webview/starfallCss';
 import { renderLocalizedWebviewTemplate, renderWebviewTemplate } from './webview/templates';
 import { registerXlideCommand } from './xlideCommandRegistration';
@@ -81,6 +81,7 @@ const SETTING_SECTIONS: ReadonlyArray<{ id: XlideGlobalSettingSection; titleKey:
 function registerXlideGlobalSettingsWebview(out: vscode.OutputChannel): vscode.Disposable {
     let panel: vscode.WebviewPanel | undefined;
     let renderDirty = false;
+    let suppressConfigRender = false;
 
     const render = (initialError?: string) => {
         if (!panel) {
@@ -121,15 +122,30 @@ function registerXlideGlobalSettingsWebview(out: vscode.OutputChannel): vscode.D
         let messageQueue: Promise<void> = Promise.resolve();
         panel.webview.onDidReceiveMessage((message: XlideGlobalSettingsMessage) => {
             const run = messageQueue.then(async () => {
+                const isBulkReset = message?.type === 'resetAllSettings';
+                if (isBulkReset) {
+                    suppressConfigRender = true;
+                }
                 try {
                     // The xlide configuration watcher below is the single render
                     // trigger for applied updates; rendering here too would rebuild
                     // the document twice per change.
-                    await applyXlideGlobalSettingsMessage(
+                    const applied = await applyXlideGlobalSettingsMessage(
                         vscode.workspace.getConfiguration('xlide'),
                         message,
                     );
+                    if (isBulkReset) {
+                        suppressConfigRender = false;
+                        if (applied && panel) {
+                            if (panel.visible !== false) {
+                                render();
+                            } else {
+                                renderDirty = true;
+                            }
+                        }
+                    }
                 } catch (err) {
+                    suppressConfigRender = false;
                     const error = errorMessage(err);
                     const message = uiT('ui.webviews.globalSettings.updateFailed', { error });
                     out.appendLine(`[globalSettings] Settings update failed: ${error}`);
@@ -160,11 +176,15 @@ function registerXlideGlobalSettingsWebview(out: vscode.OutputChannel): vscode.D
             }
             panel = undefined;
             renderDirty = false;
+            suppressConfigRender = false;
         });
         render();
     });
 
     const configWatcher = vscode.workspace.onDidChangeConfiguration((event) => {
+        if (suppressConfigRender) {
+            return;
+        }
         if (affectsNonLanguageXlideSetting(event)) {
             if (panel && panel.visible !== false) {
                 render();
@@ -276,6 +296,7 @@ function renderXlideGlobalSettingsHtml(
             title: uiT(section.titleKey),
         })).join('\n        '),
         toastText: initialError ? escapeHtml(initialError) : '',
+        toastScript: WEBVIEW_TOAST_SCRIPT,
         js,
     };
     return renderLocalizedWebviewTemplate({

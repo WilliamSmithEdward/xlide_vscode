@@ -60,6 +60,7 @@ describe('shared webview abstractions', () => {
 					problemBanner: '',
 					sections: '<section>XLIDE Global Settings</section>',
 					toastText: '',
+					toastScript: '',
 					js: 'console.log("XLIDE Global Settings");',
 				},
 				localizedReplacements: [
