@@ -6,6 +6,7 @@
 import * as vscode from 'vscode';
 import { errorMessage } from '../util/errors';
 import { renderWebviewErrorPageHtml } from './page';
+import { bridgeWebviewMessages } from './panelRegistry';
 import type { DesignerMessage, GestureMessage } from '../vba/oforms/designerMessages';
 import { setActiveFormDesigner, type FormLaunchTargetSource } from '../vbaFormLaunchTarget';
 import { getActiveUiLanguage, getActiveUiTextDirection, getUiMessageSlice, onDidChangeUiLanguage } from '../uiI18n';
@@ -63,8 +64,8 @@ export function createFormDesignerHost(options: FormDesignerHostOptions): FormDe
 		void panel.webview.postMessage(message).then(undefined, () => undefined);
 	};
 
-	const enqueue = (work: () => Promise<void>): void => {
-		queue = queue.then(async () => {
+	const enqueue = (work: () => Promise<void>): Promise<void> => {
+		const next = queue.then(async () => {
 			if (disposed) { return; }
 			await work();
 		}).catch((err) => {
@@ -72,6 +73,8 @@ export function createFormDesignerHost(options: FormDesignerHostOptions): FormDe
 				void vscode.window.showErrorMessage(`XLIDE: ${errorMessage(err)}`);
 			}
 		});
+		queue = next;
+		return next;
 	};
 
 	const render = async (selected?: string): Promise<void> => {
@@ -131,38 +134,51 @@ export function createFormDesignerHost(options: FormDesignerHostOptions): FormDe
 		setActiveFormDesigner(panelOwner, e.webviewPanel.active ? resolveLaunchTarget : undefined);
 	});
 
-	const messageListener = panel.webview.onDidReceiveMessage((message: DesignerMessage) => {
-		switch (message.type) {
-			case 'openHandler':
-				if (options.queueOpenHandler) {
-					enqueue(() => options.onOpenHandler(message.name, message.event));
-				} else {
-					void options.onOpenHandler(message.name, message.event);
+	const messageListener = bridgeWebviewMessages<DesignerMessage>(
+		panel.webview,
+		async (message) => {
+			switch (message.type) {
+				case 'openHandler':
+					if (options.queueOpenHandler) {
+						await enqueue(() => options.onOpenHandler(message.name, message.event));
+					} else {
+						await options.onOpenHandler(message.name, message.event);
+					}
+					break;
+				case 'paste':
+					await enqueue(() => options.onPaste ? options.onPaste(message.names) : options.onGesture(message));
+					break;
+				case 'removeMany':
+					await enqueue(() => options.onRemoveMany ? options.onRemoveMany(message.names) : options.onGesture(message));
+					break;
+				case 'markupEdit':
+					await enqueue(() => options.onMarkupEdit(message.text));
+					break;
+				case 'docUndo':
+					await enqueue(async () => { await vscode.commands.executeCommand('undo'); });
+					break;
+				case 'docRedo':
+					await enqueue(async () => { await vscode.commands.executeCommand('redo'); });
+					break;
+				case 'docSave':
+					await enqueue(async () => { await vscode.workspace.save(document.uri); });
+					break;
+				default:
+					await enqueue(() => options.onGesture(message));
+					break;
+			}
+		},
+		{
+			serialized: true,
+			bypassQueue: (message) => message.type === 'openHandler' && !options.queueOpenHandler,
+			postError: false,
+			onError: (err) => {
+				if (!disposed) {
+					void vscode.window.showErrorMessage(`XLIDE: ${errorMessage(err)}`);
 				}
-				break;
-			case 'paste':
-				enqueue(() => options.onPaste ? options.onPaste(message.names) : options.onGesture(message));
-				break;
-			case 'removeMany':
-				enqueue(() => options.onRemoveMany ? options.onRemoveMany(message.names) : options.onGesture(message));
-				break;
-			case 'markupEdit':
-				enqueue(() => options.onMarkupEdit(message.text));
-				break;
-			case 'docUndo':
-				enqueue(async () => { await vscode.commands.executeCommand('undo'); });
-				break;
-			case 'docRedo':
-				enqueue(async () => { await vscode.commands.executeCommand('redo'); });
-				break;
-			case 'docSave':
-				enqueue(async () => { await vscode.workspace.save(document.uri); });
-				break;
-			default:
-				enqueue(() => options.onGesture(message));
-				break;
-		}
-	});
+			},
+		},
+	);
 
 	const languageListener = onDidChangeUiLanguage(() => {
 		if (disposed) { return; }

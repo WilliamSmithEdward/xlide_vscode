@@ -1,17 +1,20 @@
 import * as vscode from 'vscode';
 import type { VbaTestCase, VbaTestRunItem, VbaTestRunReport, VbaTestRunSummary } from './vbaTestRunner';
 import { describeVbaTestSelection, summarizeVbaTestRun } from './vbaTestRunner';
-import { escapeAttr, escapeHtml, randomNonce, scriptJson } from './webview/html';
+import { escapeAttr, escapeHtml, scriptJson } from './webview/html';
 import {
     statHtml,
-    webviewHeadHtml,
     WEBVIEW_TOAST_HTML,
     WEBVIEW_TOAST_SCRIPT,
 } from './webview/page';
-import { bridgeWebviewMessages, createWebviewPanelRegistry } from './webview/panelRegistry';
-import { getStarfallCss } from './webview/starfallCss';
-import { renderLocalizedWebviewTemplate, renderWebviewTemplate } from './webview/templates';
-import { getActiveUiLanguage, hasActiveUiMessages, onDidChangeUiLanguage, uiT } from './uiI18n';
+import {
+    bindWebviewLanguageRefresh,
+    bridgeWebviewMessages,
+    createWebviewPanelRegistry,
+    registerOwnedPanel,
+} from './webview/panelRegistry';
+import { renderStarfallWebviewHtml, renderWebviewTemplate } from './webview/templates';
+import { getActiveUiLanguage, hasActiveUiMessages, uiT } from './uiI18n';
 import './uiI18nWebviewsCatalog';
 
 export interface VbaTestResultsOptions {
@@ -102,27 +105,22 @@ export function openVbaTestResults(
         }
         await panel.webview.postMessage({ type: 'rerunComplete' });
     });
-    const languageSub = onDidChangeUiLanguage(() => {
+    const languageSub = bindWebviewLanguageRefresh(panel, () => {
         panel.title = uiT('ui.webviews.vbaTestResults.panelTitle', { projectName: entry.report.projectName });
         panel.webview.html = renderVbaTestResultsHtml(entry.report, {
             canRerunFailed: Boolean(entry.options.onRerunFailed),
             isRunning: Boolean(entry.running),
         });
     });
-    panel.onDidDispose(() => {
+    registerOwnedPanel(context.subscriptions, panel, () => {
         languageSub.dispose();
         messageSub.dispose();
         openVbaTestResultsPanels.delete(report.filePath);
-        const subIdx = context.subscriptions.indexOf(panel);
-        if (subIdx >= 0) {
-            context.subscriptions.splice(subIdx, 1);
-        }
     });
     panel.webview.html = renderVbaTestResultsHtml(report, {
         canRerunFailed: Boolean(options.onRerunFailed),
         isRunning: Boolean(entry.running),
     });
-    context.subscriptions.push(panel);
     return panel;
 }
 
@@ -139,7 +137,6 @@ export function renderVbaTestResultsHtml(
     report: VbaTestRunReport,
     options: VbaTestResultsRenderOptions = {},
 ): string {
-    const nonce = randomNonce();
     const summary = summarizeVbaTestRun(report);
     const selectionDescription = describeVbaTestSelection(report.discovery.selection);
     const timing = runTimingSummary(report);
@@ -173,12 +170,11 @@ export function renderVbaTestResultsHtml(
         );
     }
 
-    return renderLocalizedWebviewTemplate({
-        assetRelativePath: 'assets/webview/vbaTestResults.html',
-        substitutions: { nonce },
+    return renderStarfallWebviewHtml({
+        htmlAssetPath: 'assets/webview/vbaTestResults.html',
+        title: uiT('ui.webviews.vbaTestResults.title'),
+        js,
         slots: {
-            head: webviewHeadHtml(nonce, uiT('ui.webviews.vbaTestResults.title')),
-            css: getStarfallCss(),
             subtitle: escapeHtml(
                 selectionDescription
                     ? `${report.projectName} - ${selectionDescription}`
@@ -215,7 +211,6 @@ export function renderVbaTestResultsHtml(
             contract: escapeHtml(report.discovery.contract),
             toastHtml: WEBVIEW_TOAST_HTML,
             toastScript: WEBVIEW_TOAST_SCRIPT,
-            js,
         },
         localizedReplacements: [
             ['<h1>XLIDE VBA Test Results</h1>', `<h1>${escapeHtml(uiT('ui.webviews.vbaTestResults.title'))}</h1>`],

@@ -77,11 +77,10 @@
   }
 
   & .stat {
+    @include xlide-surface;
     min-width: 0;
     overflow-wrap: break-word;
-    border: 1px solid var(--sf-color-border);
     background: var(--sf-color-surface-sidebar-elevated);
-    border-radius: var(--sf-radius-md);
     padding: 12px;
   }
 
@@ -175,8 +174,7 @@
   & .contract,
   & .tag,
   & .outputLine {
-    direction: ltr;
-    unicode-bidi: isolate;
+    @include xlide-ltr-isolate;
   }
 
   & .testNameLink,
@@ -215,16 +213,14 @@
   }
 
   & .status {
-    display: inline-block;
+    @include xlide-badge;
+    @include xlide-truncate;
     min-width: 0;
     max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    border-radius: var(--sf-radius-pill);
     padding: 3px 9px;
     line-height: 1.55;
     text-align: center;
+    font-size: inherit;
     font-weight: 650;
   }
 
@@ -263,13 +259,12 @@
   }
 
   & .tag {
+    @include xlide-badge;
     border: 1px solid var(--sf-color-border);
-    border-radius: var(--sf-radius-pill);
     padding: 1px 8px;
     color: var(--sf-color-muted);
     background: color-mix(in srgb, var(--sf-color-accent-blue) 14%, transparent);
-    font-weight: 600;
-    line-height: 1.45;
+    font-size: inherit;
   }
 
   & .contract {

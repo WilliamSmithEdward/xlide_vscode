@@ -29,7 +29,7 @@ import {
     type XlideSidebarProjectChoice,
 } from './xlideSidebarModel';
 import { measurePerformance, startPerformanceTrace } from './performanceTrace';
-import { escapeAttr, escapeHtml, randomNonce } from './webview/html';
+import { escapeAttr, escapeHtml, randomNonce, scriptJson } from './webview/html';
 import { webviewHeadHtml } from './webview/page';
 import { getStarfallCss } from './webview/starfallCss';
 import { errorMessage } from './util/errors';
@@ -428,13 +428,13 @@ async function sidebarProjectForPath(
 
 function renderXlideSidebarHtml(sections: readonly XlideSidebarNode[], page: XlideSidebarPageOptions = {}): string {
     const nonce = randomNonce();
-    const sidebarI18nJson = JSON.stringify({
+    const sidebarI18nJson = scriptJson({
         copy: uiT('ui.views.sidebar.dialogCopy'),
         copied: uiT('ui.views.sidebar.dialogCopied'),
         copiedStatus: uiT('ui.views.sidebar.dialogCopiedStatus'),
         copyFailedStatus: uiT('ui.views.sidebar.dialogCopyFailedStatus'),
         settingChangeFailed: uiT('ui.views.sidebar.dialogSettingChangeFailed'),
-    }).replace(/</g, '\\u003c');
+    });
     const lang = escapeAttr(getActiveUiLanguage());
     const dir = getActiveUiTextDirection();
     return `<!DOCTYPE html>

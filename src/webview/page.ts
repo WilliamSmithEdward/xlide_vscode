@@ -32,15 +32,30 @@ export function webviewHeadHtml(nonce: string, title: string, options: WebviewHe
     <title>${escapeHtml(title)}</title>`;
 }
 
-/** Script-free error page shared by the feature panels, styled with StarfallCSS. */
-export function renderWebviewErrorPageHtml(options: {
+export interface WebviewMessagePageOptions {
     title: string;
     heading: string;
-    subtitle: string;
-    error: string;
+    subtitle?: string;
+    /** Optional pre-escaped HTML body inserted below the subtitle. */
+    bodyHtml?: string;
     help?: string;
-}): string {
+}
+
+/** Script-free status/message page shared by feature panels, styled with StarfallCSS. */
+export function renderWebviewMessagePageHtml(options: WebviewMessagePageOptions): string {
     const nonce = randomNonce();
+    const lines = [
+        `<h1 data-sf="xlide-heading">${escapeHtml(options.heading)}</h1>`,
+    ];
+    if (options.subtitle !== undefined) {
+        lines.push(`<div class="subtle" data-sf="xlide-subtle">${escapeHtml(options.subtitle)}</div>`);
+    }
+    if (options.bodyHtml) {
+        lines.push(options.bodyHtml);
+    }
+    if (options.help) {
+        lines.push(`<div class="help" data-sf="xlide-subtle mt:3">${escapeHtml(options.help)}</div>`);
+    }
     return /* html */`<!DOCTYPE html>
 <html lang="${escapeAttr(getActiveUiLanguage())}" dir="${getActiveUiTextDirection()}">
 <head>
@@ -51,13 +66,27 @@ ${getStarfallCss()}
 </head>
 <body data-sf="xlide-page">
     <main data-sf="xlide-main">
-        <h1 data-sf="xlide-heading">${escapeHtml(options.heading)}</h1>
-        <div class="subtle" data-sf="xlide-subtle">${escapeHtml(options.subtitle)}</div>
-        <div class="error" data-sf="xlide-error-box">${escapeHtml(options.error)}</div>
-        ${options.help ? `<div class="help" data-sf="xlide-subtle mt:3">${escapeHtml(options.help)}</div>` : ''}
+        ${lines.join('\n        ')}
     </main>
 </body>
 </html>`;
+}
+
+/** Script-free error page shared by the feature panels, styled with StarfallCSS. */
+export function renderWebviewErrorPageHtml(options: {
+    title: string;
+    heading: string;
+    subtitle: string;
+    error: string;
+    help?: string;
+}): string {
+    return renderWebviewMessagePageHtml({
+        title: options.title,
+        heading: options.heading,
+        subtitle: options.subtitle,
+        bodyHtml: `<div class="error" data-sf="xlide-error-box">${escapeHtml(options.error)}</div>`,
+        help: options.help,
+    });
 }
 
 export function statHtml(value: string | number, label: string): string {

@@ -6,10 +6,8 @@ import { moduleIdentityKey, projectIdentityKey } from './projectIdentity';
 import { workspaceUriFor } from './util/workspaceUris';
 import { errorMessage } from './util/errors';
 import { readExtensionTextAsset } from './extensionAssets';
-import { escapeAttr, escapeHtml, randomNonce, scriptJson } from './webview/html';
-import { webviewHeadHtml } from './webview/page';
-import { getStarfallCss } from './webview/starfallCss';
-import { renderLocalizedWebviewTemplate } from './webview/templates';
+import { escapeAttr, escapeHtml, scriptJson } from './webview/html';
+import { renderStarfallWebviewHtml } from './webview/templates';
 import { moduleSearchChangePreview, moduleSearchPreviewer, moduleSearchReplacement, validateModuleSearchMatches,
     type ModuleSearchMatch, type ModuleSearchQuery } from './moduleSearchModel';
 import { hasActiveUiMessages, onDidChangeUiLanguage, uiT } from './uiI18n';
@@ -344,18 +342,15 @@ export class ModuleSearchPanel implements vscode.Disposable {
 }
 
 export function renderModuleSearchHtml(): string {
-    const nonce = randomNonce();
     const worker = readExtensionTextAsset('assets/webview/moduleSearchWorker.js');
     const ui = localizeModuleSearchScript(readExtensionTextAsset('assets/webview/moduleSearch.js'));
-    return renderLocalizedWebviewTemplate({
-        assetRelativePath: 'assets/webview/moduleSearch.html',
-        substitutions: { nonce },
-        slots: {
-            head: webviewHeadHtml(nonce, uiT('ui.webviews.moduleSearch.panelTitle'), { workerSrc: 'blob:' }),
-            css: getStarfallCss(),
-            worker: scriptJson(worker),
-            script: ui,
-        },
+    return renderStarfallWebviewHtml({
+        htmlAssetPath: 'assets/webview/moduleSearch.html',
+        title: uiT('ui.webviews.moduleSearch.panelTitle'),
+        headOptions: { workerSrc: 'blob:' },
+        js: ui,
+        jsSlotName: 'script',
+        slots: { worker: scriptJson(worker) },
         transformLocalizedHtml: localizeModuleSearchHtml,
     });
 }

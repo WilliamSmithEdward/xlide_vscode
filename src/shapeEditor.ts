@@ -21,10 +21,8 @@ import {
 import type { ShapeMacro } from './vba/projectService';
 import { shapeKindLabel } from './shapeRows';
 import { runWriteWithHostCoordination } from './officeWriteCoordinator';
-import { escapeHtml, randomNonce, scriptJson } from './webview/html';
-import { webviewHeadHtml } from './webview/page';
-import { getStarfallCss } from './webview/starfallCss';
-import { renderLocalizedWebviewTemplate, renderWebviewTemplate } from './webview/templates';
+import { escapeHtml, scriptJson } from './webview/html';
+import { renderStarfallWebviewHtml, renderWebviewTemplate } from './webview/templates';
 import { errorMessage } from './util/errors';
 import { isProjectLockedError, projectIdentityKey, reportProjectLocked } from './xlideFileSystem';
 import { formatChangeSummary, withWriteAudit } from './xlideWriteAudit';
@@ -348,7 +346,6 @@ function findByPath(shapes: readonly ShapeInfo[], names: readonly string[]): Sha
 
 /** The editor's page for a model. */
 export function renderShapeEditorHtml(model: ShapeEditorWebviewModel): string {
-	const nonce = randomNonce();
 	const headTitle = model.mode === 'add'
 		? uiT('ui.webviews.shapeEditor.headTitleAdd')
 		: uiT('ui.webviews.shapeEditor.panelTitleEdit', { shapeName: model.shape!.name });
@@ -374,15 +371,11 @@ export function renderShapeEditorHtml(model: ShapeEditorWebviewModel): string {
 		}
 	}
 
-	return renderLocalizedWebviewTemplate({
-		assetRelativePath: 'assets/webview/shapeEditor.html',
-		substitutions: { nonce },
-		slots: {
-			head: webviewHeadHtml(nonce, headTitle),
-			css: getStarfallCss(),
-			modelJson,
-			js,
-		},
+	return renderStarfallWebviewHtml({
+		htmlAssetPath: 'assets/webview/shapeEditor.html',
+		title: headTitle,
+		js,
+		slots: { modelJson },
 		localizedReplacements: [
 			['<h2 id="generalHeading">Shape</h2>', `<h2 id="generalHeading">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.shapeHeading'))}</h2>`],
 			['<label for="type">Type</label>', `<label for="type">${escapeHtml(uiT('ui.webviews.shapeEditor.ui.type'))}</label>`],

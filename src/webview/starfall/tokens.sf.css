@@ -80,6 +80,10 @@
   color-designer-fg: #cccccc;
   color-designer-fg-strong: #ffffff;
   color-designer-muted: #9a9a9a;
+  color-designer-border: #555555;
+  color-designer-control-fg: #dddddd;
+  color-designer-muted-border: #4a4a4a;
+  color-designer-code-fg: #d4d4d4;
   color-designer-ole-fg: #595959;
   color-designer-diag: #ff6b6b;
   color-designer-picked-at: #cfe3f5;
@@ -95,13 +99,25 @@
   color-sidebar-accent-bg: color-mix(in srgb, #2d5f94 82%, var(--vscode-sideBar-background, #252526));
   color-sidebar-accent-hover: color-mix(in srgb, #376fa8 84%, var(--vscode-sideBar-background, #252526));
   color-sidebar-accent-border: color-mix(in srgb, #2d5f94 72%, var(--vscode-dropdown-border, #3c3c3c));
+  color-backdrop: rgba(0, 0, 0, 0.45);
   font-ui: var(--vscode-font-family, system-ui, -apple-system, sans-serif);
   font-mono: var(--vscode-editor-font-family, ui-monospace, Consolas, monospace);
   font-size-ui: var(--vscode-font-size, 13px);
   font-size-mono: var(--vscode-editor-font-size, 12px);
+  radius-2xs: 2px;
+  radius-xs: 3px;
   radius-sm: 4px;
   radius-md: 6px;
   radius-pill: 999px;
+  shadow-sm: 0 4px 12px rgba(0, 0, 0, 0.28);
+  shadow-md: 0 8px 22px rgba(0, 0, 0, 0.32);
+  shadow-lg: 0 12px 28px rgba(0, 0, 0, 0.45);
+  z-sticky: 10;
+  z-menu: 40;
+  z-dialog: 50;
+  z-tooltip: 100;
+  duration-fast: 70ms;
+  duration-base: 120ms;
 }
 
 @theme dark {

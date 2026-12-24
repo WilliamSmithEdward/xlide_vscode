@@ -8,7 +8,7 @@
   }
 
   & .dialog.form-selected {
-    outline: 1px dashed #0e639c;
+    outline: 1px dashed var(--sf-color-btn-bg);
     outline-offset: 2px;
   }
 
@@ -17,7 +17,7 @@
     width: 7px;
     height: 7px;
     background: #fff;
-    border: 1px solid #0e639c;
+    border: 1px solid var(--sf-color-btn-bg);
     z-index: 7;
   }
 
@@ -166,7 +166,7 @@
   }
 
   & .ctl.selected {
-    outline: 1px dashed #0e639c;
+    outline: 1px dashed var(--sf-color-btn-bg);
     outline-offset: 1px;
     cursor: move;
   }
@@ -262,7 +262,7 @@
   & .button {
     background: linear-gradient(#f6f6f6, #e8e8e8);
     border: 1px solid #8b8b8b;
-    border-radius: 2px;
+    border-radius: var(--sf-radius-2xs);
     box-shadow: 0 1px 1px rgba(0, 0, 0, 0.1);
     display: flex;
     align-items: center;
@@ -358,7 +358,7 @@
     border: 1px solid #a0a0a0;
     border-bottom: none;
     padding: 0 8px 1px;
-    border-radius: 3px 3px 0 0;
+    border-radius: var(--sf-radius-xs) var(--sf-radius-xs) 0 0;
     cursor: pointer;
   }
 
@@ -395,13 +395,13 @@
     width: 6px;
     height: 6px;
     background: #fff;
-    border: 1px solid #0e639c;
+    border: 1px solid var(--sf-color-btn-bg);
     z-index: 5;
   }
 
   & .marquee {
     position: absolute;
-    border: 1px dashed #0e639c;
+    border: 1px dashed var(--sf-color-btn-bg);
     background: rgba(14, 99, 156, 0.1);
     z-index: 6;
     pointer-events: none;
@@ -432,23 +432,22 @@
   }
 
   & .diag {
+    @include xlide-ltr-isolate;
     color: var(--sf-color-designer-diag);
     margin-inline-start: 12px;
     font-weight: bold;
-    direction: ltr;
-    unicode-bidi: isolate;
   }
 
   & .ghost {
     position: absolute;
-    border: 1px dashed #0e639c;
+    border: 1px dashed var(--sf-color-btn-bg);
     background: rgba(14, 99, 156, 0.12);
     z-index: 6;
     pointer-events: none;
   }
 
   & .drop-target {
-    outline: 2px solid #0e639c;
+    outline: 2px solid var(--sf-color-btn-bg);
     outline-offset: -2px;
   }
 }

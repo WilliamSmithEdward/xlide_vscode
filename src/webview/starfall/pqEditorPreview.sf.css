@@ -63,7 +63,7 @@
     background: var(--sf-color-input-bg);
     color: var(--sf-color-input-fg);
     border: 1px solid var(--sf-color-border);
-    border-radius: 3px;
+    border-radius: var(--sf-radius-xs);
     padding: 3px 6px;
     font-size: 11px;
   }
@@ -81,12 +81,10 @@
   }
 
   & .badge {
-    display: inline-block;
+    @include xlide-badge;
     line-height: 1.4;
     padding: 2px 6px;
-    border-radius: 10px;
     font-size: 10px;
-    font-weight: 600;
     background: var(--sf-color-surface);
     border: 1px solid var(--sf-color-border);
     color: var(--sf-color-editor-fg);
@@ -122,18 +120,21 @@
 
   & table.grid th,
   & table.grid td {
+    @include xlide-truncate;
     border: 1px solid var(--sf-color-border);
     line-height: 1.45;
     padding: 5px 8px;
     text-align: start;
-    white-space: nowrap;
     max-width: 260px;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
 
   & table.grid td {
     unicode-bidi: plaintext;
+  }
+
+  & table.grid td.preview-empty-cell {
+    text-align: center;
+    padding: 12px;
   }
 
   & #btnClearPreviewFilter {
@@ -154,7 +155,7 @@
     gap: 8px;
     padding: 5px 10px;
     margin-bottom: 6px;
-    border-radius: 3px;
+    border-radius: var(--sf-radius-xs);
     background: var(--sf-color-surface);
     border: 1px solid var(--sf-color-focus);
     font-size: 11px;
@@ -210,7 +211,7 @@
     font-size: 9px;
     font-weight: 700;
     padding: 0 4px;
-    border-radius: 2px;
+    border-radius: var(--sf-radius-2xs);
     border: 1px solid var(--sf-color-border);
     color: var(--sf-color-muted);
     font-family: monospace;
@@ -222,7 +223,7 @@
     height: 3px;
     width: 100%;
     margin-top: 3px;
-    border-radius: 2px;
+    border-radius: var(--sf-radius-2xs);
     overflow: hidden;
     background: var(--sf-color-border);
   }
@@ -247,17 +248,13 @@
   }
 
   & .ctx-menu {
+    @include xlide-menu;
     position: fixed;
-    z-index: 9999;
     min-width: 190px;
     max-width: calc(100vw - 12px);
     max-height: calc(100vh - 12px);
     overflow-y: auto;
-    background: var(--sf-color-menu-bg);
-    color: var(--sf-color-menu-fg);
-    border: 1px solid var(--sf-color-menu-border);
     border-radius: var(--sf-radius-sm);
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
     padding: 4px 0;
     display: none;
     font-size: 12px;
@@ -297,7 +294,7 @@
   & .cycle-warn {
     padding: 6px 10px;
     margin-bottom: 8px;
-    border-radius: 3px;
+    border-radius: var(--sf-radius-xs);
     background: var(--sf-color-error-bg);
     border: 1px solid var(--sf-color-error-border);
     font-size: 11px;
@@ -321,7 +318,7 @@
     background: var(--sf-color-input-bg);
     color: var(--sf-color-input-fg);
     border: 1px solid var(--sf-color-border);
-    border-radius: 3px;
+    border-radius: var(--sf-radius-xs);
     padding: 10px;
     resize: none;
     tab-size: 4;
@@ -337,7 +334,7 @@
     max-height: 320px;
     overflow: auto;
     border: 1px solid var(--sf-color-border);
-    border-radius: 3px;
+    border-radius: var(--sf-radius-xs);
     background: var(--sf-color-surface);
     font-size: 11px;
     flex-shrink: 0;
@@ -391,7 +388,7 @@
     background: var(--sf-color-input-bg);
     color: var(--sf-color-input-fg);
     border: 1px solid var(--sf-color-border);
-    border-radius: 3px;
+    border-radius: var(--sf-radius-xs);
     padding: 4px 6px;
     font-size: 12px;
     font-family: inherit;
@@ -442,7 +439,7 @@
     gap: 2px;
     flex-shrink: 0;
     opacity: 0.72;
-    transition: opacity 0.12s;
+    transition: opacity var(--sf-duration-base);
   }
 
   & .step-item:hover .step-actions,
@@ -470,9 +467,7 @@
   }
 
   & .status-bar span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    @include xlide-truncate;
     min-width: 0;
     line-height: 1.5;
     padding-block: 1px;
@@ -497,8 +492,7 @@
   & .type-pill,
   & .qual-meta,
   & td.rn {
-    direction: ltr;
-    unicode-bidi: isolate;
+    @include xlide-ltr-isolate;
   }
 
   & #fxInput,
@@ -547,5 +541,15 @@
 
   & .hidden {
     display: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    & .spinner {
+      animation: none;
+    }
+
+    & .step-actions {
+      transition: none;
+    }
   }
 }

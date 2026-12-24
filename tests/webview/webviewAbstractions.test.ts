@@ -1,8 +1,22 @@
-import { describe, expect, it } from 'vitest';
+import * as vscode from 'vscode';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('vscode', async () => (await import('../helpers/vscodeMock')).vscodeMock());
+
 import { escapeAttr, escapeHtml } from '../../src/util/htmlEscape';
-import { renderWebviewErrorPageHtml, statHtml, webviewHeadHtml } from '../../src/webview/page';
-import { renderLocalizedWebviewTemplate } from '../../src/webview/templates';
-import { resetUiMessages, setUiMessages } from '../../src/uiI18n';
+import {
+	renderWebviewErrorPageHtml,
+	renderWebviewMessagePageHtml,
+	statHtml,
+	webviewHeadHtml,
+} from '../../src/webview/page';
+import {
+	bindWebviewLanguageRefresh,
+	bridgeWebviewMessages,
+	registerOwnedPanel,
+} from '../../src/webview/panelRegistry';
+import { renderLocalizedWebviewTemplate, renderStarfallWebviewHtml } from '../../src/webview/templates';
+import { notifyUiLanguageChanged, resetUiMessages, setUiMessages } from '../../src/uiI18n';
 
 describe('shared webview abstractions', () => {
 	it('escapes HTML and attributes consistently', () => {
@@ -73,5 +87,151 @@ describe('shared webview abstractions', () => {
 		} finally {
 			resetUiMessages();
 		}
+	});
+
+	it('renders StarfallCSS webview HTML with shared head, CSS, JS asset, and nonce', () => {
+		const html = renderStarfallWebviewHtml({
+			htmlAssetPath: 'assets/webview/pqEditor.html',
+			title: 'Power Query Test',
+			nonce: 'fixednonce123',
+			jsAssetPath: 'assets/webview/pqEditor.js',
+			slots: { i18nJson: '{}' },
+		});
+		expect(html).toContain(`script-src 'nonce-fixednonce123';`);
+		expect(html).toContain('<title>Power Query Test</title>');
+		expect(html).toContain('@layer sf.reset, sf.tokens');
+		expect(html).toContain('<script nonce="fixednonce123">');
+	});
+
+	it('renders script-free message pages with optional body and help', () => {
+		const html = renderWebviewMessagePageHtml({
+			title: 'Loading',
+			heading: 'Preparing Workspace',
+			subtitle: 'Book.xlsm',
+			bodyHtml: '<p data-sf="xlide-subtle">Almost ready...</p>',
+			help: 'Wait a moment.',
+		});
+		expect(html).toContain('data-sf="xlide-page"');
+		expect(html).toContain('data-sf="xlide-main"');
+		expect(html).toContain('<h1 data-sf="xlide-heading">Preparing Workspace</h1>');
+		expect(html).toContain('<div class="subtle" data-sf="xlide-subtle">Book.xlsm</div>');
+		expect(html).toContain('<p data-sf="xlide-subtle">Almost ready...</p>');
+		expect(html).toContain('Wait a moment.');
+		expect(html).not.toContain('script-src');
+	});
+
+	it('serializes async webview messages when serialized is enabled and supports bypassQueue', async () => {
+		let receive: ((message: { id: number; urgent?: boolean }) => Promise<void>) | undefined;
+		const postMessage = vi.fn(async () => true);
+		const webview = {
+			postMessage,
+			onDidReceiveMessage: vi.fn((handler: (message: { id: number; urgent?: boolean }) => Promise<void>) => {
+				receive = handler;
+				return { dispose: vi.fn() };
+			}),
+		} as unknown as vscode.Webview;
+
+		const events: string[] = [];
+		let releaseFirst!: () => void;
+		const firstBlocked = new Promise<void>((resolve) => {
+			releaseFirst = resolve;
+		});
+		const onError = vi.fn();
+
+		const sub = bridgeWebviewMessages<{ id: number; urgent?: boolean }>(
+			webview,
+			async (message) => {
+				events.push(`start:${message.id}`);
+				if (message.id === 1) {
+					await firstBlocked;
+				}
+				if (message.id === 2) {
+					throw new Error('boom');
+				}
+				events.push(`end:${message.id}`);
+			},
+			{
+				serialized: true,
+				bypassQueue: (message) => message.urgent === true,
+				onError,
+			},
+		);
+
+		const p1 = receive!({ id: 1 });
+		const p2 = receive!({ id: 2 });
+		const p3 = receive!({ id: 3 });
+		await Promise.resolve();
+		const pUrgent = receive!({ id: 99, urgent: true });
+
+		await pUrgent;
+		expect(events).toEqual(['start:1', 'start:99', 'end:99']);
+
+		releaseFirst();
+		await Promise.all([p1, p2, p3]);
+
+		expect(events).toEqual(['start:1', 'start:99', 'end:99', 'end:1', 'start:2', 'start:3', 'end:3']);
+		expect(postMessage).toHaveBeenCalledWith({ type: 'error', error: 'boom' });
+		expect(onError).toHaveBeenCalledTimes(1);
+		sub.dispose();
+	});
+
+	it('defers language refresh while hidden or busy and flushes when visible and idle', () => {
+		let viewStateHandler: ((event: vscode.WebviewPanelOnDidChangeViewStateEvent) => void) | undefined;
+		const panel = {
+			visible: false,
+			onDidChangeViewState: vi.fn((handler: (event: vscode.WebviewPanelOnDidChangeViewStateEvent) => void) => {
+				viewStateHandler = handler;
+				return { dispose: vi.fn() };
+			}),
+		} as unknown as vscode.WebviewPanel & { visible: boolean };
+
+		let busy = false;
+		const render = vi.fn();
+		const binding = bindWebviewLanguageRefresh(panel, render, { isBusy: () => busy });
+
+		try {
+			// Hidden panel defers rebuild on language change.
+			setUiMessages({ 'ui.test.key': 'fr' }, 'fr');
+			notifyUiLanguageChanged();
+			expect(render).not.toHaveBeenCalled();
+
+			// Becoming visible flushes the deferred rebuild.
+			panel.visible = true;
+			viewStateHandler?.({ webviewPanel: panel } as vscode.WebviewPanelOnDidChangeViewStateEvent);
+			expect(render).toHaveBeenCalledTimes(1);
+
+			// Busy panel defers rebuild until idle + flushIfDirty().
+			busy = true;
+			setUiMessages({ 'ui.test.key': 'de' }, 'de');
+			notifyUiLanguageChanged();
+			expect(render).toHaveBeenCalledTimes(1);
+
+			busy = false;
+			binding.flushIfDirty();
+			expect(render).toHaveBeenCalledTimes(2);
+		} finally {
+			binding.dispose();
+			resetUiMessages();
+		}
+	});
+
+	it('registers and splices owned panels from subscriptions on dispose', () => {
+		let disposeHandler: (() => void) | undefined;
+		const panel = {
+			onDidDispose: vi.fn((handler: () => void) => {
+				disposeHandler = handler;
+				return { dispose: vi.fn() };
+			}),
+			dispose: vi.fn(),
+		} as unknown as vscode.WebviewPanel;
+		const subscriptions: vscode.Disposable[] = [];
+		const onDispose = vi.fn();
+
+		registerOwnedPanel(subscriptions, panel, onDispose);
+		expect(subscriptions).toContain(panel);
+
+		disposeHandler?.();
+		expect(onDispose).toHaveBeenCalledTimes(1);
+		expect(subscriptions).not.toContain(panel);
 	});
 });

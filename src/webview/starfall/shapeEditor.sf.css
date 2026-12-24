@@ -41,10 +41,9 @@
   }
 
   & .card {
+    @include xlide-surface;
     padding: 16px;
     margin-bottom: 16px;
-    border: 1px solid var(--sf-color-border);
-    border-radius: var(--sf-radius-md);
   }
 
   & .field {
@@ -75,7 +74,7 @@
     min-height: 28px;
     padding: 4px 8px;
     border: 1px solid var(--sf-color-input-border);
-    border-radius: 3px;
+    border-radius: var(--sf-radius-xs);
     color: var(--sf-color-input-fg);
     background: var(--sf-color-input-bg);
     font: inherit;
@@ -97,7 +96,7 @@
     height: 32px;
     padding: 2px;
     border: 1px solid var(--sf-color-input-border);
-    border-radius: 3px;
+    border-radius: var(--sf-radius-xs);
     background: var(--sf-color-input-bg);
   }
 

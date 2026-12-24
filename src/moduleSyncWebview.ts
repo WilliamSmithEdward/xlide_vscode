@@ -3,13 +3,12 @@ import * as path from 'path';
 import type { ImportMode, ModuleSyncFolderSource, ModuleSyncModeSource, ModuleSyncPlan } from './moduleSyncPlan';
 import { settingsPathForProject, type ExportMode, type FolderLayout } from './projectSettings';
 import { measurePerformance, measurePerformanceSync } from './performanceTrace';
-import { escapeHtml, randomNonce, scriptJson } from './webview/html';
-import { webviewHeadHtml } from './webview/page';
+import { escapeHtml, scriptJson } from './webview/html';
+import { bindWebviewLanguageRefresh } from './webview/panelRegistry';
 import { DebouncedRefresher, RefreshGate } from './webview/refresh';
-import { getStarfallCss } from './webview/starfallCss';
-import { renderLocalizedWebviewTemplate, renderWebviewTemplate } from './webview/templates';
+import { renderStarfallWebviewHtml, renderWebviewTemplate } from './webview/templates';
 import { errorMessage } from './util/errors';
-import { hasActiveUiMessages, onDidChangeUiLanguage, uiT } from './uiI18n';
+import { hasActiveUiMessages, uiT } from './uiI18n';
 import './uiI18nWebviewsCatalog';
 
 export interface ModuleSyncApplyResult {
@@ -345,22 +344,8 @@ export function openModuleSyncPreview(
                 await safePostMessage({ type: 'error', error });
             }
         });
-        let pendingLanguageRefresh = false;
         const runLanguageRefresh = (): void => {
             if (disposed) {
-                return;
-            }
-            if (gate.inFlight) {
-                if (!pendingLanguageRefresh) {
-                    pendingLanguageRefresh = true;
-                    gate.onceIdle(() => {
-                        if (!pendingLanguageRefresh || disposed) {
-                            return;
-                        }
-                        pendingLanguageRefresh = false;
-                        runLanguageRefresh();
-                    });
-                }
                 return;
             }
             panel.title = currentPlan.direction === 'export'
@@ -381,8 +366,23 @@ export function openModuleSyncPreview(
                 panel.webview.html = renderModuleSyncHtml(currentPlan);
             }
         };
-        const languageSub = onDidChangeUiLanguage(() => {
-            runLanguageRefresh();
+        let idleWaitRegistered = false;
+        const languageSub = bindWebviewLanguageRefresh(panel, runLanguageRefresh, {
+            isBusy: () => {
+                if (!gate.inFlight) {
+                    return false;
+                }
+                if (!idleWaitRegistered) {
+                    idleWaitRegistered = true;
+                    gate.onceIdle(() => {
+                        idleWaitRegistered = false;
+                        if (!disposed) {
+                            languageSub.flushIfDirty();
+                        }
+                    });
+                }
+                return true;
+            },
         });
         panel.onDidDispose(() => {
             disposed = true;
@@ -400,7 +400,6 @@ export function openModuleSyncPreview(
 }
 
 export function renderModuleSyncHtml(plan: ModuleSyncPlan): string {
-    const nonce = randomNonce();
     const planJson = scriptJson(plan);
     let js = renderWebviewTemplate('assets/webview/moduleSync.js', {});
     if (hasActiveUiMessages()) {
@@ -441,15 +440,11 @@ export function renderModuleSyncHtml(plan: ModuleSyncPlan): string {
         }
     }
 
-    return renderLocalizedWebviewTemplate({
-        assetRelativePath: 'assets/webview/moduleSync.html',
-        substitutions: { nonce },
-        slots: {
-            head: webviewHeadHtml(nonce, plan.title),
-            css: getStarfallCss(),
-            planJson,
-            js,
-        },
+    return renderStarfallWebviewHtml({
+        htmlAssetPath: 'assets/webview/moduleSync.html',
+        title: plan.title,
+        js,
+        slots: { planJson },
         replaceAll: true,
         localizedReplacements: [
             ['>Change</button>', `>${escapeHtml(uiT('ui.webviews.moduleSync.changeFolder'))}</button>`],

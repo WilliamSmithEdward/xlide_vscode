@@ -21,14 +21,14 @@ import {
     type XlideGlobalSettingSection,
     type XlideGlobalSettingsProblem,
 } from './globalSettings';
-import { escapeAttr, escapeHtml, randomNonce, scriptJson } from './webview/html';
-import { webviewHeadHtml, WEBVIEW_TOAST_SCRIPT } from './webview/page';
-import { getStarfallCss } from './webview/starfallCss';
-import { renderLocalizedWebviewTemplate, renderWebviewTemplate } from './webview/templates';
+import { escapeAttr, escapeHtml, scriptJson } from './webview/html';
+import { WEBVIEW_TOAST_SCRIPT } from './webview/page';
+import { bindWebviewLanguageRefresh, bridgeWebviewMessages } from './webview/panelRegistry';
+import { renderStarfallWebviewHtml, renderWebviewTemplate } from './webview/templates';
 import { registerXlideCommand } from './xlideCommandRegistration';
 import { errorMessage } from './util/errors';
 import { xlideLanguageOptionFor, type XlideLanguage } from './localizationCore';
-import { hasActiveUiMessages, onDidChangeUiLanguage, uiT } from './uiI18n';
+import { hasActiveUiMessages, uiT } from './uiI18n';
 import { CANONICAL_UI_WEBVIEWS_MESSAGES } from './uiI18nWebviewsCatalog';
 
 interface XlideGlobalSettingsRuleOption {
@@ -119,14 +119,14 @@ function registerXlideGlobalSettingsWebview(out: vscode.OutputChannel): vscode.D
         // rule-severity override) sees the previous message's committed config
         // instead of racing its async config.update and silently losing the
         // earlier change. VS Code does not await async message handlers.
-        let messageQueue: Promise<void> = Promise.resolve();
-        panel.webview.onDidReceiveMessage((message: XlideGlobalSettingsMessage) => {
-            const run = messageQueue.then(async () => {
-                const isBulkReset = message?.type === 'resetAllSettings';
-                if (isBulkReset) {
-                    suppressConfigRender = true;
-                }
-                try {
+        panelDisposables.push(
+            bridgeWebviewMessages<XlideGlobalSettingsMessage>(
+                panel.webview,
+                async (message) => {
+                    const isBulkReset = message?.type === 'resetAllSettings';
+                    if (isBulkReset) {
+                        suppressConfigRender = true;
+                    }
                     // The xlide configuration watcher below is the single render
                     // trigger for applied updates; rendering here too would rebuild
                     // the document twice per change.
@@ -144,27 +144,29 @@ function registerXlideGlobalSettingsWebview(out: vscode.OutputChannel): vscode.D
                             }
                         }
                     }
-                } catch (err) {
-                    suppressConfigRender = false;
-                    const error = errorMessage(err);
-                    const message = uiT('ui.webviews.globalSettings.updateFailed', { error });
-                    out.appendLine(`[globalSettings] Settings update failed: ${error}`);
-                    render(message);
-                    try {
-                        await panel?.webview.postMessage({
-                            type: 'error',
-                            error: message,
-                        });
-                    } catch {
-                        // Panel may have been disposed before error delivery.
-                    }
-                }
-            });
-            // Keep the queue chained even if a handler rejects, and return the
-            // per-message promise so callers (and tests) can await completion.
-            messageQueue = run.catch(() => undefined);
-            return run;
-        }, undefined, panelDisposables);
+                },
+                {
+                    serialized: true,
+                    postError: false,
+                    onError: async (err) => {
+                        suppressConfigRender = false;
+                        const error = errorMessage(err);
+                        const message = uiT('ui.webviews.globalSettings.updateFailed', { error });
+                        out.appendLine(`[globalSettings] Settings update failed: ${error}`);
+                        render(message);
+                        try {
+                            await panel?.webview.postMessage({
+                                type: 'error',
+                                error: message,
+                            });
+                        } catch {
+                            // Panel may have been disposed before error delivery.
+                        }
+                    },
+                },
+            ),
+            bindWebviewLanguageRefresh(panel, () => render()),
+        );
         panel.onDidChangeViewState?.((event) => {
             if (event.webviewPanel.visible && renderDirty) {
                 render();
@@ -194,18 +196,7 @@ function registerXlideGlobalSettingsWebview(out: vscode.OutputChannel): vscode.D
         }
     });
 
-    const languageWatcher = onDidChangeUiLanguage(() => {
-        if (!panel) {
-            return;
-        }
-        if (panel.visible === false) {
-            renderDirty = true;
-            return;
-        }
-        render();
-    });
-
-    return vscode.Disposable.from(command, configWatcher, languageWatcher, {
+    return vscode.Disposable.from(command, configWatcher, {
         dispose: () => panel?.dispose(),
     });
 }
@@ -276,7 +267,6 @@ function renderXlideGlobalSettingsHtml(
     initialError?: string,
 ): string {
     const model = maybeModel ?? webviewOrModel as XlideGlobalSettingsModel;
-    const nonce = randomNonce();
     const settingProblems = settingProblemsByKey(model.problems);
     let js = renderWebviewTemplate('assets/webview/globalSettings.js', {});
     if (hasActiveUiMessages()) {
@@ -285,28 +275,25 @@ function renderXlideGlobalSettingsHtml(
             () => scriptJson(uiT('ui.webviews.globalSettings.updateFailedFallback')),
         );
     }
-    const slots: Readonly<Record<string, string>> = {
-        head: webviewHeadHtml(nonce, uiT('ui.webviews.globalSettings.title')),
-        css: getStarfallCss(),
-        problemBanner: model.problems.length > 0 ? `<div class="problemBanner">${escapeHtml(model.problems.length === 1
-        ? model.problems[0].message
-        : uiT('ui.webviews.globalSettings.problemsNeedAttention', { count: model.problems.length }))}</div>` : '',
-        sections: SETTING_SECTIONS.map((section) => renderSettingsSection(model, settingProblems, {
-            id: section.id,
-            title: uiT(section.titleKey),
-        })).join('\n        '),
-        toastText: initialError ? escapeHtml(initialError) : '',
-        toastScript: WEBVIEW_TOAST_SCRIPT,
+    return renderStarfallWebviewHtml({
+        htmlAssetPath: 'assets/webview/globalSettings.html',
+        title: uiT('ui.webviews.globalSettings.title'),
         js,
-    };
-    return renderLocalizedWebviewTemplate({
-        assetRelativePath: 'assets/webview/globalSettings.html',
         substitutions: {
-            nonce,
             toastClass: initialError ? ' visible' : '',
             toastState: initialError ? ' data-state="open"' : '',
         },
-        slots,
+        slots: {
+            problemBanner: model.problems.length > 0 ? `<div class="problemBanner">${escapeHtml(model.problems.length === 1
+                ? model.problems[0].message
+                : uiT('ui.webviews.globalSettings.problemsNeedAttention', { count: model.problems.length }))}</div>` : '',
+            sections: SETTING_SECTIONS.map((section) => renderSettingsSection(model, settingProblems, {
+                id: section.id,
+                title: uiT(section.titleKey),
+            })).join('\n        '),
+            toastText: initialError ? escapeHtml(initialError) : '',
+            toastScript: WEBVIEW_TOAST_SCRIPT,
+        },
         localizedReplacements: [
             ['<h1>XLIDE Global Settings</h1>', `<h1>${escapeHtml(uiT('ui.webviews.globalSettings.title'))}</h1>`],
             ['<div class="subtitle">VS Code / Machine</div>', `<div class="subtitle">${escapeHtml(uiT('ui.webviews.globalSettings.subtitle'))}</div>`],

@@ -18,7 +18,7 @@
     padding: 10px 12px;
     border-inline-start: 3px solid var(--sf-color-accent-border);
     background: var(--sf-color-quote-bg);
-    border-radius: 3px;
+    border-radius: var(--sf-radius-xs);
     overflow-wrap: anywhere;
   }
 
@@ -40,7 +40,7 @@
     line-height: 1.55;
     padding: 6px 8px;
     border: 1px solid var(--sf-color-dropdown-border);
-    border-radius: 3px;
+    border-radius: var(--sf-radius-xs);
     background: var(--sf-color-dropdown-bg);
     color: var(--sf-color-dropdown-fg);
     font: inherit;
@@ -79,7 +79,7 @@
     line-height: 1.45;
     padding: 6px 14px;
     border: 1px solid transparent;
-    border-radius: 3px;
+    border-radius: var(--sf-radius-xs);
     font: inherit;
     cursor: pointer;
   }
@@ -112,10 +112,9 @@
   }
 
   & a {
+    @include xlide-ltr-isolate;
     color: var(--sf-color-link);
     text-decoration: none;
-    direction: ltr;
-    unicode-bidi: isolate;
     display: inline-block;
     overflow-wrap: anywhere;
   }

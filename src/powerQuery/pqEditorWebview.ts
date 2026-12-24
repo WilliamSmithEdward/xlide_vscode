@@ -23,6 +23,7 @@ import {
 } from '../xlideAgentDiff';
 import { errorMessage } from '../util/errors';
 import { projectIdentityKey } from '../projectIdentity';
+import { bridgeWebviewMessages } from '../webview/panelRegistry';
 import { getActiveUiLanguage, getActiveUiTextDirection, getUiMessageSlice, onDidChangeUiLanguage, uiT } from '../uiI18n';
 import '../uiI18nWebviewsCatalog';
 import {
@@ -97,7 +98,6 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 	private _selfWriting = false;
 	private _stateSeq = 0;
 	private _previewSeq = 0;
-	private _msgQueue: Promise<void> = Promise.resolve();
 	private _disposed = false;
 	private readonly _disposables: vscode.Disposable[] = [];
 
@@ -120,19 +120,21 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 		);
 		this._panel.webview.html = this._renderShellHtml();
 		this._panel.onDidDispose(() => this.dispose(), null, this._disposables);
-		this._panel.webview.onDidReceiveMessage((msg) => {
-			const record = msg as Record<string, unknown>;
-			const t = String(record.type ?? '');
-			// Allow cancelPreview, dirtyChanged, and analyzeFormula immediately without waiting on queued mutations
-			if (t === 'cancelPreview' || t === 'dirtyChanged' || t === 'analyzeFormula') {
-				void this._handleMessage(record);
-				return;
-			}
-			this._msgQueue = this._msgQueue.then(
-				() => this._handleMessage(record),
-				() => this._handleMessage(record),
-			);
-		}, null, this._disposables);
+		this._disposables.push(
+			bridgeWebviewMessages<Record<string, unknown>>(
+				this._panel.webview,
+				(record) => this._handleMessage(record),
+				{
+					serialized: true,
+					// Allow cancelPreview, dirtyChanged, and analyzeFormula immediately without waiting on queued mutations
+					bypassQueue: (record) => {
+						const t = String(record.type ?? '');
+						return t === 'cancelPreview' || t === 'dirtyChanged' || t === 'analyzeFormula';
+					},
+					postError: false,
+				},
+			),
+		);
 		const onExternalChange = (ev: { projectPath: string; queryName: string }, sourceLabel: string) => {
 			if (this._selfWriting || projectIdentityKey(ev.projectPath) !== projectIdentityKey(this._projectPath)) {
 				return;

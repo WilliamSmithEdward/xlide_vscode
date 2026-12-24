@@ -79,23 +79,21 @@
 
   & .snippet,
   & .replacement {
+    @include xlide-ltr-isolate;
     font-family: var(--sf-font-mono);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     margin-block: 4px;
     margin-inline: 24px 0;
-    direction: ltr;
-    unicode-bidi: isolate;
     text-align: left;
   }
 
   & .diff-line {
+    @include xlide-ltr-isolate;
     display: flex;
     gap: 12px;
     padding: 6px 8px;
     border-left: 3px solid;
-    direction: ltr;
-    unicode-bidi: isolate;
     text-align: left;
   }
 
@@ -110,12 +108,11 @@
   }
 
   & .diff-line code {
+    @include xlide-ltr-isolate;
     font-family: inherit;
     min-width: 0;
     overflow-wrap: anywhere;
     white-space: pre-wrap;
-    direction: ltr;
-    unicode-bidi: isolate;
     text-align: left;
   }
 

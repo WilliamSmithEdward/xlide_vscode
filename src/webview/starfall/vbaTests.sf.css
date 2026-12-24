@@ -49,9 +49,7 @@
   }
 
   & section {
-    border: 1px solid var(--sf-color-border);
-    border-radius: var(--sf-radius-md);
-    background: var(--sf-color-surface);
+    @include xlide-surface;
   }
 
   & .sectionHeader {
@@ -249,11 +247,9 @@
   }
 
   & .tagName {
+    @include xlide-truncate;
     line-height: 1.45;
     padding-block: 1px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
     font-weight: 600;
   }
 
@@ -272,32 +268,26 @@
   }
 
   & .testName {
+    @include xlide-ltr-isolate;
+    @include xlide-truncate;
     display: block;
-    direction: ltr;
-    unicode-bidi: isolate;
     line-height: 1.45;
     padding-block: 1px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
     font-weight: 700;
   }
 
   & .testMeta,
   & .testTags {
+    @include xlide-truncate;
     line-height: 1.45;
     padding-block: 1px;
-    overflow: hidden;
     color: var(--sf-color-muted);
     font-size: 12px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   & .testMeta {
+    @include xlide-ltr-isolate;
     display: block;
-    direction: ltr;
-    unicode-bidi: isolate;
   }
 
   & .testTags {
@@ -305,15 +295,15 @@
   }
 
   & .testTag {
-    display: inline-block;
+    @include xlide-badge;
     margin-inline-start: 4px;
     border: 1px solid var(--sf-color-border);
-    border-radius: var(--sf-radius-pill);
-    line-height: 1.45;
     padding-block: 1px;
     padding-inline: 6px;
     color: var(--sf-color-muted);
     background: color-mix(in srgb, var(--sf-color-surface) 80%, var(--sf-color-btn-secondary-bg));
+    font-size: inherit;
+    font-weight: 400;
   }
 
   & .emptyState {

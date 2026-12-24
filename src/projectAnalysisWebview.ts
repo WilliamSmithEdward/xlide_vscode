@@ -25,20 +25,23 @@ import { settingsPathForProject } from './projectSettings';
 import { sameProjectPath } from './xlideFileSystem';
 import { moduleLocationOfDocument } from './vbaDocumentLocation';
 import { measurePerformance } from './performanceTrace';
-import { escapeAttr, escapeHtml, randomNonce, scriptJson } from './webview/html';
+import { escapeAttr, escapeHtml, scriptJson } from './webview/html';
 import {
     renderWebviewErrorPageHtml,
     statHtml,
-    webviewHeadHtml,
     WEBVIEW_TOAST_HTML,
     WEBVIEW_TOAST_SCRIPT,
 } from './webview/page';
-import { bridgeWebviewMessages, createWebviewPanelRegistry } from './webview/panelRegistry';
+import {
+    bindWebviewLanguageRefresh,
+    bridgeWebviewMessages,
+    createWebviewPanelRegistry,
+    registerOwnedPanel,
+} from './webview/panelRegistry';
 import { DebouncedRefresher } from './webview/refresh';
-import { getStarfallCss } from './webview/starfallCss';
-import { renderLocalizedWebviewTemplate, renderWebviewTemplate } from './webview/templates';
+import { renderStarfallWebviewHtml, renderWebviewTemplate } from './webview/templates';
 import { errorMessage } from './util/errors';
-import { getActiveUiLanguage, hasActiveUiMessages, onDidChangeUiLanguage, uiT } from './uiI18n';
+import { getActiveUiLanguage, hasActiveUiMessages, uiT } from './uiI18n';
 import './uiI18nWebviewsCatalog';
 
 export type ProjectAnalysisSuppressScope = 'block' | 'member' | 'module';
@@ -399,7 +402,7 @@ export function openProjectAnalysisResults(
             scheduleRefresh();
         }
     });
-    const languageSub = onDidChangeUiLanguage(() => {
+    const languageSub = bindWebviewLanguageRefresh(panel, () => {
         if (disposed) {
             return;
         }
@@ -433,7 +436,7 @@ export function openProjectAnalysisResults(
         sidecarWatcher.onDidChange(scheduleSidecarRefresh),
         sidecarWatcher.onDidDelete(scheduleSidecarRefresh),
     ];
-    panel.onDidDispose(() => {
+    registerOwnedPanel(context.subscriptions, panel, () => {
         disposed = true;
         openProjectAnalysisResultsPanels.delete(result.filePath);
         refresher.dispose();
@@ -444,13 +447,8 @@ export function openProjectAnalysisResults(
         for (const sub of panelDisposables) {
             sub.dispose();
         }
-        const subIdx = context.subscriptions.indexOf(panel);
-        if (subIdx >= 0) {
-            context.subscriptions.splice(subIdx, 1);
-        }
     });
 
-    context.subscriptions.push(panel);
     return panel;
 }
 
@@ -592,7 +590,6 @@ export function renderProjectAnalysisResultsHtml(
     analysisSettings: EffectiveProjectAnalysisSettings,
     runState: ProjectAnalysisRunState = {},
 ): string {
-    const nonce = randomNonce();
     const clientModel = buildProjectAnalysisClientModel(model, analysisSettings, runState);
     const modelJson = scriptJson(clientModel);
     const rowsHtml = clientModel.rows.length === 0
@@ -657,16 +654,15 @@ export function renderProjectAnalysisResultsHtml(
     ].join('');
 
     const js = renderProjectAnalysisClientJs();
-    return renderLocalizedWebviewTemplate({
-        assetRelativePath: 'assets/webview/projectAnalysis.html',
+    return renderStarfallWebviewHtml({
+        htmlAssetPath: 'assets/webview/projectAnalysis.html',
+        title: uiT('ui.webviews.projectAnalysis.title'),
+        js,
         substitutions: {
-            nonce,
             runAnalysisDisabled: clientModel.canRunAnalysis ? '' : 'disabled',
             rulesResetDisabled: rulesSourceIsProject ? '' : 'disabled',
         },
         slots: {
-            head: webviewHeadHtml(nonce, uiT('ui.webviews.projectAnalysis.title')),
-            css: getStarfallCss(),
             projectName: escapeHtml(model.projectName),
             lastAnalyzedAt: escapeAttr(clientModel.lastAnalyzedAt ?? ''),
             lastAnalysisLabel: escapeHtml(clientModel.lastAnalyzedAt
@@ -693,7 +689,6 @@ export function renderProjectAnalysisResultsHtml(
             toastHtml: WEBVIEW_TOAST_HTML,
             modelJson,
             toastScript: WEBVIEW_TOAST_SCRIPT,
-            js,
         },
         transformLocalizedHtml: localizeProjectAnalysisStaticHtml,
     });
@@ -704,8 +699,8 @@ function renderProjectAnalysisClientJs(): string {
     if (!hasActiveUiMessages()) {
         return js;
     }
-    const jsLiteral = (key: string): string => JSON.stringify(uiT(key)).replace(/</g, '\\u003c');
-    const jsRaw = (value: string): string => JSON.stringify(value).replace(/</g, '\\u003c');
+    const jsLiteral = (key: string): string => scriptJson(uiT(key));
+    const jsRaw = (value: string): string => scriptJson(value);
     const jsReplacements: ReadonlyArray<readonly [string, string]> = [
         ["'Running Analysis...'", jsLiteral('ui.webviews.projectAnalysis.runningAnalysis')],
         [": 'Run Analysis'", `: ${jsLiteral('ui.webviews.projectAnalysis.runAnalysis')}`],

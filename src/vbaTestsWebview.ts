@@ -1,20 +1,24 @@
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { measurePerformance } from './performanceTrace';
-import { escapeAttr, escapeHtml, randomNonce, scriptJson } from './webview/html';
+import { escapeAttr, escapeHtml, scriptJson } from './webview/html';
 import {
     renderWebviewErrorPageHtml,
-    webviewHeadHtml,
+    renderWebviewMessagePageHtml,
     WEBVIEW_TOAST_HTML,
     WEBVIEW_TOAST_SCRIPT,
 } from './webview/page';
-import { bridgeWebviewMessages, createWebviewPanelRegistry } from './webview/panelRegistry';
+import {
+    bindWebviewLanguageRefresh,
+    bridgeWebviewMessages,
+    createWebviewPanelRegistry,
+    registerOwnedPanel,
+} from './webview/panelRegistry';
 import { DebouncedRefresher } from './webview/refresh';
-import { getStarfallCss } from './webview/starfallCss';
-import { renderLocalizedWebviewTemplate, renderWebviewTemplate } from './webview/templates';
+import { renderStarfallWebviewHtml, renderWebviewTemplate } from './webview/templates';
 import { errorMessage } from './util/errors';
 import { XLIDE_SCHEME, decodeModuleUri, projectIdentityKey } from './xlideFileSystem';
-import { getActiveUiLanguage, getActiveUiTextDirection, hasActiveUiMessages, onDidChangeUiLanguage, uiT } from './uiI18n';
+import { getActiveUiLanguage, hasActiveUiMessages, uiT } from './uiI18n';
 import './uiI18nWebviewsCatalog';
 
 type VbaTestSupportState = 'installed' | 'missing' | 'outdated' | 'blocked' | 'unknown';
@@ -306,11 +310,11 @@ export function openVbaTestsPanel(
             // Not a decodable module URI; ignore.
         }
     });
-    const languageSub = onDidChangeUiLanguage(() => {
+    const languageSub = bindWebviewLanguageRefresh(panel, () => {
         if (!disposed) {
             refresher.schedule(0);
         }
-    });
+    }, { isBusy: () => actionBusy });
     const panelDisposables = [
         messageSub,
         refresher,
@@ -318,24 +322,18 @@ export function openVbaTestsPanel(
         languageSub,
         ...(treeSub ? [treeSub] : []),
     ];
-    panel.onDidDispose(() => {
+    registerOwnedPanel(context.subscriptions, panel, () => {
         disposed = true;
         openVbaTestsPanels.delete(filePath);
         for (const sub of panelDisposables) {
             sub.dispose();
         }
-        const subIdx = context.subscriptions.indexOf(panel);
-        if (subIdx >= 0) {
-            context.subscriptions.splice(subIdx, 1);
-        }
     });
 
-    context.subscriptions.push(panel);
     return panel;
 }
 
 export function renderVbaTestsHtml(model: VbaTestsPanelModel): string {
-    const nonce = randomNonce();
     const runEnabled = model.support.canRun && model.runtime.canRun;
     const runDisabled = runEnabled ? '' : 'disabled';
     const installDisabled = model.support.canInstall ? '' : 'disabled';
@@ -409,10 +407,11 @@ export function renderVbaTestsHtml(model: VbaTestsPanelModel): string {
     }
 
     const rerunCountSuffix = hasLastFailed ? ` (${failedCount})` : '';
-    return renderLocalizedWebviewTemplate({
-        assetRelativePath: 'assets/webview/vbaTests.html',
+    return renderStarfallWebviewHtml({
+        htmlAssetPath: 'assets/webview/vbaTests.html',
+        title: uiT('ui.webviews.vbaTests.headTitle'),
+        js,
         substitutions: {
-            nonce,
             supportState: escapeAttr(model.support.state),
             installDisabled,
             runtimeState: escapeAttr(model.runtime.state),
@@ -423,8 +422,6 @@ export function renderVbaTestsHtml(model: VbaTestsPanelModel): string {
             rerunFailedCount: rerunCountSuffix,
         },
         slots: {
-            head: webviewHeadHtml(nonce, uiT('ui.webviews.vbaTests.headTitle')),
-            css: getStarfallCss(),
             projectName: escapeHtml(model.projectName),
             installTitle: escapeAttr(installTitle),
             installLabel: escapeHtml(model.support.actionLabel),
@@ -442,7 +439,6 @@ export function renderVbaTestsHtml(model: VbaTestsPanelModel): string {
             toastHtml: WEBVIEW_TOAST_HTML,
             bootstrapJson,
             toastScript: WEBVIEW_TOAST_SCRIPT,
-            js,
         },
         localizedReplacements: [
             ['<h1>XLIDE Unit Tests</h1>', `<h1>${escapeHtml(uiT('ui.webviews.vbaTests.heading'))}</h1>`],
@@ -461,23 +457,12 @@ export function renderVbaTestsHtml(model: VbaTestsPanelModel): string {
 
 
 function renderVbaTestsLoadingHtml(projectName: string): string {
-    const nonce = randomNonce();
     const title = uiT('ui.webviews.vbaTests.panelTitle', { projectName });
-    return /* html */`<!DOCTYPE html>
-<html lang="${escapeAttr(getActiveUiLanguage())}" dir="${getActiveUiTextDirection()}">
-<head>
-${webviewHeadHtml(nonce, title, { allowScripts: false })}
-<style nonce="${nonce}">
-${getStarfallCss()}
-</style>
-</head>
-<body data-sf="xlide-page">
-<main data-sf="xlide-main">
-<h2 data-sf="xlide-heading">${escapeHtml(title)}</h2>
-<p data-sf="xlide-subtle">${escapeHtml(uiT('ui.webviews.vbaTests.loading'))}</p>
-</main>
-</body>
-</html>`;
+    return renderWebviewMessagePageHtml({
+        title,
+        heading: title,
+        subtitle: uiT('ui.webviews.vbaTests.loading'),
+    });
 }
 
 function renderVbaTestsErrorHtml(projectName: string, error: string): string {

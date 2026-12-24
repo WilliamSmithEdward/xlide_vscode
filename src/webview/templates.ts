@@ -1,6 +1,8 @@
 import { readExtensionTextAsset } from '../extensionAssets';
 import { getActiveUiLanguage, getActiveUiTextDirection, hasActiveUiMessages } from '../uiI18n';
-import { escapeAttr } from './html';
+import { escapeAttr, randomNonce } from './html';
+import { webviewHeadHtml, type WebviewHeadOptions } from './page';
+import { getStarfallCss } from './starfallCss';
 
 /**
  * Fills a webview template/asset (assets/webview/*) loaded from disk at
@@ -90,4 +92,63 @@ export function renderLocalizedWebviewTemplate(options: LocalizedWebviewTemplate
     return html.replace(/__XLIDE_SLOT_\d+__/g, (token) => (
         Object.prototype.hasOwnProperty.call(slotValues, token) ? slotValues[token] : token
     ));
+}
+
+export interface StarfallWebviewHtmlOptions {
+    /** Extension-root-relative path to the HTML template asset. */
+    htmlAssetPath: string;
+    /** Document title inserted into the shared CSP head block. */
+    title: string;
+    /** Optional CSP head overrides (e.g. workerSrc, imgSrc, allowScripts). */
+    headOptions?: WebviewHeadOptions;
+    /** Optional caller-supplied CSP nonce; defaults to randomNonce(). */
+    nonce?: string;
+    /** Extension-root-relative path to a JS asset rendered via renderWebviewTemplate. */
+    jsAssetPath?: string;
+    /** Substitutions passed to renderWebviewTemplate when jsAssetPath is set. */
+    jsSubstitutions?: Readonly<Record<string, string>>;
+    /** Pre-rendered JS string when the caller applies custom JS transformations. */
+    js?: string;
+    /** Template slot name for the rendered JS; defaults to 'js'. */
+    jsSlotName?: string;
+    /** Direct template substitutions merged alongside `nonce`. */
+    substitutions?: Readonly<Record<string, string>>;
+    /** Protected dynamic slots merged alongside `head`, `css`, and `js`. */
+    slots?: Readonly<Record<string, string>>;
+    /** Exact HTML string replacements applied only when a non-English UI locale is active. */
+    localizedReplacements?: ReadonlyArray<readonly [string, string]>;
+    /** When true, each localized replacement uses `replaceAll`. */
+    replaceAll?: boolean;
+    /** Optional custom HTML transform applied only when a non-English locale is active. */
+    transformLocalizedHtml?: (html: string) => string;
+}
+
+/**
+ * Standard StarfallCSS webview renderer: generates a CSP nonce, builds the
+ * shared head block, injects StarfallCSS, optionally loads the JS asset, and
+ * delegates to `renderLocalizedWebviewTemplate`.
+ */
+export function renderStarfallWebviewHtml(options: StarfallWebviewHtmlOptions): string {
+    const nonce = options.nonce ?? randomNonce();
+    const resolvedJs = options.js !== undefined
+        ? options.js
+        : options.jsAssetPath !== undefined
+            ? renderWebviewTemplate(options.jsAssetPath, options.jsSubstitutions ?? {})
+            : undefined;
+    const head = webviewHeadHtml(nonce, options.title, options.headOptions);
+    const css = getStarfallCss();
+    const slots: Record<string, string> = {
+        head,
+        css,
+        ...(resolvedJs !== undefined ? { [options.jsSlotName ?? 'js']: resolvedJs } : {}),
+        ...(options.slots ?? {}),
+    };
+    return renderLocalizedWebviewTemplate({
+        assetRelativePath: options.htmlAssetPath,
+        substitutions: { nonce, ...(options.substitutions ?? {}) },
+        slots,
+        localizedReplacements: options.localizedReplacements,
+        replaceAll: options.replaceAll,
+        transformLocalizedHtml: options.transformLocalizedHtml,
+    });
 }

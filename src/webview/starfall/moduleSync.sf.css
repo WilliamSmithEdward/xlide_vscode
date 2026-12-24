@@ -45,12 +45,10 @@
   }
 
   & .sub {
+    @include xlide-truncate;
     color: var(--sf-color-muted);
     font-size: 12px;
     line-height: 1.45;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
 
   & .settings {
@@ -82,24 +80,20 @@
   }
 
   & .folderValue {
+    @include xlide-truncate;
     min-height: 28px;
     padding: 5px 8px;
     border: 1px solid var(--sync-border);
     background: var(--sf-color-input-bg);
     color: var(--sf-color-input-fg);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   & .settingMeta {
+    @include xlide-truncate;
     color: var(--sf-color-muted);
     font-size: 11px;
     line-height: 1.45;
     min-height: 18px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
 
   & select {
@@ -130,7 +124,7 @@
     border: 0;
     padding: 5px 10px;
     min-height: 28px;
-    border-radius: 2px;
+    border-radius: var(--sf-radius-2xs);
     cursor: pointer;
   }
 
@@ -168,8 +162,7 @@
   & #leftTitle,
   & #rightTitle,
   & .itemText .name {
-    direction: ltr;
-    unicode-bidi: isolate;
+    @include xlide-ltr-isolate;
   }
 
   & .splitter {
@@ -284,34 +277,29 @@
   }
 
   & .name {
+    @include xlide-truncate;
     font-weight: 600;
     line-height: 1.45;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   & .meta {
+    @include xlide-truncate;
     color: var(--sf-color-muted);
     font-size: 12px;
     line-height: 1.45;
     margin-top: 2px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   & .badge {
+    @include xlide-badge;
     justify-self: end;
     max-width: 156px;
-    font-size: 11px;
     padding: 3px 7px;
-    border-radius: 12px;
     border: 1px solid var(--sync-border);
     white-space: normal;
     text-align: end;
-    line-height: 1.45;
     word-break: break-word;
+    font-weight: 400;
   }
 
   & .badge.create {
@@ -375,13 +363,11 @@
   }
 
   & .diff-title {
+    @include xlide-truncate;
     flex: 0 1 auto;
     min-width: 0;
     font-weight: 600;
     line-height: 1.45;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   & .copyCode {
@@ -460,24 +446,31 @@
 
   & .quickTooltip {
     position: fixed;
-    z-index: 1000;
+    z-index: var(--sf-z-tooltip);
     max-width: min(420px, calc(100vw - 16px));
     padding: 6px 8px;
     border: 1px solid var(--sf-color-widget-border);
-    border-radius: 3px;
+    border-radius: var(--sf-radius-xs);
     color: var(--sf-color-widget-fg);
     background: var(--sf-color-surface-elevated);
-    box-shadow: 0 4px 12px color-mix(in srgb, black 35%, transparent);
+    box-shadow: var(--sf-shadow-sm);
     font-size: 12px;
     line-height: 1.45;
     pointer-events: none;
     opacity: 0;
     transform: translateY(2px);
-    transition: opacity 70ms ease, transform 70ms ease;
+    transition: opacity var(--sf-duration-fast) ease, transform var(--sf-duration-fast) ease;
   }
 
   & .quickTooltip.visible {
     opacity: 1;
     transform: translateY(0);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    & .quickTooltip {
+      transition: none;
+      transform: none;
+    }
   }
 }

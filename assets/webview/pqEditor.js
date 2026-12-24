@@ -498,7 +498,7 @@
           const ct = $('previewCountText');
           if (tb) {
             if (displayRows.length === 0 && previewRowFilter.trim()) {
-              tb.innerHTML = '<tr><td colspan="' + (p.columns.length + 1) + '" class="q-meta" style="text-align:center;padding:12px;">No rows match &quot;' + esc(previewRowFilter.trim()) + '&quot; <button id="btnClearPreviewFilter" type="button" style="margin-inline-start:8px;">' + esc(i18n('clearFilter', 'Clear filter')) + '</button></td></tr>';
+              tb.innerHTML = '<tr><td colspan="' + (p.columns.length + 1) + '" class="q-meta preview-empty-cell">No rows match &quot;' + esc(previewRowFilter.trim()) + '&quot; <button id="btnClearPreviewFilter" type="button">' + esc(i18n('clearFilter', 'Clear filter')) + '</button></td></tr>';
               const clr = $('btnClearPreviewFilter');
               if (clr) {
                 clr.addEventListener('click', () => {

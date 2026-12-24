@@ -38,8 +38,7 @@
   & .cell.code,
   & .cell.kind,
   & .settingsTableCode {
-    direction: ltr;
-    unicode-bidi: isolate;
+    @include xlide-ltr-isolate;
   }
 
   & .headerActions {
@@ -123,15 +122,13 @@
   }
 
   & .stat span {
+    @include xlide-truncate;
     display: block;
     color: var(--sf-color-muted);
     font-size: 12px;
     letter-spacing: 0;
     line-height: 1.5;
     padding-block: 1px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   & .body {
@@ -184,18 +181,16 @@
     place-items: center;
     flex: 0 0 auto;
     border: 1px solid var(--sf-color-border);
-    border-radius: 3px;
+    border-radius: var(--sf-radius-xs);
     color: var(--sf-color-muted);
     font-size: 11px;
     line-height: 1;
   }
 
   & .moduleName {
+    @include xlide-truncate;
     line-height: 1.5;
     padding-block: 1px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   & main {
@@ -274,12 +269,10 @@
   }
 
   & .sortHeaderText {
+    @include xlide-truncate;
     min-width: 0;
     line-height: 1.5;
     padding-block: 1px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   & .sortIndicator {
@@ -341,12 +334,10 @@
   }
 
   & .cell {
+    @include xlide-truncate;
     min-width: 0;
     padding: 8px 10px;
     line-height: 1.5;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   & .cell.message,
@@ -383,25 +374,21 @@
   }
 
   & .contextMenu {
+    @include xlide-menu;
     position: fixed;
-    z-index: 10;
     min-width: 190px;
     max-width: calc(100vw - 16px);
     max-height: calc(100vh - 16px);
     overflow-y: auto;
     padding: 4px;
-    border: 1px solid var(--sf-color-menu-border);
     border-radius: var(--sf-radius-sm);
-    color: var(--sf-color-menu-fg);
-    background: var(--sf-color-menu-bg);
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
   }
 
   & .contextMenu button {
     width: 100%;
     display: block;
     border: 0;
-    border-radius: 3px;
+    border-radius: var(--sf-radius-xs);
     padding: 6px 9px;
     color: inherit;
     background: transparent;
@@ -450,6 +437,7 @@
   }
 
   & .contextSubmenu {
+    @include xlide-menu;
     position: absolute;
     display: none;
     top: 0;
@@ -458,11 +446,7 @@
     min-width: 260px;
     max-width: min(420px, calc(100vw - 32px));
     padding: 4px;
-    border: 1px solid var(--sf-color-menu-border);
     border-radius: var(--sf-radius-sm);
-    color: var(--sf-color-menu-fg);
-    background: var(--sf-color-menu-bg);
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
   }
 
   & .contextSubmenu.flipLeft {
@@ -480,25 +464,21 @@
   }
 
   & .settingsBackdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 20;
+    @include xlide-dialog-backdrop;
     display: grid;
     place-items: center;
     padding: 24px;
-    background: rgba(0, 0, 0, 0.28);
   }
 
   & .settingsDialog {
+    @include xlide-dialog-card;
     width: min(760px, 100%);
     max-height: min(760px, calc(100vh - 48px));
     display: grid;
     grid-template-rows: auto 1fr;
-    border: 1px solid var(--sf-color-border);
-    border-radius: var(--sf-radius-md);
+    border-color: var(--sf-color-border);
     color: var(--sf-color-fg);
     background: var(--sf-color-bg);
-    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.34);
     overflow: hidden;
   }
 
@@ -638,21 +618,17 @@
   }
 
   & .settingsRuleTitle {
+    @include xlide-truncate;
     line-height: 1.5;
     padding-block: 1px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
     font-weight: 600;
   }
 
   & .settingsRuleMeta {
+    @include xlide-truncate;
     margin-top: 2px;
     line-height: 1.5;
     padding-block: 1px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
     color: var(--sf-color-muted);
     font-size: 12px;
   }

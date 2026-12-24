@@ -2,18 +2,14 @@
 // templates in assets/webview/pqEditor.html and assets/webview/pqEditor.js.
 
 import * as path from 'path';
-import { escapeAttr, escapeHtml, randomNonce, scriptJson } from '../webview/html';
-import { webviewHeadHtml } from '../webview/page';
-import { getStarfallCss } from '../webview/starfallCss';
-import { renderLocalizedWebviewTemplate, renderWebviewTemplate } from '../webview/templates';
+import { escapeAttr, escapeHtml, scriptJson } from '../webview/html';
+import { renderStarfallWebviewHtml } from '../webview/templates';
 import { getUiMessageSlice, uiT } from '../uiI18n';
 import '../uiI18nWebviewsCatalog';
 
 export function renderPowerQueryEditorShellHtmlForTest(projectPath: string): string {
-	const nonce = randomNonce();
 	const title = uiT('ui.webviews.pqEditor.htmlTitle', { fileName: path.basename(projectPath) });
 	const i18nJson = scriptJson(getUiMessageSlice('ui.webviews.pqEditor.'));
-	const js = renderWebviewTemplate('assets/webview/pqEditor.js', {});
 
 	const localizedReplacements: ReadonlyArray<readonly [string, string]> = [
 		['aria-label="Power Query actions"', `aria-label="${escapeAttr(uiT('ui.webviews.pqEditor.ribbonAria'))}"`],
@@ -55,15 +51,11 @@ export function renderPowerQueryEditorShellHtmlForTest(projectPath: string): str
 		['>Loading Power Queries...</span>', `>${escapeHtml(uiT('ui.webviews.pqEditor.loadingStatus'))}</span>`],
 	];
 
-	return renderLocalizedWebviewTemplate({
-		assetRelativePath: 'assets/webview/pqEditor.html',
-		substitutions: { nonce },
-		slots: {
-			head: webviewHeadHtml(nonce, title),
-			css: getStarfallCss(),
-			i18nJson,
-			js,
-		},
+	return renderStarfallWebviewHtml({
+		htmlAssetPath: 'assets/webview/pqEditor.html',
+		title,
+		jsAssetPath: 'assets/webview/pqEditor.js',
+		slots: { i18nJson },
 		localizedReplacements,
 	});
 }

@@ -13,9 +13,8 @@
   }
 
   & .section {
-    border: 1px solid var(--sf-color-sidebar-header-border);
-    border-radius: var(--sf-radius-md);
-    background: var(--sf-color-surface);
+    @include xlide-surface;
+    border-color: var(--sf-color-sidebar-header-border);
     overflow: hidden;
   }
 
@@ -201,9 +200,7 @@
   }
 
   & .selectButtonLabel {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    @include xlide-truncate;
     line-height: 1.55;
     padding-block: 1px;
   }
@@ -214,17 +211,17 @@
   }
 
   & .selectMenu {
+    @include xlide-menu;
     position: absolute;
-    z-index: 20;
     inset-inline: 0;
     top: calc(100% + 3px);
     max-height: 320px;
     overflow: auto;
-    border: 1px solid var(--sf-color-sidebar-accent-border);
+    border-color: var(--sf-color-sidebar-accent-border);
     border-radius: var(--sf-radius-sm);
     padding: 2px;
     background: var(--sf-color-dropdown-bg);
-    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.32);
+    box-shadow: var(--sf-shadow-md);
   }
 
   & .selectMenu.flipUp {
@@ -239,7 +236,7 @@
     min-height: 28px;
     display: block;
     border: 0;
-    border-radius: 3px;
+    border-radius: var(--sf-radius-xs);
     padding: 5px 7px;
     line-height: 1.5;
     color: var(--sf-color-dropdown-fg);
@@ -250,8 +247,7 @@
 
   & .ltrPath,
   & .selectOption[data-select-id="project.targetProject"]:not([data-select-value=""]) {
-    direction: ltr;
-    unicode-bidi: isolate;
+    @include xlide-ltr-isolate;
     text-align: start;
   }
 
@@ -277,24 +273,19 @@
   }
 
   & .dialogBackdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 50;
+    @include xlide-dialog-backdrop;
     display: flex;
     align-items: flex-start;
     justify-content: center;
     padding: 20px 8px 8px;
-    background: rgba(0, 0, 0, 0.35);
   }
 
   & .dialogCard {
+    @include xlide-dialog-card;
     width: 100%;
     max-height: 100%;
     overflow: auto;
     background: var(--sf-color-surface-sidebar-elevated);
-    border: 1px solid var(--sf-color-widget-border);
-    border-radius: var(--sf-radius-md);
-    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
     padding-bottom: 4px;
   }
 
@@ -352,11 +343,10 @@
   }
 
   & .agentSteps code {
+    @include xlide-ltr-isolate;
     font-family: var(--sf-font-mono);
     font-size: 0.95em;
     overflow-wrap: anywhere;
-    direction: ltr;
-    unicode-bidi: isolate;
   }
 
   & .agentTextLabel {
@@ -365,6 +355,7 @@
   }
 
   & .agentText {
+    @include xlide-ltr-isolate;
     display: block;
     width: calc(100% - 24px);
     margin: -6px 12px 0;
@@ -379,8 +370,6 @@
     font-family: var(--sf-font-mono);
     font-size: 12px;
     line-height: 1.45;
-    direction: ltr;
-    unicode-bidi: isolate;
     text-align: left;
   }
 
