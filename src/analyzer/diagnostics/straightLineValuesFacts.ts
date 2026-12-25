@@ -5,6 +5,7 @@ import type { VbaToken } from '../lexer/tokenKinds';
 import type { BodyNode } from '../parser/nodes';
 import { isLeafStatement } from '../parser/nodes';
 import { bankersRound, evaluateIntegerConstantExpression, parseVbaIntegerLiteral } from '../constants/integerConstantExpression';
+import { resolveScalarPrimitiveType } from '../runtime/vbaScalarAliases';
 import { dateLiteralSerial } from '../constants/dateLiteral';
 import { matchParenFrom, splitTopLevelTokenGroups } from '../lexer/tokenHelpers';
 import { selectArms } from './blockHeaders';
@@ -94,7 +95,8 @@ const WHOLE_TYPES: ReadonlySet<string> = new Set(['byte', 'integer', 'long', 'lo
  */
 function heldValue(current: ReachingAssignments, lower: string, declared: DeclaredFacts | undefined): number | string | undefined {
 	const toks = current.get(lower);
-	const type = declared?.type(lower);
+	const rawType = declared?.type(lower);
+	const type = rawType ? resolveScalarPrimitiveType(rawType) : undefined;
 	const literal = literalOf(toks);
 	if (literal !== undefined) {
 		if (type === 'boolean' && typeof literal === 'number') {

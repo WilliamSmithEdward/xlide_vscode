@@ -4,6 +4,7 @@ import type { VbaToken } from '../lexer/tokenKinds';
 import { matchParenFrom } from '../lexer/tokenHelpers';
 import { resolveHostAlias, resolveHostGlobal } from '../host/hostModel';
 import { resolveRuntimeFunction } from '../runtime/vbaRuntime';
+import { resolveScalarPrimitiveType } from '../runtime/vbaScalarAliases';
 import { standaloneEmptyParenthesizedCallStatement } from '../call/callContext';
 import type { Span } from '../parser/nodes';
 import { type VbaProcedureParam, qualifiedProcedureKey } from '../symbols/symbolModel';
@@ -958,9 +959,19 @@ function byRefExact(type: string | undefined): boolean {
  * Whether a ByRef argument's type is the parameter's. LongPtr is LongLong in
  * 64-bit Office, the platform the analyzer assumes: stdVBA passes a LongLong
  * array element to DispCallFunc's `paValues As LongPtr`, and it compiles.
+ * Scalar type-library aliases (`LONG_PTR`, `OLE_COLOR`, `MsoRGBType`,
+ * `FONTNAME`, ...) match their underlying primitive for scalar ByRef passing
+ * (measured in Excel 16.0); array ByRef calls are kept distinct in
+ * argumentShape.ts.
  */
 export function sameByRefType(actual: string | undefined, expected: string | undefined): boolean {
-	const widen = (type: string | undefined): string | undefined => (type === 'longptr' ? 'longlong' : type);
+	const widen = (type: string | undefined): string | undefined => {
+		if (!type) {
+			return type;
+		}
+		const primitive = resolveScalarPrimitiveType(type);
+		return primitive === 'longptr' ? 'longlong' : primitive;
+	};
 	return widen(actual) === widen(expected);
 }
 

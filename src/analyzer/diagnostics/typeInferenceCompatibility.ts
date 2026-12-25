@@ -4,6 +4,7 @@ import type { HostMember } from '../host/excelObjectModel';
 import { HOST_DEFAULT_MEMBERS } from '../host/hostDefaultMembers';
 import { bankersRound } from '../constants/integerConstantExpression';
 import { getHostMembers, getHostType, resolveHostAlias } from '../host/hostModel';
+import { resolveScalarPrimitiveType } from '../runtime/vbaScalarAliases';
 import { hostTypeResolvesWhenCompiling } from '../host/typeExtensibility';
 import type { VbaProjectClassMembers } from '../symbols/symbolModel';
 import type { MemberCompletionContext } from '../completion/memberAccess';
@@ -33,8 +34,8 @@ export function incompatibilityReason(
 	if (!rawExpected || !rawActual || rawExpected === 'variant' || rawActual === 'variant') {
 		return undefined;
 	}
-	const expected = isKnownEnumType(expectedRaw, memberCtx) ? 'long' : rawExpected;
-	const actualType = isKnownEnumType(actual.type, memberCtx) ? 'long' : rawActual;
+	const expected = isKnownEnumType(expectedRaw, memberCtx) ? 'long' : resolveScalarPrimitiveType(rawExpected);
+	const actualType = isKnownEnumType(actual.type, memberCtx) ? 'long' : resolveScalarPrimitiveType(rawActual);
 	if (actualType === 'error' && isKnownScalarType(expected)) {
 		return "An Error Variant cannot be coerced to this scalar type. This will raise Run-time error '13': Type mismatch.";
 	}

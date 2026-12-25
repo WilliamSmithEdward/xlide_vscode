@@ -21,6 +21,8 @@ import {
 	type HostType,
 } from '../host/excelObjectModel';
 import { getHostEnums, hostDisplayName, hostLibraryDisplayName } from '../host/hostModel';
+import { resolveVbaLibraryEnum } from '../runtime/vbaRuntime';
+import { resolveScalarLibraryAlias, resolveStdoleEnum } from '../runtime/vbaScalarAliases';
 import type { VbaProjectTypeKind } from '../symbols/symbolModel';
 import {
 	hasDocContent,
@@ -515,6 +517,45 @@ function isAllowedForTypePosition(
 	return isCreatableTypeCompletion(candidate);
 }
 
+function resolveLibraryScalarOrEnumType(
+	name: string,
+	qualifier?: string,
+): TypeCompletion | undefined {
+	const alias = resolveScalarLibraryAlias(qualifier ? `${qualifier}.${name}` : name);
+	if (alias) {
+		return {
+			name: alias.name,
+			kind: 'primitive',
+			detail: `${alias.library} type`,
+			moduleName: alias.library,
+		};
+	}
+	const qualifierLower = qualifier?.toLowerCase();
+	if (!qualifierLower || qualifierLower === 'vba') {
+		const vbaEnum = resolveVbaLibraryEnum(name);
+		if (vbaEnum) {
+			return {
+				name: vbaEnum,
+				kind: 'enum',
+				detail: 'VBA enum',
+				moduleName: 'VBA',
+			};
+		}
+	}
+	if (!qualifierLower || qualifierLower === 'stdole') {
+		const stdoleEnum = resolveStdoleEnum(name);
+		if (stdoleEnum) {
+			return {
+				name: stdoleEnum,
+				kind: 'enum',
+				detail: 'OLE Automation enum',
+				moduleName: 'stdole',
+			};
+		}
+	}
+	return undefined;
+}
+
 export function resolveTypeName(
 	name: string,
 	ctx: TypeCompletionContext = {},
@@ -530,10 +571,11 @@ export function resolveTypeName(
 		if (external) { return external; }
 		const library = hostLibraryIndex(ctx.model ?? getExcelObjectModel()).get(qualified.qualifier.toLowerCase());
 		const entry = library?.byLower.get(lower);
-		return library && entry ? hostLibraryCandidate(library, entry) : undefined;
+		if (library && entry) { return hostLibraryCandidate(library, entry); }
+		return resolveLibraryScalarOrEnumType(qualified.member, qualified.qualifier);
 	}
 	const lower = name.toLowerCase();
-	return exactTypeNameIndex(ctx).get(lower);
+	return exactTypeNameIndex(ctx).get(lower) ?? resolveLibraryScalarOrEnumType(name);
 }
 
 // Per-(model, projectTypes) index of unqualified type-name candidates. Rules

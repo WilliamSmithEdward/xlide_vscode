@@ -54,6 +54,8 @@ import {
 	TYPEOF_KEYWORD_OPERANDS,
 	VALUE_RESULT_FUNCTIONS,
 } from '../../runtime/vbaValueResults';
+import { resolveVbaLibraryEnum } from '../../runtime/vbaRuntime';
+import { resolveStdoleEnum } from '../../runtime/vbaScalarAliases';
 import { tokenizeCached } from '../../lexer/tokenize';
 import type { VbaToken } from '../../lexer/tokenKinds';
 import { parseExpression } from '../../parser/parseExpression';
@@ -219,8 +221,8 @@ export function checkIsOperatorOperands(
 	objectNames: ReadonlySet<string> = new Set(),
 ): ProcedureExpressionVisitor {
 	const moduleSignatures = callableTypeSignaturesFor(symbols, projectProcedures);
-	let enums: ReadonlySet<string> | undefined;
-	const enumNames = (): ReadonlySet<string> => enums ??= enumTypeNames(symbols, projectVisibleSymbols);
+	let enums: { enums: ReadonlySet<string>; others: ReadonlySet<string> } | undefined;
+	const enumSets = () => enums ??= enumTypeNames(symbols, projectVisibleSymbols);
 	return (member) => {
 		const env = withoutControlLocals(typeEnvironmentFor(symbols, member), symbols.implicitLocals?.get(member.span.start), objectNames);
 		const sourceNames = sourceNameScopeFor(symbols, member, projectVisibleSymbols);
@@ -235,8 +237,10 @@ export function checkIsOperatorOperands(
 			callResultType(expr, env, moduleSignatures, sourceNames) ?? runtimeValueResult(expr, form, env, shadowed);
 		const calls = resultOf('is');
 		const typeOfCalls = resultOf('typeof');
-		const operand = (side: ExprNode, results: (expr: ExprNode) => CallResult | undefined) =>
-			nonObjectOperand(side, env, results) ?? enumOperand(side, env, enumNames());
+		const operand = (side: ExprNode, results: (expr: ExprNode) => CallResult | undefined) => {
+			const sets = enumSets();
+			return nonObjectOperand(side, env, results) ?? enumOperand(side, env, sets.enums, sets.others);
+		};
 		return (expr) => {
 			// `TypeOf n Is Collection` with n a Long is the same compile error,
 			// Type mismatch (issue #1411, measured in Excel, Word, PowerPoint
@@ -319,7 +323,7 @@ function callResultType(
 function enumTypeNames(
 	symbols: ReturnType<typeof buildModuleSymbols>,
 	projectVisibleSymbols: readonly VbaSymbol[] | undefined,
-): ReadonlySet<string> {
+): { enums: ReadonlySet<string>; others: ReadonlySet<string> } {
 	const enums = new Set<string>();
 	const others = new Set<string>();
 	for (const sym of [...(symbols.root.children ?? []), ...(projectVisibleSymbols ?? [])]) {
@@ -328,18 +332,19 @@ function enumTypeNames(
 	for (const name of others) {
 		enums.delete(name);
 	}
-	return enums;
+	return { enums, others };
 }
 
 /**
  * `n Is Nothing` and `TypeOf n Is Collection` with n declared As an Enum,
- * of this module or another: Type mismatch (issue #1416, measured in
- * Excel, Word, PowerPoint and Access 16.0).
+ * of this module, another module, VBA, or stdole: Type mismatch (issue #1416,
+ * measured in Excel, Word, PowerPoint and Access 16.0).
  */
 function enumOperand(
 	operand: ExprNode,
 	env: ReadonlyMap<string, string>,
 	enums: ReadonlySet<string>,
+	others: ReadonlySet<string>,
 ): { span: Span; detail: string } | undefined {
 	let expr = operand;
 	while (expr.exprKind === 'ParenExpr') {
@@ -349,7 +354,15 @@ function enumOperand(
 		return undefined;
 	}
 	const declared = env.get(expr.name.toLowerCase());
-	return declared && enums.has(declared.trim().toLowerCase())
+	if (!declared) {
+		return undefined;
+	}
+	const key = declared.trim().toLowerCase();
+	const isLibraryEnum = !others.has(key) && (
+		resolveVbaLibraryEnum(key.replace(/^vba\./, '')) !== undefined
+		|| resolveStdoleEnum(key) !== undefined
+	);
+	return enums.has(key) || isLibraryEnum
 		? { span: expr.span, detail: `'${expr.name}' is declared As ${declared}, an Enum` }
 		: undefined;
 }

@@ -3,6 +3,7 @@
 import type { VbaToken } from '../lexer/tokenKinds';
 import { splitTopLevelTokenGroups } from '../lexer/tokenHelpers';
 import { resolveRuntimeFunction } from '../runtime/vbaRuntime';
+import { resolveScalarPrimitiveType } from '../runtime/vbaScalarAliases';
 import {
 	type BodyNode,
 	type IfBlockNode,
@@ -608,7 +609,7 @@ function wholeNumberVariables(proc: ProcedureNode, symbols: ReturnType<typeof bu
 	let module = MODULE_WHOLE_VARIABLES.get(symbols);
 	if (!module) {
 		module = new Set((symbols.root.children ?? [])
-			.filter((sym) => sym.kind === 'moduleVariable' && WHOLE_NUMBER_TYPES.has(normalizeType(sym.asType) ?? ''))
+			.filter((sym) => sym.kind === 'moduleVariable' && WHOLE_NUMBER_TYPES.has(resolveScalarPrimitiveType(normalizeType(sym.asType) ?? '')))
 			.map((sym) => sym.name.toLowerCase()));
 		MODULE_WHOLE_VARIABLES.set(symbols, module);
 	}
@@ -617,7 +618,7 @@ function wholeNumberVariables(proc: ProcedureNode, symbols: ReturnType<typeof bu
 	return {
 		has: (lower) => {
 			const local = locals.get(lower);
-			return local ? local.kind === 'localVariable' && WHOLE_NUMBER_TYPES.has(normalizeType(local.asType) ?? '') : moduleWholes.has(lower);
+			return local ? local.kind === 'localVariable' && WHOLE_NUMBER_TYPES.has(resolveScalarPrimitiveType(normalizeType(local.asType) ?? '')) : moduleWholes.has(lower);
 		},
 	};
 }

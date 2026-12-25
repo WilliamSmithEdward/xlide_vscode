@@ -2,6 +2,7 @@ import { isKnownScalarType, normalizeType } from './typeInference';
 import type { MemberCompletionContext } from '../completion/memberAccess';
 import { hostDisplayName, resolveHostEnum } from '../host/hostModel';
 import { resolveVbaLibraryQualifier } from '../runtime/vbaRuntime';
+import { resolveStdoleEnum } from '../runtime/vbaScalarAliases';
 
 /** Enum storage is Long, including unnamed numeric values. Cache within one analysis pass. */
 export function createAssignmentCoercionType(ctx: MemberCompletionContext, sourceEnums: ReadonlySet<string> = new Set()): (declared: string) => string {
@@ -35,6 +36,7 @@ export function createAssignmentCoercionType(ctx: MemberCompletionContext, sourc
 			const enumeration = resolveHostEnum(declared.split('.').at(-1)!, ctx.model);
 			const prefix = declared.includes('.') ? declared.slice(0, declared.lastIndexOf('.')).toLowerCase() : undefined;
 			if (runtime?.constants?.some(c => c.type === runtime.name)
+				|| resolveStdoleEnum(declared) !== undefined
 				|| (enumeration && (!prefix || prefix === (enumeration.library ?? hostDisplayName(ctx.model)).toLowerCase()))) {
 				result = 'Long';
 			}
