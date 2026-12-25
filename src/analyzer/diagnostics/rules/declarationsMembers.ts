@@ -3,6 +3,7 @@
 import {
 	resolveTypeName
 } from '../../completion/typeCompletion';
+import { scalarLibraryAliasPrimitive } from '../../runtime/vbaScalarAliases';
 import {
 	type ConditionalActivityTracker
 } from '../../conditional/conditionalCompilation';
@@ -230,10 +231,15 @@ export function checkPropertySetterValueParameters(
 							model: opts?.hostModel,
 						})
 						: undefined;
-					const nonObjectType = (normalized && isKnownScalarType(normalized))
+					// VBE7 compiles `Property Set P(ByVal v As LONG_PTR)` and `As OLE_COLOR`
+					// (measured in Excel 16.0), rejecting only built-in scalars, Enums, and UDTs.
+					const isScalarAlias = localKind === undefined && normalized !== undefined && scalarLibraryAliasPrimitive(normalized) !== undefined;
+					const nonObjectType = !isScalarAlias && (
+						(normalized && isKnownScalarType(normalized))
 						|| localKind !== undefined
 						|| resolved?.kind === 'enum'
-						|| resolved?.kind === 'userType';
+						|| resolved?.kind === 'userType'
+					);
 					if (nonObjectType) {
 						push(
 							'propertySetScalarValue',

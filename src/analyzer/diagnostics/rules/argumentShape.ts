@@ -77,6 +77,7 @@ import {
 } from '../typeInference';
 import { matchParenFrom, stripHeaderBrackets, type ProcedureStatementVisitor } from '../walker';
 import { t } from '../../i18n';
+import { canonicalArrayElementAliasKey } from '../../runtime/vbaScalarAliases';
 
 /** Per-statement rule: rides the shared procedure-statement walk (audit #0). */
 export function checkArgumentShape(
@@ -325,8 +326,8 @@ function arrayArgumentProblem(
 	if (toks.length !== 1 || !shape.resolved || !shape.shape?.isArray) {
 		return undefined;
 	}
-	const element = normalizeType(shape.shape.asType) ?? 'variant';
-	const expected = normalizeType(param.type) ?? 'variant';
+	const element = canonicalArrayElementAliasKey(normalizeType(shape.shape.asType) ?? 'variant');
+	const expected = canonicalArrayElementAliasKey(normalizeType(param.type) ?? 'variant');
 	if (element !== expected && (isKnownScalarType(element) || element === 'variant') && (isKnownScalarType(expected) || expected === 'variant')) {
 		return { what: `'${name}' is an array of ${shape.shape.asType ?? 'Variant'}`, span };
 	}

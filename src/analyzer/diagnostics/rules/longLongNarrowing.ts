@@ -46,6 +46,7 @@ import {
 } from '../walker';
 import { splitTopLevelTokenGroups } from '../../lexer/tokenHelpers';
 import { wholeNumberArguments } from './runtimeValues';
+import { resolveScalarPrimitiveType } from '../../runtime/vbaScalarAliases';
 import { t } from '../../i18n';
 
 const NARROW: ReadonlySet<string> = new Set(['long', 'integer', 'byte', 'currency']);
@@ -53,6 +54,11 @@ const WIDE: ReadonlySet<string> = new Set(['longlong', 'longptr']);
 const WHOLE: ReadonlySet<string> = new Set(['long', 'integer', 'byte', 'longlong', 'longptr']);
 const POINTER_FUNCTIONS: ReadonlySet<string> = new Set(['varptr', 'objptr', 'strptr']);
 const OPERATORS: ReadonlySet<string> = new Set(['+', '-', '*', '\\', 'mod']);
+
+function primitiveType(raw: string | undefined): string | undefined {
+	const normalized = normalizeType(raw);
+	return normalized ? resolveScalarPrimitiveType(normalized) : undefined;
+}
 
 export function checkLongLongNarrowing(
 	source: string,
@@ -103,7 +109,7 @@ export function checkLongLongNarrowing(
 			const target = bareAssignmentTarget(source, span);
 			if (target && target.valueTokens.length > 0) {
 				const lower = target.name.toLowerCase();
-				const type = normalizeType(lower === member.name.toLowerCase() ? member.returnType : env.get(lower));
+				const type = primitiveType(lower === member.name.toLowerCase() ? member.returnType : env.get(lower));
 				if (type && NARROW.has(type) && !arrays.has(lower) && wide(target.valueTokens)) {
 					report(target.valueTokens, span.start, `'${target.name}', ${article(type)} ${capitalize(type)},`);
 				}
@@ -145,7 +151,7 @@ export function checkLongLongNarrowing(
 							? signature.params.find((p) => p.name.toLowerCase() === named.name.toLowerCase())
 							: signature.params[k];
 						const value = named ? named.value : slot;
-						const type = normalizeType(param?.type);
+						const type = primitiveType(param?.type);
 						// A ByRef parameter given a copy converts it the same way:
 						// `Take (q)`, `Module1.Take (q)`, `Take n:=(q)` (measured in
 						// Excel 16.0).
@@ -185,7 +191,7 @@ export function checkLongLongNarrowing(
 				if (activity?.isInactive(node.span) || !('body' in node) || !Array.isArray(node.body)) {
 					continue;
 				}
-				if (node.kind === 'ForBlock' && !node.each && node.controlVariable && NARROW.has(normalizeType(env.get(node.controlVariable.toLowerCase())) ?? '')) {
+				if (node.kind === 'ForBlock' && !node.each && node.controlVariable && NARROW.has(primitiveType(env.get(node.controlVariable.toLowerCase())) ?? '')) {
 					const header = blockHeaderLineSpan(source, node.span);
 					const rawToks = statementTokens(source, header);
 					const colonAt = rawToks.findIndex((tok) => tok.kind === 'colon');
@@ -247,7 +253,7 @@ function wideExpression(toks: readonly VbaToken[], env: ReadonlyMap<string, stri
 				sawWide = true;
 				i = close + 1;
 			} else if (tokenName(tok) && toks[i + 1]?.rawText !== '(' && toks[i + 1]?.rawText !== '.' && toks[i - 1]?.rawText !== '.') {
-				const type = normalizeType(env.get(word));
+				const type = primitiveType(env.get(word));
 				if (!type || !WHOLE.has(type)) {
 					return false;
 				}
@@ -271,7 +277,7 @@ function wideExpression(toks: readonly VbaToken[], env: ReadonlyMap<string, stri
 /** Whether an expression is made of whole-number names and literals only. */
 function wholeExpression(toks: readonly VbaToken[], env: ReadonlyMap<string, string>): boolean {
 	return toks.length > 0 && toks.every((tok) => tok.kind === 'integerLiteral' || OPERATORS.has(tokenText(tok) || tok.rawText)
-		|| ['(', ')'].includes(tok.rawText) || WHOLE.has(normalizeType(env.get(tokenText(tok))) ?? ''));
+		|| ['(', ')'].includes(tok.rawText) || WHOLE.has(primitiveType(env.get(tokenText(tok))) ?? ''));
 }
 
 function article(type: string): string {

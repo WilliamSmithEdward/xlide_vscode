@@ -4,6 +4,7 @@ import type { VbaToken } from '../lexer/tokenKinds';
 import { IDENT_RE } from '../lexer/tokenHelpers';
 import { resolveHostEnum } from '../host/hostModel';
 import { VBA_RUNTIME_CONSTANTS } from '../runtime/vbaRuntime';
+import { resolveScalarPrimitiveType, resolveStdoleEnum } from '../runtime/vbaScalarAliases';
 import type { ProcedureNode, Span } from '../parser/nodes';
 import type { buildModuleSymbols } from '../symbols/buildModuleSymbols';
 import { type VbaSymbol, defTypeFor, isProcedureKind } from '../symbols/symbolModel';
@@ -207,8 +208,12 @@ export function isKnownEnumType(typeRaw: string | undefined, memberCtx?: MemberC
 		return false;
 	}
 	const dot = lower.lastIndexOf('.');
+	const qualifier = dot >= 0 ? lower.slice(0, dot) : undefined;
 	const bare = dot >= 0 ? lower.slice(dot + 1) : lower;
-	if (getRuntimeEnumNames().has(bare)) {
+	if ((!qualifier || qualifier === 'vba') && getRuntimeEnumNames().has(bare)) {
+		return true;
+	}
+	if ((!qualifier || qualifier === 'stdole') && resolveStdoleEnum(bare) !== undefined) {
 		return true;
 	}
 	if (memberCtx && (resolveHostEnum(trimmed, memberCtx.model) !== undefined
@@ -222,11 +227,12 @@ export function isKnownEnumType(typeRaw: string | undefined, memberCtx?: MemberC
 }
 
 export function isNumericType(type: string): boolean {
-	return NUMERIC_TYPES.has(type);
+	return NUMERIC_TYPES.has(resolveScalarPrimitiveType(type));
 }
 
 export function isKnownScalarType(type: string): boolean {
-	return type === 'string' || type === 'boolean' || type === 'date' || isNumericType(type);
+	const primitive = resolveScalarPrimitiveType(type);
+	return primitive === 'string' || primitive === 'boolean' || primitive === 'date' || NUMERIC_TYPES.has(primitive);
 }
 
 /** A local whose value the procedure's text fixes: its default, or one literal. */

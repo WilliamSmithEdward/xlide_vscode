@@ -484,7 +484,8 @@ type TypeNameOptions = Pick<AnalyzeModuleOptions,
 
 /** VBA's standard modules, which its type library lists beside its classes and Enums. */
 const VBA_MODULE_NAMES: ReadonlySet<string> = new Set([
-	'constants', 'conversion', 'datetime', 'filesystem', 'financial', 'information', 'interaction', 'math', 'strings',
+	'_hiddenmodule', 'colorconstants', 'constants', 'conversion', 'datetime', 'filesystem', 'financial',
+	'information', 'interaction', 'keycodeconstants', 'math', 'strings', 'systemcolorconstants',
 ]);
 
 /** The libraries a project certainly has, lowercased: VBA, its host's own, and those its references name. */
@@ -633,6 +634,37 @@ export function checkInvalidAsTypeNames(
 				continue;
 			}
 		}
+		// VBA's standard modules (`Strings`, `Math`, `Constants`, `ColorConstants`, ...)
+		// are modules of functions or constants, never data types. Bare `Constants`
+		// is refused even in Excel because VBA precedes Excel in reference order;
+		// `Excel.Constants` qualifies Excel's enum. A visible project type of the
+		// same name shadows the bare VBA module (measured in Excel, Word, PowerPoint
+		// and Access 16.0).
+		if (
+			(ref.kind === 'declaration' || ref.kind === 'newDeclaration' || ref.kind === 'newExpression') &&
+			(!ref.qualifier || ref.qualifier.toLowerCase() === 'vba')
+		) {
+			const lower = ref.name.toLowerCase();
+			if (VBA_MODULE_NAMES.has(lower)) {
+				const shadowedByProject = ref.qualifier
+					? (opts.projectTypes ?? []).some((type) => type.moduleName?.toLowerCase() === 'vba' && type.name.toLowerCase() === lower)
+					: (projectNames ??= projectTypeNames(mod, activity, opts)).has(lower);
+				const selfReporting = ref.kind !== 'newExpression'
+					&& (selfReportingDeclarationSpans ??= collectSelfReportingDeclarationSpans(mod, activity)).some((span) => containsSpan(span, ref.span));
+				if (!shadowedByProject && !selfReporting) {
+					const baseEnd = Math.max(ref.span.end, ref.fullSpan?.end ?? 0);
+					const trailing = ref.qualifier ? MEMBER_AFTER_TYPE_RE.exec(source.slice(baseEnd, baseEnd + 260)) : null;
+					const start = ref.qualifier ? (ref.qualifierSpan ?? ref.fullSpan ?? ref.span).start : ref.span.start;
+					const end = trailing ? baseEnd + trailing[0].length : baseEnd;
+					push(
+						'invalidAsTypeName',
+						t('vba.diag.declarations.isAModuleOfTheVba', { qualifier: ref.name, text: source.slice(start, end) }),
+						{ start, end },
+					);
+					continue;
+				}
+			}
+		}
 		const lookupName = typeReferenceLookupName(ref);
 		if (ref.kind === 'declaration' && ref.qualifier && !qualifiedEnumTypes) {
 			qualifiedEnumTypes = new Set((opts.projectTypes ?? []).filter(type => type.kind === 'enum' && type.moduleName)
@@ -682,12 +714,34 @@ export function checkInvalidAsTypeNames(
 			);
 			continue;
 		}
+		// Office's types, FileDialog, CommandBar, MsoRGBType and the MsoTriState enum,
+		// are in every host's model, but a project without the Office reference cannot
+		// name them: an Access database until one is added (measured in Access
+		// 16.0). `Office.FileDialog` is missing-library-reference's.
+		if ((resolved?.kind === 'host' || resolved?.kind === 'enum' || (resolved?.kind === 'primitive' && resolved.moduleName?.toLowerCase() === 'office')) && !ref.qualifier
+			&& officeLibraryUnreferenced(opts.referencedLibraries) && libraryTypeNames('office')?.has(ref.name.toLowerCase())
+			&& !(opts.projectTypes ?? []).some((type) => type.name.toLowerCase() === ref.name.toLowerCase())
+			&& !(ownTypes ??= activeTypeNames(mod, activity)).has(ref.name.toLowerCase())
+			&& (libraries ??= referencedTypeNames(opts))?.every((names) => names !== undefined && !names.has(ref.name.toLowerCase()))) {
+			push(
+				'invalidAsTypeName',
+				t('vba.diag.declarations.isATypeOfTheOffice', { name: ref.name }),
+				ref.span,
+			);
+			continue;
+		}
 		if (
 			resolved &&
 			isNewTypeReference(ref.kind) &&
 			!isCreatableTypeCompletion(resolved) &&
 			resolved.kind !== 'host'
 		) {
+			if (
+				ref.qualifier?.toLowerCase() === 'office' &&
+				officeLibraryUnreferenced(opts.referencedLibraries)
+			) {
+				continue;
+			}
 			if (
 				ref.kind === 'newDeclaration' &&
 				withEventsNewDeclarationSpans.some((span) => containsSpan(span, ref.span))
@@ -697,22 +751,6 @@ export function checkInvalidAsTypeNames(
 			push(
 				'invalidNewTypeName',
 				t('vba.diag.declarations.isAndCannotBeUsedWith', { name: ref.name, type: typeKindLabelForNew(resolved.kind) }),
-				ref.span,
-			);
-			continue;
-		}
-		// Office's types, FileDialog, CommandBar and the MsoTriState enum, are in
-		// every host's model, but a project without the Office reference cannot
-		// name them: an Access database until one is added (measured in Access
-		// 16.0). `Office.FileDialog` is missing-library-reference's.
-		if ((resolved?.kind === 'host' || resolved?.kind === 'enum') && !ref.qualifier
-			&& officeLibraryUnreferenced(opts.referencedLibraries) && libraryTypeNames('office')?.has(ref.name.toLowerCase())
-			&& !(opts.projectTypes ?? []).some((type) => type.name.toLowerCase() === ref.name.toLowerCase())
-			&& !(ownTypes ??= activeTypeNames(mod, activity)).has(ref.name.toLowerCase())
-			&& (libraries ??= referencedTypeNames(opts))?.every((names) => names !== undefined && !names.has(ref.name.toLowerCase()))) {
-			push(
-				'invalidAsTypeName',
-				t('vba.diag.declarations.isATypeOfTheOffice', { name: ref.name }),
 				ref.span,
 			);
 			continue;
@@ -754,7 +792,11 @@ export function checkInvalidAsTypeNames(
 			push('invalidAsTypeName', t('vba.diag.declarations.isAVariableAndAVariable', { qualifier: ref.qualifier }), ref.span);
 			continue;
 		}
-		if (isReservedIdentifier(ref.name)) {
+		const qualifiedLibraryType = ref.qualifier
+			&& presentLibraries(opts).includes(ref.qualifier.toLowerCase())
+			&& libraryTypeNames(ref.qualifier)?.has(ref.name.toLowerCase()) === true
+			&& !(ref.qualifier.toLowerCase() === 'vba' && VBA_MODULE_NAMES.has(ref.name.toLowerCase()));
+		if (isReservedIdentifier(ref.name) && !qualifiedLibraryType) {
 			push(
 				'invalidAsTypeName',
 				t('vba.diag.declarations.isAReservedVbaIdentifierNot', { name: ref.name }),

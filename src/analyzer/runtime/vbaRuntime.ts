@@ -860,6 +860,15 @@ const VBA_LIBRARY_ENUMS = [
 	'VbDateTimeFormat', 'VbTriState', 'VbCallType', 'VbQueryClose', 'FormShowConstants',
 ];
 
+const VBA_LIBRARY_ENUMS_BY_LOWER = new Map<string, string>(
+	VBA_LIBRARY_ENUMS.map((name) => [name.toLowerCase(), name]),
+);
+
+/** Resolves one of the VBA library's enumerations to its canonical spelling. */
+export function resolveVbaLibraryEnum(name: string): string | undefined {
+	return VBA_LIBRARY_ENUMS_BY_LOWER.get(name.toLowerCase());
+}
+
 /** The VBA library's modules of constants, and those of functions. */
 const VBA_LIBRARY_CONSTANT_MODULES = ['Constants', 'KeyCodeConstants', 'ColorConstants', 'SystemColorConstants'];
 const VBA_LIBRARY_FUNCTION_MODULES = [

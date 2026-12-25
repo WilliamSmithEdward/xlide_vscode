@@ -12,7 +12,6 @@ import { type InferredArgumentType } from '../callExtraction';
 import {
 	type DeclaredValueShape,
 	objectLetAssignmentVerdict,
-	sameByRefType,
 	inferArgumentType,
 	isKnownScalarType,
 	normalizeType,
@@ -63,8 +62,9 @@ export function checkArraySetterValue(
 	const expectedType = normalizeType(expected), actualType = normalizeType(actual?.type);
 	const typedArray = actual && /\(\s*\)\s*$/.test(actual.type);
 	const expectedArrayType = arrayByRefIdentity(expected), actualArrayType = arrayByRefIdentity(actual?.type);
+	const sameBuiltInPtr = (a: string, b: string): boolean => (a === 'longptr' ? 'longlong' : a) === (b === 'longptr' ? 'longlong' : b);
 	const wrongElement = typedArray && expectedArrayType !== actualArrayType
-		&& !(isKnownScalarType(expectedArrayType) && isKnownScalarType(actualArrayType) && sameByRefType(actualArrayType,expectedArrayType));
+		&& !sameBuiltInPtr(actualArrayType, expectedArrayType);
 	const indexed = value[1]?.rawText === '(' && matchParenFrom(value, 1) === value.length - 1;
 	const name = value.length === 1 || indexed ? tokenName(value[0]) : undefined;
 	const qualified = value.length === 3 && value[1].rawText === '.' && tokenName(value[0]) && tokenName(value[2]);

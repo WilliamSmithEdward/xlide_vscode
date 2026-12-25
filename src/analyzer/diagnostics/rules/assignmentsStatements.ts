@@ -9,6 +9,7 @@ import type { BodyNode, LeafStatementNode, ModuleNode, ProcedureNode, Span } fro
 import { buildModuleSymbols } from '../../symbols/buildModuleSymbols';
 import { heldObjectsAt } from '../heldObjects';
 import { resolveVbaLibraryQualifier } from '../../runtime/vbaRuntime';
+import { resolveStdoleEnum } from '../../runtime/vbaScalarAliases';
 import type { VbaProcedureSignature, VbaProjectClassMember, VbaProjectClassMembers, VbaSymbol } from '../../symbols/symbolModel';
 import { procedureSymbolFor, type PushFn } from '../analysisContext';
 import {
@@ -463,7 +464,8 @@ export function checkSetAssignments(
 				(symbols.root.children ?? []).some((child) => (child.kind === 'enum' || child.kind === 'type') && child.name.toLowerCase() === targetType)
 				|| (projectVisibleSymbols ?? []).some((sym) => (sym.kind === 'enum' || sym.kind === 'type') && sym.name.toLowerCase() === targetType)
 				|| resolveHostEnum(expected, memberCtx.model) !== undefined
-				|| resolveVbaLibraryQualifier(expected)?.constants !== undefined
+				|| resolveVbaLibraryQualifier(expected.replace(/^VBA\./i, ''))?.constants !== undefined
+				|| resolveStdoleEnum(expected) !== undefined
 			);
 			if (isNonObjectUserType) {
 				push(

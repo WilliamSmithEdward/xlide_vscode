@@ -22,6 +22,11 @@ import {
 import { functionResultAt, knownFunctionResults } from '../functionResults';
 import { straightLineAssignments } from '../straightLineValues';
 import { resolveVbaLibraryQualifier } from '../../runtime/vbaRuntime';
+import {
+	canonicalArrayElementAliasKey,
+	resolveScalarPrimitiveType,
+	resolveStdoleEnum,
+} from '../../runtime/vbaScalarAliases';
 import { procedureParamsFromSymbol } from '../../symbols/symbolModel';
 import type { VbaSymbol } from '../../symbols/symbolModel';
 import { procedureSymbolFor, type PushFn } from '../analysisContext';
@@ -169,8 +174,9 @@ export function checkAssignmentTypes(
 		const element = (type ?? 'Variant').replace(/\s*\(\s*\)\s*$/, '');
 		const valueType = coercionType(element);
 		const object = resolveObjectType(valueType);
-		const scalar = normalizeType(valueType) ?? 'variant';
-		// Match the existing 64-bit Office assumption used by ByRef type checks.
+		const scalar = resolveScalarPrimitiveType(normalizeType(valueType) ?? 'variant');
+		// Match the existing 64-bit Office assumption used by ByRef type checks
+		// and dynamic array assignment (`LONG_PTR()` = `LongPtr()`, `OLE_COLOR()` = `Long()`).
 		return object ? `${object.kind}:${object.key}` : scalar === 'longptr' ? 'longlong' : scalar;
 	};
 	const arrayByRefIdentity = (type: string | undefined): string => {
@@ -184,8 +190,10 @@ export function checkAssignmentTypes(
 		}
 		const runtime = resolveVbaLibraryQualifier(element.replace(/^VBA\./i,''));
 		if (runtime?.constants?.some(c => c.type === runtime.name)) { return `runtime-enum:${runtime.name.toLowerCase()}`; }
+		const stdoleEnum = resolveStdoleEnum(element);
+		if (stdoleEnum) { return `stdole-enum:${stdoleEnum.toLowerCase()}`; }
 		const object = resolveObjectType(element);
-		return object ? `${object.kind}:${object.key}` : normalizeType(element) ?? 'variant';
+		return object ? `${object.kind}:${object.key}` : canonicalArrayElementAliasKey(normalizeType(element) ?? 'variant');
 	};
 	const memberCoercionType = createAssignmentCoercionType(memberCtx);
 	const setterNames = new Set([...(symbols.root.children ?? []), ...(projectVisibleSymbols ?? [])]

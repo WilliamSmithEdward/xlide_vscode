@@ -39,8 +39,39 @@ LIBS = {
 }
 
 
-def load(guid):
-    """The newest registered version of the type library."""
+def find_vbe7_dll():
+    """Office Click-to-Run / MSI VBE7.DLL path when present on Windows.
+
+    The Windows registry often exposes legacy VB6's VBA 6.0 (MSVBVM60.DLL, 29
+    types) at a higher major version than Office's VBA 7.1 (VBE7.DLL, 4.2, 46
+    types), and Click-to-Run virtualizes VBE7.DLL's own registry key. Loading
+    VBE7.DLL directly ensures VBA7 types such as LONG_PTR, FormShowConstants,
+    VbQueryClose, and VBA's built-in RegExp/Global types are included.
+    """
+    roots = [
+        os.path.join(os.environ.get('ProgramFiles', r'C:\Program Files'), 'Microsoft Office', 'Root', 'VFS', 'ProgramFilesCommonX64'),
+        os.path.join(os.environ.get('ProgramFiles', r'C:\Program Files'), 'Microsoft Office', 'Root', 'VFS', 'ProgramFilesCommonX86'),
+        os.path.join(os.environ.get('ProgramFiles(x86)', r'C:\Program Files (x86)'), 'Microsoft Office', 'Root', 'VFS', 'ProgramFilesCommonX86'),
+        os.environ.get('CommonProgramFiles', r'C:\Program Files\Common Files'),
+        os.environ.get('CommonProgramFiles(x86)', r'C:\Program Files (x86)\Common Files'),
+    ]
+    for root in roots:
+        if not root:
+            continue
+        candidate = os.path.join(root, 'Microsoft Shared', 'VBA', 'VBA7.1', 'VBE7.DLL')
+        if os.path.isfile(candidate):
+            return candidate
+    return None
+
+
+def load(name, guid):
+    """The newest type library for `name`, preferring Office's VBE7.DLL for VBA."""
+    if name == 'VBA':
+        vbe7 = find_vbe7_dll()
+        if vbe7:
+            lib = pythoncom.LoadTypeLib(vbe7)
+            attr = lib.GetLibAttr()
+            return lib, (attr[3], attr[4])
     for major in range(20, 0, -1):
         for minor in range(30, -1, -1):
             try:
@@ -58,7 +89,7 @@ lines = [
     'const NAMES: Readonly<Record<string, string>> = {',
 ]
 for name, guid in LIBS.items():
-    lib, version = load(guid)
+    lib, version = load(name, guid)
     names = sorted({lib.GetDocumentation(i)[0].lower() for i in range(lib.GetTypeInfoCount())})
     assert all(n.isascii() for n in names), name
     lines.append(f'\t// {lib.GetDocumentation(-1)[0]} {version[0]}.{version[1]}, {len(names)} types.')

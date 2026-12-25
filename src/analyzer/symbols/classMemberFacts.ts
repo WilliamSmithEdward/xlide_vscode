@@ -14,6 +14,8 @@
 import { tokenizeCached } from '../lexer/tokenize';
 import { firstTokenAtOrAfter, tokenName } from '../lexer/tokenHelpers';
 import type { VbaToken } from '../lexer/tokenKinds';
+import { resolveVbaLibraryEnum } from '../runtime/vbaRuntime';
+import { resolveScalarPrimitiveType, resolveStdoleEnum } from '../runtime/vbaScalarAliases';
 import type { VbaSymbol } from './symbolModel';
 
 const SCALAR_TYPES: ReadonlySet<string> = new Set([
@@ -25,7 +27,9 @@ function normalizeType(type: string | undefined): string | undefined {
 }
 
 function isKnownScalarType(type: string): boolean {
-	return SCALAR_TYPES.has(type);
+	return SCALAR_TYPES.has(resolveScalarPrimitiveType(type))
+		|| resolveVbaLibraryEnum(type) !== undefined
+		|| resolveStdoleEnum(type) !== undefined;
 }
 
 export type ClassMemberValue = 'nothing' | 'empty' | 'scalar';
