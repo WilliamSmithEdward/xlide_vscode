@@ -24,6 +24,7 @@ import type { VbaProcedureSignature, VbaSymbol } from '../../symbols/symbolModel
 import { procedureSymbolFor, type PushFn } from '../analysisContext';
 import { extractCall, extractQualifiedCall, isNamedSlot } from '../callExtraction';
 import { capitalizeWord as capitalize, indefiniteArticle as article } from '../vbaRuleTables';
+import { VBA_WHOLE_NUMBER_TYPES as WHOLE } from '../../runtime/vbaScalarAliases';
 import { qualifiedProcedureKey } from '../../symbols/symbolModel';
 import {
 	callableTypeSignaturesFor,
@@ -52,7 +53,6 @@ import { t } from '../../i18n';
 
 const NARROW: ReadonlySet<string> = new Set(['long', 'integer', 'byte', 'currency']);
 const WIDE: ReadonlySet<string> = new Set(['longlong', 'longptr']);
-const WHOLE: ReadonlySet<string> = new Set(['long', 'integer', 'byte', 'longlong', 'longptr']);
 const POINTER_FUNCTIONS: ReadonlySet<string> = new Set(['varptr', 'objptr', 'strptr']);
 const OPERATORS: ReadonlySet<string> = new Set(['+', '-', '*', '\\', 'mod']);
 

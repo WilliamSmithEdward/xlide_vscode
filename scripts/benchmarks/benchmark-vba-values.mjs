@@ -1,14 +1,12 @@
-// Run with node scripts/benchmark-vba-values.mjs; uses the pinned esbuild dependency.
-import { build } from 'esbuild';
+// Run with node scripts/benchmarks/benchmark-vba-values.mjs; uses the pinned esbuild dependency.
 import { performance } from 'node:perf_hooks';
+import { loadBenchmarkApi } from './harness.mjs';
 
-const bundle = await build({
-  stdin: { contents: `export { collectVbaColors } from './src/vbaColors';
+const { collectVbaColors, resolveEnumValues } = await loadBenchmarkApi({
+  contents: `export { collectVbaColors } from './src/vbaColors';
     export { resolveEnumValues } from './src/analyzer/completion/assignmentValueCompletion';`,
-    resolveDir: process.cwd(), loader: 'ts' },
-  bundle: true, write: false, platform: 'node', format: 'esm', logLevel: 'silent',
+  prefix: 'xlide-vba-values-',
 });
-const { collectVbaColors, resolveEnumValues } = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString('base64')}`);
 resolveEnumValues('', 'XlHAlign', {}); // exclude first host-model initialization
 for (const count of [200, 800, 2000]) {
   const source = `Sub T()\n${'Me.BackColor = 255\n'.repeat(count)}End Sub`;

@@ -1,18 +1,9 @@
-import {build} from 'esbuild';
-import {execFileSync} from 'node:child_process';
-import {dirname} from 'node:path';
-import {performance} from 'node:perf_hooks';
-import {writeFileSync,unlinkSync,mkdtempSync,rmdirSync} from 'node:fs';
-import {tmpdir,cpus} from 'node:os';
-import {join} from 'node:path';
-import {createRequire} from 'node:module';
+import { performance } from 'node:perf_hooks';
+import { cpus } from 'node:os';
 import assert from 'node:assert/strict';
-const baseline=process.argv.find(s=>s.startsWith('--baseline='))?.slice(11),scratch=mkdtempSync(join(tmpdir(),'xlide-typeof-membership-')),file=join(scratch,'api.cjs');let a;
-try {
- const plugins=baseline?[{name:'baseline',setup(b){b.onLoad({filter:/[\\/]rules[\\/]typeOfIs\.ts$/},p=>({contents:execFileSync('git',['show',baseline+':src/analyzer/diagnostics/rules/typeOfIs.ts'],{encoding:'utf8'}),loader:'ts',resolveDir:dirname(p.path)}));}}]:[];
- const b=await build({plugins,stdin:{contents:"export {checkTypeOfIsCompatibility} from './src/analyzer/diagnostics/rules/typeOfIs';export {parseModule} from './src/analyzer/parser/parseModule';export {buildModuleSymbols} from './src/analyzer/symbols/buildModuleSymbols';export {analyzeModule} from './src/analyzer/diagnostics/analyzeModule';",resolveDir:process.cwd(),loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false});
- writeFileSync(file,b.outputFiles[0].contents);a=createRequire(import.meta.url)(file);
-}finally{try{unlinkSync(file)}finally{rmdirSync(scratch)}}
+import { loadBenchmarkApi, parseArgValue } from './harness.mjs';
+const baseline = parseArgValue('--baseline');
+const a = await loadBenchmarkApi({ contents: "export {checkTypeOfIsCompatibility} from './src/analyzer/diagnostics/rules/typeOfIs';export {parseModule} from './src/analyzer/parser/parseModule';export {buildModuleSymbols} from './src/analyzer/symbols/buildModuleSymbols';export {analyzeModule} from './src/analyzer/diagnostics/analyzeModule';", baselineOverrides: 'src/analyzer/diagnostics/rules/typeOfIs.ts' });
 const rows=[],workCounts=[];
 for(const kind of ['repeated-missing','distinct-missing','host-direct','host-reverse'])for(const n of [1,100,1000]){
  let reads=0;const names=Array.from({length:n},(_,i)=>i===n-1&&kind.startsWith('host-')?'Worksheet':'Other'+i),list=new Proxy(names,{get(t,k,r){if(typeof k==='string'&&/^(0|[1-9]\d*)$/.test(k))reads++;return Reflect.get(t,k,r)}});

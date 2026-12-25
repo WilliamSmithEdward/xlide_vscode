@@ -1,21 +1,13 @@
-import { build } from 'esbuild';
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, existsSync, unlinkSync, rmdirSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
-import { tmpdir, cpus } from 'node:os';
+import { cpus } from 'node:os';
 import { performance } from 'node:perf_hooks';
 import assert from 'node:assert/strict';
-// node scripts/benchmark-interface-declared-names.mjs [--baseline=COMMIT]
-const baseline = process.argv.find(arg=>arg.startsWith('--baseline='))?.slice(11);
-const scratch = mkdtempSync(join(tmpdir(),'xlide-interface-names-'));
-const path = join(scratch,'bundle.cjs');
-let api;
-try {
- const plugins = baseline ? [{name:'baseline',setup(build){build.onLoad({filter:/[\\/]refactor[\\/]implementInterface\.ts$/},args=>({contents:execFileSync('git',['show',`${baseline}:src/analyzer/refactor/implementInterface.ts`],{encoding:'utf8'}),loader:'ts',resolveDir:dirname(args.path)}));}}] : [];
- const built = await build({stdin:{contents:"export {implementInterface} from './src/analyzer/refactor/implementInterface'; export {parseModule} from './src/analyzer/parser/parseModule';",resolveDir:process.cwd(),loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false,plugins});
- writeFileSync(path,built.outputFiles[0].contents);api=createRequire(import.meta.url)(path);
-} finally { if(existsSync(path))unlinkSync(path);rmdirSync(scratch); }
+import { loadBenchmarkApi, parseArgValue } from './harness.mjs';
+const baseline = parseArgValue('--baseline');
+const api = await loadBenchmarkApi({
+ contents: "export {implementInterface} from './src/analyzer/refactor/implementInterface'; export {parseModule} from './src/analyzer/parser/parseModule';",
+ baselineOverrides: 'src/analyzer/refactor/implementInterface.ts',
+ prefix: 'xlide-interface-names-',
+});
 const stub=(header,closer)=>'Private '+header+"\n    Err.Raise 5 'TODO: implement this interface member\nEnd "+closer;
 const rows=[];
 for(const count of [1,1000])for(const mode of ['ascii','unicode','bracketed','fields']){

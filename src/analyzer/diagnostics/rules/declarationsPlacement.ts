@@ -5,6 +5,7 @@ import {
 	type ConditionalActivityTracker,
 } from '../../conditional/conditionalCompilation';
 import { t } from '../../i18n';
+import { VBA_PROCEDURE_MODIFIERS } from '../../lexer/tokenHelpers';
 import type { VbaToken } from '../../lexer/tokenKinds';
 import type {
 	BodyNode,
@@ -43,9 +44,7 @@ import {
 } from '../walker';
 
 /** Access/storage modifiers that may lead a procedure declaration. */
-export const PROC_MODIFIERS = new Set([
-	'public', 'private', 'friend', 'global', 'static',
-]);
+export const PROC_MODIFIERS: ReadonlySet<string> = VBA_PROCEDURE_MODIFIERS;
 
 /**
  * Rule: a procedure header must be `[(modifiers)] Sub|Function|Property Get/Let/Set

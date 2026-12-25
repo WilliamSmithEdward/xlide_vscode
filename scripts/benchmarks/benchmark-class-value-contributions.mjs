@@ -1,27 +1,9 @@
 // Run: node scripts/benchmark-class-value-contributions.mjs [--baseline=COMMIT]
-import {build} from 'esbuild';
 import assert from 'node:assert/strict';
-import {execFileSync} from 'node:child_process';
-import {mkdtempSync, writeFileSync, unlinkSync, rmdirSync} from 'node:fs';
-import {createRequire} from 'node:module';
-import {cpus, tmpdir} from 'node:os';
-import {dirname, join} from 'node:path';
-import {fileURLToPath} from 'node:url';
-const root = dirname(dirname(fileURLToPath(import.meta.url)));
-const baseline = process.argv.find(arg => arg.startsWith('--baseline='))?.slice(11);
-const scratch = mkdtempSync(join(tmpdir(), 'xlide-class-value-')), file = join(scratch, 'api.cjs');
-let api;
-try {
-	const plugins = baseline ? [{name: 'baseline', setup(builder) {
-		builder.onLoad({filter: /[\\/]symbols[\\/]projectIndex\.ts$/}, args => ({contents: execFileSync('git', ['show', baseline + ':src/analyzer/symbols/projectIndex.ts'], {cwd: root, encoding: 'utf8'}), loader: 'ts', resolveDir: dirname(args.path)}));
-	}}] : [];
-	const result = await build({plugins, stdin: {contents: "export {ProjectIndex} from './src/analyzer/symbols/projectIndex';", resolveDir: root, loader: 'ts'}, bundle: true, platform: 'node', format: 'cjs', write: false});
-	writeFileSync(file, result.outputFiles[0].contents);
-	api = createRequire(import.meta.url)(file);
-} finally {
-	try { unlinkSync(file); } catch (error) { if (error.code !== 'ENOENT') { throw error; } }
-	rmdirSync(scratch);
-}
+import { cpus } from 'node:os';
+import { loadBenchmarkApi, parseArgValue } from './harness.mjs';
+const baseline = parseArgValue('--baseline');
+const api = await loadBenchmarkApi({ contents: "export {ProjectIndex} from './src/analyzer/symbols/projectIndex';", baselineOverrides: 'src/analyzer/symbols/projectIndex.ts', prefix: 'xlide-class-value-' });
 const source = 'Public Ref As Object\nPublic EmptyValue As Variant\n' + Array.from({length: 20}, (_, i) => `Public Function Value${i}() As Variant\nDim n As Long\nn = 1\nValue${i} = 42\nEnd Function\n`).join('');
 function setup(count) {
 	const index = new api.ProjectIndex();

@@ -236,8 +236,28 @@ export const RELATIONAL_OPERATORS: ReadonlySet<string> = new Set(['=', '<>', '<'
 /** Parameter mechanism modifiers (MS-VBAL 5.3.1.x). */
 export const VBA_PARAMETER_MODIFIERS: ReadonlySet<string> = new Set(['optional', 'byval', 'byref', 'paramarray']);
 
+/** Access and storage modifiers that may lead a procedure or declaration (MS-VBAL 5.2.3). */
+export const VBA_PROCEDURE_MODIFIERS: ReadonlySet<string> = new Set(['public', 'private', 'friend', 'global', 'static']);
+
 /** VBA type-declaration suffix characters that the lexer emits as standalone tokens. */
 export const VBA_TYPE_DECLARATION_CHARS: ReadonlySet<string> = new Set(['$', '%', '&', '!', '#', '@', '^']);
+
+/** Finds the `(` matching the `)` at `close` in a single O(N) backward scan. */
+export function matchParenBackward(toks: readonly VbaToken[], close: number): number {
+	let depth = 0;
+	for (let i = close; i >= 0; i--) {
+		const raw = toks[i].rawText;
+		if (raw === ')') {
+			depth++;
+		} else if (raw === '(') {
+			depth--;
+			if (depth === 0) {
+				return i;
+			}
+		}
+	}
+	return -1;
+}
 
 /** Two single-character relational tokens that make one operator, in either order. */
 const RELATIONAL_PAIRS: Readonly<Record<string, RelationalOperator>> = {

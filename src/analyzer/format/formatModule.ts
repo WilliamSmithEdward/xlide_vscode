@@ -27,7 +27,10 @@
 // Pure: no `vscode` dependency. The editor layer turns the result into edits.
 
 import { tokenize } from '../lexer/tokenize';
-import { RELATIONAL_OPERATORS as COMPARISON_OR_ASSIGN } from '../lexer/tokenHelpers';
+import {
+	RELATIONAL_OPERATORS as COMPARISON_OR_ASSIGN,
+	VBA_PROCEDURE_MODIFIERS as PROCEDURE_MODIFIERS,
+} from '../lexer/tokenHelpers';
 import type { VbaToken } from '../lexer/tokenKinds';
 import { lineIndexOf, lineStartOffsets } from '../../vbaSourceScan';
 import {
@@ -107,7 +110,6 @@ interface Statement {
 	endedByColon: boolean;
 }
 
-const PROCEDURE_MODIFIERS = new Set(['public', 'private', 'friend', 'global', 'static']);
 const TYPE_MODIFIERS = new Set(['public', 'private', 'global']);
 const END_CLOSERS: Readonly<Record<string, BlockKind>> = {
 	sub: 'Procedure',

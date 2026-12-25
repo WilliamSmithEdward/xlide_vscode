@@ -2,6 +2,7 @@
 
 import { explicitCallStatementArgumentWithoutParens, explicitCallStatementTarget } from '../../call/callContext';
 import { RELATIONAL_OPERATORS as CASE_COMPARISONS } from '../../lexer/tokenHelpers';
+import { VBA_VALUE_TYPES as TYPEOF_VALUE_TYPES } from '../../runtime/vbaScalarAliases';
 import { drawingFormAt } from '../drawingForms';
 import type { MemberCompletionContext } from '../../completion/memberAccess';
 import type { ConditionalActivityTracker } from '../../conditional/conditionalCompilation';
@@ -484,10 +485,6 @@ function incompleteAssignmentValue(toks: readonly VbaToken[], offset: number): {
 	return undefined;
 }
 
-/** VBA's value types, which no TypeOf can test for; Object is every object. */
-const TYPEOF_VALUE_TYPES: ReadonlySet<string> = new Set([
-	'byte', 'boolean', 'integer', 'long', 'longlong', 'longptr', 'currency', 'decimal', 'single', 'double', 'date', 'string', 'variant',
-]);
 
 /**
  * `TypeOf (o) Is Collection`, with its operand in parentheses, and

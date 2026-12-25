@@ -26,6 +26,21 @@ export const VBA_SCALAR_TYPES: ReadonlySet<string> = new Set([
 	'string', 'boolean', 'date', ...VBA_NUMERIC_TYPES,
 ]);
 
+/** Built-in VBA value types assigned without `Set` (scalars plus `Variant`). */
+export const VBA_VALUE_TYPES: ReadonlySet<string> = new Set([
+	...VBA_SCALAR_TYPES, 'variant',
+]);
+
+/** Numeric VBA type-declaration suffix characters mapped to their lowercased type names. */
+export const VBA_NUMERIC_SUFFIX_TYPES: Readonly<Record<string, string>> = {
+	'%': 'integer', '&': 'long', '^': 'longlong', '@': 'currency', '!': 'single', '#': 'double',
+};
+
+/** All VBA type-declaration suffix characters mapped to their lowercased type names. */
+export const VBA_SUFFIX_TYPES: Readonly<Record<string, string>> = {
+	...VBA_NUMERIC_SUFFIX_TYPES, '$': 'string',
+};
+
 type ScalarAliasLibrary = 'VBA' | 'stdole' | 'Office';
 
 type ScalarAliasPrimitive =

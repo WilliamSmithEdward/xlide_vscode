@@ -2,18 +2,11 @@
 
 import {
 	formatMIdentifier,
+	formatMString as escapeMStringLiteral,
 	renameIdentifierInMExpression,
 } from '../vba/powerQuery/sectionParser';
 
-export function escapeMStringLiteral(value: string): string {
-	const escaped = value
-		.replace(/#\(/g, '#(#)(')
-		.replace(/"/g, '""')
-		.replace(/\r/g, '#(cr)')
-		.replace(/\n/g, '#(lf)')
-		.replace(/\t/g, '#(tab)');
-	return `"${escaped}"`;
-}
+export { escapeMStringLiteral };
 
 export type DatabaseQueryKind =
 	| 'sqlServer'

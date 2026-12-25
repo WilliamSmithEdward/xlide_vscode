@@ -1,7 +1,10 @@
 // Run: node scripts/benchmark-declaration-library-list.mjs [--baseline=COMMIT]
-import {build} from 'esbuild';import assert from 'node:assert/strict';import {execFileSync} from 'node:child_process';import {mkdtempSync,writeFileSync,unlinkSync,rmdirSync} from 'node:fs';import {createRequire} from 'node:module';import {cpus,tmpdir} from 'node:os';import {dirname,join} from 'node:path';import {performance} from 'node:perf_hooks';import {fileURLToPath} from 'node:url';
-const root=dirname(dirname(fileURLToPath(import.meta.url))),baseline=process.argv.find(a=>a.startsWith('--baseline='))?.slice(11),scratch=mkdtempSync(join(tmpdir(),'xlide-declaration-libraries-')),file=join(scratch,'api.cjs');let api;
-try{const plugins=baseline?[{name:'baseline',setup(builder){builder.onLoad({filter:/[\\/]diagnostics[\\/]rules[\\/]declarations\.ts$/},args=>({contents:execFileSync('git',['show',baseline+':src/analyzer/diagnostics/rules/declarations.ts'],{cwd:root,encoding:'utf8'}),loader:'ts',resolveDir:dirname(args.path)}));}}]:[];const b=await build({plugins,stdin:{contents:"export {checkInvalidAsTypeNames} from './src/analyzer/diagnostics/rules/declarations';export {parseModule} from './src/analyzer/parser/parseModule';",resolveDir:root,loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false});writeFileSync(file,b.outputFiles[0].contents);api=createRequire(import.meta.url)(file);}finally{try{unlinkSync(file);}catch(e){if(e.code!=='ENOENT')throw e;}rmdirSync(scratch);}
+import assert from 'node:assert/strict';
+import { cpus } from 'node:os';
+import { performance } from 'node:perf_hooks';
+import { loadBenchmarkApi, parseArgValue } from './harness.mjs';
+const baseline = parseArgValue('--baseline');
+const api = await loadBenchmarkApi({ contents: "export {checkInvalidAsTypeNames} from './src/analyzer/diagnostics/rules/declarations';export {parseModule} from './src/analyzer/parser/parseModule';", baselineOverrides: 'src/analyzer/diagnostics/rules/declarations.ts' });
 const standard=['VBA','Excel','stdole','Office'],rows=[];
 for(const count of [1,100,10000])for(const mode of ['known','unmodelled','empty','absent','resolved-builtin']){
  const lines=[],expected=[];let offset=0;

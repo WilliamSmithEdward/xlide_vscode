@@ -1,20 +1,10 @@
 // Reproducible pure-analyzer timings; no VS Code or Office application required.
 // Run: node scripts/benchmark-analyzer.mjs [--rounds=7]
-import { buildSync } from 'esbuild';
-import { mkdtempSync, writeFileSync, unlinkSync, rmdirSync } from 'node:fs';
-import { tmpdir, cpus } from 'node:os';
-import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { createRequire } from 'node:module';
+import { cpus } from 'node:os';
 import { performance } from 'node:perf_hooks';
-const root = dirname(dirname(fileURLToPath(import.meta.url)));
-const rounds = Number(process.argv.find(arg => arg.startsWith('--rounds='))?.split('=')[1] ?? 7);
-if (!Number.isInteger(rounds) || rounds < 3 || rounds > 100) throw new Error('rounds must be an integer from 3 to 100');
-const scratch = mkdtempSync(join(tmpdir(), 'xlide-analyzer-benchmark-'));
-const bundle = join(scratch, 'analyzer.cjs');
-let api;
-try {
-    const result = buildSync({ stdin: { contents: `
+import { loadBenchmarkApi, parseRounds } from './harness.mjs';
+const rounds = parseRounds(7);
+const api = await loadBenchmarkApi({ contents: `
         export { analyzeVbaModuleSource } from './src/vbaModuleAnalysis';
         export { analyzeModuleRulesIncremental } from './src/analyzer/diagnostics/incrementalRules';
         export { parseModule } from './src/analyzer/parser/parseModule';
@@ -23,13 +13,7 @@ try {
         export { classMemberValues } from './src/analyzer/symbols/classMemberFacts';
         export { isNumericType, knownLocalLiteralValuesAt } from './src/analyzer/diagnostics/typeInference';
         export { checkMalformedLines } from './src/analyzer/diagnostics/rules/malformedLines';
-        `, resolveDir: root, loader: 'ts' }, bundle: true, platform: 'node', format: 'cjs', write: false });
-    writeFileSync(bundle, result.outputFiles[0].contents);
-    api = createRequire(import.meta.url)(bundle);
-} finally {
-    try { unlinkSync(bundle); } catch (error) { if (error.code !== 'ENOENT') throw error; }
-    rmdirSync(scratch);
-}
+        `, prefix: 'xlide-analyzer-benchmark-' });
 function makeSource(procedures, statements) {
     return 'Option Explicit\n' + Array.from({ length: procedures }, (_, i) =>
         `Public Sub Proc${i}(ByVal a As Long)\nDim total As Long\n`

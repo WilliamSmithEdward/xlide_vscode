@@ -1,37 +1,10 @@
 // Run: node scripts/benchmark-constant-dependencies.mjs [--baseline=COMMIT]
 import assert from 'node:assert/strict';
-import {build} from 'esbuild';
-import {execFileSync} from 'node:child_process';
-import {mkdtempSync, writeFileSync, unlinkSync, rmdirSync} from 'node:fs';
-import {createRequire} from 'node:module';
-import {cpus, tmpdir} from 'node:os';
-import {dirname, join} from 'node:path';
-import {performance} from 'node:perf_hooks';
-import {fileURLToPath} from 'node:url';
-
-const root = dirname(dirname(fileURLToPath(import.meta.url)));
-const baseline = process.argv.find(arg => arg.startsWith('--baseline='))?.slice(11);
-const scratch = mkdtempSync(join(tmpdir(), 'xlide-constant-dependencies-'));
-const file = join(scratch, 'api.cjs');
-let api;
-try {
-	const plugins = baseline ? [{name: 'baseline', setup(builder) {
-		builder.onLoad({filter: /[\\/]constants[\\/]integerConstantExpression\.ts$/}, args => ({
-			contents: execFileSync('git', ['show', baseline + ':src/analyzer/constants/integerConstantExpression.ts'], {cwd: root, encoding: 'utf8'}),
-			loader: 'ts', resolveDir: dirname(args.path),
-		}));
-	}}] : [];
-	const result = await build({plugins, stdin: {
-		contents: "export {resolveRawIntegerConstants, evaluateIntegerConstantExpression} from './src/analyzer/constants/integerConstantExpression';",
-		resolveDir: root, loader: 'ts',
-	}, bundle: true, platform: 'node', format: 'cjs', write: false});
-	writeFileSync(file, result.outputFiles[0].contents);
-	api = createRequire(import.meta.url)(file);
-} finally {
-	try { unlinkSync(file); } catch (error) { if (error.code !== 'ENOENT') { throw error; } }
-	rmdirSync(scratch);
-}
-
+import { cpus } from 'node:os';
+import { performance } from 'node:perf_hooks';
+import { loadBenchmarkApi, parseArgValue } from './harness.mjs';
+const baseline = parseArgValue('--baseline');
+const api = await loadBenchmarkApi({ contents: "export {resolveRawIntegerConstants, evaluateIntegerConstantExpression} from './src/analyzer/constants/integerConstantExpression';", baselineOverrides: 'src/analyzer/constants/integerConstantExpression.ts', prefix: 'xlide-constant-dependencies-' });
 const rows = [];
 function measure(label, run, verify, batch, allowOverflow = false) {
 	const samples = [];

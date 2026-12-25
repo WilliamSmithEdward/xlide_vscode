@@ -1,21 +1,13 @@
 // Run: node scripts/benchmark-constant-not-chains.mjs [--baseline=COMMIT]
-import { build } from 'esbuild';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, unlinkSync, rmdirSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { cpus, tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { cpus } from 'node:os';
+import { dirname } from 'node:path';
 import { performance } from 'node:perf_hooks';
-import { fileURLToPath } from 'node:url';
-
-const root = dirname(dirname(fileURLToPath(import.meta.url)));
-const baseline = process.argv.find(arg => arg.startsWith('--baseline='))?.slice(11);
-const scratch = mkdtempSync(join(tmpdir(), 'xlide-constant-not-'));
-const file = join(scratch, 'api.cjs');
-let api;
-try {
-	const plugins = baseline ? [{
+import { REPO_ROOT, loadBenchmarkApi, parseArgValue } from './harness.mjs';
+const root = REPO_ROOT;
+const baseline = parseArgValue('--baseline');
+const plugins = baseline ? [{
 		name: 'baseline',
 		setup(builder) {
 			builder.onLoad({ filter: /integerConstantExpression\.ts$/ }, args => ({
@@ -24,18 +16,7 @@ try {
 			}));
 		},
 	}] : [];
-	const built = await build({
-		plugins,
-		stdin: { contents: "export {evaluateIntegerConstantExpression} from './src/analyzer/constants/integerConstantExpression';", resolveDir: root, loader: 'ts' },
-		bundle: true, platform: 'node', format: 'cjs', write: false,
-	});
-	writeFileSync(file, built.outputFiles[0].contents);
-	api = createRequire(import.meta.url)(file);
-} finally {
-	try { unlinkSync(file); } catch (error) { if (error.code !== 'ENOENT') throw error; }
-	rmdirSync(scratch);
-}
-
+const api = await loadBenchmarkApi({ contents: "export {evaluateIntegerConstantExpression} from './src/analyzer/constants/integerConstantExpression';", plugins, prefix: 'xlide-constant-not-' });
 const constants = new Map();
 const rows = [];
 for (const count of [0, 1, 10, 100, 1000, 20000, 20001]) {

@@ -1,29 +1,10 @@
 // Run: node scripts/benchmark-semantic-global-gates.mjs [--baseline=COMMIT]
-import { build } from 'esbuild';
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, unlinkSync, rmdirSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { tmpdir, cpus } from 'node:os';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { cpus } from 'node:os';
 import { performance } from 'node:perf_hooks';
 import assert from 'node:assert/strict';
-const root = dirname(dirname(fileURLToPath(import.meta.url)));
-const baseline = process.argv.find(arg => arg.startsWith('--baseline='))?.slice(11);
-const scratch = mkdtempSync(join(tmpdir(), 'xlide-semantic-global-gates-'));
-const file = join(scratch, 'api.cjs');
-let api;
-try {
-  const plugins = baseline ? [{ name: 'baseline', setup(builder) {
-    builder.onLoad({ filter: /typeSemanticTokens\.ts$/ }, args => ({ contents: execFileSync('git', ['show', baseline + ':src/analyzer/semantic/typeSemanticTokens.ts'], { cwd: root, encoding: 'utf8' }), loader: 'ts', resolveDir: dirname(args.path) }));
-  }}] : [];
-  const bundled = await build({ plugins, stdin: { contents: "export { collectHostGlobalTokens } from './src/analyzer/semantic/typeSemanticTokens'; export { parseModule } from './src/analyzer/parser/parseModule'; export { tokenizeCached } from './src/analyzer/lexer/tokenize';", resolveDir: root, loader: 'ts' }, bundle: true, platform: 'node', format: 'cjs', write: false });
-  writeFileSync(file, bundled.outputFiles[0].contents);
-  api = createRequire(import.meta.url)(file);
-} finally {
-  try { unlinkSync(file); } catch (error) { if (error.code !== 'ENOENT') throw error; }
-  rmdirSync(scratch);
-}
+import { loadBenchmarkApi, parseArgValue } from './harness.mjs';
+const baseline = parseArgValue('--baseline');
+const api = await loadBenchmarkApi({ contents: "export { collectHostGlobalTokens } from './src/analyzer/semantic/typeSemanticTokens'; export { parseModule } from './src/analyzer/parser/parseModule'; export { tokenizeCached } from './src/analyzer/lexer/tokenize';", baselineOverrides: 'src/analyzer/semantic/typeSemanticTokens.ts', prefix: 'xlide-semantic-global-gates-' });
 const rows = [];
 for (const count of [1, 100, 10000]) for (const shape of ['member', 'type', 'bare']) {
   const samples = [];

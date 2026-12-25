@@ -1,22 +1,15 @@
-import { build } from 'esbuild';
-import { execFileSync } from 'node:child_process';
-import { readFileSync, mkdtempSync, writeFileSync, existsSync, unlinkSync, rmdirSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join, dirname, relative } from 'node:path';
-import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import assert from 'node:assert/strict';
-const baseline=process.argv.find(a=>a.startsWith('--baseline='))?.slice(11), rounds=15,warmups=3;
-const root=process.cwd(),scratch=mkdtempSync(join(tmpdir(),'xlide-form-control-')),path=join(scratch,'api.cjs'),require=createRequire(import.meta.url);
-const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
-try{
- const plugins=baseline?[{name:'baseline',setup(builder){builder.onLoad({filter:/undeclared\.ts$/},args=>{
-  const file=relative(root,args.path).replaceAll('\\','/');if(file!=='src/analyzer/diagnostics/rules/undeclared.ts')return;
-  return{contents:execFileSync('git',['show',baseline+':'+file],{encoding:'utf8'}),loader:'ts',resolveDir:dirname(args.path)};
- });}}]:[];
- const result=await build({plugins,stdin:{contents:"export { checkMemberNotFound } from './src/analyzer/diagnostics/rules/undeclared'; export { walkProcedureStatements } from './src/analyzer/diagnostics/walker'; export { parseModule } from './src/analyzer/parser/parseModule'; export { tokenizeCached } from './src/analyzer/lexer/tokenize'; export { analyzeModule } from './src/analyzer/diagnostics/analyzeModule';",resolveDir:root,loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false});
- writeFileSync(path,result.outputFiles[0].contents);const api=require(path),rows=[];
+import { loadBenchmarkApi, parseArgValue } from './harness.mjs';
+const baseline = parseArgValue('--baseline'), rounds = 15, warmups = 3;
+const hash = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+const api = await loadBenchmarkApi({
+ contents: "export { checkMemberNotFound } from './src/analyzer/diagnostics/rules/undeclared'; export { walkProcedureStatements } from './src/analyzer/diagnostics/walker'; export { parseModule } from './src/analyzer/parser/parseModule'; export { tokenizeCached } from './src/analyzer/lexer/tokenize'; export { analyzeModule } from './src/analyzer/diagnostics/analyzeModule';",
+ baselineOverrides: 'src/analyzer/diagnostics/rules/undeclared.ts',
+ prefix: 'xlide-form-control-',
+});
+const rows = [];
  const controls=[{name:'T1',type:'MSForms.TextBox'},{name:'T2',type:'MSForms.TextBox'}];
  const makeType=name=>({name,moduleName:name,kind:'document',members:[]});
  const scenarios=['local-form','host-no-form','bare-control-first','bare-control-last','qualified-control'];
@@ -44,4 +37,3 @@ try{
   }
  }
  console.log(JSON.stringify({baseline:baseline??'working-tree',node:process.version,rounds,warmups,scope:'Actual diagnostic rule and complete analyzer; mock in-memory project metadata; fresh lists per round; metadata generation and assertions outside clock; full-fresh changes trailing comment to bypass parser cache; no Office/UI timing',rows},null,2));
-}finally{if(existsSync(path))unlinkSync(path);rmdirSync(scratch);}

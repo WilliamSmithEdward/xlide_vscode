@@ -1,4 +1,5 @@
 import { VbaToken } from '../lexer/tokenKinds';
+import { VBA_PROCEDURE_MODIFIERS as LEADING_MODIFIERS } from '../lexer/tokenHelpers';
 import {
 	matchParenFrom,
 	splitTopLevelTokenGroups,
@@ -50,8 +51,6 @@ export interface IfBranchBuilder {
 	body: BodyNode[];
 }
 
-/** Visibility / sharing modifiers that may lead a declaration (MS-VBAL 5.2.3). */
-const LEADING_MODIFIERS = new Set(['public', 'private', 'friend', 'global', 'static']);
 
 export type BlockOpenerKind = 'if' | 'for' | 'foreach' | 'do' | 'while' | 'with' | 'select';
 

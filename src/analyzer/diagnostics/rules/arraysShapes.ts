@@ -7,7 +7,7 @@ import {
 	parseVbaIntegerLiteral
 } from '../../constants/integerConstantExpression';
 import { jumpTargetLabelDeclaration } from '../../flow/procedureLabels';
-import { topLevelEqualsIndex } from '../../lexer/tokenHelpers';
+import { matchParenBackward, topLevelEqualsIndex } from '../../lexer/tokenHelpers';
 import type { VbaToken } from '../../lexer/tokenKinds';
 import { MAX_EXPRESSION_DEPTH } from '../../parser/expressionLimits';
 import type {
@@ -563,22 +563,6 @@ function arrayValueShapeAtDepth(valueTokens: readonly VbaToken[], name: string, 
 	return undefined;
 }
 
-/** Finds the `(` matching the `)` at `close` in a single O(N) backward scan. */
-function matchParenBackward(toks: readonly VbaToken[], close: number): number {
-	let depth = 0;
-	for (let i = close; i >= 0; i--) {
-		const raw = toks[i].rawText;
-		if (raw === ')') {
-			depth++;
-		} else if (raw === '(') {
-			depth--;
-			if (depth === 0) {
-				return i;
-			}
-		}
-	}
-	return -1;
-}
 
 /** The rows and columns of a literal `[...]Range("A1:B2").Value` or `.Value2`, the whole of `toks`. */
 export function rangeValueBlock(toks: readonly VbaToken[]): { rows: number; cols: number } | undefined {

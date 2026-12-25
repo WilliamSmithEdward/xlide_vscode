@@ -22,7 +22,6 @@ import {
     type XlideGlobalSettingsProblem,
 } from './globalSettings';
 import { escapeAttr, escapeHtml, scriptJson } from './webview/html';
-import { WEBVIEW_TOAST_SCRIPT } from './webview/page';
 import { bindWebviewLanguageRefresh, bridgeWebviewMessages, createXlideWebviewPanel } from './webview/panelRegistry';
 import { renderStarfallWebviewHtml } from './webview/templates';
 import { registerXlideCommand } from './xlideCommandRegistration';
@@ -282,7 +281,6 @@ function renderXlideGlobalSettingsHtml(
             i18nJson: scriptJson({
                 updateFailedFallback: uiT('ui.webviews.globalSettings.updateFailedFallback'),
             }),
-            toastScript: WEBVIEW_TOAST_SCRIPT,
         },
         localizedReplacements: [
             ['<h1>XLIDE Global Settings</h1>', `<h1>${escapeHtml(uiT('ui.webviews.globalSettings.title'))}</h1>`],

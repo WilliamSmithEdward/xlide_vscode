@@ -4,8 +4,6 @@ import { describeVbaTestSelection, summarizeVbaTestRun } from './vbaTestRunner';
 import { escapeAttr, escapeHtml, scriptJson } from './webview/html';
 import {
     statHtml,
-    WEBVIEW_TOAST_HTML,
-    WEBVIEW_TOAST_SCRIPT,
 } from './webview/page';
 import {
     bindWebviewLanguageRefresh,
@@ -197,11 +195,9 @@ export function renderVbaTestResultsHtml(
         </table></div>`
                 : `<div class="empty">${escapeHtml(emptyResultsMessage(report, selectionDescription))}</div>`,
             contract: escapeHtml(report.discovery.contract),
-            toastHtml: WEBVIEW_TOAST_HTML,
             i18nJson: scriptJson({
                 actionFailed: uiT('ui.webviews.vbaTests.actionFailed'),
             }),
-            toastScript: WEBVIEW_TOAST_SCRIPT,
         },
         localizedReplacements: [
             ['<h1>XLIDE VBA Test Results</h1>', `<h1>${escapeHtml(uiT('ui.webviews.vbaTestResults.title'))}</h1>`],

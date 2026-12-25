@@ -157,3 +157,11 @@ export function afterTheChangeIsNoticed(ms = 1500): Promise<void> {
 export function readWorkbookModuleSource(moduleName: string): string | undefined {
 	return readModules(workbookPath()).find((module) => module.name === moduleName)?.source;
 }
+
+/** Returns every open editor tab backed by the given workbook module. */
+export function tabsOn(moduleName: string): vscode.Tab[] {
+	const uri = moduleUri(moduleName).toString();
+	return vscode.window.tabGroups.all
+		.flatMap((group) => group.tabs)
+		.filter((tab) => tab.input instanceof vscode.TabInputText && tab.input.uri.toString() === uri);
+}

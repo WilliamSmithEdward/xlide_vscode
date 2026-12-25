@@ -1,6 +1,7 @@
 // Procedure call effects, reachability, straight-line walks, and module-state defaults.
 
 import { untouchedModuleVariablesIn, writtenNamesIn } from './moduleState';
+import { VBA_LEAVING_HEADS as RESULT_LEAVING_HEADS } from './vbaRuleTables';
 import { shareImmutableReachingStart } from './reachingSnapshot';
 import type { VbaToken } from '../lexer/tokenKinds';
 import { matchParenFrom, splitTopLevelTokenGroups } from '../lexer/tokenHelpers';
@@ -600,8 +601,6 @@ function declaredFactsFor(source: string, symbols: ReturnType<typeof buildModule
 	return facts;
 }
 
-/** Statement heads after which a Function may end before its last line. */
-const RESULT_LEAVING_HEADS: ReadonlySet<string> = new Set(['exit', 'goto', 'gosub', 'return', 'resume', 'on', 'stop', 'error', 'end']);
 
 /**
  * What a Function of the module returns for one call's arguments, as the

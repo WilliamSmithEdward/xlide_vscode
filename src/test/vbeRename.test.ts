@@ -9,14 +9,17 @@
 import * as assert from 'node:assert/strict';
 import * as vscode from 'vscode';
 import { deleteModule, renameModule } from '../vba/projectService';
-import { activate, afterTheChangeIsNoticed as waitForWatcher, agentWrite, closeAllEditors, moduleUri, open, until, workbookPath } from './support';
-
-function tabsOn(moduleName: string): vscode.Tab[] {
-	const uri = moduleUri(moduleName).toString();
-	return vscode.window.tabGroups.all
-		.flatMap((group) => group.tabs)
-		.filter((tab) => tab.input instanceof vscode.TabInputText && tab.input.uri.toString() === uri);
-}
+import {
+	activate,
+	afterTheChangeIsNoticed as waitForWatcher,
+	agentWrite,
+	closeAllEditors,
+	moduleUri,
+	open,
+	tabsOn,
+	until,
+	workbookPath,
+} from './support';
 
 /** Every tab, for a failure message that shows what the editor did instead. */
 function describeTabs(): string {

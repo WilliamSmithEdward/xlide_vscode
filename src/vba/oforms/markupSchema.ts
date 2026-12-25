@@ -2,6 +2,9 @@
 // codecs for XLIDE form markup (`src/vba/oforms/markup.ts`).
 
 import { OformsReader, OformsWriter } from './bytes';
+import { encodeXml as escapeAttr } from '../ooxml';
+
+export { escapeAttr };
 import { recordHas, type ParsedRecord } from './records';
 
 // ------------------------------------------------------------------ colors
@@ -55,13 +58,6 @@ export function parseOleColor(text: string): number | undefined {
 
 // ------------------------------------------------------------------ numbers
 
-export function escapeAttr(text: string): string {
-	return text
-		.replace(/&/g, '&amp;')
-		.replace(/"/g, '&quot;')
-		.replace(/</g, '&lt;')
-		.replace(/>/g, '&gt;');
-}
 
 export function unescapeAttr(text: string): string {
 	return text

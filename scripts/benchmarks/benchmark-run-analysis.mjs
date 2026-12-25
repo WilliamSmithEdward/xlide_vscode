@@ -1,29 +1,22 @@
 // Read-only worker-pipeline benchmark; uses the same sources and metadata as Run Analysis.
-// node scripts/benchmark-run-analysis.mjs <workbook.xlsm> [--rounds=5]
-import { build } from 'esbuild';
-import { createRequire } from 'node:module';
+// node scripts/benchmarks/benchmark-run-analysis.mjs <workbook.xlsm> [--rounds=5]
 import { createHash } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join, dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
-const root = dirname(dirname(fileURLToPath(import.meta.url)));
+import { loadBenchmarkApi, parseRounds } from './harness.mjs';
 const input = process.argv.slice(2).find(arg => !arg.startsWith('--'));
 if (!input) throw new Error('Pass a workbook path. The workbook is only read.');
-const rounds = Number(process.argv.find(arg => arg.startsWith('--rounds='))?.split('=')[1] ?? 5);
-if (!Number.isInteger(rounds) || rounds < 3 || rounds > 30) throw new Error('rounds must be an integer from 3 to 30');
-const scratch = mkdtempSync(join(tmpdir(), 'xlide-run-analysis-'));
-try {
-    const bundle = join(scratch, 'api.cjs');
-    await build({ stdin: { contents: `
+const rounds = parseRounds(5, { max: 30 });
+const api = await loadBenchmarkApi({
+    contents: `
         export { readModules } from './src/vba/projectService';
         export { AnalysisWorkerState } from './src/analysisWorkerLogic';
         export { moduleKindFromType } from './src/vbaProjectAnalysis';
         export { hostTokenForFileName } from './src/analyzer/host/hostRegistry';
         export { referencedHostTokens } from './src/analyzer/host/hostLibraries';
-    `, resolveDir: root, loader: 'ts' }, outfile: bundle, bundle: true, platform: 'node', format: 'cjs' });
-    const api = createRequire(import.meta.url)(bundle);
+    `,
+    prefix: 'xlide-run-analysis-',
+});
     const workbook = resolve(input);
     const readStart = performance.now();
     const modules = api.readModules(workbook);
@@ -73,6 +66,3 @@ try {
         modules: first.rows.map((row, index) => ({ module: row.module, sourceBytes: Buffer.byteLength(modules[index].source),
             diagnostics: row.diagnostics, suppressed: row.suppressed,
             medianMs: median(samples.map(sample => sample.rows[index].durationMs)) })) }, null, 2));
-} finally {
-    rmSync(scratch, { recursive: true, force: true });
-}

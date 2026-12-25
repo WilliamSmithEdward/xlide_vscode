@@ -1,31 +1,20 @@
 // Run: node scripts/benchmark-call-site-arguments.mjs [--baseline=COMMIT] [--rounds=9] [--date-literals] [--recursive-refactor] [--project-callers]
-import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { writeFileSync, mkdtempSync, unlinkSync, rmdirSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { tmpdir, cpus } from 'node:os';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { cpus } from 'node:os';
+import { dirname } from 'node:path';
 import { performance } from 'node:perf_hooks';
-const root = dirname(dirname(fileURLToPath(import.meta.url)));
-const baseline = process.argv.find(arg => arg.startsWith('--baseline='))?.slice(11);
-const rounds = Number(process.argv.find(arg => arg.startsWith('--rounds='))?.slice(9) ?? 9);
-if (!Number.isInteger(rounds) || rounds < 3 || rounds > 100) throw new Error('rounds must be 3..100');
+import { REPO_ROOT, loadBenchmarkApi, parseArgValue, parseRounds } from './harness.mjs';
+const root = REPO_ROOT;
+const baseline = parseArgValue('--baseline');
+const rounds = parseRounds(9);
 const recursiveRefactor = process.argv.includes('--recursive-refactor');
 const projectCallers = process.argv.includes('--project-callers');
 if (projectCallers && !recursiveRefactor) throw new Error('project-callers requires recursive-refactor');
-const scratch = mkdtempSync(join(tmpdir(), 'xlide-call-site-bounds-'));
-const bundle = join(scratch, 'calls.cjs');
-let api;
-try {
- const plugins = baseline ? [{name:'baseline',setup(builder) {
+const plugins = baseline ? [{name:'baseline',setup(builder) {
   builder.onLoad({filter:recursiveRefactor ? /(?:callSites|introduceParameter|memberAccess|procedureCallBinding)\.ts$/ : /callSites\.ts$/},args => ({contents:execFileSync('git',['show',baseline+':'+args.path.slice(root.length+1).replaceAll('\\','/')],{cwd:root,encoding:'utf8'}),loader:'ts',resolveDir:dirname(args.path)}));
  }}] : [];
- const result = await build({plugins,stdin:{contents:recursiveRefactor ? "export {introduceParameter} from './src/analyzer/refactor/introduceParameter';export {applyVbaTextEdits} from './src/analyzer/refactor/refactorTypes';" : "export {callSitesOf} from './src/analyzer/refactor/callSites';export {applyVbaTextEdits} from './src/analyzer/refactor/refactorTypes';",resolveDir:root,loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false});
- writeFileSync(bundle,result.outputFiles[0].contents);
- api = createRequire(import.meta.url)(bundle);
-} finally { try { unlinkSync(bundle); } catch(error) { if(error.code !== 'ENOENT') throw error; } rmdirSync(scratch); }
+const api = await loadBenchmarkApi({ contents: recursiveRefactor ? "export {introduceParameter} from './src/analyzer/refactor/introduceParameter';export {applyVbaTextEdits} from './src/analyzer/refactor/refactorTypes';" : "export {callSitesOf} from './src/analyzer/refactor/callSites';export {applyVbaTextEdits} from './src/analyzer/refactor/refactorTypes';", plugins, prefix: 'xlide-call-site-bounds-' });
 if(recursiveRefactor) {
  const rows=[];
  let salt=0;

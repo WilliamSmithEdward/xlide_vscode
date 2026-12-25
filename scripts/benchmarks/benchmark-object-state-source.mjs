@@ -1,9 +1,10 @@
 // Run: node scripts/benchmark-object-state-source.mjs [--baseline=COMMIT] [--rounds=9]
-import {build} from 'esbuild';import {execFileSync} from 'node:child_process';import {readFileSync,writeFileSync,mkdtempSync,unlinkSync,rmdirSync} from 'node:fs';import {createRequire} from 'node:module';import {tmpdir,cpus} from 'node:os';import {dirname,join} from 'node:path';import {fileURLToPath} from 'node:url';import {performance} from 'node:perf_hooks';import assert from 'node:assert/strict';
-const root=dirname(dirname(fileURLToPath(import.meta.url))),baseline=process.argv.find(a=>a.startsWith('--baseline='))?.slice(11),rounds=Number(process.argv.find(a=>a.startsWith('--rounds='))?.slice(9)??9);if(!Number.isInteger(rounds)||rounds<3||rounds>100)throw Error('rounds must be 3..100');
-const scratch=mkdtempSync(join(tmpdir(),'xlide-object-state-source-')),file=join(scratch,'api.cjs');let api;
-try{const plugins=[{name:'object-state-query',setup(builder){builder.onLoad({filter:/[\\/]rules[\\/]objectState\.ts$/},args=>({contents:(baseline?execFileSync('git',['show',baseline+':src/analyzer/diagnostics/rules/objectState.ts'],{cwd:root,encoding:'utf8'}):readFileSync(args.path,'utf8'))+'\nexport {moduleObjectFacts,objectStateWalk};',loader:'ts',resolveDir:dirname(args.path)}));}}];const built=await build({plugins,stdin:{contents:"export {moduleObjectFacts,objectStateWalk} from './src/analyzer/diagnostics/rules/objectState';export {parseModule} from './src/analyzer/parser/parseModule';export {buildModuleSymbols} from './src/analyzer/symbols/buildModuleSymbols';",resolveDir:root,loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false});writeFileSync(file,built.outputFiles[0].contents);api=createRequire(import.meta.url)(file);}finally{try{unlinkSync(file);}catch(error){if(error.code!=='ENOENT')throw error;}rmdirSync(scratch);}
-
+import { cpus } from 'node:os';
+import { performance } from 'node:perf_hooks';
+import assert from 'node:assert/strict';
+import { loadBenchmarkApi, parseArgValue } from './harness.mjs';
+const baseline = parseArgValue('--baseline');
+const api = await loadBenchmarkApi({ contents: "export {moduleObjectFacts,objectStateWalk} from './src/analyzer/diagnostics/rules/objectState';export {parseModule} from './src/analyzer/parser/parseModule';export {buildModuleSymbols} from './src/analyzer/symbols/buildModuleSymbols';", baselineOverrides: 'src/analyzer/diagnostics/rules/objectState.ts', prefix: 'xlide-object-state-source-' });
 const rows=[];
 for(const bytes of [1000,100000,1000000])for(const mode of ['same','copied'])for(const consumer of ['moduleFacts','procedureWalk']) {
  const samples=[];

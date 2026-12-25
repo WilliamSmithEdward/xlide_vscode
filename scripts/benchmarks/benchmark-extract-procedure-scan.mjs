@@ -1,29 +1,27 @@
-import { build } from 'esbuild';
-import { execFileSync } from 'node:child_process';
-import { readFileSync, mkdtempSync, writeFileSync, unlinkSync, rmdirSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { tmpdir, cpus } from 'node:os';
-import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { cpus } from 'node:os';
 import { performance } from 'node:perf_hooks';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
-const baseline = process.argv.find(s => s.startsWith('--baseline='))?.slice(11);
+import { loadBenchmarkApi, parseArgValue } from './harness.mjs';
+const baseline = parseArgValue('--baseline');
 async function load(instrument) {
- const dir = mkdtempSync(join(tmpdir(), 'xlide-extract-procedure-')), file = join(dir, 'api.cjs');
- try {
-  const plugins = [{ name: 'audit', setup(b) {
-   if (baseline) b.onLoad({ filter: /[\\/]refactor[\\/]extractMethod\.ts$/ }, p => ({ contents: execFileSync('git', ['show', baseline + ':src/analyzer/refactor/extractMethod.ts'], { encoding: 'utf8' }), loader: 'ts', resolveDir: dirname(p.path) }));
-   if (instrument) b.onLoad({ filter: /[\\/]vbaSourceScan\.ts$/ }, p => {
-    let source = readFileSync(p.path, 'utf8');
-    const anchor = 'for (let i = firstLine; i <= lastLine; i++) {';
-    assert.equal(source.split(anchor).length, 2);
-    source = source.replace(anchor, anchor + '\nauditIdentifierLines++;') + '\nexport let auditIdentifierLines = 0; export function resetAuditIdentifierLines() { auditIdentifierLines = 0; }';
-    return { contents: source, loader: 'ts', resolveDir: dirname(p.path) };
-   });
-  }}];
-  const built = await build({ plugins, stdin: { contents: "export {extractMethod} from './src/analyzer/refactor/extractMethod';export {applyVbaTextEdits} from './src/analyzer/refactor/refactorTypes';" + (instrument ? "export {auditIdentifierLines,resetAuditIdentifierLines} from './src/vbaSourceScan';" : ''), resolveDir: process.cwd(), loader: 'ts' }, bundle: true, platform: 'node', format: 'cjs', write: false });
-  writeFileSync(file, built.outputFiles[0].contents); return createRequire(import.meta.url)(file);
- } finally { try { unlinkSync(file); } finally { rmdirSync(dir); } }
+ const plugins = instrument ? [{ name: 'audit', setup(b) {
+  b.onLoad({ filter: /[\\/]vbaSourceScan\.ts$/ }, p => {
+   let source = readFileSync(p.path, 'utf8');
+   const anchor = 'for (let i = firstLine; i <= lastLine; i++) {';
+   assert.equal(source.split(anchor).length, 2);
+   source = source.replace(anchor, anchor + '\nauditIdentifierLines++;') + '\nexport let auditIdentifierLines = 0; export function resetAuditIdentifierLines() { auditIdentifierLines = 0; }';
+   return { contents: source, loader: 'ts', resolveDir: dirname(p.path) };
+  });
+ }}] : [];
+ return loadBenchmarkApi({
+  contents: "export {extractMethod} from './src/analyzer/refactor/extractMethod';export {applyVbaTextEdits} from './src/analyzer/refactor/refactorTypes';" + (instrument ? "export {auditIdentifierLines,resetAuditIdentifierLines} from './src/vbaSourceScan';" : ''),
+  baselineOverrides: 'src/analyzer/refactor/extractMethod.ts',
+  plugins,
+  prefix: 'xlide-extract-procedure-',
+ });
 }
 const api = await load(false), counted = await load(true), rows = [];
 for (const count of [0, 100, 1000, 10000]) for (const placement of ['before', 'after']) for (const kind of ['Sub', 'Function']) {

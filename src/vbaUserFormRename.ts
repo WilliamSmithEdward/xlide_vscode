@@ -21,7 +21,7 @@ import {
     typeReferenceLocations,
     type VbaNavigationModule,
 } from './vbaNavigation';
-import { shadowScopesFor } from './vbaStandardModuleRename';
+import { compareLocations, shadowScopesFor } from './vbaStandardModuleRename';
 
 /** Keywords whose next name is being declared, not used. */
 const DECLARING_KEYWORDS = new Set(['sub', 'function', 'event', 'const', 'type', 'enum']);
@@ -85,16 +85,6 @@ export function defaultInstanceSpans(source: string, formName: string): Span[] {
     return spans;
 }
 
-function compareLocations(a: vscode.Location, b: vscode.Location): number {
-    const uriCmp = a.uri.toString().localeCompare(b.uri.toString());
-    if (uriCmp !== 0) {
-        return uriCmp;
-    }
-    if (a.range.start.line !== b.range.start.line) {
-        return a.range.start.line - b.range.start.line;
-    }
-    return a.range.start.character - b.range.start.character;
-}
 
 export function projectUserFormReferenceLocations(
     projectPath: string,

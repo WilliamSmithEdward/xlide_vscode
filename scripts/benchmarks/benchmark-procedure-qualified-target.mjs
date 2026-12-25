@@ -1,21 +1,13 @@
-import { build } from 'esbuild';
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, existsSync, unlinkSync, rmdirSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
-import { tmpdir, cpus } from 'node:os';
+import { cpus } from 'node:os';
 import { performance } from 'node:perf_hooks';
 import assert from 'node:assert/strict';
-// node scripts/benchmark-procedure-qualified-target.mjs [--baseline=COMMIT]
-const baseline = process.argv.find(arg=>arg.startsWith('--baseline='))?.slice(11);
-const scratch = mkdtempSync(join(tmpdir(),'xlide-qualified-target-'));
-const path = join(scratch,'bundle.cjs');
-let api;
-try {
- const plugins = baseline ? [{name:'baseline',setup(build){build.onLoad({filter:/[\\/]refactor[\\/]procedureCallBinding\.ts$/},args=>({contents:execFileSync('git',['show',`${baseline}:src/analyzer/refactor/procedureCallBinding.ts`],{encoding:'utf8'}),loader:'ts',resolveDir:dirname(args.path)}));}}] : [];
- const built = await build({stdin:{contents:"export {introduceParameter} from './src/analyzer/refactor/introduceParameter'; export {parseModule} from './src/analyzer/parser/parseModule'; export {applyVbaTextEdits} from './src/analyzer/refactor/refactorTypes';",resolveDir:process.cwd(),loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false,plugins});
- writeFileSync(path,built.outputFiles[0].contents);api=createRequire(import.meta.url)(path);
-} finally { if(existsSync(path))unlinkSync(path);rmdirSync(scratch); }
+import { loadBenchmarkApi, parseArgValue } from './harness.mjs';
+const baseline = parseArgValue('--baseline');
+const api = await loadBenchmarkApi({
+ contents: "export {introduceParameter} from './src/analyzer/refactor/introduceParameter'; export {parseModule} from './src/analyzer/parser/parseModule'; export {applyVbaTextEdits} from './src/analyzer/refactor/refactorTypes';",
+ baselineOverrides: 'src/analyzer/refactor/procedureCallBinding.ts',
+ prefix: 'xlide-qualified-target-',
+});
 const rows=[];
 for(const unrelated of [0,1000])for(const calls of [1,1000])for(const mode of ['qualified','bare','private']){
  const samples=[];

@@ -1,21 +1,9 @@
-import { build } from 'esbuild';
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, existsSync, unlinkSync, rmdirSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
-import { tmpdir, cpus } from 'node:os';
+import { cpus } from 'node:os';
 import { performance } from 'node:perf_hooks';
 import assert from 'node:assert/strict';
-// node scripts/benchmark-refactor-edit-chunks.mjs [--baseline=COMMIT]
-const baseline = process.argv.find(arg=>arg.startsWith('--baseline='))?.slice(11);
-const scratch = mkdtempSync(join(tmpdir(),'xlide-edit-chunks-'));
-const path = join(scratch,'bundle.cjs');
-let api;
-try {
- const plugins = baseline ? [{name:'baseline',setup(build){build.onLoad({filter:/[\\/]refactor[\\/]refactorTypes\.ts$/},args=>({contents:execFileSync('git',['show',baseline+':src/analyzer/refactor/refactorTypes.ts'],{encoding:'utf8'}),loader:'ts',resolveDir:dirname(args.path)}));}}] : [];
- const built = await build({stdin:{contents:"export {extractMethod} from './src/analyzer/refactor/extractMethod'; export {parseModule} from './src/analyzer/parser/parseModule'; export {applyVbaTextEdits} from './src/analyzer/refactor/refactorTypes';",resolveDir:process.cwd(),loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false,plugins});
- writeFileSync(path,built.outputFiles[0].contents);api=createRequire(import.meta.url)(path);
-} finally { if(existsSync(path))unlinkSync(path);rmdirSync(scratch); }
+import { loadBenchmarkApi, parseArgValue } from './harness.mjs';
+const baseline = parseArgValue('--baseline');
+const api = await loadBenchmarkApi({ contents: "export {extractMethod} from './src/analyzer/refactor/extractMethod'; export {parseModule} from './src/analyzer/parser/parseModule'; export {applyVbaTextEdits} from './src/analyzer/refactor/refactorTypes';", baselineOverrides: 'src/analyzer/refactor/refactorTypes.ts', prefix: 'xlide-edit-chunks-' });
 const rows=[];
 for(const count of [1,1000,10000]){
  const source='x'.repeat(count*64),edits=Array.from({length:count},(_,i)=>({span:{start:i*64,end:i*64+1},newText:'Y'})),expected=('Y'+'x'.repeat(63)).repeat(count),samples=[];

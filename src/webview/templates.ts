@@ -1,7 +1,7 @@
 import { readExtensionTextAsset } from '../extensionAssets';
 import { getActiveUiLanguage, getActiveUiTextDirection, hasActiveUiMessages } from '../uiI18n';
 import { escapeAttr, randomNonce } from './html';
-import { webviewHeadHtml, type WebviewHeadOptions } from './page';
+import { WEBVIEW_TOAST_HTML, WEBVIEW_TOAST_SCRIPT, webviewHeadHtml, type WebviewHeadOptions } from './page';
 import { getStarfallCss } from './starfallCss';
 
 /**
@@ -140,18 +140,27 @@ export function renderStarfallWebviewHtml(options: StarfallWebviewHtmlOptions): 
               : undefined;
     const head = webviewHeadHtml(nonce, options.title, options.headOptions);
     const css = getStarfallCss();
+    const callerSlots = options.slots ?? {};
+    const htmlTemplate = readExtensionTextAsset(options.htmlAssetPath);
+    const hasCallerSlot = (name: string): boolean => Object.prototype.hasOwnProperty.call(callerSlots, name);
     const shouldIncludeCommon =
         options.includeCommonScript === true ||
         (options.includeCommonScript !== false &&
-            !Object.prototype.hasOwnProperty.call(options.slots ?? {}, 'commonScript') &&
-            readExtensionTextAsset(options.htmlAssetPath).includes('{{commonScript}}'));
+            !hasCallerSlot('commonScript') &&
+            htmlTemplate.includes('{{commonScript}}'));
     const commonScript = shouldIncludeCommon ? renderWebviewTemplate('assets/webview/common.js', {}) : undefined;
+    const autoToastHtml =
+        !hasCallerSlot('toastHtml') && htmlTemplate.includes('{{toastHtml}}') ? WEBVIEW_TOAST_HTML : undefined;
+    const autoToastScript =
+        !hasCallerSlot('toastScript') && htmlTemplate.includes('{{toastScript}}') ? WEBVIEW_TOAST_SCRIPT : undefined;
     const slots: Record<string, string> = {
         head,
         css,
         ...(commonScript !== undefined ? { commonScript } : {}),
+        ...(autoToastHtml !== undefined ? { toastHtml: autoToastHtml } : {}),
+        ...(autoToastScript !== undefined ? { toastScript: autoToastScript } : {}),
         ...(resolvedJs !== undefined ? { [options.jsSlotName ?? 'js']: resolvedJs } : {}),
-        ...(options.slots ?? {}),
+        ...callerSlots,
     };
     return renderLocalizedWebviewTemplate({
         assetRelativePath: options.htmlAssetPath,

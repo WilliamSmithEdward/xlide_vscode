@@ -1,21 +1,16 @@
 // Run baseline and fixed in separate processes; --baseline=<commit> replaces only the writer.
-import { build } from 'esbuild';
-import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
-import { createRequire } from 'node:module';
 import { performance } from 'node:perf_hooks';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
-const baseline = process.argv.find(arg => arg.startsWith('--baseline='))?.slice(11);
-const output = process.argv.find(arg => arg.startsWith('--output='))?.slice(9);
-const plugins = baseline ? [{ name: 'baseline-writer', setup(b) {
-    b.onLoad({ filter: /attributeRewriter\.ts$/ }, args => ({ contents: execFileSync('git', ['show', baseline + ':src/analyzer/annotations/attributeRewriter.ts'], { encoding: 'utf8' }), loader: 'ts', resolveDir: dirname(args.path) }));
-} }] : [];
-const bundle = await build({ plugins, stdin: { contents: "export {readAttributeAnnotations} from './src/analyzer/annotations/attributeAnnotations'; export {applyAttributeAnnotations} from './src/analyzer/annotations/attributeRewriter';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, platform: 'node', format: 'cjs', write: false });
-const path = '.audit/attribute-ending-benchmark-' + (baseline ? 'baseline' : 'fixed') + '.cjs';
-writeFileSync(path, bundle.outputFiles[0].contents);
-const api = createRequire(import.meta.url)('../' + path);
+import { loadBenchmarkApi, parseArgValue } from './harness.mjs';
+const baseline = parseArgValue('--baseline');
+const output = parseArgValue('--output');
+const api = await loadBenchmarkApi({
+    contents: "export {readAttributeAnnotations} from './src/analyzer/annotations/attributeAnnotations'; export {applyAttributeAnnotations} from './src/analyzer/annotations/attributeRewriter';",
+    baselineOverrides: 'src/analyzer/annotations/attributeRewriter.ts',
+    prefix: 'xlide-attribute-ending-',
+});
 const rows = [];
 for (const count of [1, 100, 1000]) for (const eol of ['\n', '\r\n']) for (const shape of ['aligned', 'changed', 'inserted', 'module-only']) {
     const lines = ['Attribute VB_Name = "M"'];

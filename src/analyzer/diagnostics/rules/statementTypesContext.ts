@@ -5,7 +5,7 @@ import { resolveHostEnum } from '../../host/hostModel';
 import type { VbaToken } from '../../lexer/tokenKinds';
 import type { Span } from '../../parser/nodes';
 import { resolveRuntimeFunction, resolveVbaLibraryQualifier } from '../../runtime/vbaRuntime';
-import { VBA_NUMERIC_TYPES as NUMBER_TYPES } from '../../runtime/vbaScalarAliases';
+import { VBA_NUMERIC_TYPES as NUMBER_TYPES, VBA_SUFFIX_TYPES } from '../../runtime/vbaScalarAliases';
 import type { buildModuleSymbols } from '../../symbols/buildModuleSymbols';
 import type { VbaSymbol } from '../../symbols/symbolModel';
 import type { PushFn } from '../analysisContext';
@@ -18,9 +18,7 @@ export type Category = 'variant' | 'number' | 'date' | 'string' | 'boolean' | 'o
 
 
 /** The type each type-declaration character stands for. */
-export const SUFFIX_TYPES: Readonly<Record<string, string>> = {
-	'%': 'integer', '&': 'long', '^': 'longlong', '@': 'currency', '!': 'single', '#': 'double', '$': 'string',
-};
+export const SUFFIX_TYPES: Readonly<Record<string, string>> = VBA_SUFFIX_TYPES;
 
 export interface StatementTypesContext {
 	source: string;

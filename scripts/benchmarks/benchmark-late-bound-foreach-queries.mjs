@@ -1,22 +1,14 @@
-import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, unlinkSync, rmdirSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { tmpdir, cpus } from 'node:os';
-import { createRequire } from 'node:module';
+import { dirname } from 'node:path';
+import { cpus } from 'node:os';
 import { performance } from 'node:perf_hooks';
 import assert from 'node:assert/strict';
-const baseline = process.argv.find(a => a.startsWith('--baseline='))?.slice(11);
-const scratch = mkdtempSync(join(tmpdir(), 'xlide-late-bound-foreach-')), file = join(scratch, 'api.cjs');
-let api;
-try {
- const plugins = baseline ? [{ name: 'baseline', setup(b) {
+import { loadBenchmarkApi, parseArgValue } from './harness.mjs';
+const baseline = parseArgValue('--baseline');
+const plugins = baseline ? [{ name: 'baseline', setup(b) {
   b.onLoad({ filter: /[\\/]diagnostics[\\/](?:rules[\\/]lateBoundMembers|typeInference)\.ts$/ }, a => ({ contents: execFileSync('git', ['show', baseline + ':src/analyzer/diagnostics/' + (a.path.endsWith('typeInference.ts') ? 'typeInference.ts' : 'rules/lateBoundMembers.ts')], { encoding: 'utf8' }), loader: 'ts', resolveDir: dirname(a.path) }));
  } }] : [];
- const bundle = await build({ plugins, stdin: { contents: "export {checkRuntimeMemberNotFound} from './src/analyzer/diagnostics/rules/lateBoundMembers';export {parseModule} from './src/analyzer/parser/parseModule';export {buildModuleSymbols} from './src/analyzer/symbols/buildModuleSymbols';export {analyzeModule} from './src/analyzer/diagnostics/analyzeModule';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, platform: 'node', format: 'cjs', write: false });
- writeFileSync(file, bundle.outputFiles[0].contents);
- api = createRequire(import.meta.url)(file);
-} finally { try { unlinkSync(file); } finally { rmdirSync(scratch); } }
+const api = await loadBenchmarkApi({ contents: "export {checkRuntimeMemberNotFound} from './src/analyzer/diagnostics/rules/lateBoundMembers';export {parseModule} from './src/analyzer/parser/parseModule';export {buildModuleSymbols} from './src/analyzer/symbols/buildModuleSymbols';export {analyzeModule} from './src/analyzer/diagnostics/analyzeModule';", plugins, prefix: 'xlide-late-bound-foreach-' });
 const rows = [], workCounts = [];
 for (const kind of ['held-same', 'host-loops', 'shared-repeated', 'shared-distinct', 'direct-repeated', 'reverse-distinct', 'generic-collection']) for (const count of [1, 100, 1000]) {
  let names = 0, interfaces = 0, implementedNames = 0;

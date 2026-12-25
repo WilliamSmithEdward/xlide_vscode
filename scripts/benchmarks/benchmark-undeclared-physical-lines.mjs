@@ -1,17 +1,9 @@
-import { build } from 'esbuild';
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, existsSync, unlinkSync, rmdirSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
-import { tmpdir, cpus } from 'node:os';
+import { cpus } from 'node:os';
 import { performance } from 'node:perf_hooks';
 import assert from 'node:assert/strict';
-const baseline=process.argv.find(a=>a.startsWith('--baseline='))?.slice(11),scratch=mkdtempSync(join(tmpdir(),'xlide-undeclared-lines-')),path=join(scratch,'bundle.cjs');
-let api;
-try {
- const plugins=baseline?[{name:'baseline',setup(b){b.onLoad({filter:/[\\/]diagnostics[\\/]rules[\\/]undeclared\.ts$/},a=>({contents:execFileSync('git',['show',baseline+':src/analyzer/diagnostics/rules/undeclared.ts'],{encoding:'utf8'}),loader:'ts',resolveDir:dirname(a.path)}));}}]:[];
- const built=await build({plugins,stdin:{contents:"export {checkUndeclaredVariables} from './src/analyzer/diagnostics/rules/undeclared';export {parseModule} from './src/analyzer/parser/parseModule';export {buildModuleSymbols} from './src/analyzer/symbols/buildModuleSymbols';export {applyVbaTextEdits} from './src/analyzer/refactor/refactorTypes';",resolveDir:process.cwd(),loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false});writeFileSync(path,built.outputFiles[0].contents);api=createRequire(import.meta.url)(path);
-} finally {if(existsSync(path))unlinkSync(path);rmdirSync(scratch);}
+import { loadBenchmarkApi, parseArgValue } from './harness.mjs';
+const baseline = parseArgValue('--baseline');
+const api = await loadBenchmarkApi({ contents: "export {checkUndeclaredVariables} from './src/analyzer/diagnostics/rules/undeclared';export {parseModule} from './src/analyzer/parser/parseModule';export {buildModuleSymbols} from './src/analyzer/symbols/buildModuleSymbols';export {applyVbaTextEdits} from './src/analyzer/refactor/refactorTypes';", baselineOverrides: 'src/analyzer/diagnostics/rules/undeclared.ts' });
 const rows=[];
 for(const prefixLines of [0,10000])for(const eol of ['\n','\r\n','\r']){
  const samples=[];

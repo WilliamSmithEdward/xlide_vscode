@@ -1,23 +1,13 @@
-import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, unlinkSync, rmdirSync } from 'node:fs';
-import { tmpdir, cpus } from 'node:os';
-import { join, dirname, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { createRequire } from 'node:module';
+import { cpus } from 'node:os';
+import { dirname, relative } from 'node:path';
 import { performance } from 'node:perf_hooks';
-const root=dirname(dirname(fileURLToPath(import.meta.url)));
-const baseline=process.argv.find(a=>a.startsWith('--baseline='))?.slice(11);
-const rounds=Number(process.argv.find(a=>a.startsWith('--rounds='))?.slice(9)??15);
-if(!Number.isInteger(rounds)||rounds<3||rounds>100)throw Error('rounds must be 3 to 100');
-const dir=mkdtempSync(join(tmpdir(),'xlide-set-object-types-')),bundle=join(dir,'analyzer.cjs');let api;
-try {
- const plugins=baseline?[{name:'baseline',setup(b){b.onLoad({filter:/rules[\\/]assignments\.ts$|diagnostics[\\/]typeInference\.ts$/},args=>({contents:execFileSync('git',['show',baseline+':'+relative(root,args.path).replaceAll('\\','/')],{encoding:'utf8'}),loader:'ts',resolveDir:dirname(args.path)}));}}]:[];
- const result=await build({plugins,stdin:{contents:"export { checkSetAssignments } from './src/analyzer/diagnostics/rules/assignments'; export { tokenizeCached } from './src/analyzer/lexer/tokenize'; export { forEachStatementWithHeaders } from './src/analyzer/diagnostics/walker'; export { parseModule } from './src/analyzer/parser/parseModule'; export { buildModuleSymbols } from './src/analyzer/symbols/buildModuleSymbols';",resolveDir:root,loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false});
- writeFileSync(bundle,result.outputFiles[0].contents);api=createRequire(import.meta.url)(bundle);
-}finally{try{unlinkSync(bundle);}catch(e){if(e.code!=='ENOENT')throw e;}rmdirSync(dir);}
-
-
+import { REPO_ROOT, loadBenchmarkApi, parseArgValue, parseRounds } from './harness.mjs';
+const root = REPO_ROOT;
+const baseline = parseArgValue('--baseline');
+const rounds = parseRounds(15);
+const plugins=baseline?[{name:'baseline',setup(b){b.onLoad({filter:/rules[\\/]assignments\.ts$|diagnostics[\\/]typeInference\.ts$/},args=>({contents:execFileSync('git',['show',baseline+':'+relative(root,args.path).replaceAll('\\','/')],{encoding:'utf8'}),loader:'ts',resolveDir:dirname(args.path)}));}}]:[];
+const api = await loadBenchmarkApi({ contents: "export { checkSetAssignments } from './src/analyzer/diagnostics/rules/assignments'; export { tokenizeCached } from './src/analyzer/lexer/tokenize'; export { forEachStatementWithHeaders } from './src/analyzer/diagnostics/walker'; export { parseModule } from './src/analyzer/parser/parseModule'; export { buildModuleSymbols } from './src/analyzer/symbols/buildModuleSymbols';", plugins, prefix: 'xlide-set-object-types-' });
 const rows=[];
 for(const count of [10,100,1000,3000])for(const mode of ['class-nothing','class-active','class-new','missing','distinct','object','worksheet','collection','scalar']){
  const surfaces=Array.from({length:count},(_,i)=>({name:'K'+i,kind:'class',moduleName:'K'+i,members:[],exhaustive:true}));surfaces.push({name:'Box',kind:'class',moduleName:'Box',members:[],exhaustive:true});

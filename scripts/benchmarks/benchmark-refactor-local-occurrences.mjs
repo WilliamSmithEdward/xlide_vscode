@@ -1,33 +1,20 @@
 // Run: node scripts/benchmark-refactor-local-occurrences.mjs [--baseline=COMMIT]
-import {build} from 'esbuild';
 import assert from 'node:assert/strict';
-import {execFileSync} from 'node:child_process';
-import {mkdtempSync,writeFileSync,unlinkSync,rmdirSync} from 'node:fs';
-import {createRequire} from 'node:module';
-import {cpus,tmpdir} from 'node:os';
-import {dirname,join,relative} from 'node:path';
-import {performance} from 'node:perf_hooks';
-import {fileURLToPath} from 'node:url';
-const root=dirname(dirname(fileURLToPath(import.meta.url)));
-const baseline=process.argv.find(arg=>arg.startsWith('--baseline='))?.slice(11);
-const scratch=mkdtempSync(join(tmpdir(),'xlide-local-occurrences-'));
-const file=join(scratch,'api.cjs');
-let api;
-try {
- const plugins=baseline?[{name:'baseline',setup(builder){
+import { execFileSync } from 'node:child_process';
+import { cpus } from 'node:os';
+import { dirname, relative } from 'node:path';
+import { performance } from 'node:perf_hooks';
+import { REPO_ROOT, loadBenchmarkApi, parseArgValue } from './harness.mjs';
+const root = REPO_ROOT;
+const baseline = parseArgValue('--baseline');
+const plugins=baseline?[{name:'baseline',setup(builder){
   builder.onLoad({filter:/(?:vbaSourceScan|shared)\.ts$/},args=>{
    const path=relative(root,args.path).replace(/\\/g,'/');
    if(!['src/vbaSourceScan.ts','src/analyzer/refactor/shared.ts'].includes(path))return;
    return {contents:execFileSync('git',['show',`${baseline}:${path}`],{cwd:root,encoding:'utf8'}),loader:'ts',resolveDir:dirname(args.path)};
   });
  }}]:[];
- const built=await build({plugins,stdin:{contents:"export {parseModule} from './src/analyzer/parser/parseModule';export {localUsesIn} from './src/analyzer/refactor/shared';",resolveDir:root,loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false});
- writeFileSync(file,built.outputFiles[0].contents);
- api=createRequire(import.meta.url)(file);
-} finally {
- try {unlinkSync(file);} catch(error){if(error.code!=='ENOENT')throw error;}
- rmdirSync(scratch);
-}
+const api = await loadBenchmarkApi({ contents: "export {parseModule} from './src/analyzer/parser/parseModule';export {localUsesIn} from './src/analyzer/refactor/shared';", plugins, prefix: 'xlide-local-occurrences-' });
 const rows=[];
 for(const count of [1,100,1000])for(const position of ['first','middle','last']){
  const at=position==='first'?0:position==='last'?count:Math.floor(count/2);

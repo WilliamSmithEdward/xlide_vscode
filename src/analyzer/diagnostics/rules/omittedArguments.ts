@@ -19,6 +19,7 @@
 // known.
 
 import { statementLabelDeclaration } from '../../flow/procedureLabels';
+import { VBA_SUFFIX_TYPES as SUFFIX_TYPES } from '../../runtime/vbaScalarAliases';
 import type { ConditionalActivityTracker } from '../../conditional/conditionalCompilation';
 import type { VbaToken } from '../../lexer/tokenKinds';
 import type { BodyNode, LeafStatementNode, ModuleNode, ParameterNode, ProcedureNode, Span } from '../../parser/nodes';
@@ -104,7 +105,6 @@ const NUMBER_CONVERSIONS: ReadonlySet<string> = new Set(['clng', 'cint', 'cdbl',
 
 /** Statement heads after which the read cannot assume it runs on. */
 
-const SUFFIX_TYPES: Readonly<Record<string, string>> = { '%': 'integer', '&': 'long', '^': 'longlong', '!': 'single', '#': 'double', '@': 'currency', '$': 'string' };
 
 export function checkOmittedArgumentReads(
 	source: string,

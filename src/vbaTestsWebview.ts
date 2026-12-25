@@ -5,8 +5,6 @@ import { escapeAttr, escapeHtml, scriptJson } from './webview/html';
 import {
     renderWebviewErrorPageHtml,
     renderWebviewMessagePageHtml,
-    WEBVIEW_TOAST_HTML,
-    WEBVIEW_TOAST_SCRIPT,
 } from './webview/page';
 import {
     bindWebviewLanguageRefresh,
@@ -431,9 +429,7 @@ export function renderVbaTestsHtml(model: VbaTestsPanelModel): string {
             runHelp: runHelp ? `<p class="helpText">${escapeHtml(runHelp)}</p>` : '',
             testSelection: renderTestSelection(model),
             tagFilters: renderTagFilters(model),
-            toastHtml: WEBVIEW_TOAST_HTML,
             bootstrapJson,
-            toastScript: WEBVIEW_TOAST_SCRIPT,
         },
         localizedReplacements: [
             ['<h1>XLIDE Unit Tests</h1>', `<h1>${escapeHtml(uiT('ui.webviews.vbaTests.heading'))}</h1>`],

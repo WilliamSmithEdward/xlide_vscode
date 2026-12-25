@@ -1,26 +1,9 @@
 // Run: node scripts/benchmark-dim-initializer-context.mjs [--baseline=COMMIT]
-import {build} from 'esbuild';
 import assert from 'node:assert/strict';
-import {execFileSync} from 'node:child_process';
-import {mkdtempSync, writeFileSync, unlinkSync, rmdirSync} from 'node:fs';
-import {createRequire} from 'node:module';
-import {cpus, tmpdir} from 'node:os';
-import {dirname, join} from 'node:path';
-import {fileURLToPath} from 'node:url';
-const root = dirname(dirname(fileURLToPath(import.meta.url))), baseline = process.argv.find(arg => arg.startsWith('--baseline='))?.slice(11);
-const scratch = mkdtempSync(join(tmpdir(), 'xlide-dim-context-')), file = join(scratch, 'api.cjs');
-let api;
-try {
-	const plugins = baseline ? [{name: 'baseline', setup(builder) {
-		builder.onLoad({filter: /[\\/]codeActions[\\/]diagnosticCodeActions\.ts$/}, args => ({contents: execFileSync('git', ['show', baseline + ':src/analyzer/codeActions/diagnosticCodeActions.ts'], {cwd: root, encoding: 'utf8'}), loader: 'ts', resolveDir: dirname(args.path)}));
-	}}] : [];
-	const result = await build({plugins, stdin: {contents: "export {resolveDiagnosticCodeActions} from './src/analyzer/codeActions/diagnosticCodeActions';", resolveDir: root, loader: 'ts'}, bundle: true, platform: 'node', format: 'cjs', write: false});
-	writeFileSync(file, result.outputFiles[0].contents);
-	api = createRequire(import.meta.url)(file);
-} finally {
-	try { unlinkSync(file); } catch (error) { if (error.code !== 'ENOENT') { throw error; } }
-	rmdirSync(scratch);
-}
+import { cpus } from 'node:os';
+import { loadBenchmarkApi, parseArgValue } from './harness.mjs';
+const baseline = parseArgValue('--baseline');
+const api = await loadBenchmarkApi({ contents: "export {resolveDiagnosticCodeActions} from './src/analyzer/codeActions/diagnosticCodeActions';", baselineOverrides: 'src/analyzer/codeActions/diagnosticCodeActions.ts', prefix: 'xlide-dim-context-' });
 const rows = [];
 function measure(label, source, inside) {
 	const offset = source.indexOf('='), end = source.indexOf('\n', offset), diagnostic = {code: 'dim-initializer', span: {start: offset, end: offset + 1}};

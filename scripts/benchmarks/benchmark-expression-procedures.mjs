@@ -1,21 +1,14 @@
-import { build } from 'esbuild';
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, existsSync, unlinkSync, rmdirSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join, dirname } from 'node:path';
-import { createRequire } from 'node:module';
 import { performance } from 'node:perf_hooks';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
-const baseline = process.argv.find(arg => arg.startsWith('--baseline='))?.slice(11);
-const scratch = mkdtempSync(join(tmpdir(), 'xlide-expression-procedures-')), path = join(scratch, 'api.cjs');
-try {
-    const plugins = baseline ? [{ name: 'baseline', setup(b) {
-        b.onLoad({ filter: /resolveExpressionType\.ts$/ }, args => ({ contents: execFileSync('git', ['show', baseline + ':src/analyzer/expression/resolveExpressionType.ts'], { encoding: 'utf8' }), loader: 'ts', resolveDir: dirname(args.path) }));
-    } }] : [];
-    const bundle = await build({ plugins, stdin: { contents: "export {resolveExpressionType} from './src/analyzer/expression/resolveExpressionType';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, platform: 'node', format: 'cjs', write: false });
-    writeFileSync(path, bundle.outputFiles[0].contents);
-    const api = createRequire(import.meta.url)(path), rows = [];
+import { loadBenchmarkApi, parseArgValue } from './harness.mjs';
+const baseline = parseArgValue('--baseline');
+const api = await loadBenchmarkApi({
+    contents: "export {resolveExpressionType} from './src/analyzer/expression/resolveExpressionType';",
+    baselineOverrides: 'src/analyzer/expression/resolveExpressionType.ts',
+    prefix: 'xlide-expression-procedures-',
+});
+const rows = [];
     for (const procedures of [1, 100, 1000]) for (const target of ['first', 'last', 'spread']) for (const queries of [1, 100]) for (const scope of ['warm-binding', 'fresh-binding']) {
         const parts = [], spans = [];
         let offset = 0;
@@ -42,7 +35,4 @@ try {
         rows.push({ procedures, target, queries, scope, medianMs: times[7], p95Ms: times[14], resultSha256: createHash('sha256').update(JSON.stringify(expected)).digest('hex') });
     }
     console.log(JSON.stringify({ baseline: baseline ?? 'working-tree', node: process.version, rounds: 15, warmups: 3, scope: 'actual public scalar literal resolver; source/context/span setup and independent output assertions outside timer; fresh-binding changes source identity and includes parsing/binding/index construction; no IO or UI', rows }, null, 2));
-} finally {
-    if (existsSync(path)) unlinkSync(path);
-    rmdirSync(scratch);
-}
+

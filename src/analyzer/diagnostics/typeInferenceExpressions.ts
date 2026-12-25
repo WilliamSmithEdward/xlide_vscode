@@ -1,6 +1,7 @@
 // Expression, member, arithmetic, and string-concatenation type inference.
 
 import type { VbaToken } from '../lexer/tokenKinds';
+import { matchParenBackward as matchingOpenParenIndex } from '../lexer/tokenHelpers';
 import { matchParenFrom } from '../lexer/tokenHelpers';
 import { parseDecimalIntegerLiteral } from '../constants/integerConstantExpression';
 import { getHostMembers, resolveHostGlobalMember } from '../host/hostModel';
@@ -644,21 +645,6 @@ function finalMemberTokenInExpression(
 	};
 }
 
-function matchingOpenParenIndex(toks: readonly VbaToken[], close: number): number {
-	let depth = 0;
-	for (let i = close; i >= 0; i--) {
-		const raw = toks[i].rawText;
-		if (raw === ')') {
-			depth++;
-		} else if (raw === '(') {
-			depth--;
-			if (depth === 0) {
-				return i;
-			}
-		}
-	}
-	return -1;
-}
 
 function hasTopLevelOperator(toks: readonly VbaToken[]): boolean {
 	let depth = 0;

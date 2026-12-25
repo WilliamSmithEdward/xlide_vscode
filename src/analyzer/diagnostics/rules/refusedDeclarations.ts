@@ -22,6 +22,7 @@
 //    "Ambiguous name detected". A Const may share either's name.
 
 import type { ConditionalActivityTracker } from '../../conditional/conditionalCompilation';
+import { VBA_VALUE_TYPES as CONST_TYPES } from '../../runtime/vbaScalarAliases';
 import type { ModuleNode, ParameterNode, Span, VariableDeclNode } from '../../parser/nodes';
 import type { ModuleSymbolKind } from '../../symbols/symbolModel';
 import type { PushFn } from '../analysisContext';
@@ -39,14 +40,6 @@ import { t } from '../../i18n';
 const PRIVATE_TYPE_MESSAGE =
 	'Private Enum and user defined types cannot be used as parameters or return types for public procedures, public data members, or fields of public user defined types.';
 
-/**
- * The types a Const may be declared As, and Decimal, which is refused here as
- * well but is invalid-as-type-name's to report wherever it appears.
- */
-const CONST_TYPES = new Set([
-	'boolean', 'byte', 'integer', 'long', 'longlong', 'longptr', 'currency', 'single', 'double', 'date', 'string', 'variant',
-	'decimal',
-]);
 
 export function checkRefusedDeclarations(
 	source: string,

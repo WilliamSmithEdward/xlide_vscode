@@ -1,18 +1,9 @@
-import {build} from 'esbuild';
-import {execFileSync} from 'node:child_process';
-import {mkdtempSync,writeFileSync,existsSync,unlinkSync,rmdirSync} from 'node:fs';
-import {createRequire} from 'node:module';
-import {dirname,join} from 'node:path';
-import {tmpdir,cpus} from 'node:os';
-import {performance} from 'node:perf_hooks';
+import { cpus } from 'node:os';
+import { performance } from 'node:perf_hooks';
 import assert from 'node:assert/strict';
-// node scripts/benchmark-null-operator-stack.mjs [--baseline=COMMIT]
-const baseline=process.argv.find(a=>a.startsWith('--baseline='))?.slice(11);
-const scratch=mkdtempSync(join(tmpdir(),'xlide-null-stack-')),path=join(scratch,'bundle.cjs');let api;
-try {
- const plugins=baseline?[{name:'baseline',setup(b){b.onLoad({filter:/[\\/]diagnostics[\\/]nullOperators\.ts$/},a=>({contents:execFileSync('git',['show',baseline+':src/analyzer/diagnostics/nullOperators.ts'],{encoding:'utf8'}),loader:'ts',resolveDir:dirname(a.path)}));}}]:[];
- const result=await build({plugins,stdin:{contents:"export {operatorYieldsNull} from './src/analyzer/diagnostics/nullOperators';export {tokenize} from './src/analyzer/lexer/tokenize';export {parseModule} from './src/analyzer/parser/parseModule';export {analyzeModule} from './src/analyzer/diagnostics/analyzeModule';",resolveDir:process.cwd(),loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false});writeFileSync(path,result.outputFiles[0].contents);api=createRequire(import.meta.url)(path);
-} finally {if(existsSync(path))unlinkSync(path);rmdirSync(scratch);}
+import { loadBenchmarkApi, parseArgValue } from './harness.mjs';
+const baseline = parseArgValue('--baseline');
+const api = await loadBenchmarkApi({ contents: "export {operatorYieldsNull} from './src/analyzer/diagnostics/nullOperators';export {tokenize} from './src/analyzer/lexer/tokenize';export {parseModule} from './src/analyzer/parser/parseModule';export {analyzeModule} from './src/analyzer/diagnostics/analyzeModule';", baselineOverrides: 'src/analyzer/diagnostics/nullOperators.ts', prefix: 'xlide-null-stack-' });
 const workCounts=[];
 for(const count of [100,1000]){
  const unary=api.tokenize('x='+'Not '.repeat(count)+'Null').slice(2),slice=Array.prototype.slice;let copiedTokenReferences=0;

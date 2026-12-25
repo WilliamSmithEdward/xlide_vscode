@@ -1,22 +1,18 @@
-import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
-import { readFileSync, mkdtempSync, writeFileSync, unlinkSync, rmdirSync } from 'node:fs';
-import { tmpdir, cpus } from 'node:os';
+import { readFileSync } from 'node:fs';
+import { cpus } from 'node:os';
 import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
-const root=dirname(dirname(fileURLToPath(import.meta.url)));
-const baseline=process.argv.find(a=>a.startsWith('--baseline='))?.slice(11);
-const rounds=Number(process.argv.find(a=>a.startsWith('--rounds='))?.slice(9)??15);
-if(!Number.isInteger(rounds)||rounds<3||rounds>100)throw Error('rounds must be 3 to 100');
+import { REPO_ROOT, loadBenchmarkApi, parseArgValue, parseRounds } from './harness.mjs';
+const root = REPO_ROOT;
+const baseline = parseArgValue('--baseline');
+const rounds = parseRounds(15);
 const normalized=p=>(baseline?execFileSync('git',['show',baseline+':'+p],{cwd:root,encoding:'utf8'}):readFileSync(join(root,p),'utf8')).replace(/\r\n/g,'\n');
 const extension=normalized('src/extension.ts');
 const callback=extension.match(/modulesClosedBy: (\(event\) => modulesWithNoTabLeft\([\s\S]*?\n\s+\)),/)[1];
 const location=normalized('src/vbaDocumentLocation.ts');
 function declaration(name){const start=location.indexOf('export function '+name+'(');if(start<0)throw Error('Missing '+name);const end=location.indexOf('\n}',start);return location.slice(start,end+2);}
-// The exact production resolver/callback run; ownership decoding is excluded.
 const facade="import * as vscode from 'vscode';\nconst moduleLocationOfUri=uri=>uri.toString().startsWith('xlide-vba:')?{projectPath:'Book.xlsm',moduleName:'M',native:false}:undefined; const projectIdentityKey=x=>x;const moduleIdentityKey=x=>x;\n"+declaration('tabUris')+'\n'+declaration('modulesWithNoTabLeft')+'\nexport const productionCallback='+callback+';';
 const host=String.raw`
 const disposable=()=>({dispose(){}}),noopEvent=()=>disposable();
@@ -27,16 +23,13 @@ export let changed;
 export const window={visibleTextEditors:[],onDidChangeActiveTextEditor:noopEvent,tabGroups:{all:[],onDidChangeTabs(callback){changed=callback;return disposable();}}};
 export const workspace={onDidChangeConfiguration:noopEvent};
 `;
-const scratch=mkdtempSync(join(tmpdir(),'xlide-tree-tabs-')),file=join(scratch,'follow.cjs');let api;
-try{
- const plugins=[{name:'tab-event-host',setup(b){
+const plugins=[{name:'tab-event-host',setup(b){
   b.onResolve({filter:/^vscode$/},()=>({path:'vscode',namespace:'bench'}));
   b.onResolve({filter:/^tab-resolver$/},()=>({path:'resolver',namespace:'bench'}));
   b.onLoad({filter:/.*/,namespace:'bench'},args=>({contents:args.path==='vscode'?host:facade,loader:args.path==='vscode'?'js':'ts'}));
   if(baseline)b.onLoad({filter:/explorerFollow\.ts$/},args=>({contents:execFileSync('git',['show',baseline+':src/explorerFollow.ts'],{cwd:root,encoding:'utf8'}),loader:'ts',resolveDir:dirname(args.path)}));
  }}];
- const result=await build({plugins,stdin:{contents:"export { ExplorerFollow } from './src/explorerFollow'; export * as host from 'vscode'; export { productionCallback } from 'tab-resolver';",resolveDir:root,loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false});writeFileSync(file,result.outputFiles[0].contents);api=createRequire(import.meta.url)(file);
-}finally{try{unlinkSync(file);}catch(e){if(e.code!=='ENOENT')throw e;}rmdirSync(scratch);}
+const api = await loadBenchmarkApi({ contents: "export { ExplorerFollow } from './src/explorerFollow'; export * as host from 'vscode'; export { productionCallback } from 'tab-resolver';", plugins, prefix: 'xlide-tree-tabs-' });
 const events=200,rows=[];
 function prepare(count,n,kind){
  let groupReads=0,uriReads=0,resolverCalls=0,folds=0;const outcomes=[];

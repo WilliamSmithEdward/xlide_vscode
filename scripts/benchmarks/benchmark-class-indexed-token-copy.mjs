@@ -1,27 +1,9 @@
-import { build } from "esbuild";
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, writeFileSync, unlinkSync, rmdirSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { tmpdir, cpus } from "node:os";
-import { createRequire } from "node:module";
-import { performance } from "node:perf_hooks";
-import assert from "node:assert/strict";
-const baseline = process.argv.find((a) => a.startsWith("--baseline="))?.slice(11), scratch = mkdtempSync(join(tmpdir(), "xlide-class-index-")), file = join(scratch, "api.cjs");
-let api;
-try {
-  const plugins = baseline ? [{ name: "baseline", setup(b2) {
-    b2.onLoad({ filter: /[\\/]rules[\\/]classInstanceValues\.ts$/ }, (a) => ({ contents: execFileSync("git", ["show", baseline + ":src/analyzer/diagnostics/rules/classInstanceValues.ts"], { encoding: "utf8" }), loader: "ts", resolveDir: dirname(a.path) }));
-  } }] : [];
-  const b = await build({ plugins, stdin: { contents: "export {checkClassInstanceValues} from './src/analyzer/diagnostics/rules/classInstanceValues';export {parseModule} from './src/analyzer/parser/parseModule';export {buildModuleSymbols} from './src/analyzer/symbols/buildModuleSymbols';export {analyzeModule} from './src/analyzer/diagnostics/analyzeModule';", resolveDir: process.cwd(), loader: "ts" }, bundle: true, platform: "node", format: "cjs", write: false });
-  writeFileSync(file, b.outputFiles[0].contents);
-  api = createRequire(import.meta.url)(file);
-} finally {
-  try {
-    unlinkSync(file);
-  } finally {
-    rmdirSync(scratch);
-  }
-}
+import { cpus } from 'node:os';
+import { performance } from 'node:perf_hooks';
+import assert from 'node:assert/strict';
+import { loadBenchmarkApi, parseArgValue } from './harness.mjs';
+const baseline = parseArgValue('--baseline');
+const api = await loadBenchmarkApi({ contents: "export {checkClassInstanceValues} from './src/analyzer/diagnostics/rules/classInstanceValues';export {parseModule} from './src/analyzer/parser/parseModule';export {buildModuleSymbols} from './src/analyzer/symbols/buildModuleSymbols';export {analyzeModule} from './src/analyzer/diagnostics/analyzeModule';", baselineOverrides: 'src/analyzer/diagnostics/rules/classInstanceValues.ts', prefix: "xlide-class-index-" });
 const rows = [], workCounts = [];
 const classes = [{ name: "Class1", moduleName: "Class1", kind: "class", members: [{ name: "M", moduleName: "Class1", kind: "property", returns: "Object", knownValue: "nothing" }] }];
 for (const count of [1, 100, 600]) {

@@ -29,8 +29,6 @@ import { escapeAttr, escapeHtml, scriptJson } from './webview/html';
 import {
     renderWebviewErrorPageHtml,
     statHtml,
-    WEBVIEW_TOAST_HTML,
-    WEBVIEW_TOAST_SCRIPT,
 } from './webview/page';
 import {
     bindWebviewLanguageRefresh,
@@ -680,10 +678,8 @@ export function renderProjectAnalysisResultsHtml(
                 ? uiT('ui.webviews.projectAnalysis.rulesSource.file')
                 : uiT('ui.webviews.projectAnalysis.rulesSource.none')),
             projectUntrackedRules: projectUntrackedRulesHtml,
-            toastHtml: WEBVIEW_TOAST_HTML,
             modelJson,
             i18nJson: projectAnalysisI18nJson(),
-            toastScript: WEBVIEW_TOAST_SCRIPT,
         },
         transformLocalizedHtml: localizeProjectAnalysisStaticHtml,
     });
