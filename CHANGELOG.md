@@ -2,6 +2,13 @@
 
 All notable changes to **XLIDE: VBA for VS Code** are documented here.
 
+## [14.0.1] - 2026-12-24
+
+Fixes `Analyze Project` stalling when the analysis worker inherits debugger inspect flags, restores complete `VBE7.DLL` type-library coverage (`LONG_PTR` and 16 additional VBA7 types), and hardens scalar type-library alias, library enum, and VBA standard-module diagnostics across Excel, Word, PowerPoint, and Access.
+
+- **Prevent analysis worker debugger stalls in Analyze Project (#1898, #1899):** Spawn `AnalysisWorkerClient` with clean `execArgv: []` and stripped `NODE_OPTIONS` / `VSCODE_INSPECTOR_OPTIONS` so the background analysis worker never inherits `--inspect-brk` and hangs on `"Reading VBA modules..."`, and report `"Analyzing N module(s)..."` immediately as analysis begins.
+- **Full `VBE7.DLL` type-library coverage and scalar alias diagnostics (#1900, #1901):** Updated `scripts/dump-library-type-names.py` to load Office's `VBE7.DLL` (`VBA 4.2`, 46 types) instead of legacy VB6 `VBA 6.0` (29 types), eliminating false `invalid-as-type-name` errors on `LONG_PTR`, `FormShowConstants`, `VbQueryClose`, `VBEGlobal`, `VBA.Global`, and VBA's built-in `RegExp`/`Match`/`MatchCollection`/`SubMatches`; added shared scalar `TKIND_ALIAS` and library enum handling (`VBA.LONG_PTR`, 23 `stdole` scalar aliases, `Office.MsoRGBType`, `stdole` enums, and all 16 VBA enums) across `New`, `Set`, `Is`, `For Each`, `Property Set`, 64-bit `longlong-narrowing`, scalar vs. array `ByRef` calls, dynamic array assignment, Access unreferenced-`Office` checks, and class member value facts; and rejected bare and `VBA.`-qualified VBA standard modules in `As`/`New` clauses with `Automation type not supported in Visual Basic`.
+
 ## [14.0.0] - 2026-12-24
 
 Full StarfallCSS webview architecture migration, DRY abstractions across webview controllers and client scripts, automated lint/format/dead-code CI gates, systematic monolith decomposition under 1,200 lines, and `xlide_vbide` analyzer and UX parity across all 24 languages.
