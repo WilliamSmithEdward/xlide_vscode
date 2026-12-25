@@ -16,6 +16,7 @@
 // What a member holds comes from typeMemberState.ts.
 
 import type { MemberCompletionContext } from '../../completion/memberAccess';
+import { VBA_ARITHMETIC_OPERATORS as ARITHMETIC, VBA_BINARY_OPERATORS as VALUE_OPERATORS } from '../vbaRuleTables';
 import type { ConditionalActivityTracker } from '../../conditional/conditionalCompilation';
 import type { VbaToken } from '../../lexer/tokenKinds';
 import type { BodyNode, LeafStatementNode, ModuleNode, ProcedureNode, Span } from '../../parser/nodes';
@@ -116,7 +117,6 @@ function fieldKind(step: FieldStep, types: ModuleTypes, isObjectType: (type: str
 
 // The logical operators and Like refuse a Type field too (issue #1415,
 // measured in Excel, Word, PowerPoint and Access 16.0).
-const VALUE_OPERATORS: ReadonlySet<string> = new Set(['+', '-', '*', '/', '\\', '^', 'mod', '&', '=', '<>', '<', '>', '<=', '>=', 'and', 'or', 'xor', 'eqv', 'imp', 'like']);
 
 /**
  * A field of a Type used as the shape it is not (issue #417, each measured
@@ -257,7 +257,6 @@ function fieldUseMisuse(
 	return undefined;
 }
 
-const ARITHMETIC: ReadonlySet<string> = new Set(['+', '-', '*', '/', '\\', '^', 'mod']);
 
 /**
  * A field read for what it still holds from the Dim (issue #417, each

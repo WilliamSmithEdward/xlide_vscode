@@ -15,6 +15,31 @@
   white-space: nowrap;
 }
 
+@macro xlide-trunc-label {
+  @include xlide-truncate;
+  min-width: 0;
+  line-height: 1.5;
+  padding-block: 1px;
+}
+
+@macro xlide-flex-wrap($gap: 8px) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $gap;
+}
+
+@macro xlide-flex-center($gap: 4px) {
+  display: flex;
+  align-items: center;
+  gap: $gap;
+}
+
+@macro xlide-page-h1 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.35;
+}
+
 @macro xlide-ltr-isolate {
   direction: ltr;
   unicode-bidi: isolate;
@@ -212,7 +237,7 @@
     transform: translateY(0);
   }
 
-  @media (prefers-reduced-motion: reduce) {
+  @motion-reduce {
     transition: none;
     transform: none;
   }

@@ -339,7 +339,7 @@ export function activate(context: vscode.ExtensionContext): void {
     } catch (err) {
         out.appendLine(
             'XLIDE: command registration failed during activation: '
-            + (err instanceof Error ? err.message : String(err)),
+            + errorMessage(err),
         );
     }
 
@@ -360,7 +360,7 @@ export function activate(context: vscode.ExtensionContext): void {
     } catch (err) {
         out.appendLine(
             'XLIDE: filesystem provider registration failed (already registered?): '
-            + (err instanceof Error ? err.message : String(err)),
+            + errorMessage(err),
         );
     }
 
@@ -629,7 +629,7 @@ export function activate(context: vscode.ExtensionContext): void {
                 }
                 return undefined;
             }).catch((err: unknown) => out.appendLine(
-                `XLIDE auto-expand failed: ${err instanceof Error ? err.message : String(err)}`,
+                `XLIDE auto-expand failed: ${errorMessage(err)}`,
             ));
         }, 250);
         context.subscriptions.push(new vscode.Disposable(() => clearTimeout(autoExpandTimer)));

@@ -15,6 +15,7 @@
 //   bytes      PermissionBindings (optional trailing bytes after Metadata, preserved verbatim)
 
 import { ZipArchive } from '../zip';
+import { decodeXml as xmlUnescape, encodeXml as xmlEscapeAttr } from '../ooxml';
 import {
 	parseSection1,
 	serializeSection1,
@@ -97,22 +98,6 @@ const DEFAULT_METADATA_XML =
 	+ '<Items><Item><ItemLocation><ItemType>AllFormulas</ItemType><ItemPath /></ItemLocation><StableEntries /></Item></Items>'
 	+ '</LocalPackageMetadataFile>';
 
-function xmlEscapeAttr(value: string): string {
-	return value
-		.replace(/&/g, '&amp;')
-		.replace(/"/g, '&quot;')
-		.replace(/</g, '&lt;')
-		.replace(/>/g, '&gt;');
-}
-
-function xmlUnescape(value: string): string {
-	return value
-		.replace(/&quot;/g, '"')
-		.replace(/&lt;/g, '<')
-		.replace(/&gt;/g, '>')
-		.replace(/&apos;/g, "'")
-		.replace(/&amp;/g, '&');
-}
 
 function parseStableEntries(xml: string): Map<string, string> {
 	const map = new Map<string, string>();

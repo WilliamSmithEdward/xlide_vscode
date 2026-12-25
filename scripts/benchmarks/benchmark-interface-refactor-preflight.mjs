@@ -1,30 +1,14 @@
-import { build } from 'esbuild';
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, unlinkSync, rmdirSync, existsSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { tmpdir, cpus } from 'node:os';
-import { join, dirname } from 'node:path';
+import { cpus } from 'node:os';
 import { performance } from 'node:perf_hooks';
 import assert from 'node:assert/strict';
-
-// node scripts/benchmark-interface-refactor-preflight.mjs [--baseline=COMMIT]
-const baseline = process.argv.find(arg => arg.startsWith('--baseline='))?.slice(11);
+import { loadBenchmarkApi, parseArgValue } from './harness.mjs';
+const baseline = parseArgValue('--baseline');
 const fullReparse = process.argv.includes('--full-reparse');
-const root = process.cwd();
-const scratch = mkdtempSync(join(tmpdir(), 'xlide-interface-preflight-'));
-const bundlePath = join(scratch, 'bundle.cjs');
-let api;
-try {
- const plugins = baseline ? [{ name: 'baseline', setup(build) {
-  build.onLoad({filter:/[\\/]refactor[\\/]implementInterface\.ts$/},args => ({ contents:execFileSync('git',['show',`${baseline}:src/analyzer/refactor/implementInterface.ts`],{encoding:'utf8'}), loader:'ts', resolveDir:dirname(args.path) }));
- } }] : [];
- const result = await build({ stdin:{contents:"export { implementInterface } from './src/analyzer/refactor/implementInterface'; export { parseModule } from './src/analyzer/parser/parseModule';",resolveDir:root,loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false,plugins });
- writeFileSync(bundlePath,result.outputFiles[0].contents);
- api = createRequire(import.meta.url)(bundlePath);
-} finally {
- if (existsSync(bundlePath)) unlinkSync(bundlePath);
- rmdirSync(scratch);
-}
+const api = await loadBenchmarkApi({
+ contents: "export { implementInterface } from './src/analyzer/refactor/implementInterface'; export { parseModule } from './src/analyzer/parser/parseModule';",
+ baselineOverrides: 'src/analyzer/refactor/implementInterface.ts',
+ prefix: 'xlide-interface-preflight-',
+});
 const interfaceSource = 'Public Sub Work(ByVal Input As Long)\nEnd Sub';
 const rows = [];
 for (const count of [1,1000,10000]) for (const mode of ['noImplements','ambiguous','wrongInterface','missingSource','emptyInterface','success','already','warmNoImplements']) {

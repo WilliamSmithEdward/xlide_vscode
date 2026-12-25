@@ -19,6 +19,7 @@
 // known.
 
 import { statementLabelDeclaration } from '../../flow/procedureLabels';
+import { VBA_SUFFIX_TYPES as SUFFIX_TYPES } from '../../runtime/vbaScalarAliases';
 import type { ConditionalActivityTracker } from '../../conditional/conditionalCompilation';
 import type { VbaToken } from '../../lexer/tokenKinds';
 import type { BodyNode, LeafStatementNode, ModuleNode, ParameterNode, ProcedureNode, Span } from '../../parser/nodes';
@@ -28,6 +29,11 @@ import type { VbaSymbol } from '../../symbols/symbolModel';
 import { procedureSymbolFor, type PushFn } from '../analysisContext';
 import type { DiagnosticRuleName } from '../ruleMetadata';
 import { type CallArguments, extractCall, isNamedSlot } from '../callExtraction';
+import {
+	capitalizeWord,
+	VBA_COMPARING_HEADS as COMPARING_HEADS,
+	VBA_LEAVING_HEADS as LEAVING_HEADS,
+} from '../vbaRuleTables';
 import { isInvalidNumericString } from '../stringConversion';
 import {
 	bareCallableSourceShadowed,
@@ -98,9 +104,7 @@ const MISSING_RAISING_OPERATORS: ReadonlySet<string> = new Set([
 const NUMBER_CONVERSIONS: ReadonlySet<string> = new Set(['clng', 'cint', 'cdbl', 'csng', 'ccur', 'cbyte', 'clnglng', 'clngptr', 'cdec']);
 
 /** Statement heads after which the read cannot assume it runs on. */
-const LEAVING_HEADS: ReadonlySet<string> = new Set(['exit', 'goto', 'gosub', 'return', 'end', 'resume', 'on', 'stop', 'error']);
 
-const SUFFIX_TYPES: Readonly<Record<string, string>> = { '%': 'integer', '&': 'long', '^': 'longlong', '!': 'single', '#': 'double', '@': 'currency', '$': 'string' };
 
 export function checkOmittedArgumentReads(
 	source: string,
@@ -811,7 +815,7 @@ function quote(text: string): string {
 
 function capitalize(type: string): string {
 	const names: Record<string, string> = { longlong: 'LongLong', longptr: 'LongPtr' };
-	return names[type] ?? type.charAt(0).toUpperCase() + type.slice(1);
+	return names[type] ?? capitalizeWord(type);
 }
 
 function functionType(proc: ProcedureNode): string | undefined {
@@ -897,7 +901,6 @@ function argumentOf(toks: readonly VbaToken[], first: number, last: number): { c
 }
 
 /** Heads whose `=` compares; any other statement's first top-level `=` assigns. */
-const COMPARING_HEADS: ReadonlySet<string> = new Set(['if', 'elseif', 'do', 'loop', 'while', 'select', 'case']);
 
 function assignmentIndex(toks: readonly VbaToken[]): number {
 	if (COMPARING_HEADS.has(tokenText(toks[0]))) {

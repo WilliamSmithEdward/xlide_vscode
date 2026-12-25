@@ -1,4 +1,5 @@
 import './uiI18nViewsCatalog';
+import { safePostWebviewMessage } from './webview/panelRegistry';
 import { getActiveUiLanguage, getActiveUiTextDirection, uiT } from './uiI18n';
 import { workspaceFiles } from './util/workspaceFiles';
 import { workspaceUriFor } from './util/workspaceUris';
@@ -178,14 +179,10 @@ class XlideSidebarProvider implements vscode.WebviewViewProvider {
     /** Tells the page what the mirroring setting is now, and whether a change to it failed. */
     async postMcpEditMirror(failed = false): Promise<void> {
         const enabled = this._mcpEditMirror();
-        if (enabled === undefined || !this._view) {
+        if (enabled === undefined) {
             return;
         }
-        try {
-            await this._view.webview.postMessage({ type: 'mcpEditMirror', enabled, failed });
-        } catch {
-            // View may have been disposed between check and postMessage.
-        }
+        await safePostWebviewMessage(this._view?.webview, { type: 'mcpEditMirror', enabled, failed });
     }
 
     private async _handleMessage(message: unknown): Promise<void> {
@@ -236,7 +233,7 @@ class XlideSidebarProvider implements vscode.WebviewViewProvider {
             } catch {
                 copied = false;
             }
-            await this._view?.webview.postMessage({ type: copied ? 'agentInstructionsCopied' : 'agentInstructionsCopyFailed' });
+            await safePostWebviewMessage(this._view?.webview, { type: copied ? 'agentInstructionsCopied' : 'agentInstructionsCopyFailed' });
             return;
         }
         if (payload.type !== 'runCommand' || typeof payload.command !== 'string') {

@@ -28,6 +28,7 @@
 // reported for it.
 
 import type { ConditionalActivityTracker } from '../../conditional/conditionalCompilation';
+import { VBA_END_BLOCK_WORDS as BLOCK_ENDS } from '../vbaRuleTables';
 import {
 	collectProcedureLabelReferences,
 	statementLabelDeclarations,
@@ -552,8 +553,6 @@ function checkRecursiveProperty(
 /** Words that may leave a procedure, or hand an error to a handler, before a call is reached. */
 const LEAVING_WORDS: ReadonlySet<string> = new Set(['exit', 'goto', 'gosub', 'return', 'resume', 'end', 'stop', 'error', 'raise', 'on']);
 
-/** The words after End that close a block rather than end the program. */
-const BLOCK_ENDS: ReadonlySet<string> = new Set(['if', 'select', 'with', 'sub', 'function', 'property', 'type', 'enum']);
 
 /** Whether any of these tokens may leave the procedure or install a handler. */
 function mayLeave(toks: readonly VbaToken[]): boolean {

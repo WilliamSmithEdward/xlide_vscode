@@ -1,22 +1,9 @@
-import { build } from 'esbuild';
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, unlinkSync, rmdirSync } from 'node:fs';
-import { tmpdir, cpus } from 'node:os';
-import { dirname, join, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { createRequire } from 'node:module';
+import { cpus } from 'node:os';
 import { performance } from 'node:perf_hooks';
-const root=dirname(dirname(fileURLToPath(import.meta.url)));
-const baseline=process.argv.find(a=>a.startsWith('--baseline='))?.slice(11);
-const rounds=Number(process.argv.find(a=>a.startsWith('--rounds='))?.slice(9)??15);
-if(!Number.isInteger(rounds)||rounds<3||rounds>100)throw Error('rounds must be 3 to 100');
+import { loadBenchmarkApi, parseRounds } from './harness.mjs';
+const rounds = parseRounds(15);
 const changedFiles=new Set(['src/analyzer/diagnostics/rules/statementForms.ts']);
-const dir=mkdtempSync(join(tmpdir(),'xlide-significant-consumers-')),bundle=join(dir,'api.cjs');let api;
-try {
- const plugins=baseline?[{name:'baseline',setup(b){b.onLoad({filter:/\.ts$/},args=>{const file=relative(root,args.path).replaceAll('\\','/');if(!changedFiles.has(file))return;return {contents:execFileSync('git',['show',baseline+':'+file],{encoding:'utf8'}),loader:'ts',resolveDir:dirname(args.path)};});}}]:[];
- const result=await build({plugins,stdin:{contents:"export { analyzeModule } from './src/analyzer/diagnostics/analyzeModule'; export { parseModule } from './src/analyzer/parser/parseModule'; export { tokenizeCached } from './src/analyzer/lexer/tokenize';export {buildModuleSymbols} from './src/analyzer/symbols/buildModuleSymbols';export {checkStatementForms} from './src/analyzer/diagnostics/rules/statementForms';",resolveDir:root,loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false});
- writeFileSync(bundle,result.outputFiles[0].contents);api=createRequire(import.meta.url)(bundle);
-}finally{try{unlinkSync(bundle);}catch(e){if(e.code!=='ENOENT')throw e;}rmdirSync(dir);}
+const api = await loadBenchmarkApi({ contents: "export { analyzeModule } from './src/analyzer/diagnostics/analyzeModule'; export { parseModule } from './src/analyzer/parser/parseModule'; export { tokenizeCached } from './src/analyzer/lexer/tokenize';export {buildModuleSymbols} from './src/analyzer/symbols/buildModuleSymbols';export {checkStatementForms} from './src/analyzer/diagnostics/rules/statementForms';", baselineOverrides: changedFiles, prefix: 'xlide-significant-consumers-' });
 if(process.argv.includes('--rule-only')) {
 const src=(n,body)=>'Option Explicit\nSub P()\nDim total As Long\n'+Array.from({length:n},(_,i)=>body(i)).join('\n')+'\nEnd Sub';
 const project={projectClassMembers:[{name:'Foo',moduleName:'Foo',kind:'standardModule',members:[]}]};

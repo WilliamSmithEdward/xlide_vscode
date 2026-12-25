@@ -1,6 +1,7 @@
 // Expression/member call extraction and argument-type / ByRef validation.
 
 import type { VbaToken } from '../lexer/tokenKinds';
+import { VBA_ARITHMETIC_OPERATORS as ARITHMETIC_OPERATORS } from './vbaRuleTables';
 import { matchParenFrom } from '../lexer/tokenHelpers';
 import { resolveHostAlias, resolveHostGlobal } from '../host/hostModel';
 import { resolveRuntimeFunction } from '../runtime/vbaRuntime';
@@ -702,7 +703,6 @@ export const VALUE_HELD = '(value)';
  *  - Array(...) or Split(...) into a Long or String parameter: an array,
  *    which raises 13 when the call runs.
  */
-const ARITHMETIC_OPERATORS: ReadonlySet<string> = new Set(['+', '-', '*', '/', '\\', '^', 'mod']);
 
 /**
  * Whether the tokens are an arithmetic expression of number literals and

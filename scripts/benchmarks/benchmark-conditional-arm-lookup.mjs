@@ -1,26 +1,26 @@
-import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync, existsSync, unlinkSync, rmdirSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { tmpdir, cpus } from 'node:os';
+import { cpus } from 'node:os';
 import { performance } from 'node:perf_hooks';
 import assert from 'node:assert/strict';
-// node scripts/benchmark-conditional-arm-lookup.mjs [--baseline=COMMIT]
-const baseline = process.argv.find(arg => arg.startsWith('--baseline='))?.slice(11);
+import { REPO_ROOT, loadBenchmarkApi, parseArgValue } from './harness.mjs';
+const baseline = parseArgValue('--baseline');
 const conditionalPath = 'src/analyzer/conditional/conditionalCompilation.ts';
-const scratch = mkdtempSync(join(tmpdir(), 'xlide-conditional-arms-'));
-const paths = [join(scratch, 'api.cjs'), join(scratch, 'work.cjs')];
-let api, work;
-try {
- const plugins = baseline ? [{name: 'baseline', setup(b) { b.onLoad({filter: /[\\/]conditional[\\/]conditionalCompilation\.ts$/}, args => ({contents: execFileSync('git', ['show', `${baseline}:${conditionalPath}`], {encoding: 'utf8'}), loader: 'ts', resolveDir: dirname(args.path)})); }}] : [];
- const result = await build({plugins, stdin: {contents: "export {createConditionalActivityTracker} from './src/analyzer/conditional/conditionalCompilation';export {parseModule} from './src/analyzer/parser/parseModule';export {analyzeModule} from './src/analyzer/diagnostics/analyzeModule';", resolveDir: process.cwd(), loader: 'ts'}, bundle: true, platform: 'node', format: 'cjs', write: false});
- writeFileSync(paths[0], result.outputFiles[0].contents); api = createRequire(import.meta.url)(paths[0]);
- // Expose the private helper only in this throwaway measurement bundle.
- const source = baseline ? execFileSync('git', ['show', `${baseline}:${conditionalPath}`], {encoding: 'utf8'}) : readFileSync(conditionalPath, 'utf8');
- const counted = await build({stdin: {contents: source + '\nexport {armsDiverge as compareArms};', resolveDir: join(process.cwd(), dirname(conditionalPath)), loader: 'ts'}, bundle: true, platform: 'node', format: 'cjs', write: false});
- writeFileSync(paths[1], counted.outputFiles[0].contents); work = createRequire(import.meta.url)(paths[1]);
-} finally { for (const path of paths) if (existsSync(path)) unlinkSync(path); rmdirSync(scratch); }
+const api = await loadBenchmarkApi({
+ contents: "export {createConditionalActivityTracker} from './src/analyzer/conditional/conditionalCompilation';export {parseModule} from './src/analyzer/parser/parseModule';export {analyzeModule} from './src/analyzer/diagnostics/analyzeModule';",
+ baselineOverrides: conditionalPath,
+ prefix: 'xlide-conditional-arms-',
+});
+// Expose the private helper only in this throwaway measurement bundle.
+const conditionalSource = baseline
+ ? execFileSync('git', ['show', `${baseline}:${conditionalPath}`], { cwd: REPO_ROOT, encoding: 'utf8' })
+ : readFileSync(join(REPO_ROOT, conditionalPath), 'utf8');
+const work = await loadBenchmarkApi({
+ contents: conditionalSource + '\nexport {armsDiverge as compareArms};',
+ resolveDir: join(REPO_ROOT, dirname(conditionalPath)),
+ prefix: 'xlide-conditional-arms-work-',
+});
 const rows = [], workCounts = [];
 for (const depth of [1, 100, 1000]) {
  let reads = 0;

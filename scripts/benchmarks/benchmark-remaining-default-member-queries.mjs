@@ -1,16 +1,12 @@
-import {build} from 'esbuild';
-import {execFileSync} from 'node:child_process';
-import {dirname,relative,join} from 'node:path';
-import {performance} from 'node:perf_hooks';
-import {writeFileSync,unlinkSync,mkdtempSync,rmdirSync} from 'node:fs';
-import {tmpdir,cpus} from 'node:os';
-import {createRequire} from 'node:module';
+import { execFileSync } from 'node:child_process';
+import { dirname, relative } from 'node:path';
+import { performance } from 'node:perf_hooks';
+import { cpus } from 'node:os';
 import assert from 'node:assert/strict';
-const baseline=process.argv.find(s=>s.startsWith('--baseline='))?.slice(11),scratch=mkdtempSync(join(tmpdir(),'xlide-remaining-default-')),file=join(scratch,'api.cjs');let a;
-try {
- const plugins=baseline?[{name:'baseline',setup(b){b.onLoad({filter:/[\\/](?:rules[\\/])?(?:assignments|parentheses|argumentTypes|typeInference|objectState|objectValues)\.ts$/},p=>({contents:execFileSync('git',['show',baseline+':'+relative(process.cwd(),p.path).replace(/\\/g,'/')],{encoding:'utf8'}),loader:'ts',resolveDir:dirname(p.path)}));}}]:[];
- const b=await build({plugins,stdin:{contents:"export {checkAssignmentTypes} from './src/analyzer/diagnostics/rules/assignments';export {checkParentheses} from './src/analyzer/diagnostics/rules/parentheses';export {checkArgumentTypes} from './src/analyzer/diagnostics/rules/argumentTypes';export {checkObjectVariableNotSet} from './src/analyzer/diagnostics/rules/objectState';export {parseModule} from './src/analyzer/parser/parseModule';export {buildModuleSymbols} from './src/analyzer/symbols/buildModuleSymbols';export {forEachStatement} from './src/analyzer/parser/statementWalk';export {analyzeModule} from './src/analyzer/diagnostics/analyzeModule';",resolveDir:process.cwd(),loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false});writeFileSync(file,b.outputFiles[0].contents);a=createRequire(import.meta.url)(file);
-}finally{try{unlinkSync(file)}finally{rmdirSync(scratch)}}
+import { loadBenchmarkApi, parseArgValue } from './harness.mjs';
+const baseline = parseArgValue('--baseline');
+const plugins=baseline?[{name:'baseline',setup(b){b.onLoad({filter:/[\\/](?:rules[\\/])?(?:assignments|parentheses|argumentTypes|typeInference|objectState|objectValues)\.ts$/},p=>({contents:execFileSync('git',['show',baseline+':'+relative(process.cwd(),p.path).replace(/\\/g,'/')],{encoding:'utf8'}),loader:'ts',resolveDir:dirname(p.path)}));}}]:[];
+const a = await loadBenchmarkApi({ contents: "export {checkAssignmentTypes} from './src/analyzer/diagnostics/rules/assignments';export {checkParentheses} from './src/analyzer/diagnostics/rules/parentheses';export {checkArgumentTypes} from './src/analyzer/diagnostics/rules/argumentTypes';export {checkObjectVariableNotSet} from './src/analyzer/diagnostics/rules/objectState';export {parseModule} from './src/analyzer/parser/parseModule';export {buildModuleSymbols} from './src/analyzer/symbols/buildModuleSymbols';export {forEachStatement} from './src/analyzer/parser/statementWalk';export {analyzeModule} from './src/analyzer/diagnostics/analyzeModule';", plugins });
 const rows=[],workCounts=[];
 for(const mode of ['cold-no-default','primed-no-default','writable-default','readonly-default','parentheses','scalar-variable','scalar-new'])for(const distinct of [false,true])for(const n of [1,100,1000]){
  let names=0;const assignment=!['parentheses','scalar-variable','scalar-new'].includes(mode),scalar=mode.startsWith('scalar'),classes=Array.from({length:n+1},(_,i)=>({get name(){names++;return 'Class'+i},moduleName:'Class'+i,kind:'class',exhaustive:true,members:mode==='writable-default'||mode==='readonly-default'?[{name:'Item',moduleName:'Class'+i,kind:'property',returns:'Long',signature:'Item()',defaultMember:true,writable:mode==='writable-default'}]:[]}));

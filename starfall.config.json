@@ -1,0 +1,25 @@
+{
+  "templates": ["src/webview/starfall/index.sf.css"],
+  "content": ["src/webview", "src/powerQuery", "assets/webview"],
+  "out": "assets/webview/xlide.starfall.css",
+  "types": "src/webview/starfall-env.d.ts",
+  "includeDefaultDarkTheme": false,
+  "autoMotionReduce": true,
+  "rtlSelector": "attr",
+  "lint": {
+    "forbidVarPrefixes": {
+      "prefixes": ["--vscode-"],
+      "allowFiles": ["tokens.sf.css"]
+    },
+    "noImportant": true,
+    "noRawColors": {
+      "enabled": true,
+      "allowFiles": ["tokens.sf.css", "formDesignerCanvas.sf.css"]
+    },
+    "maxFileLines": 999,
+    "preferLogicalProperties": true,
+    "noDuplicates": true,
+    "cascadeShadowing": true,
+    "layoutSafety": true
+  }
+}

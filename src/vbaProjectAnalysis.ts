@@ -8,6 +8,7 @@ import {
     type VbaSymbol,
 } from './analyzer';
 import { yieldToExtensionHost } from './util/async';
+import { errorMessage } from './util/errors';
 import { logAnalysisFailures } from './analysisFailureLog';
 
 export interface VbaProjectModuleInput {
@@ -194,7 +195,7 @@ export function setVbaProjectModule(index: ProjectIndex, module: VbaProjectModul
 function logModuleLeftOut(moduleName: string, error: unknown): void {
     logAnalysisFailures(moduleName, [{
         stage: 'index',
-        message: error instanceof Error ? error.message : String(error),
+        message: errorMessage(error),
         ...(error instanceof Error && error.stack ? { stack: error.stack } : {}),
     }]);
 }

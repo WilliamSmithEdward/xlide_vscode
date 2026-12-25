@@ -1,6 +1,7 @@
 // Declaration-site rules: parameter order/defaults, Const/Enum values, Option statements, and empty Types.
 
 import type { MemberCompletionContext } from '../../completion/memberAccess';
+import { VBA_SUFFIX_TYPES as SUFFIX_CONST_TYPES } from '../../runtime/vbaScalarAliases';
 import {
 	type ConditionalActivityTracker
 } from '../../conditional/conditionalCompilation';
@@ -264,9 +265,7 @@ export function checkNonConstantParameterDefaults(
 const CONST_VALUE_TYPES: ReadonlySet<string> = new Set([
 	'byte', 'boolean', 'integer', 'long', 'longlong', 'longptr', 'currency', 'single', 'double', 'date', 'string',
 ]);
-const SUFFIX_CONST_TYPES: Readonly<Record<string, string>> = {
-	'%': 'integer', '&': 'long', '^': 'longlong', '@': 'currency', '!': 'single', '#': 'double', '$': 'string',
-};
+
 
 /**
  * The VBE's error for a Const whose value is Nothing, parentheses and all:

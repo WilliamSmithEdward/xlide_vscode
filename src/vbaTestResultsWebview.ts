@@ -4,13 +4,12 @@ import { describeVbaTestSelection, summarizeVbaTestRun } from './vbaTestRunner';
 import { escapeAttr, escapeHtml, scriptJson } from './webview/html';
 import {
     statHtml,
-    WEBVIEW_TOAST_HTML,
-    WEBVIEW_TOAST_SCRIPT,
 } from './webview/page';
 import {
     bindWebviewLanguageRefresh,
     bridgeWebviewMessages,
     createWebviewPanelRegistry,
+    createXlideWebviewPanel,
     registerOwnedPanel,
 } from './webview/panelRegistry';
 import { renderStarfallWebviewHtml } from './webview/templates';
@@ -60,17 +59,12 @@ export function openVbaTestResults(
         return existing.panel;
     }
 
-    const panel = vscode.window.createWebviewPanel(
+    // retainContextWhenHidden is required: setVbaTestResultsRunning posts running-state
+    // updates while the panel may be hidden; a dead iframe would drop them.
+    const panel = createXlideWebviewPanel(
         'xlideVbaTestResults',
         uiT('ui.webviews.vbaTestResults.panelTitle', { projectName: report.projectName }),
-        vscode.ViewColumn.Active,
-        {
-            enableScripts: true,
-            // Required: setVbaTestResultsRunning posts running-state updates
-            // while the panel may be hidden; a dead iframe would drop them.
-            retainContextWhenHidden: true,
-            localResourceRoots: [],
-        },
+        { retainContextWhenHidden: true },
     );
     const entry: OpenVbaTestResultsPanelEntry = {
         panel,
@@ -201,11 +195,9 @@ export function renderVbaTestResultsHtml(
         </table></div>`
                 : `<div class="empty">${escapeHtml(emptyResultsMessage(report, selectionDescription))}</div>`,
             contract: escapeHtml(report.discovery.contract),
-            toastHtml: WEBVIEW_TOAST_HTML,
             i18nJson: scriptJson({
                 actionFailed: uiT('ui.webviews.vbaTests.actionFailed'),
             }),
-            toastScript: WEBVIEW_TOAST_SCRIPT,
         },
         localizedReplacements: [
             ['<h1>XLIDE VBA Test Results</h1>', `<h1>${escapeHtml(uiT('ui.webviews.vbaTestResults.title'))}</h1>`],

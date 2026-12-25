@@ -1,9 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import {
+	auditStarfallDuplicates,
+	lintCascadeShadowing,
+	lintLayoutSafety,
+	lintStarfallSource,
+	parseStarfall,
+	type StarfallLintConfig,
+} from 'starfallcss';
 
 const ROOT = path.resolve(__dirname, '../..');
 const STARFALL_DIR = path.join(ROOT, 'src', 'webview', 'starfall');
+const ENTRY_FILE = path.join(STARFALL_DIR, 'index.sf.css');
+const CONFIG_FILE = path.join(ROOT, 'starfall.config.json');
 const COMPILED_CSS = path.join(ROOT, 'assets', 'webview', 'xlide.starfall.css');
 
 function listSfFiles(dir: string): string[] {
@@ -19,34 +29,40 @@ function listSfFiles(dir: string): string[] {
 	return out.sort((a, b) => a.localeCompare(b));
 }
 
-describe('StarfallCSS architecture and metrics', () => {
+function resolveImport(specifier: string): string | null {
+	const resolved = path.resolve(STARFALL_DIR, specifier);
+	return fs.existsSync(resolved) ? fs.readFileSync(resolved, 'utf8') : null;
+}
+
+describe('StarfallCSS 1.5.0 architecture, config, and metrics', () => {
 	const sfFiles = listSfFiles(STARFALL_DIR);
+	const config = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')) as {
+		lint?: StarfallLintConfig;
+	};
+	const entryAst = parseStarfall(fs.readFileSync(ENTRY_FILE, 'utf8'), {
+		file: path.relative(ROOT, ENTRY_FILE),
+		imports: resolveImport,
+	});
 
-	it('keeps every .sf.css source module under 1,000 lines', () => {
+	it('passes starfall.config.json strict source lint across every .sf.css module', () => {
 		expect(sfFiles.length).toBeGreaterThanOrEqual(3);
+		const findings: string[] = [];
 		for (const file of sfFiles) {
-			const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/).length;
-			expect(lines, `${path.relative(ROOT, file)} has ${lines} lines`).toBeLessThan(1000);
-		}
-	});
-
-	it('isolates var(--vscode-*) references to tokens.sf.css only', () => {
-		for (const file of sfFiles) {
-			if (path.basename(file) === 'tokens.sf.css') {
-				continue;
+			const rel = path.relative(ROOT, file).replace(/\\/g, '/');
+			const diags = lintStarfallSource(fs.readFileSync(file, 'utf8'), rel, config.lint ?? {});
+			for (const d of diags) {
+				findings.push(`${rel}:${d.line ?? 0} [${d.code}] ${d.message}`);
 			}
-			const source = fs.readFileSync(file, 'utf8');
-			expect(source, `${path.relative(ROOT, file)} must consume Starfall tokens, not raw var(--vscode-*)`).not.toMatch(
-				/var\(--vscode-/,
-			);
 		}
+		expect(findings).toEqual([]);
 	});
 
-	it('contains zero !important declarations in .sf.css modules', () => {
-		for (const file of sfFiles) {
-			const source = fs.readFileSync(file, 'utf8');
-			expect(source, `${path.relative(ROOT, file)} must not use !important`).not.toMatch(/!important\b/i);
-		}
+	it('passes StarfallCSS 1.5.0 duplicate, cascade-shadowing, and layout-safety audits', () => {
+		const audit = auditStarfallDuplicates(entryAst);
+		expect(audit.macroMatches).toEqual([]);
+		expect(audit.duplicateBlocks).toEqual([]);
+		expect(lintCascadeShadowing(entryAst)).toEqual([]);
+		expect(lintLayoutSafety(entryAst)).toEqual([]);
 	});
 
 	it('references every custom token declared in tokens.sf.css in at least one .sf.css module', () => {
@@ -77,7 +93,6 @@ describe('StarfallCSS architecture and metrics', () => {
 			file,
 			source: fs.readFileSync(file, 'utf8'),
 		}));
-
 		const declaredTemplates = new Set<string>();
 		for (const { source } of sfSources) {
 			for (const match of source.matchAll(/@template\s+([a-zA-Z0-9_-]+)/g)) {
@@ -87,7 +102,6 @@ describe('StarfallCSS architecture and metrics', () => {
 		expect(declaredTemplates.size).toBeGreaterThan(0);
 
 		const allSfSource = sfSources.map((entry) => entry.source).join('\n');
-
 		function listMarkupSources(dir: string, out: string[] = []): string[] {
 			if (!fs.existsSync(dir)) {
 				return out;

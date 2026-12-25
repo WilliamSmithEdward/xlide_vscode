@@ -1,4 +1,5 @@
 import './uiI18nViewsCatalog';
+import { disposeAll } from './util/disposables';
 import { uiT } from './uiI18n';
 import * as vscode from 'vscode';
 import * as path from 'path';
@@ -60,6 +61,6 @@ export class XlideStatusBar implements vscode.Disposable {
     }
 
     dispose(): void {
-        for (const d of this._disposables) { d.dispose(); }
+        disposeAll(this._disposables);
     }
 }

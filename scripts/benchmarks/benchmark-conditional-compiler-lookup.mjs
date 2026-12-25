@@ -1,18 +1,9 @@
-import {build} from 'esbuild';
-import {execFileSync} from 'node:child_process';
-import {mkdtempSync,writeFileSync,existsSync,unlinkSync,rmdirSync} from 'node:fs';
-import {createRequire} from 'node:module';
-import {dirname,join} from 'node:path';
-import {tmpdir,cpus} from 'node:os';
-import {performance} from 'node:perf_hooks';
+import { cpus } from 'node:os';
+import { performance } from 'node:perf_hooks';
 import assert from 'node:assert/strict';
-// node scripts/benchmark-conditional-compiler-lookup.mjs [--baseline=COMMIT]
-const baseline=process.argv.find(a=>a.startsWith('--baseline='))?.slice(11);
-const scratch=mkdtempSync(join(tmpdir(),'xlide-conditional-compiler-')),path=join(scratch,'bundle.cjs');let api;
-try {
- const plugins=baseline?[{name:'baseline',setup(b){b.onLoad({filter:/[\\/]conditional[\\/]conditionalCompilation\.ts$/},a=>({contents:execFileSync('git',['show',baseline+':src/analyzer/conditional/conditionalCompilation.ts'],{encoding:'utf8'}),loader:'ts',resolveDir:dirname(a.path)}));}}]:[];
- const result=await build({plugins,stdin:{contents:"export {createConditionalActivityTracker,indexConditionalCompilation} from './src/analyzer/conditional/conditionalCompilation';export {parseModule} from './src/analyzer/parser/parseModule';export {analyzeModule} from './src/analyzer/diagnostics/analyzeModule';",resolveDir:process.cwd(),loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false});writeFileSync(path,result.outputFiles[0].contents);api=createRequire(import.meta.url)(path);
-} finally {if(existsSync(path))unlinkSync(path);rmdirSync(scratch);}
+import { loadBenchmarkApi, parseArgValue } from './harness.mjs';
+const baseline = parseArgValue('--baseline');
+const api = await loadBenchmarkApi({ contents: "export {createConditionalActivityTracker,indexConditionalCompilation} from './src/analyzer/conditional/conditionalCompilation';export {parseModule} from './src/analyzer/parser/parseModule';export {analyzeModule} from './src/analyzer/diagnostics/analyzeModule';", baselineOverrides: 'src/analyzer/conditional/conditionalCompilation.ts', prefix: 'xlide-conditional-compiler-' });
 const rows=[];
 for(const count of [1,1000])for(const additionalCompilerFlags of [0,1000]){
  const source='Option Explicit\n'+Array.from({length:count},(_,i)=>'#Const LOCAL'+i+' = '+(i===0?'VBA7':'LOCAL'+(i-1)+' + 1')+'\n').join('')+'#If LOCAL'+(count-1)+' = '+count+' Then\nPublic TakenValue As Long\n#End If\n';

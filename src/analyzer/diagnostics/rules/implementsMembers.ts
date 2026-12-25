@@ -35,6 +35,7 @@ import { resolveHostEnum } from '../../host/hostModel';
 import { resolveVbaLibraryQualifier } from '../../runtime/vbaRuntime';
 import { isObjectModuleKind, type PushFn } from '../analysisContext';
 import { isKnownScalarType, normalizeType } from '../typeInference';
+import { capitalizeWord as capitalize } from '../vbaRuleTables';
 import {
 	activeModuleMembers,
 	absoluteSpan,
@@ -310,9 +311,6 @@ function variableImplementationProblem(
 	return undefined;
 }
 
-function capitalize(type: string): string {
-	return type.charAt(0).toUpperCase() + type.slice(1);
-}
 
 function expectedProcedureLabel(interfaceName: string, member: VbaProjectClassMember): string {
 	const name = `${interfaceName}_${member.name}`;

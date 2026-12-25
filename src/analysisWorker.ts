@@ -4,6 +4,7 @@
 // file only wires the message port. Must never import 'vscode'.
 
 import { parentPort } from 'worker_threads';
+import { errorMessage } from './util/errors';
 import { AnalysisWorkerState } from './analysisWorkerLogic';
 import type { AnalysisWorkerRequest, AnalysisWorkerResponse } from './analysisWorkerProtocol';
 
@@ -21,7 +22,7 @@ parentPort?.on('message', (request: AnalysisWorkerRequest) => {
 				kind: 'error',
 				requestId: request.requestId,
 				docKey: request.docKey,
-				message: err instanceof Error ? err.message : String(err),
+				message: errorMessage(err),
 			};
 			parentPort?.postMessage(errorResponse);
 		}

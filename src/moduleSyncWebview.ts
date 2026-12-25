@@ -4,7 +4,8 @@ import type { ImportMode, ModuleSyncFolderSource, ModuleSyncModeSource, ModuleSy
 import { settingsPathForProject, type ExportMode, type FolderLayout } from './projectSettings';
 import { measurePerformance, measurePerformanceSync } from './performanceTrace';
 import { escapeHtml, scriptJson } from './webview/html';
-import { bindWebviewLanguageRefresh } from './webview/panelRegistry';
+import { bindWebviewLanguageRefresh, createXlideWebviewPanel, safePostWebviewMessage } from './webview/panelRegistry';
+import { disposeAll } from './util/disposables';
 import { DebouncedRefresher, RefreshGate } from './webview/refresh';
 import { renderStarfallWebviewHtml } from './webview/templates';
 import { errorMessage } from './util/errors';
@@ -46,19 +47,14 @@ export function openModuleSyncPreview(
     options: ModuleSyncPreviewOptions = {},
 ): Promise<ModuleSyncApplyResult | undefined> {
     return new Promise((resolve) => {
-        const panel = vscode.window.createWebviewPanel(
+        // retainContextWhenHidden is required: plan refreshes arrive as postMessage updates,
+        // so the stored html goes stale and the selection state lives in the DOM.
+        const panel = createXlideWebviewPanel(
             'xlide.moduleSyncPreview',
             plan.direction === 'export'
                 ? uiT('ui.webviews.moduleSync.exportPreviewTitle')
                 : uiT('ui.webviews.moduleSync.importPreviewTitle'),
-            vscode.ViewColumn.One,
-            {
-                enableScripts: true,
-                // Required: plan refreshes arrive as postMessage updates, so the
-                // stored html goes stale and the selection state lives in the DOM.
-                retainContextWhenHidden: true,
-                localResourceRoots: [],
-            },
+            { viewColumn: vscode.ViewColumn.One, retainContextWhenHidden: true },
         );
         let resolved = false;
         let disposed = false;
@@ -76,11 +72,7 @@ export function openModuleSyncPreview(
             if (disposed) {
                 return;
             }
-            try {
-                await panel.webview.postMessage(payload);
-            } catch {
-                // Panel disposed between the check and postMessage delivery.
-            }
+            await safePostWebviewMessage(panel.webview, payload);
         };
         const sameFsPath = (left: string, right: string): boolean => {
             const a = path.resolve(left);
@@ -90,9 +82,7 @@ export function openModuleSyncPreview(
 
         let currentPlan = plan;
         const disposeFolderWatcher = (): void => {
-            for (const disposable of folderWatcherDisposables) {
-                disposable.dispose();
-            }
+            disposeAll(folderWatcherDisposables);
             folderWatcherDisposables = [];
             watchedFolderPath = undefined;
         };
@@ -390,9 +380,7 @@ export function openModuleSyncPreview(
             folderRefresher.dispose();
             settingsRefresher.dispose();
             disposeFolderWatcher();
-            for (const disposable of projectSettingsWatcherDisposables) {
-                disposable.dispose();
-            }
+            disposeAll(projectSettingsWatcherDisposables);
             messageSub.dispose();
             done(undefined);
         });

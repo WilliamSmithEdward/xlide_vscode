@@ -16,6 +16,7 @@ import type { BodyNode, ProcedureNode } from '../parser/nodes';
 import { isLeafStatement } from '../parser/nodes';
 import type { buildModuleSymbols } from '../symbols/buildModuleSymbols';
 import { jumpTargetLabelDeclaration } from '../flow/procedureLabels';
+import { VBA_NUMERIC_TYPES as NUMBER_TYPES } from '../runtime/vbaScalarAliases';
 import { procedureSymbolFor } from './analysisContext';
 import { walkEnteringBlocks } from './dataflow';
 import { literalDimensions, type FixedArrayBound } from './rules/arrays';
@@ -46,7 +47,6 @@ export function isKnownNumber(state: MemberState | undefined): state is KnownNum
 /** The member states a statement sees, or a block its header; a single-line If's branch sees them less what its condition names. */
 export type MemberStatesAt = (stmt: BodyNode, offset: number) => ReadonlyMap<string, MemberState>;
 
-const NUMBER_TYPES: ReadonlySet<string> = new Set(['byte', 'integer', 'long', 'longlong', 'longptr', 'currency', 'single', 'double', 'decimal']);
 
 const NONE: ReadonlyMap<string, MemberState> = new Map();
 

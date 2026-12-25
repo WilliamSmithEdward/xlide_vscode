@@ -1,10 +1,14 @@
 // Run: node scripts/benchmark-reference-sparse-statements.mjs [--baseline=COMMIT]
-import {build} from 'esbuild';import assert from 'node:assert/strict';import {execFileSync} from 'node:child_process';import {mkdtempSync,writeFileSync,unlinkSync,rmdirSync} from 'node:fs';import {createRequire} from 'node:module';import {cpus,tmpdir} from 'node:os';import {dirname,join} from 'node:path';import {performance} from 'node:perf_hooks';import {fileURLToPath} from 'node:url';
-const root=dirname(dirname(fileURLToPath(import.meta.url))),baseline=process.argv.find(arg=>arg.startsWith('--baseline='))?.slice(11),scratch=mkdtempSync(join(tmpdir(),'xlide-reference-sparse-')),file=join(scratch,'api.cjs');let api;
-try{
- const plugins=baseline?[{name:'baseline',setup(builder){builder.onLoad({filter:/referenceKinds\.ts$/},args=>({contents:execFileSync('git',['show',`${baseline}:src/analyzer/references/referenceKinds.ts`],{cwd:root,encoding:'utf8'}),loader:'ts',resolveDir:dirname(args.path)}));}}]:[];
- const built=await build({plugins,stdin:{contents:"export {classifyReferenceKinds} from './src/analyzer/references/referenceKinds';",resolveDir:root,loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false});writeFileSync(file,built.outputFiles[0].contents);api=createRequire(import.meta.url)(file);
-}finally{try{unlinkSync(file);}catch(error){if(error.code!=='ENOENT')throw error;}rmdirSync(scratch);}
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { cpus } from 'node:os';
+import { dirname } from 'node:path';
+import { performance } from 'node:perf_hooks';
+import { REPO_ROOT, loadBenchmarkApi, parseArgValue } from './harness.mjs';
+const root = REPO_ROOT;
+const baseline = parseArgValue('--baseline');
+const plugins=baseline?[{name:'baseline',setup(builder){builder.onLoad({filter:/referenceKinds\.ts$/},args=>({contents:execFileSync('git',['show',`${baseline}:src/analyzer/references/referenceKinds.ts`],{cwd:root,encoding:'utf8'}),loader:'ts',resolveDir:dirname(args.path)}));}}]:[];
+const api = await loadBenchmarkApi({ contents: "export {classifyReferenceKinds} from './src/analyzer/references/referenceKinds';", plugins });
 const rows=[];
 for(const count of [1,100,10000])for(const mode of ['first','middle','last','separated','dense','long-statement']){
  let source,offsets,expected;

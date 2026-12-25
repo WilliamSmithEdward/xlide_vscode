@@ -2,9 +2,9 @@
 // #556): arithmetic and comparisons propagate Null; And, Or and Imp can be
 // decided by the other operand. Concatenation is not inferred as Null.
 import type { VbaToken } from '../lexer/tokenKinds';
+import { VBA_BINARY_OPERATORS as NULL_PROPAGATING } from './vbaRuleTables';
 import { tokenWord as tokenText } from '../lexer/tokenHelpers';
 
-const NULL_PROPAGATING: ReadonlySet<string> = new Set(['+', '-', '*', '/', '\\', '^', 'mod', '=', '<>', '<', '>', '<=', '>=', 'and', 'or', 'xor', 'eqv', 'imp', '&', 'like']);
 type TokenRange = { start: number; end: number };
 type NullLiteral = number | 'null' | undefined;
 interface NullFrame {

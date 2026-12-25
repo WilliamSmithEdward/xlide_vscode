@@ -1,24 +1,10 @@
-import { build } from 'esbuild';
-import { execFileSync } from 'node:child_process';
-import { dirname, join } from 'node:path';
-import { mkdtempSync, writeFileSync, unlinkSync, rmdirSync } from 'node:fs';
-import { tmpdir, cpus } from 'node:os';
-import { createRequire } from 'node:module';
+import { cpus } from 'node:os';
 import { performance } from 'node:perf_hooks';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
-const baseline = process.argv.find(s => s.startsWith('--baseline='))?.slice(11);
-const dir = mkdtempSync(join(tmpdir(), 'xlide-extract-order-')), file = join(dir, 'api.cjs');
-let api;
-try {
- const plugins = baseline ? [{ name: 'baseline', setup(b) {
-  b.onLoad({ filter: /[\\/]refactor[\\/]extractMethod\.ts$/ }, p => ({
-   contents: execFileSync('git', ['show', baseline + ':src/analyzer/refactor/extractMethod.ts'], { encoding: 'utf8' }), loader: 'ts', resolveDir: dirname(p.path),
-  }));
- }}] : [];
- const b = await build({ plugins, stdin: { contents: "export {extractMethod} from './src/analyzer/refactor/extractMethod';export {applyVbaTextEdits} from './src/analyzer/refactor/refactorTypes';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, platform: 'node', format: 'cjs', write: false });
- writeFileSync(file, b.outputFiles[0].contents); api = createRequire(import.meta.url)(file);
-} finally { try { unlinkSync(file); } finally { rmdirSync(dir); } }
+import { loadBenchmarkApi, parseArgValue } from './harness.mjs';
+const baseline = parseArgValue('--baseline');
+const api = await loadBenchmarkApi({ contents: "export {extractMethod} from './src/analyzer/refactor/extractMethod';export {applyVbaTextEdits} from './src/analyzer/refactor/refactorTypes';", baselineOverrides: 'src/analyzer/refactor/extractMethod.ts', prefix: 'xlide-extract-order-' });
 const rows = [], workCounts = [];
 for (const placement of ['small', 'medium-prefix', 'large-prefix', 'common-short', 'large-suffix', 'long-name-limit']) {
  for (const n of placement === 'long-name-limit' ? [400] : [1, 10, 64, 256, 1000]) {

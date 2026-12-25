@@ -6,6 +6,7 @@
 // module is a rewrite of its own file with its header kept.
 
 import { hostPlatform } from '../hostPlatform';
+import { errorMessage } from '../../util/errors';
 import * as path from 'path';
 import { codePageLabel, decodeCodePage, encodeCodePage } from '../codePages';
 import { splitFrmSource } from '../formDesigner';
@@ -175,7 +176,7 @@ function openVb6Project(vbpPath: string): Vb6Project {
 	try {
 		stat = hostPlatform().stat(resolved);
 	} catch (err) {
-		throw new Vb6ProjectError(`Project file not found: ${resolved} (${err instanceof Error ? err.message : String(err)})`);
+		throw new Vb6ProjectError(`Project file not found: ${resolved} (${errorMessage(err)})`);
 	}
 	const key = projectCacheKey(resolved);
 	const cached = projectCache.get(key);
@@ -189,7 +190,7 @@ function openVb6Project(vbpPath: string): Vb6Project {
 	try {
 		manifest = parseVbpManifest(manifestFile.text);
 	} catch (err) {
-		throw new Vb6ProjectError(`${path.basename(resolved)}: ${err instanceof Error ? err.message : String(err)}`);
+		throw new Vb6ProjectError(`${path.basename(resolved)}: ${errorMessage(err)}`);
 	}
 	const dir = path.dirname(resolved);
 	const modules: Vb6ModuleEntry[] = [];
@@ -259,7 +260,7 @@ function readModuleFile(project: Vb6Project, entry: Vb6ModuleEntry): ReadModuleF
 		file = readTextFile(entry.filePath);
 	} catch (err) {
 		throw new Vb6ProjectError(
-			`Module file not found: ${entry.filePath} (named by ${path.basename(project.vbpPath)}; ${err instanceof Error ? err.message : String(err)})`,
+			`Module file not found: ${entry.filePath} (named by ${path.basename(project.vbpPath)}; ${errorMessage(err)})`,
 		);
 	}
 	const { designerBlock, moduleText } = splitModuleFile(entry.manifestKind, file.text);
@@ -380,7 +381,7 @@ export function validateVb6Project(vbpPath: string): { issues: string[] } {
 	try {
 		project = openVb6Project(vbpPath);
 	} catch (err) {
-		return { issues: [err instanceof Error ? err.message : String(err)] };
+		return { issues: [errorMessage(err)] };
 	}
 	const issues: string[] = [];
 	const seen = new Set<string>();

@@ -28,6 +28,21 @@ export function createWebviewPanelRegistry<TEntry>(): WebviewPanelRegistry<TEntr
     };
 }
 
+/**
+ * Posts a message to a webview, swallowing errors when the webview was
+ * disposed mid-flight. Returns `true` when delivered, `false` otherwise.
+ */
+export async function safePostWebviewMessage(webview: vscode.Webview | undefined, message: unknown): Promise<boolean> {
+    if (!webview) {
+        return false;
+    }
+    try {
+        return await webview.postMessage(message);
+    } catch {
+        return false;
+    }
+}
+
 export interface BridgeWebviewMessagesOptions<TMessage = unknown> {
     /** Serialize async message handlers through a Promise chain so messages never race. */
     serialized?: boolean;
@@ -58,11 +73,7 @@ export function bridgeWebviewMessages<TMessage>(
             await handler(message);
         } catch (err) {
             if (postError) {
-                try {
-                    await webview.postMessage({ type: 'error', error: errorMessage(err) });
-                } catch {
-                    // Webview may already be disposed.
-                }
+                await safePostWebviewMessage(webview, { type: 'error', error: errorMessage(err) });
             }
             try {
                 await options.onError?.(err);
@@ -146,6 +157,37 @@ export function bindWebviewLanguageRefresh(
             viewStateSub?.dispose();
         },
     };
+}
+
+export interface CreateXlideWebviewPanelOptions {
+    /** Target editor column; defaults to `vscode.ViewColumn.Active`. */
+    viewColumn?: vscode.ViewColumn;
+    /** Keep the webview DOM alive when hidden; omitted unless explicitly set. */
+    retainContextWhenHidden?: boolean;
+}
+
+/**
+ * Creates a VS Code webview panel with XLIDE's standard sandbox defaults
+ * (`enableScripts: true`, `localResourceRoots: []`, `ViewColumn.Active`).
+ */
+export function createXlideWebviewPanel(
+    viewType: string,
+    title: string,
+    options: CreateXlideWebviewPanelOptions = {},
+): vscode.WebviewPanel {
+    const webviewOptions: vscode.WebviewPanelOptions & vscode.WebviewOptions = {
+        enableScripts: true,
+        localResourceRoots: [],
+        ...(options.retainContextWhenHidden !== undefined
+            ? { retainContextWhenHidden: options.retainContextWhenHidden }
+            : {}),
+    };
+    return vscode.window.createWebviewPanel(
+        viewType,
+        title,
+        options.viewColumn ?? vscode.ViewColumn.Active,
+        webviewOptions,
+    );
 }
 
 /**

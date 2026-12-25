@@ -9,6 +9,7 @@
 // rebuilds the whole map.
 
 import * as vscode from 'vscode';
+import { errorMessage } from './util/errors';
 import type { ProjectEngine } from './projectEngine';
 import { findMacroContainerFiles, onDidChangeXlideIgnore } from './macroContainerDiscovery';
 import { isVb6ProjectPath } from './macroContainerUi';
@@ -99,7 +100,7 @@ export function registerVb6ProjectLocator(
 					const modules = await bridge.call<Vb6ProjectListing['modules']>('listModules', { path: uri.fsPath });
 					listings.push({ vbpPath: uri.fsPath, modules });
 				} catch (err) {
-					log?.(`[vb6] ${uri.fsPath}: ${err instanceof Error ? err.message : String(err)}`);
+					log?.(`[vb6] ${uri.fsPath}: ${errorMessage(err)}`);
 				}
 			}
 			owners = ownersFromListings(listings);

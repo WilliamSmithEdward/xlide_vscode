@@ -5,7 +5,7 @@ import type { VbaToken } from '../lexer/tokenKinds';
 import type { BodyNode } from '../parser/nodes';
 import { isLeafStatement } from '../parser/nodes';
 import { bankersRound, evaluateIntegerConstantExpression, parseVbaIntegerLiteral } from '../constants/integerConstantExpression';
-import { resolveScalarPrimitiveType } from '../runtime/vbaScalarAliases';
+import { resolveScalarPrimitiveType, VBA_WHOLE_NUMBER_TYPES as WHOLE_TYPES } from '../runtime/vbaScalarAliases';
 import { dateLiteralSerial } from '../constants/dateLiteral';
 import { matchParenFrom, splitTopLevelTokenGroups } from '../lexer/tokenHelpers';
 import { selectArms } from './blockHeaders';
@@ -85,7 +85,6 @@ export function factsFrom(current: ReachingAssignments, source: string): Conditi
 }
 
 /** The declared types a fraction is kept whole in, half to even: `n As Long = 2.5` holds 2. */
-const WHOLE_TYPES: ReadonlySet<string> = new Set(['byte', 'integer', 'long', 'longlong', 'longptr']);
 
 /**
  * The number or string a name holds where the walk knows it (issue #691):

@@ -28,9 +28,7 @@
   }
 
   & h1 {
-    margin: 0;
-    font-size: 22px;
-    line-height: 1.35;
+    @include xlide-page-h1;
   }
 
   & .subtitle,
@@ -63,9 +61,7 @@
   }
 
   & .actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
+    @include xlide-flex-wrap(8px);
     justify-content: flex-end;
   }
 
@@ -131,7 +127,7 @@
     background: transparent;
     font: inherit;
     font-weight: 650;
-    text-align: left;
+    text-align: start;
     cursor: pointer;
     text-decoration: underline;
     text-underline-offset: 2px;
@@ -205,10 +201,17 @@
     color: var(--sf-color-fg);
   }
 
+  & .meta,
+  & .contract {
+    @rtl {
+      text-align: right;
+    }
+  }
+
   & .outputLine {
-    padding-left: 10px;
-    border-left: 2px solid var(--sf-color-border);
-    text-align: left;
+    padding-inline-start: 10px;
+    border-inline-start: 2px solid var(--sf-color-border);
+    text-align: start;
   }
 
   & .status {

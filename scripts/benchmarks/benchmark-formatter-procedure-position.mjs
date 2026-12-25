@@ -1,7 +1,10 @@
 // Run: node scripts/benchmark-formatter-procedure-position.mjs [--baseline=COMMIT]
-import {build} from 'esbuild';import {execFileSync} from 'node:child_process';import {mkdtempSync,writeFileSync,unlinkSync,rmdirSync} from 'node:fs';import {createRequire} from 'node:module';import {tmpdir,cpus} from 'node:os';import {dirname,join} from 'node:path';import {fileURLToPath} from 'node:url';import {performance} from 'node:perf_hooks';import assert from 'node:assert/strict';
-const root=dirname(dirname(fileURLToPath(import.meta.url))),baseline=process.argv.find(a=>a.startsWith('--baseline='))?.slice(11),scratch=mkdtempSync(join(tmpdir(),'xlide-formatter-position-')),file=join(scratch,'api.cjs');let api;
-try{const plugins=baseline?[{name:'baseline',setup(builder){builder.onLoad({filter:/formatModule\.ts$/},args=>({contents:execFileSync('git',['show',baseline+':src/analyzer/format/formatModule.ts'],{cwd:root,encoding:'utf8'}),loader:'ts',resolveDir:dirname(args.path)}));}}]:[];const built=await build({plugins,stdin:{contents:"export {formatVbaModule} from './src/analyzer/format/formatModule';",resolveDir:root,loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false});writeFileSync(file,built.outputFiles[0].contents);api=createRequire(import.meta.url)(file);}finally{try{unlinkSync(file);}catch(error){if(error.code!=='ENOENT')throw error;}rmdirSync(scratch);}
+import { cpus } from 'node:os';
+import { performance } from 'node:perf_hooks';
+import assert from 'node:assert/strict';
+import { loadBenchmarkApi, parseArgValue } from './harness.mjs';
+const baseline = parseArgValue('--baseline');
+const api = await loadBenchmarkApi({ contents: "export {formatVbaModule} from './src/analyzer/format/formatModule';", baselineOverrides: 'src/analyzer/format/formatModule.ts' });
 const rows=[];
 for(const depth of [1,10,100,500])for(const inProcedure of [false,true])for(const insertSpaces of [false,true]){
  const source=(inProcedure?'Sub Main()\n':'')+'#If FLAG Then\n'.repeat(depth)+'Debug.Print 1\n'+'#End If\n'.repeat(depth)+(inProcedure?'End Sub\n':''),base=inProcedure?1:0,indent=level=>(insertSpaces?'    ':'\t').repeat(level);

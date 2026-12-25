@@ -3,6 +3,7 @@
 // VS Code desktop and VS Code Web, and never blocks startup, completion, or hover.
 
 import * as vscode from 'vscode';
+import { errorMessage } from './util/errors';
 import { setAnalyzerMessages } from './analyzer';
 import { setXlideGlobalSettingValue, xlideLanguageFromConfig } from './globalSettings';
 import {
@@ -18,6 +19,7 @@ import {
 } from './localizationCore';
 import './uiI18nCatalog';
 import { notifyUiLanguageChanged, setUiMessages } from './uiI18n';
+import { createXlideWebviewPanel } from './webview/panelRegistry';
 import { registerXlideCommand } from './xlideCommandRegistration';
 
 export interface XlideLocalizationOptions {
@@ -72,7 +74,7 @@ async function readJsonCatalogFile(
         }
         return Object.freeze(catalog);
     } catch (err) {
-        const message = err instanceof Error ? err.message : String(err);
+        const message = errorMessage(err);
         log?.(`XLIDE: could not load locale file ${label} (${message}); falling back to English.`);
         return null;
     }
@@ -195,11 +197,10 @@ export function registerXlideLocalization(options: XlideLocalizationOptions): Xl
         const initialDismissed = context.globalState.get<boolean>(LOCALIZATION_WELCOME_DISMISSED_KEY, false);
         activePopupShowDontShowAgain = showDontShowAgain;
         activePopupDontShowChecked = initialDismissed;
-        const panel = vscode.window.createWebviewPanel(
+        const panel = createXlideWebviewPanel(
             'xlide.languagePicker',
             LOCALIZATION_POPUP_COPY[initialLanguage].title,
-            vscode.ViewColumn.Active,
-            { enableScripts: true, retainContextWhenHidden: false, localResourceRoots: [] },
+            { retainContextWhenHidden: false },
         );
         activePopupPanel = panel;
         panel.webview.html = renderLanguagePickerHtml(initialLanguage, showDontShowAgain, initialDismissed);
@@ -240,7 +241,7 @@ export function registerXlideLocalization(options: XlideLocalizationOptions): Xl
                         nextLang,
                     );
                 } catch (err) {
-                    log?.(`XLIDE: failed to persist xlide.language setting: ${err instanceof Error ? err.message : String(err)}`);
+                    log?.(`XLIDE: failed to persist xlide.language setting: ${errorMessage(err)}`);
                 }
                 await applyLanguage(nextLang);
                 panel.dispose();

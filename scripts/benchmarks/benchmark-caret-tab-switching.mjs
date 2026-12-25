@@ -1,17 +1,12 @@
-import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, unlinkSync, rmdirSync } from 'node:fs';
-import { tmpdir, cpus } from 'node:os';
-import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { createRequire } from 'node:module';
+import { cpus } from 'node:os';
+import { dirname } from 'node:path';
 import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
-const root=dirname(dirname(fileURLToPath(import.meta.url)));
-const baseline=process.argv.find(a=>a.startsWith('--baseline='))?.slice(11);
-const rounds=Number(process.argv.find(a=>a.startsWith('--rounds='))?.slice(9)??15);
-if(!Number.isInteger(rounds)||rounds<3||rounds>100)throw Error('rounds must be 3 to 100');
-const scratch=mkdtempSync(join(tmpdir(),'xlide-caret-switch-')),file=join(scratch,'tracker.cjs');
+import { REPO_ROOT, loadBenchmarkApi, parseArgValue, parseRounds } from './harness.mjs';
+const root = REPO_ROOT;
+const baseline = parseArgValue('--baseline');
+const rounds = parseRounds(15);
 const vscodeSource=String.raw`
 export class EventEmitter {
  listeners=new Set();
@@ -22,18 +17,14 @@ export class EventEmitter {
 export const editorChanged=new EventEmitter(),selectionChanged=new EventEmitter();
 export const window={activeTextEditor:undefined,onDidChangeActiveTextEditor:editorChanged.event,onDidChangeTextEditorSelection:selectionChanged.event};
 `;
-let api;
-try {
- const plugins=[{name:'tracker-host',setup(b){
+const plugins=[{name:'tracker-host',setup(b){
   b.onResolve({filter:/^vscode$/},()=>({path:'vscode',namespace:'bench'}));
   b.onLoad({filter:/.*/,namespace:'bench'},()=>({contents:vscodeSource,loader:'js'}));
   // Stub only document ownership. The real tracker, event handling and range scanner run.
   b.onLoad({filter:/vbaDocumentLocation.ts$/},()=>({contents:'export function moduleLocationOfDocument(doc){return doc.location;}',loader:'ts'}));
   if(baseline)b.onLoad({filter:/vbaCaretProcedure.ts$/},args=>({contents:execFileSync('git',['show',baseline+':src/vbaCaretProcedure.ts'],{cwd:root,encoding:'utf8'}),loader:'ts',resolveDir:dirname(args.path)}));
  }}];
- const built=await build({plugins,stdin:{contents:"export { VbaCaretProcedureTracker } from './src/vbaCaretProcedure'; export { window, editorChanged } from 'vscode';",resolveDir:root,loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false});
- writeFileSync(file,built.outputFiles[0].contents);api=createRequire(import.meta.url)(file);
-} finally {try{unlinkSync(file);}catch(e){if(e.code!=='ENOENT')throw e;}rmdirSync(scratch);}
+const api = await loadBenchmarkApi({ contents: "export { VbaCaretProcedureTracker } from './src/vbaCaretProcedure'; export { window, editorChanged } from 'vscode';", plugins, prefix: 'xlide-caret-switch-' });
 const source=(procedures)=>['Option Explicit',...Array.from({length:procedures},(_,i)=>['Sub P'+i+'()',...Array.from({length:20},()=> '    Debug.Print 12345'),'End Sub'].join('\r\n'))].join('\r\n');
 const small=source(2),large=source(1000);
 const fixtures=[['single-small',1,small,false],['two-small',2,small,false],['two-large',2,large,false],['eight-large',8,large,false],['edited-two-large',2,large,true]];

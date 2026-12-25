@@ -3,6 +3,7 @@
 // Must stay free of any `vscode` import - it runs on a worker thread.
 
 import { analyzeVbaModuleSource } from './vbaModuleAnalysis';
+import { errorMessage } from './util/errors';
 import type { ModuleRulesIncrementalState } from './analyzer';
 import {
 	buildVbaProjectIndex,
@@ -252,7 +253,7 @@ export class AnalysisWorkerState {
 						kind: 'error',
 						requestId: request.requestId,
 						docKey: request.docKey,
-						message: err instanceof Error ? err.message : String(err),
+						message: errorMessage(err),
 					};
 				}
 			}

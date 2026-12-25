@@ -1,21 +1,13 @@
-import { build } from 'esbuild';
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, existsSync, unlinkSync, rmdirSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
-import { tmpdir, cpus } from 'node:os';
+import { cpus } from 'node:os';
 import { performance } from 'node:perf_hooks';
 import assert from 'node:assert/strict';
-// node scripts/benchmark-extract-physical-lines.mjs [--baseline=COMMIT]
-const baseline = process.argv.find(arg=>arg.startsWith('--baseline='))?.slice(11);
-const scratch = mkdtempSync(join(tmpdir(),'xlide-extract-lines-'));
-const path = join(scratch,'bundle.cjs');
-let api;
-try {
- const plugins = baseline ? [{name:'baseline',setup(build){build.onLoad({filter:/(?:[\\/]refactor[\\/]extractVariable|[\\/]vbaSourceScan)\.ts$/},args=>({contents:execFileSync('git',['show',`${baseline}:${args.path.endsWith('vbaSourceScan.ts')?'src/vbaSourceScan.ts':'src/analyzer/refactor/extractVariable.ts'}`],{encoding:'utf8'}),loader:'ts',resolveDir:dirname(args.path)}));}}] : [];
- const built = await build({stdin:{contents:"export {extractVariable} from './src/analyzer/refactor/extractVariable'; export {parseModule} from './src/analyzer/parser/parseModule'; export {applyVbaTextEdits} from './src/analyzer/refactor/refactorTypes';",resolveDir:process.cwd(),loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false,plugins});
- writeFileSync(path,built.outputFiles[0].contents);api=createRequire(import.meta.url)(path);
-} finally { if(existsSync(path))unlinkSync(path);rmdirSync(scratch); }
+import { loadBenchmarkApi, parseArgValue } from './harness.mjs';
+const baseline = parseArgValue('--baseline');
+const api = await loadBenchmarkApi({
+ contents: "export {extractVariable} from './src/analyzer/refactor/extractVariable'; export {parseModule} from './src/analyzer/parser/parseModule'; export {applyVbaTextEdits} from './src/analyzer/refactor/refactorTypes';",
+ baselineOverrides: ['src/vbaSourceScan.ts', 'src/analyzer/refactor/extractVariable.ts'],
+ prefix: 'xlide-extract-lines-',
+});
 const rows=[];
 for(const prefixLines of [0,10000])for(const eol of ['\n','\r\n','\r']){
  const samples=[];

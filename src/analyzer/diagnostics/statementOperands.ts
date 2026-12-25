@@ -15,6 +15,7 @@
 // array, and an Open's path and access words are left alone.
 
 import { tokenize } from '../lexer/tokenize';
+import { RELATIONAL_OPERATORS as RELATIONAL } from '../lexer/tokenHelpers';
 import type { VbaToken } from '../lexer/tokenKinds';
 import { tokenWord, tokensWithoutLeadingLineNumber } from '../lexer/tokenHelpers';
 import type { ExprNode, StatementNode } from '../parser/nodes';
@@ -92,7 +93,6 @@ function pieces(toks: readonly VbaToken[], from: number, to: number, separators:
 
 const COMMA: ReadonlySet<string> = new Set([',']);
 const PRINT_SEPARATORS: ReadonlySet<string> = new Set([',', ';']);
-const RELATIONAL: ReadonlySet<string> = new Set(['=', '<>', '<', '>', '<=', '>=']);
 
 /** `#n` or `n` at `from`: the number's range, without its `#`. */
 function fileNumber(toks: readonly VbaToken[], from: number, to: number): [number, number] {

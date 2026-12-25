@@ -222,7 +222,7 @@ export function registerProjectCrudCommands(deps: CommandDeps): vscode.Disposabl
             } catch (err) {
                 void vscode.window.showErrorMessage(
                     uiT('ui.commands.crud.undoRenameFailed', {
-                        error: err instanceof Error ? err.message : String(err),
+                        error: errorMessage(err),
                     }),
                 );
             }

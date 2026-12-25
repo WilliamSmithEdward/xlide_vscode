@@ -1,26 +1,15 @@
-import { build } from 'esbuild';
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, existsSync, unlinkSync, rmdirSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join, dirname, relative } from 'node:path';
-import { createRequire } from 'node:module';
 import { performance } from 'node:perf_hooks';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
+import { loadBenchmarkApi, parseArgValue } from './harness.mjs';
 
-const baseline = process.argv.find(arg => arg.startsWith('--baseline='))?.slice(11);
-const root = process.cwd(), scratch = mkdtempSync(join(tmpdir(), 'xlide-member-definitions-'));
-const path = join(scratch, 'api.cjs');
-try {
-    const plugins = baseline ? [{ name: 'baseline', setup(builder) {
-        builder.onLoad({ filter: /(?:vbaReferenceResolution|memberAccess)\.ts$/ }, args => {
-            const file = relative(root, args.path).replaceAll('\\', '/');
-            return { contents: execFileSync('git', ['show', baseline + ':' + file], { encoding: 'utf8' }), loader: 'ts', resolveDir: dirname(args.path) };
-        });
-    } }] : [];
-    const bundle = await build({ plugins, stdin: { contents: "export {collectSymbolReferences} from './src/vbaReferenceResolution'; export {buildVbaProjectIndex} from './src/vbaProjectAnalysis'; export {resolveMemberDefinitionsAt} from './src/analyzer/completion/memberAccess';", resolveDir: root, loader: 'ts' }, bundle: true, platform: 'node', format: 'cjs', write: false });
-    writeFileSync(path, bundle.outputFiles[0].contents);
-    const api = createRequire(import.meta.url)(path), rows = [];
+const baseline = parseArgValue('--baseline');
+const api = await loadBenchmarkApi({
+    contents: "export {collectSymbolReferences} from './src/vbaReferenceResolution'; export {buildVbaProjectIndex} from './src/vbaProjectAnalysis'; export {resolveMemberDefinitionsAt} from './src/analyzer/completion/memberAccess';",
+    baselineOverrides: ['src/vbaReferenceResolution.ts', 'src/analyzer/completion/memberAccess.ts'],
+    prefix: 'xlide-member-definitions-',
+});
+const rows = [];
     function measure(configuration, run, validate = () => {}) {
         const times = [];
         let expected;
@@ -68,7 +57,4 @@ try {
         }
     }
     console.log(JSON.stringify({ baseline: baseline ?? 'working-tree', node: process.version, rounds: 15, warmups: 3, scope: 'Actual complete reference collection or direct definition API; warm project/source caches; new cache context for each direct measurement; complete output comparisons and invariant assertions outside timing; repeated identical direct queries return the final result; no Office/UI timings', rows }, null, 2));
-} finally {
-    if (existsSync(path)) { unlinkSync(path); }
-    rmdirSync(scratch);
-}
+

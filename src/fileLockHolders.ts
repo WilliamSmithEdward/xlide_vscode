@@ -12,6 +12,7 @@
 // The lookup is Windows only and best-effort: anywhere it cannot answer, the
 // callers fall back to naming the file's application, as they always did.
 
+import { errorMessage } from './util/errors';
 import { psSingleQuoted, runPowerShell } from './util/powershell';
 import { osPlatform } from './util/osPlatform';
 import { containerAppNameForPath } from './macroContainerUi';
@@ -186,7 +187,7 @@ export async function findFileLockHolders(
         }
         return holders;
     } catch (err) {
-        log(`[lockHolders] lookup failed for ${filePath}: ${err instanceof Error ? err.message : String(err)}`);
+        log(`[lockHolders] lookup failed for ${filePath}: ${errorMessage(err)}`);
         return undefined;
     }
 }

@@ -1,8 +1,16 @@
-import {build} from 'esbuild';import {execFileSync} from 'node:child_process';import {dirname,join,relative} from 'node:path';import {mkdtempSync,writeFileSync,unlinkSync,rmdirSync} from 'node:fs';import {tmpdir,cpus} from 'node:os';import {createRequire} from 'node:module';import {performance} from 'node:perf_hooks';import {createHash} from 'node:crypto';import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { dirname, relative } from 'node:path';
+import { cpus } from 'node:os';
+import { performance } from 'node:perf_hooks';
+import { createHash } from 'node:crypto';
+import assert from 'node:assert/strict';
+import { loadBenchmarkApi, parseArgValue } from './harness.mjs';
+const baseline = parseArgValue('--baseline');
 const paths=new Set(['src/analyzer/diagnostics/typeInference.ts',...['arrays','collectionState','lateBoundMembers','omittedArguments','overflow','shared','typeFieldArrays'].map(s=>'src/analyzer/diagnostics/rules/'+s+'.ts')]);
-const baseline=process.argv.find(s=>s.startsWith('--baseline='))?.slice(11),dir=mkdtempSync(join(tmpdir(),'xlide-fragment-filters-')),file=join(dir,'api.cjs');let api;
-try{const plugins=baseline?[{name:'baseline',setup(b){b.onLoad({filter:/\.ts$/},p=>{const name=relative(process.cwd(),p.path).replaceAll('\\','/');if(paths.has(name))return {contents:execFileSync('git',['show',baseline+':'+name],{encoding:'utf8'}),loader:'ts',resolveDir:dirname(p.path)}});}}]:[];const b=await build({plugins,stdin:{contents:"export {sourceExpressionSyntaxProblem} from './src/analyzer/diagnostics/rules/shared';export {constantStringValue} from './src/analyzer/diagnostics/typeInference';export {buildModuleSymbols} from './src/analyzer/symbols/buildModuleSymbols';export {analyzeModule} from './src/analyzer/diagnostics/analyzeModule';",resolveDir:process.cwd(),loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false});writeFileSync(file,b.outputFiles[0].contents);api=createRequire(import.meta.url)(file)}finally{try{unlinkSync(file)}finally{rmdirSync(dir)}}
-const rows=[],workCounts=[];for(const n of [1,100,1000]){
+const plugins=baseline?[{name:'baseline',setup(b){b.onLoad({filter:/\.ts$/},p=>{const name=relative(process.cwd(),p.path).replaceAll('\\','/');if(paths.has(name))return {contents:execFileSync('git',['show',baseline+':'+name],{encoding:'utf8'}),loader:'ts',resolveDir:dirname(p.path)}});}}]:[];
+const api = await loadBenchmarkApi({ contents: "export {sourceExpressionSyntaxProblem} from './src/analyzer/diagnostics/rules/shared';export {constantStringValue} from './src/analyzer/diagnostics/typeInference';export {buildModuleSymbols} from './src/analyzer/symbols/buildModuleSymbols';export {analyzeModule} from './src/analyzer/diagnostics/analyzeModule';", plugins });
+const rows=[],workCounts=[];
+for(const n of [1,100,1000]){
  const chunked=(text,separator)=>Array.from({length:Math.ceil(n/100)},(_,i)=>Array(Math.min(100,n-i*100)).fill(text).join(separator)).join(separator+' _\n');
  const expression=chunked('"x"',' & '),symbol=api.buildModuleSymbols('M','standard','Const k As String = '+expression).root.children.find(s=>s.kind==='constant'),body='Array('+chunked('1',', ')+')';
  for(const [fixture,run,want,target] of [['source-expression',()=>api.sourceExpressionSyntaxProblem(body),undefined,'sourceExpressionSyntaxProblem'],['constant-string',()=>api.constantStringValue(symbol),n===1?'x':undefined,'constantStringValue']]){

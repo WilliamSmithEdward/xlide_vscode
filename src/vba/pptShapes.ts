@@ -35,9 +35,14 @@ import {
 	PRESET_GEOMETRY,
 	PRESET_LABELS,
 	ShapeError,
+	applyDrawingShapeFormat,
+	assertShapeNameFree,
 	drawingTextOf,
+	findUniqueShapeByName,
 	lookOf,
+	readShapeFormatFields,
 	restackedIndex,
+	rewriteShapeProperties,
 	withDrawingText,
 	type ShapeEdit,
 	type ShapeInfo,
@@ -46,14 +51,7 @@ import {
 } from './shapes';
 import {
 	readDrawingFont,
-	readFill,
-	readLine,
-	readRotation,
 	readTheme,
-	withDrawingFont,
-	withFill,
-	withLine,
-	withRotation,
 	type ShapeTheme,
 	type TextStyleSource,
 } from './shapeFormat';
@@ -247,28 +245,12 @@ function formatOf(
 	theme: ShapeTheme | undefined,
 	textStyles: readonly TextStyleSource[],
 ): Partial<ShapeInfo> {
-	const out: Partial<ShapeInfo> = {};
 	const direct = children(xml, element.openEnd, element.end);
 	const props = direct.find((child) => child.name === (element.name === 'p:grpSp' ? 'p:grpSpPr' : 'p:spPr'));
 	const style = direct.find((child) => child.name === 'p:style');
-	if (FORMATTABLE.rotation.includes(kind) && props) {
-		const xfrm = findElement(xml, 'a:xfrm', props.openEnd, props.end);
-		const rotation = readRotation(xfrm ? xml.slice(xfrm.start, xfrm.openEnd) : undefined);
-		if (rotation) { out.rotation = rotation; }
-	}
-	if (FORMATTABLE.fill.includes(kind)) {
-		const fill = readFill(xml, props, style, theme);
-		if (fill) { out.fill = fill; }
-	}
-	if (FORMATTABLE.line.includes(kind)) {
-		const line = readLine(xml, props, style, theme);
-		if (line) { out.line = line; }
-	}
-	if (FORMATTABLE.font.includes(kind)) {
-		const font = readDrawingFont(xml, direct.find((child) => child.name === 'p:txBody'), style, theme, textStyles);
-		if (font) { out.font = font; }
-	}
-	return out;
+	return readShapeFormatFields(xml, props, style, kind, FORMATTABLE, theme, () =>
+		readDrawingFont(xml, direct.find((child) => child.name === 'p:txBody'), style, theme, textStyles),
+	);
 }
 
 const SHAPE_ELEMENTS = ['p:sp', 'p:grpSp', 'p:graphicFrame', 'p:cxnSp', 'p:pic'];
@@ -513,21 +495,11 @@ const SPPR_ORDER = ['a:xfrm', 'a:custGeom', 'a:prstGeom'];
 const DEFAULT_SIZE = { width: 120, height: 60 };
 
 function findTarget(shapes: readonly SlideShape[], name: string, slide: string): SlideShape {
-	const lower = name.toLowerCase();
-	const matches = shapes.filter((s) => s.info.name.toLowerCase() === lower);
-	if (matches.length === 0) {
-		throw new ShapeError(`No shape named '${name}' on ${slide}.`);
-	}
-	if (matches.length > 1) {
-		throw new ShapeError(`${matches.length} shapes on ${slide} are named '${name}'; rename one in PowerPoint first.`);
-	}
-	return matches[0];
+	return findUniqueShapeByName(shapes, (s) => s.info.name, name, slide, 'PowerPoint');
 }
 
 function assertNameFree(shapes: readonly SlideShape[], name: string, slide: string): void {
-	if (shapes.some((s) => s.info.name.toLowerCase() === name.toLowerCase())) {
-		throw new ShapeError(`${slide} already has a shape named '${name}'.`);
-	}
+	assertShapeNameFree(shapes, (s) => s.info.name, name, slide);
 }
 
 /**
@@ -597,53 +569,31 @@ function movedShape(elementXml: string, shape: SlideShape, edit: ShapeEdit): str
 	return elementXml.slice(0, at) + xfrmXml(left, top, width, height) + elementXml.slice(at);
 }
 
-/** The refusal for a property a kind of shape does not have. */
-function notFor(shape: ShapeInfo, what: string): ShapeError {
-	return new ShapeError(`'${shape.name}' is a ${shape.kind}, which has no ${what} XLIDE sets.`);
-}
-
 /** A shape element with its properties element rewritten by `change`. */
 function withProperties(elementXml: string, element: string, change: (propsXml: string, propsName: string) => string): string {
 	const propsName = element === 'p:grpSp' ? 'p:grpSpPr' : 'p:spPr';
-	const props = children(elementXml, elementXml.indexOf('>') + 1, elementXml.length).find((child) => child.name === propsName);
-	if (!props) {
-		throw new ShapeError(`The shape has no ${propsName}; the slide part is not one PowerPoint wrote.`);
-	}
-	return splice(elementXml, props, change(elementXml.slice(props.start, props.end), propsName));
+	return rewriteShapeProperties(elementXml, propsName, 'the slide part is not one PowerPoint wrote', change);
 }
 
 /** The format edits a slide shape's own element takes: fill, line, font and rotation. */
 function formattedShape(elementXml: string, shape: SlideShape, edit: ShapeEdit): string {
-	const { info } = shape;
-	let out = elementXml;
-	if (edit.fill !== undefined) {
-		if (!FORMATTABLE.fill.includes(info.kind)) { throw notFor(info, 'fill'); }
-		out = withProperties(out, shape.element.name, (props, name) => withFill(props, name, edit.fill!));
-	}
-	if (edit.line !== undefined) {
-		if (!FORMATTABLE.line.includes(info.kind)) { throw notFor(info, 'outline'); }
-		out = withProperties(out, shape.element.name, (props, name) => withLine(props, name, edit.line!));
-	}
-	if (edit.font !== undefined) {
-		const body = findElement(out, 'p:txBody');
-		if (!FORMATTABLE.font.includes(info.kind) || !body) { throw notFor(info, 'text to give a font'); }
-		out = splice(out, body, withDrawingFont(out.slice(body.start, body.end), edit.font));
-	}
-	if (edit.rotation !== undefined) {
-		if (!FORMATTABLE.rotation.includes(info.kind)) { throw notFor(info, 'rotation'); }
-		const propsName = shape.element.name === 'p:grpSp' ? 'p:grpSpPr' : 'p:spPr';
-		const props = children(out, out.indexOf('>') + 1, out.length).find((child) => child.name === propsName);
-		if (!props || !findElement(out, 'a:xfrm', props.start, props.end)) {
-			// A placeholder that inherits its box from the layout gets one of
-			// its own to carry the rotation, at the box it shows.
-			out = movedShape(out, shape, { action: 'update' });
-		}
-		out = withProperties(out, shape.element.name, (propsXml) => {
-			const xfrm = findElement(propsXml, 'a:xfrm')!;
-			return propsXml.slice(0, xfrm.start) + withRotation(propsXml.slice(xfrm.start, xfrm.openEnd), edit.rotation!) + propsXml.slice(xfrm.openEnd);
-		});
-	}
-	return out;
+	const propsName = shape.element.name === 'p:grpSp' ? 'p:grpSpPr' : 'p:spPr';
+	return applyDrawingShapeFormat(elementXml, {
+		info: shape.info,
+		edit,
+		formattable: FORMATTABLE,
+		txBodyTag: 'p:txBody',
+		withProperties: (xml, change) => withProperties(xml, shape.element.name, change),
+		ensureRotationTransform: (xml) => {
+			const props = children(xml, xml.indexOf('>') + 1, xml.length).find((child) => child.name === propsName);
+			if (!props || !findElement(xml, 'a:xfrm', props.start, props.end)) {
+				// A placeholder that inherits its box from the layout gets one of
+				// its own to carry the rotation, at the box it shows.
+				return movedShape(xml, shape, { action: 'update' });
+			}
+			return xml;
+		},
+	});
 }
 
 /** A slide part with one of its tree's top-level shapes moved by a z-order command. */

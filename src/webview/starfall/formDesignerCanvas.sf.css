@@ -49,15 +49,14 @@
   }
 
   & .rail.v {
-    right: 0;
+    inset-inline-end: 0;
     top: 0;
     bottom: 0;
     width: 11pt;
   }
 
   & .rail.h {
-    left: 0;
-    right: 0;
+    inset-inline: 0;
     bottom: 0;
     height: 11pt;
   }
@@ -217,7 +216,7 @@
   }
 
   & .combo .drop {
-    border-left: 1px solid #a0a0a0;
+    border-inline-start: 1px solid #a0a0a0;
     background: #f0f0f0;
     align-self: stretch;
     display: flex;
@@ -226,9 +225,7 @@
   }
 
   & .opt {
-    display: flex;
-    align-items: center;
-    gap: 4px;
+    @include xlide-flex-center(4px);
   }
 
   & .opt .box {
@@ -311,8 +308,7 @@
   & .scroll::after {
     content: "";
     position: absolute;
-    left: 1px;
-    right: 1px;
+    inset-inline: 1px;
     top: 15%;
     height: 30%;
     background: #f0f0f0;
@@ -328,7 +324,7 @@
   & .frame .legend {
     position: absolute;
     top: 0;
-    left: 6pt;
+    inset-inline-start: 6pt;
     transform: translateY(-55%);
     background: var(--form-bg);
     padding: 0 3px;
@@ -422,8 +418,7 @@
 
   & .guide.h {
     height: 1px;
-    left: 0;
-    right: 0;
+    inset-inline: 0;
   }
 
   & .cpic {

@@ -7,15 +7,7 @@
 
 import * as assert from 'node:assert/strict';
 import * as vscode from 'vscode';
-import { activate, closeAllEditors, moduleUri, open, until, workbookPath } from './support';
-
-/** Writes a module the way an agent does: through XLIDE's write tool. */
-async function agentWrite(moduleName: string, source: string): Promise<void> {
-	await vscode.lm.invokeTool('xlide_writeModule', {
-		input: { filePath: workbookPath(), moduleName, source },
-		toolInvocationToken: undefined,
-	}, new vscode.CancellationTokenSource().token);
-}
+import { activate, agentWrite, closeAllEditors, moduleUri, open, until } from './support';
 
 /** Longer than the casing controller's idle pause, so a recase would have run. */
 function pastTheIdlePause(): Promise<void> {

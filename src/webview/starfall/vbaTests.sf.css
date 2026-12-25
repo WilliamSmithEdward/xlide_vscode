@@ -147,7 +147,8 @@
     justify-content: space-between;
   }
 
-  & .testListHeader {
+  & .testListHeader,
+  & .filterColumnHeader {
     flex-wrap: wrap;
     justify-content: space-between;
     min-height: 30px;
@@ -174,20 +175,12 @@
     min-width: 0;
   }
 
-  & .filterColumnHeader {
-    flex-wrap: wrap;
-    justify-content: space-between;
-    min-height: 30px;
-  }
-
   & .filterColumnTitle {
     font-weight: 700;
   }
 
   & .filterTools {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
+    @include xlide-flex-wrap(6px);
   }
 
   & .filterTools button {
@@ -274,6 +267,10 @@
     line-height: 1.45;
     padding-block: 1px;
     font-weight: 700;
+
+    @rtl {
+      text-align: right;
+    }
   }
 
   & .testMeta,
@@ -288,6 +285,10 @@
   & .testMeta {
     @include xlide-ltr-isolate;
     display: block;
+
+    @rtl {
+      text-align: right;
+    }
   }
 
   & .testTags {

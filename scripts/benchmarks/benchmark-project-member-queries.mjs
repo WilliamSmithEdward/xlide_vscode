@@ -1,19 +1,9 @@
-import { build } from 'esbuild';
-import { execFileSync } from 'node:child_process';
-import { dirname, join } from 'node:path';
 import { performance } from 'node:perf_hooks';
-import { writeFileSync, unlinkSync, mkdtempSync, rmdirSync } from 'node:fs';
-import { tmpdir, cpus } from 'node:os';
-import { createRequire } from 'node:module';
+import { cpus } from 'node:os';
 import assert from 'node:assert/strict';
-const baseline = process.argv.find(s => s.startsWith('--baseline='))?.slice(11);
-const scratch = mkdtempSync(join(tmpdir(), 'xlide-project-query-')), file = join(scratch, 'api.cjs');
-let api;
-try {
- const plugins = baseline ? [{ name: 'baseline', setup(b) { b.onLoad({ filter: /[\\/]completion[\\/]memberAccess\.ts$/ }, p => ({ contents: execFileSync('git', ['show', baseline + ':src/analyzer/completion/memberAccess.ts'], { encoding: 'utf8' }), loader: 'ts', resolveDir: dirname(p.path) })); } }] : [];
- const b = await build({ plugins, stdin: { contents: "export {projectClassMemberAt} from './src/analyzer/completion/memberAccess';export {parseModule} from './src/analyzer/parser/parseModule';export {analyzeModule} from './src/analyzer/diagnostics/analyzeModule';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, platform: 'node', format: 'cjs', write: false });
- writeFileSync(file, b.outputFiles[0].contents); api = createRequire(import.meta.url)(file);
-} finally { try { unlinkSync(file); } finally { rmdirSync(scratch); } }
+import { loadBenchmarkApi, parseArgValue } from './harness.mjs';
+const baseline = parseArgValue('--baseline');
+const api = await loadBenchmarkApi({ contents: "export {projectClassMemberAt} from './src/analyzer/completion/memberAccess';export {parseModule} from './src/analyzer/parser/parseModule';export {analyzeModule} from './src/analyzer/diagnostics/analyzeModule';", baselineOverrides: 'src/analyzer/completion/memberAccess.ts', prefix: 'xlide-project-query-' });
 const rows = [], workCounts = [];
 for (const n of [1, 100, 1000]) {
  let reads = 0;

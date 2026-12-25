@@ -23,6 +23,8 @@
 // changes after (issue #607).
 
 import type { ConditionalActivityTracker } from '../../conditional/conditionalCompilation';
+import { RELATIONAL_OPERATORS as COMPARISONS } from '../../lexer/tokenHelpers';
+import { VBA_BINARY_OPERATORS as BINARY_OPERATORS } from '../vbaRuleTables';
 import { parseVbaIntegerLiteral } from '../../constants/integerConstantExpression';
 import { statementLabelDeclaration } from '../../flow/procedureLabels';
 import type { VbaToken } from '../../lexer/tokenKinds';
@@ -46,9 +48,6 @@ import {
 import { moduleOptionBase } from './arrays';
 import { t } from '../../i18n';
 
-const BINARY_OPERATORS: ReadonlySet<string> = new Set(['+', '-', '*', '/', '\\', '^', 'mod', '&', '=', '<>', '<', '>', '<=', '>=', 'and', 'or', 'xor', 'eqv', 'imp', 'like']);
-
-const COMPARISONS: ReadonlySet<string> = new Set(['=', '<>', '<', '>', '<=', '>=']);
 
 /** `Case 1`, `Case "a", x`, `Case 1 To 5`, `Case Is > 2`: a Case with an item of literals only. */
 function literalCaseItem(all: readonly VbaToken[]): boolean {

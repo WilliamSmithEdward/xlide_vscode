@@ -16,6 +16,7 @@ import type { VbaToken } from '../../lexer/tokenKinds';
 import type { BodyNode, ModuleNode, ProcedureNode } from '../../parser/nodes';
 import { isLeafStatement } from '../../parser/nodes';
 import type { buildModuleSymbols } from '../../symbols/buildModuleSymbols';
+import { VBA_LEAVING_HEADS as LEAVING_HEADS } from '../vbaRuleTables';
 import { procedureSymbolFor, type PushFn } from '../analysisContext';
 import { extractCall, isNamedSlot } from '../callExtraction';
 import { normalizeType } from '../typeInference';
@@ -33,7 +34,6 @@ import { knownArrayShapesAt, moduleOptionBase } from './arrays';
 import { t } from '../../i18n';
 
 /** Statement heads after which a body's later statements may not run. */
-const LEAVING_HEADS: ReadonlySet<string> = new Set(['exit', 'goto', 'gosub', 'return', 'end', 'resume', 'on', 'stop', 'error']);
 
 export function checkLockedArrays(
 	source: string,

@@ -33,6 +33,7 @@
 
   & .center-content {
     flex: 1;
+    min-height: 0;
     overflow: auto;
     padding: 10px;
     display: flex;
@@ -195,7 +196,7 @@
   & table.grid td.rn {
     color: var(--sf-color-muted);
     width: 36px;
-    text-align: right;
+    text-align: end;
     background: var(--sf-color-surface);
     cursor: default;
   }
@@ -392,9 +393,7 @@
   }
 
   & .prop-name-row {
-    display: flex;
-    gap: 4px;
-    align-items: center;
+    @include xlide-flex-center(4px);
   }
 
   & .prop-name-row input {
@@ -464,10 +463,7 @@
   }
 
   & .status-bar span {
-    @include xlide-truncate;
-    min-width: 0;
-    line-height: 1.5;
-    padding-block: 1px;
+    @include xlide-trunc-label;
   }
 
   & #workbookLabel {
@@ -494,7 +490,7 @@
 
   & #fxInput,
   & #codeEditor {
-    text-align: left;
+    text-align: start;
   }
 
   & .empty-state {
@@ -514,6 +510,7 @@
   & .dep-wrap {
     overflow: auto;
     flex: 1;
+    min-height: 0;
   }
 
   & .dep-svg {
@@ -531,22 +528,10 @@
   }
 
   & .code-toolbar-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
+    @include xlide-flex-wrap(6px);
   }
 
   & .hidden {
     display: none;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    & .spinner {
-      animation: none;
-    }
-
-    & .step-actions {
-      transition: none;
-    }
   }
 }

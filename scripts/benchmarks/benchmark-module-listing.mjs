@@ -9,33 +9,20 @@
 // the calls returned, so two runs can be checked to have given the same answers.
 // --baseline builds the two files the change touched as that commit had them,
 // and everything else from the working tree.
-import { build } from 'esbuild';
 import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir, cpus } from 'node:os';
-import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
-import { execFileSync } from 'node:child_process';
-const root = dirname(dirname(fileURLToPath(import.meta.url)));
+import { REPO_ROOT, loadBenchmarkApi, parseArgValue, parseRounds } from './harness.mjs';
+const root = REPO_ROOT;
 const require = createRequire(import.meta.url);
-const option = (name, fallback) => Number(process.argv.find(arg => arg.startsWith(`--${name}=`))?.split('=')[1] ?? fallback);
-const rounds = option('rounds', 15);
+const option = (name, fallback) => Number(parseArgValue(`--${name}`) ?? fallback);
+const rounds = parseRounds(15);
 const rowCount = option('rows', 60000);
-const baseline = process.argv.find(arg => arg.startsWith('--baseline='))?.slice('--baseline='.length);
-const CHANGED = ['xlsx', 'xlsxShapes'];
-const baselineSources = {
-    name: 'baseline-sources',
-    setup(b) {
-        b.onLoad({ filter: new RegExp(`[\\\\/]src[\\\\/]vba[\\\\/](${CHANGED.join('|')})\\.ts$`) }, args => ({
-            contents: execFileSync('git', ['show', `${baseline}:src/vba/${args.path.split(/[\\/]/).pop()}`], { cwd: root, encoding: 'utf8', maxBuffer: 64 << 20 }),
-            loader: 'ts',
-            resolveDir: dirname(args.path),
-        }));
-    },
-};
-if (!Number.isInteger(rounds) || rounds < 3 || rounds > 100) throw new Error('rounds must be an integer from 3 to 100');
+const baseline = parseArgValue('--baseline');
+const CHANGED = ['src/vba/xlsx.ts', 'src/vba/xlsxShapes.ts'];
 if (!Number.isInteger(rowCount) || rowCount < 0 || rowCount > 1000000) throw new Error('rows must be an integer from 0 to 1000000');
 const scratch = mkdtempSync(join(tmpdir(), 'xlide-listing-benchmark-'));
 const entry = `
@@ -45,13 +32,14 @@ const entry = `
     `;
 async function load(platform) {
     const { webLeafSwap, webInject } = require(join(root, 'webBuild.js'));
-    const result = await build({ stdin: { contents: entry, resolveDir: root, loader: 'ts' }, bundle: true, format: 'cjs', write: false,
+    return loadBenchmarkApi({
+        contents: entry,
+        baselineOverrides: CHANGED,
+        prefix: `xlide-listing-${platform}-`,
         ...(platform === 'web'
-            ? { platform: 'browser', inject: webInject(), plugins: [...(baseline ? [baselineSources] : []), webLeafSwap()] }
-            : { platform: 'node', plugins: baseline ? [baselineSources] : [] }) });
-    const bundle = join(scratch, `${platform}.cjs`);
-    writeFileSync(bundle, result.outputFiles[0].contents);
-    return require(bundle);
+            ? { platform: 'browser', inject: webInject(), plugins: [webLeafSwap()] }
+            : { platform: 'node' }),
+    });
 }
 function measure(run) {
     for (let i = 0; i < 3; i++) run();

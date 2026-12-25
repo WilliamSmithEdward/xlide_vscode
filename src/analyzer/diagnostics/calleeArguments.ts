@@ -13,6 +13,7 @@ import { resolveRuntimeFunction } from '../runtime/vbaRuntime';
 import type { BodyNode, ProcedureNode } from '../parser/nodes';
 import { isLeafStatement } from '../parser/nodes';
 import { splitTopLevelTokenGroups } from '../lexer/tokenHelpers';
+import { VBA_LEAVING_HEADS as LEAVING_HEADS, VBA_WRITING_HEADS } from './vbaRuleTables';
 import { matchParenFrom, statementAndBranchSpans, statementTokensAfterLeadingLabel, tokenName, tokenText } from './walker';
 
 /** Whether the module's own procedure `callee` leaves an argument in slot `index`, or named `named`, as it was. */
@@ -20,7 +21,7 @@ export type CalleeKeepsArgument = (callee: string, index: number, named?: string
 
 const KEEPS_CACHE = new WeakMap<object, Map<string, ProcedureNode | null>>();
 
-const WRITING_HEADS: ReadonlySet<string> = new Set(['set', 'let', 'redim', 'erase', 'input', 'line', 'get', 'lset', 'rset', 'mid', 'mid$', 'midb', 'midb$', 'for']);
+const WRITING_HEADS: ReadonlySet<string> = new Set([...VBA_WRITING_HEADS, 'let', 'midb', 'midb$', 'for']);
 
 /** The module's procedure of that name, when there is exactly one and it is a Sub or Function. */
 function procedureNamed(source: string, lower: string): ProcedureNode | undefined {
@@ -169,7 +170,6 @@ export type CalleeMemberCalls = (toks: readonly VbaToken[]) => ReadonlyMap<strin
 const REPLAYED_MEMBERS: ReadonlySet<string> = new Set(['add', 'remove', 'removeall']);
 
 /** Statement heads after which a later statement may not run. */
-const LEAVING_HEADS: ReadonlySet<string> = new Set(['exit', 'goto', 'gosub', 'on', 'resume', 'end', 'stop', 'return', 'error']);
 
 /** Statement heads that declare and run nothing. */
 const DECLARING_HEADS: ReadonlySet<string> = new Set(['dim', 'const', 'static']);

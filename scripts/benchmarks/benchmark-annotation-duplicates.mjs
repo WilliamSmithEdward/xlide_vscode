@@ -1,27 +1,17 @@
-import { build } from 'esbuild';
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, existsSync, unlinkSync, rmdirSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join, dirname } from 'node:path';
-import { createRequire } from 'node:module';
 import { performance } from 'node:perf_hooks';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
-const baseline = process.argv.find(arg => arg.startsWith('--baseline='))?.slice(11);
-const ending = process.argv.find(arg => arg.startsWith('--eol='))?.slice(6) ?? 'lf';
+import { loadBenchmarkApi, parseArgValue } from './harness.mjs';
+const baseline = parseArgValue('--baseline');
+const ending = parseArgValue('--eol') ?? 'lf';
 if (!['lf', 'crlf'].includes(ending)) { throw new Error('Expected --eol=lf or --eol=crlf'); }
 const eol = ending === 'crlf' ? '\r\n' : '\n';
-const root = process.cwd(), scratch = mkdtempSync(join(tmpdir(), 'xlide-annotation-duplicates-'));
-const path = join(scratch, 'api.cjs');
-try {
-    const plugins = baseline ? [{ name: 'baseline', setup(builder) {
-        builder.onLoad({ filter: /attributeAnnotations\.ts$/ }, args => ({
-            contents: execFileSync('git', ['show', baseline + ':src/analyzer/annotations/attributeAnnotations.ts'], { encoding: 'utf8' }), loader: 'ts', resolveDir: dirname(args.path),
-        }));
-    } }] : [];
-    const bundle = await build({ plugins, stdin: { contents: "export {readAttributeAnnotations} from './src/analyzer/annotations/attributeAnnotations'; export {applyAttributeAnnotations} from './src/analyzer/annotations/attributeRewriter';", resolveDir: root, loader: 'ts' }, bundle: true, platform: 'node', format: 'cjs', write: false });
-    writeFileSync(path, bundle.outputFiles[0].contents);
-    const api = createRequire(import.meta.url)(path), rows = [];
+const api = await loadBenchmarkApi({
+    contents: "export {readAttributeAnnotations} from './src/analyzer/annotations/attributeAnnotations'; export {applyAttributeAnnotations} from './src/analyzer/annotations/attributeRewriter';",
+    baselineOverrides: 'src/analyzer/annotations/attributeAnnotations.ts',
+    prefix: 'xlide-annotation-duplicates-',
+});
+const rows = [];
     for (const count of [1, 100, 1000]) {
         const declarations = Array.from({ length: count }, (_, i) => 'Sub P' + i + '()\nEnd Sub\n').join('');
         const variableDeclarations = Array.from({ length: count }, (_, i) => "'@VariableDescription(\"desc\")\n" + 'Public v' + i + ' As Long\n').join('');
@@ -62,7 +52,4 @@ try {
         }
     }
     console.log(JSON.stringify({ baseline: baseline ?? 'working-tree', node: process.version, ending, rounds: 15, warmups: 3, scope: 'Actual annotation reader and optionally guarded attribute writer APIs; Selected line endings prepared outside timer; complete output comparisons outside timer; excludes save IO/message formatting and Office/UI execution', rows }, null, 2));
-} finally {
-    if (existsSync(path)) { unlinkSync(path); }
-    rmdirSync(scratch);
-}
+

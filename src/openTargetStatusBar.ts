@@ -9,6 +9,7 @@
 // Desktop only, like the keybindings: there is no Office to open in a browser.
 
 import './uiI18nViewsCatalog';
+import { disposeAll } from './util/disposables';
 import { uiT } from './uiI18n';
 import * as path from 'path';
 import * as vscode from 'vscode';
@@ -153,8 +154,6 @@ export class OpenTargetStatusBar implements vscode.Disposable {
     dispose(): void {
         this.disposed = true;
         this.renderVersion++;
-        for (const disposable of this.disposables) {
-            disposable.dispose();
-        }
+        disposeAll(this.disposables);
     }
 }

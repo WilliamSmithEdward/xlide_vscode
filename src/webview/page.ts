@@ -88,7 +88,7 @@ export function renderWebviewErrorPageHtml(options: {
 }
 
 export function statHtml(value: string | number, label: string): string {
-    return `<div class="stat" data-sf="xlide-stat"><strong data-sf="xlide-stat::value">${escapeHtml(String(value))}</strong><span data-sf="xlide-stat::label">${escapeHtml(label)}</span></div>`;
+    return `<div class="stat" data-sf="xlide-stat"><strong data-sf="@value">${escapeHtml(String(value))}</strong><span data-sf="@label">${escapeHtml(label)}</span></div>`;
 }
 
 export const WEBVIEW_TOAST_HTML =

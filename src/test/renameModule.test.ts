@@ -8,21 +8,16 @@ import * as vscode from 'vscode';
 import { encodeFormMarkupUri } from '../xlideFileSystem';
 import { FORM_MARKUP_LANGUAGE_ID } from '../languageIds';
 import { listModules } from '../vba/projectService';
-import { activate, closeAllEditors, moduleUri, open, until, workbookPath } from './support';
-
-async function agentTool(name: string, input: Record<string, unknown>): Promise<void> {
-	await vscode.lm.invokeTool(name, {
-		input: { filePath: workbookPath(), ...input },
-		toolInvocationToken: undefined,
-	}, new vscode.CancellationTokenSource().token);
-}
-
-function tabsOn(moduleName: string): vscode.Tab[] {
-	const uri = moduleUri(moduleName).toString();
-	return vscode.window.tabGroups.all
-		.flatMap((group) => group.tabs)
-		.filter((tab) => tab.input instanceof vscode.TabInputText && tab.input.uri.toString() === uri);
-}
+import {
+	activate,
+	closeAllEditors,
+	invokeWorkbookTool as agentTool,
+	moduleUri,
+	open,
+	tabsOn,
+	until,
+	workbookPath,
+} from './support';
 
 suite('Renaming an open module', () => {
 	suiteSetup(async () => {

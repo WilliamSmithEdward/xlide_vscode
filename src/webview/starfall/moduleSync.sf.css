@@ -147,6 +147,10 @@
     min-height: 0;
     display: grid;
     grid-template-rows: auto auto 1fr;
+
+    @rtl {
+      direction: rtl;
+    }
   }
 
   & #subtitle,
@@ -165,8 +169,7 @@
   & .splitter {
     cursor: col-resize;
     background: color-mix(in srgb, var(--sync-border) 45%, transparent);
-    border-left: 1px solid var(--sync-border);
-    border-right: 1px solid var(--sync-border);
+    border-inline: 1px solid var(--sync-border);
   }
 
   & .splitter:hover,
@@ -347,7 +350,7 @@
   }
 
   & .diff-head-gutter {
-    border-right: 1px solid var(--sync-border);
+    border-inline-end: 1px solid var(--sync-border);
   }
 
   & .diff-title-wrap {
@@ -386,8 +389,7 @@
 
   & .diffCanvas > .line {
     position: absolute;
-    left: 0;
-    right: 0;
+    inset-inline: 0;
   }
 
   & .line {
@@ -399,10 +401,10 @@
 
   & .ln {
     color: var(--sf-color-muted);
-    text-align: right;
+    text-align: end;
     padding: 2px 8px;
     user-select: none;
-    border-right: 1px solid var(--sync-border);
+    border-inline-end: 1px solid var(--sync-border);
   }
 
   & pre {
@@ -464,8 +466,8 @@
     transform: translateY(0);
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    & .quickTooltip {
+  & .quickTooltip {
+    @motion-reduce {
       transition: none;
       transform: none;
     }

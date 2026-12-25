@@ -1,9 +1,10 @@
 // Run: node scripts/benchmark-hover-declarations.mjs [--baseline=COMMIT] [--rounds=9]
-import {build} from 'esbuild';import {execFileSync} from 'node:child_process';import {writeFileSync,mkdtempSync,unlinkSync,rmdirSync} from 'node:fs';import {createRequire} from 'node:module';import {tmpdir,cpus} from 'node:os';import {dirname,join} from 'node:path';import {fileURLToPath} from 'node:url';import {performance} from 'node:perf_hooks';import assert from 'node:assert/strict';
-const root=dirname(dirname(fileURLToPath(import.meta.url))),baseline=process.argv.find(a=>a.startsWith('--baseline='))?.slice(11),rounds=Number(process.argv.find(a=>a.startsWith('--rounds='))?.slice(9)??9);if(!Number.isInteger(rounds)||rounds<3||rounds>100)throw Error('rounds must be 3..100');
-const scratch=mkdtempSync(join(tmpdir(),'xlide-hover-declarations-')),file=join(scratch,'api.cjs');let api;
-try{const plugins=baseline?[{name:'baseline',setup(builder){builder.onLoad({filter:/resolveHover\.ts$/},args=>({contents:execFileSync('git',['show',baseline+':src/analyzer/hover/resolveHover.ts'],{cwd:root,encoding:'utf8'}),loader:'ts',resolveDir:dirname(args.path)}));}}]:[];const built=await build({plugins,stdin:{contents:"export {resolveHover} from './src/analyzer/hover/resolveHover';export {editorModuleSymbols} from './src/analyzer/symbols/editorModuleSymbols';",resolveDir:root,loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false});writeFileSync(file,built.outputFiles[0].contents);api=createRequire(import.meta.url)(file);}finally{try{unlinkSync(file);}catch(error){if(error.code!=='ENOENT')throw error;}rmdirSync(scratch);}
-
+import { cpus } from 'node:os';
+import { performance } from 'node:perf_hooks';
+import assert from 'node:assert/strict';
+import { loadBenchmarkApi, parseArgValue } from './harness.mjs';
+const baseline = parseArgValue('--baseline');
+const api = await loadBenchmarkApi({ contents: "export {resolveHover} from './src/analyzer/hover/resolveHover';export {editorModuleSymbols} from './src/analyzer/symbols/editorModuleSymbols';", baselineOverrides: 'src/analyzer/hover/resolveHover.ts', prefix: 'xlide-hover-declarations-' });
 const rows=[];
 for(const count of [1,100,1000])for(const kind of ['procedures','locals']) {
  const samples=[];

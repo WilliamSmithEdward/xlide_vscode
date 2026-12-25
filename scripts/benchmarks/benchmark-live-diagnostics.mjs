@@ -1,46 +1,33 @@
 // Read-only live-edit benchmark: retains worker state across changed snapshots.
-// node scripts/benchmark-live-diagnostics.mjs <workbook.xlsm> [--profile]
-import { build } from 'esbuild';
-import { createRequire } from 'node:module';
-import { mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join, dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+// node scripts/benchmarks/benchmark-live-diagnostics.mjs <workbook.xlsm> [--profile]
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { Session } from 'node:inspector';
-import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-const root = dirname(dirname(fileURLToPath(import.meta.url)));
+import { loadBenchmarkApi, parseArgValue } from './harness.mjs';
 const input = process.argv.slice(2).find(arg => !arg.startsWith('--'));
 if (!input) throw new Error('Pass a workbook path. The workbook is only read.');
-const scratch = mkdtempSync(join(tmpdir(), 'xlide-live-diagnostics-'));
-try {
-    const bundle = join(scratch, 'api.cjs');
-    const baseline = process.argv.find(arg => arg.startsWith('--baseline='))?.slice('--baseline='.length);
-    const plugins = baseline ? [{ name: 'saved-live-diagnostics', setup(build) {
-        build.onLoad({ filter: /(?:analysisWorkerLogic|deadCode)\.ts$/ }, args => {
-            const relative = args.path.slice(root.length + 1).replaceAll('\\', '/');
-            if (!['src/analysisWorkerLogic.ts', 'src/analyzer/diagnostics/rules/deadCode.ts'].includes(relative)) return;
-            return { contents: execFileSync('git', ['show', `${baseline}:${relative}`], { cwd: root, encoding: 'utf8' }), loader: 'ts' };
-        });
-    } }] : [];
-    if (process.argv.includes('--dirty')) plugins.push({ name: 'dirty-procedures', setup(build) {
-        build.onLoad({ filter: /diagnostics[\\/]incrementalRules\.ts$/ }, args => ({
-            contents: readFileSync(args.path, 'utf8').replace('const dirtyStarts = new Set<number>',
-                'console.log(JSON.stringify({ dirty: [...dirty].map(i => members[i].name) })); const dirtyStarts = new Set<number>'), loader: 'ts',
-        }));
-    } });
-    // Controlled comparison: keep every analyzer change, but restore the two
-    // per-procedure Map copies and ordinary mutable-start detachment.
-    if (process.argv.includes('--copied-starts')) plugins.push({ name: 'copied-starts', setup(build) {
-        build.onLoad({ filter: /diagnostics[\\/]typeInference\.ts$/ }, args => {
-            const contents = readFileSync(args.path, 'utf8');
-            const shared = 'start = shareImmutableReachingStart(conditionConstants(symbols, proc, new Map([...declaredDefaults(locals), ...variantStarts(symbols, proc), ...objectStarts(symbols, proc)])));';
-            if (!contents.includes(shared)) throw new Error('Cannot find shared procedure start for comparison');
-            return { contents: contents.replace(shared, 'start = new Map([...new Map(conditionConstants(symbols, proc, new Map())), ...declaredDefaults(locals), ...variantStarts(symbols, proc), ...objectStarts(symbols, proc)]);'), loader: 'ts' };
-        });
-    } });
-    await build({ stdin: { contents: `
+const baseline = parseArgValue('--baseline');
+const plugins = [];
+if (process.argv.includes('--dirty')) plugins.push({ name: 'dirty-procedures', setup(build) {
+    build.onLoad({ filter: /diagnostics[\\/]incrementalRules\.ts$/ }, args => ({
+        contents: readFileSync(args.path, 'utf8').replace('const dirtyStarts = new Set<number>',
+            'console.log(JSON.stringify({ dirty: [...dirty].map(i => members[i].name) })); const dirtyStarts = new Set<number>'), loader: 'ts',
+    }));
+} });
+// Controlled comparison: keep every analyzer change, but restore the two
+// per-procedure Map copies and ordinary mutable-start detachment.
+if (process.argv.includes('--copied-starts')) plugins.push({ name: 'copied-starts', setup(build) {
+    build.onLoad({ filter: /diagnostics[\\/]typeInference\.ts$/ }, args => {
+        const contents = readFileSync(args.path, 'utf8');
+        const shared = 'start = shareImmutableReachingStart(conditionConstants(symbols, proc, new Map([...declaredDefaults(locals), ...variantStarts(symbols, proc), ...objectStarts(symbols, proc)])));';
+        if (!contents.includes(shared)) throw new Error('Cannot find shared procedure start for comparison');
+        return { contents: contents.replace(shared, 'start = new Map([...new Map(conditionConstants(symbols, proc, new Map())), ...declaredDefaults(locals), ...variantStarts(symbols, proc), ...objectStarts(symbols, proc)]);'), loader: 'ts' };
+    });
+} });
+const api = await loadBenchmarkApi({
+    contents: `
         export { readModules } from './src/vba/projectService';
         export { AnalysisWorkerState } from './src/analysisWorkerLogic';
         export { moduleKindFromType } from './src/vbaProjectAnalysis';
@@ -51,8 +38,11 @@ try {
         export { checkUnusedDeclarations } from './src/analyzer/diagnostics/rules/deadCode';
         export { hostTokenForFileName } from './src/analyzer/host/hostRegistry';
         export { referencedHostTokens } from './src/analyzer/host/hostLibraries';
-    `, resolveDir: root, loader: 'ts' }, outfile: bundle, bundle: true, platform: 'node', format: 'cjs', sourcemap: true, plugins });
-    const api = createRequire(import.meta.url)(bundle);
+    `,
+    baselineOverrides: ['src/analysisWorkerLogic.ts', 'src/analyzer/diagnostics/rules/deadCode.ts'],
+    plugins,
+    prefix: 'xlide-live-diagnostics-',
+});
     const workbook = resolve(input);
     const modules = api.readModules(workbook);
     const mod = [...modules].sort((a, b) => b.source.length - a.source.length)[0];
@@ -196,4 +186,3 @@ try {
         ...(process.argv.includes('--verify') ? { verifiedSnapshots: rows.filter(row => row.fullParity).length } : {}),
         ...(process.argv.includes('--summary') ? { summary } : { rows }) }, null, 2));
     }
-} finally { rmSync(scratch, { recursive: true, force: true }); }

@@ -7,6 +7,7 @@ import {
 } from '../../constants/integerConstantExpression';
 import type { VbaToken } from '../../lexer/tokenKinds';
 import type { Span } from '../../parser/nodes';
+import { VBA_NUMERIC_SUFFIX_TYPES as LITERAL_SUFFIX_TYPES } from '../../runtime/vbaScalarAliases';
 import {
 	type CallableTypeSignature,
 	emptyArgSplit,
@@ -97,8 +98,6 @@ const NULL_RETURNING: ReadonlySet<string> = new Set(['mid', 'left', 'right', 'in
  */
 const ROUND_DIGIT_LIMITED: ReadonlySet<string> = new Set(['double', 'single', 'string', 'date']);
 
-/** The type a number literal's suffix gives it; none leaves an integer literal whole and a float a Double. */
-const LITERAL_SUFFIX_TYPES: Readonly<Record<string, string>> = { '#': 'double', '!': 'single', '@': 'currency', '%': 'integer', '&': 'long', '^': 'longlong' };
 
 /**
  * The VBA type of a value, lowercase, or undefined where the forms below do

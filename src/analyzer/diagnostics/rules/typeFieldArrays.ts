@@ -19,6 +19,7 @@
 // its Dim, as typeMemberState.ts follows it.
 
 import type { ConditionalActivityTracker } from '../../conditional/conditionalCompilation';
+import { VBA_NUMERIC_SUFFIX_TYPES as LITERAL_SUFFIX_TYPES } from '../../runtime/vbaScalarAliases';
 import { resolveRawIntegerConstants, type IntegerConstantLookup } from '../../constants/integerConstantExpression';
 import type { HostObjectModel } from '../../host/excelObjectModel';
 import type { VbaToken } from '../../lexer/tokenKinds';
@@ -355,8 +356,6 @@ const BINARY_OPERATORS: ReadonlySet<string> = new Set([
 	...COMPARISONS, '+', '-', '*', '/', '\\', '^', '&', 'mod', 'and', 'or', 'xor', 'eqv', 'imp',
 ]);
 const INTEGRAL_RANK: Readonly<Record<string, number>> = { boolean: 1, byte: 1, integer: 2, long: 3, longlong: 4 };
-/** The type a number literal's suffix gives it. */
-const LITERAL_SUFFIX_TYPES: Readonly<Record<string, string>> = { '#': 'double', '!': 'single', '@': 'currency', '%': 'integer', '&': 'long', '^': 'longlong' };
 
 /** The operands and operators at the top level of an expression, outer parentheses and unary signs left on the operands. */
 function topLevelOperands(value: VbaToken[]): { operands: VbaToken[][]; operators: string[] } {

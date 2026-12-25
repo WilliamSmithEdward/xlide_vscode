@@ -1,29 +1,11 @@
 // Run: node scripts/benchmark-text-fold-depth.mjs [--baseline=<commit>]
 // Exposes the private fold only inside a temporary benchmark bundle.
-import { build } from 'esbuild';
-import { execFileSync } from 'node:child_process';
-import { readFileSync, mkdtempSync, writeFileSync, unlinkSync, rmdirSync } from 'node:fs';
-import { tmpdir, cpus } from 'node:os';
-import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { createRequire } from 'node:module';
+import { cpus } from 'node:os';
 import { performance } from 'node:perf_hooks';
-const root = dirname(dirname(fileURLToPath(import.meta.url)));
-const baseline = process.argv.find(arg => arg.startsWith('--baseline='))?.slice(11);
-const scratch = mkdtempSync(join(tmpdir(), 'xlide-text-fold-depth-'));
-const bundle = join(scratch, 'api.cjs');
-let api;
-try {
- const result = await build({ plugins: [{ name: 'fold-benchmark', setup(builder) {
-  builder.onLoad({ filter: /(?:assignments|conditionValue)\.ts$/ }, ({ path }) => {
-   const relative = path.slice(root.length + 1).replaceAll('\\', '/');
-   let contents = baseline ? execFileSync('git', ['show', baseline + ':' + relative], { encoding: 'utf8' }) : readFileSync(path, 'utf8');
-   if (path.endsWith('assignments.ts')) contents += '\nexport { spelledText as benchmarkSpelledText };';
-   return { contents, loader: 'ts', resolveDir: dirname(path) };
-  });
- }}], stdin: { contents: "export { benchmarkSpelledText } from './src/analyzer/diagnostics/rules/assignments'; export { rawExpressionTokens } from './src/analyzer/diagnostics/walker'; export { numberValue } from './src/analyzer/diagnostics/conditionValue'; export { analyzeModule } from './src/analyzer/diagnostics/analyzeModule';", resolveDir: root, loader: 'ts' }, bundle: true, platform: 'node', format: 'cjs', write: false });
- writeFileSync(bundle, result.outputFiles[0].contents); api = createRequire(import.meta.url)(bundle);
-} finally { try { unlinkSync(bundle); } catch (e) { if (e.code !== 'ENOENT') throw e; } rmdirSync(scratch); }
+import { loadBenchmarkApi, parseArgValue } from './harness.mjs';
+const baseline = parseArgValue('--baseline');
+
+const api = await loadBenchmarkApi({ contents: "export { benchmarkSpelledText } from './src/analyzer/diagnostics/rules/assignments'; export { rawExpressionTokens } from './src/analyzer/diagnostics/walker'; export { numberValue } from './src/analyzer/diagnostics/conditionValue'; export { analyzeModule } from './src/analyzer/diagnostics/analyzeModule';", plugins, prefix: 'xlide-text-fold-depth-' });
 const rows = [];
 for (const depth of [10,100,255,5000]) for (const fn of ['CStr','StrConv','Abs']) {
  const text = fn === 'StrConv' ? 'StrConv('.repeat(depth) + '"bad"' + ', 1)'.repeat(depth) : (fn + '(').repeat(depth) + (fn === 'Abs' ? '1' : '"bad"') + ')'.repeat(depth);

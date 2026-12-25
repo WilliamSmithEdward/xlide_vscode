@@ -1,7 +1,10 @@
 // Run: node scripts/benchmark-host-member-name-reuse.mjs [--baseline=COMMIT]
-import {build} from 'esbuild';import assert from 'node:assert/strict';import {execFileSync} from 'node:child_process';import {mkdtempSync,writeFileSync,unlinkSync,rmdirSync} from 'node:fs';import {createRequire} from 'node:module';import {cpus,tmpdir} from 'node:os';import {dirname,join} from 'node:path';import {performance} from 'node:perf_hooks';import {fileURLToPath} from 'node:url';
-const root=dirname(dirname(fileURLToPath(import.meta.url))),baseline=process.argv.find(a=>a.startsWith('--baseline='))?.slice(11),scratch=mkdtempSync(join(tmpdir(),'xlide-host-member-names-')),file=join(scratch,'api.cjs');let api;
-try{const plugins=baseline?[{name:'baseline',setup(builder){builder.onLoad({filter:/[\\/]hostModel\.ts$/},args=>({contents:execFileSync('git',['show',baseline+':src/analyzer/host/hostModel.ts'],{cwd:root,encoding:'utf8'}),loader:'ts',resolveDir:dirname(args.path)}));}}]:[];const b=await build({plugins,stdin:{contents:"export {isHostMemberName,isHostMemberNameAnywhere} from './src/analyzer/host/hostModel';export {getExcelObjectModel} from './src/analyzer/host/excelObjectModel';export {hostObjectModelForToken,hostObjectModelForTokens} from './src/analyzer/host/hostRegistry';",resolveDir:root,loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false});writeFileSync(file,b.outputFiles[0].contents);api=createRequire(import.meta.url)(file);}finally{try{unlinkSync(file);}catch(e){if(e.code!=='ENOENT')throw e;}rmdirSync(scratch);}
+import assert from 'node:assert/strict';
+import { cpus } from 'node:os';
+import { performance } from 'node:perf_hooks';
+import { loadBenchmarkApi, parseArgValue } from './harness.mjs';
+const baseline = parseArgValue('--baseline');
+const api = await loadBenchmarkApi({ contents: "export {isHostMemberName,isHostMemberNameAnywhere} from './src/analyzer/host/hostModel';export {getExcelObjectModel} from './src/analyzer/host/excelObjectModel';export {hostObjectModelForToken,hostObjectModelForTokens} from './src/analyzer/host/hostRegistry';", baselineOverrides: 'src/analyzer/host/hostModel.ts' });
 const models=[['excel',api.getExcelObjectModel()],...['word','access','vb6'].map(t=>[t,api.hostObjectModelForToken(t)]),['excel+word',api.hostObjectModelForTokens(['excel','word'])]],rows=[];
 for(const [host,base] of models){const names=new Set(Object.values(base.types).flatMap(t=>(t.members??[]).map(m=>m.name.toLowerCase()))),positive=names.values().next().value,expected=[true,false];
  for(const mode of ['cold-index','after-shared-index','warm']){const samples=[],warm={...base};if(mode==='warm'){api.isHostMemberName(positive,warm);}

@@ -114,6 +114,48 @@
         return { left, top, width: rect.width, height: rect.height };
     }
 
+    function bindDismiss(onDismiss, options) {
+        if (typeof onDismiss !== 'function') {
+            return () => {};
+        }
+        const opts = options && typeof options === 'object' ? options : {};
+        const cleanups = [];
+        if (opts.click) {
+            const onClick = (ev) => onDismiss(ev);
+            document.addEventListener('click', onClick);
+            cleanups.push(() => document.removeEventListener('click', onClick));
+        }
+        if (opts.scroll) {
+            const onScroll = (ev) => onDismiss(ev);
+            document.addEventListener('scroll', onScroll, true);
+            cleanups.push(() => document.removeEventListener('scroll', onScroll, true));
+        }
+        if (opts.resize) {
+            const onResize = (ev) => onDismiss(ev);
+            window.addEventListener('resize', onResize);
+            cleanups.push(() => window.removeEventListener('resize', onResize));
+        }
+        if (opts.blur) {
+            const onBlur = (ev) => onDismiss(ev);
+            window.addEventListener('blur', onBlur);
+            cleanups.push(() => window.removeEventListener('blur', onBlur));
+        }
+        if (opts.escape !== false) {
+            const onKeyDown = (ev) => {
+                if (ev.key === 'Escape') {
+                    onDismiss(ev);
+                }
+            };
+            document.addEventListener('keydown', onKeyDown);
+            cleanups.push(() => document.removeEventListener('keydown', onKeyDown));
+        }
+        return () => {
+            for (const fn of cleanups) {
+                fn();
+            }
+        };
+    }
+
     window.xlideWebview = {
         readJson,
         createI18n,
@@ -121,5 +163,6 @@
         escapeHtml,
         restoreScroll,
         positionMenu,
+        bindDismiss,
     };
 })();

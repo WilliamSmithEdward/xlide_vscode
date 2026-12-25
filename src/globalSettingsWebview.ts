@@ -22,11 +22,11 @@ import {
     type XlideGlobalSettingsProblem,
 } from './globalSettings';
 import { escapeAttr, escapeHtml, scriptJson } from './webview/html';
-import { WEBVIEW_TOAST_SCRIPT } from './webview/page';
-import { bindWebviewLanguageRefresh, bridgeWebviewMessages } from './webview/panelRegistry';
+import { bindWebviewLanguageRefresh, bridgeWebviewMessages, createXlideWebviewPanel } from './webview/panelRegistry';
 import { renderStarfallWebviewHtml } from './webview/templates';
 import { registerXlideCommand } from './xlideCommandRegistration';
 import { errorMessage } from './util/errors';
+import { disposeAll } from './util/disposables';
 import { xlideLanguageOptionFor, type XlideLanguage } from './localizationCore';
 import { uiT } from './uiI18n';
 import { CANONICAL_UI_WEBVIEWS_MESSAGES } from './uiI18nWebviewsCatalog';
@@ -103,16 +103,11 @@ function registerXlideGlobalSettingsWebview(out: vscode.OutputChannel): vscode.D
             return;
         }
 
-        panel = vscode.window.createWebviewPanel(
+        // No retainContextWhenHidden: the document is rebuilt on every
+        // config change and scroll/search restore via vscode.getState.
+        panel = createXlideWebviewPanel(
             'xlide.globalSettings',
             uiT('ui.webviews.globalSettings.title'),
-            vscode.ViewColumn.Active,
-            {
-                // No retainContextWhenHidden: the document is rebuilt on every
-                // config change and scroll/search restore via vscode.getState.
-                enableScripts: true,
-                localResourceRoots: [],
-            },
         );
         const panelDisposables: vscode.Disposable[] = [];
         // Serialize message handling so a read-modify-write update (e.g. a
@@ -173,9 +168,7 @@ function registerXlideGlobalSettingsWebview(out: vscode.OutputChannel): vscode.D
             }
         }, undefined, panelDisposables);
         panel.onDidDispose(() => {
-            for (const disposable of panelDisposables) {
-                disposable.dispose();
-            }
+            disposeAll(panelDisposables);
             panel = undefined;
             renderDirty = false;
             suppressConfigRender = false;
@@ -288,7 +281,6 @@ function renderXlideGlobalSettingsHtml(
             i18nJson: scriptJson({
                 updateFailedFallback: uiT('ui.webviews.globalSettings.updateFailedFallback'),
             }),
-            toastScript: WEBVIEW_TOAST_SCRIPT,
         },
         localizedReplacements: [
             ['<h1>XLIDE Global Settings</h1>', `<h1>${escapeHtml(uiT('ui.webviews.globalSettings.title'))}</h1>`],

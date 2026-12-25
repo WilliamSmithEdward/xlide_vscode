@@ -1,4 +1,5 @@
 import type { Span } from '../parser/nodes';
+import { VBA_VALUE_TYPES as VALUE_TYPE_NAMES } from '../runtime/vbaScalarAliases';
 import { tokenize } from '../lexer/tokenize';
 import {
 	explicitCallStatementArgumentListWithoutParens,
@@ -728,10 +729,6 @@ function dimInitializerActions(
 	}];
 }
 
-/** The types a declaration names that hold a value, not an object. */
-const VALUE_TYPE_NAMES: ReadonlySet<string> = new Set([
-	'boolean', 'byte', 'integer', 'long', 'longlong', 'longptr', 'single', 'double', 'currency', 'date', 'string', 'variant', 'decimal',
-]);
 
 /**
  * Whether a declaration's initializer assigns an object, so the assignment

@@ -7,6 +7,7 @@ import type { Span } from '../../parser/nodes';
 import { splitTopLevelTokenGroups } from '../../lexer/tokenHelpers';
 import type { PushFn } from '../analysisContext';
 import { normalizeType, stringLiteralValue } from '../typeInference';
+import { VBA_SCALAR_OPERATORS as SCALAR_OPERATORS } from '../vbaRuleTables';
 import {
 	bareAssignmentTarget,
 	firstExecutableTokenIndex,
@@ -31,7 +32,6 @@ const SCALAR_TYPES: ReadonlySet<string> = new Set([
 	'string', 'long', 'integer', 'double', 'single', 'boolean', 'date', 'byte', 'currency', 'longlong',
 ]);
 
-const SCALAR_OPERATORS: ReadonlySet<string> = new Set(['=', '<', '>', '<=', '>=', '<>', '+', '-', '*', '/', '\\', '&', '^']);
 
 export interface HostCallee {
 	/** The member's own name as written. */

@@ -360,7 +360,7 @@
     font-family: var(--sf-font-mono);
     font-size: 12px;
     line-height: 1.45;
-    text-align: left;
+    text-align: start;
   }
 
   & .agentText:focus {

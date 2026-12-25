@@ -1,19 +1,10 @@
-import { build } from 'esbuild';
-import { execFileSync } from 'node:child_process';
-import { dirname, join } from 'node:path';
 import { performance } from 'node:perf_hooks';
-import { writeFileSync, unlinkSync, mkdtempSync, rmdirSync } from 'node:fs';
-import { tmpdir, cpus } from 'node:os';
-import { createRequire } from 'node:module';
+import { cpus } from 'node:os';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
-const baseline = process.argv.find(s => s.startsWith('--baseline='))?.slice(11), scratch = mkdtempSync(join(tmpdir(), 'xlide-comment-filters-')), file = join(scratch, 'api.cjs');
-let api;
-try {
- const plugins = baseline ? [{ name: 'baseline', setup(b) { b.onLoad({ filter: /[\\/]rules[\\/]lateBoundMembers\.ts$/ }, p => ({ contents: execFileSync('git', ['show', baseline + ':src/analyzer/diagnostics/rules/lateBoundMembers.ts'], { encoding: 'utf8' }), loader: 'ts', resolveDir: dirname(p.path) })); } }] : [];
- const b = await build({ plugins, stdin: { contents: "export {checkRuntimeMemberNotFound} from './src/analyzer/diagnostics/rules/lateBoundMembers';export {parseModule} from './src/analyzer/parser/parseModule';export {buildModuleSymbols} from './src/analyzer/symbols/buildModuleSymbols';export {analyzeModule} from './src/analyzer/diagnostics/analyzeModule';export {statementTokensCached as statementTokens} from './src/analyzer/lexer/tokenHelpers';", resolveDir: process.cwd(), loader: 'ts' }, bundle: true, platform: 'node', format: 'cjs', write: false });
- writeFileSync(file, b.outputFiles[0].contents); api = createRequire(import.meta.url)(file);
-} finally { try { unlinkSync(file); } finally { rmdirSync(scratch); } }
+import { loadBenchmarkApi, parseArgValue } from './harness.mjs';
+const baseline = parseArgValue('--baseline');
+const api = await loadBenchmarkApi({ contents: "export {checkRuntimeMemberNotFound} from './src/analyzer/diagnostics/rules/lateBoundMembers';export {parseModule} from './src/analyzer/parser/parseModule';export {buildModuleSymbols} from './src/analyzer/symbols/buildModuleSymbols';export {analyzeModule} from './src/analyzer/diagnostics/analyzeModule';export {statementTokensCached as statementTokens} from './src/analyzer/lexer/tokenHelpers';", baselineOverrides: 'src/analyzer/diagnostics/rules/lateBoundMembers.ts' });
 const rows = [], workCounts = [];
 for (const fixture of ['bare-values', 'nested-one-argument']) for (const n of [1, 100, 1000]) {
  const body = 'obj.Remove ' + (fixture === 'bare-values' ? Array(n).fill('1').join(', ') : 'Array(' + Array(n).fill('1').join(', ') + ')') + " ' trailing comment";

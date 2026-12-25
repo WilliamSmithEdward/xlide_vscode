@@ -1,6 +1,7 @@
 // Per-statement object-variable-not-set checks and tracked local discovery.
 
 import type { MemberCompletionContext } from '../../completion/memberAccess';
+import { VBA_SCALAR_OPERATORS as OPERAND_OPERATORS } from '../vbaRuleTables';
 import type { VbaToken } from '../../lexer/tokenKinds';
 import type {
 	BodyNode,
@@ -50,8 +51,6 @@ import {
 } from './objectStateArrays';
 import { t } from '../../i18n';
 
-/** The operators that read an object's default member as an operand. */
-const OPERAND_OPERATORS: ReadonlySet<string> = new Set(['=', '<', '>', '<=', '>=', '<>', '+', '-', '*', '/', '\\', '&', '^']);
 
 /** Intrinsics that read an object argument and never Set it. */
 export const OBJECT_READ_ONLY_INTRINSICS: ReadonlySet<string> = new Set([

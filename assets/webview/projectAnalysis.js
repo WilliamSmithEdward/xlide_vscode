@@ -767,14 +767,12 @@ document.addEventListener('contextmenu', (event) => {
     showContextMenu(problemRow, event.clientX, event.clientY);
 });
 
-document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') {
-        if (settingsOpen) {
-            setSettingsOpen(false);
-            return;
-        }
-        hideContextMenu();
+xlideWebview.bindDismiss(() => {
+    if (settingsOpen) {
+        setSettingsOpen(false);
+        return;
     }
+    hideContextMenu();
 });
 
 quickFixMenuItem?.addEventListener('mouseenter', () => {

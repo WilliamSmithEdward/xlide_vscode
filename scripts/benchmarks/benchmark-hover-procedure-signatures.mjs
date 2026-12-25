@@ -1,27 +1,13 @@
-import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { tmpdir, cpus } from 'node:os';
-import { join } from 'node:path';
+import { cpus } from 'node:os';
 import { performance } from 'node:perf_hooks';
 import assert from 'node:assert/strict';
-
-// Run independently in baseline/current/current/baseline order.
-// node scripts/benchmark-hover-procedure-signatures.mjs [--baseline=COMMIT]
-const baseline = process.argv.find(arg => arg.startsWith('--baseline='))?.slice(11);
-const root = process.cwd();
-const scratch = mkdtempSync(join(tmpdir(), 'xlide-hover-signature-'));
-let api;
-try {
- const plugins = baseline ? [{name:'baseline-hover',setup(build) {
+import { loadBenchmarkApi, parseArgValue } from './harness.mjs';
+const baseline = parseArgValue('--baseline');
+const plugins = baseline ? [{name:'baseline-hover',setup(build) {
   build.onLoad({filter:/[\\/]hover[\\/]resolveHover\.ts$/},()=>({contents:execFileSync('git',['show',`${baseline}:src/analyzer/hover/resolveHover.ts`],{encoding:'utf8'}),loader:'ts'}));
  }}] : [];
- const result = await build({stdin:{contents:"export { resolveHover } from './src/analyzer/hover/resolveHover'; export { editorModuleSymbols } from './src/analyzer/symbols/editorModuleSymbols';",resolveDir:root,loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false,plugins});
- const path = join(scratch,'bundle.cjs');
- writeFileSync(path,result.outputFiles[0].contents);
- api = createRequire(import.meta.url)(path);
-} finally { rmSync(scratch,{recursive:true,force:true}); }
+const api = await loadBenchmarkApi({ contents: "export { resolveHover } from './src/analyzer/hover/resolveHover'; export { editorModuleSymbols } from './src/analyzer/symbols/editorModuleSymbols';", plugins, prefix: 'xlide-hover-signature-' });
 const rows = [];
 for (const count of [0,100,10000]) for (const mode of ['warmProcedure','firstProcedure','warmLocal']) {
  const samples = [];

@@ -1,8 +1,16 @@
-import {build} from 'esbuild';import {execFileSync} from 'node:child_process';import {dirname,join,relative} from 'node:path';import {mkdtempSync,writeFileSync,unlinkSync,rmdirSync} from 'node:fs';import {tmpdir,cpus} from 'node:os';import {createRequire} from 'node:module';import {performance} from 'node:perf_hooks';import {createHash} from 'node:crypto';import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { dirname, relative } from 'node:path';
+import { cpus } from 'node:os';
+import { performance } from 'node:perf_hooks';
+import { createHash } from 'node:crypto';
+import assert from 'node:assert/strict';
+import { loadBenchmarkApi, parseArgValue } from './harness.mjs';
+const baseline = parseArgValue('--baseline');
 const paths=new Set(['src/analyzer/diagnostics/conditionValue.ts','src/analyzer/flow/procedureLabels.ts']);
-const baseline=process.argv.find(s=>s.startsWith('--baseline='))?.slice(11),dir=mkdtempSync(join(tmpdir(),'xlide-private-filters-')),file=join(dir,'api.cjs');let api;
-try{const plugins=baseline?[{name:'baseline',setup(b){b.onLoad({filter:/\.ts$/},p=>{const name=relative(process.cwd(),p.path).replaceAll('\\','/');if(paths.has(name))return {contents:execFileSync('git',['show',baseline+':'+name],{encoding:'utf8'}),loader:'ts',resolveDir:dirname(p.path)}});}}]:[];const b=await build({plugins,stdin:{contents:"export {numberValue} from './src/analyzer/diagnostics/conditionValue';export {statementLabelReferences,resolveProcedureLabelCompletions} from './src/analyzer/flow/procedureLabels';export {tokenize} from './src/analyzer/lexer/tokenize';export {analyzeModule} from './src/analyzer/diagnostics/analyzeModule';",resolveDir:process.cwd(),loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false});writeFileSync(file,b.outputFiles[0].contents);api=createRequire(import.meta.url)(file)}finally{try{unlinkSync(file)}finally{rmdirSync(dir)}}
-const rows=[],workCounts=[],facts={value:()=>undefined};for(const n of [1,100,1000]){
+const plugins=baseline?[{name:'baseline',setup(b){b.onLoad({filter:/\.ts$/},p=>{const name=relative(process.cwd(),p.path).replaceAll('\\','/');if(paths.has(name))return {contents:execFileSync('git',['show',baseline+':'+name],{encoding:'utf8'}),loader:'ts',resolveDir:dirname(p.path)}});}}]:[];
+const api = await loadBenchmarkApi({ contents: "export {numberValue} from './src/analyzer/diagnostics/conditionValue';export {statementLabelReferences,resolveProcedureLabelCompletions} from './src/analyzer/flow/procedureLabels';export {tokenize} from './src/analyzer/lexer/tokenize';export {analyzeModule} from './src/analyzer/diagnostics/analyzeModule';", plugins });
+const rows=[],workCounts=[],facts={value:()=>undefined};
+for(const n of [1,100,1000]){
  const chunked=(value,separator)=>Array.from({length:Math.ceil(n/100)},(_,i)=>Array.from({length:Math.min(100,n-i*100)},(_,j)=>value(i*100+j)).join(separator)).join(separator+' _\n');
  const expression=chunked(()=> 'Abs(1)',' + '),tokens=api.tokenize(expression),statement='On index GoTo '+chunked(i=>'L'+(i+1),', ');let from=statement.indexOf('GoTo')+4;const refs=Array.from({length:n},(_,i)=>{const text='L'+(i+1),start=statement.indexOf(text,from);from=start+text.length;return {key:'name:'+text.toLowerCase(),text,span:{start,end:from},kind:'name',statementKind:'on-goto'}});
  const prefix='Sub Go()\nOn '+chunked(()=> '1',' + ')+' GoTo ',source=prefix+'\nDone:\nEnd Sub\n';

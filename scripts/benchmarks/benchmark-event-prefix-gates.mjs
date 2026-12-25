@@ -1,7 +1,10 @@
 // Run: node scripts/benchmark-event-prefix-gates.mjs [--baseline=COMMIT]
-import {build} from 'esbuild';import {execFileSync} from 'node:child_process';import {mkdtempSync,writeFileSync,unlinkSync,rmdirSync} from 'node:fs';import {createRequire} from 'node:module';import {tmpdir,cpus} from 'node:os';import {dirname,join} from 'node:path';import {fileURLToPath} from 'node:url';import {performance} from 'node:perf_hooks';import assert from 'node:assert/strict';
-const root=dirname(dirname(fileURLToPath(import.meta.url))),baseline=process.argv.find(a=>a.startsWith('--baseline='))?.slice(11),scratch=mkdtempSync(join(tmpdir(),'xlide-event-prefix-')),file=join(scratch,'api.cjs');let api;
-try{const plugins=baseline?[{name:'baseline',setup(builder){builder.onLoad({filter:/eventHandlers\.ts$/},args=>({contents:execFileSync('git',['show',baseline+':src/analyzer/completion/eventHandlers.ts'],{cwd:root,encoding:'utf8'}),loader:'ts',resolveDir:dirname(args.path)}));}}]:[];const built=await build({plugins,stdin:{contents:"export {resolveEventHandlerCompletions} from './src/analyzer/completion/eventHandlers';export {parseModule} from './src/analyzer/parser/parseModule';",resolveDir:root,loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false});writeFileSync(file,built.outputFiles[0].contents);api=createRequire(import.meta.url)(file);}finally{try{unlinkSync(file);}catch(error){if(error.code!=='ENOENT')throw error;}rmdirSync(scratch);}
+import { cpus } from 'node:os';
+import { performance } from 'node:perf_hooks';
+import assert from 'node:assert/strict';
+import { loadBenchmarkApi, parseArgValue } from './harness.mjs';
+const baseline = parseArgValue('--baseline');
+const api = await loadBenchmarkApi({ contents: "export {resolveEventHandlerCompletions} from './src/analyzer/completion/eventHandlers';export {parseModule} from './src/analyzer/parser/parseModule';", baselineOverrides: 'src/analyzer/completion/eventHandlers.ts' });
 const rows=[],workbookStub={name:'Workbook_Open',signature:'Workbook_Open()',detail:'Workbook event handler',documentation:'Occurs when the workbook is opened.',insertText:'Private Sub Workbook_Open()\n    $0\nEnd Sub'};
 for(const count of [1,1000])for(const prefix of ['UnrelatedPrefix','Workbook_Open'])for(const scope of ['cold','warm']){
  const samples=[],body=Array.from({length:count},(_,i)=>'Sub P'+i+'()\nDim item As Collection\nSet item = New Collection\nEnd Sub\n').join(''),ctx={moduleKind:'document',documentType:'workbook'};

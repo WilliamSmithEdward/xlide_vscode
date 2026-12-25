@@ -15,12 +15,9 @@ import { tokenizeCached } from '../lexer/tokenize';
 import { firstTokenAtOrAfter, tokenName } from '../lexer/tokenHelpers';
 import type { VbaToken } from '../lexer/tokenKinds';
 import { resolveVbaLibraryEnum } from '../runtime/vbaRuntime';
-import { resolveScalarPrimitiveType, resolveStdoleEnum } from '../runtime/vbaScalarAliases';
+import { resolveScalarPrimitiveType, resolveStdoleEnum, VBA_SCALAR_TYPES as SCALAR_TYPES } from '../runtime/vbaScalarAliases';
 import type { VbaSymbol } from './symbolModel';
 
-const SCALAR_TYPES: ReadonlySet<string> = new Set([
-	'string', 'boolean', 'date', 'byte', 'integer', 'long', 'longlong', 'longptr', 'single', 'double', 'currency', 'decimal',
-]);
 
 function normalizeType(type: string | undefined): string | undefined {
 	return type?.trim().replace(/\s*\(\s*\)\s*$/, '').replace(/^vba\./i, '').toLowerCase() || undefined;

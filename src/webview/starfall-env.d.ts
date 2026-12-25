@@ -9,7 +9,7 @@ type StarfallSlotToken = '@value' | '@label';
 
 type StarfallVarKey = never;
 
-type StarfallCoreUtility = 'row' | 'inline-row' | 'col' | 'stack' | 'grid' | 'cols:3' | 'gap:4' | 'center' | 'middle' | 'between' | 'pad:4' | 'px:4' | 'py:2' | 'm:0' | 'mx:auto' | 'w:full' | 'h:full' | 'max-w:md' | 'bg:surface' | 'bg:primary/15' | 'text:sm' | 'text:muted' | 'font:bold' | 'font:mono' | 'border' | 'radius:xl' | 'pill' | 'glass' | 'glow' | 'gradient-text' | 'shadow:lg' | 'lift' | 'press' | 'transition' | 'animate:rise' | 'animate:float' | 'container' | 'hstack' | 'vstack' | 'auto-grid' | 'auto-grid:240px' | 'stagger' | 'stagger:70ms' | 'divide-y' | 'divide-x' | 'circle' | 'rounded' | 'collapse-rows' | 'expand-rows' | 'balance' | 'pretty' | 'tabular-nums' | 'subgrid' | 'cover' | 'contain';
+type StarfallCoreUtility = 'row' | 'inline-row' | 'col' | 'stack' | 'grid' | 'cols:3' | 'gap:4' | 'center' | 'middle' | 'between' | 'pad:4' | 'px:4' | 'py:2' | 'ps:4' | 'pe:4' | 'm:0' | 'mx:auto' | 'ms:4' | 'me:4' | 'start:0' | 'end:0' | 'inset-inline:0' | 'inset-block:0' | 'w:full' | 'h:full' | 'max-w:md' | 'bg:surface' | 'bg:primary/15' | 'text:sm' | 'text:muted' | 'text:start' | 'text:end' | 'font:bold' | 'font:mono' | 'border' | 'border-s' | 'border-e' | 'radius:xl' | 'rounded-s:lg' | 'rounded-e:lg' | 'pill' | 'glass' | 'glow' | 'gradient-text' | 'shadow:lg' | 'lift' | 'press' | 'transition' | 'animate:rise' | 'animate:float' | 'container' | 'hstack' | 'vstack' | 'auto-grid' | 'auto-grid:240px' | 'stagger' | 'stagger:70ms' | 'divide-y' | 'divide-x' | 'circle' | 'rounded' | 'collapse-rows' | 'expand-rows' | 'balance' | 'pretty' | 'tabular-nums' | 'subgrid' | 'cover' | 'contain';
 
 interface StarfallTemplateRegistry {
   'xlide-focus': {

@@ -22,6 +22,7 @@ import type { ShapeMacro } from './vba/projectService';
 import { shapeKindLabel } from './shapeRows';
 import { runWriteWithHostCoordination } from './officeWriteCoordinator';
 import { escapeHtml, scriptJson } from './webview/html';
+import { createXlideWebviewPanel, safePostWebviewMessage } from './webview/panelRegistry';
 import { renderStarfallWebviewHtml } from './webview/templates';
 import { errorMessage } from './util/errors';
 import { isProjectLockedError, projectIdentityKey, reportProjectLocked } from './xlideFileSystem';
@@ -181,16 +182,11 @@ function openShapeEditorPanel(
 		current.mode === 'add'
 			? uiT('ui.webviews.shapeEditor.panelTitleAdd', { surface: current.surface })
 			: uiT('ui.webviews.shapeEditor.panelTitleEdit', { shapeName: current.shape!.name });
-	const panel = vscode.window.createWebviewPanel(
+	// The form holds what the user typed; hidden, it must not reset.
+	const panel = createXlideWebviewPanel(
 		'xlide.shapeEditor',
 		panelTitleFor(model),
-		vscode.ViewColumn.Active,
-		{
-			enableScripts: true,
-			// The form holds what the user typed; hidden, it must not reset.
-			retainContextWhenHidden: true,
-			localResourceRoots: [],
-		},
+		{ retainContextWhenHidden: true },
 	);
 	openEditors.set(key, panel);
 	panel.webview.html = renderShapeEditorHtml(model);
@@ -266,11 +262,7 @@ function openShapeEditorPanel(
 }
 
 async function safePostShapeMessage(panel: vscode.WebviewPanel, message: unknown): Promise<void> {
-	try {
-		await panel.webview.postMessage(message);
-	} catch {
-		// Webview disposed during an async round-trip.
-	}
+	await safePostWebviewMessage(panel.webview, message);
 }
 
 async function saveFromEditor(

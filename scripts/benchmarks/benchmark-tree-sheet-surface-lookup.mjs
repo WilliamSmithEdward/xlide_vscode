@@ -1,29 +1,21 @@
-import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, unlinkSync, rmdirSync } from 'node:fs';
-import { tmpdir, cpus } from 'node:os';
+import { cpus } from 'node:os';
 import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
-const root=dirname(dirname(fileURLToPath(import.meta.url)));
-const baseline=process.argv.find(a=>a.startsWith('--baseline='))?.slice(11);
-const rounds=Number(process.argv.find(a=>a.startsWith('--rounds='))?.slice(9)??15);
-if(!Number.isInteger(rounds)||rounds<3||rounds>100)throw Error('rounds must be 3 to 100');
+import { REPO_ROOT, loadBenchmarkApi, parseArgValue, parseRounds } from './harness.mjs';
+const root = REPO_ROOT;
+const baseline = parseArgValue('--baseline');
+const rounds = parseRounds(15);
 const warmExpansions=Number(process.argv.find(a=>a.startsWith('--warm-expansions='))?.slice(18)??1);
 if(!Number.isInteger(warmExpansions)||warmExpansions<1||warmExpansions>500)throw Error('warm-expansions must be 1 to 500');
-const scratch=mkdtempSync(join(tmpdir(),'xlide-folder-expand-')),file=join(scratch,'provider.cjs');let api;
-try{
- const plugins=[{name:'provider-host',setup(b){
+const plugins=[{name:'provider-host',setup(b){
   b.onResolve({filter:/^vscode$/},()=>({path:'vscode',namespace:'bench'}));
   b.onResolve({filter:/^vitest$/},()=>({path:'vitest',namespace:'bench'}));
   b.onLoad({filter:/.*/,namespace:'bench'},args=>args.path==='vitest'?{contents:'export const vi={fn:(impl)=>(...args)=>impl?.(...args)};',loader:'js'}:{contents:"import { vscodeMock } from "+JSON.stringify(join(root,'tests/helpers/vscodeMock.ts').replaceAll('\\','/'))+";const base=vscodeMock();export const {CancellationError,Disposable,EventEmitter,LanguageModelTextPart,LanguageModelToolResult,Location,MarkdownString,Position,Range,RelativePattern,TabInputCustom,TabInputText,TabInputTextDiff,ThemeIcon,ThemeColor,TreeItem,TextEdit,FileChangeType,FileType,TreeItemCollapsibleState,ViewColumn,FileSystemError,Uri,commands,env,languages,lm,window,workspace}=base;",loader:'js',resolveDir:root});
   if(baseline)b.onLoad({filter:/shapeRows\.ts$/},args=>({contents:execFileSync('git',['show',baseline+':src/shapeRows.ts'],{cwd:root,encoding:'utf8'}),loader:'ts',resolveDir:dirname(args.path)}));
  }}];
- const result=await build({plugins,stdin:{contents:"export { ShapeRows } from './src/shapeRows';",resolveDir:root,loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false});writeFileSync(file,result.outputFiles[0].contents);api=createRequire(import.meta.url)(file);
-}finally{try{unlinkSync(file);}catch(e){if(e.code!=='ENOENT')throw e;}rmdirSync(scratch);}
-
+const api = await loadBenchmarkApi({ contents: "export { ShapeRows } from './src/shapeRows';", plugins, prefix: 'xlide-folder-expand-' });
 const rows=[];
 for(const [name,count,mode] of [['small',5,'ordered'],['medium',100,'ordered'],['large',1000,'ordered'],['larger',3000,'ordered'],['missing',1000,'missing'],['reversed',1000,'reversed']]){
  const sheets=Array.from({length:count},(_,i)=>Object.freeze({name:'Sheet'+i,kind:'worksheet'}));

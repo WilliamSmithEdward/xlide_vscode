@@ -1,6 +1,10 @@
 // Array rules: unallocated dynamic-array access and Erase target validation.
 
 import type { ConditionalActivityTracker } from '../../conditional/conditionalCompilation';
+import {
+	VBA_LEAVING_HEADS as ERASE_LEAVING_HEADS,
+	VBA_SCALAR_OPERATORS as ERASE_EXPRESSION_OPERATORS,
+} from '../vbaRuleTables';
 import { procedureHasUnstructuredFlow } from '../../flow/procedureUnstructured';
 import { t } from '../../i18n';
 import type { VbaToken } from '../../lexer/tokenKinds';
@@ -163,8 +167,6 @@ export function checkUnallocatedDynamicArrayAccess(
 	}
 }
 
-/** Statement heads after which a procedure may end before its last line. */
-const ERASE_LEAVING_HEADS: ReadonlySet<string> = new Set(['exit', 'goto', 'gosub', 'return', 'end', 'resume', 'on', 'stop', 'error']);
 
 /**
  * The names a statement's calls pass to an array parameter the callee ends
@@ -848,18 +850,3 @@ function eraseTargetLooksVariableLike(toks: readonly VbaToken[]): boolean {
 	return true;
 }
 
-const ERASE_EXPRESSION_OPERATORS = new Set([
-	'+',
-	'-',
-	'*',
-	'/',
-	'\\',
-	'^',
-	'&',
-	'=',
-	'<',
-	'>',
-	'<=',
-	'>=',
-	'<>',
-]);

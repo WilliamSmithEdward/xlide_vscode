@@ -27,6 +27,10 @@
 // Pure: no `vscode` dependency. The editor layer turns the result into edits.
 
 import { tokenize } from '../lexer/tokenize';
+import {
+	RELATIONAL_OPERATORS as COMPARISON_OR_ASSIGN,
+	VBA_PROCEDURE_MODIFIERS as PROCEDURE_MODIFIERS,
+} from '../lexer/tokenHelpers';
 import type { VbaToken } from '../lexer/tokenKinds';
 import { lineIndexOf, lineStartOffsets } from '../../vbaSourceScan';
 import {
@@ -106,7 +110,6 @@ interface Statement {
 	endedByColon: boolean;
 }
 
-const PROCEDURE_MODIFIERS = new Set(['public', 'private', 'friend', 'global', 'static']);
 const TYPE_MODIFIERS = new Set(['public', 'private', 'global']);
 const END_CLOSERS: Readonly<Record<string, BlockKind>> = {
 	sub: 'Procedure',
@@ -122,7 +125,6 @@ const END_CLOSERS: Readonly<Record<string, BlockKind>> = {
 /** Operators that take an operand on both sides. */
 const BINARY_OPERATOR_SYMBOLS = new Set(['+', '-', '*', '/', '\\', '^', '&']);
 const BINARY_OPERATOR_WORDS = new Set(['mod', 'and', 'or', 'xor', 'eqv', 'imp', 'like', 'is']);
-const COMPARISON_OR_ASSIGN = new Set(['=', '<', '>', '<=', '>=', '<>']);
 /** Type-declaration characters, plus the `!` bang: glued to a name they are part of it. */
 const NAME_SUFFIX_CHARS = new Set(['&', '%', '#', '!', '@', '$']);
 

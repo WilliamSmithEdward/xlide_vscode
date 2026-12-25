@@ -1,6 +1,7 @@
 // Array rules: LBound/UBound arguments, indexed Next counters, ReDim targets/bounds/type/preserve, and declaration bounds.
 
 import type { ProjectTypeName } from '../../completion/typeCompletion';
+import { VBA_SUFFIX_TYPES as CHARACTER_TYPES, VBA_SUFFIX_TYPES as SUFFIX_TYPES } from '../../runtime/vbaScalarAliases';
 import type { ConditionalActivityTracker } from '../../conditional/conditionalCompilation';
 import {
 	type IntegerConstantLookup
@@ -171,10 +172,6 @@ function indexedNextVariable(source: string, span: Span): { name: string; span: 
 		: undefined;
 }
 
-/** The type each type-declaration character stands for. */
-const CHARACTER_TYPES: Readonly<Record<string, string>> = {
-	'%': 'integer', '&': 'long', '^': 'longlong', '@': 'currency', '!': 'single', '#': 'double', '$': 'string',
-};
 
 /**
  * `Dim f As Long: Main = f(1)`: a number, string or date variable given
@@ -496,10 +493,6 @@ function redimTargetsWithoutBounds(source: string, span: Span): Array<{ text: st
 	return out;
 }
 
-/** The type a suffix character gives a name: `x$` is a String. */
-const SUFFIX_TYPES: Readonly<Record<string, string>> = {
-	'%': 'integer', '&': 'long', '^': 'longlong', '@': 'currency', '!': 'single', '#': 'double', '$': 'string',
-};
 
 /**
  * The element type a dynamic array was declared with, lowercased: `Dim x() As

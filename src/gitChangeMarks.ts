@@ -13,6 +13,7 @@
 // `onDidChange` when that lands, which is when the tree redraws the rows.
 
 import * as fs from 'node:fs';
+import { errorMessage } from './util/errors';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import {
@@ -156,7 +157,7 @@ export class GitChangeMarks implements GitChangeMarksSource, vscode.Disposable {
 		}
 		const run = this._compute(key, projectPath)
 			.catch((err) => {
-				this._log(`[git marks] ${path.basename(projectPath)}: ${err instanceof Error ? err.message : String(err)}`);
+				this._log(`[git marks] ${path.basename(projectPath)}: ${errorMessage(err)}`);
 			})
 			.finally(() => {
 				this._inFlight.delete(key);

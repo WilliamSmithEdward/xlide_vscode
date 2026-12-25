@@ -1,27 +1,9 @@
 // Run: node scripts/benchmark-array-return-rejection.mjs [--baseline=<commit>] [--rounds=15]
-import { build } from 'esbuild';
-import { execFileSync } from 'node:child_process';
-import { readFileSync, mkdtempSync, writeFileSync, unlinkSync, rmdirSync } from 'node:fs';
-import { tmpdir, cpus } from 'node:os';
-import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { createRequire } from 'node:module';
+import { cpus } from 'node:os';
 import { performance } from 'node:perf_hooks';
-const root = dirname(dirname(fileURLToPath(import.meta.url)));
-const baseline = process.argv.find(arg => arg.startsWith('--baseline='))?.slice(11);
-const rounds = Number(process.argv.find(arg => arg.startsWith('--rounds='))?.slice(9) ?? 15);
-if (!Number.isInteger(rounds) || rounds < 3 || rounds > 100) throw Error('rounds must be 3 to 100');
-const scratch = mkdtempSync(join(tmpdir(), 'xlide-array-return-rejection-'));
-const bundle = join(scratch, 'analyzer.cjs');
-let api;
-try {
- const plugins = [{ name: 'summary', setup(builder) {
-  builder.onLoad({ filter: /rules[\\/]assignments\.ts$/ }, () => ({ contents: (baseline ? execFileSync('git', ['show', baseline + ':src/analyzer/diagnostics/rules/assignments.ts'], { encoding: 'utf8' }) : readFileSync(join(root, 'src/analyzer/diagnostics/rules/assignments.ts'), 'utf8')) + '\nexport { arrayOnlyVariantFunctions };', loader: 'ts', resolveDir: join(root, 'src/analyzer/diagnostics/rules') }));
- }}];
- const result = await build({ plugins, stdin: { contents: "export { hostObjectModelForToken } from './src/analyzer/host/hostRegistry'; export { arrayOnlyVariantFunctions, checkAssignmentTypes } from './src/analyzer/diagnostics/rules/assignments'; export { forEachStatementWithHeaders } from './src/analyzer/diagnostics/walker'; export { parseModule } from './src/analyzer/parser/parseModule'; export { buildModuleSymbols } from './src/analyzer/symbols/buildModuleSymbols';", resolveDir: root, loader: 'ts' }, bundle: true, platform: 'node', format: 'cjs', write: false });
- writeFileSync(bundle, result.outputFiles[0].contents);
- api = createRequire(import.meta.url)(bundle);
-} finally { try { unlinkSync(bundle); } catch (error) { if (error.code !== 'ENOENT') throw error; } rmdirSync(scratch); }
+import { loadBenchmarkApi, parseRounds } from './harness.mjs';
+const rounds = parseRounds(15);
+const api = await loadBenchmarkApi({ contents: "export { hostObjectModelForToken } from './src/analyzer/host/hostRegistry'; export { arrayOnlyVariantFunctions, checkAssignmentTypes } from './src/analyzer/diagnostics/rules/assignments'; export { forEachStatementWithHeaders } from './src/analyzer/diagnostics/walker'; export { parseModule } from './src/analyzer/parser/parseModule'; export { buildModuleSymbols } from './src/analyzer/symbols/buildModuleSymbols';", baselineOverrides: 'src/analyzer/diagnostics/rules/assignments.ts', prefix: 'xlide-array-return-rejection-' });
 const rows=[];
 for(const count of [100,1000,10000])for(const mode of ['early-scalar','early-self-read','late-scalar','only-arrays']) {
  const middle='Debug.Print n\n'.repeat(count);

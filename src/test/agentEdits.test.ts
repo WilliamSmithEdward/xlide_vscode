@@ -7,23 +7,11 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import * as vscode from 'vscode';
-import { readModules } from '../vba/projectService';
-import { activate, workbookPath } from './support';
-
-async function invoke(tool: string, input: Record<string, unknown>): Promise<string> {
-	const result = await vscode.lm.invokeTool(tool, {
-		input: { filePath: workbookPath(), ...input },
-		toolInvocationToken: undefined,
-	}, new vscode.CancellationTokenSource().token);
-	return result.content
-		.map((part) => (part instanceof vscode.LanguageModelTextPart ? part.value : ''))
-		.join('');
-}
-
-function source(moduleName: string): string | undefined {
-	return readModules(workbookPath()).find((module) => module.name === moduleName)?.source;
-}
+import {
+	activate,
+	invokeWorkbookTool as invoke,
+	readWorkbookModuleSource as source,
+} from './support';
 
 suite('Editing parts of a module through the agent tools', () => {
 	suiteSetup(async () => {

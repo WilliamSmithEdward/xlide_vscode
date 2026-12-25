@@ -1,8 +1,4 @@
-/** Primitive types that refactoring assigns without Set. */
-const NON_OBJECT_TYPES = new Set([
-	'byte', 'boolean', 'integer', 'long', 'longlong', 'longptr', 'currency',
-	'single', 'double', 'date', 'string', 'variant', 'decimal',
-]);
+import { VBA_VALUE_TYPES as NON_OBJECT_TYPES } from '../runtime/vbaScalarAliases';
 
 /**
  * Refactoring assumes an unknown non-primitive type is a class. Without

@@ -28,6 +28,7 @@ import type { BodyNode, ForBlockNode, ModuleNode , ProcedureNode } from '../../p
 import { isLeafStatement } from '../../parser/nodes';
 import { buildModuleSymbols } from '../../symbols/buildModuleSymbols';
 import { procedureSymbolFor, type PushFn } from '../analysisContext';
+import { VBA_SCALAR_OPERATORS as SCALAR_OPERATORS } from '../vbaRuleTables';
 import type { VbaSymbol } from '../../symbols/symbolModel';
 import {
 	knownLocalLiteralValuesAt,
@@ -56,7 +57,6 @@ import { knownArrayShapesAt, moduleOptionBase, singleCellValue, type FixedArrayB
 import { straightLineAssignments } from '../straightLineValues';
 import { t } from '../../i18n';
 
-const SCALAR_OPERATORS: ReadonlySet<string> = new Set(['=', '<', '>', '<=', '>=', '<>', '+', '-', '*', '/', '\\', '&', '^']);
 
 export function checkVariantValueMisuse(
 	source: string,

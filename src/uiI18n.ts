@@ -7,6 +7,8 @@
 // while VS Code UI translations live in `locales/ui.<lang>.json`.
 // Pure TypeScript with zero `vscode` and zero Node-builtin dependencies.
 
+import { extractPlaceholders as extractUiPlaceholders } from './analyzer/i18n';
+
 export type UiMessageParams = Readonly<Record<string, string | number | boolean | null | undefined>>;
 
 export interface UiLocaleCatalogValidationIssue {
@@ -121,16 +123,6 @@ export function getCanonicalUiMessages(): Readonly<Record<string, string>> {
     return out;
 }
 
-/** Extracts the set of named `{placeholder}` identifiers in a UI message template. */
-function extractUiPlaceholders(template: string): Set<string> {
-    const found = new Set<string>();
-    PLACEHOLDER_RE.lastIndex = 0;
-    let match: RegExpExecArray | null;
-    while ((match = PLACEHOLDER_RE.exec(template)) !== null) {
-        found.add(match[1]);
-    }
-    return found;
-}
 
 /**
  * Translates an extension UI message key using the active UI locale catalog

@@ -29,18 +29,18 @@ import { escapeAttr, escapeHtml, scriptJson } from './webview/html';
 import {
     renderWebviewErrorPageHtml,
     statHtml,
-    WEBVIEW_TOAST_HTML,
-    WEBVIEW_TOAST_SCRIPT,
 } from './webview/page';
 import {
     bindWebviewLanguageRefresh,
     bridgeWebviewMessages,
     createWebviewPanelRegistry,
+    createXlideWebviewPanel,
     registerOwnedPanel,
 } from './webview/panelRegistry';
 import { DebouncedRefresher } from './webview/refresh';
 import { renderStarfallWebviewHtml } from './webview/templates';
 import { errorMessage } from './util/errors';
+import { disposeAll } from './util/disposables';
 import { getActiveUiLanguage, hasActiveUiMessages, uiT } from './uiI18n';
 import './uiI18nWebviewsCatalog';
 
@@ -117,17 +117,12 @@ export function openProjectAnalysisResults(
     let htmlRendered = false;
     let ignoreOwnSettingsRefresh = false;
     let ignoreOwnSettingsRefreshTimer: ReturnType<typeof setTimeout> | undefined;
-    const panel = vscode.window.createWebviewPanel(
+    // retainContextWhenHidden is required: refreshes arrive as postMessage model
+    // updates, so the stored html goes stale and filter/sort state lives in the DOM.
+    const panel = createXlideWebviewPanel(
         'xlideProjectAnalysisResults',
         uiT('ui.webviews.projectAnalysis.panelTitle', { projectName: currentModel.projectName }),
-        vscode.ViewColumn.Active,
-        {
-            enableScripts: true,
-            // Required: refreshes arrive as postMessage model updates, so the
-            // stored html goes stale and filter/sort state lives in the DOM.
-            retainContextWhenHidden: true,
-            localResourceRoots: [],
-        },
+        { retainContextWhenHidden: true },
     );
 
     const updateResult = (nextResult: ProjectAnalysisResult): void => {
@@ -444,9 +439,7 @@ export function openProjectAnalysisResults(
             clearTimeout(ignoreOwnSettingsRefreshTimer);
             ignoreOwnSettingsRefreshTimer = undefined;
         }
-        for (const sub of panelDisposables) {
-            sub.dispose();
-        }
+        disposeAll(panelDisposables);
     });
 
     return panel;
@@ -685,10 +678,8 @@ export function renderProjectAnalysisResultsHtml(
                 ? uiT('ui.webviews.projectAnalysis.rulesSource.file')
                 : uiT('ui.webviews.projectAnalysis.rulesSource.none')),
             projectUntrackedRules: projectUntrackedRulesHtml,
-            toastHtml: WEBVIEW_TOAST_HTML,
             modelJson,
             i18nJson: projectAnalysisI18nJson(),
-            toastScript: WEBVIEW_TOAST_SCRIPT,
         },
         transformLocalizedHtml: localizeProjectAnalysisStaticHtml,
     });

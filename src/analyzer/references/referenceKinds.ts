@@ -14,6 +14,7 @@
 // `ReDim Preserve a(n)` are the honest readwrites (they modify in place).
 
 import { tokenizeCached } from '../lexer/tokenize';
+import { VBA_PARAMETER_MODIFIERS as PARAM_MODIFIERS } from '../lexer/tokenHelpers';
 import type { VbaToken } from '../lexer/tokenKinds';
 import { firstTokenAtOrAfter, tokenWord } from '../lexer/tokenHelpers';
 
@@ -21,7 +22,6 @@ export type ReferenceKind = 'read' | 'write' | 'readwrite';
 
 const DECL_HEADS = new Set(['dim', 'static', 'const', 'private', 'public', 'global', 'friend']);
 const SIGNATURE_HEADS = new Set(['sub', 'function', 'property', 'declare', 'enum', 'type', 'event']);
-const PARAM_MODIFIERS = new Set(['byval', 'byref', 'optional', 'paramarray']);
 
 function isName(t: VbaToken | undefined): boolean {
 	return !!t && (t.kind === 'identifier' || t.kind === 'bracketedIdentifier');

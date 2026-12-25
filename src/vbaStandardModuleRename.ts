@@ -185,7 +185,7 @@ function addQualifiedTypeQualifierLocations(
     }
 }
 
-function compareLocations(a: vscode.Location, b: vscode.Location): number {
+export function compareLocations(a: vscode.Location, b: vscode.Location): number {
     const uriCmp = a.uri.toString().localeCompare(b.uri.toString());
     if (uriCmp !== 0) {
         return uriCmp;

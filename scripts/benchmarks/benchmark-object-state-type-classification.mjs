@@ -1,17 +1,9 @@
-import {build} from 'esbuild';
-import {execFileSync} from 'node:child_process';
-import {dirname,join} from 'node:path';
-import {performance} from 'node:perf_hooks';
-import {writeFileSync,unlinkSync,mkdtempSync,rmdirSync} from 'node:fs';
-import {tmpdir,cpus} from 'node:os';
-import {createRequire} from 'node:module';
+import { performance } from 'node:perf_hooks';
+import { cpus } from 'node:os';
 import assert from 'node:assert/strict';
-const baseline=process.argv.find(s=>s.startsWith('--baseline='))?.slice(11),scratch=mkdtempSync(join(tmpdir(),'xlide-object-classification-')),file=join(scratch,'api.cjs');let a;
-try {
- const plugins=baseline?[{name:'baseline',setup(b){b.onLoad({filter:/[\\/]rules[\\/]objectState\.ts$/},p=>({contents:execFileSync('git',['show',baseline+':src/analyzer/diagnostics/rules/objectState.ts'],{encoding:'utf8'}),loader:'ts',resolveDir:dirname(p.path)}));}}]:[];
- const b=await build({plugins,stdin:{contents:"export {checkObjectVariableNotSet} from './src/analyzer/diagnostics/rules/objectState';export {parseModule} from './src/analyzer/parser/parseModule';export {buildModuleSymbols} from './src/analyzer/symbols/buildModuleSymbols';export {analyzeModule} from './src/analyzer/diagnostics/analyzeModule';",resolveDir:process.cwd(),loader:'ts'},bundle:true,platform:'node',format:'cjs',write:false});
- writeFileSync(file,b.outputFiles[0].contents);a=createRequire(import.meta.url)(file);
-}finally{try{unlinkSync(file)}finally{rmdirSync(scratch)}}
+import { loadBenchmarkApi, parseArgValue } from './harness.mjs';
+const baseline = parseArgValue('--baseline');
+const a = await loadBenchmarkApi({ contents: "export {checkObjectVariableNotSet} from './src/analyzer/diagnostics/rules/objectState';export {parseModule} from './src/analyzer/parser/parseModule';export {buildModuleSymbols} from './src/analyzer/symbols/buildModuleSymbols';export {analyzeModule} from './src/analyzer/diagnostics/analyzeModule';", baselineOverrides: 'src/analyzer/diagnostics/rules/objectState.ts' });
 const rows=[],workCounts=[];
 for(const family of ['functions','module-variable','locals','arrays'])for(const distinct of family==='module-variable'?[false]:[false,true])for(const n of [1,100,1000]){
  let names=0;const classes=Array.from({length:n+1},(_,i)=>({get name(){names++;return 'Class'+i},moduleName:'Class'+i,kind:'class',exhaustive:true,members:[]}));const lines=['Option Explicit'];if(family==='module-variable')lines.push('Private actor As Class0');for(let i=0;i<n;i++){const type='Class'+(distinct?i:0);if(family==='functions'){lines.push('Function P'+i+'() As '+type,'End Function');}else{lines.push('Sub P'+i+'()');if(family==='locals')lines.push('Dim actor As '+type);if(family==='arrays')lines.push('Dim actor(0) As '+type);lines.push('End Sub');}}const source=lines.join('\n')+'\n',mod=a.parseModule(source),symbols=a.buildModuleSymbols('M','standard',source,{parsedModule:mod});

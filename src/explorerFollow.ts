@@ -32,6 +32,7 @@
 // user has moved the tree: a pass then would pull it back to the editor.
 
 import * as vscode from 'vscode';
+import { disposeAll } from './util/disposables';
 import { debounce } from './util/debounce';
 import { moduleIdentityKey, sameProjectPath } from './projectIdentity';
 import type { VbaCaretPosition } from './vbaCaretProcedure';
@@ -383,8 +384,6 @@ export class ExplorerFollow implements vscode.Disposable {
         this._disposed = true;
         this._generation += 1;
         this._run.dispose();
-        for (const disposable of this._disposables) {
-            disposable.dispose();
-        }
+        disposeAll(this._disposables);
     }
 }

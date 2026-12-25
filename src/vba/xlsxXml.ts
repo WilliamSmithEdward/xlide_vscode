@@ -1,6 +1,7 @@
 // XML, A1-reference, dynamic-array metadata, cell-scan, write-splice, and date
 // helpers for OOXML worksheet access (`src/vba/xlsx.ts`).
 
+import { decodeXml } from './ooxml';
 import {
 	MAX_COLUMN,
 	MAX_ROW,
@@ -67,21 +68,7 @@ export function decodeXmlText(text: string): string {
 	// expansion, so a literal CRLF in the file becomes LF while an explicit
 	// &#13; character reference survives as CR.
 	const normalized = text.includes('\r') ? text.replace(/\r\n?/g, '\n') : text;
-	if (!normalized.includes('&')) { return normalized; }
-	return normalized
-		.replace(/&lt;/g, '<')
-		.replace(/&gt;/g, '>')
-		.replace(/&quot;/g, '"')
-		.replace(/&apos;/g, "'")
-		.replace(/&#x([0-9a-fA-F]+);/g, (m, h: string) => {
-			const cp = parseInt(h, 16);
-			return Number.isInteger(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : m;
-		})
-		.replace(/&#(\d+);/g, (m, d: string) => {
-			const cp = Number(d);
-			return Number.isInteger(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : m;
-		})
-		.replace(/&amp;/g, '&');
+	return normalized.includes('&') ? decodeXml(normalized) : normalized;
 }
 
 function encodeXmlText(text: string): string {

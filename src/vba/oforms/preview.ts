@@ -14,7 +14,10 @@ import { siteName, siteId, siteIsContainer, siteCacheIndex, type SiteModel } fro
 import { controlKindOfSite, type FormPackage } from './formPackage';
 import { decodeArrayStrings, effectiveVariousPropertyBits, formatOleColor } from './markup';
 import { parseStdFont } from './formStream';
+import { escapeHtml as esc, scriptJson } from '../../webview/html';
 import { webviewHeadHtml } from '../../webview/page';
+
+export { esc };
 import { getStarfallCss } from '../../webview/starfallCss';
 import { renderWebviewTemplate } from '../../webview/templates';
 import { getActiveUiLanguage, getActiveUiTextDirection, getUiMessageSlice, uiT } from '../../uiI18n';
@@ -76,21 +79,6 @@ const MSFORMS_PANE_EDITORS: Readonly<Record<string, 'color' | 'font' | 'number'>
 	FillColor: 'color', MaskColor: 'color', 'Font.Name': 'font',
 };
 
-export function esc(text: string): string {
-	return text
-		.replace(/&/g, '&amp;')
-		.replace(/</g, '&lt;')
-		.replace(/>/g, '&gt;')
-		.replace(/"/g, '&quot;')
-		.replace(/'/g, '&#39;');
-}
-
-function scriptJson(value: unknown): string {
-	return JSON.stringify(value)
-		.replace(/</g, '\\u003c')
-		.replace(/\u2028/g, '\\u2028')
-		.replace(/\u2029/g, '\\u2029');
-}
 
 function previewNonce(): string {
 	const bytes = new Uint8Array(16);
@@ -688,6 +676,9 @@ export function renderFormSceneHtml(scene: FormScene, options: FormPreviewOption
 			formZoom,
 		})
 		: '';
+	const commonScript = interactive
+		? renderWebviewTemplate('assets/webview/common.js', {})
+		: '';
 	const interactiveScript = interactive
 		? renderWebviewTemplate('assets/webview/formDesigner.js', {})
 		: '';
@@ -828,6 +819,7 @@ ${interactive ? `	<div class="split-grip" id="splitGrip"><button class="grip-btn
 	</script>
 ${interactive ? `	<script type="application/json" id="xlide-designer-bootstrap">${bootstrapJson}</script>
 	<script nonce="${nonce}">
+${commonScript}
 ${interactiveScript}
 	</script>` : ''}
 </body>

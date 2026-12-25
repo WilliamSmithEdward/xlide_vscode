@@ -5,18 +5,18 @@ import { escapeAttr, escapeHtml, scriptJson } from './webview/html';
 import {
     renderWebviewErrorPageHtml,
     renderWebviewMessagePageHtml,
-    WEBVIEW_TOAST_HTML,
-    WEBVIEW_TOAST_SCRIPT,
 } from './webview/page';
 import {
     bindWebviewLanguageRefresh,
     bridgeWebviewMessages,
     createWebviewPanelRegistry,
+    createXlideWebviewPanel,
     registerOwnedPanel,
 } from './webview/panelRegistry';
 import { DebouncedRefresher } from './webview/refresh';
 import { renderStarfallWebviewHtml, renderWebviewTemplate } from './webview/templates';
 import { errorMessage } from './util/errors';
+import { disposeAll } from './util/disposables';
 import { XLIDE_SCHEME, decodeModuleUri, projectIdentityKey } from './xlideFileSystem';
 import { getActiveUiLanguage, hasActiveUiMessages, uiT } from './uiI18n';
 import './uiI18nWebviewsCatalog';
@@ -144,16 +144,11 @@ export function openVbaTestsPanel(
     let disposed = false;
     let renderVersion = 0;
     let actionBusy = false;
-    const panel = vscode.window.createWebviewPanel(
+    // No retainContextWhenHidden: every refresh reassigns webview.html,
+    // and the script restores its filter state from vscode.getState.
+    const panel = createXlideWebviewPanel(
         'xlideVbaTests',
         uiT('ui.webviews.vbaTests.panelTitle', { projectName: path.basename(filePath) }),
-        vscode.ViewColumn.Active,
-        {
-            // No retainContextWhenHidden: every refresh reassigns webview.html,
-            // and the script restores its filter state from vscode.getState.
-            enableScripts: true,
-            localResourceRoots: [],
-        },
     );
     panel.webview.html = renderVbaTestsLoadingHtml(path.basename(filePath));
     const entry: OpenVbaTestsPanelEntry = {
@@ -325,9 +320,7 @@ export function openVbaTestsPanel(
     registerOwnedPanel(context.subscriptions, panel, () => {
         disposed = true;
         openVbaTestsPanels.delete(filePath);
-        for (const sub of panelDisposables) {
-            sub.dispose();
-        }
+        disposeAll(panelDisposables);
     });
 
     return panel;
@@ -436,9 +429,7 @@ export function renderVbaTestsHtml(model: VbaTestsPanelModel): string {
             runHelp: runHelp ? `<p class="helpText">${escapeHtml(runHelp)}</p>` : '',
             testSelection: renderTestSelection(model),
             tagFilters: renderTagFilters(model),
-            toastHtml: WEBVIEW_TOAST_HTML,
             bootstrapJson,
-            toastScript: WEBVIEW_TOAST_SCRIPT,
         },
         localizedReplacements: [
             ['<h1>XLIDE Unit Tests</h1>', `<h1>${escapeHtml(uiT('ui.webviews.vbaTests.heading'))}</h1>`],

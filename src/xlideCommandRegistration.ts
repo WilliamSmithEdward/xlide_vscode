@@ -79,7 +79,7 @@ export function registerXlideCommand<T extends unknown[]>(
         // the window is reloaded); the existing registration keeps the command live.
         console.warn(
             `XLIDE: command '${command}' was already registered; keeping the existing one. `
-            + (err instanceof Error ? err.message : String(err)),
+            + errorMessage(err),
         );
         return new vscode.Disposable(() => { /* existing registration is not ours to dispose */ });
     }
