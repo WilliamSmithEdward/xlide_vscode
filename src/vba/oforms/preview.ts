@@ -688,6 +688,9 @@ export function renderFormSceneHtml(scene: FormScene, options: FormPreviewOption
 			formZoom,
 		})
 		: '';
+	const commonScript = interactive
+		? renderWebviewTemplate('assets/webview/common.js', {})
+		: '';
 	const interactiveScript = interactive
 		? renderWebviewTemplate('assets/webview/formDesigner.js', {})
 		: '';
@@ -828,6 +831,7 @@ ${interactive ? `	<div class="split-grip" id="splitGrip"><button class="grip-btn
 	</script>
 ${interactive ? `	<script type="application/json" id="xlide-designer-bootstrap">${bootstrapJson}</script>
 	<script nonce="${nonce}">
+${commonScript}
 ${interactiveScript}
 	</script>` : ''}
 </body>

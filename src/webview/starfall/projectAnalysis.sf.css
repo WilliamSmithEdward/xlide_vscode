@@ -42,9 +42,7 @@
   }
 
   & .headerActions {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
+    @include xlide-flex-wrap(8px);
     justify-content: flex-end;
   }
 
@@ -209,9 +207,7 @@
   }
 
   & .filters {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
+    @include xlide-flex-wrap(8px);
   }
 
   & .visibleCount {
@@ -265,10 +261,7 @@
   }
 
   & .sortHeaderText {
-    @include xlide-truncate;
-    min-width: 0;
-    line-height: 1.5;
-    padding-block: 1px;
+    @include xlide-trunc-label;
   }
 
   & .sortIndicator {
@@ -283,8 +276,7 @@
     width: 0;
     height: 0;
     margin: 2px auto 0;
-    border-left: 4px solid transparent;
-    border-right: 4px solid transparent;
+    border-inline: 4px solid transparent;
     opacity: 0;
   }
 
@@ -344,6 +336,7 @@
   }
 
   & .severity {
+    min-width: 0;
     font-weight: 600;
     text-transform: capitalize;
     text-overflow: ellipsis;
@@ -430,6 +423,11 @@
   & .submenuChevron {
     margin-inline-start: auto;
     color: var(--sf-color-muted);
+
+    @rtl {
+      display: inline-block;
+      transform: scaleX(-1);
+    }
   }
 
   & .contextSubmenu {
@@ -541,10 +539,8 @@
   }
 
   & .settingsHeaderActions {
-    display: flex;
-    flex-wrap: wrap;
+    @include xlide-flex-wrap(8px);
     justify-content: flex-end;
-    gap: 8px;
   }
 
   & .settingsResetButton {

@@ -7,6 +7,7 @@ import { workspaceUriFor } from './util/workspaceUris';
 import { errorMessage } from './util/errors';
 import { readExtensionTextAsset } from './extensionAssets';
 import { escapeAttr, escapeHtml, scriptJson } from './webview/html';
+import { createXlideWebviewPanel } from './webview/panelRegistry';
 import { renderStarfallWebviewHtml } from './webview/templates';
 import { moduleSearchChangePreview, moduleSearchPreviewer, moduleSearchReplacement, validateModuleSearchMatches,
     type ModuleSearchMatch, type ModuleSearchQuery } from './moduleSearchModel';
@@ -69,8 +70,11 @@ export class ModuleSearchPanel implements vscode.Disposable {
     private disposed = false;
 
     constructor(private readonly deps: CommandDeps, private readonly origin?: XlideNode) {
-        this.panel = vscode.window.createWebviewPanel('xlide.moduleSearch', uiT('ui.webviews.moduleSearch.panelTitle'),
-            vscode.ViewColumn.Beside, { enableScripts: true, localResourceRoots: [], retainContextWhenHidden: true });
+        this.panel = createXlideWebviewPanel(
+            'xlide.moduleSearch',
+            uiT('ui.webviews.moduleSearch.panelTitle'),
+            { viewColumn: vscode.ViewColumn.Beside, retainContextWhenHidden: true },
+        );
         this.panel.webview.html = renderModuleSearchHtml();
         this.disposables.push(
             this.panel.webview.onDidReceiveMessage(message => {

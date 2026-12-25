@@ -27,11 +27,14 @@ import {
 	PRESET_GEOMETRY,
 	PRESET_LABELS,
 	ShapeError,
+	assertShapeNameFree,
+	findUniqueShapeByName,
 	lookOf,
 	restackedIndex,
+	rewriteShapeProperties,
+	shapePropertyUnsupportedError as notFor,
 	withDrawingText as withDrawingTextBody,
 	type ShapeEdit,
-	type ShapeInfo,
 	type PresetShapeType,
 	type ZOrderCommand,
 } from './shapes';
@@ -87,41 +90,27 @@ type Target =
 	| { kind: 'control'; control: FormControl };
 
 function findTarget(shapes: SheetShapes, name: string, sheet: string): Target {
-	const lower = name.toLowerCase();
-	const matches: Target[] = [
-		...shapes.drawing.filter((s) => s.info.name.toLowerCase() === lower).map((shape) => ({ kind: 'drawing' as const, shape })),
-		...shapes.controls.filter((c) => c.info.name.toLowerCase() === lower).map((control) => ({ kind: 'control' as const, control })),
+	const targets: Target[] = [
+		...shapes.drawing.map((shape) => ({ kind: 'drawing' as const, shape })),
+		...shapes.controls.map((control) => ({ kind: 'control' as const, control })),
 	];
-	if (matches.length === 0) {
-		throw new ShapeError(`No shape named '${name}' on sheet '${sheet}'.`);
-	}
-	if (matches.length > 1) {
-		throw new ShapeError(`${matches.length} shapes on sheet '${sheet}' are named '${name}'; rename one in Excel first.`);
-	}
-	return matches[0];
+	return findUniqueShapeByName(
+		targets,
+		(target) => (target.kind === 'drawing' ? target.shape.info.name : target.control.info.name),
+		name,
+		`sheet '${sheet}'`,
+		'Excel',
+	);
 }
 
 function assertNameFree(shapes: SheetShapes, name: string, sheet: string): void {
-	const lower = name.toLowerCase();
-	if ([...shapes.drawing, ...shapes.controls].some((s) => s.info.name.toLowerCase() === lower)) {
-		throw new ShapeError(`Sheet '${sheet}' already has a shape named '${name}'.`);
-	}
-}
-
-/** The refusal for a property a kind of shape does not have. */
-function notFor(shape: ShapeInfo, what: string): ShapeError {
-	return new ShapeError(`'${shape.name}' is a ${shape.kind}, which has no ${what} XLIDE sets.`);
+	assertShapeNameFree([...shapes.drawing, ...shapes.controls], (s) => s.info.name, name, `Sheet '${sheet}'`);
 }
 
 /** A shape element with its properties element rewritten by `change`. */
 function withProperties(elementXml: string, name: string, change: (propsXml: string, propsName: string) => string): string {
-	const openEnd = elementXml.indexOf('>') + 1;
 	const wanted = name === 'xdr:grpSp' ? 'xdr:grpSpPr' : 'xdr:spPr';
-	const props = children(elementXml, openEnd, elementXml.length).find((child) => child.name === wanted);
-	if (!props) {
-		throw new ShapeError(`The shape has no ${wanted}; the drawing part is not one Excel wrote.`);
-	}
-	return splice(elementXml, props, change(elementXml.slice(props.start, props.end), wanted));
+	return rewriteShapeProperties(elementXml, wanted, 'the drawing part is not one Excel wrote', change);
 }
 
 /** The format edits a drawing shape's own element takes: fill, line, font and rotation. */

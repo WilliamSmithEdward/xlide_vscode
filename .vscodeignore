@@ -84,3 +84,4 @@ llms.txt
 .stylelintrc.json
 eslint.config.mjs
 knip.json
+starfall.config.json

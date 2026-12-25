@@ -56,7 +56,6 @@
 
 @layer sf.tokens {
   :root, [data-theme="light"], :host([data-theme="light"]), .light {
-    color-scheme: light;
     --sf-color-primary: #3f34c2;
     --sf-color-brand: #3f34c2;
     --sf-color-on-brand: #eef2ff;
@@ -215,6 +214,8 @@
     --sf-color-designer-mk-str: #ce9178;
     --sf-color-designer-mk-punct: #9a9a9a;
     --sf-color-designer-mk-comment: #6a9955;
+    --sf-color-designer-sash-hover: rgba(14, 99, 156, 0.4);
+    --sf-color-designer-selection-bg: rgba(38, 79, 120, 0.9);
     --sf-color-accent-blue: #2d5f94;
     --sf-color-accent-bg: color-mix(in srgb, #2d5f94 82%, var(--vscode-editor-background, #1e1e1e));
     --sf-color-accent-hover: color-mix(in srgb, #376fa8 84%, var(--vscode-editor-background, #1e1e1e));
@@ -241,292 +242,6 @@
     --sf-z-tooltip: 100;
     --sf-duration-fast: 70ms;
     --sf-duration-base: 120ms;
-  }
-  [data-theme="dark"], :host([data-theme="dark"]), .dark {
-    color-scheme: dark;
-    --sf-color-primary: #8f98fb;
-    --sf-color-brand: #3f36b8;
-    --sf-color-on-brand: #eef2ff;
-    --sf-color-accent: #2ad6ee;
-    --sf-color-secondary: #b494fb;
-    --sf-color-success: #34d399;
-    --sf-color-warning: #fbbf24;
-    --sf-color-danger: #f87171;
-    --sf-color-info: #60a5fa;
-    --sf-color-bg: #070b16;
-    --sf-color-surface: #0d1426;
-    --sf-color-surface-2: #141e36;
-    --sf-color-surface-3: #1d2a49;
-    --sf-color-fg: #dce4f2;
-    --sf-color-muted: #94a6c2;
-    --sf-color-subtle: #8295b5;
-    --sf-color-border: #1e293b;
-    --sf-color-border-strong: #334155;
-    --sf-shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.35);
-    --sf-shadow-sm: 0 2px 6px -1px rgb(0 0 0 / 0.45);
-    --sf-shadow-md: 0 8px 20px -4px rgb(0 0 0 / 0.55);
-    --sf-shadow-lg: 0 16px 36px -8px rgb(0 0 0 / 0.65);
-    --sf-shadow-xl: 0 28px 60px -12px rgb(0 0 0 / 0.75);
-    --sf-shadow-2xl: 0 32px 64px -12px rgb(0 0 0 / 0.82);
-    --sf-shadow-glow: 0 0 32px -4px color-mix(in oklab, var(--sf-color-primary) 50%, transparent);
-    --sf-color-bg: var(--vscode-editor-background, #1e1e1e);
-    --sf-color-fg: var(--vscode-foreground, #cccccc);
-    --sf-color-editor-fg: var(--vscode-editor-foreground, var(--vscode-foreground, #cccccc));
-    --sf-color-muted: var(--vscode-descriptionForeground, #9d9d9d);
-    --sf-color-disabled-fg: var(--vscode-disabledForeground, #777777);
-    --sf-color-surface: var(--vscode-sideBar-background, #252526);
-    --sf-color-surface-elevated: var(--vscode-editorWidget-background, var(--vscode-editor-background, #252526));
-    --sf-color-surface-sidebar-elevated: var(--vscode-editorWidget-background, var(--vscode-sideBar-background, #252526));
-    --sf-color-widget-fg: var(--vscode-editorWidget-foreground, var(--vscode-editor-foreground, #cccccc));
-    --sf-color-surface-hover: var(--vscode-list-hoverBackground, #2a2d2e);
-    --sf-color-surface-active: var(--vscode-list-activeSelectionBackground, #094771);
-    --sf-color-surface-active-fg: var(--vscode-list-activeSelectionForeground, #ffffff);
-    --sf-color-border: var(--vscode-panel-border, #3c3c3c);
-    --sf-color-widget-border: var(--vscode-editorWidget-border, var(--vscode-widget-border, var(--vscode-panel-border, #454545)));
-    --sf-color-sidebar-title: var(--vscode-sideBarTitle-foreground, var(--vscode-foreground, #cccccc));
-    --sf-color-sidebar-header-bg: var(--vscode-sideBarSectionHeader-background, #252526);
-    --sf-color-sidebar-header-border: var(--vscode-sideBarSectionHeader-border, var(--vscode-panel-border, #3c3c3c));
-    --sf-color-toolbar-hover: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.2));
-    --sf-color-quote-bg: var(--vscode-textBlockQuote-background, rgba(127, 127, 127, 0.1));
-    --sf-color-focus: var(--vscode-focusBorder, #007fd4);
-    --sf-color-sash-hover: var(--vscode-sash-hoverBorder, var(--vscode-focusBorder, #007fd4));
-    --sf-color-link: var(--vscode-textLink-foreground, #3794ff);
-    --sf-color-link-hover: var(--vscode-textLink-activeForeground, var(--vscode-textLink-foreground, #3794ff));
-    --sf-color-input-bg: var(--vscode-input-background, #3c3c3c);
-    --sf-color-input-fg: var(--vscode-input-foreground, #cccccc);
-    --sf-color-input-border: var(--vscode-input-border, var(--vscode-panel-border, #3c3c3c));
-    --sf-color-dropdown-bg: var(--vscode-dropdown-background, #3c3c3c);
-    --sf-color-dropdown-fg: var(--vscode-dropdown-foreground, #f0f0f0);
-    --sf-color-dropdown-border: var(--vscode-dropdown-border, var(--vscode-input-border, #3c3c3c));
-    --sf-color-menu-bg: var(--vscode-menu-background, var(--vscode-editor-background, #252526));
-    --sf-color-menu-fg: var(--vscode-menu-foreground, var(--vscode-foreground, #cccccc));
-    --sf-color-menu-border: var(--vscode-menu-border, var(--vscode-panel-border, #3c3c3c));
-    --sf-color-menu-sel-bg: var(--vscode-menu-selectionBackground, var(--vscode-list-hoverBackground, #094771));
-    --sf-color-menu-sel-fg: var(--vscode-menu-selectionForeground, var(--vscode-foreground, #ffffff));
-    --sf-color-menu-sep: var(--vscode-menu-separatorBackground, var(--vscode-panel-border, #3c3c3c));
-    --sf-color-btn-bg: var(--vscode-button-background, #0e639c);
-    --sf-color-btn-hover: var(--vscode-button-hoverBackground, #1177bb);
-    --sf-color-btn-fg: var(--vscode-button-foreground, #ffffff);
-    --sf-color-btn-border: var(--vscode-button-border, transparent);
-    --sf-color-btn-panel-border: var(--vscode-button-border, var(--vscode-panel-border, #3c3c3c));
-    --sf-color-btn-secondary-bg: var(--vscode-button-secondaryBackground, #3a3d41);
-    --sf-color-btn-secondary-fg: var(--vscode-button-secondaryForeground, #ffffff);
-    --sf-color-btn-secondary-hover: var(--vscode-button-secondaryHoverBackground, #45494e);
-    --sf-color-checkbox-select: var(--vscode-checkbox-selectBackground, color-mix(in srgb, #2d5f94 82%, var(--vscode-editor-background, #1e1e1e)));
-    --sf-color-notif-bg: var(--vscode-notifications-background, #252526);
-    --sf-color-notif-fg: var(--vscode-notifications-foreground, #cccccc);
-    --sf-color-error: var(--vscode-editorError-foreground, var(--vscode-errorForeground, #f48771));
-    --sf-color-error-fg: var(--vscode-errorForeground, #f48771);
-    --sf-color-error-bg: var(--vscode-inputValidation-errorBackground, #5a1d1d);
-    --sf-color-error-border: var(--vscode-inputValidation-errorBorder, #be1100);
-    --sf-color-warn: var(--vscode-editorWarning-foreground, #cca700);
-    --sf-color-warn-queued: var(--vscode-testing-iconQueued, var(--vscode-editorWarning-foreground, #cca700));
-    --sf-color-info: var(--vscode-editorInfo-foreground, #3794ff);
-    --sf-color-success: var(--vscode-testing-iconPassed, #73c991);
-    --sf-color-fail: var(--vscode-testing-iconFailed, #f14c4c);
-    --sf-color-errored: var(--vscode-testing-iconErrored, #f14c4c);
-    --sf-color-skipped: var(--vscode-testing-iconSkipped, #cca700);
-    --sf-color-git-added: var(--vscode-gitDecoration-addedResourceForeground, #6b6);
-    --sf-color-git-modified: var(--vscode-gitDecoration-modifiedResourceForeground, #e2c08d);
-    --sf-color-git-deleted: var(--vscode-gitDecoration-deletedResourceForeground, #e66);
-    --sf-color-diff-add-bg: var(--vscode-diffEditor-insertedLineBackground, rgba(0, 255, 0, 0.09));
-    --sf-color-diff-del-bg: var(--vscode-diffEditor-removedLineBackground, rgba(255, 0, 0, 0.09));
-    --sf-color-diff-add-text: var(--vscode-diffEditor-insertedTextBackground, rgba(0, 255, 0, 0.33));
-    --sf-color-diff-del-text: var(--vscode-diffEditor-removedTextBackground, rgba(255, 0, 0, 0.33));
-    --sf-color-find-match: var(--vscode-editor-findMatchHighlightBackground, #725c00);
-    --sf-color-pq-accent: #217346;
-    --sf-color-pq-ok: #3fb950;
-    --sf-color-pq-empty: #8b949e;
-    --sf-color-designer-canvas: #808080;
-    --sf-color-designer-surface: #252526;
-    --sf-color-designer-bar: #2d2d2d;
-    --sf-color-designer-editor: #1e1e1e;
-    --sf-color-designer-input: #3c3c3c;
-    --sf-color-designer-fg: #cccccc;
-    --sf-color-designer-fg-strong: #ffffff;
-    --sf-color-designer-muted: #9a9a9a;
-    --sf-color-designer-border: #555555;
-    --sf-color-designer-control-fg: #dddddd;
-    --sf-color-designer-muted-border: #4a4a4a;
-    --sf-color-designer-code-fg: #d4d4d4;
-    --sf-color-designer-ole-fg: #595959;
-    --sf-color-designer-diag: #ff6b6b;
-    --sf-color-designer-picked-at: #cfe3f5;
-    --sf-color-designer-mk-tag: #569cd6;
-    --sf-color-designer-mk-attr: #9cdcfe;
-    --sf-color-designer-mk-str: #ce9178;
-    --sf-color-designer-mk-punct: #9a9a9a;
-    --sf-color-designer-mk-comment: #6a9955;
-    --sf-color-accent-blue: #2d5f94;
-    --sf-color-accent-bg: color-mix(in srgb, #2d5f94 82%, var(--vscode-editor-background, #1e1e1e));
-    --sf-color-accent-hover: color-mix(in srgb, #376fa8 84%, var(--vscode-editor-background, #1e1e1e));
-    --sf-color-accent-border: color-mix(in srgb, #2d5f94 78%, var(--vscode-panel-border, #3c3c3c));
-    --sf-color-sidebar-accent-bg: color-mix(in srgb, #2d5f94 82%, var(--vscode-sideBar-background, #252526));
-    --sf-color-sidebar-accent-hover: color-mix(in srgb, #376fa8 84%, var(--vscode-sideBar-background, #252526));
-    --sf-color-sidebar-accent-border: color-mix(in srgb, #2d5f94 72%, var(--vscode-dropdown-border, #3c3c3c));
-    --sf-color-backdrop: rgba(0, 0, 0, 0.45);
-    --sf-font-ui: var(--vscode-font-family, system-ui, -apple-system, sans-serif);
-    --sf-font-mono: var(--vscode-editor-font-family, ui-monospace, Consolas, monospace);
-    --sf-font-size-ui: var(--vscode-font-size, 13px);
-    --sf-font-size-mono: var(--vscode-editor-font-size, 12px);
-    --sf-radius-2xs: 2px;
-    --sf-radius-xs: 3px;
-    --sf-radius-sm: 4px;
-    --sf-radius-md: 6px;
-    --sf-radius-pill: 999px;
-    --sf-shadow-sm: 0 4px 12px rgba(0, 0, 0, 0.28);
-    --sf-shadow-md: 0 8px 22px rgba(0, 0, 0, 0.32);
-    --sf-shadow-lg: 0 12px 28px rgba(0, 0, 0, 0.45);
-    --sf-z-sticky: 10;
-    --sf-z-menu: 40;
-    --sf-z-dialog: 50;
-    --sf-z-tooltip: 100;
-    --sf-duration-fast: 70ms;
-    --sf-duration-base: 120ms;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]):not(.light) {
-      color-scheme: dark;
-      --sf-color-primary: #8f98fb;
-      --sf-color-brand: #3f36b8;
-      --sf-color-on-brand: #eef2ff;
-      --sf-color-accent: #2ad6ee;
-      --sf-color-secondary: #b494fb;
-      --sf-color-success: #34d399;
-      --sf-color-warning: #fbbf24;
-      --sf-color-danger: #f87171;
-      --sf-color-info: #60a5fa;
-      --sf-color-bg: #070b16;
-      --sf-color-surface: #0d1426;
-      --sf-color-surface-2: #141e36;
-      --sf-color-surface-3: #1d2a49;
-      --sf-color-fg: #dce4f2;
-      --sf-color-muted: #94a6c2;
-      --sf-color-subtle: #8295b5;
-      --sf-color-border: #1e293b;
-      --sf-color-border-strong: #334155;
-      --sf-shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.35);
-      --sf-shadow-sm: 0 2px 6px -1px rgb(0 0 0 / 0.45);
-      --sf-shadow-md: 0 8px 20px -4px rgb(0 0 0 / 0.55);
-      --sf-shadow-lg: 0 16px 36px -8px rgb(0 0 0 / 0.65);
-      --sf-shadow-xl: 0 28px 60px -12px rgb(0 0 0 / 0.75);
-      --sf-shadow-2xl: 0 32px 64px -12px rgb(0 0 0 / 0.82);
-      --sf-shadow-glow: 0 0 32px -4px color-mix(in oklab, var(--sf-color-primary) 50%, transparent);
-      --sf-color-bg: var(--vscode-editor-background, #1e1e1e);
-      --sf-color-fg: var(--vscode-foreground, #cccccc);
-      --sf-color-editor-fg: var(--vscode-editor-foreground, var(--vscode-foreground, #cccccc));
-      --sf-color-muted: var(--vscode-descriptionForeground, #9d9d9d);
-      --sf-color-disabled-fg: var(--vscode-disabledForeground, #777777);
-      --sf-color-surface: var(--vscode-sideBar-background, #252526);
-      --sf-color-surface-elevated: var(--vscode-editorWidget-background, var(--vscode-editor-background, #252526));
-      --sf-color-surface-sidebar-elevated: var(--vscode-editorWidget-background, var(--vscode-sideBar-background, #252526));
-      --sf-color-widget-fg: var(--vscode-editorWidget-foreground, var(--vscode-editor-foreground, #cccccc));
-      --sf-color-surface-hover: var(--vscode-list-hoverBackground, #2a2d2e);
-      --sf-color-surface-active: var(--vscode-list-activeSelectionBackground, #094771);
-      --sf-color-surface-active-fg: var(--vscode-list-activeSelectionForeground, #ffffff);
-      --sf-color-border: var(--vscode-panel-border, #3c3c3c);
-      --sf-color-widget-border: var(--vscode-editorWidget-border, var(--vscode-widget-border, var(--vscode-panel-border, #454545)));
-      --sf-color-sidebar-title: var(--vscode-sideBarTitle-foreground, var(--vscode-foreground, #cccccc));
-      --sf-color-sidebar-header-bg: var(--vscode-sideBarSectionHeader-background, #252526);
-      --sf-color-sidebar-header-border: var(--vscode-sideBarSectionHeader-border, var(--vscode-panel-border, #3c3c3c));
-      --sf-color-toolbar-hover: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.2));
-      --sf-color-quote-bg: var(--vscode-textBlockQuote-background, rgba(127, 127, 127, 0.1));
-      --sf-color-focus: var(--vscode-focusBorder, #007fd4);
-      --sf-color-sash-hover: var(--vscode-sash-hoverBorder, var(--vscode-focusBorder, #007fd4));
-      --sf-color-link: var(--vscode-textLink-foreground, #3794ff);
-      --sf-color-link-hover: var(--vscode-textLink-activeForeground, var(--vscode-textLink-foreground, #3794ff));
-      --sf-color-input-bg: var(--vscode-input-background, #3c3c3c);
-      --sf-color-input-fg: var(--vscode-input-foreground, #cccccc);
-      --sf-color-input-border: var(--vscode-input-border, var(--vscode-panel-border, #3c3c3c));
-      --sf-color-dropdown-bg: var(--vscode-dropdown-background, #3c3c3c);
-      --sf-color-dropdown-fg: var(--vscode-dropdown-foreground, #f0f0f0);
-      --sf-color-dropdown-border: var(--vscode-dropdown-border, var(--vscode-input-border, #3c3c3c));
-      --sf-color-menu-bg: var(--vscode-menu-background, var(--vscode-editor-background, #252526));
-      --sf-color-menu-fg: var(--vscode-menu-foreground, var(--vscode-foreground, #cccccc));
-      --sf-color-menu-border: var(--vscode-menu-border, var(--vscode-panel-border, #3c3c3c));
-      --sf-color-menu-sel-bg: var(--vscode-menu-selectionBackground, var(--vscode-list-hoverBackground, #094771));
-      --sf-color-menu-sel-fg: var(--vscode-menu-selectionForeground, var(--vscode-foreground, #ffffff));
-      --sf-color-menu-sep: var(--vscode-menu-separatorBackground, var(--vscode-panel-border, #3c3c3c));
-      --sf-color-btn-bg: var(--vscode-button-background, #0e639c);
-      --sf-color-btn-hover: var(--vscode-button-hoverBackground, #1177bb);
-      --sf-color-btn-fg: var(--vscode-button-foreground, #ffffff);
-      --sf-color-btn-border: var(--vscode-button-border, transparent);
-      --sf-color-btn-panel-border: var(--vscode-button-border, var(--vscode-panel-border, #3c3c3c));
-      --sf-color-btn-secondary-bg: var(--vscode-button-secondaryBackground, #3a3d41);
-      --sf-color-btn-secondary-fg: var(--vscode-button-secondaryForeground, #ffffff);
-      --sf-color-btn-secondary-hover: var(--vscode-button-secondaryHoverBackground, #45494e);
-      --sf-color-checkbox-select: var(--vscode-checkbox-selectBackground, color-mix(in srgb, #2d5f94 82%, var(--vscode-editor-background, #1e1e1e)));
-      --sf-color-notif-bg: var(--vscode-notifications-background, #252526);
-      --sf-color-notif-fg: var(--vscode-notifications-foreground, #cccccc);
-      --sf-color-error: var(--vscode-editorError-foreground, var(--vscode-errorForeground, #f48771));
-      --sf-color-error-fg: var(--vscode-errorForeground, #f48771);
-      --sf-color-error-bg: var(--vscode-inputValidation-errorBackground, #5a1d1d);
-      --sf-color-error-border: var(--vscode-inputValidation-errorBorder, #be1100);
-      --sf-color-warn: var(--vscode-editorWarning-foreground, #cca700);
-      --sf-color-warn-queued: var(--vscode-testing-iconQueued, var(--vscode-editorWarning-foreground, #cca700));
-      --sf-color-info: var(--vscode-editorInfo-foreground, #3794ff);
-      --sf-color-success: var(--vscode-testing-iconPassed, #73c991);
-      --sf-color-fail: var(--vscode-testing-iconFailed, #f14c4c);
-      --sf-color-errored: var(--vscode-testing-iconErrored, #f14c4c);
-      --sf-color-skipped: var(--vscode-testing-iconSkipped, #cca700);
-      --sf-color-git-added: var(--vscode-gitDecoration-addedResourceForeground, #6b6);
-      --sf-color-git-modified: var(--vscode-gitDecoration-modifiedResourceForeground, #e2c08d);
-      --sf-color-git-deleted: var(--vscode-gitDecoration-deletedResourceForeground, #e66);
-      --sf-color-diff-add-bg: var(--vscode-diffEditor-insertedLineBackground, rgba(0, 255, 0, 0.09));
-      --sf-color-diff-del-bg: var(--vscode-diffEditor-removedLineBackground, rgba(255, 0, 0, 0.09));
-      --sf-color-diff-add-text: var(--vscode-diffEditor-insertedTextBackground, rgba(0, 255, 0, 0.33));
-      --sf-color-diff-del-text: var(--vscode-diffEditor-removedTextBackground, rgba(255, 0, 0, 0.33));
-      --sf-color-find-match: var(--vscode-editor-findMatchHighlightBackground, #725c00);
-      --sf-color-pq-accent: #217346;
-      --sf-color-pq-ok: #3fb950;
-      --sf-color-pq-empty: #8b949e;
-      --sf-color-designer-canvas: #808080;
-      --sf-color-designer-surface: #252526;
-      --sf-color-designer-bar: #2d2d2d;
-      --sf-color-designer-editor: #1e1e1e;
-      --sf-color-designer-input: #3c3c3c;
-      --sf-color-designer-fg: #cccccc;
-      --sf-color-designer-fg-strong: #ffffff;
-      --sf-color-designer-muted: #9a9a9a;
-      --sf-color-designer-border: #555555;
-      --sf-color-designer-control-fg: #dddddd;
-      --sf-color-designer-muted-border: #4a4a4a;
-      --sf-color-designer-code-fg: #d4d4d4;
-      --sf-color-designer-ole-fg: #595959;
-      --sf-color-designer-diag: #ff6b6b;
-      --sf-color-designer-picked-at: #cfe3f5;
-      --sf-color-designer-mk-tag: #569cd6;
-      --sf-color-designer-mk-attr: #9cdcfe;
-      --sf-color-designer-mk-str: #ce9178;
-      --sf-color-designer-mk-punct: #9a9a9a;
-      --sf-color-designer-mk-comment: #6a9955;
-      --sf-color-accent-blue: #2d5f94;
-      --sf-color-accent-bg: color-mix(in srgb, #2d5f94 82%, var(--vscode-editor-background, #1e1e1e));
-      --sf-color-accent-hover: color-mix(in srgb, #376fa8 84%, var(--vscode-editor-background, #1e1e1e));
-      --sf-color-accent-border: color-mix(in srgb, #2d5f94 78%, var(--vscode-panel-border, #3c3c3c));
-      --sf-color-sidebar-accent-bg: color-mix(in srgb, #2d5f94 82%, var(--vscode-sideBar-background, #252526));
-      --sf-color-sidebar-accent-hover: color-mix(in srgb, #376fa8 84%, var(--vscode-sideBar-background, #252526));
-      --sf-color-sidebar-accent-border: color-mix(in srgb, #2d5f94 72%, var(--vscode-dropdown-border, #3c3c3c));
-      --sf-color-backdrop: rgba(0, 0, 0, 0.45);
-      --sf-font-ui: var(--vscode-font-family, system-ui, -apple-system, sans-serif);
-      --sf-font-mono: var(--vscode-editor-font-family, ui-monospace, Consolas, monospace);
-      --sf-font-size-ui: var(--vscode-font-size, 13px);
-      --sf-font-size-mono: var(--vscode-editor-font-size, 12px);
-      --sf-radius-2xs: 2px;
-      --sf-radius-xs: 3px;
-      --sf-radius-sm: 4px;
-      --sf-radius-md: 6px;
-      --sf-radius-pill: 999px;
-      --sf-shadow-sm: 0 4px 12px rgba(0, 0, 0, 0.28);
-      --sf-shadow-md: 0 8px 22px rgba(0, 0, 0, 0.32);
-      --sf-shadow-lg: 0 12px 28px rgba(0, 0, 0, 0.45);
-      --sf-z-sticky: 10;
-      --sf-z-menu: 40;
-      --sf-z-dialog: 50;
-      --sf-z-tooltip: 100;
-      --sf-duration-fast: 70ms;
-      --sf-duration-base: 120ms;
-    }
   }
 }
 
@@ -1540,7 +1255,7 @@
     font-family: var(--sf-font-mono);
     font-size: 12px;
     line-height: 1.45;
-    text-align: left;
+    text-align: start;
   }
 
   [data-sf~="xlide-sidebar-page"] .agentText {
@@ -1662,10 +1377,13 @@
   }
 
   [data-sf~="xlide-analysis-page"] .headerActions {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
     justify-content: flex-end;
+  }
+
+  [data-sf~="xlide-analysis-page"] .headerActions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
   }
 
   [data-sf~="xlide-analysis-page"] .actionButton, [data-sf~="xlide-analysis-page"] .filterButton, [data-sf~="xlide-analysis-page"] .moduleFilter, [data-sf~="xlide-analysis-page"] .secondaryButton {
@@ -1841,8 +1559,8 @@
 
   [data-sf~="xlide-analysis-page"] .filters {
     display: flex;
-    gap: 8px;
     flex-wrap: wrap;
+    gap: 8px;
   }
 
   [data-sf~="xlide-analysis-page"] .visibleCount {
@@ -1922,8 +1640,7 @@
     width: 0;
     height: 0;
     margin: 2px auto 0;
-    border-left: 4px solid transparent;
-    border-right: 4px solid transparent;
+    border-inline: 4px solid transparent;
     opacity: 0;
   }
 
@@ -1986,6 +1703,7 @@
   }
 
   [data-sf~="xlide-analysis-page"] .severity {
+    min-width: 0;
     font-weight: 600;
     text-transform: capitalize;
     text-overflow: ellipsis;
@@ -2079,6 +1797,11 @@
   [data-sf~="xlide-analysis-page"] .submenuChevron {
     margin-inline-start: auto;
     color: var(--sf-color-muted);
+  }
+
+  [dir="rtl"] [data-sf~="xlide-analysis-page"] .submenuChevron, [data-sf~="xlide-analysis-page"] .submenuChevron[dir="rtl"] {
+    display: inline-block;
+    transform: scaleX(-1);
   }
 
   [data-sf~="xlide-analysis-page"] .contextSubmenu {
@@ -2210,9 +1933,12 @@
   }
 
   [data-sf~="xlide-analysis-page"] .settingsHeaderActions {
+    justify-content: flex-end;
+  }
+
+  [data-sf~="xlide-analysis-page"] .settingsHeaderActions {
     display: flex;
     flex-wrap: wrap;
-    justify-content: flex-end;
     gap: 8px;
   }
 
@@ -2570,7 +2296,7 @@
     justify-content: space-between;
   }
 
-  [data-sf~="xlide-vba-tests-page"] .testListHeader {
+  [data-sf~="xlide-vba-tests-page"] .testListHeader, [data-sf~="xlide-vba-tests-page"] .filterColumnHeader {
     flex-wrap: wrap;
     justify-content: space-between;
     min-height: 30px;
@@ -2595,12 +2321,6 @@
     display: grid;
     gap: 8px;
     min-width: 0;
-  }
-
-  [data-sf~="xlide-vba-tests-page"] .filterColumnHeader {
-    flex-wrap: wrap;
-    justify-content: space-between;
-    min-height: 30px;
   }
 
   [data-sf~="xlide-vba-tests-page"] .filterColumnTitle {
@@ -2711,6 +2431,10 @@
     white-space: nowrap;
   }
 
+  [dir="rtl"] [data-sf~="xlide-vba-tests-page"] .testName, [data-sf~="xlide-vba-tests-page"] .testName[dir="rtl"] {
+    text-align: right;
+  }
+
   [data-sf~="xlide-vba-tests-page"] .testMeta, [data-sf~="xlide-vba-tests-page"] .testTags {
     line-height: 1.45;
     padding-block: 1px;
@@ -2731,6 +2455,10 @@
   [data-sf~="xlide-vba-tests-page"] .testMeta {
     direction: ltr;
     unicode-bidi: isolate;
+  }
+
+  [dir="rtl"] [data-sf~="xlide-vba-tests-page"] .testMeta, [data-sf~="xlide-vba-tests-page"] .testMeta[dir="rtl"] {
+    text-align: right;
   }
 
   [data-sf~="xlide-vba-tests-page"] .testTags {
@@ -2886,10 +2614,13 @@
   }
 
   [data-sf~="xlide-test-results-page"] .actions {
+    justify-content: flex-end;
+  }
+
+  [data-sf~="xlide-test-results-page"] .actions {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-    justify-content: flex-end;
   }
 
   [data-sf~="xlide-test-results-page"] .stats {
@@ -2964,7 +2695,7 @@
     background: transparent;
     font: inherit;
     font-weight: 650;
-    text-align: left;
+    text-align: start;
     cursor: pointer;
     text-decoration: underline;
     text-underline-offset: 2px;
@@ -3030,10 +2761,14 @@
     color: var(--sf-color-fg);
   }
 
+  [dir="rtl"] [data-sf~="xlide-test-results-page"] .meta, [dir="rtl"] [data-sf~="xlide-test-results-page"] .contract, [data-sf~="xlide-test-results-page"] .meta[dir="rtl"], [data-sf~="xlide-test-results-page"] .contract[dir="rtl"] {
+    text-align: right;
+  }
+
   [data-sf~="xlide-test-results-page"] .outputLine {
-    padding-left: 10px;
-    border-left: 2px solid var(--sf-color-border);
-    text-align: left;
+    padding-inline-start: 10px;
+    border-inline-start: 2px solid var(--sf-color-border);
+    text-align: start;
   }
 
   [data-sf~="xlide-test-results-page"] .status {
@@ -3326,6 +3061,10 @@
     grid-template-rows: auto auto 1fr;
   }
 
+  [dir="rtl"] [data-sf~="xlide-module-sync-page"] aside, [data-sf~="xlide-module-sync-page"] aside[dir="rtl"] {
+    direction: rtl;
+  }
+
   [data-sf~="xlide-module-sync-page"] #subtitle, [data-sf~="xlide-module-sync-page"] #folderValue, [data-sf~="xlide-module-sync-page"] .diff-head, [data-sf~="xlide-module-sync-page"] .diff, [data-sf~="xlide-module-sync-page"] .line, [data-sf~="xlide-module-sync-page"] .ln, [data-sf~="xlide-module-sync-page"] pre, [data-sf~="xlide-module-sync-page"] #leftTitle, [data-sf~="xlide-module-sync-page"] #rightTitle, [data-sf~="xlide-module-sync-page"] .itemText .name {
     direction: ltr;
     unicode-bidi: isolate;
@@ -3334,8 +3073,7 @@
   [data-sf~="xlide-module-sync-page"] .splitter {
     cursor: col-resize;
     background: color-mix(in srgb, var(--sync-border) 45%, transparent);
-    border-left: 1px solid var(--sync-border);
-    border-right: 1px solid var(--sync-border);
+    border-inline: 1px solid var(--sync-border);
   }
 
   [data-sf~="xlide-module-sync-page"] .splitter:hover, [data-sf~="xlide-module-sync-page"] .splitter.dragging {
@@ -3530,7 +3268,7 @@
   }
 
   [data-sf~="xlide-module-sync-page"] .diff-head-gutter {
-    border-right: 1px solid var(--sync-border);
+    border-inline-end: 1px solid var(--sync-border);
   }
 
   [data-sf~="xlide-module-sync-page"] .diff-title-wrap {
@@ -3574,8 +3312,7 @@
 
   [data-sf~="xlide-module-sync-page"] .diffCanvas > .line {
     position: absolute;
-    left: 0;
-    right: 0;
+    inset-inline: 0;
   }
 
   [data-sf~="xlide-module-sync-page"] .line {
@@ -3587,10 +3324,10 @@
 
   [data-sf~="xlide-module-sync-page"] .ln {
     color: var(--sf-color-muted);
-    text-align: right;
+    text-align: end;
     padding: 2px 8px;
     user-select: none;
-    border-right: 1px solid var(--sync-border);
+    border-inline-end: 1px solid var(--sync-border);
   }
 
   [data-sf~="xlide-module-sync-page"] pre {
@@ -3645,6 +3382,13 @@
     opacity: 0;
     transform: translateY(2px);
     transition: opacity var(--sf-duration-fast) ease, transform var(--sf-duration-fast) ease;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [data-sf~="xlide-module-sync-page"] .quickTooltip {
+      transition: none;
+      animation: none;
+    }
   }
 
   [data-sf~="xlide-module-sync-page"] .quickTooltip.visible {
@@ -3768,7 +3512,7 @@
     overflow-wrap: anywhere;
     margin-block: 4px;
     margin-inline: 24px 0;
-    text-align: left;
+    text-align: start;
   }
 
   [data-sf~="xlide-search-page"] .snippet, [data-sf~="xlide-search-page"] .replacement {
@@ -3780,8 +3524,8 @@
     display: flex;
     gap: 12px;
     padding: 6px 8px;
-    border-left: 3px solid;
-    text-align: left;
+    border-inline-start: 3px solid;
+    text-align: start;
   }
 
   [data-sf~="xlide-search-page"] .diff-line {
@@ -3804,7 +3548,7 @@
     min-width: 0;
     overflow-wrap: anywhere;
     white-space: pre-wrap;
-    text-align: left;
+    text-align: start;
   }
 
   [data-sf~="xlide-search-page"] .diff-line code {
@@ -4097,15 +3841,17 @@
 
   [data-sf~="xlide-shape-page"] .actions {
     position: fixed;
-    left: 0;
-    right: 0;
+    inset-inline: 0;
     bottom: 0;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
     padding: 12px 16px;
     border-top: 1px solid var(--sf-color-border);
     background: var(--sf-color-bg);
+  }
+
+  [data-sf~="xlide-shape-page"] .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
   }
 
   [data-sf~="xlide-shape-page"] .spacer {
@@ -4173,6 +3919,7 @@
 
   [data-sf~="xlide-pq-preview"] .center-content {
     flex: 1;
+    min-height: 0;
     overflow: auto;
     padding: 10px;
     display: flex;
@@ -4263,6 +4010,13 @@
     animation: xlideSpin 0.8s linear infinite;
     vertical-align: middle;
     margin-inline-end: 6px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [data-sf~="xlide-pq-preview"] .spinner {
+      transition: none;
+      animation: none;
+    }
   }
 
   [data-sf~="xlide-pq-preview"] table.grid {
@@ -4357,7 +4111,7 @@
   [data-sf~="xlide-pq-preview"] table.grid th.rn, [data-sf~="xlide-pq-preview"] table.grid td.rn {
     color: var(--sf-color-muted);
     width: 36px;
-    text-align: right;
+    text-align: end;
     background: var(--sf-color-surface);
     cursor: default;
   }
@@ -4575,8 +4329,8 @@
 
   [data-sf~="xlide-pq-preview"] .prop-name-row {
     display: flex;
-    gap: 4px;
     align-items: center;
+    gap: 4px;
   }
 
   [data-sf~="xlide-pq-preview"] .prop-name-row input {
@@ -4619,6 +4373,13 @@
     flex-shrink: 0;
     opacity: 0.72;
     transition: opacity var(--sf-duration-base);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [data-sf~="xlide-pq-preview"] .step-actions {
+      transition: none;
+      animation: none;
+    }
   }
 
   [data-sf~="xlide-pq-preview"] .step-item:hover .step-actions, [data-sf~="xlide-pq-preview"] .step-item.selected .step-actions, [data-sf~="xlide-pq-preview"] .step-item:focus-within .step-actions {
@@ -4670,7 +4431,7 @@
   }
 
   [data-sf~="xlide-pq-preview"] #fxInput, [data-sf~="xlide-pq-preview"] #codeEditor {
-    text-align: left;
+    text-align: start;
   }
 
   [data-sf~="xlide-pq-preview"] .empty-state {
@@ -4694,6 +4455,7 @@
   [data-sf~="xlide-pq-preview"] .dep-wrap {
     overflow: auto;
     flex: 1;
+    min-height: 0;
   }
 
   [data-sf~="xlide-pq-preview"] .dep-svg {
@@ -4718,15 +4480,6 @@
 
   [data-sf~="xlide-pq-preview"] .hidden {
     display: none;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    [data-sf~="xlide-pq-preview"] .spinner {
-      animation: none;
-    }
-    [data-sf~="xlide-pq-preview"] .step-actions {
-      transition: none;
-    }
   }
 
   [data-sf~="xlide-pq-page"] {
@@ -4777,6 +4530,7 @@
 
   [data-sf~="xlide-pq-page"] .center-content {
     flex: 1;
+    min-height: 0;
     overflow: auto;
     padding: 10px;
     display: flex;
@@ -4867,6 +4621,13 @@
     animation: xlideSpin 0.8s linear infinite;
     vertical-align: middle;
     margin-inline-end: 6px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [data-sf~="xlide-pq-page"] .spinner {
+      transition: none;
+      animation: none;
+    }
   }
 
   [data-sf~="xlide-pq-page"] table.grid {
@@ -4961,7 +4722,7 @@
   [data-sf~="xlide-pq-page"] table.grid th.rn, [data-sf~="xlide-pq-page"] table.grid td.rn {
     color: var(--sf-color-muted);
     width: 36px;
-    text-align: right;
+    text-align: end;
     background: var(--sf-color-surface);
     cursor: default;
   }
@@ -5179,8 +4940,8 @@
 
   [data-sf~="xlide-pq-page"] .prop-name-row {
     display: flex;
-    gap: 4px;
     align-items: center;
+    gap: 4px;
   }
 
   [data-sf~="xlide-pq-page"] .prop-name-row input {
@@ -5223,6 +4984,13 @@
     flex-shrink: 0;
     opacity: 0.72;
     transition: opacity var(--sf-duration-base);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [data-sf~="xlide-pq-page"] .step-actions {
+      transition: none;
+      animation: none;
+    }
   }
 
   [data-sf~="xlide-pq-page"] .step-item:hover .step-actions, [data-sf~="xlide-pq-page"] .step-item.selected .step-actions, [data-sf~="xlide-pq-page"] .step-item:focus-within .step-actions {
@@ -5274,7 +5042,7 @@
   }
 
   [data-sf~="xlide-pq-page"] #fxInput, [data-sf~="xlide-pq-page"] #codeEditor {
-    text-align: left;
+    text-align: start;
   }
 
   [data-sf~="xlide-pq-page"] .empty-state {
@@ -5298,6 +5066,7 @@
   [data-sf~="xlide-pq-page"] .dep-wrap {
     overflow: auto;
     flex: 1;
+    min-height: 0;
   }
 
   [data-sf~="xlide-pq-page"] .dep-svg {
@@ -5322,15 +5091,6 @@
 
   [data-sf~="xlide-pq-page"] .hidden {
     display: none;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    [data-sf~="xlide-pq-page"] .spinner {
-      animation: none;
-    }
-    [data-sf~="xlide-pq-page"] .step-actions {
-      transition: none;
-    }
   }
 
   [data-sf~="xlide-pq-page"] :focus-visible {
@@ -5452,7 +5212,7 @@
     color: var(--sf-color-editor-fg);
     background: var(--sf-color-bg);
     border: 1px solid var(--sf-color-border);
-    border-left: 3px solid var(--sf-color-pq-accent);
+    border-inline-start: 3px solid var(--sf-color-pq-accent);
     border-radius: var(--sf-radius-xs);
     font-family: Georgia, serif;
     font-size: 13px;
@@ -5546,6 +5306,13 @@
     z-index: 5;
   }
 
+  @media (prefers-reduced-motion: reduce) {
+    [data-sf~="xlide-pq-page"] .sash {
+      transition: none;
+      animation: none;
+    }
+  }
+
   [data-sf~="xlide-pq-page"] .sash:hover, [data-sf~="xlide-pq-page"] .sash.dragging, [data-sf~="xlide-pq-page"] .sash:focus-visible {
     background: var(--sf-color-sash-hover);
     outline: none;
@@ -5562,11 +5329,18 @@
     position: absolute;
     top: 0;
     bottom: 0;
-    left: 50%;
+    inset-inline-start: 50%;
     width: 1px;
     background: var(--sf-color-border);
     transform: translateX(-50%);
     transition: width var(--sf-duration-base), background var(--sf-duration-base);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [data-sf~="xlide-pq-page"] .sash-v::before {
+      transition: none;
+      animation: none;
+    }
   }
 
   [data-sf~="xlide-pq-page"] .sash-v:hover::before, [data-sf~="xlide-pq-page"] .sash-v.dragging::before, [data-sf~="xlide-pq-page"] .sash-v:focus-visible::before {
@@ -5584,13 +5358,19 @@
   [data-sf~="xlide-pq-page"] .sash-h::before {
     content: "";
     position: absolute;
-    left: 0;
-    right: 0;
+    inset-inline: 0;
     top: 50%;
     height: 1px;
     background: var(--sf-color-border);
     transform: translateY(-50%);
     transition: height var(--sf-duration-base), background var(--sf-duration-base);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [data-sf~="xlide-pq-page"] .sash-h::before {
+      transition: none;
+      animation: none;
+    }
   }
 
   [data-sf~="xlide-pq-page"] .sash-h:hover::before, [data-sf~="xlide-pq-page"] .sash-h.dragging::before, [data-sf~="xlide-pq-page"] .sash-h:focus-visible::before {
@@ -5608,6 +5388,13 @@
     opacity: 0.65;
     pointer-events: none;
     transition: opacity var(--sf-duration-base), color var(--sf-duration-base);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [data-sf~="xlide-pq-page"] .sash-grip {
+      transition: none;
+      animation: none;
+    }
   }
 
   [data-sf~="xlide-pq-page"] .sash:hover .sash-grip, [data-sf~="xlide-pq-page"] .sash.dragging .sash-grip, [data-sf~="xlide-pq-page"] .sash:focus-visible .sash-grip {
@@ -5644,6 +5431,10 @@
     min-height: 0;
     min-width: 0;
     overflow: hidden;
+  }
+
+  [dir="rtl"] [data-sf~="xlide-pq-page"] .pane, [data-sf~="xlide-pq-page"] .pane[dir="rtl"] {
+    direction: rtl;
   }
 
   [data-sf~="xlide-pq-page"] .pane-header {
@@ -5801,6 +5592,11 @@
     font-size: 10px;
   }
 
+  [dir="rtl"] [data-sf~="xlide-pq-page"] .group-chevron, [data-sf~="xlide-pq-page"] .group-chevron[dir="rtl"] {
+    display: inline-block;
+    transform: scaleX(-1);
+  }
+
   [data-sf~="xlide-pq-page"] .group-name {
     min-width: 0;
     line-height: 1.5;
@@ -5829,6 +5625,13 @@
     transition: opacity var(--sf-duration-base);
   }
 
+  @media (prefers-reduced-motion: reduce) {
+    [data-sf~="xlide-pq-page"] .group-actions {
+      transition: none;
+      animation: none;
+    }
+  }
+
   [data-sf~="xlide-pq-page"] .group-hdr:hover .group-actions, [data-sf~="xlide-pq-page"] .group-hdr:focus-within .group-actions {
     opacity: 1;
   }
@@ -5845,50 +5648,44 @@
   }
 
   [data-sf~="xlide-pq-page"] .q-item[data-depth="0"], [data-sf~="xlide-pq-page"] .group-hdr[data-depth="0"] {
-    padding-inline-start: 8px;
+    padding-inline-start: calc(8px + 0 * 12px);
   }
 
   [data-sf~="xlide-pq-page"] .q-item[data-depth="1"], [data-sf~="xlide-pq-page"] .group-hdr[data-depth="1"] {
-    padding-inline-start: 20px;
+    padding-inline-start: calc(8px + 1 * 12px);
   }
 
   [data-sf~="xlide-pq-page"] .q-item[data-depth="2"], [data-sf~="xlide-pq-page"] .group-hdr[data-depth="2"] {
-    padding-inline-start: 32px;
+    padding-inline-start: calc(8px + 2 * 12px);
   }
 
   [data-sf~="xlide-pq-page"] .q-item[data-depth="3"], [data-sf~="xlide-pq-page"] .group-hdr[data-depth="3"] {
-    padding-inline-start: 44px;
+    padding-inline-start: calc(8px + 3 * 12px);
   }
 
   [data-sf~="xlide-pq-page"] .q-item[data-depth="4"], [data-sf~="xlide-pq-page"] .group-hdr[data-depth="4"] {
-    padding-inline-start: 56px;
+    padding-inline-start: calc(8px + 4 * 12px);
   }
 
   [data-sf~="xlide-pq-page"] .q-item[data-depth="5"], [data-sf~="xlide-pq-page"] .group-hdr[data-depth="5"] {
-    padding-inline-start: 68px;
+    padding-inline-start: calc(8px + 5 * 12px);
   }
 
   [data-sf~="xlide-pq-page"] .q-item[data-depth="6"], [data-sf~="xlide-pq-page"] .group-hdr[data-depth="6"] {
-    padding-inline-start: 80px;
+    padding-inline-start: calc(8px + 6 * 12px);
   }
 
   [data-sf~="xlide-pq-page"] .q-item[data-depth="7"], [data-sf~="xlide-pq-page"] .group-hdr[data-depth="7"] {
-    padding-inline-start: 92px;
+    padding-inline-start: calc(8px + 7 * 12px);
   }
 
   [data-sf~="xlide-pq-page"] .q-item[data-depth="8"], [data-sf~="xlide-pq-page"] .group-hdr[data-depth="8"] {
-    padding-inline-start: 104px;
+    padding-inline-start: calc(8px + 8 * 12px);
   }
 
   [data-sf~="xlide-pq-page"] td.cell-empty {
     color: var(--sf-color-muted);
     font-style: italic;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    [data-sf~="xlide-pq-page"] .sash, [data-sf~="xlide-pq-page"] .sash-v::before, [data-sf~="xlide-pq-page"] .sash-h::before, [data-sf~="xlide-pq-page"] .sash-grip, [data-sf~="xlide-pq-page"] .group-actions {
-      transition: none;
-    }
   }
 
   [data-sf~="xlide-form-canvas"] .dialog {
@@ -5939,15 +5736,14 @@
   }
 
   [data-sf~="xlide-form-canvas"] .rail.v {
-    right: 0;
+    inset-inline-end: 0;
     top: 0;
     bottom: 0;
     width: 11pt;
   }
 
   [data-sf~="xlide-form-canvas"] .rail.h {
-    left: 0;
-    right: 0;
+    inset-inline: 0;
     bottom: 0;
     height: 11pt;
   }
@@ -6104,7 +5900,7 @@
   }
 
   [data-sf~="xlide-form-canvas"] .combo .drop {
-    border-left: 1px solid #a0a0a0;
+    border-inline-start: 1px solid #a0a0a0;
     background: #f0f0f0;
     align-self: stretch;
     display: flex;
@@ -6197,8 +5993,7 @@
   [data-sf~="xlide-form-canvas"] .scroll::after {
     content: "";
     position: absolute;
-    left: 1px;
-    right: 1px;
+    inset-inline: 1px;
     top: 15%;
     height: 30%;
     background: #f0f0f0;
@@ -6214,7 +6009,7 @@
   [data-sf~="xlide-form-canvas"] .frame .legend {
     position: absolute;
     top: 0;
-    left: 6pt;
+    inset-inline-start: 6pt;
     transform: translateY(-55%);
     background: var(--form-bg);
     padding: 0 3px;
@@ -6306,8 +6101,7 @@
 
   [data-sf~="xlide-form-canvas"] .guide.h {
     height: 1px;
-    left: 0;
-    right: 0;
+    inset-inline: 0;
   }
 
   [data-sf~="xlide-form-canvas"] .cpic {
@@ -6398,15 +6192,14 @@
   }
 
   [data-sf~="xlide-form-designer-page"] .rail.v {
-    right: 0;
+    inset-inline-end: 0;
     top: 0;
     bottom: 0;
     width: 11pt;
   }
 
   [data-sf~="xlide-form-designer-page"] .rail.h {
-    left: 0;
-    right: 0;
+    inset-inline: 0;
     bottom: 0;
     height: 11pt;
   }
@@ -6563,7 +6356,7 @@
   }
 
   [data-sf~="xlide-form-designer-page"] .combo .drop {
-    border-left: 1px solid #a0a0a0;
+    border-inline-start: 1px solid #a0a0a0;
     background: #f0f0f0;
     align-self: stretch;
     display: flex;
@@ -6656,8 +6449,7 @@
   [data-sf~="xlide-form-designer-page"] .scroll::after {
     content: "";
     position: absolute;
-    left: 1px;
-    right: 1px;
+    inset-inline: 1px;
     top: 15%;
     height: 30%;
     background: #f0f0f0;
@@ -6673,7 +6465,7 @@
   [data-sf~="xlide-form-designer-page"] .frame .legend {
     position: absolute;
     top: 0;
-    left: 6pt;
+    inset-inline-start: 6pt;
     transform: translateY(-55%);
     background: var(--form-bg);
     padding: 0 3px;
@@ -6765,8 +6557,7 @@
 
   [data-sf~="xlide-form-designer-page"] .guide.h {
     height: 1px;
-    left: 0;
-    right: 0;
+    inset-inline: 0;
   }
 
   [data-sf~="xlide-form-designer-page"] .cpic {
@@ -6819,7 +6610,7 @@
     font: 12px var(--sf-font-ui);
   }
 
-  [data-sf~="xlide-form-designer-page"] .toolbar .tool {
+  [data-sf~="xlide-form-designer-page"] .toolbar .tool, [data-sf~="xlide-form-designer-page"] .toolbar .cmd {
     background: var(--sf-color-designer-input);
     color: var(--sf-color-designer-control-fg);
     border-color: var(--sf-color-designer-border);
@@ -6828,14 +6619,14 @@
     white-space: nowrap;
   }
 
-  [data-sf~="xlide-form-designer-page"] .toolbar .tool {
+  [data-sf~="xlide-form-designer-page"] .toolbar .tool, [data-sf~="xlide-form-designer-page"] .toolbar .cmd {
     border: 1px solid var(--sf-color-btn-border);
     border-radius: var(--sf-radius-sm);
     font: inherit;
     cursor: pointer;
   }
 
-  [data-sf~="xlide-form-designer-page"] .toolbar .tool:hover {
+  [data-sf~="xlide-form-designer-page"] .toolbar .tool:hover, [data-sf~="xlide-form-designer-page"] .toolbar .cmd:hover:not(:disabled) {
     background: var(--sf-color-btn-bg);
     color: var(--sf-color-designer-fg-strong);
     border-color: var(--sf-color-btn-hover);
@@ -6926,7 +6717,7 @@
 
   [data-sf~="xlide-form-designer-page"] .props .props-sash {
     position: absolute;
-    left: 0;
+    inset-inline-start: 0;
     top: 0;
     bottom: 0;
     width: 5px;
@@ -6935,7 +6726,7 @@
   }
 
   [data-sf~="xlide-form-designer-page"] .props .props-sash:hover {
-    background: rgba(14, 99, 156, 0.4);
+    background: var(--sf-color-designer-sash-hover);
   }
 
   [data-sf~="xlide-form-designer-page"] .props-collapse {
@@ -7070,7 +6861,7 @@
     cursor: pointer;
     font: inherit;
     padding: 1px 2px;
-    text-align: left;
+    text-align: start;
   }
 
   [data-sf~="xlide-form-designer-page"] .colorpop .sys button:hover {
@@ -7083,28 +6874,6 @@
     flex: none;
     border: 1px solid var(--sf-color-designer-border);
     display: inline-block;
-  }
-
-  [data-sf~="xlide-form-designer-page"] .toolbar .cmd {
-    background: var(--sf-color-designer-input);
-    color: var(--sf-color-designer-control-fg);
-    border-color: var(--sf-color-designer-border);
-    padding: 2px 8px;
-    border-radius: var(--sf-radius-xs);
-    white-space: nowrap;
-  }
-
-  [data-sf~="xlide-form-designer-page"] .toolbar .cmd {
-    border: 1px solid var(--sf-color-btn-border);
-    border-radius: var(--sf-radius-sm);
-    font: inherit;
-    cursor: pointer;
-  }
-
-  [data-sf~="xlide-form-designer-page"] .toolbar .cmd:hover:not(:disabled) {
-    background: var(--sf-color-btn-bg);
-    color: var(--sf-color-designer-fg-strong);
-    border-color: var(--sf-color-btn-hover);
   }
 
   [data-sf~="xlide-form-designer-page"] .toolbar .cmd:disabled {
@@ -7122,9 +6891,9 @@
   [data-sf~="xlide-form-designer-page"] .taborder {
     position: fixed;
     z-index: var(--sf-z-menu);
-    left: 50%;
+    inset-inline: 0;
+    margin-inline: auto;
     top: 20%;
-    transform: translateX(-50%);
     background: var(--sf-color-designer-surface);
     color: var(--sf-color-designer-fg);
     border: 1px solid var(--sf-color-designer-border);
@@ -7288,7 +7057,7 @@
     color: var(--sf-color-designer-fg);
     cursor: pointer;
     padding: 2px 6px;
-    text-align: left;
+    text-align: start;
     font-size: 13px;
   }
 
@@ -7376,7 +7145,7 @@
     flex: 1 1 auto;
     min-height: 0;
     overflow: hidden;
-    text-align: left;
+    text-align: start;
   }
 
   [data-sf~="xlide-form-designer-page"] .markup-editor {
@@ -7395,7 +7164,7 @@
     line-height: 1.4;
     white-space: pre;
     tab-size: 4;
-    text-align: left;
+    text-align: start;
   }
 
   [data-sf~="xlide-form-designer-page"] #markupText, [data-sf~="xlide-form-designer-page"] #markupColor {
@@ -7417,7 +7186,7 @@
   }
 
   [data-sf~="xlide-form-designer-page"] #markupText::selection {
-    background: rgba(38, 79, 120, 0.9);
+    background: var(--sf-color-designer-selection-bg);
     color: transparent;
   }
 
@@ -7473,9 +7242,6 @@
   :lang(hi) body, :lang(mr) body, :lang(bn) body, :lang(te) body, :lang(ar) body, :lang(arz) body { line-height: 1.6; }
   :lang(ur) body { line-height: 1.78; }
   [hidden] { display: none !important; }
-  [dir="rtl"] .submenuChevron, [dir="rtl"] .group-chevron { display: inline-block; transform: scaleX(-1); }
-  [dir="rtl"] .testName, [dir="rtl"] .testMeta, [dir="rtl"] .meta, [dir="rtl"] .contract { text-align: right; }
-  [dir="rtl"] main aside, [dir="rtl"] .pane { direction: rtl; }
   @keyframes xlideSpin { to { transform: rotate(360deg); } }
 }
 @layer sf.overrides {
@@ -7483,5 +7249,4 @@
   body.resizing-row, body.resizing-row * { cursor: row-resize; user-select: none; }
   .client.gesture-move, .client.gesture-move * { cursor: move; }
   .placing, .placing .ctl { cursor: crosshair; }
-  @media (prefers-reduced-motion: reduce) { * { transition: none; } }
 }

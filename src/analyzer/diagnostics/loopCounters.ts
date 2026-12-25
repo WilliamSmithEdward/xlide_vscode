@@ -30,6 +30,7 @@ import type { BodyNode, LeafStatementNode, Span } from '../parser/nodes';
 import { isLeafStatement } from '../parser/nodes';
 import type { PushFn } from './analysisContext';
 import { stringLiteralValue } from './typeInference';
+import { VBA_WRITING_HEADS as WRITING_HEADS } from './vbaRuleTables';
 import {
 	bareAssignmentTarget,
 	blockHeaderLineSpan,
@@ -78,7 +79,6 @@ export interface LoopCounter {
 export type CountersAt = ReadonlyMap<string, LoopCounter>;
 
 /** Statement heads that write every name they mention. */
-const WRITING_HEADS: ReadonlySet<string> = new Set(['set', 'redim', 'erase', 'input', 'get', 'line', 'lset', 'rset', 'mid', 'mid$']);
 
 /** Statement heads after which the rest of the pass may not run. */
 const LEAVING_HEADS: ReadonlySet<string> = new Set(['exit', 'goto', 'gosub', 'resume', 'return', 'end', 'stop']);

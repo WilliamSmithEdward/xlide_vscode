@@ -384,7 +384,7 @@ export function directiveRem(tokens: readonly VbaToken[], hash: number): VbaToke
 	return undefined;
 }
 
-const DIRECTIVE_WORDS: ReadonlySet<string> = new Set(['if', 'elseif', 'else', 'end', 'endif', 'const']);
+export const DIRECTIVE_WORDS: ReadonlySet<string> = new Set(['if', 'elseif', 'else', 'end', 'endif', 'const']);
 const NO_STARTS: ReadonlySet<number> = new Set();
 // One scan per token array: the parser, analyzeVbaStructure and
 // malformed-statement each ask, and malformed-statement asks once per line.

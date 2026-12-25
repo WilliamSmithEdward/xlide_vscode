@@ -40,7 +40,7 @@ import type { ConditionalActivityTracker } from '../../conditional/conditionalCo
 import { tokenizeCached } from '../../lexer/tokenize';
 import { isReservedIdentifier } from '../../lexer/keywordTable';
 import { drawingForms } from '../drawingForms';
-import { colonDirectiveStarts, directiveRem, firstTokenAtOrAfter, isDecimalLineNumber, misplacedDirectiveStarts, remDirectiveStarts } from '../../lexer/tokenHelpers';
+import { DIRECTIVE_WORDS, colonDirectiveStarts, directiveRem, firstTokenAtOrAfter, isDecimalLineNumber, misplacedDirectiveStarts, remDirectiveStarts } from '../../lexer/tokenHelpers';
 import { isThenOrElseKeywordAt } from '../../parser/parserState';
 import type { VbaToken } from '../../lexer/tokenKinds';
 import type { EnumNode, ModuleNode, ProcedureNode, Span, VariableGroupNode } from '../../parser/nodes';
@@ -56,7 +56,6 @@ import {
 } from '../walker';
 import { t } from '../../i18n';
 
-const DIRECTIVE_WORDS: ReadonlySet<string> = new Set(['if', 'elseif', 'else', 'end', 'endif', 'const']);
 
 /**
  * Statement keywords that can never stand where a value goes. `To`, `Is`,

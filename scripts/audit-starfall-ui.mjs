@@ -105,8 +105,8 @@ function buildProbeHtml(css, themeName, dir) {
     <h1 data-sf="xlide-heading">XLIDE StarfallCSS Audit (${themeName}, ${dir})</h1>
     <p data-sf="xlide-subtle">Theme token and layout verification surface.</p>
     <div data-sf="xlide-stat">
-      <strong data-sf="xlide-stat::value">11</strong>
-      <span data-sf="xlide-stat::label">Webview Templates</span>
+      <strong data-sf="@value">11</strong>
+      <span data-sf="@label">Webview Templates</span>
     </div>
     <button type="button">Primary Action</button>
     <button type="button" class="secondary">Secondary</button>

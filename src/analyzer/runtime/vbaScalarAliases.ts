@@ -11,6 +11,21 @@
 //     `OLE_COLOR()`), so callers must not erase alias names inside
 //     `normalizeType()`.
 
+/** Built-in VBA whole-number primitive types (lowercased). */
+export const VBA_WHOLE_NUMBER_TYPES: ReadonlySet<string> = new Set([
+	'byte', 'integer', 'long', 'longlong', 'longptr',
+]);
+
+/** Built-in VBA numeric primitive types (lowercased). */
+export const VBA_NUMERIC_TYPES: ReadonlySet<string> = new Set([
+	...VBA_WHOLE_NUMBER_TYPES, 'single', 'double', 'currency', 'decimal',
+]);
+
+/** Built-in VBA non-object scalar primitive types (lowercased). */
+export const VBA_SCALAR_TYPES: ReadonlySet<string> = new Set([
+	'string', 'boolean', 'date', ...VBA_NUMERIC_TYPES,
+]);
+
 type ScalarAliasLibrary = 'VBA' | 'stdole' | 'Office';
 
 type ScalarAliasPrimitive =

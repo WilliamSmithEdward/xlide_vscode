@@ -23,7 +23,7 @@ import {
 } from './globalSettings';
 import { escapeAttr, escapeHtml, scriptJson } from './webview/html';
 import { WEBVIEW_TOAST_SCRIPT } from './webview/page';
-import { bindWebviewLanguageRefresh, bridgeWebviewMessages } from './webview/panelRegistry';
+import { bindWebviewLanguageRefresh, bridgeWebviewMessages, createXlideWebviewPanel } from './webview/panelRegistry';
 import { renderStarfallWebviewHtml } from './webview/templates';
 import { registerXlideCommand } from './xlideCommandRegistration';
 import { errorMessage } from './util/errors';
@@ -103,16 +103,11 @@ function registerXlideGlobalSettingsWebview(out: vscode.OutputChannel): vscode.D
             return;
         }
 
-        panel = vscode.window.createWebviewPanel(
+        // No retainContextWhenHidden: the document is rebuilt on every
+        // config change and scroll/search restore via vscode.getState.
+        panel = createXlideWebviewPanel(
             'xlide.globalSettings',
             uiT('ui.webviews.globalSettings.title'),
-            vscode.ViewColumn.Active,
-            {
-                // No retainContextWhenHidden: the document is rebuilt on every
-                // config change and scroll/search restore via vscode.getState.
-                enableScripts: true,
-                localResourceRoots: [],
-            },
         );
         const panelDisposables: vscode.Disposable[] = [];
         // Serialize message handling so a read-modify-write update (e.g. a

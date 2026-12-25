@@ -25,6 +25,7 @@ import type { ModuleNode, Span } from '../../parser/nodes';
 import type { buildModuleSymbols } from '../../symbols/buildModuleSymbols';
 import type { PushFn } from '../analysisContext';
 import { isKnownScalarType, normalizeType, runtimeSignatureParameterText, splitSignatureTopLevel, stringLiteralValue, typeEnvironmentFor } from '../typeInference';
+import { VBA_COLLECTION_MEMBERS as COLLECTION_MEMBERS } from '../vbaRuleTables';
 import {
 	activeModuleMembers,
 	forEachStatement,
@@ -36,7 +37,6 @@ import {
 } from '../walker';
 import { t } from '../../i18n';
 
-const COLLECTION_MEMBERS: ReadonlySet<string> = new Set(['add', 'count', 'item', 'remove']);
 
 /** VbCallType, by its name and its value. */
 const CALL_TYPES: Readonly<Record<string, string>> = {

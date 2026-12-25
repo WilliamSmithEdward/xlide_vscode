@@ -16,6 +16,7 @@ import { compileStarfall, generateStarfallTypes } from 'starfallcss';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const STARFALL_DIR = path.join(ROOT, 'src', 'webview', 'starfall');
 const ENTRY_FILE = path.join(STARFALL_DIR, 'index.sf.css');
+const CONFIG_FILE = path.join(ROOT, 'starfall.config.json');
 const OUT_CSS = path.join(ROOT, 'assets', 'webview', 'xlide.starfall.css');
 const OUT_TYPES = path.join(ROOT, 'src', 'webview', 'starfall-env.d.ts');
 
@@ -57,16 +58,13 @@ function resolveStarfallImport(specifier) {
     return fs.readFileSync(resolved, 'utf8');
 }
 
-// Script-aware line-height, RTL, keyframes, and gesture rules that sit in sf.reset / sf.overrides.
+// Script-aware line-height, [hidden], @keyframes, and drag-cursor rules outside Starfall's AST.
 const LANG_LINE_HEIGHT_CSS = [
     '@layer sf.reset {',
     '  :lang(vi) body { line-height: 1.52; }',
     '  :lang(hi) body, :lang(mr) body, :lang(bn) body, :lang(te) body, :lang(ar) body, :lang(arz) body { line-height: 1.6; }',
     '  :lang(ur) body { line-height: 1.78; }',
     '  [hidden] { display: none !important; }',
-    '  [dir="rtl"] .submenuChevron, [dir="rtl"] .group-chevron { display: inline-block; transform: scaleX(-1); }',
-    '  [dir="rtl"] .testName, [dir="rtl"] .testMeta, [dir="rtl"] .meta, [dir="rtl"] .contract { text-align: right; }',
-    '  [dir="rtl"] main aside, [dir="rtl"] .pane { direction: rtl; }',
     '  @keyframes xlideSpin { to { transform: rotate(360deg); } }',
     '}',
     '@layer sf.overrides {',
@@ -74,18 +72,28 @@ const LANG_LINE_HEIGHT_CSS = [
     '  body.resizing-row, body.resizing-row * { cursor: row-resize; user-select: none; }',
     '  .client.gesture-move, .client.gesture-move * { cursor: move; }',
     '  .placing, .placing .ctl { cursor: crosshair; }',
-    '  @media (prefers-reduced-motion: reduce) { * { transition: none; } }',
     '}',
     '',
 ].join('\n');
 
+function readStarfallConfig() {
+    if (!fs.existsSync(CONFIG_FILE)) {
+        return {};
+    }
+    return JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'));
+}
+
 export function compileXlideStarfall() {
     const source = fs.readFileSync(ENTRY_FILE, 'utf8');
     const content = readContentSources();
+    const config = readStarfallConfig();
     const result = compileStarfall(source, {
         file: path.relative(ROOT, ENTRY_FILE),
         content,
         imports: resolveStarfallImport,
+        includeDefaultDarkTheme: config.includeDefaultDarkTheme ?? false,
+        autoMotionReduce: config.autoMotionReduce ?? true,
+        rtlSelector: config.rtlSelector ?? 'attr',
     });
     const errors = (result.diagnostics ?? []).filter((d) => d.level === 'error');
     if (errors.length > 0) {

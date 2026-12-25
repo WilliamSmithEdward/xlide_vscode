@@ -5,7 +5,8 @@
             vscode.postMessage(msg);
         }
     };
-    const bootstrap = JSON.parse(document.getElementById('xlide-designer-bootstrap').textContent);
+    const bootstrap = xlideWebview.readJson('xlide-designer-bootstrap', {});
+    const stateStore = xlideWebview.createStateStore(vscode);
     let UI = bootstrap.designerI18n;
     const ui = (k, fb, params) => {
         let s = UI[k] || fb;
@@ -37,9 +38,7 @@
 
     // The panel's identity rides in webview state, so a window reload can
     // deserialize the designer back onto its form.
-    if (vscode?.setState) {
-        vscode.setState({ ...(vscode.getState?.() ?? {}), ...bootstrap.identity });
-    }
+    stateStore.patch(bootstrap.identity);
 
     // The Properties pane, following the selection the way the VBE's
     // Properties window does - '' is the form itself. Rows arrive baked
@@ -50,12 +49,8 @@
     const FORM_NAME = bootstrap.formName;
     const propsPane = document.getElementById('props');
     const propsBody = document.getElementById('propsBody');
-    const mergeState = (patch) => {
-        if (vscode?.setState) {
-            vscode.setState({ ...(vscode.getState?.() ?? {}), ...patch });
-        }
-    };
-    const paneState = vscode?.getState?.() ?? {};
+    const mergeState = (patch) => stateStore.patch(patch);
+    const paneState = stateStore.get();
     let propsCollapsed = paneState.propsCollapsed === true;
     let propsWidth = typeof paneState.propsWidth === 'number' ? paneState.propsWidth : 240;
     const applyPropsChrome = () => {
@@ -309,6 +304,19 @@
                 }
                 post({ type: 'setProp', name: target, prop: row.prop, value });
             };
+            const bindPropertyInput = (input, initialValue) => {
+                input.value = initialValue;
+                input.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') {
+                        input.blur();
+                    }
+                    if (e.key === 'Escape') {
+                        input.value = initialValue;
+                        input.blur();
+                    }
+                });
+                input.addEventListener('change', () => commit(input.value));
+            };
             const kindProp = info.kind + '.' + row.prop;
             const enumOptions = ENUM_OPTIONS[kindProp] || ENUM_OPTIONS[row.prop];
             const editor = editorOf(info.kind, row.prop);
@@ -351,17 +359,7 @@
                 swatch.title = ui('pickColorTitle', 'Pick a color');
                 swatch.style.background = row.value ? cssOfColorValue(row.value) : 'transparent';
                 const input = document.createElement('input');
-                input.value = row.value;
-                input.addEventListener('keydown', (e) => {
-                    if (e.key === 'Enter') {
-                        input.blur();
-                    }
-                    if (e.key === 'Escape') {
-                        input.value = row.value;
-                        input.blur();
-                    }
-                });
-                input.addEventListener('change', () => commit(input.value));
+                bindPropertyInput(input, row.value);
                 swatch.addEventListener('click', () =>
                     openColorPop(swatch, (value) => {
                         input.value = value;
@@ -375,17 +373,7 @@
                 const cell = document.createElement('div');
                 cell.className = 'fontcell';
                 const input = document.createElement('input');
-                input.value = row.value;
-                input.addEventListener('keydown', (e) => {
-                    if (e.key === 'Enter') {
-                        input.blur();
-                    }
-                    if (e.key === 'Escape') {
-                        input.value = row.value;
-                        input.blur();
-                    }
-                });
-                input.addEventListener('change', () => commit(input.value));
+                bindPropertyInput(input, row.value);
                 const drop = document.createElement('button');
                 drop.className = 'fontdrop';
                 drop.title = ui('pickFontTitle', 'Pick a font');
@@ -400,7 +388,6 @@
                 div.appendChild(cell);
             } else {
                 const input = document.createElement('input');
-                input.value = row.value;
                 input.disabled = target === '' && row.prop === 'Name';
                 if (row.prop === 'Font.Size') {
                     input.type = 'number';
@@ -410,16 +397,7 @@
                     input.type = 'number';
                     input.step = 'any';
                 }
-                input.addEventListener('keydown', (e) => {
-                    if (e.key === 'Enter') {
-                        input.blur();
-                    }
-                    if (e.key === 'Escape') {
-                        input.value = row.value;
-                        input.blur();
-                    }
-                });
-                input.addEventListener('change', () => commit(input.value));
+                bindPropertyInput(input, row.value);
                 div.appendChild(input);
             }
             propsBody.appendChild(div);
@@ -499,7 +477,7 @@
     // living ones, and both at once fight over the same drag - so checking
     // either one clears the other. Both may be off. While grid snap is on,
     // the surfaces paint the lattice it answers to.
-    const savedState = vscode?.getState?.() ?? {};
+    const savedState = stateStore.get();
     const gridBox = document.getElementById('snapGrid');
     const neighborsBox = document.getElementById('snapNeighbors');
     if (savedState.grid !== undefined) {
@@ -515,14 +493,11 @@
         document.body.classList.toggle('grid-on', gridBox.checked);
     };
     const saveToggles = () => {
-        if (vscode?.setState) {
-            vscode.setState({
-                ...(vscode.getState?.() ?? {}),
-                grid: gridBox.checked,
-                neighbors: neighborsBox.checked,
-                zoom: ZOOM / FORM_ZOOM,
-            });
-        }
+        stateStore.patch({
+            grid: gridBox.checked,
+            neighbors: neighborsBox.checked,
+            zoom: ZOOM / FORM_ZOOM,
+        });
     };
     gridBox.addEventListener('change', () => {
         if (gridBox.checked) {
@@ -1198,8 +1173,8 @@
     });
 
     tabOrderBtn?.addEventListener('click', openTabOrder);
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && tabDialog) {
+    xlideWebview.bindDismiss(() => {
+        if (tabDialog) {
             closeTabOrder();
         }
     });

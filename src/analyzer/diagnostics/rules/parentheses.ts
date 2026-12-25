@@ -22,6 +22,7 @@ import type { ModuleNode, Span } from '../../parser/nodes';
 import type { buildModuleSymbols } from '../../symbols/buildModuleSymbols';
 import type { PushFn } from '../analysisContext';
 import { normalizeType, createObjectDefaultQueries, typeEnvironmentFor } from '../typeInference';
+import { indefiniteArticle } from '../vbaRuleTables';
 import {
 	activeModuleMembers,
 	firstExecutableTokenIndex,
@@ -206,5 +207,5 @@ function firstNamedArgument(toks: readonly VbaToken[], from: number, to: number)
 	return to;
 }
 function article(type: string): string {
-	return /^[aeiou]/i.test(normalizeType(type) ?? type) ? 'an' : 'a';
+	return indefiniteArticle(normalizeType(type) ?? type);
 }

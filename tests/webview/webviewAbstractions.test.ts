@@ -1,3 +1,6 @@
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import * as vm from 'node:vm';
 import * as vscode from 'vscode';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -13,6 +16,7 @@ import {
 import {
 	bindWebviewLanguageRefresh,
 	bridgeWebviewMessages,
+	createXlideWebviewPanel,
 	registerOwnedPanel,
 } from '../../src/webview/panelRegistry';
 import { renderLocalizedWebviewTemplate, renderStarfallWebviewHtml } from '../../src/webview/templates';
@@ -58,8 +62,8 @@ describe('shared webview abstractions', () => {
 	it('renders statHtml with StarfallCSS slots', () => {
 		const html = statHtml(42, 'Issues');
 		expect(html).toContain('data-sf="xlide-stat"');
-		expect(html).toContain('data-sf="xlide-stat::value"');
-		expect(html).toContain('data-sf="xlide-stat::label"');
+		expect(html).toContain('data-sf="@value"');
+		expect(html).toContain('data-sf="@label"');
 	});
 
 	it('protects slots during localized template rendering', () => {
@@ -255,5 +259,87 @@ describe('shared webview abstractions', () => {
 		disposeHandler?.();
 		expect(onDispose).toHaveBeenCalledTimes(1);
 		expect(subscriptions).not.toContain(panel);
+	});
+
+	it('creates webview panels with XLIDE sandbox defaults via createXlideWebviewPanel', () => {
+		const fakePanel = { dispose: vi.fn() } as unknown as vscode.WebviewPanel;
+		vi.mocked(vscode.window.createWebviewPanel).mockReset().mockReturnValue(fakePanel);
+
+		const defaultPanel = createXlideWebviewPanel('xlide.test', 'Test Title');
+		expect(defaultPanel).toBe(fakePanel);
+		expect(vscode.window.createWebviewPanel).toHaveBeenLastCalledWith(
+			'xlide.test',
+			'Test Title',
+			vscode.ViewColumn.Active,
+			{ enableScripts: true, localResourceRoots: [] },
+		);
+
+		createXlideWebviewPanel('xlide.testRetain', 'Retained', {
+			viewColumn: vscode.ViewColumn.Beside,
+			retainContextWhenHidden: true,
+		});
+		expect(vscode.window.createWebviewPanel).toHaveBeenLastCalledWith(
+			'xlide.testRetain',
+			'Retained',
+			vscode.ViewColumn.Beside,
+			{ enableScripts: true, localResourceRoots: [], retainContextWhenHidden: true },
+		);
+	});
+
+	it('wires and cleans up dismissal events through window.xlideWebview.bindDismiss', () => {
+		const docListeners = new Map<string, Set<(ev: unknown) => void>>();
+		const winListeners = new Map<string, Set<(ev: unknown) => void>>();
+		const makeTarget = (map: Map<string, Set<(ev: unknown) => void>>) => ({
+			addEventListener: (type: string, fn: (ev: unknown) => void) => {
+				if (!map.has(type)) {
+					map.set(type, new Set());
+				}
+				map.get(type)!.add(fn);
+			},
+			removeEventListener: (type: string, fn: (ev: unknown) => void) => {
+				map.get(type)?.delete(fn);
+			},
+		});
+		const fakeWindow = {
+			...makeTarget(winListeners),
+			xlideWebview: undefined as
+				| { bindDismiss: (fn: (ev: unknown) => void, opts?: Record<string, boolean>) => () => void }
+				| undefined,
+		};
+		const fakeDocument = makeTarget(docListeners);
+		const commonSource = fs.readFileSync(
+			path.resolve(__dirname, '../../assets/webview/common.js'),
+			'utf8',
+		);
+		vm.runInNewContext(commonSource, { window: fakeWindow, document: fakeDocument });
+
+		const dismissed: string[] = [];
+		const dispose = fakeWindow.xlideWebview!.bindDismiss(
+			(ev) => dismissed.push(String((ev as { tag: string }).tag)),
+			{ click: true, scroll: true, resize: true, blur: true },
+		);
+
+		for (const fn of docListeners.get('keydown') ?? []) {
+			fn({ key: 'Enter', tag: 'enter' });
+			fn({ key: 'Escape', tag: 'esc' });
+		}
+		for (const fn of docListeners.get('click') ?? []) {
+			fn({ tag: 'click' });
+		}
+		for (const fn of docListeners.get('scroll') ?? []) {
+			fn({ tag: 'scroll' });
+		}
+		for (const fn of winListeners.get('resize') ?? []) {
+			fn({ tag: 'resize' });
+		}
+		for (const fn of winListeners.get('blur') ?? []) {
+			fn({ tag: 'blur' });
+		}
+		expect(dismissed).toEqual(['esc', 'click', 'scroll', 'resize', 'blur']);
+
+		dispose();
+		for (const set of [...docListeners.values(), ...winListeners.values()]) {
+			expect(set.size).toBe(0);
+		}
 	});
 });

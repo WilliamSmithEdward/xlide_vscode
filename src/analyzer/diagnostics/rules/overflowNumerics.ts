@@ -9,6 +9,7 @@ import type { ProcedureNode, Span } from '../../parser/nodes';
 import { buildModuleSymbols } from '../../symbols/buildModuleSymbols';
 import { procedureSymbolFor } from '../analysisContext';
 import { bankersRound } from './shared';
+import { indefiniteArticle as article } from '../vbaRuleTables';
 import { numericStringVerdict, valPrefixValue } from '../stringConversion';
 import { normalizeType, stringLiteralValue } from '../typeInference';
 import {
@@ -432,9 +433,7 @@ export function showNumber(value: number): string {
 	return String(value);
 }
 
-export function article(label: string): string {
-	return /^[AEIOU]/.test(label) ? 'an' : 'a';
-}
+export { article };
 
 /** The VBA functions whose result the folder works out (issue #407). */
 export const RESULT_FUNCTIONS: ReadonlySet<string> = new Set(['sgn', 'choose', 'iif', 'len', 'asc', 'ascw']);

@@ -3,7 +3,7 @@
  * All other .sf.css modules consume semantic Starfall tokens instead.
  */
 
-@theme {
+@theme bridge {
   color-bg: var(--vscode-editor-background, #1e1e1e);
   color-fg: var(--vscode-foreground, #cccccc);
   color-editor-fg: var(--vscode-editor-foreground, var(--vscode-foreground, #cccccc));
@@ -92,6 +92,8 @@
   color-designer-mk-str: #ce9178;
   color-designer-mk-punct: #9a9a9a;
   color-designer-mk-comment: #6a9955;
+  color-designer-sash-hover: rgba(14, 99, 156, 0.4);
+  color-designer-selection-bg: rgba(38, 79, 120, 0.9);
   color-accent-blue: #2d5f94;
   color-accent-bg: color-mix(in srgb, #2d5f94 82%, var(--vscode-editor-background, #1e1e1e));
   color-accent-hover: color-mix(in srgb, #376fa8 84%, var(--vscode-editor-background, #1e1e1e));
@@ -118,11 +120,4 @@
   z-tooltip: 100;
   duration-fast: 70ms;
   duration-base: 120ms;
-}
-
-@theme dark {
-  color-bg: var(--vscode-editor-background, #1e1e1e);
-  color-fg: var(--vscode-foreground, #cccccc);
-  color-accent-bg: color-mix(in srgb, #2d5f94 82%, var(--vscode-editor-background, #1e1e1e));
-  color-accent-hover: color-mix(in srgb, #376fa8 84%, var(--vscode-editor-background, #1e1e1e));
 }

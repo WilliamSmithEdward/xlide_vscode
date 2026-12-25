@@ -32,7 +32,8 @@
     font: 12px var(--sf-font-ui);
   }
 
-  & .toolbar .tool {
+  & .toolbar .tool,
+  & .toolbar .cmd {
     @include xlide-btn-base;
     background: var(--sf-color-designer-input);
     color: var(--sf-color-designer-control-fg);
@@ -42,7 +43,8 @@
     white-space: nowrap;
   }
 
-  & .toolbar .tool:hover {
+  & .toolbar .tool:hover,
+  & .toolbar .cmd:hover:not(:disabled) {
     background: var(--sf-color-btn-bg);
     color: var(--sf-color-designer-fg-strong);
     border-color: var(--sf-color-btn-hover);
@@ -124,7 +126,7 @@
 
   & .props .props-sash {
     position: absolute;
-    left: 0;
+    inset-inline-start: 0;
     top: 0;
     bottom: 0;
     width: 5px;
@@ -133,7 +135,7 @@
   }
 
   & .props .props-sash:hover {
-    background: rgba(14, 99, 156, 0.4);
+    background: var(--sf-color-designer-sash-hover);
   }
 
   & .props-collapse {
@@ -267,7 +269,7 @@
     cursor: pointer;
     font: inherit;
     padding: 1px 2px;
-    text-align: left;
+    text-align: start;
   }
 
   & .colorpop .sys button:hover {
@@ -280,22 +282,6 @@
     flex: none;
     border: 1px solid var(--sf-color-designer-border);
     display: inline-block;
-  }
-
-  & .toolbar .cmd {
-    @include xlide-btn-base;
-    background: var(--sf-color-designer-input);
-    color: var(--sf-color-designer-control-fg);
-    border-color: var(--sf-color-designer-border);
-    padding: 2px 8px;
-    border-radius: var(--sf-radius-xs);
-    white-space: nowrap;
-  }
-
-  & .toolbar .cmd:hover:not(:disabled) {
-    background: var(--sf-color-btn-bg);
-    color: var(--sf-color-designer-fg-strong);
-    border-color: var(--sf-color-btn-hover);
   }
 
   & .toolbar .cmd:disabled {
@@ -313,9 +299,9 @@
   & .taborder {
     position: fixed;
     z-index: var(--sf-z-menu);
-    left: 50%;
+    inset-inline: 0;
+    margin-inline: auto;
     top: 20%;
-    transform: translateX(-50%);
     background: var(--sf-color-designer-surface);
     color: var(--sf-color-designer-fg);
     border: 1px solid var(--sf-color-designer-border);
@@ -453,7 +439,7 @@
     color: var(--sf-color-designer-fg);
     cursor: pointer;
     padding: 2px 6px;
-    text-align: left;
+    text-align: start;
     font-size: 13px;
   }
 
@@ -536,7 +522,7 @@
     flex: 1 1 auto;
     min-height: 0;
     overflow: hidden;
-    text-align: left;
+    text-align: start;
   }
 
   & #markupText,
@@ -552,7 +538,7 @@
     line-height: 1.4;
     white-space: pre;
     tab-size: 4;
-    text-align: left;
+    text-align: start;
   }
 
   & #markupText {
@@ -569,7 +555,7 @@
   }
 
   & #markupText::selection {
-    background: rgba(38, 79, 120, 0.9);
+    background: var(--sf-color-designer-selection-bg);
     color: transparent;
   }
 

@@ -19,9 +19,7 @@
   }
 
   & h1 {
-    margin: 0;
-    font-size: 22px;
-    line-height: 1.35;
+    @include xlide-page-h1;
   }
 
   & h2 {
@@ -148,9 +146,7 @@
   }
 
   & .inline {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
+    @include xlide-flex-wrap(8px);
   }
 
   & .inline select {
@@ -178,12 +174,9 @@
 
   & .actions {
     position: fixed;
-    left: 0;
-    right: 0;
+    inset-inline: 0;
     bottom: 0;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
+    @include xlide-flex-wrap(8px);
     padding: 12px 16px;
     border-top: 1px solid var(--sf-color-border);
     background: var(--sf-color-bg);

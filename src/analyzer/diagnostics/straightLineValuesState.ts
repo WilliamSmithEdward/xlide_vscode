@@ -5,6 +5,7 @@ import type { VbaToken } from '../lexer/tokenKinds';
 import type { BodyNode, Span } from '../parser/nodes';
 import { parseVbaIntegerLiteral } from '../constants/integerConstantExpression';
 import { rawExpressionTokens, statementTokens, tokenName } from './walker';
+import { VBA_WRITING_HEADS } from './vbaRuleTables';
 
 /**
  * The value tokens of each local's reaching assignment, by lowercased name,
@@ -41,7 +42,7 @@ export const EMPTY_COLLECTION: readonly VbaToken[] = rawExpressionTokens('New Co
 export const VARIANT_EMPTY: readonly VbaToken[] = rawExpressionTokens('Empty');
 
 /** Statement heads that write every name they mention. */
-export const WRITING_HEADS: ReadonlySet<string> = new Set(['set', 'redim', 'erase', 'input', 'get', 'line', 'lset', 'rset', 'mid', 'mid$']);
+export const WRITING_HEADS: ReadonlySet<string> = VBA_WRITING_HEADS;
 
 /** VBA functions that only read an argument named whole. */
 export const READ_ONLY_INTRINSICS: ReadonlySet<string> = new Set(['lbound', 'ubound', 'isarray', 'len', 'lenb', 'isempty', 'isnull', 'isnumeric', 'typename', 'vartype']);

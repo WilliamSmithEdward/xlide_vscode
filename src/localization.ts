@@ -18,6 +18,7 @@ import {
 } from './localizationCore';
 import './uiI18nCatalog';
 import { notifyUiLanguageChanged, setUiMessages } from './uiI18n';
+import { createXlideWebviewPanel } from './webview/panelRegistry';
 import { registerXlideCommand } from './xlideCommandRegistration';
 
 export interface XlideLocalizationOptions {
@@ -195,11 +196,10 @@ export function registerXlideLocalization(options: XlideLocalizationOptions): Xl
         const initialDismissed = context.globalState.get<boolean>(LOCALIZATION_WELCOME_DISMISSED_KEY, false);
         activePopupShowDontShowAgain = showDontShowAgain;
         activePopupDontShowChecked = initialDismissed;
-        const panel = vscode.window.createWebviewPanel(
+        const panel = createXlideWebviewPanel(
             'xlide.languagePicker',
             LOCALIZATION_POPUP_COPY[initialLanguage].title,
-            vscode.ViewColumn.Active,
-            { enableScripts: true, retainContextWhenHidden: false, localResourceRoots: [] },
+            { retainContextWhenHidden: false },
         );
         activePopupPanel = panel;
         panel.webview.html = renderLanguagePickerHtml(initialLanguage, showDontShowAgain, initialDismissed);

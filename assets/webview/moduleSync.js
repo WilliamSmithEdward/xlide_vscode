@@ -271,8 +271,7 @@ function installFastTooltips() {
             hideTooltip();
         }
     });
-    document.addEventListener('scroll', () => hideTooltip(), true);
-    window.addEventListener('resize', () => hideTooltip());
+    xlideWebview.bindDismiss(hideTooltip, { scroll: true, resize: true, escape: false });
 }
 
 function modeDescription(modeValue) {

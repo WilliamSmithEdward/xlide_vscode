@@ -35,9 +35,13 @@ import {
 	PRESET_GEOMETRY,
 	PRESET_LABELS,
 	ShapeError,
+	assertShapeNameFree,
 	drawingTextOf,
+	findUniqueShapeByName,
 	lookOf,
 	restackedIndex,
+	rewriteShapeProperties,
+	shapePropertyUnsupportedError as notFor,
 	withDrawingText,
 	type ShapeEdit,
 	type ShapeInfo,
@@ -513,21 +517,11 @@ const SPPR_ORDER = ['a:xfrm', 'a:custGeom', 'a:prstGeom'];
 const DEFAULT_SIZE = { width: 120, height: 60 };
 
 function findTarget(shapes: readonly SlideShape[], name: string, slide: string): SlideShape {
-	const lower = name.toLowerCase();
-	const matches = shapes.filter((s) => s.info.name.toLowerCase() === lower);
-	if (matches.length === 0) {
-		throw new ShapeError(`No shape named '${name}' on ${slide}.`);
-	}
-	if (matches.length > 1) {
-		throw new ShapeError(`${matches.length} shapes on ${slide} are named '${name}'; rename one in PowerPoint first.`);
-	}
-	return matches[0];
+	return findUniqueShapeByName(shapes, (s) => s.info.name, name, slide, 'PowerPoint');
 }
 
 function assertNameFree(shapes: readonly SlideShape[], name: string, slide: string): void {
-	if (shapes.some((s) => s.info.name.toLowerCase() === name.toLowerCase())) {
-		throw new ShapeError(`${slide} already has a shape named '${name}'.`);
-	}
+	assertShapeNameFree(shapes, (s) => s.info.name, name, slide);
 }
 
 /**
@@ -597,19 +591,10 @@ function movedShape(elementXml: string, shape: SlideShape, edit: ShapeEdit): str
 	return elementXml.slice(0, at) + xfrmXml(left, top, width, height) + elementXml.slice(at);
 }
 
-/** The refusal for a property a kind of shape does not have. */
-function notFor(shape: ShapeInfo, what: string): ShapeError {
-	return new ShapeError(`'${shape.name}' is a ${shape.kind}, which has no ${what} XLIDE sets.`);
-}
-
 /** A shape element with its properties element rewritten by `change`. */
 function withProperties(elementXml: string, element: string, change: (propsXml: string, propsName: string) => string): string {
 	const propsName = element === 'p:grpSp' ? 'p:grpSpPr' : 'p:spPr';
-	const props = children(elementXml, elementXml.indexOf('>') + 1, elementXml.length).find((child) => child.name === propsName);
-	if (!props) {
-		throw new ShapeError(`The shape has no ${propsName}; the slide part is not one PowerPoint wrote.`);
-	}
-	return splice(elementXml, props, change(elementXml.slice(props.start, props.end), propsName));
+	return rewriteShapeProperties(elementXml, propsName, 'the slide part is not one PowerPoint wrote', change);
 }
 
 /** The format edits a slide shape's own element takes: fill, line, font and rotation. */

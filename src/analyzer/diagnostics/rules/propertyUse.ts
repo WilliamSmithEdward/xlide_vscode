@@ -16,6 +16,7 @@ import type { MemberCompletion, MemberCompletionContext } from '../../completion
 import type { VbaToken } from '../../lexer/tokenKinds';
 import type { Span } from '../../parser/nodes';
 import type { PushFn } from '../analysisContext';
+import { indefiniteArticle as article, VBA_COMPARING_HEADS } from '../vbaRuleTables';
 import type { DiagnosticRuleName } from '../ruleMetadata';
 import { isKnownScalarType, normalizeType, resolveExactMemberCompletion } from '../typeInference';
 import {
@@ -29,7 +30,7 @@ import {
 import { t } from '../../i18n';
 
 /** Heads whose `=` compares; any other statement's first top-level `=` assigns. */
-const COMPARING_HEADS: ReadonlySet<string> = new Set(['if', 'elseif', 'do', 'loop', 'while', 'select', 'case', 'for', 'with']);
+const COMPARING_HEADS: ReadonlySet<string> = new Set([...VBA_COMPARING_HEADS, 'for', 'with']);
 
 export function checkInvalidPropertyUse(
 	source: string,
@@ -250,9 +251,6 @@ function memberMisuse(member: MemberCompletion, use: MemberUse): { rule: Diagnos
 const SCALAR_OPERATOR_TEXT: ReadonlySet<string> = new Set(['&', '+', '-', '*', '/', '\\', '^']);
 
 
-function article(type: string): string {
-	return /^[aeiou]/i.test(type) ? 'an' : 'a';
-}
 
 function capitalized(type: string): string {
 	return type === 'longlong' ? 'LongLong' : type === 'longptr' ? 'LongPtr' : type.charAt(0).toUpperCase() + type.slice(1);

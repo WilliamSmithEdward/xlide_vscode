@@ -24,6 +24,7 @@ import {
 import { walkEnteringBlocks } from '../dataflow';
 import { foldStringExpression,moduleCompare,type ModuleCompare } from '../knownStringCalls';
 import { straightLineAssignments,type ReachingAssignments } from '../straightLineValues';
+import { VBA_WRITING_HEADS as ELEMENT_WRITING_HEADS } from '../vbaRuleTables';
 import {
 	knownLocalLiteralValuesAt,
 	normalizeType,
@@ -721,7 +722,6 @@ export function elementsWrittenIn(source: string, proc: ProcedureNode, activity:
 	return out;
 }
 
-const ELEMENT_WRITING_HEADS: ReadonlySet<string> = new Set(['set', 'lset', 'rset', 'mid', 'mid$', 'input', 'get', 'line', 'redim', 'erase']);
 
 /** An operand that reads one element of an array whose values are known. */
 export interface ElementOperand {

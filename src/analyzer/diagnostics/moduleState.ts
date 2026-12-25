@@ -14,6 +14,7 @@
 
 import { topLevelEqualsIndex } from '../lexer/tokenHelpers';
 import { tokenizeCached } from '../lexer/tokenize';
+import { VBA_COMPARING_HEADS, VBA_WRITING_HEADS } from './vbaRuleTables';
 import type { VbaToken } from '../lexer/tokenKinds';
 import type { ProcedureNode } from '../parser/nodes';
 import { resolveRuntimeFunction } from '../runtime/vbaRuntime';
@@ -25,7 +26,7 @@ import { tokenName, tokenText } from './walker';
 type ModuleSymbols = ReturnType<typeof buildModuleSymbols>;
 
 /** Statement heads that write every name they mention. */
-const WRITING_HEADS: ReadonlySet<string> = new Set(['set', 'let', 'redim', 'erase', 'for', 'input', 'get', 'line', 'lset', 'rset', 'mid', 'mid$']);
+const WRITING_HEADS: ReadonlySet<string> = new Set([...VBA_WRITING_HEADS, 'let', 'for']);
 
 /** Statement heads that declare rather than run. */
 const DECLARING_HEADS: ReadonlySet<string> = new Set([
@@ -34,7 +35,7 @@ const DECLARING_HEADS: ReadonlySet<string> = new Set([
 ]);
 
 /** Heads after which an `=` compares rather than assigns. */
-const COMPARING_HEADS: ReadonlySet<string> = new Set(['if', 'elseif', 'while', 'do', 'loop', 'until', 'case', 'select', 'debug', 'print', 'return', 'call']);
+const COMPARING_HEADS: ReadonlySet<string> = new Set([...VBA_COMPARING_HEADS, 'until', 'debug', 'print', 'return', 'call']);
 
 // Source-only facts are shared by the project index and module rules. Bound
 // retained source text to four entries, like the lexer/parser source caches.

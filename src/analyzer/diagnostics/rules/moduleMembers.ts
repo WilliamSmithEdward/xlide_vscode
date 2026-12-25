@@ -24,13 +24,14 @@ import type { buildModuleSymbols } from '../../symbols/buildModuleSymbols';
 import type { VbaSymbol } from '../../symbols/symbolModel';
 import { procedureSymbolFor, type PushFn } from '../analysisContext';
 import { defTypeOf, getterMayReturnObject, isKnownScalarType, normalizeType, sourceIdentifierBinding } from '../typeInference';
+import { VBA_COMPARING_HEADS } from '../vbaRuleTables';
 import { statementAndBranchSpans, statementTokensAfterLeadingLabel, tokenName, tokenText, type ProcedureStatementVisitor } from '../walker';
 import { t } from '../../i18n';
 
 /** The kinds of symbol a bare name reads as a value. */
 const VALUE_KINDS: ReadonlySet<string> = new Set(['moduleVariable', 'constant', 'function', 'propertyGet', 'declare']);
 
-const COMPARING_HEADS: ReadonlySet<string> =new Set(['if', 'elseif', 'do', 'loop', 'while', 'select', 'case', 'for']);
+const COMPARING_HEADS: ReadonlySet<string> = new Set([...VBA_COMPARING_HEADS, 'for']);
 
 /** The symbols named `lower` that a standard module declares, Public or by default. */
 function moduleMember(moduleName: string, lower: string, symbols: ReturnType<typeof buildModuleSymbols>, visible: readonly VbaSymbol[]): VbaSymbol[] {

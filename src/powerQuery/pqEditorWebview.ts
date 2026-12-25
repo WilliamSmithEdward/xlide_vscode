@@ -23,7 +23,7 @@ import {
 } from '../xlideAgentDiff';
 import { errorMessage } from '../util/errors';
 import { projectIdentityKey } from '../projectIdentity';
-import { bridgeWebviewMessages } from '../webview/panelRegistry';
+import { bridgeWebviewMessages, createXlideWebviewPanel } from '../webview/panelRegistry';
 import { getActiveUiLanguage, getActiveUiTextDirection, getUiMessageSlice, onDidChangeUiLanguage, uiT } from '../uiI18n';
 import '../uiI18nWebviewsCatalog';
 import {
@@ -112,11 +112,10 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 	) {
 		this._selectedQueryName = initialQuery;
 		this._pendingAutoPreview = autoPreview;
-		this._panel = vscode.window.createWebviewPanel(
+		this._panel = createXlideWebviewPanel(
 			'xlide.powerQueryEditor',
 			uiT('ui.webviews.pqEditor.panelTitle', { fileName: path.basename(_projectPath) }),
-			vscode.ViewColumn.Active,
-			{ enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [] },
+			{ retainContextWhenHidden: true },
 		);
 		this._panel.webview.html = this._renderShellHtml();
 		this._panel.onDidDispose(() => this.dispose(), null, this._disposables);

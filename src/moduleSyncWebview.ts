@@ -4,7 +4,7 @@ import type { ImportMode, ModuleSyncFolderSource, ModuleSyncModeSource, ModuleSy
 import { settingsPathForProject, type ExportMode, type FolderLayout } from './projectSettings';
 import { measurePerformance, measurePerformanceSync } from './performanceTrace';
 import { escapeHtml, scriptJson } from './webview/html';
-import { bindWebviewLanguageRefresh } from './webview/panelRegistry';
+import { bindWebviewLanguageRefresh, createXlideWebviewPanel } from './webview/panelRegistry';
 import { DebouncedRefresher, RefreshGate } from './webview/refresh';
 import { renderStarfallWebviewHtml } from './webview/templates';
 import { errorMessage } from './util/errors';
@@ -46,19 +46,14 @@ export function openModuleSyncPreview(
     options: ModuleSyncPreviewOptions = {},
 ): Promise<ModuleSyncApplyResult | undefined> {
     return new Promise((resolve) => {
-        const panel = vscode.window.createWebviewPanel(
+        // retainContextWhenHidden is required: plan refreshes arrive as postMessage updates,
+        // so the stored html goes stale and the selection state lives in the DOM.
+        const panel = createXlideWebviewPanel(
             'xlide.moduleSyncPreview',
             plan.direction === 'export'
                 ? uiT('ui.webviews.moduleSync.exportPreviewTitle')
                 : uiT('ui.webviews.moduleSync.importPreviewTitle'),
-            vscode.ViewColumn.One,
-            {
-                enableScripts: true,
-                // Required: plan refreshes arrive as postMessage updates, so the
-                // stored html goes stale and the selection state lives in the DOM.
-                retainContextWhenHidden: true,
-                localResourceRoots: [],
-            },
+            { viewColumn: vscode.ViewColumn.One, retainContextWhenHidden: true },
         );
         let resolved = false;
         let disposed = false;

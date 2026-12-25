@@ -12,6 +12,7 @@ import {
     bindWebviewLanguageRefresh,
     bridgeWebviewMessages,
     createWebviewPanelRegistry,
+    createXlideWebviewPanel,
     registerOwnedPanel,
 } from './webview/panelRegistry';
 import { DebouncedRefresher } from './webview/refresh';
@@ -144,16 +145,11 @@ export function openVbaTestsPanel(
     let disposed = false;
     let renderVersion = 0;
     let actionBusy = false;
-    const panel = vscode.window.createWebviewPanel(
+    // No retainContextWhenHidden: every refresh reassigns webview.html,
+    // and the script restores its filter state from vscode.getState.
+    const panel = createXlideWebviewPanel(
         'xlideVbaTests',
         uiT('ui.webviews.vbaTests.panelTitle', { projectName: path.basename(filePath) }),
-        vscode.ViewColumn.Active,
-        {
-            // No retainContextWhenHidden: every refresh reassigns webview.html,
-            // and the script restores its filter state from vscode.getState.
-            enableScripts: true,
-            localResourceRoots: [],
-        },
     );
     panel.webview.html = renderVbaTestsLoadingHtml(path.basename(filePath));
     const entry: OpenVbaTestsPanelEntry = {

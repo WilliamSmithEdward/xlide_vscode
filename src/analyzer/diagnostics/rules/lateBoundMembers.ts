@@ -30,6 +30,7 @@ import { HELD_VALUE, heldObjectsAt } from '../heldObjects';
 import { isLeafStatement } from '../../parser/nodes';
 import { walkEnteringBlocks } from '../dataflow';
 import { bodyMayLeaveLoop, namesIn } from './shared';
+import { VBA_COLLECTION_MEMBERS as COLLECTION_MEMBERS } from '../vbaRuleTables';
 import { buildModuleSymbols } from '../../symbols/buildModuleSymbols';
 import type { VbaProjectClassMembers } from '../../symbols/symbolModel';
 import { procedureSymbolFor, type PushFn } from '../analysisContext';
@@ -50,7 +51,6 @@ import { matchParenFrom, splitTopLevelTokenGroups } from '../../lexer/tokenHelpe
 import { vbscriptPatternError } from './lateBoundObjects';
 import { t } from '../../i18n';
 
-const COLLECTION_MEMBERS: ReadonlySet<string> = new Set(['add', 'count', 'item', 'remove']);
 
 /** VBScript's RegExp, as CreateObject("VBScript.RegExp") gives it (issue #477). */
 const REGEXP_CLASS = {

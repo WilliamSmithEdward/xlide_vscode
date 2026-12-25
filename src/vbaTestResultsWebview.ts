@@ -11,6 +11,7 @@ import {
     bindWebviewLanguageRefresh,
     bridgeWebviewMessages,
     createWebviewPanelRegistry,
+    createXlideWebviewPanel,
     registerOwnedPanel,
 } from './webview/panelRegistry';
 import { renderStarfallWebviewHtml } from './webview/templates';
@@ -60,17 +61,12 @@ export function openVbaTestResults(
         return existing.panel;
     }
 
-    const panel = vscode.window.createWebviewPanel(
+    // retainContextWhenHidden is required: setVbaTestResultsRunning posts running-state
+    // updates while the panel may be hidden; a dead iframe would drop them.
+    const panel = createXlideWebviewPanel(
         'xlideVbaTestResults',
         uiT('ui.webviews.vbaTestResults.panelTitle', { projectName: report.projectName }),
-        vscode.ViewColumn.Active,
-        {
-            enableScripts: true,
-            // Required: setVbaTestResultsRunning posts running-state updates
-            // while the panel may be hidden; a dead iframe would drop them.
-            retainContextWhenHidden: true,
-            localResourceRoots: [],
-        },
+        { retainContextWhenHidden: true },
     );
     const entry: OpenVbaTestResultsPanelEntry = {
         panel,

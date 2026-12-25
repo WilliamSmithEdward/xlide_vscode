@@ -3,7 +3,7 @@
 import type { VbaToken } from '../lexer/tokenKinds';
 import { splitTopLevelTokenGroups } from '../lexer/tokenHelpers';
 import { resolveRuntimeFunction } from '../runtime/vbaRuntime';
-import { resolveScalarPrimitiveType } from '../runtime/vbaScalarAliases';
+import { resolveScalarPrimitiveType, VBA_WHOLE_NUMBER_TYPES as WHOLE_NUMBER_TYPES } from '../runtime/vbaScalarAliases';
 import {
 	type BodyNode,
 	type IfBlockNode,
@@ -602,7 +602,6 @@ function byteVariables(proc: ProcedureNode, symbols: ReturnType<typeof buildModu
 const MODULE_WHOLE_VARIABLES = new WeakMap<object, ReadonlySet<string>>();
 
 /** The whole-number types, which store a fraction rounded half to even: `a As Long = 4.4` holds 4. */
-const WHOLE_NUMBER_TYPES: ReadonlySet<string> = new Set(['byte', 'integer', 'long', 'longlong', 'longptr']);
 
 /** The locals and module variables a procedure sees that are declared a whole-number type (issue #685). */
 function wholeNumberVariables(proc: ProcedureNode, symbols: ReturnType<typeof buildModuleSymbols>): { has(lower: string): boolean } {

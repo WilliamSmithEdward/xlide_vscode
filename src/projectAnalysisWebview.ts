@@ -36,6 +36,7 @@ import {
     bindWebviewLanguageRefresh,
     bridgeWebviewMessages,
     createWebviewPanelRegistry,
+    createXlideWebviewPanel,
     registerOwnedPanel,
 } from './webview/panelRegistry';
 import { DebouncedRefresher } from './webview/refresh';
@@ -117,17 +118,12 @@ export function openProjectAnalysisResults(
     let htmlRendered = false;
     let ignoreOwnSettingsRefresh = false;
     let ignoreOwnSettingsRefreshTimer: ReturnType<typeof setTimeout> | undefined;
-    const panel = vscode.window.createWebviewPanel(
+    // retainContextWhenHidden is required: refreshes arrive as postMessage model
+    // updates, so the stored html goes stale and filter/sort state lives in the DOM.
+    const panel = createXlideWebviewPanel(
         'xlideProjectAnalysisResults',
         uiT('ui.webviews.projectAnalysis.panelTitle', { projectName: currentModel.projectName }),
-        vscode.ViewColumn.Active,
-        {
-            enableScripts: true,
-            // Required: refreshes arrive as postMessage model updates, so the
-            // stored html goes stale and filter/sort state lives in the DOM.
-            retainContextWhenHidden: true,
-            localResourceRoots: [],
-        },
+        { retainContextWhenHidden: true },
     );
 
     const updateResult = (nextResult: ProjectAnalysisResult): void => {

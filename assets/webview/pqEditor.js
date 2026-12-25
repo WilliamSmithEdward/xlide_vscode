@@ -1,13 +1,7 @@
 const vscode = acquireVsCodeApi();
 let I18N = xlideWebview.readJson('xlide-i18n', {});
 const i18n = (k, fb) => I18N[k] || fb;
-const esc = (s) =>
-    String(s ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
+const esc = xlideWebview.escapeHtml;
 let state = null;
 let activeTab = 'preview';
 let selectedStepIndex = -1;
@@ -1502,12 +1496,11 @@ function runGridAction(action, column, extra) {
     );
 }
 
-document.addEventListener('click', hideContextMenu);
-document.addEventListener('scroll', hideContextMenu, true);
-window.addEventListener('resize', hideContextMenu);
-window.addEventListener('blur', hideContextMenu);
-document.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape') hideContextMenu();
+xlideWebview.bindDismiss(hideContextMenu, {
+    click: true,
+    scroll: true,
+    resize: true,
+    blur: true,
 });
 
 function triggerPreview(explicitStepName) {

@@ -39,6 +39,7 @@ import { parseVbaIntegerLiteral } from '../../constants/integerConstantExpressio
 import type { VbaProjectClassMember, VbaProjectClassMembers } from '../../symbols/symbolModel';
 import { buildModuleSymbols } from '../../symbols/buildModuleSymbols';
 import { procedureSymbolFor, type PushFn } from '../analysisContext';
+import { indefiniteArticle as article, VBA_SCALAR_OPERATORS as SCALAR_OPERATORS } from '../vbaRuleTables';
 import { createObjectDefaultQueries, daoWholeValueError, defTypeOf, inferMemberExpressionType, isKnownObjectAssignmentType, isKnownScalarType, normalizeType, objectLetAssignmentVerdict, typeEnvironmentFor, typeFieldDeclaredType } from '../typeInference';
 import {
 	bareAssignmentTarget,
@@ -53,7 +54,6 @@ import {
 import { builtinNameBefore, ONE_VALUE_BUILTINS } from './shared';
 import { t } from '../../i18n';
 
-const SCALAR_OPERATORS: ReadonlySet<string> = new Set(['=', '<', '>', '<=', '>=', '<>', '+', '-', '*', '/', '\\', '&', '^']);
 
 export function checkObjectDefaultValues(
 	source: string,
@@ -862,6 +862,3 @@ function checkForEachEnumerators(
 	}
 }
 
-function article(type: string): string {
-	return /^[aeiou]/i.test(type) ? 'an' : 'a';
-}

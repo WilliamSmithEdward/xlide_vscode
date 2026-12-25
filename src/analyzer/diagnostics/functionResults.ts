@@ -15,6 +15,7 @@ import { isLeafStatement } from '../parser/nodes';
 import type { buildModuleSymbols } from '../symbols/buildModuleSymbols';
 import { procedureSymbolFor } from './analysisContext';
 import { functionResultFor, normalizeType, stringLiteralValue } from './typeInference';
+import { VBA_LEAVING_HEADS as LEAVING_HEADS } from './vbaRuleTables';
 import {
 	activeModuleMembers,
 	blockFooterLineSpan,
@@ -37,7 +38,6 @@ const INTEGER_TYPES: Readonly<Record<string, readonly [number, number]>> = {
 const FRACTIONAL_TYPES: ReadonlySet<string> = new Set(['single', 'double', 'currency']);
 const SUFFIX_TYPES: Readonly<Record<string, string>> = { '%': 'integer', '&': 'long', '!': 'single', '#': 'double', '@': 'currency', '$': 'string' };
 /** Statement heads after which a Function may return before a later assignment. */
-const LEAVING_HEADS: ReadonlySet<string> = new Set(['exit', 'goto', 'gosub', 'return', 'end', 'resume', 'on', 'stop', 'error']);
 
 const RESULTS = new WeakMap<ModuleNode, {
 	source: string;

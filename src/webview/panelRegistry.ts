@@ -148,6 +148,37 @@ export function bindWebviewLanguageRefresh(
     };
 }
 
+export interface CreateXlideWebviewPanelOptions {
+    /** Target editor column; defaults to `vscode.ViewColumn.Active`. */
+    viewColumn?: vscode.ViewColumn;
+    /** Keep the webview DOM alive when hidden; omitted unless explicitly set. */
+    retainContextWhenHidden?: boolean;
+}
+
+/**
+ * Creates a VS Code webview panel with XLIDE's standard sandbox defaults
+ * (`enableScripts: true`, `localResourceRoots: []`, `ViewColumn.Active`).
+ */
+export function createXlideWebviewPanel(
+    viewType: string,
+    title: string,
+    options: CreateXlideWebviewPanelOptions = {},
+): vscode.WebviewPanel {
+    const webviewOptions: vscode.WebviewPanelOptions & vscode.WebviewOptions = {
+        enableScripts: true,
+        localResourceRoots: [],
+        ...(options.retainContextWhenHidden !== undefined
+            ? { retainContextWhenHidden: options.retainContextWhenHidden }
+            : {}),
+    };
+    return vscode.window.createWebviewPanel(
+        viewType,
+        title,
+        options.viewColumn ?? vscode.ViewColumn.Active,
+        webviewOptions,
+    );
+}
+
 /**
  * Registers a panel in `subscriptions`, wires a single `onDidDispose` handler,
  * and splices the panel back out of `subscriptions` on dispose so closed panels

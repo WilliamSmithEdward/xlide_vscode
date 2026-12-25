@@ -84,7 +84,7 @@
     overflow-wrap: anywhere;
     margin-block: 4px;
     margin-inline: 24px 0;
-    text-align: left;
+    text-align: start;
   }
 
   & .diff-line {
@@ -92,8 +92,8 @@
     display: flex;
     gap: 12px;
     padding: 6px 8px;
-    border-left: 3px solid;
-    text-align: left;
+    border-inline-start: 3px solid;
+    text-align: start;
   }
 
   & .diff-label {
@@ -112,7 +112,7 @@
     min-width: 0;
     overflow-wrap: anywhere;
     white-space: pre-wrap;
-    text-align: left;
+    text-align: start;
   }
 
   & .before {

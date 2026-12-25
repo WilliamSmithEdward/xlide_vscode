@@ -23,6 +23,7 @@ import type { buildModuleSymbols } from '../../symbols/buildModuleSymbols';
 import type { VbaProcedureSignature, VbaSymbol } from '../../symbols/symbolModel';
 import { procedureSymbolFor, type PushFn } from '../analysisContext';
 import { extractCall, extractQualifiedCall, isNamedSlot } from '../callExtraction';
+import { capitalizeWord as capitalize, indefiniteArticle as article } from '../vbaRuleTables';
 import { qualifiedProcedureKey } from '../../symbols/symbolModel';
 import {
 	callableTypeSignaturesFor,
@@ -280,10 +281,3 @@ function wholeExpression(toks: readonly VbaToken[], env: ReadonlyMap<string, str
 		|| ['(', ')'].includes(tok.rawText) || WHOLE.has(primitiveType(env.get(tokenText(tok))) ?? ''));
 }
 
-function article(type: string): string {
-	return /^[aeiou]/i.test(type) ? 'an' : 'a';
-}
-
-function capitalize(type: string): string {
-	return type.charAt(0).toUpperCase() + type.slice(1);
-}
