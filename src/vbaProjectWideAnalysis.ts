@@ -624,6 +624,12 @@ async function runProjectAnalysis(
                 { force: true },
             );
         };
+        if (modules.length > 0) {
+            progress.report(
+                `Analyzing ${modules.length} module${modules.length === 1 ? '' : 's'}...`,
+                { force: true },
+            );
+        }
         let analysisResults: Array<{ problems: ProjectAnalysisProblem[]; suppressedProblems: ProjectAnalysisProblem[] }>;
         try {
             analysisResults = await mapWithConcurrency(

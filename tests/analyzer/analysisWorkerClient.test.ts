@@ -143,6 +143,25 @@ describe('AnalysisWorkerClient', () => {
             .rejects.toThrow(/unavailable/);
         expect(client.available).toBe(false);
     });
+
+    it('does not hang when the host process carries --inspect-brk in execArgv or NODE_OPTIONS', async () => {
+        const savedExecArgv = [...process.execArgv];
+        const savedNodeOptions = process.env.NODE_OPTIONS;
+        const savedVscodeInspector = process.env.VSCODE_INSPECTOR_OPTIONS;
+        process.execArgv.push('--inspect-brk=127.0.0.1:0');
+        process.env.NODE_OPTIONS = '--inspect-brk=0';
+        process.env.VSCODE_INSPECTOR_OPTIONS = '{"inspectorIpc":"\\\\.\\pipe\\test"}';
+        try {
+            client = new AnalysisWorkerClient(workerScript(ECHO_WORKER), undefined, 3_000);
+            const result = await client.analyze({ docKey: 'doc', source: 'Sub A()\nEnd Sub', moduleName: 'M' });
+            expect(result).toEqual({ diagnostics: [], suppressedDiagnostics: [], incrementalMode: 'full' });
+            expect(client.available).toBe(true);
+        } finally {
+            process.execArgv.splice(0, process.execArgv.length, ...savedExecArgv);
+            if (savedNodeOptions === undefined) { delete process.env.NODE_OPTIONS; } else { process.env.NODE_OPTIONS = savedNodeOptions; }
+            if (savedVscodeInspector === undefined) { delete process.env.VSCODE_INSPECTOR_OPTIONS; } else { process.env.VSCODE_INSPECTOR_OPTIONS = savedVscodeInspector; }
+        }
+    });
 });
 
 const SLOW_WORKER = ECHO_WORKER.replace("if (message.kind === 'analyze') {", `if (message.kind === 'analyze') {

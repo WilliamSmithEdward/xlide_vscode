@@ -19,6 +19,27 @@ import { evictOldest } from './util/boundedMap';
 
 const MAX_SEED_PROJECTS = 24;
 
+/**
+ * Strips debugger/inspector environment variables before spawning the worker
+ * thread. Under VS Code F5 / Extension Development Host, the host process runs
+ * with `--inspect-brk=...` and may carry `NODE_OPTIONS` or
+ * `VSCODE_INSPECTOR_OPTIONS`; inheriting either causes `worker_threads.Worker`
+ * to pause on line 1 waiting for a debugger until the 30 s watchdog fires.
+ */
+function sanitizedWorkerEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+	const clean: NodeJS.ProcessEnv = {};
+	for (const [key, value] of Object.entries(env)) {
+		const upper = key.toUpperCase();
+		if (upper === 'NODE_OPTIONS' || upper === 'VSCODE_INSPECTOR_OPTIONS') {
+			continue;
+		}
+		if (value !== undefined) {
+			clean[key] = value;
+		}
+	}
+	return clean;
+}
+
 export interface WorkerAnalyzeRequest {
 	errorsOnly?: boolean;
 	/** Live diagnostics replace queued snapshots and cancel superseded work for this document. */
@@ -275,7 +296,14 @@ export class AnalysisWorkerClient {
 			if (!fs.existsSync(this._workerPath)) {
 				throw new Error(`worker bundle not found at ${this._workerPath}`);
 			}
-			const worker = new Worker(this._workerPath);
+			// Explicit empty execArgv + sanitized env: the bundled analysis
+			// worker must not inherit `--inspect-brk=...`, `--nolazy`, or
+			// `NODE_OPTIONS` from a debug-launched VS Code extension host,
+			// which otherwise pauses the worker thread indefinitely on line 1.
+			const worker = new Worker(this._workerPath, {
+				execArgv: [],
+				env: sanitizedWorkerEnv(process.env),
+			});
 			worker.unref();
 			worker.on('message', (response: AnalysisWorkerResponse) => this._onResponse(worker, response));
 			worker.on('error', (err) => {
