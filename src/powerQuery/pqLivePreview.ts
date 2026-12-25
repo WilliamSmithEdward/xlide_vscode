@@ -4,6 +4,7 @@
 // range reading, column profiling, and clean cancellation), plus instant
 // offline literal `#table(...)` preview on all platforms.
 
+import { errorMessage } from '../util/errors';
 import { osPlatform } from '../util/osPlatform';
 import { hostPlatform } from '../vba/hostPlatform';
 import { psSingleQuoted, runPowerShell, type PowerShellRun } from '../util/powershell';
@@ -828,7 +829,7 @@ export async function previewPowerQuery(
 			};
 		} catch (err) {
 			const elapsedMs = Date.now() - startedAt;
-			const rawMsg = err instanceof Error ? err.message : String(err);
+			const rawMsg = errorMessage(err);
 			if (/cancelled/i.test(rawMsg)) {
 				return {
 					source: 'unavailable',

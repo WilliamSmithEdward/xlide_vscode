@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { disposeAll } from './util/disposables';
 import { moduleLocationOfDocument } from './vbaDocumentLocation';
 import {
     vbaProcedureLabel,
@@ -193,7 +194,7 @@ export class VbaCaretProcedureTracker implements vscode.Disposable {
     }
 
     dispose(): void {
-        for (const d of this._disposables) { d.dispose(); }
+        disposeAll(this._disposables);
     }
 }
 

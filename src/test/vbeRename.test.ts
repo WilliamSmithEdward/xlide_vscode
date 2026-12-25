@@ -9,15 +9,7 @@
 import * as assert from 'node:assert/strict';
 import * as vscode from 'vscode';
 import { deleteModule, renameModule } from '../vba/projectService';
-import { activate, closeAllEditors, moduleUri, open, until, workbookPath } from './support';
-
-/** Writes a module through XLIDE, so the extension knows it is there. */
-async function agentWrite(moduleName: string, source: string): Promise<void> {
-	await vscode.lm.invokeTool('xlide_writeModule', {
-		input: { filePath: workbookPath(), moduleName, source },
-		toolInvocationToken: undefined,
-	}, new vscode.CancellationTokenSource().token);
-}
+import { activate, afterTheChangeIsNoticed as waitForWatcher, agentWrite, closeAllEditors, moduleUri, open, until, workbookPath } from './support';
 
 function tabsOn(moduleName: string): vscode.Tab[] {
 	const uri = moduleUri(moduleName).toString();
@@ -36,7 +28,7 @@ function describeTabs(): string {
 
 /** Longer than the watcher's settle time and the comparison after it. */
 function afterTheChangeIsNoticed(): Promise<void> {
-	return new Promise((resolve) => setTimeout(resolve, 2500));
+	return waitForWatcher(2500);
 }
 
 suite('A module renamed outside XLIDE', () => {

@@ -6,7 +6,7 @@ import * as assert from 'node:assert/strict';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { encodeModuleUri } from '../xlideFileSystem';
-import { writeModule as engineWriteModule } from '../vba/projectService';
+import { readModules, writeModule as engineWriteModule } from '../vba/projectService';
 
 export const EXTENSION_ID = 'WilliamSmithE.xlide';
 
@@ -124,4 +124,36 @@ export async function insertTypedCharacter(
 		if (await editor.edit(edit => edit.insert(caret, character), options)) { return attempt; }
 	}
 	assert.fail('typing edit was rejected three times at fresh caret positions');
+}
+
+/** Invokes a registered XLIDE agent tool and returns its text output. */
+export async function invokeAgentTool(tool: string, input: Record<string, unknown>): Promise<string> {
+	const result = await vscode.lm.invokeTool(
+		tool,
+		{ input, toolInvocationToken: undefined },
+		new vscode.CancellationTokenSource().token,
+	);
+	return result.content
+		.map((part) => (part instanceof vscode.LanguageModelTextPart ? part.value : ''))
+		.join('');
+}
+
+/** Invokes a registered XLIDE agent tool scoped to the fixture workbook. */
+export function invokeWorkbookTool(tool: string, input: Record<string, unknown>): Promise<string> {
+	return invokeAgentTool(tool, { filePath: workbookPath(), ...input });
+}
+
+/** Writes a module the way an agent does: through XLIDE's write tool. */
+export async function agentWrite(moduleName: string, source: string, filePath = workbookPath()): Promise<void> {
+	await invokeAgentTool('xlide_writeModule', { filePath, moduleName, source });
+}
+
+/** Longer than the watcher's settle time and the comparison after it. */
+export function afterTheChangeIsNoticed(ms = 1500): Promise<void> {
+	return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** Reads a module's current source straight from the fixture workbook on disk. */
+export function readWorkbookModuleSource(moduleName: string): string | undefined {
+	return readModules(workbookPath()).find((module) => module.name === moduleName)?.source;
 }

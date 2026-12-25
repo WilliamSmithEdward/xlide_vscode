@@ -6,26 +6,19 @@
 
 import * as assert from 'node:assert/strict';
 import * as vscode from 'vscode';
-import { deleteModule as deleteOutsideXlide, listModules, readModules } from '../vba/projectService';
+import { deleteModule as deleteOutsideXlide, listModules } from '../vba/projectService';
 import { encodeFormMarkupUri } from '../xlideFileSystem';
-import { activate, closeAllEditors, moduleUri, open, workbookPath, writeModule as writeOutsideXlide } from './support';
-
-/** Writes a module the way an agent does: through XLIDE's write tool. */
-async function agentWrite(moduleName: string, source: string): Promise<void> {
-	await vscode.lm.invokeTool('xlide_writeModule', {
-		input: { filePath: workbookPath(), moduleName, source },
-		toolInvocationToken: undefined,
-	}, new vscode.CancellationTokenSource().token);
-}
-
-/** Longer than the watcher's settle time and the comparison after it. */
-function afterTheChangeIsNoticed(): Promise<void> {
-	return new Promise((resolve) => setTimeout(resolve, 1500));
-}
-
-function moduleSource(moduleName: string): string | undefined {
-	return readModules(workbookPath()).find((module) => module.name === moduleName)?.source;
-}
+import {
+	activate,
+	afterTheChangeIsNoticed,
+	agentWrite,
+	closeAllEditors,
+	moduleUri,
+	open,
+	readWorkbookModuleSource as moduleSource,
+	workbookPath,
+	writeModule as writeOutsideXlide,
+} from './support';
 
 /** Types a line at the end of the open module, leaving it with unsaved edits. */
 async function typeLine(text: string): Promise<void> {

@@ -5,13 +5,7 @@
 
 import * as assert from 'node:assert/strict';
 import * as vscode from 'vscode';
-import { activate, workbookPath } from './support';
-
-/** A tool's answer, as the agent reads it. */
-async function invoke(name: string, input: object): Promise<string> {
-	const result = await vscode.lm.invokeTool(name, { input, toolInvocationToken: undefined }, new vscode.CancellationTokenSource().token);
-	return result.content.map((part) => (part instanceof vscode.LanguageModelTextPart ? part.value : '')).join('');
-}
+import { activate, invokeAgentTool as invoke, workbookPath } from './support';
 
 interface ListedShape {
 	name: string;

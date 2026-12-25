@@ -8,25 +8,18 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { readModules } from '../vba/projectService';
-import { activate, closeAllEditors, moduleUri, open, until, workbookPath, writeModule as writeOutsideXlide } from './support';
-
-/** Writes a module the way an agent does: through XLIDE's write tool. */
-async function agentWrite(moduleName: string, source: string): Promise<void> {
-	await vscode.lm.invokeTool('xlide_writeModule', {
-		input: { filePath: workbookPath(), moduleName, source },
-		toolInvocationToken: undefined,
-	}, new vscode.CancellationTokenSource().token);
-}
-
-/** Longer than the watcher's settle time and the comparison after it. */
-function afterTheChangeIsNoticed(): Promise<void> {
-	return new Promise((resolve) => setTimeout(resolve, 1500));
-}
-
-function moduleSource(moduleName: string): string | undefined {
-	return readModules(workbookPath()).find((module) => module.name === moduleName)?.source;
-}
+import {
+	activate,
+	afterTheChangeIsNoticed,
+	agentWrite,
+	closeAllEditors,
+	moduleUri,
+	open,
+	readWorkbookModuleSource as moduleSource,
+	until,
+	workbookPath,
+	writeModule as writeOutsideXlide,
+} from './support';
 
 suite('Changes made outside XLIDE', () => {
 	suiteSetup(async () => {

@@ -231,7 +231,13 @@ export function tokenName(token: VbaToken | undefined): string | undefined {
 /** A relational operator (MS-VBAL 5.6.9.5) in its standard spelling. */
 export type RelationalOperator = '=' | '<>' | '<' | '>' | '<=' | '>=';
 
-const RELATIONAL_OPERATORS: ReadonlySet<string> = new Set(['=', '<>', '<', '>', '<=', '>=']);
+export const RELATIONAL_OPERATORS: ReadonlySet<string> = new Set(['=', '<>', '<', '>', '<=', '>=']);
+
+/** Parameter mechanism modifiers (MS-VBAL 5.3.1.x). */
+export const VBA_PARAMETER_MODIFIERS: ReadonlySet<string> = new Set(['optional', 'byval', 'byref', 'paramarray']);
+
+/** VBA type-declaration suffix characters that the lexer emits as standalone tokens. */
+export const VBA_TYPE_DECLARATION_CHARS: ReadonlySet<string> = new Set(['$', '%', '&', '!', '#', '@', '^']);
 
 /** Two single-character relational tokens that make one operator, in either order. */
 const RELATIONAL_PAIRS: Readonly<Record<string, RelationalOperator>> = {

@@ -3,6 +3,7 @@
 // VS Code desktop and VS Code Web, and never blocks startup, completion, or hover.
 
 import * as vscode from 'vscode';
+import { errorMessage } from './util/errors';
 import { setAnalyzerMessages } from './analyzer';
 import { setXlideGlobalSettingValue, xlideLanguageFromConfig } from './globalSettings';
 import {
@@ -73,7 +74,7 @@ async function readJsonCatalogFile(
         }
         return Object.freeze(catalog);
     } catch (err) {
-        const message = err instanceof Error ? err.message : String(err);
+        const message = errorMessage(err);
         log?.(`XLIDE: could not load locale file ${label} (${message}); falling back to English.`);
         return null;
     }
@@ -240,7 +241,7 @@ export function registerXlideLocalization(options: XlideLocalizationOptions): Xl
                         nextLang,
                     );
                 } catch (err) {
-                    log?.(`XLIDE: failed to persist xlide.language setting: ${err instanceof Error ? err.message : String(err)}`);
+                    log?.(`XLIDE: failed to persist xlide.language setting: ${errorMessage(err)}`);
                 }
                 await applyLanguage(nextLang);
                 panel.dispose();

@@ -12,7 +12,22 @@
 // distinguishable to a caller.
 
 import { children, decodeXml, encodeXml, findElement, splice, type Span } from './ooxml';
-import type { FillEdit, FontEdit, LineEdit, ShapeFill, ShapeFont, ShapeLine } from './shapeFormat';
+import {
+	readFill,
+	readLine,
+	readRotation,
+	withDrawingFont,
+	withFill,
+	withLine,
+	withRotation,
+	type FillEdit,
+	type FontEdit,
+	type LineEdit,
+	type ShapeFill,
+	type ShapeFont,
+	type ShapeLine,
+	type ShapeTheme,
+} from './shapeFormat';
 
 export type { FillEdit, FontEdit, LineEdit, ShapeDash,    } from './shapeFormat';
 
@@ -322,4 +337,95 @@ export function rewriteShapeProperties(
 		throw new ShapeError(`The shape has no ${propsName}; ${partDescription}.`);
 	}
 	return splice(elementXml, props, change(elementXml.slice(props.start, props.end), propsName));
+}
+
+export interface ShapeFormatCapabilities {
+	readonly fill: readonly ShapeKind[];
+	readonly line: readonly ShapeKind[];
+	readonly font: readonly ShapeKind[];
+	readonly rotation: readonly ShapeKind[];
+}
+
+/**
+ * Reads the shared DrawingML `rotation`, `fill`, and `line` fields of a shape
+ * element, plus an optional host-specific font reader.
+ */
+export function readShapeFormatFields(
+	xml: string,
+	props: Span | undefined,
+	style: Span | undefined,
+	kind: ShapeKind,
+	formattable: ShapeFormatCapabilities,
+	theme: ShapeTheme | undefined,
+	readFont?: () => ShapeFont | undefined,
+): Partial<ShapeInfo> {
+	const out: Partial<ShapeInfo> = {};
+	if (formattable.rotation.includes(kind) && props) {
+		const xfrm = findElement(xml, 'a:xfrm', props.openEnd, props.end);
+		const rotation = readRotation(xfrm ? xml.slice(xfrm.start, xfrm.openEnd) : undefined);
+		if (rotation) { out.rotation = rotation; }
+	}
+	if (formattable.fill.includes(kind)) {
+		const fill = readFill(xml, props, style, theme);
+		if (fill) { out.fill = fill; }
+	}
+	if (formattable.line.includes(kind)) {
+		const line = readLine(xml, props, style, theme);
+		if (line) { out.line = line; }
+	}
+	if (formattable.font.includes(kind) && readFont) {
+		const font = readFont();
+		if (font) { out.font = font; }
+	}
+	return out;
+}
+
+export interface ApplyDrawingShapeFormatOptions {
+	readonly info: ShapeInfo;
+	readonly edit: ShapeEdit;
+	readonly formattable: ShapeFormatCapabilities;
+	readonly txBodyTag: string;
+	readonly withProperties: (xml: string, change: (propsXml: string, propsName: string) => string) => string;
+	readonly ensureRotationTransform?: (xml: string) => string;
+	readonly missingXfrmError?: (info: ShapeInfo) => ShapeError;
+}
+
+/**
+ * Applies DrawingML `fill`, `line`, `font`, and `rotation` edits to a shape
+ * element (used by Excel and PowerPoint; Word also mirrors into a VML twin).
+ */
+export function applyDrawingShapeFormat(elementXml: string, options: ApplyDrawingShapeFormatOptions): string {
+	const { info, edit, formattable, txBodyTag, withProperties } = options;
+	let out = elementXml;
+	if (edit.fill !== undefined) {
+		if (!formattable.fill.includes(info.kind)) { throw shapePropertyUnsupportedError(info, 'fill'); }
+		out = withProperties(out, (props, name) => withFill(props, name, edit.fill!));
+	}
+	if (edit.line !== undefined) {
+		if (!formattable.line.includes(info.kind)) { throw shapePropertyUnsupportedError(info, 'outline'); }
+		out = withProperties(out, (props, name) => withLine(props, name, edit.line!));
+	}
+	if (edit.font !== undefined) {
+		const body = findElement(out, txBodyTag);
+		if (!formattable.font.includes(info.kind) || !body) { throw shapePropertyUnsupportedError(info, 'text to give a font'); }
+		out = splice(out, body, withDrawingFont(out.slice(body.start, body.end), edit.font));
+	}
+	if (edit.rotation !== undefined) {
+		if (!formattable.rotation.includes(info.kind)) { throw shapePropertyUnsupportedError(info, 'rotation'); }
+		if (options.ensureRotationTransform) {
+			out = options.ensureRotationTransform(out);
+		}
+		out = withProperties(out, (props) => {
+			const xfrm = findElement(props, 'a:xfrm');
+			if (!xfrm) {
+				if (options.missingXfrmError) {
+					throw options.missingXfrmError(info);
+				}
+				throw new ShapeError(`'${info.name}' has no a:xfrm to rotate.`);
+			}
+			const tag = props.slice(xfrm.start, xfrm.openEnd);
+			return props.slice(0, xfrm.start) + withRotation(tag, edit.rotation!) + props.slice(xfrm.openEnd);
+		});
+	}
+	return out;
 }

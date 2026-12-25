@@ -2,6 +2,7 @@
 // and host-specific control/design enrichment for the native VBA project service.
 
 import { assertVbaProjectAccess, VbaProjectLockedError } from './projectProtection';
+import { errorMessage } from '../util/errors';
 import { hostPlatform } from './hostPlatform';
 import { Cfb } from './cfb';
 import { NoVbaProjectError, openMacroContainer, type AccessContainerDesign, type MacroContainer } from './macroContainer';
@@ -620,7 +621,7 @@ export function validateProject(filePath: string): { issues: string[] } {
 		wb = openContainerIfAnyVba(filePath);
 	} catch (err) {
 		if (err instanceof VbaProjectLockedError) { throw err; }
-		return { issues: [`VBA project could not be parsed: ${err instanceof Error ? err.message : String(err)}`] };
+		return { issues: [`VBA project could not be parsed: ${errorMessage(err)}`] };
 	}
 	// Nothing to check and nothing wrong: a file with no VBA in it has no
 	// structural problems, and reporting one would read as damage.

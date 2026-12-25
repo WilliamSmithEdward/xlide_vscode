@@ -42,6 +42,7 @@ import {
 import { DebouncedRefresher } from './webview/refresh';
 import { renderStarfallWebviewHtml } from './webview/templates';
 import { errorMessage } from './util/errors';
+import { disposeAll } from './util/disposables';
 import { getActiveUiLanguage, hasActiveUiMessages, uiT } from './uiI18n';
 import './uiI18nWebviewsCatalog';
 
@@ -440,9 +441,7 @@ export function openProjectAnalysisResults(
             clearTimeout(ignoreOwnSettingsRefreshTimer);
             ignoreOwnSettingsRefreshTimer = undefined;
         }
-        for (const sub of panelDisposables) {
-            sub.dispose();
-        }
+        disposeAll(panelDisposables);
     });
 
     return panel;

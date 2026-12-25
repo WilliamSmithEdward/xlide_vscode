@@ -1,4 +1,5 @@
 import { VbaToken } from '../lexer/tokenKinds';
+import { VBA_PARAMETER_MODIFIERS as PARAM_MARKERS } from '../lexer/tokenHelpers';
 import {
 	AttributeNode,
 	ConditionalDirectiveNode,
@@ -29,8 +30,6 @@ import {
 	type DeclaredNameInfo,
 } from './parseStatementHelpers';
 
-/** Parameter mechanism markers (MS-VBAL 5.3.1.x). */
-const PARAM_MARKERS = new Set(['optional', 'byval', 'byref', 'paramarray']);
 
 export function parseAttribute(
 	source: string,

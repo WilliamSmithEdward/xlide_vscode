@@ -21,6 +21,21 @@ export const VBA_SCALAR_OPERATORS: ReadonlySet<string> = new Set([
 	'=', '<', '>', '<=', '>=', '<>', '+', '-', '*', '/', '\\', '&', '^',
 ]);
 
+/** Binary arithmetic operators (excluding string concatenation `&`). */
+export const VBA_ARITHMETIC_OPERATORS: ReadonlySet<string> = new Set([
+	'+', '-', '*', '/', '\\', '^', 'mod',
+]);
+
+/** Value-level binary operators (arithmetic, concatenation, comparison, logical, and `Like`). */
+export const VBA_BINARY_OPERATORS: ReadonlySet<string> = new Set([
+	...VBA_ARITHMETIC_OPERATORS, '&', '=', '<>', '<', '>', '<=', '>=', 'and', 'or', 'xor', 'eqv', 'imp', 'like',
+]);
+
+/** Block keywords that may follow `End` to close a block rather than end execution. */
+export const VBA_END_BLOCK_WORDS: ReadonlySet<string> = new Set([
+	'if', 'sub', 'function', 'property', 'select', 'with', 'type', 'enum',
+]);
+
 /** Members of the built-in VBA `Collection` object. */
 export const VBA_COLLECTION_MEMBERS: ReadonlySet<string> = new Set([
 	'add', 'count', 'item', 'remove',

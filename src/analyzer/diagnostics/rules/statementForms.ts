@@ -15,7 +15,7 @@
 import type { ConditionalActivityTracker } from '../../conditional/conditionalCompilation';
 import type { BodyNode, LeafStatementNode, ModuleNode, ProcedureNode, Span } from '../../parser/nodes';
 import { isLeafStatement } from '../../parser/nodes';
-import { isDecimalLineNumber } from '../../lexer/tokenHelpers';
+import { VBA_TYPE_DECLARATION_CHARS as TYPE_DECLARATION_CHARACTERS, isDecimalLineNumber } from '../../lexer/tokenHelpers';
 import { VBA_SCALAR_OPERATORS as SCALAR_OPERATORS } from '../vbaRuleTables';
 import type { VbaToken } from '../../lexer/tokenKinds';
 import { tokenizeCached } from '../../lexer/tokenize';
@@ -94,8 +94,6 @@ function elementAssignmentTarget(toks: readonly VbaToken[], first: number): stri
 }
 
 
-/** The type-declaration characters, which the lexer gives as a token of their own. */
-const TYPE_DECLARATION_CHARACTERS: ReadonlySet<string> = new Set(['%', '&', '^', '@', '!', '#', '$']);
 
 /** Excel's Sheets and Worksheets, whose default member is typed Object (issue #369). */
 const SHEETS_TYPES: ReadonlySet<string> = new Set(['excel.sheets', 'excel.worksheets']);

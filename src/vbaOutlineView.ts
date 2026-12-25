@@ -9,6 +9,7 @@
 // VBA files.
 
 import './uiI18nViewsCatalog';
+import { disposeAll } from './util/disposables';
 import { uiT } from './uiI18n';
 import * as path from 'path';
 import * as vscode from 'vscode';
@@ -352,9 +353,7 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
         this._revealGeneration += 1;
         this._scheduleEditRefresh.cancel();
         this._onDidChangeTreeData.dispose();
-        for (const disposable of this._disposables) {
-            disposable.dispose();
-        }
+        disposeAll(this._disposables);
         this._disposables.length = 0;
     }
 

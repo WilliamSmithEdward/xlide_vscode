@@ -1,6 +1,7 @@
 // Rule family: unbalanced parentheses, call parentheses, and invalid expression syntax.
 
 import { explicitCallStatementArgumentWithoutParens, explicitCallStatementTarget } from '../../call/callContext';
+import { RELATIONAL_OPERATORS as CASE_COMPARISONS } from '../../lexer/tokenHelpers';
 import { drawingFormAt } from '../drawingForms';
 import type { MemberCompletionContext } from '../../completion/memberAccess';
 import type { ConditionalActivityTracker } from '../../conditional/conditionalCompilation';
@@ -653,8 +654,6 @@ const EXPRESSION_ENDING_WORDS: ReadonlySet<string> = new Set(['then', 'to', 'els
 /** The words a condition, a value or a bound follows, so an operator next has no left operand. */
 const EXPRESSION_OPENING_WORDS: ReadonlySet<string> = new Set(['if', 'elseif', 'while', 'until', 'case', 'to', 'then', 'else']);
 
-/** The comparisons a Case arm may start with: the VBE reads `Case > 5` as `Case Is > 5`. */
-const CASE_COMPARISONS: ReadonlySet<string> = new Set(['=', '<', '>', '<=', '>=', '<>']);
 
 /**
  * An expression with a part missing (issue #1732, measured in Excel, Word,

@@ -1,6 +1,7 @@
 // Module/project callable type signatures and runtime signature parsing.
 
 import type { VbaToken } from '../lexer/tokenKinds';
+import { VBA_TYPE_DECLARATION_CHARS as CALL_TYPE_CHARACTERS } from '../lexer/tokenHelpers';
 import { resolveRuntimeFunction, type VbaRuntimeFunction } from '../runtime/vbaRuntime';
 import type { buildModuleSymbols } from '../symbols/buildModuleSymbols';
 import {
@@ -214,8 +215,6 @@ interface ParenthesizedCallName {
 	nameEndIndex: number;
 }
 
-/** The type-declaration characters, which the lexer gives as a token of their own. */
-const CALL_TYPE_CHARACTERS: ReadonlySet<string> = new Set(['$', '%', '&', '^', '@', '!', '#']);
 
 export function parenthesizedCallNameAt(
 	toks: readonly VbaToken[],

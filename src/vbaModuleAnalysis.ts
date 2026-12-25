@@ -1,3 +1,4 @@
+import { errorMessage } from './util/errors';
 import {
     analyzeModule,
     withResolvedHostModel,
@@ -110,7 +111,7 @@ export function analyzeVbaModuleSource(input: VbaModuleAnalysisInput): VbaModule
         if (error instanceof AnalysisCancelled) { throw error; }
         analysisFailures.push({
             ...where,
-            message: error instanceof Error ? error.message : String(error),
+            message: errorMessage(error),
             ...(error instanceof Error && error.stack ? { stack: error.stack } : {}),
         });
     };

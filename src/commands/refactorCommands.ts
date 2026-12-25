@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { errorMessage } from '../util/errors';
 import {
     applyVbaTextEdits,
     encapsulateField,
@@ -164,7 +165,7 @@ async function runProjectWide(
     } catch (err) {
         vscode.window.showErrorMessage(
             uiT('ui.commands.refactor.couldNotReadProjectModules', {
-                error: err instanceof Error ? err.message : String(err),
+                error: errorMessage(err),
             }),
         );
         return;
@@ -237,7 +238,7 @@ async function applyResult(
                     vscode.window.showErrorMessage(
                         uiT('ui.commands.refactor.otherModuleUpdateFailed', {
                             moduleName: module.moduleName,
-                            error: err instanceof Error ? err.message : String(err),
+                            error: errorMessage(err),
                         }),
                     );
                     return;

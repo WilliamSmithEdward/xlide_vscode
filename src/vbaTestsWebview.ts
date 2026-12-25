@@ -18,6 +18,7 @@ import {
 import { DebouncedRefresher } from './webview/refresh';
 import { renderStarfallWebviewHtml, renderWebviewTemplate } from './webview/templates';
 import { errorMessage } from './util/errors';
+import { disposeAll } from './util/disposables';
 import { XLIDE_SCHEME, decodeModuleUri, projectIdentityKey } from './xlideFileSystem';
 import { getActiveUiLanguage, hasActiveUiMessages, uiT } from './uiI18n';
 import './uiI18nWebviewsCatalog';
@@ -321,9 +322,7 @@ export function openVbaTestsPanel(
     registerOwnedPanel(context.subscriptions, panel, () => {
         disposed = true;
         openVbaTestsPanels.delete(filePath);
-        for (const sub of panelDisposables) {
-            sub.dispose();
-        }
+        disposeAll(panelDisposables);
     });
 
     return panel;

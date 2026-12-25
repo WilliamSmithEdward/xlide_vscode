@@ -27,12 +27,12 @@ import {
 	PRESET_GEOMETRY,
 	PRESET_LABELS,
 	ShapeError,
+	applyDrawingShapeFormat,
 	assertShapeNameFree,
 	findUniqueShapeByName,
 	lookOf,
 	restackedIndex,
 	rewriteShapeProperties,
-	shapePropertyUnsupportedError as notFor,
 	withDrawingText as withDrawingTextBody,
 	type ShapeEdit,
 	type PresetShapeType,
@@ -43,9 +43,6 @@ import {
 	isQuarterTurned,
 	normalizeColor,
 	withDrawingFont,
-	withFill,
-	withLine,
-	withRotation,
 	withVmlFill,
 	withVmlLine,
 	withVmlStyle,
@@ -115,33 +112,15 @@ function withProperties(elementXml: string, name: string, change: (propsXml: str
 
 /** The format edits a drawing shape's own element takes: fill, line, font and rotation. */
 function formattedElement(elementXml: string, shape: DrawingShape, edit: ShapeEdit): string {
-	const { info } = shape;
-	let out = elementXml;
-	if (edit.fill !== undefined) {
-		if (!FORMATTABLE.fill.includes(info.kind)) { throw notFor(info, 'fill'); }
-		out = withProperties(out, shape.element.name, (props, name) => withFill(props, name, edit.fill!));
-	}
-	if (edit.line !== undefined) {
-		if (!FORMATTABLE.line.includes(info.kind)) { throw notFor(info, 'outline'); }
-		out = withProperties(out, shape.element.name, (props, name) => withLine(props, name, edit.line!));
-	}
-	if (edit.font !== undefined) {
-		const body = /<xdr:txBody>[\s\S]*<\/xdr:txBody>/.exec(out);
-		if (!FORMATTABLE.font.includes(info.kind) || !body) { throw notFor(info, 'text to give a font'); }
-		out = out.replace(body[0], () => withDrawingFont(body[0], edit.font!));
-	}
-	if (edit.rotation !== undefined) {
-		if (!FORMATTABLE.rotation.includes(info.kind)) { throw notFor(info, 'rotation'); }
-		out = withProperties(out, shape.element.name, (props) => {
-			const xfrm = findElement(props, 'a:xfrm');
-			if (!xfrm) {
-				throw new ShapeError(`'${info.name}' has no a:xfrm to rotate; the drawing part is not one Excel wrote.`);
-			}
-			const tag = props.slice(xfrm.start, xfrm.openEnd);
-			return props.slice(0, xfrm.start) + withRotation(tag, edit.rotation!) + props.slice(xfrm.openEnd);
-		});
-	}
-	return out;
+	return applyDrawingShapeFormat(elementXml, {
+		info: shape.info,
+		edit,
+		formattable: FORMATTABLE,
+		txBodyTag: 'xdr:txBody',
+		withProperties: (xml, change) => withProperties(xml, shape.element.name, change),
+		missingXfrmError: (info) =>
+			new ShapeError(`'${info.name}' has no a:xfrm to rotate; the drawing part is not one Excel wrote.`),
+	});
 }
 
 /**

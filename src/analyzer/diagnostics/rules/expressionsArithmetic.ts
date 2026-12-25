@@ -1,6 +1,7 @@
 // Rule family: non-numeric string operands in arithmetic and comparison expressions.
 
 import type { ConditionalActivityTracker } from '../../conditional/conditionalCompilation';
+import { RELATIONAL_OPERATORS as COMPARISON_OPERATORS } from '../../lexer/tokenHelpers';
 import type { VbaToken } from '../../lexer/tokenKinds';
 import type { BodyNode, LeafStatementNode, ModuleNode, Span } from '../../parser/nodes';
 import { isLeafStatement } from '../../parser/nodes';
@@ -561,7 +562,6 @@ const LOGICAL_OPERATORS: ReadonlySet<string> = new Set(['and', 'or', 'xor', 'eqv
 
 const EMPTY_SHAPES: ReadonlyMap<string, FixedArrayBound> = new Map();
 
-const COMPARISON_OPERATORS: ReadonlySet<string> = new Set(['=', '<', '>', '<=', '>=', '<>']);
 
 /**
  * Whether the operand of a Not starting at `from` holds a comparison: Not

@@ -30,6 +30,7 @@
 // number named inside a block is never followed.
 
 import { bareCallStatementTarget } from '../../call/callContext';
+import { VBA_TYPE_DECLARATION_CHARS as TYPE_CHARACTERS } from '../../lexer/tokenHelpers';
 import type { ConditionalActivityTracker } from '../../conditional/conditionalCompilation';
 import { parseVbaIntegerLiteral } from '../../constants/integerConstantExpression';
 import { jumpTargetLabelDeclaration } from '../../flow/procedureLabels';
@@ -1155,7 +1156,6 @@ function isVariableReference(item: readonly VbaToken[]): boolean {
 	return true;
 }
 
-const TYPE_CHARACTERS: ReadonlySet<string> = new Set(['$', '%', '&', '!', '#', '@', '^']);
 
 /**
  * A member of the module's own object, `Me.s` or `Me!k`: a property, which

@@ -60,6 +60,7 @@ import {
 	assertShapeNameFree,
 	findUniqueShapeByName,
 	lookOf,
+	readShapeFormatFields,
 	restackedIndex,
 	rewriteShapeProperties,
 	shapePropertyUnsupportedError as notFor,
@@ -72,9 +73,6 @@ import {
 import {
 	checkedRotation,
 	isQuarterTurned,
-	readFill,
-	readLine,
-	readRotation,
 	readTheme,
 	readWordFont,
 	readWordStyles,
@@ -233,32 +231,16 @@ const PROPS_OF: Record<string, string> = { 'wps:wsp': 'wps:spPr', 'pic:pic': 'pi
 
 /** A shape's fill, outline, font and rotation, as far as its kind has them. */
 function formatOf(xml: string, element: Span & { name: string }, kind: ShapeKind, look: WordLook): Partial<ShapeInfo> {
-	const out: Partial<ShapeInfo> = {};
 	const propsName = PROPS_OF[element.name];
-	if (!propsName) { return out; }
+	if (!propsName) { return {}; }
 	const direct = children(xml, element.openEnd, element.end);
 	const props = direct.find((child) => child.name === propsName);
 	const style = direct.find((child) => child.name === 'wps:style');
-	if (FORMATTABLE.rotation.includes(kind) && props) {
-		const xfrm = findElement(xml, 'a:xfrm', props.openEnd, props.end);
-		const rotation = readRotation(xfrm ? xml.slice(xfrm.start, xfrm.openEnd) : undefined);
-		if (rotation) { out.rotation = rotation; }
-	}
-	if (FORMATTABLE.fill.includes(kind)) {
-		const fill = readFill(xml, props, style, look.theme);
-		if (fill) { out.fill = fill; }
-	}
-	if (FORMATTABLE.line.includes(kind)) {
-		const line = readLine(xml, props, style, look.theme);
-		if (line) { out.line = line; }
-	}
-	if (FORMATTABLE.font.includes(kind)) {
+	return readShapeFormatFields(xml, props, style, kind, FORMATTABLE, look.theme, () => {
 		const box = direct.find((child) => child.name === 'wps:txbx');
 		const content = box ? findElement(xml, 'w:txbxContent', box.openEnd, box.end) : undefined;
-		const font = readWordFont(xml, content, look.theme, style, look.styles);
-		if (font) { out.font = font; }
-	}
-	return out;
+		return readWordFont(xml, content, look.theme, style, look.styles);
+	});
 }
 
 /** Floating shapes from the back up: behind the text first, then by height, then in document order. */

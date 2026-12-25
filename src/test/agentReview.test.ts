@@ -9,14 +9,7 @@
 
 import * as assert from 'node:assert/strict';
 import * as vscode from 'vscode';
-import { activate, closeAllEditors, moduleUri, until, workbookPath } from './support';
-
-async function invoke(tool: string, input: Record<string, unknown>): Promise<void> {
-	await vscode.lm.invokeTool(tool, {
-		input: { filePath: workbookPath(), ...input },
-		toolInvocationToken: undefined,
-	}, new vscode.CancellationTokenSource().token);
-}
+import { activate, closeAllEditors, invokeWorkbookTool as invoke, moduleUri, until } from './support';
 
 /** Opens a diff the way XLIDE's review does, beside the one already open. */
 async function openReviewDiff(moduleName: string): Promise<void> {

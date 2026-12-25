@@ -14,15 +14,13 @@ import {
 import {
 	ShapeError,
 	drawingTextOf,
+	readShapeFormatFields,
 	type ShapeInfo,
 	type ShapeKind,
 } from './shapes';
 import {
 	normalizeColor,
 	readDrawingFont,
-	readFill,
-	readLine,
-	readRotation,
 	readTheme,
 	vmlColorOf,
 	type ShapeFont,
@@ -337,28 +335,12 @@ export const FORMATTABLE = SHEET_FORMATTABLE;
 
 /** A drawing shape's fill, outline, font and rotation, as far as its kind has them. */
 function drawingFormatOf(xml: string, element: Span & { name: string }, kind: ShapeKind, theme: ShapeTheme): Partial<ShapeInfo> {
-	const out: Partial<ShapeInfo> = {};
+	const direct = children(xml, element.openEnd, element.end);
 	const props = propertiesOf(xml, element);
-	const style = children(xml, element.openEnd, element.end).find((child) => child.name === 'xdr:style');
-	if (FORMATTABLE.rotation.includes(kind) && props) {
-		const xfrm = findElement(xml, 'a:xfrm', props.openEnd, props.end);
-		const rotation = readRotation(xfrm ? xml.slice(xfrm.start, xfrm.openEnd) : undefined);
-		if (rotation) { out.rotation = rotation; }
-	}
-	if (FORMATTABLE.fill.includes(kind)) {
-		const fill = readFill(xml, props, style, theme);
-		if (fill) { out.fill = fill; }
-	}
-	if (FORMATTABLE.line.includes(kind)) {
-		const line = readLine(xml, props, style, theme);
-		if (line) { out.line = line; }
-	}
-	if (FORMATTABLE.font.includes(kind)) {
-		const body = children(xml, element.openEnd, element.end).find((child) => child.name === 'xdr:txBody');
-		const font = readDrawingFont(xml, body, style, theme);
-		if (font) { out.font = font; }
-	}
-	return out;
+	const style = direct.find((child) => child.name === 'xdr:style');
+	return readShapeFormatFields(xml, props, style, kind, FORMATTABLE, theme, () =>
+		readDrawingFont(xml, direct.find((child) => child.name === 'xdr:txBody'), style, theme),
+	);
 }
 
 /** The caption of a VML shape's text box, as Excel shows it. */

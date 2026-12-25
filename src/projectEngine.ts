@@ -7,6 +7,7 @@
 // unchanged.
 
 import * as vscode from 'vscode';
+import { errorMessage } from './util/errors';
 import { ensureProjectPassword } from './projectPasswordPrompt';
 import { clearVbaProjectAuthorizations } from './vba/projectProtection';
 import { enginePriming } from './enginePriming';
@@ -317,7 +318,7 @@ export class ProjectEngine implements vscode.Disposable {
 				if (err instanceof ProjectEngineError || err instanceof vscode.CancellationError) {
 					throw err;
 				}
-				const message = err instanceof Error ? err.message : String(err);
+				const message = errorMessage(err);
 				this._out?.appendLine(`[project] ${method} failed: ${message}`);
 				throw new ProjectEngineError(message, -32000);
 			}

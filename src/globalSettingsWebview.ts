@@ -27,6 +27,7 @@ import { bindWebviewLanguageRefresh, bridgeWebviewMessages, createXlideWebviewPa
 import { renderStarfallWebviewHtml } from './webview/templates';
 import { registerXlideCommand } from './xlideCommandRegistration';
 import { errorMessage } from './util/errors';
+import { disposeAll } from './util/disposables';
 import { xlideLanguageOptionFor, type XlideLanguage } from './localizationCore';
 import { uiT } from './uiI18n';
 import { CANONICAL_UI_WEBVIEWS_MESSAGES } from './uiI18nWebviewsCatalog';
@@ -168,9 +169,7 @@ function registerXlideGlobalSettingsWebview(out: vscode.OutputChannel): vscode.D
             }
         }, undefined, panelDisposables);
         panel.onDidDispose(() => {
-            for (const disposable of panelDisposables) {
-                disposable.dispose();
-            }
+            disposeAll(panelDisposables);
             panel = undefined;
             renderDirty = false;
             suppressConfigRender = false;

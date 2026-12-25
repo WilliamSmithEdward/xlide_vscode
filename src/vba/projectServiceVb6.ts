@@ -1,6 +1,7 @@
 // VB6 form preview, designer gestures, and .frx/.ctx/.pgx/.dsx sidecar helpers.
 
 import * as path from 'path';
+import { errorMessage } from '../util/errors';
 import { evictOldest } from '../util/boundedMap';
 import { projectIdentityKey } from '../projectIdentity';
 import { hostPlatform } from './hostPlatform';
@@ -87,7 +88,7 @@ function readVb6Sidecar(frxPath: string): Buffer {
 		return hostPlatform().readFileIfPresent(frxPath) ?? Buffer.alloc(0);
 	} catch (err) {
 		throw new Error(
-			`Cannot read the form's sidecar ${path.basename(frxPath)}: ${err instanceof Error ? err.message : String(err)}`,
+			`Cannot read the form's sidecar ${path.basename(frxPath)}: ${errorMessage(err)}`,
 			{ cause: err },
 		);
 	}

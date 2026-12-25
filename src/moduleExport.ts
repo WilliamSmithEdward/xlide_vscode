@@ -132,7 +132,7 @@ function extensionForModuleType(moduleType: string): string {
 }
 
 const WINDOWS_RESERVED_NAME_RE = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
-const SKIPPED_SCAN_DIRS = new Set(['.git', '.hg', '.svn', '.vscode', 'node_modules']);
+export const SKIPPED_SCAN_DIRS: ReadonlySet<string> = new Set(['.git', '.hg', '.svn', '.vscode', 'node_modules']);
 
 function sanitizeFileName(name: string): string {
     return name.replace(/[<>:"/\\|?*\x00-\x1F]/g, '_').replace(/[. ]+$/g, '');

@@ -13,7 +13,7 @@ import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { deleteModule, renameModule } from '../vba/projectService';
 import { encodeModuleUri } from '../xlideFileSystem';
-import { activate, closeAllEditors, moduleUri, until, workbookPath, workspaceRoot } from './support';
+import { activate, agentWrite as writeWorkbookAgentModule, closeAllEditors, moduleUri, until, workbookPath, workspaceRoot } from './support';
 
 interface ViewState {
 	expanded: string[];
@@ -27,11 +27,8 @@ const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout
 /** Long enough for the debounce, the reveal it starts and the caret's row after it. */
 const settle = (): Promise<void> => sleep(1500);
 
-async function agentWrite(filePath: string, moduleName: string, source: string): Promise<void> {
-	await vscode.lm.invokeTool('xlide_writeModule', {
-		input: { filePath, moduleName, source },
-		toolInvocationToken: undefined,
-	}, new vscode.CancellationTokenSource().token);
+function agentWrite(filePath: string, moduleName: string, source: string): Promise<void> {
+	return writeWorkbookAgentModule(moduleName, source, filePath);
 }
 
 const MODULES = ['FollowA', 'FollowB', 'FollowC', 'FollowD', 'FollowE'];

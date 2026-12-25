@@ -4,6 +4,7 @@
 // the caller's ordinary fallback path.
 
 import type { ReferencedProjectSurface } from './analyzer/symbols/referencedProjects';
+import { errorMessage } from './util/errors';
 import { Worker } from 'worker_threads';
 import { AnalysisWorkerTimeoutError } from './analysisWorkerErrors';
 import * as fs from 'fs';
@@ -321,7 +322,7 @@ export class AnalysisWorkerClient {
 			this._log?.('Analysis worker started.');
 			return worker;
 		} catch (err) {
-			this._fail(`worker start failed: ${err instanceof Error ? err.message : String(err)}`);
+			this._fail(`worker start failed: ${errorMessage(err)}`);
 			return undefined;
 		}
 	}

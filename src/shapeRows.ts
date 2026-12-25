@@ -37,6 +37,7 @@ import type { ShapeSurface } from './vba/projectService';
 import { canRunMacro, type ShapeHost } from './vba/shapeCapabilities';
 import type { WorkbookSheet } from './vba/workbookSheets';
 import { projectIdentityKey } from './xlideFileSystem';
+import { errorMessage } from './util/errors';
 
 /**
  * The host whose shape tools read a file, from its extension; undefined for a
@@ -418,7 +419,7 @@ export class ShapeRows {
 		} catch (err) {
 			if (this.disposed || this.retired(node)) { return []; }
 			if (!current()) { return this.children(node, modulesOf); }
-			return [this.infoRow(node, uiT('ui.views.shapes.couldNotBeRead'), err instanceof Error ? err.message : String(err))];
+			return [this.infoRow(node, uiT('ui.views.shapes.couldNotBeRead'), errorMessage(err))];
 		}
 		if (this.disposed || this.retired(node)) { return []; }
 		if (!current()) { return this.children(node, modulesOf); }
@@ -620,7 +621,7 @@ export class ShapeRows {
 				},
 				(err: unknown) => {
 					if (this.disposed) { return []; }
-					const message = err instanceof Error ? err.message : String(err);
+					const message = errorMessage(err);
 					if (this.generation === generation && this.loads.get(project) === started) {
 						this.out?.appendLine(`[projectExplorer] The shapes of "${path.basename(filePath)}" could not be read: ${message}`);
 						this.failures.set(project, message);
@@ -669,7 +670,7 @@ export class ShapeRows {
 					// An answer that is not a sheet list fails the same way as
 					// no answer: the workbook keeps its flat listing. Said once
 					// per reason, not on every save of a file that never reads.
-					const message = err instanceof Error ? err.message : String(err);
+					const message = errorMessage(err);
 					if (this.generation === generation && this.catalogLoads.get(project) === started) {
 						if (this.catalogFailureSaid.get(project) !== message) {
 							this.catalogFailureSaid.set(project, message);

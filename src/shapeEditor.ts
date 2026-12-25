@@ -22,7 +22,7 @@ import type { ShapeMacro } from './vba/projectService';
 import { shapeKindLabel } from './shapeRows';
 import { runWriteWithHostCoordination } from './officeWriteCoordinator';
 import { escapeHtml, scriptJson } from './webview/html';
-import { createXlideWebviewPanel } from './webview/panelRegistry';
+import { createXlideWebviewPanel, safePostWebviewMessage } from './webview/panelRegistry';
 import { renderStarfallWebviewHtml } from './webview/templates';
 import { errorMessage } from './util/errors';
 import { isProjectLockedError, projectIdentityKey, reportProjectLocked } from './xlideFileSystem';
@@ -262,11 +262,7 @@ function openShapeEditorPanel(
 }
 
 async function safePostShapeMessage(panel: vscode.WebviewPanel, message: unknown): Promise<void> {
-	try {
-		await panel.webview.postMessage(message);
-	} catch {
-		// Webview disposed during an async round-trip.
-	}
+	await safePostWebviewMessage(panel.webview, message);
 }
 
 async function saveFromEditor(

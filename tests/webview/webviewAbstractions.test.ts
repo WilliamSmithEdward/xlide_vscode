@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('vscode', async () => (await import('../helpers/vscodeMock')).vscodeMock());
 
+import { disposeAll } from '../../src/util/disposables';
 import { escapeAttr, escapeHtml } from '../../src/util/htmlEscape';
 import {
 	renderWebviewErrorPageHtml,
@@ -18,6 +19,7 @@ import {
 	bridgeWebviewMessages,
 	createXlideWebviewPanel,
 	registerOwnedPanel,
+	safePostWebviewMessage,
 } from '../../src/webview/panelRegistry';
 import { renderLocalizedWebviewTemplate, renderStarfallWebviewHtml } from '../../src/webview/templates';
 import { notifyUiLanguageChanged, resetUiMessages, setUiMessages } from '../../src/uiI18n';
@@ -341,5 +343,27 @@ describe('shared webview abstractions', () => {
 		for (const set of [...docListeners.values(), ...winListeners.values()]) {
 			expect(set.size).toBe(0);
 		}
+	});
+
+	it('posts safely via safePostWebviewMessage and disposes collections via disposeAll', async () => {
+		expect(await safePostWebviewMessage(undefined, { type: 'noop' })).toBe(false);
+
+		const okView = { postMessage: vi.fn(async () => true) } as unknown as vscode.Webview;
+		expect(await safePostWebviewMessage(okView, { type: 'ping' })).toBe(true);
+		expect(okView.postMessage).toHaveBeenCalledWith({ type: 'ping' });
+
+		const deadView = {
+			postMessage: vi.fn(async () => {
+				throw new Error('Webview is disposed');
+			}),
+		} as unknown as vscode.Webview;
+		expect(await safePostWebviewMessage(deadView, { type: 'ping' })).toBe(false);
+
+		const order: number[] = [];
+		disposeAll([
+			{ dispose: () => order.push(1) },
+			{ dispose: () => order.push(2) },
+		]);
+		expect(order).toEqual([1, 2]);
 	});
 });

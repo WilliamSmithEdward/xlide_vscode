@@ -7,6 +7,8 @@
 // first-class members of their owning Office project without requiring a .vbp.
 
 import * as path from 'path';
+import { SKIPPED_SCAN_DIRS as SKIPPED_EXPORT_DIRS } from './moduleExport';
+import { errorMessage } from './util/errors';
 import * as vscode from 'vscode';
 import { findMacroContainerFiles, onDidChangeXlideIgnore } from './macroContainerDiscovery';
 import { isVb6ProjectPath } from './macroContainerUi';
@@ -16,7 +18,6 @@ import type { FolderLayout } from './projectSettings';
 import { isPathInside } from './util/fs';
 
 const VBA_MODULE_EXT_RE = /\.(bas|cls|frm)$/i;
-const SKIPPED_EXPORT_DIRS = new Set(['.git', '.hg', '.svn', '.vscode', 'node_modules']);
 
 export interface LinkedExportFolderEntry {
 	/** Absolute path to the owning Office file (.xlsm, .docm, .pptm, .accdb, etc.). */
@@ -176,7 +177,7 @@ export function registerLinkedExportFolderLocator(
 						});
 					}
 				} catch (err) {
-					log?.(`[linkedExport] ${uri.fsPath}: ${err instanceof Error ? err.message : String(err)}`);
+					log?.(`[linkedExport] ${uri.fsPath}: ${errorMessage(err)}`);
 				}
 			}
 			linkedEntries = next;
@@ -199,7 +200,7 @@ export function registerLinkedExportFolderLocator(
 	const watcher = vscode.workspace.createFileSystemWatcher('**/*.xlide_settings.json');
 	const reload = (): void => {
 		void loader?.().catch((err) => {
-			log?.(`[linkedExport] reload failed: ${err instanceof Error ? err.message : String(err)}`);
+			log?.(`[linkedExport] reload failed: ${errorMessage(err)}`);
 		});
 	};
 	context.subscriptions.push(

@@ -9,6 +9,7 @@
 // the module read the way the VBE would print it.
 
 import * as vscode from 'vscode';
+import { errorMessage } from './util/errors';
 import {
     buildModuleSymbols,
     isProcedureKind,
@@ -223,7 +224,7 @@ export class VbaFormattingProvider implements
             };
         } catch (err) {
             // Casing is a courtesy; indentation and spacing do not wait for it.
-            this._log(`[format] identifier casing unavailable: ${err instanceof Error ? err.message : String(err)}`);
+            this._log(`[format] identifier casing unavailable: ${errorMessage(err)}`);
             return undefined;
         }
     }

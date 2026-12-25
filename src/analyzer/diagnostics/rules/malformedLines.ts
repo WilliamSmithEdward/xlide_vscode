@@ -40,7 +40,18 @@ import type { ConditionalActivityTracker } from '../../conditional/conditionalCo
 import { tokenizeCached } from '../../lexer/tokenize';
 import { isReservedIdentifier } from '../../lexer/keywordTable';
 import { drawingForms } from '../drawingForms';
-import { DIRECTIVE_WORDS, colonDirectiveStarts, directiveRem, firstTokenAtOrAfter, isDecimalLineNumber, misplacedDirectiveStarts, remDirectiveStarts } from '../../lexer/tokenHelpers';
+import {
+	DIRECTIVE_WORDS,
+	RELATIONAL_OPERATORS as CASE_IS_OPERATORS,
+	VBA_PARAMETER_MODIFIERS as PARAMETER_MODIFIERS,
+	colonDirectiveStarts,
+	directiveRem,
+	firstTokenAtOrAfter,
+	isDecimalLineNumber,
+	misplacedDirectiveStarts,
+	remDirectiveStarts,
+} from '../../lexer/tokenHelpers';
+import { VBA_END_BLOCK_WORDS as END_BLOCK_WORDS } from '../vbaRuleTables';
 import { isThenOrElseKeywordAt } from '../../parser/parserState';
 import type { VbaToken } from '../../lexer/tokenKinds';
 import type { EnumNode, ModuleNode, ProcedureNode, Span, VariableGroupNode } from '../../parser/nodes';
@@ -70,7 +81,6 @@ const STATEMENT_KEYWORDS: ReadonlySet<string> = new Set([
 	'unlock', 'preserve', 'withevents', 'type', 'put', 'get', 'kill', 'step',
 ]);
 
-const PARAMETER_MODIFIERS: ReadonlySet<string> = new Set(['optional', 'byval', 'byref', 'paramarray']);
 
 /** True for a member's name, `o.To`, `o!In`: the word after a `.`, or after a `!` touching it. */
 function isMemberName(words: readonly VbaToken[], k: number): boolean {
@@ -78,8 +88,6 @@ function isMemberName(words: readonly VbaToken[], k: number): boolean {
 	return previous !== undefined && (previous.rawText === '.' || (previous.rawText === '!' && previous.end === words[k].start));
 }
 
-/** The operators `Case Is` takes before its value. */
-const CASE_IS_OPERATORS: ReadonlySet<string> = new Set(['=', '<>', '<', '>', '<=', '>=']);
 
 type Place = 'procedure' | 'top' | 'after';
 
@@ -360,8 +368,6 @@ function checkStatementForms(
 	flushLine();
 }
 
-/** What may follow `End` in a statement: the blocks End closes. */
-const END_BLOCK_WORDS: ReadonlySet<string> = new Set(['if', 'sub', 'function', 'property', 'select', 'with', 'type', 'enum']);
 
 /**
  * End, Stop, Error, On Error and On ... GoTo in a shape the VBE refuses, each
