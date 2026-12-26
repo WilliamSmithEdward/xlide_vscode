@@ -1280,14 +1280,20 @@
     // always tells the truth. The choice survives re-renders.
     const zoomPick = document.getElementById('zoomPick');
     const zoomShow = document.getElementById('zoomShow');
+    const syncZoomShow = (userZoom) => {
+        if (!zoomShow) {
+            return;
+        }
+        const pct = Math.round(userZoom * 100);
+        const pickedPct = Math.round((parseFloat(zoomPick.value) || 1) * 100);
+        zoomShow.textContent = pct === pickedPct ? '' : pct + '%';
+    };
     const paintZoom = () => {
         const ui = parseFloat(zoomPick.value) || 1;
         ZOOM = ui * FORM_ZOOM;
         dialog.style.transform = ZOOM === 1 ? '' : 'scale(' + ZOOM + ')';
         dialog.style.transformOrigin = 'top left';
-        if (zoomShow) {
-            zoomShow.textContent = Math.round(ui * 100) + '%';
-        }
+        syncZoomShow(ui);
     };
     if (typeof savedState.zoom === 'number' && Number.isFinite(savedState.zoom) && savedState.zoom > 0) {
         if ([...zoomPick.options].some((o) => Number(o.value) === savedState.zoom)) {
@@ -1297,9 +1303,7 @@
             ZOOM = Math.min(4, Math.max(0.25, savedState.zoom * FORM_ZOOM));
             dialog.style.transform = ZOOM === 1 ? '' : 'scale(' + ZOOM + ')';
             dialog.style.transformOrigin = 'top left';
-            if (zoomShow) {
-                zoomShow.textContent = Math.round((ZOOM / FORM_ZOOM) * 100) + '%';
-            }
+            syncZoomShow(ZOOM / FORM_ZOOM);
         }
     } else {
         paintZoom();
@@ -1447,9 +1451,7 @@
             ZOOM = Math.min(4, Math.max(0.25, ZOOM * Math.exp(-e.deltaY * 0.0015)));
             dialog.style.transform = ZOOM === 1 ? '' : 'scale(' + ZOOM + ')';
             dialog.style.transformOrigin = 'top left';
-            if (zoomShow) {
-                zoomShow.textContent = Math.round((ZOOM / FORM_ZOOM) * 100) + '%';
-            }
+            syncZoomShow(ZOOM / FORM_ZOOM);
             mergeState({ zoom: ZOOM / FORM_ZOOM });
         },
         { passive: false },

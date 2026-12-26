@@ -50,9 +50,8 @@
   & .filterButton,
   & .moduleFilter,
   & .secondaryButton {
-    @include xlide-btn-base;
+    @include xlide-btn-base($border: 1px solid var(--sf-color-btn-panel-border));
     @include xlide-btn-secondary;
-    border-color: var(--sf-color-btn-panel-border);
     padding: 5px 10px;
   }
 
@@ -223,9 +222,9 @@
   & .tableHeader,
   & .problemRow {
     display: grid;
-    grid-template-columns: minmax(132px, 152px) minmax(184px, 256px) 150px minmax(132px, 190px) 132px minmax(260px, 1fr);
+    grid-template-columns: minmax(90px, 108px) minmax(136px, 172px) minmax(108px, 136px) minmax(128px, 168px) minmax(84px, 104px) minmax(240px, 1fr);
     align-items: stretch;
-    min-width: 1120px;
+    min-width: 820px;
   }
 
   & .tableHeader {
@@ -358,19 +357,17 @@
   }
 
   & .empty {
-    @include xlide-empty;
-    padding: 32px 14px;
+    @include xlide-empty(32px 14px);
   }
 
   & .contextMenu {
-    @include xlide-menu;
+    @include xlide-menu($radius: var(--sf-radius-sm));
     position: fixed;
     min-width: 190px;
     max-width: calc(100vw - 16px);
     max-height: calc(100vh - 16px);
     overflow-y: auto;
     padding: 4px;
-    border-radius: var(--sf-radius-sm);
   }
 
   & .contextMenu button {
@@ -431,7 +428,7 @@
   }
 
   & .contextSubmenu {
-    @include xlide-menu;
+    @include xlide-menu($radius: var(--sf-radius-sm));
     position: absolute;
     display: none;
     top: 0;
@@ -440,7 +437,6 @@
     min-width: 260px;
     max-width: min(420px, calc(100vw - 32px));
     padding: 4px;
-    border-radius: var(--sf-radius-sm);
   }
 
   & .contextSubmenu.flipLeft {
@@ -465,14 +461,12 @@
   }
 
   & .settingsDialog {
-    @include xlide-dialog-card;
+    @include xlide-dialog-card($bg: var(--sf-color-bg), $border: var(--sf-color-border));
     width: min(760px, 100%);
     max-height: min(760px, calc(100vh - 48px));
     display: grid;
     grid-template-rows: auto 1fr;
-    border-color: var(--sf-color-border);
     color: var(--sf-color-fg);
-    background: var(--sf-color-bg);
     overflow: hidden;
   }
 

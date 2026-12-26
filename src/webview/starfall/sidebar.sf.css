@@ -13,8 +13,7 @@
   }
 
   & .section {
-    @include xlide-surface;
-    border-color: var(--sf-color-sidebar-header-border);
+    @include xlide-surface($border: var(--sf-color-sidebar-header-border));
     overflow: hidden;
   }
 
@@ -143,6 +142,10 @@
     padding: 10px;
   }
 
+  & .actionGrid > .row {
+    padding: 2px 0;
+  }
+
   & .actionCard {
     width: 100%;
     text-align: start;
@@ -172,14 +175,13 @@
   }
 
   & .selectButton {
-    @include xlide-select;
+    @include xlide-select($border: var(--sf-color-sidebar-accent-border));
     width: 100%;
     min-height: 30px;
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 8px;
     align-items: center;
-    border-color: var(--sf-color-sidebar-accent-border);
     text-align: start;
   }
 
@@ -205,17 +207,18 @@
   }
 
   & .selectMenu {
-    @include xlide-menu;
+    @include xlide-menu(
+        $bg: var(--sf-color-dropdown-bg),
+        $border: var(--sf-color-sidebar-accent-border),
+        $radius: var(--sf-radius-sm),
+        $shadow: var(--sf-shadow-md)
+      );
     position: absolute;
     inset-inline: 0;
     top: calc(100% + 3px);
     max-height: 320px;
     overflow: auto;
-    border-color: var(--sf-color-sidebar-accent-border);
-    border-radius: var(--sf-radius-sm);
     padding: 2px;
-    background: var(--sf-color-dropdown-bg);
-    box-shadow: var(--sf-shadow-md);
   }
 
   & .selectMenu.flipUp {
@@ -274,20 +277,24 @@
   }
 
   & .dialogCard {
-    @include xlide-dialog-card;
+    @include xlide-dialog-card($bg: var(--sf-color-surface-sidebar-elevated));
     width: 100%;
     max-height: 100%;
     overflow: auto;
-    background: var(--sf-color-surface-sidebar-elevated);
     padding-bottom: 4px;
   }
 
   & .dialogHead {
+    position: sticky;
+    top: 0;
+    z-index: 1;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 10px 12px 6px;
+    padding: 10px 12px 8px;
+    background: var(--sf-color-surface-sidebar-elevated);
+    border-bottom: 1px solid var(--sf-color-border);
   }
 
   & .dialogTitle {
