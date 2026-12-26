@@ -45,9 +45,9 @@
   unicode-bidi: isolate;
 }
 
-@macro xlide-surface {
-  background: var(--sf-color-surface);
-  border: 1px solid var(--sf-color-border);
+@macro xlide-surface($bg: var(--sf-color-surface), $border: var(--sf-color-border)) {
+  background: $bg;
+  border: 1px solid $border;
   border-radius: var(--sf-radius-md);
 }
 
@@ -55,12 +55,12 @@
   @include xlide-surface;
 }
 
-@macro xlide-menu {
-  background: var(--sf-color-menu-bg);
+@macro xlide-menu($bg: var(--sf-color-menu-bg), $border: var(--sf-color-menu-border), $radius: var(--sf-radius-md), $shadow: var(--sf-shadow-lg)) {
+  background: $bg;
   color: var(--sf-color-menu-fg);
-  border: 1px solid var(--sf-color-menu-border);
-  border-radius: var(--sf-radius-md);
-  box-shadow: var(--sf-shadow-lg);
+  border: 1px solid $border;
+  border-radius: $radius;
+  box-shadow: $shadow;
   z-index: var(--sf-z-menu);
 }
 
@@ -71,47 +71,44 @@
   z-index: var(--sf-z-dialog);
 }
 
-@macro xlide-dialog-card {
-  background: var(--sf-color-surface-elevated);
-  border: 1px solid var(--sf-color-widget-border);
+@macro xlide-dialog-card($bg: var(--sf-color-surface-elevated), $border: var(--sf-color-widget-border)) {
+  background: $bg;
+  border: 1px solid $border;
   border-radius: var(--sf-radius-md);
   box-shadow: var(--sf-shadow-lg);
 }
 
-@macro xlide-badge {
+@macro xlide-badge($radius: var(--sf-radius-pill), $size: 11px, $weight: 600, $lh: 1.45) {
   display: inline-flex;
   align-items: center;
-  border-radius: var(--sf-radius-pill);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.45;
+  border-radius: $radius;
+  font-size: $size;
+  font-weight: $weight;
+  line-height: $lh;
 }
 
-@macro xlide-input {
+@macro xlide-input($border: var(--sf-color-input-border), $radius: var(--sf-radius-sm)) {
   background: var(--sf-color-input-bg);
   color: var(--sf-color-input-fg);
-  border: 1px solid var(--sf-color-input-border);
-  border-radius: var(--sf-radius-sm);
-  font: inherit;
+  border: 1px solid $border;
+  border-radius: $radius;
 }
 
-@macro xlide-select {
+@macro xlide-select($border: var(--sf-color-dropdown-border), $radius: var(--sf-radius-sm)) {
   background: var(--sf-color-dropdown-bg);
   color: var(--sf-color-dropdown-fg);
-  border: 1px solid var(--sf-color-dropdown-border);
-  border-radius: var(--sf-radius-sm);
-  font: inherit;
+  border: 1px solid $border;
+  border-radius: $radius;
 }
 
-@macro xlide-btn-base {
-  border: 1px solid var(--sf-color-btn-border);
-  border-radius: var(--sf-radius-sm);
-  font: inherit;
+@macro xlide-btn-base($border: 1px solid var(--sf-color-btn-border), $radius: var(--sf-radius-sm)) {
+  border: $border;
+  border-radius: $radius;
   cursor: pointer;
 }
 
-@macro xlide-btn-primary {
-  color: var(--sf-color-btn-fg);
+@macro xlide-btn-primary($fg: var(--sf-color-btn-fg)) {
+  color: $fg;
   background: var(--sf-color-btn-bg);
 }
 
@@ -120,13 +117,13 @@
   background: var(--sf-color-btn-secondary-bg);
 }
 
-@macro xlide-empty {
+@macro xlide-empty($padding: 10px) {
   color: var(--sf-color-muted);
-  padding: 10px;
+  padding: $padding;
 }
 
-@macro xlide-th {
-  color: var(--sf-color-muted);
+@macro xlide-th($color: var(--sf-color-muted)) {
+  color: $color;
   font-weight: 600;
   text-align: start;
   border-bottom: 1px solid var(--sf-color-border);

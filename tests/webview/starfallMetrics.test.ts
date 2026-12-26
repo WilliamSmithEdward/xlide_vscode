@@ -152,4 +152,62 @@ describe('StarfallCSS 1.5.0 architecture, config, and metrics', () => {
 		expect(css).toContain('--sf-color-bg:');
 		expect(css).toContain('--sf-color-accent-bg:');
 	});
+
+	it('has zero adjacent duplicate-selector property clobbers from @include macro expansion', () => {
+		const css = fs.readFileSync(COMPILED_CSS, 'utf8').replace(/\r\n/g, '\n');
+		const re = /^ {2}(\[data-sf~="[^"]+"\][^{]*)\{\n([\s\S]*?)\n {2}\}/gm;
+		const blocks: Array<{ sel: string; props: Array<[string, string]> }> = [];
+		let match: RegExpExecArray | null;
+		while ((match = re.exec(css))) {
+			const sel = match[1].trim();
+			const props = match[2]
+				.split('\n')
+				.map((line) => line.trim())
+				.filter((line) => line.includes(':'))
+				.map((line): [string, string] => {
+					const idx = line.indexOf(':');
+					return [line.slice(0, idx).trim(), line.slice(idx + 1).replace(/;$/, '').trim()];
+				});
+			blocks.push({ sel, props });
+		}
+
+		const clobbers: string[] = [];
+		for (let i = 0; i < blocks.length; i++) {
+			const current = blocks[i];
+			for (let j = i + 1; j < blocks.length && blocks[j].sel === current.sel; j++) {
+				const laterMap = new Map(blocks[j].props);
+				for (const [prop, val] of current.props) {
+					if (laterMap.has(prop) && laterMap.get(prop) !== val) {
+						clobbers.push(`${current.sel}: ${prop}: ${val} clobbered by ${laterMap.get(prop)}`);
+					}
+					if (prop.startsWith('border-') && prop !== 'border-radius' && laterMap.has('border')) {
+						clobbers.push(`${current.sel}: ${prop}: ${val} clobbered by border: ${laterMap.get('border')}`);
+					}
+					if (prop.startsWith('font-') && laterMap.has('font')) {
+						clobbers.push(`${current.sel}: ${prop}: ${val} clobbered by font: ${laterMap.get('font')}`);
+					}
+				}
+			}
+		}
+		expect(clobbers).toEqual([]);
+	});
+
+	it('preserves webview alignment and layout invariants across repaired webviews', () => {
+		const css = fs.readFileSync(COMPILED_CSS, 'utf8');
+		const moduleSyncHtml = fs.readFileSync(path.join(ROOT, 'assets', 'webview', 'moduleSync.html'), 'utf8');
+		const formDesignerJs = fs.readFileSync(path.join(ROOT, 'assets', 'webview', 'formDesigner.js'), 'utf8');
+
+		expect(moduleSyncHtml).toMatch(/<div class="field folderField">[\s\S]*?id="folderValue"[\s\S]*?id="chooseFolder"[\s\S]*?id="folderSource"[\s\S]*?<\/div>/);
+		expect(css).toContain('[data-sf~="xlide-module-sync-page"] .folderField');
+		expect(css).toContain('grid-template-columns: subgrid;');
+		expect(css).toContain('[data-sf~="xlide-settings-page"] .cardHeader');
+		expect(css).toContain('flex-wrap: nowrap;');
+		expect(css).toContain('.preview-tools input:not([type="checkbox"])');
+		expect(css).toContain('[data-sf~="xlide-sidebar-page"] .actionGrid > .row');
+		expect(css).toContain('[data-sf~="xlide-vba-tests-page"] .statusGrid .sectionHeader');
+		expect(css).toContain('[data-sf~="xlide-shape-page"] .colorRow .check');
+		expect(css).toContain('[data-sf~="xlide-form-designer-page"] #propsBody:empty');
+		expect(css).toContain('[data-sf~="xlide-form-designer-page"] #zoomShow:empty');
+		expect(formDesignerJs).toContain('syncZoomShow');
+	});
 });

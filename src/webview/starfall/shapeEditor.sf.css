@@ -68,16 +68,18 @@
   & input[type="text"],
   & textarea,
   & select {
-    @include xlide-input;
     width: 100%;
-    min-height: 28px;
+    min-height: 32px;
     padding: 4px 8px;
-    border-radius: var(--sf-radius-xs);
+  }
+
+  & input[type="text"],
+  & textarea {
+    @include xlide-input($radius: var(--sf-radius-xs));
   }
 
   & select {
-    @include xlide-select;
-    border-radius: var(--sf-radius-xs);
+    @include xlide-select($radius: var(--sf-radius-xs));
   }
 
   & textarea {
@@ -136,6 +138,16 @@
     height: 16px;
     margin: 0;
     margin-top: 2px;
+  }
+
+  & .colorRow .check {
+    margin-bottom: 12px;
+    min-height: 32px;
+    align-items: center;
+  }
+
+  & .colorRow .check input {
+    margin-top: 0;
   }
 
   & .radios > div {

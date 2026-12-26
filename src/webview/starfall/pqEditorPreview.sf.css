@@ -59,16 +59,14 @@
     margin-bottom: 6px;
   }
 
-  & .preview-tools input,
+  & .preview-tools input:not([type="checkbox"]),
   & .preview-tools select {
-    @include xlide-input;
-    border-color: var(--sf-color-border);
-    border-radius: var(--sf-radius-xs);
+    @include xlide-input($border: var(--sf-color-border), $radius: var(--sf-radius-xs));
     padding: 3px 6px;
     font-size: 11px;
   }
 
-  & .preview-tools input {
+  & .preview-tools input:not([type="checkbox"]) {
     min-width: 140px;
     flex: 1;
     max-width: 240px;
@@ -81,10 +79,8 @@
   }
 
   & .badge {
-    @include xlide-badge;
-    line-height: 1.4;
+    @include xlide-badge($size: 10px, $lh: 1.4);
     padding: 2px 6px;
-    font-size: 10px;
     background: var(--sf-color-surface);
     border: 1px solid var(--sf-color-border);
     color: var(--sf-color-editor-fg);
@@ -178,8 +174,7 @@
   }
 
   & table.grid th {
-    @include xlide-th;
-    color: var(--sf-color-editor-fg);
+    @include xlide-th(var(--sf-color-editor-fg));
     background: var(--sf-color-surface);
     position: sticky;
     top: 0;
@@ -249,13 +244,12 @@
   }
 
   & .ctx-menu {
-    @include xlide-menu;
+    @include xlide-menu($radius: var(--sf-radius-sm));
     position: fixed;
     min-width: 190px;
     max-width: calc(100vw - 12px);
     max-height: calc(100vh - 12px);
     overflow-y: auto;
-    border-radius: var(--sf-radius-sm);
     padding: 4px 0;
     display: none;
     font-size: 12px;
@@ -311,14 +305,12 @@
   }
 
   & .code-area {
-    @include xlide-input;
+    @include xlide-input($border: var(--sf-color-border), $radius: var(--sf-radius-xs));
     width: 100%;
     flex: 1;
     min-height: 120px;
     font-family: var(--sf-font-mono);
     font-size: 13px;
-    border-color: var(--sf-color-border);
-    border-radius: var(--sf-radius-xs);
     padding: 10px;
     resize: none;
     tab-size: 4;
@@ -381,13 +373,11 @@
     margin-bottom: 3px;
   }
 
-  & .prop-row input,
+  & .prop-row input:not([type="checkbox"]),
   & .prop-row select,
   & .prop-row textarea {
-    @include xlide-input;
+    @include xlide-input($border: var(--sf-color-border), $radius: var(--sf-radius-xs));
     width: 100%;
-    border-color: var(--sf-color-border);
-    border-radius: var(--sf-radius-xs);
     padding: 4px 6px;
     font-size: 12px;
   }
@@ -494,8 +484,7 @@
   }
 
   & .empty-state {
-    @include xlide-empty;
-    padding: 24px;
+    @include xlide-empty(24px);
     text-align: center;
   }
 

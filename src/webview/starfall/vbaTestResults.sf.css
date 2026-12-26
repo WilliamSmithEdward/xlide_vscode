@@ -73,10 +73,9 @@
   }
 
   & .stat {
-    @include xlide-surface;
+    @include xlide-surface($bg: var(--sf-color-surface-sidebar-elevated));
     min-width: 0;
     overflow-wrap: break-word;
-    background: var(--sf-color-surface-sidebar-elevated);
     padding: 12px;
   }
 
@@ -215,15 +214,12 @@
   }
 
   & .status {
-    @include xlide-badge;
+    @include xlide-badge($size: inherit, $weight: 650, $lh: 1.55);
     @include xlide-truncate;
     min-width: 0;
     max-width: 100%;
     padding: 3px 9px;
-    line-height: 1.55;
     text-align: center;
-    font-size: inherit;
-    font-weight: 650;
   }
 
   & .passed .status {
@@ -261,12 +257,11 @@
   }
 
   & .tag {
-    @include xlide-badge;
+    @include xlide-badge($size: inherit);
     border: 1px solid var(--sf-color-border);
     padding: 1px 8px;
     color: var(--sf-color-muted);
     background: color-mix(in srgb, var(--sf-color-accent-blue) 14%, transparent);
-    font-size: inherit;
   }
 
   & .contract {

@@ -39,10 +39,8 @@
   }
 
   & button {
-    @include xlide-btn-base;
+    @include xlide-btn-base($border: 1px solid transparent, $radius: var(--sf-radius-xs));
     @include xlide-btn-secondary;
-    border-color: transparent;
-    border-radius: var(--sf-radius-xs);
     padding: 4px 8px;
     font-size: 12px;
   }
@@ -146,13 +144,12 @@
   }
 
   & .formula-input {
-    @include xlide-input;
+    @include xlide-input($radius: var(--sf-radius-xs));
     flex: 1 1 180px;
     min-width: 0;
     font-family: var(--sf-font-mono);
     font-size: 13px;
     line-height: 1.45;
-    border-radius: var(--sf-radius-xs);
     padding: 5px 10px;
     resize: none;
     overflow-y: hidden;
@@ -340,12 +337,10 @@
   }
 
   & .search-box {
-    @include xlide-input;
+    @include xlide-input($border: var(--sf-color-border), $radius: var(--sf-radius-xs));
     width: 100%;
     padding: 4px 7px;
     margin-bottom: 6px;
-    border-color: var(--sf-color-border);
-    border-radius: var(--sf-radius-xs);
     font-size: 12px;
   }
 

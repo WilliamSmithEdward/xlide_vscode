@@ -28,8 +28,7 @@
 
   & input[type="text"],
   & select {
-    @include xlide-input;
-    border-radius: 0;
+    @include xlide-input($radius: var(--sf-radius-xs));
     padding: 6px;
   }
 
@@ -48,10 +47,8 @@
   }
 
   & button {
-    @include xlide-btn-base;
+    @include xlide-btn-base($border: 0, $radius: var(--sf-radius-xs));
     @include xlide-btn-primary;
-    border: 0;
-    border-radius: 0;
     padding: 6px 10px;
   }
 

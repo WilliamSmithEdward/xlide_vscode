@@ -34,12 +34,13 @@
 
   & .toolbar .tool,
   & .toolbar .cmd {
-    @include xlide-btn-base;
+    @include xlide-btn-base($border: 1px solid var(--sf-color-designer-border), $radius: var(--sf-radius-xs));
+    display: inline-flex;
+    align-items: center;
+    height: 24px;
     background: var(--sf-color-designer-input);
     color: var(--sf-color-designer-control-fg);
-    border-color: var(--sf-color-designer-border);
-    padding: 2px 8px;
-    border-radius: var(--sf-radius-xs);
+    padding: 0 8px;
     white-space: nowrap;
   }
 
@@ -63,11 +64,17 @@
   }
 
   & .toolbar select {
+    height: 24px;
+    padding: 0 6px;
     background: var(--sf-color-designer-input);
     color: var(--sf-color-designer-control-fg);
     border: 1px solid var(--sf-color-designer-border);
     border-radius: var(--sf-radius-xs);
     font: inherit;
+  }
+
+  & #zoomShow:empty {
+    display: none;
   }
 
   & .main {
@@ -104,6 +111,10 @@
     box-shadow: var(--sf-shadow-sm);
     overflow: hidden;
     padding-bottom: 6px;
+  }
+
+  & #propsBody:empty {
+    display: none;
   }
 
   & .props .props-head {
@@ -370,12 +381,10 @@
   }
 
   & .taborder button {
-    @include xlide-btn-base;
+    @include xlide-btn-base($border: 1px solid var(--sf-color-designer-border), $radius: var(--sf-radius-xs));
     background: var(--sf-color-designer-input);
     color: var(--sf-color-designer-control-fg);
-    border-color: var(--sf-color-designer-border);
     padding: 3px 10px;
-    border-radius: var(--sf-radius-xs);
     white-space: nowrap;
   }
 
@@ -389,9 +398,8 @@
   }
 
   & .taborder .primary {
-    @include xlide-btn-primary;
+    @include xlide-btn-primary($fg: var(--sf-color-designer-fg-strong));
     border-color: var(--sf-color-btn-hover);
-    color: var(--sf-color-designer-fg-strong);
   }
 
   & .props .fontcell {

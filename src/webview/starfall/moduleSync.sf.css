@@ -49,6 +49,10 @@
     color: var(--sf-color-muted);
     font-size: 12px;
     line-height: 1.45;
+
+    @rtl {
+      text-align: right;
+    }
   }
 
   & .settings {
@@ -56,12 +60,31 @@
     display: grid;
     grid-template-columns: minmax(180px, 1fr) auto;
     gap: 8px;
-    align-items: end;
+    align-items: start;
     max-width: 780px;
   }
 
+  & .folderField {
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    row-gap: 3px;
+    column-gap: 8px;
+    align-items: center;
+  }
+
+  & .folderField > label,
+  & .folderField > .settingMeta {
+    grid-column: 1 / -1;
+  }
+
+  & .folderField > .folderValue {
+    grid-column: 1;
+  }
+
   & #chooseFolder {
+    grid-column: 2;
     justify-self: start;
+    align-self: stretch;
   }
 
   & #layoutField {
@@ -81,11 +104,9 @@
 
   & .folderValue {
     @include xlide-truncate;
-    @include xlide-input;
+    @include xlide-input($border: var(--sync-border), $radius: var(--sf-radius-xs));
     min-height: 28px;
     padding: 5px 8px;
-    border-color: var(--sync-border);
-    border-radius: 0;
   }
 
   & .settingMeta {
@@ -97,12 +118,11 @@
   }
 
   & select {
-    @include xlide-select;
+    @include xlide-select($radius: var(--sf-radius-xs));
     width: 100%;
     max-width: 100%;
     min-width: 0;
     min-height: 28px;
-    border-radius: 0;
     padding: 3px 8px;
   }
 
@@ -118,12 +138,10 @@
   }
 
   & button {
-    @include xlide-btn-base;
+    @include xlide-btn-base($border: 0, $radius: var(--sf-radius-xs));
     @include xlide-btn-primary;
-    border: 0;
     padding: 5px 10px;
     min-height: 28px;
-    border-radius: var(--sf-radius-2xs);
   }
 
   & button.secondary {
@@ -291,7 +309,7 @@
   }
 
   & .badge {
-    @include xlide-badge;
+    @include xlide-badge($weight: 400);
     justify-self: end;
     max-width: 156px;
     padding: 3px 7px;
@@ -299,7 +317,6 @@
     white-space: normal;
     text-align: end;
     word-break: break-word;
-    font-weight: 400;
   }
 
   & .badge.create {

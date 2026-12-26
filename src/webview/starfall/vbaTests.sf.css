@@ -62,6 +62,10 @@
     border-bottom: 1px solid var(--sf-color-border);
   }
 
+  & .statusGrid .sectionHeader {
+    min-height: 58px;
+  }
+
   & .sectionHeader button {
     flex-shrink: 0;
     white-space: nowrap;
@@ -296,15 +300,13 @@
   }
 
   & .testTag {
-    @include xlide-badge;
+    @include xlide-badge($size: inherit, $weight: 400);
     margin-inline-start: 4px;
     border: 1px solid var(--sf-color-border);
     padding-block: 1px;
     padding-inline: 6px;
     color: var(--sf-color-muted);
     background: color-mix(in srgb, var(--sf-color-surface) 80%, var(--sf-color-btn-secondary-bg));
-    font-size: inherit;
-    font-weight: 400;
   }
 
   & .emptyState {
