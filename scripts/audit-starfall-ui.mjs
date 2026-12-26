@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Headless multi-theme (Dark+, Light+, High Contrast) + LTR/RTL computed-style
-// audit for all 11 XLIDE StarfallCSS webview page templates.
+// audit for all 13 XLIDE StarfallCSS webview page templates.
 //
 // Usage: node scripts/audit-starfall-ui.mjs
 
@@ -18,6 +18,8 @@ const PAGE_TEMPLATES = [
     'xlide-settings-page',
     'xlide-sidebar-page',
     'xlide-analysis-page',
+    'xlide-dep-graph-page',
+    'xlide-health-page',
     'xlide-vba-tests-page',
     'xlide-test-results-page',
     'xlide-module-sync-page',

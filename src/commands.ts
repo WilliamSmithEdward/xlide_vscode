@@ -10,6 +10,7 @@ import { registerMiscCommands } from './commands/miscCommands';
 import { registerProjectCrudCommands } from './commands/projectCrudCommands';
 import { registerRefactorCommands } from './commands/refactorCommands';
 import { registerFormatCommands } from './commands/formatCommands';
+import { registerProductivityCommands } from './commands/productivityCommands';
 import { registerShapeCommands } from './commands/shapeCommands';
 import { platformFeatures } from './platformFeatures';
 import { registerXlideCommand } from './xlideCommandRegistration';
@@ -47,6 +48,7 @@ export function registerCommands(
         ...registerProjectCrudCommands(deps),
         ...registerAnalysisCommands(deps),
         ...registerRefactorCommands(deps),
+        ...registerProductivityCommands(deps),
         ...registerFormatCommands(deps),
         ...registerShapeCommands(deps),
         ...platformFeatures.registerPlatformCommands(deps),

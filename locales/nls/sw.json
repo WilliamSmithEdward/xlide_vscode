@@ -158,5 +158,15 @@
   "mcp.xlide.agentTools.label": "Zana za XLIDE VBA",
   "config.xlide.smartEnter.omitNextLoopVariable.description": "Wakati Smart Enter inafunga kitanzi cha For au For Each, weka Next pekee bila kurudia jina la kigezo cha kitanzi.",
   "config.xlide.smartEnter.autoInsertOnErrorGoTo0.description": "Unapobonyeza Enter baada ya On Error GoTo <label>, weka kiotomatiki On Error GoTo 0 inayolingana chini yake ikiwa haipo tayari kwenye utaratibu.",
-  "command.xlide.exportReferenceMap.title": "Hamisha Ramani ya Marejeleo"
+  "command.xlide.exportReferenceMap.title": "Hamisha Ramani ya Marejeleo",
+  "config.xlide.editor.declareVariablePosition.description": "Mahali ambapo marekebisho ya haraka ya kutangaza kigezo huweka kauli mpya ya Dim. 'top' (chaguo-msingi) huiweka baada ya matangazo yaliyopo juu ya utaratibu; 'aboveUsage' huiweka moja kwa moja juu ya matumizi ya kwanza ya kigezo.",
+  "config.xlide.templates.custom.description": "Violezo maalum vya moduli za VBA vinavyotolewa pamoja na violezo vilivyojengwa ndani katika XLIDE: Moduli Mpya kutoka Kiolezo.",
+  "command.xlide.newModuleFromTemplate.title": "Moduli Mpya kutoka Kiolezo...",
+  "command.xlide.openModuleDependencyGraph.title": "Fungua Grafu ya Utegemezi wa Moduli",
+  "command.xlide.openProjectHealth.title": "Fungua Afya na Ugumu wa Mradi",
+  "command.xlide.generateDocComment.title": "Tengeneza Maoni ya Nyaraka za Utaratibu",
+  "command.xlide.wrapInErrorHandler.title": "Funga Utaratibu katika Kishughulikiaji Hitilafu",
+  "command.xlide.wrapInExcelStateGuard.title": "Funga Utaratibu katika Kilinda Hali cha Excel",
+  "command.xlide.generateClassProperties.title": "Tengeneza Property Get/Let/Set kutoka Sehemu za Darasa",
+  "command.xlide.alignAsClauses.title": "Panga Vifungu vya 'As' kwa Mstari Mmoja"
 }

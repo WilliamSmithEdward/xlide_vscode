@@ -219,7 +219,12 @@ export function registerFormPreview(
 			 * is exactly what applies it and repaints the canvas.
 			 */
 			const setDocumentText = async (text: string, suppress: boolean): Promise<void> => {
-				if (document.getText() === text) { return; }
+				if (document.getText() === text) {
+					if (!suppress) {
+						await syncAndRender();
+					}
+					return;
+				}
 				await host.applyDocumentEdit(
 					new vscode.Range(new vscode.Position(0, 0), document.positionAt(document.getText().length)),
 					text,

@@ -224,29 +224,29 @@
 
   & .passed .status {
     color: var(--sf-color-success);
-    background: color-mix(in srgb, var(--sf-color-success) 16%, transparent);
+    background: $color.success | alpha(16%);
   }
 
   & .failed .status {
-    color: var(--sf-color-fail);
-    background: color-mix(in srgb, var(--sf-color-fail) 16%, transparent);
+    color: $color.fail | mix($color.fg, 42%);
+    background: $color.fail | alpha(14%);
   }
 
   & .timeout .status,
   & .host-error .status {
     color: var(--sf-color-error-fg);
-    background: color-mix(in srgb, var(--sf-color-error-fg) 16%, transparent);
+    background: $color.error-fg | alpha(16%);
   }
 
   & .skipped .status,
   & .xfail .status {
     color: var(--sf-color-skipped);
-    background: color-mix(in srgb, var(--sf-color-skipped) 16%, transparent);
+    background: $color.skipped | alpha(16%);
   }
 
   & .xpass .status {
     color: var(--sf-color-warn-queued);
-    background: color-mix(in srgb, var(--sf-color-warn-queued) 16%, transparent);
+    background: $color.warn-queued | alpha(16%);
   }
 
   & .tagSet {
@@ -261,7 +261,7 @@
     border: 1px solid var(--sf-color-border);
     padding: 1px 8px;
     color: var(--sf-color-muted);
-    background: color-mix(in srgb, var(--sf-color-accent-blue) 14%, transparent);
+    background: $color.accent-blue | alpha(14%);
   }
 
   & .contract {

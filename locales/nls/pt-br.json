@@ -158,5 +158,15 @@
   "mcp.xlide.agentTools.label": "Ferramentas VBA do XLIDE",
   "config.xlide.smartEnter.omitNextLoopVariable.description": "Quando o Smart Enter fecha um loop For ou For Each, insere apenas Next sem repetir o nome da variável de loop.",
   "config.xlide.smartEnter.autoInsertOnErrorGoTo0.description": "Ao pressionar Enter após On Error GoTo <label>, insere automaticamente um On Error GoTo 0 correspondente abaixo caso ainda não exista um no procedimento.",
-  "command.xlide.exportReferenceMap.title": "Exportar mapa de referências"
+  "command.xlide.exportReferenceMap.title": "Exportar mapa de referências",
+  "config.xlide.editor.declareVariablePosition.description": "Onde a correção rápida Declarar variável insere uma nova instrução Dim. 'top' (padrão) a coloca após as declarações existentes no topo do procedimento; 'aboveUsage' a coloca diretamente acima do primeiro uso da variável.",
+  "config.xlide.templates.custom.description": "Modelos personalizados de módulos VBA oferecidos junto com os modelos integrados em XLIDE: Novo módulo a partir de modelo.",
+  "command.xlide.newModuleFromTemplate.title": "Novo módulo a partir de modelo...",
+  "command.xlide.openModuleDependencyGraph.title": "Abrir grafo de dependências de módulos",
+  "command.xlide.openProjectHealth.title": "Abrir saúde e complexidade do projeto",
+  "command.xlide.generateDocComment.title": "Gerar comentário de documentação do procedimento",
+  "command.xlide.wrapInErrorHandler.title": "Envolver procedimento em manipulador de erros",
+  "command.xlide.wrapInExcelStateGuard.title": "Envolver procedimento em guarda de estado do Excel",
+  "command.xlide.generateClassProperties.title": "Gerar Property Get/Let/Set a partir de campos da classe",
+  "command.xlide.alignAsClauses.title": "Alinhar cláusulas 'As'"
 }

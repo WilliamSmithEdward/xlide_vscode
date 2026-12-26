@@ -158,5 +158,15 @@
   "mcp.xlide.agentTools.label": "XLIDE VBA টুলস",
   "config.xlide.smartEnter.omitNextLoopVariable.description": "Smart Enter যখন কোনো For বা For Each লুপ বন্ধ করে, তখন লুপ ভেরিয়েবলের নাম পুনরাবৃত্তি না করে শুধু Next যোগ করে।",
   "config.xlide.smartEnter.autoInsertOnErrorGoTo0.description": "On Error GoTo <label>-এর পরে Enter চাপলে, প্রসিডিউরে আগে থেকে না থাকলে নিচে স্বয়ংক্রিয়ভাবে একটি মিল থাকা On Error GoTo 0 যোগ করে।",
-  "command.xlide.exportReferenceMap.title": "রেফারেন্স ম্যাপ এক্সপোর্ট করুন"
+  "command.xlide.exportReferenceMap.title": "রেফারেন্স ম্যাপ এক্সপোর্ট করুন",
+  "config.xlide.editor.declareVariablePosition.description": "ভেরিয়েবল ঘোষণা কুইক-ফিক্স কোথায় নতুন Dim স্টেটমেন্ট যোগ করবে। 'top' (ডিফল্ট) এটিকে প্রসিডিউরের শুরুতে বিদ্যমান ঘোষণার পরে রাখে; 'aboveUsage' এটিকে ভেরিয়েবলের প্রথম ব্যবহারের ঠিক উপরে রাখে।",
+  "config.xlide.templates.custom.description": "XLIDE: টেমপ্লেট থেকে নতুন মডিউল-এ অন্তর্নির্মিত টেমপ্লেটগুলোর পাশাপাশি প্রদর্শিত কাস্টম VBA মডিউল টেমপ্লেট।",
+  "command.xlide.newModuleFromTemplate.title": "টেমপ্লেট থেকে নতুন মডিউল...",
+  "command.xlide.openModuleDependencyGraph.title": "মডিউল নির্ভরতা গ্রাফ খুলুন",
+  "command.xlide.openProjectHealth.title": "প্রজেক্টের স্বাস্থ্য ও জটিলতা খুলুন",
+  "command.xlide.generateDocComment.title": "প্রসিডিউর ডকুমেন্টেশন মন্তব্য তৈরি করুন",
+  "command.xlide.wrapInErrorHandler.title": "প্রসিডিউরকে ত্রুটি হ্যান্ডলারে মোড়ান",
+  "command.xlide.wrapInExcelStateGuard.title": "প্রসিডিউরকে Excel স্টেট গার্ডে মোড়ান",
+  "command.xlide.generateClassProperties.title": "ক্লাস ফিল্ড থেকে Property Get/Let/Set তৈরি করুন",
+  "command.xlide.alignAsClauses.title": "'As' ক্লজগুলো সারিবদ্ধ করুন"
 }

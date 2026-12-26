@@ -158,5 +158,15 @@
   "mcp.xlide.agentTools.label": "Alat VBA XLIDE",
   "config.xlide.smartEnter.omitNextLoopVariable.description": "Saat Smart Enter menutup loop For atau For Each, sisipkan Next saja tanpa mengulang nama variabel loop.",
   "config.xlide.smartEnter.autoInsertOnErrorGoTo0.description": "Saat menekan Enter setelah On Error GoTo <label>, sisipkan otomatis On Error GoTo 0 yang sesuai di bawahnya jika belum ada dalam prosedur.",
-  "command.xlide.exportReferenceMap.title": "Ekspor Peta Referensi"
+  "command.xlide.exportReferenceMap.title": "Ekspor Peta Referensi",
+  "config.xlide.editor.declareVariablePosition.description": "Lokasi penyisipan pernyataan Dim baru oleh perbaikan cepat Deklarasi variabel. 'top' (default) menempatkannya setelah deklarasi yang ada di bagian atas prosedur; 'aboveUsage' menempatkannya tepat di atas penggunaan pertama variabel.",
+  "config.xlide.templates.custom.description": "Templat modul VBA kustom yang ditawarkan bersama templat bawaan di XLIDE: Modul Baru dari Templat.",
+  "command.xlide.newModuleFromTemplate.title": "Modul Baru dari Templat...",
+  "command.xlide.openModuleDependencyGraph.title": "Buka Grafik Dependensi Modul",
+  "command.xlide.openProjectHealth.title": "Buka Kesehatan & Kompleksitas Proyek",
+  "command.xlide.generateDocComment.title": "Buat Komentar Dokumentasi Prosedur",
+  "command.xlide.wrapInErrorHandler.title": "Bungkus Prosedur dalam Penangan Kesalahan",
+  "command.xlide.wrapInExcelStateGuard.title": "Bungkus Prosedur dalam Penjaga Status Excel",
+  "command.xlide.generateClassProperties.title": "Buat Property Get/Let/Set dari Bidang Kelas",
+  "command.xlide.alignAsClauses.title": "Sejajarkan Klausa 'As'"
 }

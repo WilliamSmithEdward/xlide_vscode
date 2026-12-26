@@ -158,5 +158,15 @@
   "mcp.xlide.agentTools.label": "XLIDE VBA Tools",
   "config.xlide.smartEnter.omitNextLoopVariable.description": "When Smart Enter close For or For Each loop, write only Next without repeating di loop variable name.",
   "config.xlide.smartEnter.autoInsertOnErrorGoTo0.description": "When you press Enter after On Error GoTo <label>, auto-insert matching On Error GoTo 0 under am if e never dey inside di procedure.",
-  "command.xlide.exportReferenceMap.title": "Export Reference Map"
+  "command.xlide.exportReferenceMap.title": "Export Reference Map",
+  "config.xlide.editor.declareVariablePosition.description": "Where di Declare variable quick fix dey put new Dim statement. 'top' (default) dey put am after declarations wey already dey for top of di procedure; 'aboveUsage' dey put am straight on top di first place wey di variable show.",
+  "config.xlide.templates.custom.description": "Custom VBA module templates wey dey show join built-in templates inside XLIDE: New Module From Template.",
+  "command.xlide.newModuleFromTemplate.title": "New Module From Template...",
+  "command.xlide.openModuleDependencyGraph.title": "Open Module Dependency Graph",
+  "command.xlide.openProjectHealth.title": "Open Project Health & Complexity",
+  "command.xlide.generateDocComment.title": "Make Procedure Doc Comment",
+  "command.xlide.wrapInErrorHandler.title": "Put Error Handler Around Procedure",
+  "command.xlide.wrapInExcelStateGuard.title": "Put Excel State Guard Around Procedure",
+  "command.xlide.generateClassProperties.title": "Generate Property Get/Let/Set From Class Fields",
+  "command.xlide.alignAsClauses.title": "Line Up 'As' Clauses"
 }

@@ -87,20 +87,24 @@
     height: 11px;
     margin-top: 4px;
     border-radius: 50%;
+    color: transparent;
     background: var(--sf-color-muted);
   }
 
   & .status-installed .statusDot {
+    color: transparent;
     background: var(--sf-color-success);
   }
 
   & .status-missing .statusDot,
   & .status-outdated .statusDot,
   & .status-unknown .statusDot {
+    color: transparent;
     background: var(--sf-color-warn-queued);
   }
 
   & .status-blocked .statusDot {
+    color: transparent;
     background: var(--sf-color-errored);
   }
 

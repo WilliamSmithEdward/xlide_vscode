@@ -230,6 +230,14 @@ export {
 	VbaTextEdit,
 } from './codeActions/diagnosticCodeActions';
 export {
+	createLazyModuleParser,
+	declareLoopVariableData,
+	declareUndeclaredVariableData,
+	repositionDeclareVariableEdit,
+	type DeclareVariablePosition,
+	type DeclareVariableQuickFixData,
+} from './codeActions/declareVariableQuickFix';
+export {
 	formatVbaModule,
 	tokenStreamDifference,
 	type VbaFormatOptions,

@@ -1,6 +1,12 @@
 /* XLIDE shared StarfallCSS templates and UI primitives.
- * Consumed by all 11 webviews via data-sf attributes.
+ * Consumed by all 13 webviews via data-sf attributes.
  */
+
+@keyframes xlideSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
 
 @template xlide-focus {
   & :focus-visible {
@@ -140,6 +146,7 @@
   }
 
   & button:hover:not(:disabled) {
+    color: var(--sf-color-btn-fg);
     background: var(--sf-color-accent-hover);
   }
 
@@ -153,6 +160,7 @@
   }
 
   & button.secondary:hover:not(:disabled) {
+    color: var(--sf-color-btn-secondary-fg);
     background: var(--sf-color-btn-secondary-hover);
   }
 }
@@ -206,7 +214,7 @@
 
 @template xlide-error-box {
   border: 1px solid var(--sf-color-error-border);
-  background: color-mix(in srgb, var(--sf-color-error-bg) 40%, transparent);
+  background: $color.error-bg | alpha(40%);
   padding: 12px;
   border-radius: var(--sf-radius-sm);
   line-height: 1.45;

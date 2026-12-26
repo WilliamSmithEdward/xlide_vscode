@@ -158,5 +158,15 @@
   "mcp.xlide.agentTools.label": "Kayan Aikin VBA na XLIDE",
   "config.xlide.smartEnter.omitNextLoopVariable.description": "Lokacin da Smart Enter ya rufe madaukin For ko For Each, saka Next kaɗai ba tare da maimaita sunan madaidaicin madauki ba.",
   "config.xlide.smartEnter.autoInsertOnErrorGoTo0.description": "Lokacin danna Enter bayan On Error GoTo <label>, saka On Error GoTo 0 mai dacewa a ƙasa kai tsaye idan babu ɗaya a cikin hanyar aiki tuni.",
-  "command.xlide.exportReferenceMap.title": "Fitar da taswirar nassoshi"
+  "command.xlide.exportReferenceMap.title": "Fitar da taswirar nassoshi",
+  "config.xlide.editor.declareVariablePosition.description": "Inda gyaran gaggawa na bayyana variable ke saka sabuwar jimlar Dim. 'top' (tsoho) yana saka ta bayan bayanan da ke akwai a saman tsarin; 'aboveUsage' yana saka ta kai tsaye a saman amfani na farko na variable ɗin.",
+  "config.xlide.templates.custom.description": "Keɓaɓɓun samfuran module na VBA da ake bayarwa tare da samfuran da ke ciki a cikin XLIDE: Sabon Module daga Samfuri.",
+  "command.xlide.newModuleFromTemplate.title": "Sabon Module daga Samfuri...",
+  "command.xlide.openModuleDependencyGraph.title": "Buɗe Zanen Dogaron Module",
+  "command.xlide.openProjectHealth.title": "Buɗe Lafiyar Project da Sarƙaƙiya",
+  "command.xlide.generateDocComment.title": "Ƙirƙiri Sharhin Takardun Tsari",
+  "command.xlide.wrapInErrorHandler.title": "Sanya Tsari Cikin Mai Kula da Kuskure",
+  "command.xlide.wrapInExcelStateGuard.title": "Sanya Tsari Cikin Mai Kare Yanayin Excel",
+  "command.xlide.generateClassProperties.title": "Ƙirƙiri Property Get/Let/Set daga Filayen Class",
+  "command.xlide.alignAsClauses.title": "Daidaita Jimlolin 'As'"
 }

@@ -158,5 +158,15 @@
   "mcp.xlide.agentTools.label": "XLIDE VBA టూల్స్",
   "config.xlide.smartEnter.omitNextLoopVariable.description": "Smart Enter ఒక For లేదా For Each లూప్‌ను మూసివేసినప్పుడు, లూప్ వేరియబుల్ పేరును పునరావృతం చేయకుండా కేవలం Next మాత్రమే చేర్చండి.",
   "config.xlide.smartEnter.autoInsertOnErrorGoTo0.description": "On Error GoTo <label> తర్వాత Enter నొక్కినప్పుడు, ప్రొసీజర్‌లో ఇప్పటికే లేకపోతే క్రింద సరిపోలే On Error GoTo 0 ను స్వయంచాలకంగా చేర్చండి.",
-  "command.xlide.exportReferenceMap.title": "రిఫరెన్స్ మ్యాప్ ఎగుమతి చేయండి"
+  "command.xlide.exportReferenceMap.title": "రిఫరెన్స్ మ్యాప్ ఎగుమతి చేయండి",
+  "config.xlide.editor.declareVariablePosition.description": "వేరియబుల్ ప్రకటన త్వరిత-పరిష్కారం కొత్త Dim స్టేట్‌మెంట్‌ను ఎక్కడ చేరుస్తుంది. 'top' (డిఫాల్ట్) దానిని ప్రొసీజర్ పైభాగంలో ఉన్న ప్రకటనల తర్వాత ఉంచుతుంది; 'aboveUsage' దానిని వేరియబుల్ మొదటి వినియోగానికి నేరుగా పైన ఉంచుతుంది.",
+  "config.xlide.templates.custom.description": "XLIDE: టెంప్లేట్ నుండి కొత్త మాడ్యూల్ లో అంతర్నిర్మిత టెంప్లేట్‌లతో పాటు అందించబడే కస్టమ్ VBA మాడ్యూల్ టెంప్లేట్‌లు.",
+  "command.xlide.newModuleFromTemplate.title": "టెంప్లేట్ నుండి కొత్త మాడ్యూల్...",
+  "command.xlide.openModuleDependencyGraph.title": "మాడ్యూల్ ఆధారపడటాల గ్రాఫ్‌ను తెరువు",
+  "command.xlide.openProjectHealth.title": "ప్రాజెక్ట్ ఆరోగ్యం & సంక్లిష్టతను తెరువు",
+  "command.xlide.generateDocComment.title": "ప్రొసీజర్ డాక్యుమెంటేషన్ వ్యాఖ్యను రూపొందించు",
+  "command.xlide.wrapInErrorHandler.title": "ప్రొసీజర్‌ను లోపం హ్యాండ్లర్‌లో చుట్టు",
+  "command.xlide.wrapInExcelStateGuard.title": "ప్రొసీజర్‌ను Excel స్థితి గార్డ్‌లో చుట్టు",
+  "command.xlide.generateClassProperties.title": "క్లాస్ ఫీల్డ్స్ నుండి Property Get/Let/Set రూపొందించు",
+  "command.xlide.alignAsClauses.title": "'As' క్లాజులను సమలేఖనం చేయి"
 }

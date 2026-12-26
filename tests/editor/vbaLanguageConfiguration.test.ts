@@ -773,6 +773,7 @@ describe('VBA language configuration', () => {
 			'xlide.docs.metadataGlob',
 			'xlide.editor.blockLayout',
 			'xlide.editor.continueCommentOnNewline',
+			'xlide.editor.declareVariablePosition',
 			'xlide.editor.mirrorCommentSpacing',
 			'xlide.excelIntegration.coordinationMode',
 			'xlide.excelIntegration.reopenAfterClose',
@@ -796,6 +797,7 @@ describe('VBA language configuration', () => {
 			'xlide.performance.trace',
 			'xlide.smartEnter.autoInsertOnErrorGoTo0',
 			'xlide.smartEnter.omitNextLoopVariable',
+			'xlide.templates.custom',
 			'xlide.vb6.codePage',
 		]);
 
@@ -963,6 +965,9 @@ describe('VBA language configuration', () => {
 			'xlide.analyzeProject',
 			'xlide.runVbaTests',
 			'xlide.exportReferenceMap',
+			'xlide.newModuleFromTemplate',
+			'xlide.openModuleDependencyGraph',
+			'xlide.openProjectHealth',
 		]);
 
 		expect(rowOnly.filter((command) => !palette.has(command!) && !answersThePalette.has(command!))).toEqual([]);

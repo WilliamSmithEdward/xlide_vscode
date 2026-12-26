@@ -152,7 +152,7 @@
     border-radius: var(--sf-radius-md);
     padding: 10px 12px;
     color: var(--sf-color-error);
-    background: color-mix(in srgb, var(--sf-color-error) 8%, transparent);
+    background: $color.error | alpha(8%);
   }
 
   & input[type="text"],

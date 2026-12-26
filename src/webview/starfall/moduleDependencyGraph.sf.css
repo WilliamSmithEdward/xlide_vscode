@@ -1,0 +1,670 @@
+/* XLIDE Module Dependency Graph webview styles (StarfallCSS). */
+
+@template xlide-dep-graph-page {
+  @use xlide-page;
+  @use xlide-focus;
+
+  & button,
+  & input {
+    font: inherit;
+  }
+
+  & .shell {
+    min-height: 100vh;
+    height: 100vh;
+    display: grid;
+    grid-template-rows: auto auto auto auto 1fr;
+    overflow: hidden;
+  }
+
+  & .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding-block: 14px;
+    padding-inline: 18px;
+    border-block-end: 1px solid var(--sf-color-border);
+  }
+
+  & .headerIdentity {
+    min-width: 0;
+  }
+
+  & h1 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
+  & .subtle {
+    @include xlide-ltr-isolate;
+    @include xlide-truncate;
+    color: var(--sf-color-muted);
+    margin-block-start: 2px;
+  }
+
+  & .headerActions {
+    @include xlide-flex-wrap(8px);
+    justify-content: flex-end;
+    flex-shrink: 0;
+  }
+
+  & .actionButton,
+  & .toolButton,
+  & .segmentBtn {
+    @include xlide-btn-base($border: 1px solid var(--sf-color-btn-panel-border));
+    @include xlide-btn-secondary;
+    padding-block: 5px;
+    padding-inline: 10px;
+  }
+
+  & .actionButton:hover:not(:disabled),
+  & .toolButton:hover:not(:disabled),
+  & .segmentBtn:hover:not(:disabled) {
+    background: var(--sf-color-btn-secondary-hover);
+  }
+
+  & .actionButton:disabled,
+  & .toolButton:disabled,
+  & .segmentBtn:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  & .primaryButton {
+    @include xlide-btn-base;
+    @include xlide-btn-primary;
+    padding-block: 6px;
+    padding-inline: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  & .primaryButton:hover:not(:disabled) {
+    color: var(--sf-color-btn-fg);
+    background: var(--sf-color-btn-hover);
+  }
+
+  & .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+    gap: 10px;
+    padding-block: 10px;
+    padding-inline: 18px;
+    background: var(--sf-color-bg);
+    border-block-end: 1px solid var(--sf-color-border);
+  }
+
+  & .stat {
+    min-width: 0;
+  }
+
+  & .stat.statAlert {
+    border-color: var(--sf-color-error-border);
+    background: color-mix(in srgb, var(--sf-color-error-bg) 32%, var(--sf-color-surface));
+  }
+
+  & .stat.statAlert strong {
+    color: var(--sf-color-error-fg);
+  }
+
+  & .cycleBanner {
+    display: grid;
+    gap: 6px;
+    padding-block: 10px;
+    padding-inline: 18px;
+    background: color-mix(in srgb, var(--sf-color-error-bg) 36%, var(--sf-color-surface));
+    border-block-end: 1px solid var(--sf-color-error-border);
+  }
+
+  & .cycleBanner[hidden] {
+    display: none;
+  }
+
+  & .cycleBannerTitle {
+    color: var(--sf-color-error-fg);
+    font-weight: 600;
+    font-size: 12px;
+  }
+
+  & .cycleChains {
+    @include xlide-flex-wrap(8px);
+  }
+
+  & .cycleChain {
+    @include xlide-flex-center(4px);
+    @include xlide-ltr-isolate;
+    flex-wrap: wrap;
+    padding-block: 3px;
+    padding-inline: 8px;
+    border-radius: var(--sf-radius-sm);
+    background: var(--sf-color-bg);
+    border: 1px solid var(--sf-color-error-border);
+  }
+
+  & .cycleModuleBtn {
+    border: 0;
+    padding-block: 1px;
+    padding-inline: 4px;
+    border-radius: var(--sf-radius-xs);
+    background: transparent;
+    color: var(--sf-color-fg);
+    font-family: var(--sf-font-mono);
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  & .cycleModuleBtn:hover {
+    background: var(--sf-color-surface-hover);
+    color: var(--sf-color-link);
+  }
+
+  & .cycleArrow {
+    color: var(--sf-color-error-fg);
+    font-family: var(--sf-font-mono);
+    font-size: 11px;
+  }
+
+  & .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 14px;
+    padding-block: 10px;
+    padding-inline: 18px;
+    background: var(--sf-color-surface);
+    border-block-end: 1px solid var(--sf-color-border);
+  }
+
+  & .controlGroup {
+    @include xlide-flex-center(10px);
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+
+  & .toolbarEnd {
+    @include xlide-flex-center(14px);
+    flex-wrap: wrap;
+    margin-inline-start: auto;
+  }
+
+  & .segmented {
+    display: inline-flex;
+    border-radius: var(--sf-radius-sm);
+    overflow: hidden;
+  }
+
+  & .segmentBtn {
+    border-radius: 0;
+  }
+
+  & .segmentBtn:first-child {
+    border-start-start-radius: var(--sf-radius-sm);
+    border-end-start-radius: var(--sf-radius-sm);
+  }
+
+  & .segmentBtn:last-child {
+    border-start-end-radius: var(--sf-radius-sm);
+    border-end-end-radius: var(--sf-radius-sm);
+    border-inline-start: 0;
+  }
+
+  & .segmentBtn.active {
+    color: var(--sf-color-btn-fg);
+    border-color: var(--sf-color-accent-border);
+    background: var(--sf-color-accent-bg);
+    font-weight: 600;
+  }
+
+  & .segmentBtn.active:hover {
+    color: var(--sf-color-btn-fg);
+    background: var(--sf-color-accent-hover);
+  }
+
+  & .controlCheck {
+    @include xlide-flex-center(6px);
+    color: var(--sf-color-fg);
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+  }
+
+  & .controlCheck:has(input:disabled) {
+    color: var(--sf-color-muted);
+    opacity: 0.65;
+    cursor: default;
+  }
+
+  & .searchInput {
+    @include xlide-input;
+    min-width: 170px;
+    padding-block: 4px;
+    padding-inline: 9px;
+  }
+
+  & .legend {
+    @include xlide-flex-center(10px);
+    color: var(--sf-color-muted);
+    font-size: 12px;
+  }
+
+  & .legendItem {
+    @include xlide-flex-center(5px);
+    white-space: nowrap;
+  }
+
+  & .legendSwatch {
+    width: 10px;
+    height: 10px;
+    border-radius: var(--sf-radius-2xs);
+    display: inline-block;
+  }
+
+  & .legendCycle {
+    background: color-mix(in srgb, var(--sf-color-error) 24%, var(--sf-color-surface-elevated));
+    border: 1.5px solid var(--sf-color-error);
+  }
+
+  & .legendHub {
+    background: color-mix(in srgb, var(--sf-color-info) 22%, var(--sf-color-surface-elevated));
+    border: 1.5px solid var(--sf-color-info);
+  }
+
+  & .legendIsolated {
+    background: var(--sf-color-surface-elevated);
+    border: 1.5px dashed var(--sf-color-muted);
+  }
+
+  & .zoomControls {
+    @include xlide-flex-center(6px);
+  }
+
+  & .zoomPercent {
+    min-inline-size: 42px;
+    text-align: center;
+    font-family: var(--sf-font-mono);
+    font-size: 12px;
+    color: var(--sf-color-muted);
+  }
+
+  & .workspace {
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 1fr minmax(260px, 320px);
+  }
+
+  & .workspace.inspectorCollapsed {
+    grid-template-columns: 1fr auto;
+  }
+
+  & .canvasPane {
+    min-width: 0;
+    min-height: 0;
+    display: grid;
+    overflow: hidden;
+    background: var(--sf-color-bg);
+  }
+
+  & .graphStage {
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+    display: grid;
+    place-items: safe center;
+    padding: 16px;
+    cursor: grab;
+  }
+
+  & .graphStage.panning {
+    cursor: grabbing;
+    user-select: none;
+  }
+
+  & .emptyState {
+    @include xlide-empty(32px 16px);
+    text-align: center;
+  }
+
+  & .depgraph-svg {
+    display: block;
+    user-select: none;
+  }
+
+  & .depgraph-edge {
+    fill: none;
+    stroke: var(--sf-color-muted);
+    stroke-width: 1.5;
+    opacity: 0.72;
+    transition: opacity var(--sf-duration-fast) ease, stroke-width var(--sf-duration-fast) ease;
+  }
+
+  & .depgraph-edge-cycle {
+    stroke: var(--sf-color-error);
+    stroke-dasharray: 5 3;
+    stroke-width: 2;
+    opacity: 0.92;
+  }
+
+  & .depgraph-edge-focused {
+    stroke: var(--sf-color-link);
+    stroke-width: 2.25;
+    opacity: 1;
+  }
+
+  & .depgraph-edge-cycle.depgraph-edge-focused {
+    stroke: var(--sf-color-error);
+    stroke-width: 2.5;
+    opacity: 1;
+  }
+
+  & .depgraph-arrow {
+    fill: var(--sf-color-muted);
+  }
+
+  & .depgraph-arrow-cycle {
+    fill: var(--sf-color-error);
+  }
+
+  & .depgraph-arrow-focused {
+    fill: var(--sf-color-link);
+  }
+
+  & .depgraph-node {
+    cursor: pointer;
+    transition: opacity var(--sf-duration-fast) ease;
+  }
+
+  & .depgraph-node rect {
+    fill: var(--sf-color-surface-elevated);
+    stroke: var(--sf-color-border);
+    stroke-width: 1.25;
+  }
+
+  & .depgraph-node:hover rect {
+    fill: var(--sf-color-surface-hover);
+    stroke: var(--sf-color-focus);
+  }
+
+  & .depgraph-node:focus-visible {
+    outline: none;
+  }
+
+  & .depgraph-node:focus-visible rect {
+    stroke: var(--sf-color-focus);
+    stroke-width: 2.25;
+  }
+
+  & .depgraph-node-hub rect {
+    fill: color-mix(in srgb, var(--sf-color-info) 16%, var(--sf-color-surface-elevated));
+    stroke: var(--sf-color-info);
+    stroke-width: 1.6;
+  }
+
+  & .depgraph-node-cycle rect {
+    fill: color-mix(in srgb, var(--sf-color-error) 18%, var(--sf-color-surface-elevated));
+    stroke: var(--sf-color-error);
+    stroke-width: 1.8;
+  }
+
+  & .depgraph-node-isolated rect {
+    stroke-dasharray: 4 3;
+    opacity: 0.85;
+  }
+
+  & .depgraph-node-focused rect {
+    fill: var(--sf-color-surface-active);
+    stroke: var(--sf-color-focus);
+    stroke-width: 2.25;
+  }
+
+  & .depgraph-node text {
+    fill: var(--sf-color-fg);
+    font-size: 12px;
+    font-family: var(--sf-font-ui);
+    pointer-events: none;
+  }
+
+  & .depgraph-node-focused text {
+    fill: var(--sf-color-surface-active-fg);
+    font-weight: 600;
+  }
+
+  & .depgraph-dimmed {
+    opacity: 0.2;
+  }
+
+  & .inspector {
+    min-width: 0;
+    min-height: 0;
+    display: grid;
+    grid-template-rows: auto 1fr;
+    border-inline-start: 1px solid var(--sf-color-border);
+    background: var(--sf-color-surface);
+  }
+
+  & .inspector.collapsed .inspectorBody {
+    display: none;
+  }
+
+  & .inspector.collapsed .inspectorHeader h2 {
+    display: none;
+  }
+
+  & .inspectorHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-block: 10px;
+    padding-inline: 14px;
+    border-block-end: 1px solid var(--sf-color-border);
+  }
+
+  & .inspectorHeader h2 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--sf-color-sidebar-title);
+  }
+
+  & .inspectorBody {
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  & .inspectorEmpty {
+    color: var(--sf-color-muted);
+    line-height: 1.5;
+  }
+
+  & .inspectorModuleHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  & .inspectorModuleName {
+    @include xlide-ltr-isolate;
+    @include xlide-truncate;
+    min-width: 0;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--sf-color-fg);
+  }
+
+  & .inspectorBadges {
+    @include xlide-flex-wrap(6px);
+  }
+
+  & .badge {
+    @include xlide-badge;
+    padding-block: 2px;
+    padding-inline: 8px;
+  }
+
+  & .badgeCycle {
+    color: var(--sf-color-error-fg);
+    background: $color.error-bg | alpha(50%);
+    border: 1px solid var(--sf-color-error-border);
+  }
+
+  & .badgeHub {
+    color: $color.info | mix($color.fg, 40%);
+    background: $color.info | alpha(14%);
+    border: 1px solid var(--sf-color-info);
+  }
+
+  & .badgeIsolated {
+    color: var(--sf-color-muted);
+    background: var(--sf-color-bg);
+    border: 1px solid var(--sf-color-border);
+  }
+
+  & .inspectorCycleWarning {
+    padding-block: 8px;
+    padding-inline: 10px;
+    border-radius: var(--sf-radius-sm);
+    border: 1px solid var(--sf-color-error-border);
+    background: $color.error-bg | alpha(42%);
+    color: var(--sf-color-error-fg);
+    font-size: 12px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+
+  & .inspectorMeta {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  & .inspectorMetaItem {
+    @include xlide-surface($bg: var(--sf-color-bg));
+    min-width: 0;
+    padding-block: 8px;
+    padding-inline: 10px;
+    display: grid;
+    gap: 2px;
+  }
+
+  & .inspectorMetaLabel {
+    @include xlide-truncate;
+    color: var(--sf-color-muted);
+    font-size: 11px;
+  }
+
+  & .inspectorMetaValue {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--sf-color-fg);
+  }
+
+  & .inspectorSection {
+    display: grid;
+    gap: 8px;
+  }
+
+  & .inspectorSection h3 {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--sf-color-muted);
+  }
+
+  & .inspectorMuted {
+    color: var(--sf-color-muted);
+    font-size: 12px;
+  }
+
+  & .inspectorList {
+    display: grid;
+    gap: 6px;
+  }
+
+  & .inspectorPeerBtn {
+    @include xlide-surface($bg: var(--sf-color-bg));
+    width: 100%;
+    padding-block: 7px;
+    padding-inline: 10px;
+    display: grid;
+    gap: 3px;
+    text-align: start;
+    color: var(--sf-color-fg);
+    cursor: pointer;
+  }
+
+  & .inspectorPeerBtn:hover {
+    background: var(--sf-color-surface-hover);
+    border-color: var(--sf-color-focus);
+  }
+
+  & .inspectorPeerBtn.isCycle {
+    border-color: var(--sf-color-error-border);
+  }
+
+  & .inspectorPeerTop {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  & .inspectorPeerName {
+    @include xlide-ltr-isolate;
+    @include xlide-truncate;
+    min-width: 0;
+    font-weight: 600;
+  }
+
+  & .inspectorPeerCount {
+    color: var(--sf-color-muted);
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  & .inspectorPeerCalls {
+    @include xlide-ltr-isolate;
+    @include xlide-truncate;
+    color: var(--sf-color-muted);
+    font-family: var(--sf-font-mono);
+    font-size: 11px;
+  }
+
+  @motion-reduce {
+    & .depgraph-edge,
+    & .depgraph-node {
+      transition: none;
+    }
+  }
+
+  @media (max-width: 860px) {
+    & .shell {
+      height: auto;
+      overflow: visible;
+    }
+
+    & .workspace,
+    & .workspace.inspectorCollapsed {
+      grid-template-columns: 1fr;
+    }
+
+    & .graphStage {
+      min-height: 320px;
+    }
+
+    & .inspector {
+      border-inline-start: 0;
+      border-block-start: 1px solid var(--sf-color-border);
+    }
+  }
+}

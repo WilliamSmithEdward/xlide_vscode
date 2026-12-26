@@ -40,6 +40,7 @@ import { registerLinkedExportFolderLocator } from './linkedExportFolderLocator';
 import { registerVb6ProjectLocator } from './vb6ProjectLocator';
 import { analysisSourceForDocument, moduleLocationOfDocument } from './vbaDocumentLocation';
 import { VbaFormattingProvider } from './vbaFormattingProvider';
+import { VbaCallHierarchyProvider } from './vbaCallHierarchy';
 
 const VBA_SELECTOR: vscode.DocumentSelector = [
     { scheme: XLIDE_SCHEME, language: VBA_LANGUAGE_ID },
@@ -107,6 +108,10 @@ export function registerVbaLanguageProviders(
         vscode.languages.registerRenameProvider(
             VBA_SELECTOR,
             new VbaRenameProvider(projectIndexService),
+        ),
+        vscode.languages.registerCallHierarchyProvider(
+            VBA_SELECTOR,
+            new VbaCallHierarchyProvider(projectIndexService),
         ),
         vscode.languages.registerCodeActionsProvider(
             VBA_SELECTOR,

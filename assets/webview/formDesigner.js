@@ -650,6 +650,14 @@
     };
     let markupTimer = 0;
     let markupScrollTimer = 0;
+    let lastMarkupSyncLine = -1;
+    let lastMarkupSyncTarget = null;
+    let lastMarkupSyncMultiTag = false;
+    const resetMarkupCaretSync = () => {
+        lastMarkupSyncLine = -1;
+        lastMarkupSyncTarget = null;
+        lastMarkupSyncMultiTag = false;
+    };
     // The DRAFT rides the state only while an unflushed local edit is
     // pending: a re-render arrives asynchronously, and any keys typed
     // after the last flush survive without clobbering external edits or
@@ -681,6 +689,7 @@
         mergeState({ markupDraft: null });
     };
     markupText?.addEventListener('input', () => {
+        resetMarkupCaretSync();
         paintMarkup();
         rememberMarkupView(true);
         if (markupTimer) {
@@ -734,6 +743,7 @@
         }
         if (m.type === 'markupOk') {
             markupError.style.display = 'none';
+            resetMarkupCaretSync();
         }
     });
     if (markupText) {
@@ -1271,6 +1281,329 @@
     };
     if (dialog.classList.contains('form-selected')) {
         layFormHandles();
+    }
+
+    // Markup caret to canvas selection sync: moving the caret inside the
+    // markup pane highlights the enclosing control (or form) on the canvas
+    // without stealing focus from the textarea. Supports both MSForms/Access
+    // XML tags and VB6 Begin/End header blocks (including control arrays).
+    const XML_ROOT_TAGS = new Set(['form', 'report']);
+    const XML_CONTAINER_SKIP_TAGS = new Set(['page', 'section']);
+    const extractXmlAttr = (attrsText, attrName) => {
+        const target = attrName.toLowerCase();
+        const re = /([A-Za-z_][A-Za-z0-9_.:-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+        let m;
+        while ((m = re.exec(attrsText)) !== null) {
+            if (m[1].toLowerCase() === target) {
+                return m[2] !== undefined ? m[2] : m[3];
+            }
+        }
+        return null;
+    };
+    const pickXmlTarget = (node, ancestorStack) => {
+        if (node) {
+            const lowerTag = node.tag.toLowerCase();
+            if (XML_ROOT_TAGS.has(lowerTag)) {
+                return '';
+            }
+            if (node.name && !XML_CONTAINER_SKIP_TAGS.has(lowerTag)) {
+                return node.name;
+            }
+        }
+        for (let k = ancestorStack.length - 1; k >= 0; k--) {
+            const anc = ancestorStack[k];
+            const lowerTag = anc.tag.toLowerCase();
+            if (XML_ROOT_TAGS.has(lowerTag)) {
+                return '';
+            }
+            if (anc.name && !XML_CONTAINER_SKIP_TAGS.has(lowerTag)) {
+                return anc.name;
+            }
+        }
+        return null;
+    };
+    const resolveXmlControlAtOffset = (text, offset, lineStart, lineEnd) => {
+        const stack = [];
+        let directMatch = null;
+        let lineMatchBefore = null;
+        let lineMatchAfter = null;
+        let enclosingAtOffset = null;
+        let capturedEnclosing = false;
+
+        const len = text.length;
+        let i = 0;
+        while (i < len) {
+            if (!capturedEnclosing && i >= offset) {
+                enclosingAtOffset = pickXmlTarget(null, stack);
+                capturedEnclosing = true;
+            }
+            const lt = text.indexOf('<', i);
+            if (lt < 0) {
+                break;
+            }
+            if (!capturedEnclosing && lt > offset) {
+                enclosingAtOffset = pickXmlTarget(null, stack);
+                capturedEnclosing = true;
+            }
+            if (text.startsWith('<!--', lt)) {
+                const endComment = text.indexOf('-->', lt + 4);
+                i = endComment < 0 ? len : endComment + 3;
+                continue;
+            }
+            let j = lt + 1;
+            let quote = '';
+            while (j < len) {
+                const ch = text[j];
+                if (quote) {
+                    if (ch === quote) {
+                        quote = '';
+                    }
+                } else if (ch === '"' || ch === "'") {
+                    quote = ch;
+                } else if (ch === '>') {
+                    break;
+                }
+                j++;
+            }
+            if (j >= len) {
+                const partial = text.slice(lt + 1);
+                const pm = /^([A-Za-z_][A-Za-z0-9_.-]*)([\s\S]*)$/.exec(partial);
+                if (pm && offset >= lt) {
+                    const partialNode = { tag: pm[1], name: extractXmlAttr(pm[2], 'Name') };
+                    directMatch = pickXmlTarget(partialNode, stack);
+                }
+                break;
+            }
+            const tagEnd = j + 1;
+            const inner = text.slice(lt + 1, j).trim();
+            const isClose = inner.startsWith('/');
+            const isSelfClose = !isClose && inner.endsWith('/');
+            let resolvedForTag = null;
+
+            if (isClose) {
+                const closeName = inner.slice(1).trim().split(/\s+/)[0] || '';
+                let popped = null;
+                for (let k = stack.length - 1; k >= 0; k--) {
+                    if (stack[k].tag.toLowerCase() === closeName.toLowerCase()) {
+                        popped = stack[k];
+                        stack.length = k;
+                        break;
+                    }
+                }
+                resolvedForTag = pickXmlTarget(popped, stack);
+            } else {
+                const body = isSelfClose ? inner.slice(0, -1).trim() : inner;
+                const tm = /^([A-Za-z_][A-Za-z0-9_.-]*)([\s\S]*)$/.exec(body);
+                if (tm) {
+                    const node = { tag: tm[1], name: extractXmlAttr(tm[2], 'Name') };
+                    resolvedForTag = pickXmlTarget(node, stack);
+                    if (!isSelfClose) {
+                        stack.push(node);
+                    }
+                }
+            }
+
+            if (offset >= lt && offset <= tagEnd) {
+                directMatch = resolvedForTag;
+                capturedEnclosing = true;
+            } else if (tagEnd > lineStart && lt <= lineEnd) {
+                if (lt > offset && lineMatchAfter === null) {
+                    lineMatchAfter = resolvedForTag;
+                } else if (tagEnd <= offset) {
+                    lineMatchBefore = resolvedForTag;
+                }
+            }
+            i = tagEnd;
+        }
+
+        if (!capturedEnclosing) {
+            enclosingAtOffset = pickXmlTarget(null, stack);
+        }
+        if (directMatch !== null) {
+            return directMatch;
+        }
+        if (lineMatchAfter !== null) {
+            return lineMatchAfter;
+        }
+        if (lineMatchBefore !== null) {
+            return lineMatchBefore;
+        }
+        return enclosingAtOffset;
+    };
+    const resolveVb6ControlAtLine = (lines, caretLine) => {
+        const stack = [];
+        const blocks = [];
+        let propGroupDepth = 0;
+        for (let i = 0; i < lines.length; i++) {
+            const line = lines[i];
+            const begin = /^\s*Begin\s+(\S+)\s+(\S+)/i.exec(line);
+            if (begin) {
+                const block = {
+                    name: begin[2],
+                    index: null,
+                    startLine: i,
+                    endLine: lines.length - 1,
+                    depth: stack.length,
+                };
+                stack.push(block);
+                blocks.push(block);
+                propGroupDepth = 0;
+                continue;
+            }
+            if (/^\s*BeginProperty\b/i.test(line)) {
+                propGroupDepth += 1;
+                continue;
+            }
+            if (/^\s*EndProperty\b/i.test(line)) {
+                propGroupDepth = Math.max(0, propGroupDepth - 1);
+                continue;
+            }
+            if (/^\s*End\s*$/i.test(line)) {
+                propGroupDepth = 0;
+                const closed = stack.pop();
+                if (closed) {
+                    closed.endLine = i;
+                }
+                continue;
+            }
+            if (propGroupDepth === 0 && stack.length > 0) {
+                const idx = /^\s*Index\s*=\s*(\d+)\b/i.exec(line);
+                if (idx) {
+                    stack[stack.length - 1].index = idx[1];
+                }
+            }
+        }
+        let best = null;
+        for (const block of blocks) {
+            if (caretLine >= block.startLine && caretLine <= block.endLine) {
+                if (!best || block.depth >= best.depth) {
+                    best = block;
+                }
+            }
+        }
+        if (!best) {
+            return null;
+        }
+        if (best.depth === 0) {
+            return '';
+        }
+        return best.index !== null ? best.name + '(' + best.index + ')' : best.name;
+    };
+    const resolveMarkupCaretTarget = (text, caretOffset) => {
+        if (!text || text.length > MK_PAINT_LIMIT) {
+            return null;
+        }
+        const offset = Math.max(0, Math.min(caretOffset, text.length));
+        const lines = text.split(/\r?\n/);
+        const firstNonBlank = lines.find((l) => l.trim() !== '') || '';
+        const beforeCaret = text.slice(0, offset);
+        const caretLine = beforeCaret.split('\n').length - 1;
+        if (/^\s*(?:VERSION\s+\d|Object\s*=|Begin\s+)/i.test(firstNonBlank)) {
+            return resolveVb6ControlAtLine(lines, caretLine);
+        }
+        const prevNl = offset > 0 ? text.lastIndexOf('\n', offset - 1) : -1;
+        const lineStart = prevNl < 0 ? 0 : prevNl + 1;
+        const nextNl = text.indexOf('\n', offset);
+        let lineEnd = nextNl < 0 ? text.length : nextNl;
+        if (lineEnd > lineStart && text[lineEnd - 1] === '\r') {
+            lineEnd -= 1;
+        }
+        return resolveXmlControlAtOffset(text, offset, lineStart, lineEnd);
+    };
+    const findCanvasControlByName = (name) => {
+        const wanted = name.toLowerCase();
+        for (const el of document.querySelectorAll('.ctl[data-name]')) {
+            if ((el.dataset.name || '').toLowerCase() === wanted) {
+                return el;
+            }
+        }
+        return null;
+    };
+    const revealHiddenPagesFor = (el) => {
+        let page = el.closest('.page[hidden]');
+        while (page) {
+            const area = page.closest('.multipage');
+            if (area && page.id) {
+                area.querySelectorAll(':scope > .tabs > .tab').forEach((t) => {
+                    t.classList.toggle('active', t.dataset.page === page.id);
+                });
+                area.querySelectorAll(':scope > .pagearea > .page').forEach((p) => {
+                    p.hidden = p !== page;
+                });
+            }
+            page = area && area.parentElement ? area.parentElement.closest('.page[hidden]') : null;
+        }
+    };
+    const syncSelectionFromMarkupCaret = () => {
+        if (!markupText || !dialog) {
+            return;
+        }
+        const caret = typeof markupText.selectionStart === 'number' ? markupText.selectionStart : 0;
+        const text = markupText.value;
+        const prevNl = caret > 0 ? text.lastIndexOf('\n', caret - 1) : -1;
+        const lineStart = prevNl < 0 ? 0 : prevNl + 1;
+        const nextNl = text.indexOf('\n', caret);
+        const lineEnd = nextNl < 0 ? text.length : nextNl;
+        const lineText = text.slice(lineStart, lineEnd);
+        const caretLine = text.slice(0, lineStart).split('\n').length - 1;
+        const multiTagLine = (lineText.match(/</g) || []).length > 1;
+        const currentCanvasTarget = selected
+            ? selected.dataset.name || ''
+            : dialog.classList.contains('form-selected')
+              ? ''
+              : null;
+
+        if (
+            caretLine === lastMarkupSyncLine &&
+            !lastMarkupSyncMultiTag &&
+            !multiTagLine &&
+            lastMarkupSyncTarget !== null &&
+            currentCanvasTarget !== null &&
+            currentCanvasTarget.toLowerCase() === lastMarkupSyncTarget.toLowerCase()
+        ) {
+            return;
+        }
+
+        const target = resolveMarkupCaretTarget(text, caret);
+        if (target === null) {
+            return;
+        }
+        if (target === '') {
+            if (selected !== null || !dialog.classList.contains('form-selected')) {
+                selectForm();
+            }
+            lastMarkupSyncLine = caretLine;
+            lastMarkupSyncTarget = '';
+            lastMarkupSyncMultiTag = multiTagLine;
+            return;
+        }
+        const el = findCanvasControlByName(target);
+        if (!el) {
+            lastMarkupSyncTarget = null;
+            return;
+        }
+        revealHiddenPagesFor(el);
+        const resolvedName = el.dataset.name || target;
+        if (selected !== el || !el.classList.contains('selected') || lastMarkupSyncTarget !== resolvedName) {
+            deselectForm();
+            select(el);
+        }
+        lastMarkupSyncLine = caretLine;
+        lastMarkupSyncTarget = resolvedName;
+        lastMarkupSyncMultiTag = multiTagLine;
+    };
+    if (markupText) {
+        markupText.addEventListener('click', syncSelectionFromMarkupCaret);
+        markupText.addEventListener('keyup', syncSelectionFromMarkupCaret);
+        markupText.addEventListener('select', syncSelectionFromMarkupCaret);
+        document.addEventListener('selectionchange', () => {
+            if (document.activeElement === markupText) {
+                syncSelectionFromMarkupCaret();
+            }
+        });
+        if (savedState.markupFocus && !selected && !dialog.classList.contains('form-selected')) {
+            syncSelectionFromMarkupCaret();
+        }
     }
 
     // Zoom scales the DIALOG - handles, guides, and grid dots ride along -

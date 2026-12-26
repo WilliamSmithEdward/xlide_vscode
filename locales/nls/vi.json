@@ -158,5 +158,15 @@
   "mcp.xlide.agentTools.label": "Công cụ VBA XLIDE",
   "config.xlide.smartEnter.omitNextLoopVariable.description": "Khi Smart Enter đóng vòng lặp For hoặc For Each, chỉ chèn Next mà không lặp lại tên biến vòng lặp.",
   "config.xlide.smartEnter.autoInsertOnErrorGoTo0.description": "Khi nhấn Enter sau On Error GoTo <label>, tự động chèn On Error GoTo 0 tương ứng bên dưới nếu chưa có trong thủ tục.",
-  "command.xlide.exportReferenceMap.title": "Xuất bản đồ tham chiếu"
+  "command.xlide.exportReferenceMap.title": "Xuất bản đồ tham chiếu",
+  "config.xlide.editor.declareVariablePosition.description": "Vị trí thao tác sửa nhanh khai báo biến chèn câu lệnh Dim mới. 'top' (mặc định) đặt sau các khai báo hiện có ở đầu thủ tục; 'aboveUsage' đặt ngay phía trên lần sử dụng đầu tiên của biến.",
+  "config.xlide.templates.custom.description": "Các mẫu module VBA tùy chỉnh được cung cấp cùng với các mẫu có sẵn trong XLIDE: Tạo module mới từ mẫu.",
+  "command.xlide.newModuleFromTemplate.title": "Module mới từ mẫu...",
+  "command.xlide.openModuleDependencyGraph.title": "Mở Đồ thị phụ thuộc module",
+  "command.xlide.openProjectHealth.title": "Mở Tình trạng & Độ phức tạp dự án",
+  "command.xlide.generateDocComment.title": "Tạo chú thích tài liệu cho thủ tục",
+  "command.xlide.wrapInErrorHandler.title": "Bọc thủ tục trong trình xử lý lỗi",
+  "command.xlide.wrapInExcelStateGuard.title": "Bọc thủ tục trong bộ bảo vệ trạng thái Excel",
+  "command.xlide.generateClassProperties.title": "Tạo Property Get/Let/Set từ các trường lớp",
+  "command.xlide.alignAsClauses.title": "Căn thẳng hàng các mệnh đề 'As'"
 }

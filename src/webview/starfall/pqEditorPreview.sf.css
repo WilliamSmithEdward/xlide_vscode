@@ -180,7 +180,7 @@
     top: 0;
     cursor: pointer;
     user-select: none;
-    z-index: 2;
+    z-index: $z.layer-2;
   }
 
   & table.grid th:hover {
@@ -225,14 +225,17 @@
   }
 
   & .qual-ok {
+    color: transparent;
     background: var(--sf-color-pq-ok);
   }
 
   & .qual-empty {
+    color: transparent;
     background: var(--sf-color-pq-empty);
   }
 
   & .qual-err {
+    color: transparent;
     background: var(--sf-color-error-fg);
   }
 

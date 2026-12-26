@@ -158,5 +158,15 @@
   "mcp.xlide.agentTools.label": "أدوات VBA في XLIDE",
   "config.xlide.smartEnter.omitNextLoopVariable.description": "عندما يغلق الإدخال الذكي حلقة For أو For Each، يدرج Next فقط دون تكرار اسم متغير الحلقة.",
   "config.xlide.smartEnter.autoInsertOnErrorGoTo0.description": "عند الضغط على Enter بعد On Error GoTo <label>، يتم إدراج On Error GoTo 0 مطابق أسفله تلقائياً إذا لم يكن موجوداً بالفعل في الإجراء.",
-  "command.xlide.exportReferenceMap.title": "تصدير خريطة المراجع"
+  "command.xlide.exportReferenceMap.title": "تصدير خريطة المراجع",
+  "config.xlide.editor.declareVariablePosition.description": "الموضع الذي يدرج فيه الإصلاح السريع للتصريح عن متغير عبارة Dim جديدة. يضع 'top' (الافتراضي) العبارة بعد التصريحات الموجودة في أعلى الإجراء؛ ويضعها 'aboveUsage' مباشرة فوق أول استخدام للمتغير.",
+  "config.xlide.templates.custom.description": "قوالب وحدات VBA نمطية مخصصة تُعرض إلى جانب القوالب المدمجة في «XLIDE: وحدة نمطية جديدة من قالب».",
+  "command.xlide.newModuleFromTemplate.title": "وحدة نمطية جديدة من قالب...",
+  "command.xlide.openModuleDependencyGraph.title": "فتح مخطط تبعيات الوحدات النمطية",
+  "command.xlide.openProjectHealth.title": "فتح صحة وتعقيد المشروع",
+  "command.xlide.generateDocComment.title": "توليد تعليق توثيق للإجراء",
+  "command.xlide.wrapInErrorHandler.title": "تغليف الإجراء بمعالج أخطاء",
+  "command.xlide.wrapInExcelStateGuard.title": "تغليف الإجراء بحماية حالة Excel",
+  "command.xlide.generateClassProperties.title": "توليد Property Get/Let/Set من حقول الفئة",
+  "command.xlide.alignAsClauses.title": "محاذاة عبارات 'As'"
 }

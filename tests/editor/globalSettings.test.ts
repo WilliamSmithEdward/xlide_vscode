@@ -147,6 +147,7 @@ describe('globalSettings', () => {
             'xlide.docs.metadataGlob',
             'xlide.editor.blockLayout',
             'xlide.editor.continueCommentOnNewline',
+            'xlide.editor.declareVariablePosition',
             'xlide.editor.mirrorCommentSpacing',
             'xlide.explorer.autoExpandCollapse',
             'xlide.explorer.memberSort',
@@ -165,6 +166,7 @@ describe('globalSettings', () => {
             'xlide.performance.trace',
             'xlide.smartEnter.autoInsertOnErrorGoTo0',
             'xlide.smartEnter.omitNextLoopVariable',
+            'xlide.templates.custom',
             'xlide.vb6.codePage',
         ]);
         expect(settings.find((setting) => setting.key === 'xlide.docs.metadataGlob')).toMatchObject({

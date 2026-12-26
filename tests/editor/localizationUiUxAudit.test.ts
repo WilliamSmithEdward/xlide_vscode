@@ -31,6 +31,9 @@ import { renderModuleSearchHtml } from '../../src/moduleSearchPanel';
 import { shapeEditorModel } from '../../src/shapeEditorModel';
 import { renderShapeEditorHtml } from '../../src/shapeEditor';
 import { renderPowerQueryEditorShellHtmlForTest } from '../../src/powerQuery/pqEditorWebview';
+import { renderModuleDependencyGraphHtml } from '../../src/moduleDependencyGraphWebview';
+import { buildModuleDependencyGraph, formatDependencyGraphMermaid } from '../../src/vbaCallGraph';
+import { renderProjectHealthHtml } from '../../src/projectHealthWebview';
 import { renderFormSceneHtml } from '../../src/vba/oforms/preview';
 import { parseFrmHeader } from '../../src/vba/vb6/frmHeader';
 import { sceneOfFrmHeader } from '../../src/vba/vb6/frmScene';
@@ -83,7 +86,110 @@ afterEach(() => {
 });
 
 describe('multi-language UI/UX, HTML/JS syntax, CSS cleanliness, and VSIX bundling audit', () => {
-	it('renders all 11 webview surfaces across all 24 languages with valid <html lang dir>, aligned dropdowns, valid <script> syntax, clean <style>, and zero double-escaping', () => {
+	it('renders all 13 webview surfaces across all 24 languages with valid <html lang dir>, aligned dropdowns, valid <script> syntax, clean <style>, and zero double-escaping', () => {
+		const sampleDepGraph = buildModuleDependencyGraph([
+			{
+				module: 'ModMain',
+				source: [
+					'Option Explicit',
+					'Public Sub RunAll()',
+					'    ModA.StepA',
+					'    ModHub.Process',
+					'End Sub',
+				].join('\n'),
+			},
+			{
+				module: 'ModA',
+				source: [
+					'Option Explicit',
+					'Public Sub StepA()',
+					'    ModB.StepB',
+					'    ModHub.Process',
+					'End Sub',
+				].join('\n'),
+			},
+			{
+				module: 'ModB',
+				source: [
+					'Option Explicit',
+					'Public Sub StepB()',
+					'    ModA.StepA',
+					'    ModHub.Process',
+					'End Sub',
+				].join('\n'),
+			},
+			{
+				module: 'ModHub',
+				source: [
+					'Option Explicit',
+					'Public Sub Process()',
+					'    ModUtil.LogMsg',
+					'End Sub',
+				].join('\n'),
+			},
+			{
+				module: 'ModUtil',
+				source: 'Option Explicit\nPublic Sub LogMsg()\nEnd Sub',
+			},
+			{
+				module: 'ModIsolated',
+				source: 'Option Explicit\nPublic Sub Unused()\nEnd Sub',
+			},
+		]);
+		const sampleDepGraphData = {
+			filePath: 'C:/work/Book.xlsm',
+			projectName: 'Book.xlsm',
+			graph: sampleDepGraph,
+			mermaid: formatDependencyGraphMermaid(sampleDepGraph),
+		};
+
+		const sampleProjectHealthData = {
+			filePath: 'C:/work/Book.xlsm',
+			projectName: 'Book.xlsm',
+			procedures: [
+				{
+					project: 'Book.xlsm',
+					module: 'ModBilling',
+					procedure: 'ProcessInvoices',
+					line: 14,
+					loc: 145,
+					params: 6,
+					complexity: 18,
+					maxNesting: 5,
+					rating: 'high' as const,
+				},
+				{
+					project: 'Book.xlsm',
+					module: 'ModBilling',
+					procedure: 'ValidateRow',
+					line: 170,
+					loc: 65,
+					params: 3,
+					complexity: 9,
+					maxNesting: 3,
+					rating: 'warn' as const,
+				},
+				{
+					project: 'Book.xlsm',
+					module: 'ModUtils',
+					procedure: 'TrimLabel',
+					line: 5,
+					loc: 8,
+					params: 1,
+					complexity: 1,
+					maxNesting: 0,
+					rating: 'ok' as const,
+				},
+			],
+			missingOptionExplicit: [
+				{
+					project: 'Book.xlsm',
+					module: 'ModLegacy',
+					source: 'Public Sub RunLegacy()\nEnd Sub\n',
+				},
+			],
+		};
+
 		const sampleScene = sceneOfFrmHeader(parseFrmHeader([
 			'VERSION 5.00',
 			'Begin VB.Form OrderForm',
@@ -266,6 +372,8 @@ describe('multi-language UI/UX, HTML/JS syntax, CSS cleanliness, and VSIX bundli
 				['moduleSearch', renderModuleSearchHtml()],
 				['shapeEditor', renderShapeEditorHtml(shapeModel)],
 				['pqEditor', renderPowerQueryEditorShellHtmlForTest('C:/work/Book.xlsm')],
+				['moduleDependencyGraph', renderModuleDependencyGraphHtml(sampleDepGraphData)],
+				['projectHealth', renderProjectHealthHtml(sampleProjectHealthData)],
 				['formDesigner', renderFormSceneHtml(sampleScene, { editable: true, formName: 'OrderForm' })],
 			];
 

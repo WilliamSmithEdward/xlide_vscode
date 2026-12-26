@@ -69,23 +69,28 @@
     width: 9px;
     height: 9px;
     border-radius: 50%;
+    color: transparent;
     background: var(--sf-color-muted);
-    box-shadow: 0 0 0 2px color-mix(in srgb, currentColor 10%, transparent);
+    box-shadow: 0 0 0 2px ($color.fg | alpha(10%));
   }
 
   & .pass {
+    color: transparent;
     background: var(--sf-color-success);
   }
 
   & .warn {
+    color: transparent;
     background: var(--sf-color-warn-queued);
   }
 
   & .fail {
+    color: transparent;
     background: var(--sf-color-fail);
   }
 
   & .unknown {
+    color: transparent;
     background: var(--sf-color-muted);
   }
 
@@ -115,6 +120,7 @@
   }
 
   & button:hover {
+    color: var(--sf-color-btn-fg);
     background: var(--sf-color-btn-hover);
   }
 
@@ -261,6 +267,7 @@
 
   & .selectOption[aria-selected="true"]:hover,
   & .selectOption[aria-selected="true"]:focus {
+    color: var(--sf-color-btn-fg);
     background: var(--sf-color-sidebar-accent-hover);
   }
 
@@ -287,7 +294,7 @@
   & .dialogHead {
     position: sticky;
     top: 0;
-    z-index: 1;
+    z-index: $z.sticky;
     display: flex;
     align-items: center;
     justify-content: space-between;

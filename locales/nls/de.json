@@ -158,5 +158,15 @@
   "mcp.xlide.agentTools.label": "XLIDE VBA-Tools",
   "config.xlide.smartEnter.omitNextLoopVariable.description": "Wenn Smart Enter eine For- oder For Each-Schleife schließt, wird nur Next ohne Wiederholung der Schleifenvariablen eingefügt.",
   "config.xlide.smartEnter.autoInsertOnErrorGoTo0.description": "Wenn nach On Error GoTo <label> die Eingabetaste gedrückt wird, wird darunter automatisch ein passendes On Error GoTo 0 eingefügt, sofern noch keines in der Prozedur vorhanden ist.",
-  "command.xlide.exportReferenceMap.title": "Referenzkarte exportieren"
+  "command.xlide.exportReferenceMap.title": "Referenzkarte exportieren",
+  "config.xlide.editor.declareVariablePosition.description": "Legt fest, wo die Schnellkorrektur zum Deklarieren einer Variable eine neue Dim-Anweisung einfügt. 'top' (Standard) platziert sie nach vorhandenen Deklarationen am Anfang der Prozedur; 'aboveUsage' platziert sie direkt über der ersten Verwendung der Variable.",
+  "config.xlide.templates.custom.description": "Benutzerdefinierte VBA-Modulvorlagen, die neben den integrierten Vorlagen in „XLIDE: Neues Modul aus Vorlage“ angeboten werden.",
+  "command.xlide.newModuleFromTemplate.title": "Neues Modul aus Vorlage...",
+  "command.xlide.openModuleDependencyGraph.title": "Modul-Abhängigkeitsgraph öffnen",
+  "command.xlide.openProjectHealth.title": "Projektzustand & Komplexität öffnen",
+  "command.xlide.generateDocComment.title": "Dokumentationskommentar für Prozedur generieren",
+  "command.xlide.wrapInErrorHandler.title": "Prozedur in Fehlerbehandlung einbetten",
+  "command.xlide.wrapInExcelStateGuard.title": "Prozedur in Excel-Zustandsschutz einbetten",
+  "command.xlide.generateClassProperties.title": "Property Get/Let/Set aus Klassenfeldern generieren",
+  "command.xlide.alignAsClauses.title": "'As'-Klauseln ausrichten"
 }

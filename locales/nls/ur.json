@@ -158,5 +158,15 @@
   "mcp.xlide.agentTools.label": "XLIDE VBA ٹولز",
   "config.xlide.smartEnter.omitNextLoopVariable.description": "جب Smart Enter کسی For یا For Each لوپ کو بند کرے، تو لوپ ویری ایبل کا نام دہرائے بغیر صرف Next درج کریں۔",
   "config.xlide.smartEnter.autoInsertOnErrorGoTo0.description": "On Error GoTo <label> کے بعد Enter دبانے پر، اگر طریقہ کار میں پہلے سے موجود نہ ہو تو نیچے خودکار طور پر مماثل On Error GoTo 0 درج کریں۔",
-  "command.xlide.exportReferenceMap.title": "حوالہ نقشہ برآمد کریں"
+  "command.xlide.exportReferenceMap.title": "حوالہ نقشہ برآمد کریں",
+  "config.xlide.editor.declareVariablePosition.description": "جہاں متغیر کے اعلان کی فوری درستگی نئی Dim اسٹیٹمنٹ درج کرتی ہے۔ 'top' (ڈیفالٹ) اسے پروسیجر کے اوپر موجودہ اعلانات کے بعد رکھتا ہے؛ 'aboveUsage' اسے متغیر کے پہلے استعمال کے بالکل اوپر رکھتا ہے۔",
+  "config.xlide.templates.custom.description": "کسٹم VBA ماڈیول ٹیمپلیٹس جو \"XLIDE: ٹیمپلیٹ سے نیا ماڈیول\" میں پہلے سے موجود ٹیمپلیٹس کے ساتھ پیش کیے جاتے ہیں۔",
+  "command.xlide.newModuleFromTemplate.title": "ٹیمپلیٹ سے نیا ماڈیول...",
+  "command.xlide.openModuleDependencyGraph.title": "ماڈیول انحصار کا گراف کھولیں",
+  "command.xlide.openProjectHealth.title": "پروجیکٹ کی صحت اور پیچیدگی کھولیں",
+  "command.xlide.generateDocComment.title": "پروسیجر دستاویزی تبصرہ بنائیں",
+  "command.xlide.wrapInErrorHandler.title": "پروسیجر کو ایرر ہینڈلر میں لپیٹیں",
+  "command.xlide.wrapInExcelStateGuard.title": "پروسیجر کو Excel اسٹیٹ گارڈ میں لپیٹیں",
+  "command.xlide.generateClassProperties.title": "کلاس فیلڈز سے Property Get/Let/Set بنائیں",
+  "command.xlide.alignAsClauses.title": "'As' شقوں کو سیدھ میں کریں"
 }

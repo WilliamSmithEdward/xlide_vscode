@@ -170,6 +170,7 @@ export function vscodeMock(overrides: Record<string, unknown> = {}): Record<stri
 		},
 		languages: {
 			setTextDocumentLanguage: vi.fn(async (document: unknown) => document),
+			registerCallHierarchyProvider: vi.fn(() => new Disposable()),
 		},
 		lm: {
 			registerTool: vi.fn(() => new Disposable()),
@@ -227,6 +228,7 @@ export function vscodeMock(overrides: Record<string, unknown> = {}): Record<stri
 		TreeItem,
 		FileChangeType: { Changed: 1, Created: 2, Deleted: 3 },
 		FileType: { Unknown: 0, File: 1, Directory: 2 },
+		FoldingRangeKind: { Comment: 1, Imports: 2, Region: 3 },
 		TreeItemCollapsibleState: { None: 0, Collapsed: 1, Expanded: 2 },
 		ViewColumn: { Active: -1, Beside: -2, One: 1, Two: 2 },
 		FileSystemError: {

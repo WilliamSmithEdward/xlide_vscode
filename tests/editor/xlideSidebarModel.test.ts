@@ -30,6 +30,8 @@ describe('xlideSidebarModel', () => {
         expect(sectionOf(model, 'projectActions').children?.map((node) => node.label)).toEqual([
             'Target File',
             'Analyze Project',
+            'Dependency Graph',
+            'Project Health',
             'Export Modules',
             'Import Modules',
             'Open in Office Application',

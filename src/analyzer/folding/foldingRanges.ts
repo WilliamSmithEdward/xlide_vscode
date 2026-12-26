@@ -15,10 +15,11 @@ import type { BodyNode, ConditionalDirectiveNode, ModuleNode, Span } from '../pa
 export interface VbaFoldingRange {
 	start: number;
 	end: number;
+	kind?: 'region';
 }
 
-/** Which range stays where two cross: a procedure or block over #If arms, which can open or close part of one. */
-const Rank = { Indentation: 0, Directive: 1, Block: 2 } as const;
+/** Which range stays where two cross: explicit regions over blocks, blocks over #If arms, arms over indentation. */
+const Rank = { Indentation: 0, Directive: 1, Block: 2, Region: 3 } as const;
 type Rank = (typeof Rank)[keyof typeof Rank];
 
 interface Candidate extends VbaFoldingRange {
@@ -29,6 +30,10 @@ interface Candidate extends VbaFoldingRange {
 /** Spaces a tab advances to, for reading indentation: VS Code's default tab size. */
 const TAB_SIZE = 4;
 const CASE_ARM = /^Case\b/i;
+const AT_REGION_OPEN = /^\s*'[ \t]*@Region(?:\s+.*|\s*)$/i;
+const AT_REGION_CLOSE = /^\s*'[ \t]*@End[ \t]+Region(?:\s+.*|\s*)$/i;
+const HASH_REGION_OPEN = /^\s*'[ \t]*#region(?:\s+.*|\s*)$/i;
+const HASH_REGION_CLOSE = /^\s*'[ \t]*#endregion(?:\s+.*|\s*)$/i;
 
 /**
  * The fold ranges of a module, nested and sorted by first line.
@@ -37,7 +42,11 @@ const CASE_ARM = /^Case\b/i;
 export function vbaFoldingRanges(analysisSource: string, text: string = analysisSource): VbaFoldingRange[] {
 	const lineStarts = lineStartOffsets(analysisSource);
 	const candidates = blockRanges(parseModule(analysisSource), analysisSource, lineStarts);
-	for (const range of indentationRanges(text)) {
+	const lines = text.split(/\r\n|\r|\n/);
+	for (const range of regionRanges(lines)) {
+		candidates.push(range);
+	}
+	for (const range of indentationRanges(lines)) {
 		candidates.push(range);
 	}
 	return nestedRanges(candidates);
@@ -177,11 +186,50 @@ function addDirectiveRanges(
 	}
 }
 
+type RegionStyle = 'at' | 'hash';
+
+/** Explicit comment region markers (`'@Region` / `'@End Region` and `'#region` / `'#endregion`). */
+function regionRanges(lines: readonly string[]): Candidate[] {
+	const ranges: Candidate[] = [];
+	const open: Array<{ line: number; style: RegionStyle }> = [];
+	for (let index = 0; index < lines.length; index++) {
+		const line = lines[index];
+		if (!line.includes("'")) { continue; }
+		if (AT_REGION_OPEN.test(line)) {
+			open.push({ line: index, style: 'at' });
+		} else if (HASH_REGION_OPEN.test(line)) {
+			open.push({ line: index, style: 'hash' });
+		} else if (AT_REGION_CLOSE.test(line)) {
+			closeRegion(open, 'at', index, ranges);
+		} else if (HASH_REGION_CLOSE.test(line)) {
+			closeRegion(open, 'hash', index, ranges);
+		}
+	}
+	return ranges;
+}
+
+function closeRegion(
+	open: Array<{ line: number; style: RegionStyle }>,
+	style: RegionStyle,
+	endLine: number,
+	ranges: Candidate[],
+): void {
+	for (let i = open.length - 1; i >= 0; i--) {
+		if (open[i].style === style) {
+			const startLine = open[i].line;
+			open.length = i;
+			if (endLine > startLine) {
+				ranges.push({ start: startLine, end: endLine, rank: Rank.Region, kind: 'region' });
+			}
+			return;
+		}
+	}
+}
+
 /** VS Code's indentation folds: a line with deeper lines under it, up to the next line no deeper than it. */
-function indentationRanges(text: string): Candidate[] {
+function indentationRanges(lines: readonly string[]): Candidate[] {
 	const ranges: Candidate[] = [];
 	const open: Array<{ line: number; indent: number; deeper: boolean }> = [];
-	const lines = text.split(/\r\n|\r|\n/);
 	lines.forEach((line, index) => {
 		const indent = indentOf(line);
 		if (indent === undefined) { return; }
@@ -231,5 +279,7 @@ function nestedRanges(candidates: Candidate[]): VbaFoldingRange[] {
 		}
 		if (!range.dropped) { stack.push(range); }
 	}
-	return candidates.filter((range) => !range.dropped).map(({ start, end }) => ({ start, end }));
+	return candidates
+		.filter((range) => !range.dropped)
+		.map(({ start, end, kind }) => (kind ? { start, end, kind } : { start, end }));
 }

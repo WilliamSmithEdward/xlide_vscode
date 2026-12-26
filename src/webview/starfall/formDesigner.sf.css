@@ -5,7 +5,7 @@
   margin: 0;
   padding: 0;
   height: 100vh;
-  background: var(--sf-color-designer-canvas);
+  background: var(--sf-color-designer-editor);
   user-select: none;
   display: flex;
   flex-direction: column;
@@ -16,6 +16,7 @@
     min-height: 0;
     overflow: auto;
     position: relative;
+    background: var(--sf-color-designer-canvas);
   }
 
   & .toolbar {
@@ -97,7 +98,7 @@
     box-sizing: border-box;
     max-height: calc(100vh - var(--toolbar-h, 40px) - 8px);
     overflow-y: auto;
-    background: var(--sf-color-designer-canvas);
+    background: transparent;
     color: var(--sf-color-designer-fg);
     font: 12px var(--sf-font-ui);
     padding: 10px;
@@ -142,7 +143,7 @@
     bottom: 0;
     width: 5px;
     cursor: col-resize;
-    z-index: 2;
+    z-index: $z.layer-2;
   }
 
   & .props .props-sash:hover {
@@ -559,7 +560,7 @@
     caret-color: var(--sf-color-designer-code-fg);
     overflow: auto;
     user-select: text;
-    z-index: 2;
+    z-index: $z.layer-2;
   }
 
   & #markupText::selection {
@@ -571,7 +572,7 @@
     overflow: hidden;
     color: var(--sf-color-designer-code-fg);
     pointer-events: none;
-    z-index: 1;
+    z-index: $z.layer-1;
   }
 
   & #markupColor .mk-t {

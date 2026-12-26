@@ -16,6 +16,8 @@ import {
     type VbaSmartBlockLayout,
 } from './vbaSmartEnter';
 import { normalizeDiagnosticRuleCode } from './analyzer/diagnostics/ruleMetadata';
+import type { DeclareVariablePosition } from './analyzer';
+import { parseCustomModuleTemplates, type CustomModuleTemplate } from './vbaModuleTemplates';
 import {
     DEFAULT_XLIDE_LANGUAGE,
     normalizeXlideLanguage,
@@ -62,10 +64,12 @@ interface XlideGlobalSettingValues {
     'agent.mirrorMcpEdits': boolean;
     'diagnostics.enabled': boolean;
     'editor.blockLayout': VbaSmartBlockLayout;
+    'editor.declareVariablePosition': DeclareVariablePosition;
     'editor.continueCommentOnNewline': boolean;
     'editor.mirrorCommentSpacing': boolean;
     'smartEnter.omitNextLoopVariable': boolean;
     'smartEnter.autoInsertOnErrorGoTo0': boolean;
+    'templates.custom': CustomModuleTemplate[];
     'explorer.autoExpandCollapse': boolean;
     'explorer.view': XlideExplorerView;
     'explorer.memberSort': XlideExplorerMemberSort;
@@ -154,6 +158,7 @@ function normalizeFormRunInjectShowMacro(value: unknown): FormRunInjectShowMacro
 }
 
 const BLOCK_LAYOUT_VALUES = ['comfy', 'compact'] as const;
+const DECLARE_VARIABLE_POSITION_VALUES = ['top', 'aboveUsage'] as const;
 const EXPLORER_VIEW_VALUES = ['tree', 'folders'] as const;
 /** Which layout the XLIDE explorer draws a project's modules in. */
 export type XlideExplorerView = (typeof EXPLORER_VIEW_VALUES)[number];
@@ -308,6 +313,18 @@ const XLIDE_GLOBAL_SETTINGS: {
             control: { kind: 'enum', values: BLOCK_LAYOUT_VALUES },
         },
     },
+    'editor.declareVariablePosition': {
+        defaultValue: (): DeclareVariablePosition => 'top',
+        normalize: (value): DeclareVariablePosition => (value === 'aboveUsage' ? 'aboveUsage' : 'top'),
+        validate: (values, problems, key) => expectEnum(values, problems, key, DECLARE_VARIABLE_POSITION_VALUES),
+        manifest: { type: 'string', enum: DECLARE_VARIABLE_POSITION_VALUES },
+        webviewCard: {
+            section: 'editor',
+            label: 'Declare Variable Quick-Fix Placement',
+            description: 'Where the Declare variable quick fix inserts a new Dim statement. Top of Procedure places it after existing procedure declarations; Above First Usage places it directly above the first line that uses the variable.',
+            control: { kind: 'enum', values: DECLARE_VARIABLE_POSITION_VALUES },
+        },
+    },
     'editor.continueCommentOnNewline': {
         defaultValue: () => true,
         normalize: normalizeBoolean(true),
@@ -354,6 +371,26 @@ const XLIDE_GLOBAL_SETTINGS: {
             label: 'Auto-Insert On Error GoTo 0 On Smart Enter',
             description: 'When pressing Enter after On Error GoTo <label>, automatically insert a matching On Error GoTo 0 below when one is not already present in the procedure.',
             control: { kind: 'boolean' },
+        },
+    },
+    'templates.custom': {
+        defaultValue: (): CustomModuleTemplate[] => [],
+        normalize: (value) => parseCustomModuleTemplates(value),
+        validate: expectCustomModuleTemplateArray,
+        manifest: {
+            type: 'array',
+            items: {
+                type: 'object',
+                required: ['id', 'title', 'body'],
+                properties: {
+                    id: { type: 'string' },
+                    title: { type: 'string' },
+                    description: { type: 'string' },
+                    componentKind: { type: 'number', enum: [1, 2] },
+                    defaultName: { type: 'string' },
+                    body: { type: 'string' },
+                },
+            },
         },
     },
     'explorer.autoExpandCollapse': {
@@ -667,6 +704,10 @@ function xlideDocsMetadataGlobFromConfig(config: vscode.WorkspaceConfiguration) 
 
 function xlideEditorBlockLayoutFromConfig(config: vscode.WorkspaceConfiguration) {
     return xlideGlobalSettingFromConfig(config, 'editor.blockLayout');
+}
+
+function xlideEditorDeclareVariablePositionFromConfig(config: vscode.WorkspaceConfiguration) {
+    return xlideGlobalSettingFromConfig(config, 'editor.declareVariablePosition');
 }
 
 function xlideEditorContinueCommentOnNewlineFromConfig(config: vscode.WorkspaceConfiguration) {
@@ -990,6 +1031,30 @@ function expectRuleSeverityOverrides(
     });
 }
 
+function expectCustomModuleTemplateArray(
+    values: XlideGlobalSettingsSnapshot,
+    problems: XlideGlobalSettingsProblem[],
+    key: string,
+): void {
+    const value = values[key];
+    if (!Array.isArray(value)) {
+        problems.push(problem(key, `Expected "xlide.${key}" to be an array of template objects.`));
+        return;
+    }
+    const invalid = value.find((entry) => {
+        if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+            return true;
+        }
+        const rec = entry as Record<string, unknown>;
+        return typeof rec.id !== 'string' || !rec.id.trim()
+            || typeof rec.title !== 'string' || !rec.title.trim()
+            || typeof rec.body !== 'string' || !rec.body.trim();
+    });
+    if (invalid !== undefined) {
+        problems.push(problem(key, `Expected every entry in "xlide.${key}" to have non-empty string id, title, and body fields.`));
+    }
+}
+
 function problem(key: string, message: string): XlideGlobalSettingsProblem {
     return {
         key: `xlide.${key}`,
@@ -1034,6 +1099,7 @@ export {
     xlideDocsEnabledFromConfig,
     xlideDocsMetadataGlobFromConfig,
     xlideEditorBlockLayoutFromConfig,
+    xlideEditorDeclareVariablePositionFromConfig,
     xlideEditorContinueCommentOnNewlineFromConfig,
     xlideEditorMirrorCommentSpacingFromConfig,
     xlideSmartEnterOmitNextLoopVariableFromConfig,

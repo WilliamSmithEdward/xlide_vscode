@@ -190,12 +190,13 @@
     user-select: none;
     touch-action: none;
     transition: background var(--sf-duration-base);
-    z-index: 5;
+    z-index: $z.layer-5;
   }
 
   & .sash:hover,
   & .sash.dragging,
   & .sash:focus-visible {
+    color: transparent;
     background: var(--sf-color-sash-hover);
     outline: none;
   }
@@ -222,6 +223,7 @@
   & .sash-v.dragging::before,
   & .sash-v:focus-visible::before {
     width: 3px;
+    color: transparent;
     background: var(--sf-color-sash-hover);
   }
 
@@ -247,12 +249,13 @@
   & .sash-h.dragging::before,
   & .sash-h:focus-visible::before {
     height: 3px;
+    color: transparent;
     background: var(--sf-color-sash-hover);
   }
 
   & .sash-grip {
     position: relative;
-    z-index: 1;
+    z-index: $z.layer-1;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -395,6 +398,7 @@
   }
 
   & .q-item.selected.in-group::before {
+    color: transparent;
     background: var(--sf-color-surface-active-fg);
     opacity: 0.45;
   }

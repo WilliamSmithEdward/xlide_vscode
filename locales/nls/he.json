@@ -158,5 +158,15 @@
   "mcp.xlide.agentTools.label": "כלי VBA של XLIDE",
   "config.xlide.smartEnter.omitNextLoopVariable.description": "כאשר Smart Enter סוגר לולאת For או For Each, הוסף Next בלבד מבלי לחזור על שם משתנה הלולאה.",
   "config.xlide.smartEnter.autoInsertOnErrorGoTo0.description": "בלחיצה על Enter אחרי On Error GoTo <label>, הוסף אוטומטית On Error GoTo 0 תואם מתחת אם עדיין אין אחד כזה בפרוצדורה.",
-  "command.xlide.exportReferenceMap.title": "ייצוא מפת הפניות"
+  "command.xlide.exportReferenceMap.title": "ייצוא מפת הפניות",
+  "config.xlide.editor.declareVariablePosition.description": "המקום שבו התיקון המהיר להצהרת משתנה מוסיף הצהרת Dim חדשה. 'top' (ברירת מחדל) ממקם אותה אחרי הצהרות קיימות בראש הפרוצדורה; 'aboveUsage' ממקם אותה ישירות מעל השימוש הראשון במשתנה.",
+  "config.xlide.templates.custom.description": "תבניות מודולי VBA מותאמות אישית המוצעות לצד התבניות המובנות בפקודה XLIDE: מודול חדש מתבנית.",
+  "command.xlide.newModuleFromTemplate.title": "מודול חדש מתבנית...",
+  "command.xlide.openModuleDependencyGraph.title": "פתיחת גרף תלויות מודולים",
+  "command.xlide.openProjectHealth.title": "פתיחת בריאות ומורכבות הפרויקט",
+  "command.xlide.generateDocComment.title": "יצירת הערת תיעוד לפרוצדורה",
+  "command.xlide.wrapInErrorHandler.title": "עטיפת פרוצדורה בטיפול בשגיאות",
+  "command.xlide.wrapInExcelStateGuard.title": "עטיפת פרוצדורה בהגנת מצב Excel",
+  "command.xlide.generateClassProperties.title": "יצירת Property Get/Let/Set משדות מחלקה",
+  "command.xlide.alignAsClauses.title": "יישור פסוקיות 'As'"
 }

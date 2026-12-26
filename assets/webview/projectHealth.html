@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    {{head}}
+    <style nonce="{{nonce}}">
+{{css}}
+    </style>
+</head>
+<body data-sf="xlide-health-page">
+    <div class="shell">
+        <header>
+            <div class="headerTitle">
+                <h1>{{headingTitle}}</h1>
+                <div class="subtle" id="projectName">{{projectName}}</div>
+            </div>
+            <div class="headerActions">
+                <button class="actionButton" id="refreshBtn" type="button" {{refreshDisabled}}>{{refreshLabel}}</button>
+                <button class="actionButton" id="copyMarkdownBtn" type="button">{{copyMarkdownLabel}}</button>
+                <button class="actionButton" id="copyCsvBtn" type="button">{{copyCsvLabel}}</button>
+            </div>
+        </header>
+        <section class="stats" id="statsSection" aria-label="{{summaryAria}}">
+            {{summaryStats}}
+        </section>
+        <section class="missingBanner" id="missingOptionExplicitSection" aria-label="{{missingBannerAria}}" {{missingBannerHidden}}>
+            <div class="missingBannerHeader">
+                <div class="missingBannerText">
+                    <h2 id="missingBannerTitle">{{missingBannerTitle}}</h2>
+                    <p class="missingDesc" id="missingBannerDesc">{{missingBannerDesc}}</p>
+                </div>
+                <button class="primaryButton" id="fixOptionExplicitBtn" type="button" {{fixOptionExplicitDisabled}}>{{fixOptionExplicitLabel}}</button>
+            </div>
+            <div class="missingModules" id="missingModulesList">{{missingModulesHtml}}</div>
+        </section>
+        <main>
+            <div class="toolbar">
+                <div class="toolbarControls">
+                    <div class="ratingFilters" id="ratingFilters" role="group" aria-label="{{ratingFiltersAria}}">
+                        {{ratingFilterButtons}}
+                    </div>
+                    <select class="moduleSelect" id="moduleFilter" aria-label="{{moduleFilterAria}}">
+                        {{moduleFilterOptions}}
+                    </select>
+                    <input class="searchInput" id="searchInput" type="search" placeholder="{{searchPlaceholder}}" aria-label="{{searchAria}}">
+                </div>
+                <div class="visibleCount" id="visibleCount" aria-live="polite">{{visibleCountLabel}}</div>
+            </div>
+            <div class="table" id="proceduresTable" role="table" aria-label="{{tableAria}}">
+                <div class="tableHeader" role="row">
+                    {{sortHeaders}}
+                </div>
+                {{rows}}
+            </div>
+        </main>
+    </div>
+    {{toastHtml}}
+    <script type="application/json" id="xlide-model">{{modelJson}}</script>
+    <script type="application/json" id="xlide-i18n">{{i18nJson}}</script>
+    <script nonce="{{nonce}}">{{commonScript}}</script>
+    <script nonce="{{nonce}}">{{toastScript}}</script>
+    <script nonce="{{nonce}}">
+{{js}}
+    </script>
+</body>
+</html>

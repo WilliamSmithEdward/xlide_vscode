@@ -158,5 +158,15 @@
   "mcp.xlide.agentTools.label": "XLIDE VBA साधने",
   "config.xlide.smartEnter.omitNextLoopVariable.description": "Smart Enter जेव्हा For किंवा For Each लूप बंद करतो, तेव्हा लूप व्हेरिएबलचे नाव पुन्हा न लिहिता फक्त Next टाका.",
   "config.xlide.smartEnter.autoInsertOnErrorGoTo0.description": "On Error GoTo <label> नंतर Enter दाबल्यावर, प्रोसीजरमध्ये आधीपासून नसल्यास खाली स्वयंचलितपणे जुळणारे On Error GoTo 0 टाका.",
-  "command.xlide.exportReferenceMap.title": "संदर्भ नकाशा निर्यात करा"
+  "command.xlide.exportReferenceMap.title": "संदर्भ नकाशा निर्यात करा",
+  "config.xlide.editor.declareVariablePosition.description": "व्हेरिएबल घोषित करा क्विक-फिक्स नवीन Dim विधान कोठे समाविष्ट करते. 'top' (डीफॉल्ट) ते प्रोसिजरच्या वर विद्यमान घोषणांनंतर ठेवते; 'aboveUsage' ते व्हेरिएबलच्या पहिल्या वापराच्या थेट वर ठेवते.",
+  "config.xlide.templates.custom.description": "XLIDE: टेम्पलेटमधून नवीन मॉड्यूल मध्ये अंगभूत टेम्पलेट्ससोबत देऊ केलेले सानुकूल VBA मॉड्यूल टेम्पलेट्स.",
+  "command.xlide.newModuleFromTemplate.title": "टेम्पलेटमधून नवीन मॉड्यूल...",
+  "command.xlide.openModuleDependencyGraph.title": "मॉड्यूल अवलंबित्व आलेख उघडा",
+  "command.xlide.openProjectHealth.title": "प्रकल्प स्वास्थ्य आणि गुंतागुंत उघडा",
+  "command.xlide.generateDocComment.title": "प्रोसिजर दस्तऐवज टिप्पणी तयार करा",
+  "command.xlide.wrapInErrorHandler.title": "प्रोसिजर त्रुटी हँडलरमध्ये गुंडाळा",
+  "command.xlide.wrapInExcelStateGuard.title": "प्रोसिजर Excel स्थिती संरक्षणात गुंडाळा",
+  "command.xlide.generateClassProperties.title": "क्लास फील्डवरून Property Get/Let/Set तयार करा",
+  "command.xlide.alignAsClauses.title": "'As' खंड संरेखित करा"
 }

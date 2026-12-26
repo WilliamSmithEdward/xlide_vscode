@@ -158,5 +158,15 @@
   "mcp.xlide.agentTools.label": "XLIDE VBA 工具",
   "config.xlide.smartEnter.omitNextLoopVariable.description": "当智能回车关闭 For 或 For Each 循环时，仅输出 Next 而不重复循环变量名。",
   "config.xlide.smartEnter.autoInsertOnErrorGoTo0.description": "在 On Error GoTo <label> 后按回车时，如果过程中尚未存在，则在下方自动插入匹配的 On Error GoTo 0。",
-  "command.xlide.exportReferenceMap.title": "导出引用关系图"
+  "command.xlide.exportReferenceMap.title": "导出引用关系图",
+  "config.xlide.editor.declareVariablePosition.description": "声明变量快速修复插入新 Dim 语句的位置。'top'（默认）将其放在过程顶部的现有声明之后；'aboveUsage' 将其直接放在变量的首次使用位置上方。",
+  "config.xlide.templates.custom.description": "在“XLIDE: 从模板新建模块”中与内置模板一同提供的自定义 VBA 模块模板。",
+  "command.xlide.newModuleFromTemplate.title": "从模板新建模块...",
+  "command.xlide.openModuleDependencyGraph.title": "打开模块依赖关系图",
+  "command.xlide.openProjectHealth.title": "打开项目健康度与复杂度",
+  "command.xlide.generateDocComment.title": "生成过程文档注释",
+  "command.xlide.wrapInErrorHandler.title": "用错误处理程序包装过程",
+  "command.xlide.wrapInExcelStateGuard.title": "用 Excel 状态保护包装过程",
+  "command.xlide.generateClassProperties.title": "从类字段生成 Property Get/Let/Set",
+  "command.xlide.alignAsClauses.title": "对齐 'As' 子句"
 }

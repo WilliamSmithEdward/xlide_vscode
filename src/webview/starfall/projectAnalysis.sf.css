@@ -81,6 +81,7 @@
 
   & .filterButton.active:hover,
   & .moduleFilter.active:hover {
+    color: var(--sf-color-btn-fg);
     background: var(--sf-color-accent-hover);
   }
 
@@ -231,7 +232,7 @@
     @include xlide-th;
     position: sticky;
     top: 0;
-    z-index: 1;
+    z-index: $z.sticky;
     background: var(--sf-color-bg);
   }
 
@@ -311,8 +312,8 @@
         -45deg,
         transparent,
         transparent 9px,
-        color-mix(in srgb, var(--sf-color-muted) 18%, transparent) 9px,
-        color-mix(in srgb, var(--sf-color-muted) 18%, transparent) 10px
+        ($color.muted | alpha(18%)) 9px,
+        ($color.muted | alpha(18%)) 10px
       );
   }
 

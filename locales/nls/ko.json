@@ -158,5 +158,15 @@
   "mcp.xlide.agentTools.label": "XLIDE VBA 도구",
   "config.xlide.smartEnter.omitNextLoopVariable.description": "Smart Enter가 For 또는 For Each 루프를 닫을 때 루프 변수 이름을 반복하지 않고 Next만 삽입합니다.",
   "config.xlide.smartEnter.autoInsertOnErrorGoTo0.description": "On Error GoTo <label> 뒤에 Enter를 누를 때 프로시저에 아직 없는 경우 아래에 일치하는 On Error GoTo 0을 자동으로 삽입합니다.",
-  "command.xlide.exportReferenceMap.title": "참조 맵 내보내기"
+  "command.xlide.exportReferenceMap.title": "참조 맵 내보내기",
+  "config.xlide.editor.declareVariablePosition.description": "변수 선언 빠른 수정이 새 Dim 문을 삽입할 위치입니다. 'top'(기본값)은 프로시저 상단의 기존 선언 뒤에 배치하고, 'aboveUsage'는 변수가 처음 사용되는 위치 바로 위에 배치합니다.",
+  "config.xlide.templates.custom.description": "XLIDE: 템플릿에서 새 모듈 만들기에서 기본 템플릿과 함께 제공되는 사용자 지정 VBA 모듈 템플릿입니다.",
+  "command.xlide.newModuleFromTemplate.title": "템플릿에서 새 모듈 만들기...",
+  "command.xlide.openModuleDependencyGraph.title": "모듈 종속성 그래프 열기",
+  "command.xlide.openProjectHealth.title": "프로젝트 상태 및 복잡도 열기",
+  "command.xlide.generateDocComment.title": "프로시저 문서 주석 생성",
+  "command.xlide.wrapInErrorHandler.title": "프로시저를 오류 처리기로 감싸기",
+  "command.xlide.wrapInExcelStateGuard.title": "프로시저를 Excel 상태 가드로 감싸기",
+  "command.xlide.generateClassProperties.title": "클래스 필드에서 Property Get/Let/Set 생성",
+  "command.xlide.alignAsClauses.title": "'As' 절 정렬"
 }

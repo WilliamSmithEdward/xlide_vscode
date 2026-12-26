@@ -125,14 +125,15 @@ export function registerVb6FormDesigner(
 			 * the edit, so a text editor open on the same file keeps what it
 			 * typed there meanwhile.
 			 */
-			const replaceHeader = async (end: number, header: string, suppress: boolean): Promise<void> => {
+			const replaceHeader = async (end: number, header: string, suppress: boolean): Promise<boolean> => {
 				const current = document.getText();
-				if (current.slice(0, end) === header) { return; }
+				if (current.slice(0, end) === header) { return false; }
 				await host.applyDocumentEdit(
 					new vscode.Range(document.positionAt(0), document.positionAt(end)),
 					header,
 					suppress ? header + current.slice(end) : null,
 				);
+				return true;
 			};
 
 			/** A record a gesture placed joins the document's pending sidecar. */
@@ -196,7 +197,20 @@ export function registerVb6FormDesigner(
 					return;
 				}
 				paneHeader = header;
-				await replaceHeader(end, header, false);
+				const changed = await replaceHeader(end, header, false);
+				if (!changed) {
+					// Reverting to the canonical header already in the document leaves
+					// replaceHeader a no-op; clear any stale error banner if this header
+					// matches the last clean render, or re-render to keep errors honest.
+					if (lastRenderedHeader !== null && header === lastRenderedHeader) {
+						host.postMessage({ type: 'markupOk' });
+					} else {
+						await host.render();
+						if (lastRenderedHeader !== null) {
+							host.postMessage({ type: 'markupOk' });
+						}
+					}
+				}
 			};
 
 			/**
@@ -240,9 +254,15 @@ export function registerVb6FormDesigner(
 				onRenderError: () => { lastRenderedHeader = null; },
 				onDocumentChange: async () => {
 					const text = document.getText();
-					if (text === host.lastRenderedText) { return; }
+					if (text === host.lastRenderedText) {
+						host.postMessage({ type: 'markupOk' });
+						return;
+					}
 					const header = currentHeaderOf(text);
-					if (header !== null && header === lastRenderedHeader) { return; }
+					if (header !== null && header === lastRenderedHeader) {
+						host.postMessage({ type: 'markupOk' });
+						return;
+					}
 					await host.render();
 				},
 				onMarkupEdit: applyMarkupEdit,

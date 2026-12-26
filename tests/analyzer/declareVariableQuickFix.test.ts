@@ -61,11 +61,22 @@ describe('declaring the missing variable', () => {
 		])).toContain('Dim x As Variant');
 	});
 
-	// A bare read gives nothing to infer a type from, and declaring a name the
-	// author only reads is as likely to paper over a typo as to be the fix.
-	it('offers nothing for a name that is only read', () => {
+	// Extended in xlide_vbide #539: undeclared expression reads inside a procedure
+	// body now offer a Variant declaration quick fix, while non-declarable contexts
+	// such as a local Const initializer still offer nothing.
+	it('offers a Variant declaration for an undeclared expression read in a procedure', () => {
 		const { source, diagnostics } = undeclared([
 			'Option Explicit', 'Sub T()', '    Debug.Print unknownThing', 'End Sub',
+		]);
+		expect(diagnostics).toHaveLength(1);
+		const actions = resolveDiagnosticCodeActions(source, diagnostics[0]);
+		const declare = actions.find((a) => a.title.startsWith('Declare'));
+		expect(declare?.title).toBe("Declare 'unknownThing' As Variant in this procedure");
+	});
+
+	it('offers nothing for an undeclared identifier inside a local Const initializer', () => {
+		const { source, diagnostics } = undeclared([
+			'Option Explicit', 'Sub T()', '    Const K = missingConst', 'End Sub',
 		]);
 		expect(diagnostics).toHaveLength(1);
 		expect(resolveDiagnosticCodeActions(source, diagnostics[0])

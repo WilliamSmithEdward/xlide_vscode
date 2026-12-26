@@ -82,6 +82,7 @@
   }
 
   & button.primary:hover {
+    color: var(--sf-color-btn-fg);
     background: var(--sf-color-btn-hover);
   }
 

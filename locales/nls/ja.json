@@ -158,5 +158,15 @@
   "mcp.xlide.agentTools.label": "XLIDE VBA ツール",
   "config.xlide.smartEnter.omitNextLoopVariable.description": "Smart Enter で For または For Each ループを閉じるとき、ループ変数名を繰り返さず Next のみを挿入します。",
   "config.xlide.smartEnter.autoInsertOnErrorGoTo0.description": "On Error GoTo <label> の後に Enter を押したとき、プロシージャ内にまだ存在しない場合は下に一致する On Error GoTo 0 を自動挿入します。",
-  "command.xlide.exportReferenceMap.title": "参照マップをエクスポート"
+  "command.xlide.exportReferenceMap.title": "参照マップをエクスポート",
+  "config.xlide.editor.declareVariablePosition.description": "変数宣言クイックフィックスで新しい Dim ステートメントを挿入する位置です。'top' (既定) はプロシージャ先頭の既存宣言の後に配置し、'aboveUsage' は変数の最初の使用箇所の直上に配置します。",
+  "config.xlide.templates.custom.description": "「XLIDE: テンプレートから新しいモジュールを作成」で組み込みテンプレートと並んで提供されるカスタム VBA モジュールテンプレートです。",
+  "command.xlide.newModuleFromTemplate.title": "テンプレートから新しいモジュールを作成...",
+  "command.xlide.openModuleDependencyGraph.title": "モジュール依存関係グラフを開く",
+  "command.xlide.openProjectHealth.title": "プロジェクトの健全性と複雑度を開く",
+  "command.xlide.generateDocComment.title": "プロシージャのドキュメントコメントを生成",
+  "command.xlide.wrapInErrorHandler.title": "プロシージャをエラーハンドラーで囲む",
+  "command.xlide.wrapInExcelStateGuard.title": "プロシージャを Excel 状態ガードで囲む",
+  "command.xlide.generateClassProperties.title": "クラスフィールドから Property Get/Let/Set を生成",
+  "command.xlide.alignAsClauses.title": "'As' 句を揃える"
 }

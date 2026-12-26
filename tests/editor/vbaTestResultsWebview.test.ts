@@ -84,7 +84,7 @@ describe('VBA test results webview', () => {
         expect(html).toContain('type: \'openTest\'');
         expect(html).toContain('white-space: pre-wrap');
         expect(html).toContain('color: var(--sf-color-muted)');
-        expect(html).toContain('background: color-mix(in srgb, var(--sf-color-accent-blue) 14%, transparent)');
+        expect(html).toContain('background: color-mix(in oklab, var(--sf-color-accent-blue) 14%, transparent)');
         expect(html).toContain('owner:finance');
         expect(html).toContain('smoke');
         expect(html).toContain('<span class="tag">known-bug</span>');

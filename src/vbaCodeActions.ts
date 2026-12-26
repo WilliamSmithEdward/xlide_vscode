@@ -28,6 +28,10 @@ import { workspaceEditFor } from './vbaWorkspaceEdit';
 import { analysisSourceForDocument, moduleLocationOfDocument } from './vbaDocumentLocation';
 import { HOST_LIBRARY_NAMES } from './analyzer/host/hostLibraries';
 import type { VbaHostToken } from './analyzer/host/hostRegistry';
+import { officeHostForPath } from './officeHostApps';
+import { xlideEditorDeclareVariablePositionFromConfig } from './globalSettings';
+import { generateProcedureDocCommentEdit } from './vbaDocCommentGenerator';
+import { alignAsClauses, generateClassProperties, wrapProcedureInErrorHandler } from './vbaCodeGenerators';
 import { uiT } from './uiI18n';
 import './uiI18nCommandsCatalog';
 
@@ -94,6 +98,9 @@ export class VbaCodeActionProvider implements vscode.CodeActionProvider {
             return actions;
         }
         const source = getSource();
+        const declareVariablePosition = xlideEditorDeclareVariablePositionFromConfig(
+            vscode.workspace.getConfiguration('xlide'),
+        ).value;
         let structuralDiagnostics: ReturnType<typeof analyzeVbaStructure> | undefined;
         for (const diagnostic of context.diagnostics) {
             if (!isXlideDiagnosticSource(diagnostic.source)) { continue; }
@@ -129,6 +136,7 @@ export class VbaCodeActionProvider implements vscode.CodeActionProvider {
                     end: document.offsetAt(diagnostic.range.end),
                 },
                 includeSuppressionAction: true,
+                declareVariablePosition,
                 data: (diagnostic as XlideDiagnosticWithData)[XLIDE_DIAGNOSTIC_DATA],
             });
             for (const fix of fixes) {
@@ -246,6 +254,50 @@ function refactorActions(
         const action = new vscode.CodeAction(title, kind);
         action.command = { command, title };
         out.push(action);
+    }
+
+    if (wantsRewrite) {
+        const source = getSource();
+        const startLine1 = range.start.line + 1;
+        const endLine1 = range.end.line + 1;
+
+        if (generateProcedureDocCommentEdit(source, startLine1).ok) {
+            const title = uiT('ui.commands.codeAction.generateDocComment');
+            const action = new vscode.CodeAction(title, vscode.CodeActionKind.RefactorRewrite);
+            action.command = { command: 'xlide.generateDocComment', title };
+            out.push(action);
+        }
+
+        if (wrapProcedureInErrorHandler(source, startLine1).changed) {
+            const title = uiT('ui.commands.codeAction.wrapInErrorHandler');
+            const action = new vscode.CodeAction(title, vscode.CodeActionKind.RefactorRewrite);
+            action.command = { command: 'xlide.wrapInErrorHandler', title };
+            out.push(action);
+
+            const projectPath = moduleLocationOfDocument(document)?.projectPath;
+            const host = projectPath ? officeHostForPath(projectPath) : undefined;
+            if (host === undefined || host === 'excel') {
+                const guardTitle = uiT('ui.commands.codeAction.wrapInExcelStateGuard');
+                const guardAction = new vscode.CodeAction(guardTitle, vscode.CodeActionKind.RefactorRewrite);
+                guardAction.command = { command: 'xlide.wrapInExcelStateGuard', title: guardTitle };
+                out.push(guardAction);
+            }
+        }
+
+        if (generateClassProperties(source, startLine1, endLine1).changed) {
+            const title = uiT('ui.commands.codeAction.generateClassProperties');
+            const action = new vscode.CodeAction(title, vscode.CodeActionKind.RefactorRewrite);
+            action.command = { command: 'xlide.generateClassProperties', title };
+            out.push(action);
+        }
+
+        const alignOpts = range.isEmpty ? {} : { startLine: startLine1, endLine: endLine1 };
+        if (alignAsClauses(source, alignOpts) !== source) {
+            const title = uiT('ui.commands.codeAction.alignAsClauses');
+            const action = new vscode.CodeAction(title, vscode.CodeActionKind.RefactorRewrite);
+            action.command = { command: 'xlide.alignAsClauses', title };
+            out.push(action);
+        }
     }
     return out;
 }

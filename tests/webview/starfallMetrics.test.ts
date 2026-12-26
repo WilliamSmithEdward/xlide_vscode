@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import * as zlib from 'node:zlib';
 import {
+	analyzeCssBudget,
 	auditStarfallDuplicates,
 	lintCascadeShadowing,
 	lintLayoutSafety,
 	lintStarfallSource,
 	parseStarfall,
+	tokenToCssVarName,
+	type StarfallBudgetLimits,
 	type StarfallLintConfig,
 } from 'starfallcss';
 
@@ -34,9 +38,10 @@ function resolveImport(specifier: string): string | null {
 	return fs.existsSync(resolved) ? fs.readFileSync(resolved, 'utf8') : null;
 }
 
-describe('StarfallCSS 1.5.0 architecture, config, and metrics', () => {
+describe('StarfallCSS 1.6.0 architecture, config, and metrics', () => {
 	const sfFiles = listSfFiles(STARFALL_DIR);
 	const config = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')) as {
+		budget?: StarfallBudgetLimits;
 		lint?: StarfallLintConfig;
 	};
 	const entryAst = parseStarfall(fs.readFileSync(ENTRY_FILE, 'utf8'), {
@@ -57,7 +62,7 @@ describe('StarfallCSS 1.5.0 architecture, config, and metrics', () => {
 		expect(findings).toEqual([]);
 	});
 
-	it('passes StarfallCSS 1.5.0 duplicate, cascade-shadowing, and layout-safety audits', () => {
+	it('passes StarfallCSS 1.6.0 duplicate, cascade-shadowing, and layout-safety audits', () => {
 		const audit = auditStarfallDuplicates(entryAst);
 		expect(audit.macroMatches).toEqual([]);
 		expect(audit.duplicateBlocks).toEqual([]);
@@ -70,7 +75,7 @@ describe('StarfallCSS 1.5.0 architecture, config, and metrics', () => {
 		const tokensSource = fs.readFileSync(tokensPath, 'utf8');
 		const declaredTokens = new Set<string>();
 		for (const line of tokensSource.split(/\r?\n/)) {
-			const match = /^\s*([a-z][a-z0-9-]*)\s*:/.exec(line);
+			const match = /^\s*([a-z][a-z0-9.-]*)\s*:/.exec(line);
 			if (match) {
 				declaredTokens.add(match[1]);
 			}
@@ -82,9 +87,13 @@ describe('StarfallCSS 1.5.0 architecture, config, and metrics', () => {
 			.map((file) => fs.readFileSync(file, 'utf8'))
 			.join('\n');
 
-		const unusedTokens = [...declaredTokens].filter(
-			(token) => !new RegExp(`var\\(--sf-${token}(?=[),\\s])`).test(consumerSources),
-		);
+		const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+		const unusedTokens = [...declaredTokens].filter((token) => {
+			const cssVar = tokenToCssVarName(token);
+			const usesVar = new RegExp(`var\\(${escapeRegExp(cssVar)}(?=[),\\s])`).test(consumerSources);
+			const usesDollar = new RegExp(`\\$${escapeRegExp(token)}(?![a-zA-Z0-9_.-])`).test(consumerSources);
+			return !usesVar && !usesDollar;
+		});
 		expect(unusedTokens, `Unused tokens in tokens.sf.css: ${unusedTokens.join(', ')}`).toEqual([]);
 	});
 
@@ -151,6 +160,23 @@ describe('StarfallCSS 1.5.0 architecture, config, and metrics', () => {
 		);
 		expect(css).toContain('--sf-color-bg:');
 		expect(css).toContain('--sf-color-accent-bg:');
+		expect(css).toContain('[data-sf~="xlide-dep-graph-page"]');
+		expect(css).toContain('[data-sf~="xlide-health-page"]');
+	});
+
+	it('stays within starfall.config.json CSS budget ceilings', () => {
+		expect(config.budget).toBeDefined();
+		const css = fs.readFileSync(COMPILED_CSS, 'utf8');
+		const gzipBytes = zlib.gzipSync(css).length;
+		const report = analyzeCssBudget(css, {
+			limits: config.budget,
+			gzipBytes,
+			file: path.relative(ROOT, COMPILED_CSS).replace(/\\/g, '/'),
+		});
+		expect(report.violations).toEqual([]);
+		expect(report.ok).toBe(true);
+		expect(report.ruleCount).toBeGreaterThan(0);
+		expect(report.selectorCount).toBeGreaterThan(0);
 	});
 
 	it('has zero adjacent duplicate-selector property clobbers from @include macro expansion', () => {

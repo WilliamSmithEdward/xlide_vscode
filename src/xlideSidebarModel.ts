@@ -85,6 +85,22 @@ function buildXlideSidebarModel(input: XlideSidebarModelInput): XlideSidebarNode
                 projectArg,
             ),
             projectActionNode(
+                'projectActions.dependencyGraph',
+                uiT('ui.views.sidebar.dependencyGraph'),
+                undefined,
+                'xlide.openModuleDependencyGraph',
+                uiT('ui.views.sidebar.dependencyGraphTooltip'),
+                projectArg,
+            ),
+            projectActionNode(
+                'projectActions.projectHealth',
+                uiT('ui.views.sidebar.projectHealth'),
+                undefined,
+                'xlide.openProjectHealth',
+                uiT('ui.views.sidebar.projectHealthTooltip'),
+                projectArg,
+            ),
+            projectActionNode(
                 'projectActions.exportModules',
                 uiT('ui.views.sidebar.exportModules'),
                 undefined,

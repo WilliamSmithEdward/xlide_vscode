@@ -158,5 +158,15 @@
   "mcp.xlide.agentTools.label": "Инструменты XLIDE VBA",
   "config.xlide.smartEnter.omitNextLoopVariable.description": "Когда Smart Enter закрывает цикл For или For Each, вставлять только Next без повторения имени переменной цикла.",
   "config.xlide.smartEnter.autoInsertOnErrorGoTo0.description": "При нажатии Enter после On Error GoTo <label> автоматически вставлять соответствующий On Error GoTo 0 ниже, если его ещё нет в процедуре.",
-  "command.xlide.exportReferenceMap.title": "Экспорт карты ссылок"
+  "command.xlide.exportReferenceMap.title": "Экспорт карты ссылок",
+  "config.xlide.editor.declareVariablePosition.description": "Куда быстрое исправление объявления переменной вставляет новый оператор Dim. 'top' (по умолчанию) помещает его после существующих объявлений в начале процедуры; 'aboveUsage' помещает его непосредственно над первым использованием переменной.",
+  "config.xlide.templates.custom.description": "Пользовательские шаблоны модулей VBA, предлагаемые вместе со встроенными шаблонами в команде «XLIDE: Новый модуль из шаблона».",
+  "command.xlide.newModuleFromTemplate.title": "Новый модуль из шаблона...",
+  "command.xlide.openModuleDependencyGraph.title": "Открыть граф зависимостей модулей",
+  "command.xlide.openProjectHealth.title": "Открыть состояние и сложность проекта",
+  "command.xlide.generateDocComment.title": "Сгенерировать комментарий документации процедуры",
+  "command.xlide.wrapInErrorHandler.title": "Обернуть процедуру в обработчик ошибок",
+  "command.xlide.wrapInExcelStateGuard.title": "Обернуть процедуру в защиту состояния Excel",
+  "command.xlide.generateClassProperties.title": "Сгенерировать Property Get/Let/Set из полей класса",
+  "command.xlide.alignAsClauses.title": "Выровнять конструкции 'As'"
 }

@@ -158,5 +158,15 @@
   "mcp.xlide.agentTools.label": "XLIDE VBA 工具",
   "config.xlide.smartEnter.omitNextLoopVariable.description": "當智慧換行關閉 For 或 For Each 迴圈時，僅輸出 Next 而不重複迴圈變數名稱。",
   "config.xlide.smartEnter.autoInsertOnErrorGoTo0.description": "在 On Error GoTo <label> 後按下 Enter 時，若程序中尚未存在，則在下方自動插入相符的 On Error GoTo 0。",
-  "command.xlide.exportReferenceMap.title": "匯出參考關聯圖"
+  "command.xlide.exportReferenceMap.title": "匯出參考關聯圖",
+  "config.xlide.editor.declareVariablePosition.description": "宣告變數快速修復插入新 Dim 敘述的位置。'top'（預設）會將其放在程序頂端的現有宣告之後；'aboveUsage' 會將其直接放在變數首次使用處的上方。",
+  "config.xlide.templates.custom.description": "在「XLIDE：從範本新增模組」中與內建範本一同提供的自訂 VBA 模組範本。",
+  "command.xlide.newModuleFromTemplate.title": "從範本新增模組...",
+  "command.xlide.openModuleDependencyGraph.title": "開啟模組相依性圖表",
+  "command.xlide.openProjectHealth.title": "開啟專案健康度與複雜度",
+  "command.xlide.generateDocComment.title": "產生程序文件註解",
+  "command.xlide.wrapInErrorHandler.title": "將程序包裝於錯誤處理常式中",
+  "command.xlide.wrapInExcelStateGuard.title": "將程序包裝於 Excel 狀態保護中",
+  "command.xlide.generateClassProperties.title": "從類別欄位產生 Property Get/Let/Set",
+  "command.xlide.alignAsClauses.title": "對齊 'As' 子句"
 }

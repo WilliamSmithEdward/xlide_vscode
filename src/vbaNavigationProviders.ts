@@ -237,7 +237,11 @@ export class VbaFoldingRangeProvider implements vscode.FoldingRangeProvider {
         await yieldToExtensionHost();
         if (token.isCancellationRequested || document.isClosed || !isVbaDocument(document)) { return []; }
         return vbaFoldingRanges(analysisSourceForDocument(document), document.getText())
-            .map((range) => new vscode.FoldingRange(range.start, range.end));
+            .map((range) => new vscode.FoldingRange(
+                range.start,
+                range.end,
+                range.kind === 'region' ? vscode.FoldingRangeKind.Region : undefined,
+            ));
     }
 }
 

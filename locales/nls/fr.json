@@ -158,5 +158,15 @@
   "mcp.xlide.agentTools.label": "Outils VBA XLIDE",
   "config.xlide.smartEnter.omitNextLoopVariable.description": "Lorsque Smart Enter ferme une boucle For ou For Each, insère simplement Next sans répéter le nom de la variable de boucle.",
   "config.xlide.smartEnter.autoInsertOnErrorGoTo0.description": "Lorsque vous appuyez sur Entrée après On Error GoTo <label>, insère automatiquement un On Error GoTo 0 correspondant en dessous s'il n'y en a pas déjà un dans la procédure.",
-  "command.xlide.exportReferenceMap.title": "Exporter la carte de références"
+  "command.xlide.exportReferenceMap.title": "Exporter la carte de références",
+  "config.xlide.editor.declareVariablePosition.description": "Emplacement où la correction rapide de déclaration de variable insère une nouvelle instruction Dim. 'top' (par défaut) la place après les déclarations existantes au début de la procédure ; 'aboveUsage' la place directement au-dessus de la première utilisation de la variable.",
+  "config.xlide.templates.custom.description": "Modèles personnalisés de modules VBA proposés aux côtés des modèles intégrés dans XLIDE : Nouveau module à partir d'un modèle.",
+  "command.xlide.newModuleFromTemplate.title": "Nouveau module à partir d'un modèle...",
+  "command.xlide.openModuleDependencyGraph.title": "Ouvrir le graphe de dépendances des modules",
+  "command.xlide.openProjectHealth.title": "Ouvrir la santé et la complexité du projet",
+  "command.xlide.generateDocComment.title": "Générer un commentaire de documentation de procédure",
+  "command.xlide.wrapInErrorHandler.title": "Encapsuler la procédure dans un gestionnaire d'erreurs",
+  "command.xlide.wrapInExcelStateGuard.title": "Encapsuler la procédure dans une garde d'état Excel",
+  "command.xlide.generateClassProperties.title": "Générer Property Get/Let/Set à partir des champs de classe",
+  "command.xlide.alignAsClauses.title": "Aligner les clauses 'As'"
 }

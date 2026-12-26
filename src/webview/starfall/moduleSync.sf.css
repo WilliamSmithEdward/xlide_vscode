@@ -5,12 +5,12 @@
   color: var(--sf-color-editor-fg);
   height: 100vh;
   overflow: hidden;
-  --sync-border: color-mix(in srgb, var(--sf-color-editor-fg) 18%, transparent);
+  --sync-border: $color.editor-fg | alpha(18%);
   --sync-row: color-mix(in srgb, var(--sf-color-bg) 90%, var(--sf-color-editor-fg) 10%);
-  --sync-changed: color-mix(in srgb, var(--sf-color-git-modified) 16%, transparent);
-  --sync-added: color-mix(in srgb, var(--sf-color-git-added) 18%, transparent);
-  --sync-removed: color-mix(in srgb, var(--sf-color-git-deleted) 16%, transparent);
-  --sync-warn: color-mix(in srgb, var(--sf-color-warn) 18%, transparent);
+  --sync-changed: $color.git-modified | alpha(16%);
+  --sync-added: $color.git-added | alpha(18%);
+  --sync-removed: $color.git-deleted | alpha(16%);
+  --sync-warn: $color.warn | alpha(18%);
 
   &.resizing {
     cursor: col-resize;
@@ -192,7 +192,7 @@
 
   & .splitter:hover,
   & .splitter.dragging {
-    background: color-mix(in srgb, var(--sf-color-focus) 60%, transparent);
+    background: $color.focus | alpha(60%);
   }
 
   & .toolbar {

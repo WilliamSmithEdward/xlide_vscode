@@ -1,11 +1,18 @@
 {
+  "$schema": "./node_modules/starfallcss/starfall.config.schema.json",
   "templates": ["src/webview/starfall/index.sf.css"],
-  "content": ["src/webview", "src/powerQuery", "assets/webview"],
+  "content": ["src", "assets/webview"],
   "out": "assets/webview/xlide.starfall.css",
   "types": "src/webview/starfall-env.d.ts",
   "includeDefaultDarkTheme": false,
+  "includeHiddenReset": true,
+  "includeScriptLineHeight": true,
   "autoMotionReduce": true,
   "rtlSelector": "attr",
+  "budget": {
+    "maxKb": 260,
+    "maxGzipKb": 45
+  },
   "lint": {
     "forbidVarPrefixes": {
       "prefixes": ["--vscode-"],
@@ -20,6 +27,12 @@
     "preferLogicalProperties": true,
     "noDuplicates": true,
     "cascadeShadowing": true,
-    "layoutSafety": true
+    "layoutSafety": true,
+    "noRawZIndex": true,
+    "preferAlphaPipe": true,
+    "unusedTokens": false,
+    "unusedTemplates": true,
+    "unusedMacros": true,
+    "unusedKeyframes": true
   }
 }
