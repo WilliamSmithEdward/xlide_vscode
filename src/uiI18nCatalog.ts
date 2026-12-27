@@ -5,9 +5,8 @@
 import './uiI18nViewsCatalog';
 import './uiI18nWebviewsCatalog';
 import './uiI18nCommandsCatalog';
-import './uiI18nPolishBatch1Catalog';
-import './uiI18nPolishBatch2Catalog';
-import './uiI18nPolishBatch3Catalog';
+import './uiI18nWebviewsExtraCatalog';
+import './uiI18nPowerQueryCatalog';
 import { registerCanonicalUiMessages } from './uiI18n';
 
 const CANONICAL_UI_EXTENSION_MESSAGES: Readonly<Record<string, string>> = {

@@ -296,7 +296,7 @@ function scanWebviewJsSource(fileName: string, relPath: string, sourceText: stri
             record(node, 'createTextNode', node.arguments[0]);
         }
 
-        // 4. showToast(...) / window.showToast(...)
+        // 4. showToast(...) / window.showToast(...) & ctx.fillText(...)
         if (ts.isCallExpression(node) && node.arguments.length >= 1) {
             const callee = ts.isIdentifier(node.expression)
                 ? node.expression.text
@@ -305,6 +305,25 @@ function scanWebviewJsSource(fileName: string, relPath: string, sourceText: stri
                   : '';
             if (callee === 'showToast') {
                 record(node, 'showToast()', node.arguments[0]);
+            } else if (callee === 'fillText') {
+                record(node, 'fillText()', node.arguments[0]);
+            }
+        }
+
+        // 5. el.innerHTML = ... / el.outerHTML = ... containing raw visible English text between HTML tags
+        if (
+            ts.isBinaryExpression(node) &&
+            node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+            ts.isPropertyAccessExpression(node.left) &&
+            (node.left.name.text === 'innerHTML' || node.left.name.text === 'outerHTML')
+        ) {
+            const found: string[] = [];
+            collectHardcodedStrings(node.right, found);
+            for (const text of found) {
+                if (/>[^<]*[A-Za-z]{2,}[^<]*</.test(text)) {
+                    const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf));
+                    hits.push({ file: relPath, line: line + 1, sink: `.${node.left.name.text}`, text });
+                }
             }
         }
 
@@ -332,7 +351,7 @@ function scanSrcTsSource(fileName: string, relPath: string, sourceText: string):
     };
 
     const visit = (node: ts.Node): void => {
-        // 1. vscode.window.showInformationMessage / showWarningMessage / showErrorMessage
+        // 1. vscode.window.showInformationMessage / showWarningMessage / showErrorMessage (message, modal detail/title, and action buttons)
         if (ts.isCallExpression(node) && node.arguments.length >= 1) {
             const sinkName = ts.isPropertyAccessExpression(node.expression)
                 ? node.expression.name.text
@@ -341,6 +360,27 @@ function scanSrcTsSource(fileName: string, relPath: string, sourceText: string):
                   : '';
             if (VSCODE_MESSAGE_SINKS.has(sinkName)) {
                 record(node, `${sinkName}()`, node.arguments[0]);
+                for (let i = 1; i < node.arguments.length; i++) {
+                    const arg = node.arguments[i];
+                    if (ts.isObjectLiteralExpression(arg)) {
+                        for (const prop of arg.properties) {
+                            if (
+                                ts.isPropertyAssignment(prop) &&
+                                ts.isIdentifier(prop.name) &&
+                                (prop.name.text === 'detail' || prop.name.text === 'title')
+                            ) {
+                                record(prop, `${sinkName}(${prop.name.text})`, prop.initializer);
+                            }
+                        }
+                    } else {
+                        record(arg, `${sinkName}(button)`, arg);
+                    }
+                }
+            }
+
+            // 1b. vscode.window.setStatusBarMessage(...)
+            if (sinkName === 'setStatusBarMessage') {
+                record(node, 'setStatusBarMessage()', node.arguments[0]);
             }
 
             // 2. vscode.window.createWebviewPanel(viewType, title, ...)
@@ -384,14 +424,29 @@ function scanSrcTsSource(fileName: string, relPath: string, sourceText: string):
             }
         }
 
-        // 5. StatusBarItem / TreeItem .tooltip = ...
+        // 5. StatusBarItem / TreeItem .tooltip = ... and StatusBarItem .text = ...
         if (
             ts.isBinaryExpression(node) &&
             node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
-            ts.isPropertyAccessExpression(node.left) &&
-            node.left.name.text === 'tooltip'
+            ts.isPropertyAccessExpression(node.left)
         ) {
-            record(node, '.tooltip', node.right);
+            if (node.left.name.text === 'tooltip') {
+                record(node, '.tooltip', node.right);
+            } else if (node.left.name.text === 'text' && /status/i.test(node.left.expression.getText(sf))) {
+                record(node, 'statusBar.text', node.right);
+            }
+        }
+
+        // 6. new vscode.CodeAction(title, ...) and new vscode.TreeItem(label, ...)
+        if (ts.isNewExpression(node) && node.arguments && node.arguments.length >= 1) {
+            const ctorName = ts.isPropertyAccessExpression(node.expression)
+                ? node.expression.name.text
+                : ts.isIdentifier(node.expression)
+                  ? node.expression.text
+                  : '';
+            if (ctorName === 'CodeAction' || ctorName === 'TreeItem') {
+                record(node, `new ${ctorName}()`, node.arguments[0]);
+            }
         }
 
         ts.forEachChild(node, visit);
@@ -570,6 +625,8 @@ describe('i18n hardcoded-string AST ratchet (#523)', () => {
             'document.createTextNode("Unlocalized node");',
             'showToast("Saved successfully");',
             'window.showToast("Action failed");',
+            'ctx.fillText("Chart heading", 10, 20);',
+            'el.innerHTML = "<span>Loading items</span>";',
             'el.textContent = t("okKey");',
             'el.textContent = t("fallbackKey", "English fallback ignored");',
             'el.textContent = i18n("pqKey", "English fallback ignored");',
@@ -598,6 +655,8 @@ describe('i18n hardcoded-string AST ratchet (#523)', () => {
             'createTextNode|Unlocalized node',
             'showToast()|Saved successfully',
             'showToast()|Action failed',
+            'fillText()|Chart heading',
+            '.innerHTML|<span>Loading items</span>',
             '.textContent|line 5',
         ]);
 
@@ -613,6 +672,11 @@ describe('i18n hardcoded-string AST ratchet (#523)', () => {
             'vscode.window.withProgress({ title: "Loading workbook" }, work);',
             'vscode.window.createWebviewPanel("id", "Workbook Preview", 1);',
             'vscode.window.showOpenDialog({ title: "Pick file", filters: { "All Files": ["*"] } });',
+            'vscode.window.showWarningMessage(uiT("ui.commands.warn"), { modal: true, detail: "Unsaved work" }, "Continue");',
+            'vscode.window.setStatusBarMessage("XLIDE: opening workbook...");',
+            'new vscode.CodeAction("Rename symbol");',
+            'new vscode.TreeItem("No modules found");',
+            'statusBarItem.text = "Ready to analyze";',
             'item.tooltip = "Open settings panel";',
             'vscode.window.showErrorMessage(`XLIDE: ${errorMessage(err)}`);',
         ].join('\n');
@@ -630,6 +694,12 @@ describe('i18n hardcoded-string AST ratchet (#523)', () => {
             'createWebviewPanel(title)|Workbook Preview',
             'showOpenDialog(title)|Pick file',
             'showOpenDialog(filters)|All Files',
+            'showWarningMessage(detail)|Unsaved work',
+            'showWarningMessage(button)|Continue',
+            'setStatusBarMessage()|XLIDE: opening workbook...',
+            'new CodeAction()|Rename symbol',
+            'new TreeItem()|No modules found',
+            'statusBar.text|Ready to analyze',
             '.tooltip|Open settings panel',
         ]);
     });

@@ -205,6 +205,64 @@ describe('XLIDE localization UX, UI i18n seam, and worker propagation (#1875)', 
 			.filter(([, value]) => /\{\d+\}/.test(value))
 			.map(([key]) => key);
 		expect(positionalTemplates).toEqual([]);
+
+		// Zero orphaned UI keys: every canonical UI key must either be covered by a known dynamic/slice prefix
+		// or referenced directly in non-catalog extension source files.
+		const nonCatalogSrc = files
+			.filter((file) => !/uiI18n.*Catalog\.ts$/.test(path.basename(file)))
+			.map((file) => fs.readFileSync(file, 'utf8'))
+			.join('\n');
+		const dynamicUiPrefixes = [
+			'ui.webviews.pqEditor.',
+			'ui.webviews.formDesigner.',
+			'ui.webviews.globalSettings.card.',
+			'ui.webviews.globalSettings.option.',
+			'ui.webviews.shapeEditor.preset.',
+			'ui.webviews.shapeEditor.ui.',
+			'ui.views.sidebar.agentStep',
+		];
+		const orphanedUiKeys = Object.keys(canonical).filter(
+			(key) => !dynamicUiPrefixes.some((prefix) => key.startsWith(prefix)) && !nonCatalogSrc.includes(key),
+		);
+		expect(orphanedUiKeys, 'Orphaned canonical UI key(s) not referenced in src/:').toEqual([]);
+	});
+
+	it('guardrail: prevents accidental untranslated multi-word English copies in non-creole locale packs', () => {
+		const localesDir = path.resolve(__dirname, '../../locales');
+		const enAnalyzer = getCanonicalAnalyzerMessages();
+		const enUi = getCanonicalUiMessages();
+		const multiWordEnglishRe = /[A-Za-z]{3,}\s+[a-z]{2,}/;
+		// Genuine cross-language cognates or technical expressions that coincide verbatim with English.
+		const allowedVerbatimKeys = new Set([
+			'vba.completion.keyword.debugPrintStatement', // e.g. German/Hausa "Debug.Print statement" / cognates
+			'vba.phrase.declarationsMembers.paramArray',
+		]);
+
+		const localeFiles = fs.readdirSync(localesDir).filter((name) => name.endsWith('.json')).sort();
+		const failures: string[] = [];
+		for (const file of localeFiles) {
+			const lang = file.replace(/^ui\./, '').replace(/\.json$/, '');
+			// Nigerian Pidgin (pcm) is an English-lexifier creole with legitimate shared short phrases.
+			if (lang === 'pcm') {
+				continue;
+			}
+			const enMap = file.startsWith('ui.') ? enUi : enAnalyzer;
+			const trMap = JSON.parse(fs.readFileSync(path.join(localesDir, file), 'utf8')) as Record<string, string>;
+			const identical: string[] = [];
+			for (const [key, enVal] of Object.entries(enMap)) {
+				if (allowedVerbatimKeys.has(key)) {
+					continue;
+				}
+				if (trMap[key] === enVal && multiWordEnglishRe.test(enVal)) {
+					identical.push(`${key}=${JSON.stringify(enVal)}`);
+				}
+			}
+			// Allow at most 2 incidental cognates per catalog (e.g., identical 2-word loanwords), catching any bulk paste of English.
+			if (identical.length > 2) {
+				failures.push(`${file} has ${identical.length} untranslated multi-word English entries: ${identical.slice(0, 5).join(', ')}`);
+			}
+		}
+		expect(failures).toEqual([]);
 	});
 
 	it('validates every shipped locales/ui.*.json pack against the canonical UI catalog', () => {

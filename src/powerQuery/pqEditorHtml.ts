@@ -6,7 +6,7 @@ import { escapeAttr, escapeHtml, scriptJson } from '../webview/html';
 import { renderStarfallWebviewHtml } from '../webview/templates';
 import { getUiMessageSlice, uiT } from '../uiI18n';
 import '../uiI18nWebviewsCatalog';
-import '../uiI18nPolishBatch3Catalog';
+import '../uiI18nPowerQueryCatalog';
 
 export function renderPowerQueryEditorShellHtmlForTest(projectPath: string): string {
 	const title = uiT('ui.webviews.pqEditor.htmlTitle', { fileName: path.basename(projectPath) });

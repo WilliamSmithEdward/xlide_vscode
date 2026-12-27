@@ -43,7 +43,7 @@ import { openOrCreateEventHandler } from './vbaEventHandlerNavigation';
 import { activeFormLaunchTarget, lastFormLaunchTarget } from './vbaFormLaunchTarget';
 import { moduleLocationOfDocument } from './vbaDocumentLocation';
 import { uiT } from './uiI18n';
-import './uiI18nPolishBatch2Catalog';
+import './uiI18nWebviewsExtraCatalog';
 
 const FORM_DESIGNER_VIEW_TYPE = 'xlideFormDesigner';
 
@@ -534,7 +534,10 @@ export function registerFormPreview(
 					vscode.workspace.getConfiguration('xlide'),
 				).value;
 				const quiet = (): void => { /* the launcher logs on its own channel */ };
-				vscode.window.setStatusBarMessage(`XLIDE: showing ${accessDesign.name} in ${appName}...`, 8000);
+				vscode.window.setStatusBarMessage(
+					uiT('ui.commands.formDesigner.showingInHost', { name: accessDesign.name, appName }),
+					8000,
+				);
 				try {
 					await withFileReopenSuppressed(wbPath, async () => {
 						await showAccessDesign(wbPath, accessDesign, { attachToRunning }, quiet);
@@ -625,7 +628,10 @@ export function registerFormPreview(
 								await runWriteWithHostCoordination(wbPath, () =>
 									bridge.call('writeModule', { path: wbPath, module: LAUNCHER_MODULE, source }));
 							}
-							vscode.window.setStatusBarMessage(`XLIDE: showing ${formModule} in ${appName}...`, 8000);
+							vscode.window.setStatusBarMessage(
+								uiT('ui.commands.formDesigner.showingInHost', { name: formModule, appName }),
+								8000,
+							);
 							try {
 								await runHostMacro(wbPath, macro, { attachToRunning }, quiet);
 							} catch (err) {
@@ -683,8 +689,8 @@ export function registerFormPreview(
 			}
 			vscode.window.setStatusBarMessage(
 				isVb6ProjectPath(wbPath)
-					? `XLIDE: opening ${path.basename(wbPath)} in Visual Basic...`
-					: `XLIDE: opening ${path.basename(wbPath)} in its host application...`,
+					? uiT('ui.commands.formDesigner.openingInVisualBasic', { fileName: path.basename(wbPath) })
+					: uiT('ui.commands.formDesigner.openingInHostApplication', { fileName: path.basename(wbPath) }),
 				5000,
 			);
 			await vscode.commands.executeCommand(

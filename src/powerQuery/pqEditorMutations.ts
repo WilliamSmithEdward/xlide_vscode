@@ -5,7 +5,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { uiT } from '../uiI18n';
 import '../uiI18nWebviewsCatalog';
-import '../uiI18nPolishBatch3Catalog';
+import '../uiI18nPowerQueryCatalog';
 import {
 	formatMIdentifier,
 	renameIdentifierInMExpression,

@@ -26,7 +26,7 @@ import { projectIdentityKey } from '../projectIdentity';
 import { bridgeWebviewMessages, createXlideWebviewPanel } from '../webview/panelRegistry';
 import { getActiveUiLanguage, getActiveUiTextDirection, getUiMessageSlice, onDidChangeUiLanguage, uiT } from '../uiI18n';
 import '../uiI18nWebviewsCatalog';
-import '../uiI18nPolishBatch3Catalog';
+import '../uiI18nPowerQueryCatalog';
 import {
 	buildLetFormula,
 	extractAppliedSteps,

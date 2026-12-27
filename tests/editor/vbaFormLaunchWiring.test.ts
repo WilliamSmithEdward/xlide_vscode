@@ -1,6 +1,8 @@
 import { readFileSync } from 'fs';
 import * as path from 'path';
 import { describe, expect, it } from 'vitest';
+import '../../src/uiI18nWebviewsExtraCatalog';
+import { uiT } from '../../src/uiI18n';
 import {
 	composeLauncherSource,
 	launcherSubExists,
@@ -172,7 +174,8 @@ describe('the F5 form launch', () => {
 		expect(LAUNCH_SOURCE).toContain("(host === 'excel' || host === 'word' || host === 'powerpoint')");
 		expect(LAUNCH_SOURCE).toContain("const showsUserForms = process.platform === 'win32'");
 		expect(LAUNCH_SOURCE).toContain('if (showsUserForms && formModule) {');
-		expect(LAUNCH_SOURCE).toContain('in ${appName}...');
+		expect(LAUNCH_SOURCE).toContain("uiT('ui.commands.formDesigner.showingInHost', { name: formModule, appName })");
+		expect(uiT('ui.commands.formDesigner.showingInHost', { name: 'EntryForm', appName: 'Word' })).toContain('in Word...');
 		expect(LAUNCH_SOURCE).not.toContain('in Excel...');
 	});
 
@@ -241,7 +244,8 @@ describe('F5 on a VB6 form', () => {
 	});
 
 	it('opens the project rather than building it, and names no build tool', () => {
-		expect(LAUNCH_SOURCE).toContain('in Visual Basic...');
+		expect(LAUNCH_SOURCE).toContain("uiT('ui.commands.formDesigner.openingInVisualBasic'");
+		expect(uiT('ui.commands.formDesigner.openingInVisualBasic', { fileName: 'App.vbp' })).toContain('in Visual Basic...');
 		// The launcher-macro path belongs to the Office applications that
 		// host UserForms: a .vbp has no Office host, so it never reaches it.
 		expect(LAUNCH_SOURCE).toContain('const host = officeHostForPath(wbPath);');

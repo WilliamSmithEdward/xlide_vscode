@@ -22,7 +22,7 @@ import { disposeAll } from './util/disposables';
 import { XLIDE_SCHEME, decodeModuleUri, projectIdentityKey } from './xlideFileSystem';
 import { uiT } from './uiI18n';
 import './uiI18nWebviewsCatalog';
-import './uiI18nPolishBatch2Catalog';
+import './uiI18nWebviewsExtraCatalog';
 
 type VbaTestSupportState = 'installed' | 'missing' | 'outdated' | 'blocked' | 'unknown';
 
