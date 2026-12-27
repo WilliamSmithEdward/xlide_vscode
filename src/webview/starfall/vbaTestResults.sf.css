@@ -207,29 +207,29 @@
     text-align: center;
   }
 
-  & .passed .status {
+  & tr[data-status="passed"] .status {
     color: $color.success-text;
     background: $color.success | alpha(16%);
   }
 
-  & .failed .status {
+  & tr[data-status="failed"] .status {
     color: $color.error-text;
     background: $color.fail | alpha(14%);
   }
 
-  & .timeout .status,
-  & .host-error .status {
+  & tr[data-status="timeout"] .status,
+  & tr[data-status="host-error"] .status {
     color: $color.error-text;
     background: $color.error-fg | alpha(16%);
   }
 
-  & .skipped .status,
-  & .xfail .status {
+  & tr[data-status="skipped"] .status,
+  & tr[data-status="xfail"] .status {
     color: $color.warn-text;
     background: $color.skipped | alpha(16%);
   }
 
-  & .xpass .status {
+  & tr[data-status="xpass"] .status {
     color: $color.warn-text;
     background: $color.warn-queued | alpha(16%);
   }

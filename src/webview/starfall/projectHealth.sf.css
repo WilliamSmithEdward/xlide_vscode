@@ -43,14 +43,6 @@
     @include xlide-trunc-label;
   }
 
-  & .stat.stat-high strong {
-    color: $color.fail;
-  }
-
-  & .stat.stat-warn strong {
-    color: $color.warn-text;
-  }
-
   & .missingBanner {
     margin-block: 12px 0;
     margin-inline: 18px;

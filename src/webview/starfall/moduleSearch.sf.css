@@ -85,12 +85,12 @@
     text-align: start;
   }
 
-  & .before {
+  & .diff-line[data-side="before"] {
     background: $color.diff-del-bg;
     border-color: $color.git-deleted;
   }
 
-  & .after {
+  & .diff-line[data-side="after"] {
     background: $color.diff-add-bg;
     border-color: $color.git-added;
   }

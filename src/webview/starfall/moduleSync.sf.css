@@ -275,28 +275,28 @@
     word-break: break-word;
   }
 
-  & .badge.create {
+  & .badge[data-tone="create"] {
     color: $color.git-added-text;
     background: var(--sync-added);
   }
 
-  & .badge.remove,
-  & .badge.error {
+  & .badge[data-tone="remove"],
+  & .badge[data-tone="error"] {
     color: $color.git-deleted-text;
     background: var(--sync-removed);
   }
 
-  & .badge.write {
+  & .badge[data-tone="write"] {
     color: $color.git-modified-text;
     background: var(--sync-changed);
   }
 
-  & .badge.skip {
+  & .badge[data-tone="skip"] {
     color: $color.warn-text;
     background: var(--sync-warn);
   }
 
-  & .badge.same {
+  & .badge[data-tone="same"] {
     color: $color.muted;
   }
 
@@ -386,15 +386,15 @@
     min-width: 0;
   }
 
-  & .line.changed pre {
+  & .line[data-kind="changed"] pre {
     background: var(--sync-changed);
   }
 
-  & .line.added pre:not(:empty) {
+  & .line[data-kind="added"] pre:not(:empty) {
     background: var(--sync-added);
   }
 
-  & .line.removed pre:not(:empty) {
+  & .line[data-kind="removed"] pre:not(:empty) {
     background: var(--sync-removed);
   }
 

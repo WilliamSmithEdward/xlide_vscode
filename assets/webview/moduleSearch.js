@@ -517,7 +517,8 @@
                         ['after', t('after'), '+'],
                     ]) {
                         const line = document.createElement('div');
-                        line.className = `diff-line ${key}`;
+                        line.className = 'diff-line';
+                        line.dataset.side = key;
                         const heading = document.createElement('span');
                         heading.className = 'diff-label';
                         heading.textContent = `${sign} ${label}`;

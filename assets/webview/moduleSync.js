@@ -433,7 +433,8 @@ function renderList() {
         meta.textContent = [item.relativeName, item.moduleType, item.warning].filter(Boolean).join(' | ');
         text.append(name, meta);
         const badge = document.createElement('span');
-        badge.className = `badge ${tone}`;
+        badge.className = 'badge';
+        badge.dataset.tone = tone;
         badge.textContent = item.detail || item.status;
         badge.title = item.warning || item.detail || item.status;
         row.append(checkHit, text, badge);
@@ -469,7 +470,10 @@ function syncListState() {
 
 function buildDiffRow(line) {
     const row = document.createElement('div');
-    row.className = 'line ' + line.kind;
+    row.className = 'line';
+    if (line.kind) {
+        row.dataset.kind = line.kind;
+    }
     const leftNo = document.createElement('div');
     leftNo.className = 'ln';
     leftNo.textContent = line.leftNumber || '';

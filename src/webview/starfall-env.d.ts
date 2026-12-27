@@ -32,7 +32,7 @@ export interface SfVariantMap {
   readonly 'xlide-shape-page': never;
   readonly 'xlide-sidebar-page': never;
   readonly 'xlide-sort-header': 'numeric';
-  readonly 'xlide-stat': never;
+  readonly 'xlide-stat': 'danger' | 'warn';
   readonly 'xlide-subtle': never;
   readonly 'xlide-tab': never;
   readonly 'xlide-test-results-page': never;

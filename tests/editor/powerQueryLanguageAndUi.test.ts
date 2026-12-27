@@ -644,7 +644,7 @@ describe('Power Query M language intelligence & Excel surface', () => {
 
 		// Left sidebar alignment: single-line ellipsis on query names, grouped indentation, singular "1 step"
 		expect(webviewJs).toContain('class="q-name"');
-		expect(webviewCss).toContain('.q-item.in-group');
+		expect(webviewCss).toContain('.q-item:not([data-depth="0"])');
 		expect(webviewJs).toContain('1 step');
 
 		// Clicking an Applied Step both loads the formula bar and previews that step when auto-refresh is on

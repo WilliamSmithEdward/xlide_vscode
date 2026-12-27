@@ -144,18 +144,24 @@ function renderStats() {
     statsSection.textContent = '';
     const items = [
         [String(stats.procedureCount ?? 0), t('statProcedures'), ''],
-        [String(stats.highRiskCount ?? 0), t('statHighRisk'), (stats.highRiskCount ?? 0) > 0 ? 'stat-high' : ''],
-        [String(stats.warningCount ?? 0), t('statWarnings'), (stats.warningCount ?? 0) > 0 ? 'stat-warn' : ''],
+        [String(stats.highRiskCount ?? 0), t('statHighRisk'), (stats.highRiskCount ?? 0) > 0 ? 'danger' : ''],
+        [String(stats.warningCount ?? 0), t('statWarnings'), (stats.warningCount ?? 0) > 0 ? 'warn' : ''],
         [
             String(stats.missingOptionExplicitCount ?? 0),
             t('statMissingOptionExplicit'),
-            (stats.missingOptionExplicitCount ?? 0) > 0 ? 'stat-warn' : '',
+            (stats.missingOptionExplicitCount ?? 0) > 0 ? 'warn' : '',
         ],
         [String(stats.averageComplexityLabel ?? '0.0'), t('statAverageComplexity'), ''],
     ];
-    for (const [value, label, extraClass] of items) {
-        const stat = el('div', extraClass ? `stat ${extraClass}` : 'stat');
-        stat.setAttribute('data-sf', 'xlide-stat');
+    for (const [value, label, variant] of items) {
+        const stat = el('div', 'stat');
+        if (variant === 'danger') {
+            stat.setAttribute('data-sf', 'xlide-stat danger');
+        } else if (variant === 'warn') {
+            stat.setAttribute('data-sf', 'xlide-stat warn');
+        } else {
+            stat.setAttribute('data-sf', 'xlide-stat');
+        }
         const strong = el('strong', undefined, value);
         strong.setAttribute('data-sf', '@value');
         const span = el('span', undefined, label);

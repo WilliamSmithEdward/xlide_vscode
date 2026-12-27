@@ -1284,22 +1284,22 @@
     box-shadow: 0 0 0 2px color-mix(in oklab, var(--sf-color-fg) 10%, transparent);
   }
 
-  [data-sf~="xlide-sidebar-page"] .pass {
+  [data-sf~="xlide-sidebar-page"] .dot[data-status="pass"] {
     color: transparent;
     background: var(--sf-color-success);
   }
 
-  [data-sf~="xlide-sidebar-page"] .warn {
+  [data-sf~="xlide-sidebar-page"] .dot[data-status="warn"] {
     color: transparent;
     background: var(--sf-color-warn-queued);
   }
 
-  [data-sf~="xlide-sidebar-page"] .fail {
+  [data-sf~="xlide-sidebar-page"] .dot[data-status="fail"] {
     color: transparent;
     background: var(--sf-color-fail);
   }
 
-  [data-sf~="xlide-sidebar-page"] .unknown {
+  [data-sf~="xlide-sidebar-page"] .dot[data-status="unknown"] {
     color: transparent;
     background: var(--sf-color-muted);
   }
@@ -2875,14 +2875,6 @@
     padding-block: 1px;
   }
 
-  [data-sf~="xlide-health-page"] .stat.stat-high strong {
-    color: var(--sf-color-fail);
-  }
-
-  [data-sf~="xlide-health-page"] .stat.stat-warn strong {
-    color: var(--sf-color-warn-text);
-  }
-
   [data-sf~="xlide-health-page"] .missingBanner {
     margin-block: 12px 0;
     margin-inline: 18px;
@@ -4009,27 +4001,27 @@
     text-align: center;
   }
 
-  [data-sf~="xlide-test-results-page"] .passed .status {
+  [data-sf~="xlide-test-results-page"] tr[data-status="passed"] .status {
     color: var(--sf-color-success-text);
     background: color-mix(in oklab, var(--sf-color-success) 16%, transparent);
   }
 
-  [data-sf~="xlide-test-results-page"] .failed .status {
+  [data-sf~="xlide-test-results-page"] tr[data-status="failed"] .status {
     color: var(--sf-color-error-text);
     background: color-mix(in oklab, var(--sf-color-fail) 14%, transparent);
   }
 
-  [data-sf~="xlide-test-results-page"] .timeout .status, [data-sf~="xlide-test-results-page"] .host-error .status {
+  [data-sf~="xlide-test-results-page"] tr[data-status="timeout"] .status, [data-sf~="xlide-test-results-page"] tr[data-status="host-error"] .status {
     color: var(--sf-color-error-text);
     background: color-mix(in oklab, var(--sf-color-error-fg) 16%, transparent);
   }
 
-  [data-sf~="xlide-test-results-page"] .skipped .status, [data-sf~="xlide-test-results-page"] .xfail .status {
+  [data-sf~="xlide-test-results-page"] tr[data-status="skipped"] .status, [data-sf~="xlide-test-results-page"] tr[data-status="xfail"] .status {
     color: var(--sf-color-warn-text);
     background: color-mix(in oklab, var(--sf-color-skipped) 16%, transparent);
   }
 
-  [data-sf~="xlide-test-results-page"] .xpass .status {
+  [data-sf~="xlide-test-results-page"] tr[data-status="xpass"] .status {
     color: var(--sf-color-warn-text);
     background: color-mix(in oklab, var(--sf-color-warn-queued) 16%, transparent);
   }
@@ -4375,27 +4367,27 @@
     word-break: break-word;
   }
 
-  [data-sf~="xlide-module-sync-page"] .badge.create {
+  [data-sf~="xlide-module-sync-page"] .badge[data-tone="create"] {
     color: var(--sf-color-git-added-text);
     background: var(--sync-added);
   }
 
-  [data-sf~="xlide-module-sync-page"] .badge.remove, [data-sf~="xlide-module-sync-page"] .badge.error {
+  [data-sf~="xlide-module-sync-page"] .badge[data-tone="remove"], [data-sf~="xlide-module-sync-page"] .badge[data-tone="error"] {
     color: var(--sf-color-git-deleted-text);
     background: var(--sync-removed);
   }
 
-  [data-sf~="xlide-module-sync-page"] .badge.write {
+  [data-sf~="xlide-module-sync-page"] .badge[data-tone="write"] {
     color: var(--sf-color-git-modified-text);
     background: var(--sync-changed);
   }
 
-  [data-sf~="xlide-module-sync-page"] .badge.skip {
+  [data-sf~="xlide-module-sync-page"] .badge[data-tone="skip"] {
     color: var(--sf-color-warn-text);
     background: var(--sync-warn);
   }
 
-  [data-sf~="xlide-module-sync-page"] .badge.same {
+  [data-sf~="xlide-module-sync-page"] .badge[data-tone="same"] {
     color: var(--sf-color-muted);
   }
 
@@ -4489,15 +4481,15 @@
     min-width: 0;
   }
 
-  [data-sf~="xlide-module-sync-page"] .line.changed pre {
+  [data-sf~="xlide-module-sync-page"] .line[data-kind="changed"] pre {
     background: var(--sync-changed);
   }
 
-  [data-sf~="xlide-module-sync-page"] .line.added pre:not(:empty) {
+  [data-sf~="xlide-module-sync-page"] .line[data-kind="added"] pre:not(:empty) {
     background: var(--sync-added);
   }
 
-  [data-sf~="xlide-module-sync-page"] .line.removed pre:not(:empty) {
+  [data-sf~="xlide-module-sync-page"] .line[data-kind="removed"] pre:not(:empty) {
     background: var(--sync-removed);
   }
 
@@ -4621,12 +4613,12 @@
     text-align: start;
   }
 
-  [data-sf~="xlide-search-page"] .before {
+  [data-sf~="xlide-search-page"] .diff-line[data-side="before"] {
     background: var(--sf-color-diff-del-bg);
     border-color: var(--sf-color-git-deleted);
   }
 
-  [data-sf~="xlide-search-page"] .after {
+  [data-sf~="xlide-search-page"] .diff-line[data-side="after"] {
     background: var(--sf-color-diff-add-bg);
     border-color: var(--sf-color-git-added);
   }
@@ -4981,7 +4973,7 @@
     color: var(--sf-color-editor-fg);
   }
 
-  [data-sf~="xlide-pq-page"] .badge.excel {
+  [data-sf~="xlide-pq-page"] .badge[data-source="excel-com"] {
     border-color: var(--sf-color-pq-accent);
     color: var(--sf-color-pq-ok-text);
   }
@@ -5727,12 +5719,12 @@
     min-width: 0;
   }
 
-  [data-sf~="xlide-pq-page"] .q-item.in-group {
+  [data-sf~="xlide-pq-page"] .q-item:not([data-depth="0"]) {
     padding-inline-start: var(--sf-space-5);
     position: relative;
   }
 
-  [data-sf~="xlide-pq-page"] .q-item.in-group::before {
+  [data-sf~="xlide-pq-page"] .q-item:not([data-depth="0"])::before {
     content: "";
     position: absolute;
     inset-inline-start: 10px;
@@ -5754,7 +5746,7 @@
     unicode-bidi: isolate;
   }
 
-  [data-sf~="xlide-pq-page"] .q-item[aria-selected="true"].in-group::before {
+  [data-sf~="xlide-pq-page"] .q-item[aria-selected="true"]:not([data-depth="0"])::before {
     color: transparent;
     background: color-mix(in oklab, var(--sf-color-surface-active-fg) 45%, transparent);
   }
@@ -7055,6 +7047,18 @@
 }
 
 @layer sf.variants {
+  @scope ([data-sf~="xlide-stat"][data-sf~="danger"]) to ([data-sf~="xlide-stat"]) {
+    [data-sf~="@value"], [data-sf-slot="value"] {
+      color: var(--sf-color-error-text);
+    }
+  }
+
+  @scope ([data-sf~="xlide-stat"][data-sf~="warn"]) to ([data-sf~="xlide-stat"]) {
+    [data-sf~="@value"], [data-sf-slot="value"] {
+      color: var(--sf-color-warn-text);
+    }
+  }
+
   [data-sf~="xlide-btn"][data-sf~="primary"] {
     border-color: var(--sf-color-btn-border);
     color: var(--sf-color-btn-fg);
