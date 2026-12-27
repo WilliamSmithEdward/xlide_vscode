@@ -14,6 +14,8 @@ import { errorMessage } from '../util/errors';
 import { isProjectLockedError, reportProjectLocked } from '../xlideFileSystem';
 import { projectIdentityKey } from '../projectIdentity';
 import { POWER_QUERY_LANGUAGE_ID } from '../languageIds';
+import { uiT } from '../uiI18n';
+import '../uiI18nPolishBatch3Catalog';
 import type { PowerQueryDetail } from '../vba/powerQuery/workbookPowerQuery';
 import { evictOldest } from '../util/boundedMap';
 
@@ -156,7 +158,7 @@ export class XlidePowerQueryFileSystemProvider implements vscode.FileSystemProvi
 			const msg = errorMessage(err);
 			if (isProjectLockedError(msg)) {
 				reportProjectLocked(decoded.projectPath, 'read', err);
-				throw vscode.FileSystemError.Unavailable(`Workbook is locked: ${msg}`);
+				throw vscode.FileSystemError.Unavailable(uiT('ui.webviews.pqEditor.fs.workbookLocked', { error: msg }));
 			}
 			throw vscode.FileSystemError.FileNotFound(uri);
 		}
@@ -167,7 +169,7 @@ export class XlidePowerQueryFileSystemProvider implements vscode.FileSystemProvi
 	}
 
 	createDirectory(): void {
-		throw vscode.FileSystemError.NoPermissions('Cannot create directories in Power Query virtual filesystem.');
+		throw vscode.FileSystemError.NoPermissions(uiT('ui.webviews.pqEditor.fs.cannotCreateDirectories'));
 	}
 
 	async readFile(uri: vscode.Uri): Promise<Uint8Array> {
@@ -182,7 +184,7 @@ export class XlidePowerQueryFileSystemProvider implements vscode.FileSystemProvi
 			const msg = errorMessage(err);
 			if (isProjectLockedError(msg)) {
 				reportProjectLocked(decoded.projectPath, 'read', err);
-				throw vscode.FileSystemError.Unavailable(`Workbook is locked: ${msg}`);
+				throw vscode.FileSystemError.Unavailable(uiT('ui.webviews.pqEditor.fs.workbookLocked', { error: msg }));
 			}
 			throw vscode.FileSystemError.FileNotFound(uri);
 		}
@@ -213,35 +215,39 @@ export class XlidePowerQueryFileSystemProvider implements vscode.FileSystemProvi
 				outcome: 'succeeded',
 				projectPath: decoded.projectPath,
 				moduleName: decoded.queryName,
-				summary: `Saved Power Query "${decoded.queryName}".`,
+				summary: uiT('ui.webviews.pqEditor.fs.savedQuery', { queryName: decoded.queryName }),
 			});
 			this._onDidChangeFile.fire([{ type: vscode.FileChangeType.Changed, uri }]);
 			this._onDidSaveQuery.fire(decoded);
 			trackModuleWriteForAgentReview(decoded.projectPath, pqAgentReviewKey(decoded.queryName), formula);
 		} catch (err) {
 			const msg = errorMessage(err);
+			const failedMessage = uiT('ui.webviews.pqEditor.fs.saveFailed', {
+				queryName: decoded.queryName,
+				error: msg,
+			});
 			recordXlideWriteAuditEvent({
 				command: 'xlide.pq.saveQuery',
 				operation: 'writePowerQuery',
 				outcome: 'failed',
 				projectPath: decoded.projectPath,
 				moduleName: decoded.queryName,
-				summary: `Failed to save Power Query "${decoded.queryName}": ${msg}`,
+				summary: failedMessage,
 				error: err,
 			});
 			if (isProjectLockedError(msg)) {
 				reportProjectLocked(decoded.projectPath, 'write', err);
 			}
-			throw vscode.FileSystemError.Unavailable(`Failed to save Power Query "${decoded.queryName}": ${msg}`);
+			throw vscode.FileSystemError.Unavailable(failedMessage);
 		}
 	}
 
 	delete(): void {
-		throw vscode.FileSystemError.NoPermissions('Use the XLIDE tree or Power Query Editor to delete queries.');
+		throw vscode.FileSystemError.NoPermissions(uiT('ui.webviews.pqEditor.fs.deleteNotAllowed'));
 	}
 
 	rename(): void {
-		throw vscode.FileSystemError.NoPermissions('Use the XLIDE tree or Power Query Editor to rename queries.');
+		throw vscode.FileSystemError.NoPermissions(uiT('ui.webviews.pqEditor.fs.renameNotAllowed'));
 	}
 
 	notifyQueryChanged(projectPath: string, queryName: string): void {

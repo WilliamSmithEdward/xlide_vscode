@@ -31,6 +31,7 @@ import { disposeAll } from './util/disposables';
 import { xlideLanguageOptionFor, type XlideLanguage } from './localizationCore';
 import { uiT } from './uiI18n';
 import { CANONICAL_UI_WEBVIEWS_MESSAGES } from './uiI18nWebviewsCatalog';
+import './uiI18nPolishBatch1Catalog';
 
 interface XlideGlobalSettingsRuleOption {
     code: string;
@@ -404,7 +405,8 @@ function renderRulePickerSetting(
     const rows = model.rules.map((rule) => {
         const checked = untrackedRules.has(rule.code) ? ' checked' : '';
         const defaultSeverityLabel = settingOptionLabel(rule.defaultSeverity);
-        const search = `${rule.title} ${rule.code} ${rule.category} ${rule.defaultSeverity} ${defaultSeverityLabel}`.toLowerCase();
+        const categoryLabel = ruleCategoryLabel(rule.category);
+        const search = `${rule.title} ${rule.code} ${rule.category} ${categoryLabel} ${rule.defaultSeverity} ${defaultSeverityLabel}`.toLowerCase();
         return `<label class="ruleRow" data-rule-row data-search="${escapeAttr(search)}">
             <input type="checkbox" data-rule-untracked value="${escapeAttr(rule.code)}"${checked}>
             <span>
@@ -413,7 +415,7 @@ function renderRulePickerSetting(
             </span>
             <span class="tagSet">
                 <span class="tag" data-sf="${sf('xlide-badge')}">${escapeHtml(defaultSeverityLabel)}</span>
-                <span class="tag" data-sf="${sf('xlide-badge')}">${escapeHtml(rule.category)}</span>
+                <span class="tag" data-sf="${sf('xlide-badge')}">${escapeHtml(categoryLabel)}</span>
             </span>
         </label>`;
     }).join('');
@@ -532,6 +534,33 @@ function sourceLabel(source: ResolvedXlideGlobalSetting<unknown>['source']): str
             return uiT('ui.webviews.globalSettings.source.default');
         default:
             return uiT('ui.webviews.globalSettings.source.unknown');
+    }
+}
+
+function ruleCategoryLabel(category: string): string {
+    switch (category) {
+        case 'syntax':
+            return uiT('ui.webviews.globalSettings.ruleCategory.syntax');
+        case 'lexer':
+            return uiT('ui.webviews.globalSettings.ruleCategory.lexer');
+        case 'parser':
+            return uiT('ui.webviews.globalSettings.ruleCategory.parser');
+        case 'realtime-recovery':
+            return uiT('ui.webviews.globalSettings.ruleCategory.realtimeRecovery');
+        case 'declaration':
+            return uiT('ui.webviews.globalSettings.ruleCategory.declaration');
+        case 'semantic':
+            return uiT('ui.webviews.globalSettings.ruleCategory.semantic');
+        case 'project-symbol':
+            return uiT('ui.webviews.globalSettings.ruleCategory.projectSymbol');
+        case 'module-kind':
+            return uiT('ui.webviews.globalSettings.ruleCategory.moduleKind');
+        case 'office-host':
+            return uiT('ui.webviews.globalSettings.ruleCategory.officeHost');
+        case 'style':
+            return uiT('ui.webviews.globalSettings.ruleCategory.style');
+        default:
+            return category;
     }
 }
 

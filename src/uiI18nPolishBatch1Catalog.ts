@@ -1,0 +1,115 @@
+// Canonical English (`en`) UI messages for webview i18n zero-baseline polish
+// (moduleSearch, moduleSync, projectAnalysis, globalSettings).
+
+import { registerCanonicalUiMessages } from './uiI18n';
+
+const CANONICAL_UI_POLISH_BATCH1_MESSAGES: Readonly<Record<string, string>> = {
+    // Module Search (Find / Replace)
+    'ui.webviews.moduleSearch.previewSelectedCount': 'Preview selected ({count})',
+    'ui.webviews.moduleSearch.workerFailed': 'Search worker failed.',
+    'ui.webviews.moduleSearch.scopeProjectNamed': 'Project: {name}',
+    'ui.webviews.moduleSearch.scopeModuleNamed': 'Module: {name}',
+    'ui.webviews.moduleSearch.selectMatchAria': 'Select {module} line {line}',
+    'ui.webviews.moduleSearch.lineLabel': 'Line {line}',
+    'ui.webviews.moduleSearch.matchesFoundSearching': '{count} match(es) found; searching\u2026',
+    'ui.webviews.moduleSearch.matchesDone': '{count} match(es).',
+    'ui.webviews.moduleSearch.matchesDoneIncomplete':
+        '{count} match(es). Search incomplete; Replace All is disabled. Narrow the scope or select individual results.',
+    'ui.webviews.moduleSearch.changeTruncated': '\u2026 [change truncated]',
+    'ui.webviews.moduleSearch.previewSummary':
+        'Preview: {count} replacement(s) in {modules} module(s). Review before applying.',
+    'ui.webviews.moduleSearch.appliedStatus':
+        '{count} replacement(s) applied to documents. Normal Save / Auto Save settings apply; use Undo to revert.',
+
+    // Module Sync Preview
+    'ui.webviews.moduleSync.modulesListAria': 'Modules to sync',
+    'ui.webviews.moduleSync.resizeListAria': 'Resize module list',
+    'ui.webviews.moduleSync.selectModuleAria': 'Select {moduleName}',
+    'ui.webviews.moduleSync.sourcePrefix': 'Source: {source}',
+    'ui.webviews.moduleSync.selectedCount': '{count} selected',
+    'ui.webviews.moduleSync.skippingImportCount': '{count} will show skipping import warning',
+    'ui.webviews.moduleSync.autoSavingSettings': 'auto-saving settings',
+    'ui.webviews.moduleSync.settingsChangedAutoSaving': 'Settings changed. Auto-saving...',
+    'ui.webviews.moduleSync.settingsFileDetail': 'Settings file: {path}',
+    'ui.webviews.moduleSync.source.projectOverride': 'Project override',
+    'ui.webviews.moduleSync.source.currentSession': 'Current session',
+    'ui.webviews.moduleSync.source.machineSetting': 'VS Code machine setting',
+    'ui.webviews.moduleSync.source.unknown': 'Unknown',
+    'ui.webviews.moduleSync.source.builtInDefault': 'Built-in default',
+    'ui.webviews.moduleSync.source.projectSidecar': 'Project sidecar',
+    'ui.webviews.moduleSync.source.notSaved': 'Not saved',
+    'ui.webviews.moduleSync.copyTooltip.left': 'Copy left code to clipboard.',
+    'ui.webviews.moduleSync.copyTooltip.right': 'Copy right code to clipboard.',
+    'ui.webviews.moduleSync.copyTooltip.noRepoCode': 'No repo file code to copy.',
+    'ui.webviews.moduleSync.copyTooltip.repoMissing': 'Repo file does not exist yet.',
+    'ui.webviews.moduleSync.copyTooltip.noFileCode': 'No module code in the file to copy.',
+    'ui.webviews.moduleSync.copyTooltip.fileMissing': 'The module does not exist in the file yet.',
+    'ui.webviews.moduleSync.copyTooltip.noLeftCode': 'No left-side code to copy.',
+    'ui.webviews.moduleSync.copyTooltip.noRightCode': 'No right-side code to copy.',
+    'ui.webviews.moduleSync.modeDesc.exportTrueUp':
+        'Export every module in the file to the selected folder, then delete stale .bas/.cls module files that no longer exist in the file.',
+    'ui.webviews.moduleSync.modeDesc.exportAll':
+        'Export every module in the file to the selected folder. XLIDE will create missing module files and update changed files, but will not delete stale files.',
+    'ui.webviews.moduleSync.modeDesc.importTrueUp':
+        'Import/update selected .bas/.cls files, then delete file-only standard/class modules missing from the folder. New standard/class modules can be created; existing document modules and UserForm .cls code-behind are updated on name match; document modules and UserForm code-behind are never created or deleted by this mode.',
+    'ui.webviews.moduleSync.modeDesc.importUpdate':
+        'Import/update selected .bas/.cls files without deleting existing file modules. New standard/class modules can be created; existing document modules and UserForm .cls code-behind are updated on name match; missing document modules and UserForm code-behind are skipped because XLIDE cannot create them directly.',
+    'ui.webviews.moduleSync.tooltip.folderExport':
+        'Folder XLIDE will compare against and write selected file modules into: {folderPath}',
+    'ui.webviews.moduleSync.tooltip.folderImport':
+        'Folder XLIDE will compare against and import selected module files from: {folderPath}',
+    'ui.webviews.moduleSync.tooltip.folderSource': 'This folder is saved per file.',
+    'ui.webviews.moduleSync.tooltip.chooseFolderExport':
+        'Choose the folder to compare with this file and receive exported module files.',
+    'ui.webviews.moduleSync.tooltip.chooseFolderImport':
+        'Choose the folder containing module files to compare with and import into this file.',
+    'ui.webviews.moduleSync.tooltip.modeSource':
+        'This mode uses a project override when present, otherwise the built-in default.',
+    'ui.webviews.moduleSync.tooltip.folderLayout':
+        'By @Folder Annotation (default) mirrors Rubberduck @Folder("A.B") paths into subfolders. Flat stores all modules in one folder.',
+    'ui.webviews.moduleSync.tooltip.layoutSource':
+        'This layout uses a project override when present, otherwise the built-in default (By @Folder Annotation).',
+    'ui.webviews.moduleSync.tooltip.selectPendingImport':
+        'Select every pending import row that will create, update, or delete a module under the current import mode.',
+    'ui.webviews.moduleSync.tooltip.selectPendingExport':
+        'Select every pending export row that will create, overwrite, or remove files under the current export mode.',
+    'ui.webviews.moduleSync.tooltip.clear': 'Clear the current module selection without changing files.',
+    'ui.webviews.moduleSync.tooltip.applyImport': 'Apply the selected import changes to the file.',
+    'ui.webviews.moduleSync.tooltip.applyExport': 'Apply the selected export changes to the folder.',
+    'ui.webviews.moduleSync.tooltip.cancel': 'Close this preview without applying changes.',
+    'ui.webviews.moduleSync.tooltip.toggleHeaders':
+        'Toggle hidden VBA Attribute header lines in the diff preview and copy buttons.',
+
+    // Project Analysis Results
+    'ui.webviews.projectAnalysis.visibleCountShown': '{count} shown',
+    'ui.webviews.projectAnalysis.visibleCountShownWithHidden': '{count} shown, {hidden} non-tracked/suppressed visible',
+    'ui.webviews.projectAnalysis.sortedAscendingTitle': 'Sorted ascending. Click to sort descending.',
+    'ui.webviews.projectAnalysis.sortedDescendingTitle': 'Sorted descending. Click to sort ascending.',
+    'ui.webviews.projectAnalysis.toast.trackedGlobally': 'Tracked {code} globally',
+    'ui.webviews.projectAnalysis.toast.trackedInFile': 'Tracked {code} in this file',
+    'ui.webviews.projectAnalysis.toast.untrackedGlobally': 'Untracked {code} globally',
+    'ui.webviews.projectAnalysis.toast.untrackedInFile': 'Untracked {code} in this file',
+    'ui.webviews.projectAnalysis.evidence.compileError': 'compile-error',
+    'ui.webviews.projectAnalysis.evidence.deterministicRuntimeError': 'deterministic-runtime-error',
+    'ui.webviews.projectAnalysis.evidence.runtimeRisk': 'runtime-risk',
+    'ui.webviews.projectAnalysis.evidence.stylePolicy': 'style-policy',
+    'ui.webviews.projectAnalysis.evidence.compile': 'compile',
+    'ui.webviews.projectAnalysis.evidence.runtime': 'runtime',
+    'ui.webviews.projectAnalysis.evidence.analysis': 'analysis',
+    'ui.webviews.projectAnalysis.evidence.structural': 'structural',
+    'ui.webviews.projectAnalysis.evidence.unknown': 'unknown',
+
+    // Global Settings Rule Categories
+    'ui.webviews.globalSettings.ruleCategory.syntax': 'syntax',
+    'ui.webviews.globalSettings.ruleCategory.lexer': 'lexer',
+    'ui.webviews.globalSettings.ruleCategory.parser': 'parser',
+    'ui.webviews.globalSettings.ruleCategory.realtimeRecovery': 'realtime-recovery',
+    'ui.webviews.globalSettings.ruleCategory.declaration': 'declaration',
+    'ui.webviews.globalSettings.ruleCategory.semantic': 'semantic',
+    'ui.webviews.globalSettings.ruleCategory.projectSymbol': 'project-symbol',
+    'ui.webviews.globalSettings.ruleCategory.moduleKind': 'module-kind',
+    'ui.webviews.globalSettings.ruleCategory.officeHost': 'office-host',
+    'ui.webviews.globalSettings.ruleCategory.style': 'style',
+};
+
+registerCanonicalUiMessages(CANONICAL_UI_POLISH_BATCH1_MESSAGES);

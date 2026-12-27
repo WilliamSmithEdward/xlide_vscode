@@ -194,6 +194,36 @@ describe('package manifest consistency', () => {
         walk(rawManifest, 'package');
         expect(badTokens).toEqual([]);
 
+        // User-facing strings inside package.json `contributes` (excluding LLM-only `languageModelTools` schemas)
+        // must use `%key%` NLS placeholders rather than raw English prose.
+        const unlocalizedContributes: string[] = [];
+        const walkContributes = (node: unknown, jsonPath: string): void => {
+            if (!node || typeof node !== 'object') {
+                return;
+            }
+            if (Array.isArray(node)) {
+                node.forEach((item, idx) => walkContributes(item, `${jsonPath}[${idx}]`));
+                return;
+            }
+            for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
+                if (k === 'languageModelTools') {
+                    continue;
+                }
+                if (
+                    typeof v === 'string' &&
+                    /^(?:title|description|label|deprecationMessage|displayName|markdownDescription)$/.test(k) &&
+                    !/^%[^%]+%$/.test(v) &&
+                    /[A-Za-z]{2,}\s+[a-z]{2,}/.test(v)
+                ) {
+                    unlocalizedContributes.push(`${jsonPath}.${k}: ${v}`);
+                } else {
+                    walkContributes(v, `${jsonPath}.${k}`);
+                }
+            }
+        };
+        walkContributes((rawManifest as { contributes?: unknown }).contributes, 'contributes');
+        expect(unlocalizedContributes).toEqual([]);
+
         const cmdLinkRe = /command:[A-Za-z0-9_.]+/g;
         const strayControlOrEmDashRe = /[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFD\u2014]/;
         const invariantBrands = ['XLIDE', 'Excel', 'PowerPoint', 'Power Query', 'VBA', 'VB6', 'VS Code'];

@@ -68,7 +68,7 @@
           "scope": "machine",
           "default": true,
           "description": "%config.xlide.attachToRunningExcel.description%",
-          "deprecationMessage": "Renamed to xlide.officeIntegration.attachToRunning. The value here still applies until that setting is given one."
+          "deprecationMessage": "%config.xlide.attachToRunningExcel.deprecationMessage%"
         },
         "xlide.officeIntegration.coordinationMode": {
           "type": "string",
@@ -91,7 +91,7 @@
           ],
           "default": "block",
           "description": "%config.xlide.excelIntegration.coordinationMode.description%",
-          "deprecationMessage": "Renamed to xlide.officeIntegration.coordinationMode. The value here still applies until that setting is given one."
+          "deprecationMessage": "%config.xlide.excelIntegration.coordinationMode.deprecationMessage%"
         },
         "xlide.officeIntegration.reopenAfterClose": {
           "type": "boolean",
@@ -104,7 +104,7 @@
           "scope": "machine",
           "default": true,
           "description": "%config.xlide.excelIntegration.reopenAfterClose.description%",
-          "deprecationMessage": "Renamed to xlide.officeIntegration.reopenAfterClose. The value here still applies until that setting is given one."
+          "deprecationMessage": "%config.xlide.excelIntegration.reopenAfterClose.deprecationMessage%"
         },
         "xlide.officeIntegration.reopenMode": {
           "type": "string",
@@ -127,7 +127,7 @@
           ],
           "default": "lastState",
           "description": "%config.xlide.excelIntegration.reopenMode.description%",
-          "deprecationMessage": "Renamed to xlide.officeIntegration.reopenMode. The value here still applies until that setting is given one."
+          "deprecationMessage": "%config.xlide.excelIntegration.reopenMode.deprecationMessage%"
         },
         "xlide.officeIntegration.reopenReadOnlyAfterSave": {
           "type": "boolean",
@@ -140,7 +140,7 @@
           "scope": "machine",
           "default": true,
           "description": "%config.xlide.excelIntegration.reopenReadOnlyAfterSave.description%",
-          "deprecationMessage": "Renamed to xlide.officeIntegration.reopenReadOnlyAfterSave. The value here still applies until that setting is given one."
+          "deprecationMessage": "%config.xlide.excelIntegration.reopenReadOnlyAfterSave.deprecationMessage%"
         },
         "xlide.officeIntegration.trackOpenedFiles": {
           "type": "boolean",
@@ -153,7 +153,7 @@
           "scope": "machine",
           "default": true,
           "description": "%config.xlide.excelIntegration.trackOpenedWorkbooks.description%",
-          "deprecationMessage": "Renamed to xlide.officeIntegration.trackOpenedFiles. The value here still applies until that setting is given one."
+          "deprecationMessage": "%config.xlide.excelIntegration.trackOpenedWorkbooks.deprecationMessage%"
         },
         "xlide.agent.showWriteDiffs": {
           "type": "boolean",
@@ -3365,7 +3365,7 @@
     "knip": "knip",
     "llms:sync": "node scripts/generate-llms-index.mjs",
     "llms:check": "node scripts/generate-llms-index.mjs --check",
-    "check:i18n": "vitest run tests/analyzer/i18n.test.ts tests/analyzer/i18nHardcodedAudit.test.ts tests/editor/i18nHardcodedAudit.test.ts tests/editor/localization.test.ts tests/editor/localizationUiUxAudit.test.ts",
+    "check:i18n": "vitest run tests/analyzer/i18n.test.ts tests/analyzer/i18nHardcodedAudit.test.ts tests/editor/i18nHardcodedAudit.test.ts tests/editor/localization.test.ts tests/editor/localizationUiUxAudit.test.ts tests/packageManifest.test.ts",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:integration": "npm run compile && vscode-test",

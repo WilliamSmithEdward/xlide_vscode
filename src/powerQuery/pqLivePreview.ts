@@ -8,6 +8,8 @@ import { errorMessage } from '../util/errors';
 import { osPlatform } from '../util/osPlatform';
 import { hostPlatform } from '../vba/hostPlatform';
 import { psSingleQuoted, runPowerShell, type PowerShellRun } from '../util/powershell';
+import { uiT } from '../uiI18n';
+import '../uiI18nPolishBatch3Catalog';
 import {
 	buildLetFormula,
 	extractAppliedSteps,
@@ -222,22 +224,22 @@ export function computeColumnProfiles(
 export function formatExcelComPreviewError(raw: string): string {
 	const text = raw.trim();
 	if (!text) {
-		return 'Excel COM did not return preview rows for this query.';
+		return uiT('ui.webviews.pqEditor.livePreview.noRowsReturned');
 	}
 	if (/Formula\.Firewall/i.test(text)) {
-		return 'Power Query Formula.Firewall blocked combining data sources with different privacy levels. Open the workbook in Excel to configure Data Source Privacy Levels.';
+		return uiT('ui.webviews.pqEditor.livePreview.firewallBlocked');
 	}
 	if (/DataSource\.Error|credentials|Access to the resource is forbidden|not authorized/i.test(text)) {
-		return `Data source authentication or access error: ${text}. Open the workbook in Excel to sign in or update data source credentials.`;
+		return uiT('ui.webviews.pqEditor.livePreview.authError', { detail: text });
 	}
 	if (/80040154|Retrieving the COM class factory|Cannot create ActiveX/i.test(text)) {
-		return 'Microsoft Excel desktop does not appear to be installed or registered for COM automation on this machine.';
+		return uiT('ui.webviews.pqEditor.livePreview.excelNotRegistered');
 	}
 	if (/Expression\.SyntaxError|Expression\.Error|Token .* expected/i.test(text)) {
-		return `M formula evaluation error: ${text}`;
+		return uiT('ui.webviews.pqEditor.livePreview.formulaEvalError', { detail: text });
 	}
 	if (/cannot access the file|being used by another process|0x800A03EC/i.test(text)) {
-		return `Excel could not evaluate the workbook (${text}). Ensure no modal dialog is open in Excel and try again.`;
+		return uiT('ui.webviews.pqEditor.livePreview.workbookAccessError', { detail: text });
 	}
 	return text;
 }
@@ -478,6 +480,13 @@ interface WorkerResponse {
 	error?: string;
 }
 
+class PreviewCancelledError extends Error {
+	constructor() {
+		super(uiT('ui.webviews.pqEditor.livePreview.cancelled'));
+		this.name = 'PreviewCancelledError';
+	}
+}
+
 class WarmExcelPreviewWorker {
 	private _proc: PowerShellRun | undefined;
 	private _excelPid: number | undefined;
@@ -520,7 +529,7 @@ class WarmExcelPreviewWorker {
 			const startTimer = setTimeout(() => {
 				if (!ready && this._proc === proc) {
 					this.dispose(/* force */ true);
-					reject(new Error('Excel COM preview worker timed out during startup.'));
+					reject(new Error(uiT('ui.webviews.pqEditor.livePreview.workerStartupTimeout')));
 				}
 			}, 30_000);
 
@@ -576,7 +585,9 @@ class WarmExcelPreviewWorker {
 			void proc.result.then((res) => {
 				const isCurrent = this._proc === proc;
 				clearTimeout(startTimer);
-				const reason = res.stderrLines.join(' ').trim() || res.spawnError?.message || 'Excel COM worker exited unexpectedly.';
+				const reason = res.stderrLines.join(' ').trim()
+					|| res.spawnError?.message
+					|| uiT('ui.webviews.pqEditor.livePreview.workerExitedUnexpectedly');
 				if (!ready) {
 					reject(new Error(reason));
 				}
@@ -613,16 +624,16 @@ class WarmExcelPreviewWorker {
 		this._clearIdle();
 		const run = async (): Promise<WorkerResponse> => {
 			if (gen !== this._cancelGen) {
-				throw new Error('Preview cancelled.');
+				throw new PreviewCancelledError();
 			}
 			this._clearIdle();
 			await this._ensureStarted();
 			if (gen !== this._cancelGen) {
-				throw new Error('Preview cancelled.');
+				throw new PreviewCancelledError();
 			}
 			const proc = this._proc;
 			if (!proc || !proc.writeLine) {
-				throw new Error('Excel COM preview worker stdin is unavailable.');
+				throw new Error(uiT('ui.webviews.pqEditor.livePreview.workerStdinUnavailable'));
 			}
 			const id = String(this._nextId++);
 			return new Promise<WorkerResponse>((resolve, reject) => {
@@ -631,7 +642,9 @@ class WarmExcelPreviewWorker {
 						this._pending = undefined;
 					}
 					this.dispose(/* force */ true);
-					reject(new Error(`Excel preview timed out after ${Math.round(payload.timeoutMs / 1000)}s.`));
+					reject(new Error(uiT('ui.webviews.pqEditor.livePreview.timedOut', {
+						seconds: Math.round(payload.timeoutMs / 1000),
+					})));
 				}, payload.timeoutMs);
 				this._pending = { id, resolve, reject, timer };
 				const ok = proc.writeLine!(JSON.stringify({ id, ...payload }));
@@ -639,7 +652,7 @@ class WarmExcelPreviewWorker {
 					this._pending = undefined;
 					clearTimeout(timer);
 					this.dispose(/* force */ true);
-					reject(new Error('Failed to send request to Excel COM preview worker.'));
+					reject(new Error(uiT('ui.webviews.pqEditor.livePreview.workerSendFailed')));
 				}
 			});
 		};
@@ -661,7 +674,7 @@ class WarmExcelPreviewWorker {
 			const p = this._pending;
 			this._pending = undefined;
 			clearTimeout(p.timer);
-			p.reject(new Error('Preview cancelled.'));
+			p.reject(new PreviewCancelledError());
 		}
 		this.dispose(/* force */ true);
 	}
@@ -680,7 +693,7 @@ class WarmExcelPreviewWorker {
 			const p = this._pending;
 			this._pending = undefined;
 			clearTimeout(p.timer);
-			p.reject(new Error('Excel COM preview worker disposed.'));
+			p.reject(new Error(uiT('ui.webviews.pqEditor.livePreview.workerDisposed')));
 		}
 		const proc = this._proc;
 		const excelPid = this._excelPid;
@@ -816,7 +829,7 @@ export async function previewPowerQuery(
 					...(opts.stepName ? { stepName: opts.stepName } : {}),
 					elapsedMs,
 					profiles: computeColumnProfiles(fallback.columns, fallback.rows),
-					message: `Excel COM preview failed (${friendlyErr}); showing offline literal preview.`,
+					message: uiT('ui.webviews.pqEditor.livePreview.comFailedOfflineFallback', { error: friendlyErr }),
 				};
 			}
 			return {
@@ -830,14 +843,14 @@ export async function previewPowerQuery(
 		} catch (err) {
 			const elapsedMs = Date.now() - startedAt;
 			const rawMsg = errorMessage(err);
-			if (/cancelled/i.test(rawMsg)) {
+			if (err instanceof PreviewCancelledError || /cancelled/i.test(rawMsg)) {
 				return {
 					source: 'unavailable',
 					columns: [],
 					rows: [],
 					...(opts.stepName ? { stepName: opts.stepName } : {}),
 					elapsedMs,
-					message: 'Preview cancelled.',
+					message: uiT('ui.webviews.pqEditor.livePreview.cancelled'),
 				};
 			}
 			const friendlyErr = formatExcelComPreviewError(rawMsg);
@@ -851,7 +864,7 @@ export async function previewPowerQuery(
 					...(opts.stepName ? { stepName: opts.stepName } : {}),
 					elapsedMs,
 					profiles: computeColumnProfiles(fallback.columns, fallback.rows),
-					message: `Excel COM unavailable (${friendlyErr}); showing offline literal preview.`,
+					message: uiT('ui.webviews.pqEditor.livePreview.comUnavailableOfflineFallback', { error: friendlyErr }),
 				};
 			}
 			return {
@@ -860,7 +873,7 @@ export async function previewPowerQuery(
 				rows: [],
 				...(opts.stepName ? { stepName: opts.stepName } : {}),
 				elapsedMs,
-				message: `Excel COM preview failed: ${friendlyErr}`,
+				message: uiT('ui.webviews.pqEditor.livePreview.comFailed', { error: friendlyErr }),
 			};
 		}
 	}
@@ -874,7 +887,7 @@ export async function previewPowerQuery(
 			totalRowCount: fallback.rows.length,
 			...(opts.stepName ? { stepName: opts.stepName } : {}),
 			profiles: computeColumnProfiles(fallback.columns, fallback.rows),
-			message: 'Offline literal preview (live Excel COM evaluation is Windows-only).',
+			message: uiT('ui.webviews.pqEditor.livePreview.offlineWindowsOnly'),
 		};
 	}
 	return {
@@ -882,6 +895,6 @@ export async function previewPowerQuery(
 		columns: [],
 		rows: [],
 		...(opts.stepName ? { stepName: opts.stepName } : {}),
-		message: 'Live query evaluation requires Windows with Excel installed.',
+		message: uiT('ui.webviews.pqEditor.livePreview.requiresWindowsExcel'),
 	};
 }

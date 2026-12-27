@@ -23,6 +23,7 @@ import { getStarfallCss } from '../../webview/starfallCss';
 import { renderWebviewTemplate } from '../../webview/templates';
 import { getActiveUiLanguage, getActiveUiTextDirection, getUiMessageSlice, uiT } from '../../uiI18n';
 import '../../uiI18nWebviewsCatalog';
+import '../../uiI18nPolishBatch2Catalog';
 
 // The Windows default palette, by GetSysColor value - what MSForms actually
 // paints with. CSS system-color KEYWORDS are useless here: modern Chromium
@@ -654,7 +655,10 @@ export function renderFormSceneHtml(scene: FormScene, options: FormPreviewOption
 	const picturesJson = scriptJson(scene.pictures);
 	const bootstrapJson = interactive
 		? scriptJson({
-			designerI18n: getUiMessageSlice('ui.webviews.formDesigner.'),
+			designerI18n: {
+				...getUiMessageSlice('ui.webviews.formDesigner.'),
+				notRendered: uiT('ui.webviews.formDesigner.notRendered'),
+			},
 			identity: {
 				wb: options.identity?.project ?? '',
 				mod: options.identity?.module ?? '',

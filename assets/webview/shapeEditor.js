@@ -37,16 +37,16 @@ const DASH_LABELS = {
 };
 const LOOK_TYPES = {
     fill: [
-        ['auto', "Automatic, from the shape's style"],
-        ['none', 'No fill'],
-        ['solid', 'Solid color'],
-        ['other', 'Gradient, picture or pattern (kept as it is)'],
+        ['auto', 'look.auto', "Automatic, from the shape's style"],
+        ['none', 'look.fillNone', 'No fill'],
+        ['solid', 'look.fillSolid', 'Solid color'],
+        ['other', 'look.fillOther', 'Gradient, picture or pattern (kept as it is)'],
     ],
     line: [
-        ['auto', "Automatic, from the shape's style"],
-        ['none', 'No outline'],
-        ['solid', 'Solid line'],
-        ['other', 'Gradient or pattern (kept as it is)'],
+        ['auto', 'look.auto', "Automatic, from the shape's style"],
+        ['none', 'look.lineNone', 'No outline'],
+        ['solid', 'look.lineSolid', 'Solid line'],
+        ['other', 'look.lineOther', 'Gradient or pattern (kept as it is)'],
     ],
 };
 
@@ -66,7 +66,7 @@ function show(id, visible) {
 function lookRadios(kind, current) {
     const holder = $(kind + 'Types');
     holder.textContent = '';
-    for (const [value, label] of LOOK_TYPES[kind]) {
+    for (const [value, labelKey, fallback] of LOOK_TYPES[kind]) {
         if ((value === 'auto' || value === 'other') && current !== value) {
             continue;
         }
@@ -79,7 +79,7 @@ function lookRadios(kind, current) {
         input.checked = value === current;
         const text = document.createElement('label');
         text.htmlFor = input.id;
-        text.textContent = label;
+        text.textContent = t(labelKey, fallback);
         row.append(input, text);
         holder.appendChild(row);
     }
@@ -141,10 +141,15 @@ function stackText() {
         return '';
     }
     return at === 1
-        ? 'At the back, of ' + model.stackCount + ' shapes that stack here.'
+        ? t('stackBack', 'At the back, of {count} shapes that stack here.', { count: model.stackCount })
         : at === model.stackCount
-          ? 'In front of the others, of ' + model.stackCount + ' shapes that stack here.'
-          : 'Number ' + at + ' from the back, of ' + model.stackCount + ' shapes that stack here.';
+          ? t('stackFront', 'In front of the others, of {count} shapes that stack here.', {
+                count: model.stackCount,
+            })
+          : t('stackPosition', 'Number {position} from the back, of {count} shapes that stack here.', {
+                position: at,
+                count: model.stackCount,
+            });
 }
 
 function fillMacros(current) {
@@ -168,7 +173,11 @@ function fillMacros(current) {
         if (canonical !== undefined) {
             selected = canonical;
         } else {
-            option(select, selected, selected + '  (not a Public Sub in this project)');
+            option(
+                select,
+                selected,
+                t('macroNotPublicSub', '{macro}  (not a Public Sub in this project)', { macro: selected }),
+            );
         }
     }
     select.value = selected;
@@ -188,18 +197,28 @@ function load() {
     const hostName = HOSTS[model.host] || model.host;
     if (model.mode === 'add') {
         $('title').textContent = t('newShapeTitle', 'New shape');
-        $('subtitle').textContent = 'On ' + model.surface + ' in ' + model.fileName + ' (' + hostName + ')';
+        $('subtitle').textContent = t('addSubtitle', 'On {surface} in {fileName} ({hostName})', {
+            surface: model.surface,
+            fileName: model.fileName,
+            hostName,
+        });
         for (const type of model.types) {
             option($('type'), type.value, type.label);
         }
         $('type').value = v.type;
         $('save').textContent = t('addShape', 'Add Shape');
-        $('nameHint').textContent = 'Leave empty for the name ' + hostName + ' would give it.';
+        $('nameHint').textContent = t('nameHintAuto', 'Leave empty for the name {hostName} would give it.', {
+            hostName,
+        });
     } else {
         const kind = model.kindLabel || model.shape.kind;
+        const kindLabel = kind.charAt(0).toUpperCase() + kind.slice(1);
         $('title').textContent = model.shape.name;
-        $('subtitle').textContent =
-            kind.charAt(0).toUpperCase() + kind.slice(1) + ' on ' + model.surface + ' in ' + model.fileName;
+        $('subtitle').textContent = t('editSubtitle', '{kind} on {surface} in {fileName}', {
+            kind: kindLabel,
+            surface: model.surface,
+            fileName: model.fileName,
+        });
     }
     show('typeField', model.mode === 'add');
     show('surfaceField', model.mode === 'add' && Array.isArray(model.surfaces) && model.surfaces.length > 1);
@@ -214,7 +233,7 @@ function load() {
         option($('fontNames'), font, font);
     }
     for (const dash of model.dashes) {
-        option($('lineDash'), dash, DASH_LABELS[dash] || dash);
+        option($('lineDash'), dash, t('dash.' + dash, DASH_LABELS[dash] || dash));
     }
     for (const id of [
         'name',

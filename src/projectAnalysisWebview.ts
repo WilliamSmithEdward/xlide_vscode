@@ -46,6 +46,7 @@ import { errorMessage } from './util/errors';
 import { disposeAll } from './util/disposables';
 import { getActiveUiLanguage, hasActiveUiMessages, uiT } from './uiI18n';
 import './uiI18nWebviewsCatalog';
+import './uiI18nPolishBatch1Catalog';
 
 export type ProjectAnalysisSuppressScope = 'block' | 'member' | 'module';
 
@@ -527,6 +528,7 @@ interface ProjectAnalysisClientRow {
     ruleCode: string;
     message: string;
     evidence: string;
+    evidenceLabel: string;
     quickFixTitles: string[];
     suppressionScopes: string[];
     tracked: boolean;
@@ -594,6 +596,7 @@ function buildProjectAnalysisClientModel(
             ruleCode: row.code,
             message: row.message,
             evidence: row.diagnosticKind,
+            evidenceLabel: evidenceKindLabel(row.diagnosticKind),
             quickFixTitles: row.quickFixTitles,
             suppressionScopes: row.suppressionScopes,
             tracked,
@@ -667,6 +670,7 @@ export function renderProjectAnalysisResultsHtml(
                 data-rule-code="${escapeAttr(row.ruleCode)}"
                 data-message="${escapeAttr(row.message)}"
                 data-evidence="${escapeAttr(row.evidence)}"
+                data-evidence-label="${escapeAttr(row.evidenceLabel)}"
                 data-quick-fixes="${escapeAttr(JSON.stringify(row.quickFixTitles))}"
                 data-suppression-scopes="${escapeAttr(JSON.stringify(row.suppressionScopes))}"
                 data-tracked="${row.tracked ? 'yes' : 'no'}"
@@ -676,7 +680,7 @@ export function renderProjectAnalysisResultsHtml(
                 <span class="cell status">${escapeHtml(row.statusLabel)}</span>
                 <span class="cell location">${escapeHtml(row.location)}</span>
                 <span class="cell code">${escapeHtml(row.rule)}</span>
-                <span class="cell kind">${escapeHtml(row.evidence)}</span>
+                <span class="cell kind">${escapeHtml(row.evidenceLabel)}</span>
                 <span class="cell message">${escapeHtml(row.message)}</span>
             </button>
         `).join('');
@@ -778,7 +782,16 @@ function projectAnalysisI18nJson(): string {
         toastQuickFixed: uiT('ui.webviews.projectAnalysis.toast.quickFixed'),
         toastQuickFixUnavailable: uiT('ui.webviews.projectAnalysis.toast.quickFixUnavailable'),
         toastRuleTrackingUpdated: uiT('ui.webviews.projectAnalysis.toast.ruleTrackingUpdated'),
+        toastTrackedGlobally: uiT('ui.webviews.projectAnalysis.toast.trackedGlobally'),
+        toastTrackedInFile: uiT('ui.webviews.projectAnalysis.toast.trackedInFile'),
+        toastUntrackedGlobally: uiT('ui.webviews.projectAnalysis.toast.untrackedGlobally'),
+        toastUntrackedInFile: uiT('ui.webviews.projectAnalysis.toast.untrackedInFile'),
         toastActionFailed: uiT('ui.webviews.projectAnalysis.toast.actionFailed'),
+        sortBy: uiT('ui.webviews.projectAnalysis.sortBy'),
+        sortedAscendingTitle: uiT('ui.webviews.projectAnalysis.sortedAscendingTitle'),
+        sortedDescendingTitle: uiT('ui.webviews.projectAnalysis.sortedDescendingTitle'),
+        visibleCountShown: uiT('ui.webviews.projectAnalysis.visibleCountShown'),
+        visibleCountShownWithHidden: uiT('ui.webviews.projectAnalysis.visibleCountShownWithHidden'),
     });
 }
 
@@ -978,6 +991,31 @@ function severityOptionLabel(severity: ProjectAnalysisResultRow['severity']): st
             return uiT('ui.webviews.globalSettings.option.information');
         default:
             return String(severity);
+    }
+}
+
+function evidenceKindLabel(kind: string): string {
+    switch (kind) {
+        case 'compile-error':
+            return uiT('ui.webviews.projectAnalysis.evidence.compileError');
+        case 'deterministic-runtime-error':
+            return uiT('ui.webviews.projectAnalysis.evidence.deterministicRuntimeError');
+        case 'runtime-risk':
+            return uiT('ui.webviews.projectAnalysis.evidence.runtimeRisk');
+        case 'style-policy':
+            return uiT('ui.webviews.projectAnalysis.evidence.stylePolicy');
+        case 'compile':
+            return uiT('ui.webviews.projectAnalysis.evidence.compile');
+        case 'runtime':
+            return uiT('ui.webviews.projectAnalysis.evidence.runtime');
+        case 'analysis':
+            return uiT('ui.webviews.projectAnalysis.evidence.analysis');
+        case 'structural':
+            return uiT('ui.webviews.projectAnalysis.evidence.structural');
+        case 'unknown':
+            return uiT('ui.webviews.projectAnalysis.evidence.unknown');
+        default:
+            return kind;
     }
 }
 

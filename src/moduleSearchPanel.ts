@@ -13,6 +13,7 @@ import { moduleSearchChangePreview, moduleSearchPreviewer, moduleSearchReplaceme
     type ModuleSearchMatch, type ModuleSearchQuery } from './moduleSearchModel';
 import { hasActiveUiMessages, onDidChangeUiLanguage, uiT } from './uiI18n';
 import './uiI18nWebviewsCatalog';
+import './uiI18nPolishBatch1Catalog';
 
 const MAX_MATCHES = 5000;
 const MAX_MODULE_LENGTH = 2_000_000;
@@ -347,16 +348,46 @@ export class ModuleSearchPanel implements vscode.Disposable {
 
 export function renderModuleSearchHtml(): string {
     const worker = readExtensionTextAsset('assets/webview/moduleSearchWorker.js');
-    const ui = localizeModuleSearchScript(readExtensionTextAsset('assets/webview/moduleSearch.js'));
+    const ui = readExtensionTextAsset('assets/webview/moduleSearch.js');
+    const i18nBootstrap = `window.__xlideI18n = ${scriptJson(moduleSearchI18nMessages())};\n`;
     return renderStarfallWebviewHtml({
         htmlAssetPath: 'assets/webview/moduleSearch.html',
         title: uiT('ui.webviews.moduleSearch.panelTitle'),
         headOptions: { workerSrc: 'blob:' },
-        js: ui,
+        js: i18nBootstrap + ui,
         jsSlotName: 'script',
         slots: { worker: scriptJson(worker) },
         transformLocalizedHtml: localizeModuleSearchHtml,
     });
+}
+
+function moduleSearchI18nMessages(): Record<string, string> {
+    return {
+        previewSelected: uiT('ui.webviews.moduleSearch.previewSelected'),
+        previewSelectedCount: uiT('ui.webviews.moduleSearch.previewSelectedCount'),
+        searchAgainStatus: uiT('ui.webviews.moduleSearch.searchAgainStatus'),
+        workerFailed: uiT('ui.webviews.moduleSearch.workerFailed'),
+        scopeProjectNamed: uiT('ui.webviews.moduleSearch.scopeProjectNamed'),
+        scopeProject: uiT('ui.webviews.moduleSearch.scopeProject'),
+        scopeModuleNamed: uiT('ui.webviews.moduleSearch.scopeModuleNamed'),
+        scopeModule: uiT('ui.webviews.moduleSearch.scopeModule'),
+        searchingStatus: uiT('ui.webviews.moduleSearch.searchingStatus'),
+        selectMatchAria: uiT('ui.webviews.moduleSearch.selectMatchAria'),
+        lineLabel: uiT('ui.webviews.moduleSearch.lineLabel'),
+        previewOne: uiT('ui.webviews.moduleSearch.previewOne'),
+        matchesFoundSearching: uiT('ui.webviews.moduleSearch.matchesFoundSearching'),
+        matchesDone: uiT('ui.webviews.moduleSearch.matchesDone'),
+        matchesDoneIncomplete: uiT('ui.webviews.moduleSearch.matchesDoneIncomplete'),
+        before: uiT('ui.webviews.moduleSearch.before'),
+        after: uiT('ui.webviews.moduleSearch.after'),
+        insertionPoint: uiT('ui.webviews.moduleSearch.insertionPoint'),
+        deleted: uiT('ui.webviews.moduleSearch.deleted'),
+        changeTruncated: uiT('ui.webviews.moduleSearch.changeTruncated'),
+        contextShortened: uiT('ui.webviews.moduleSearch.contextShortened'),
+        previewSummary: uiT('ui.webviews.moduleSearch.previewSummary'),
+        stoppedStatus: uiT('ui.webviews.moduleSearch.stoppedStatus'),
+        appliedStatus: uiT('ui.webviews.moduleSearch.appliedStatus'),
+    };
 }
 
 function localizeModuleSearchHtml(html: string): string {
@@ -393,34 +424,6 @@ function localizeModuleSearchHtml(html: string): string {
         ['aria-label="Search results"', `aria-label="${escapeAttr(uiT('ui.webviews.moduleSearch.resultsAria'))}"`],
     ];
     let out = html;
-    for (const [target, replacement] of replacements) {
-        out = out.replace(target, () => replacement);
-    }
-    return out;
-}
-
-function localizeModuleSearchScript(js: string): string {
-    if (!hasActiveUiMessages()) {
-        return js;
-    }
-    const jsLiteral = (key: string): string => scriptJson(uiT(key));
-    const replacements: ReadonlyArray<readonly [string, string]> = [
-        [
-            "const previewSelectedLabel = 'Preview selected'",
-            `const previewSelectedLabel = ${jsLiteral('ui.webviews.moduleSearch.previewSelected')}`,
-        ],
-        ["'Search again to update results.'", jsLiteral('ui.webviews.moduleSearch.searchAgainStatus')],
-        [": 'Selected project'", `: ${jsLiteral('ui.webviews.moduleSearch.scopeProject')}`],
-        [": 'Selected module'", `: ${jsLiteral('ui.webviews.moduleSearch.scopeModule')}`],
-        ["'Searching\u2026'", jsLiteral('ui.webviews.moduleSearch.searchingStatus')],
-        ["'Preview replacement'", jsLiteral('ui.webviews.moduleSearch.previewOne')],
-        ["['before', 'Before', '\u2212']", `['before', ${jsLiteral('ui.webviews.moduleSearch.before')}, '\u2212']`],
-        ["['after', 'After', '+']", `['after', ${jsLiteral('ui.webviews.moduleSearch.after')}, '+']`],
-        ["'(insertion point)' : '(deleted)'", `${jsLiteral('ui.webviews.moduleSearch.insertionPoint')} : ${jsLiteral('ui.webviews.moduleSearch.deleted')}`],
-        ["'Surrounding context shortened.'", jsLiteral('ui.webviews.moduleSearch.contextShortened')],
-        ["'Search stopped. Run Search to refresh.'", jsLiteral('ui.webviews.moduleSearch.stoppedStatus')],
-    ];
-    let out = js;
     for (const [target, replacement] of replacements) {
         out = out.replace(target, () => replacement);
     }

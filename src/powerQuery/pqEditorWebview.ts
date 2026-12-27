@@ -26,6 +26,7 @@ import { projectIdentityKey } from '../projectIdentity';
 import { bridgeWebviewMessages, createXlideWebviewPanel } from '../webview/panelRegistry';
 import { getActiveUiLanguage, getActiveUiTextDirection, getUiMessageSlice, onDidChangeUiLanguage, uiT } from '../uiI18n';
 import '../uiI18nWebviewsCatalog';
+import '../uiI18nPolishBatch3Catalog';
 import {
 	buildLetFormula,
 	extractAppliedSteps,
@@ -297,13 +298,49 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 				return;
 			}
 			this._lastPreview = result;
-			const stepSuffix = opts.stepName ? ` @ step "${opts.stepName}"` : '';
-			const timing = result.elapsedMs !== undefined
-				? ` in ${result.elapsedMs}ms${result.sessionReused ? ' (warm)' : ''}`
-				: '';
-			const statusMessage = result.source === 'excel-com'
-				? `Previewed "${queryName}"${stepSuffix} (${result.totalRowCount ?? result.rows.length} rows${timing}).`
-				: result.message ?? uiT('ui.webviews.pqEditor.previewComplete');
+			const rows = result.totalRowCount ?? result.rows.length;
+			let statusMessage: string;
+			if (result.source === 'excel-com') {
+				if (opts.stepName) {
+					if (result.elapsedMs !== undefined) {
+						statusMessage = result.sessionReused
+							? uiT('ui.webviews.pqEditor.previewedStepRowsTimedWarm', {
+								queryName,
+								stepName: opts.stepName,
+								rows,
+								ms: result.elapsedMs,
+							})
+							: uiT('ui.webviews.pqEditor.previewedStepRowsTimed', {
+								queryName,
+								stepName: opts.stepName,
+								rows,
+								ms: result.elapsedMs,
+							});
+					} else {
+						statusMessage = uiT('ui.webviews.pqEditor.previewedStepRows', {
+							queryName,
+							stepName: opts.stepName,
+							rows,
+						});
+					}
+				} else if (result.elapsedMs !== undefined) {
+					statusMessage = result.sessionReused
+						? uiT('ui.webviews.pqEditor.previewedRowsTimedWarm', {
+							queryName,
+							rows,
+							ms: result.elapsedMs,
+						})
+						: uiT('ui.webviews.pqEditor.previewedRowsTimed', {
+							queryName,
+							rows,
+							ms: result.elapsedMs,
+						});
+				} else {
+					statusMessage = uiT('ui.webviews.pqEditor.previewedRows', { queryName, rows });
+				}
+			} else {
+				statusMessage = result.message ?? uiT('ui.webviews.pqEditor.previewComplete');
+			}
 			this._post({
 				type: 'previewResult',
 				preview: result,
@@ -384,7 +421,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 			outcome: 'succeeded',
 			projectPath: this._projectPath,
 			moduleName: queryName,
-			summary: `Saved Power Query "${queryName}".`,
+			summary: uiT('ui.webviews.pqEditor.fs.savedQuery', { queryName }),
 		});
 		this._selfWriting = true;
 		try {
@@ -430,7 +467,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 
 				case 'confirmDiscard': {
 					const requestId = String(msg.requestId ?? '');
-					const queryName = String(msg.queryName ?? this._selectedQueryName ?? 'current query');
+					const queryName = String(msg.queryName ?? this._selectedQueryName ?? uiT('ui.webviews.pqEditor.currentQueryFallback'));
 					const saveLabel = uiT('ui.webviews.pqEditor.save');
 					const discardLabel = uiT('ui.webviews.pqEditor.discardButton');
 					const choice = await vscode.window.showWarningMessage(
@@ -527,7 +564,7 @@ class PowerQueryEditorPanel implements vscode.Disposable {
 
 				case 'copyPreviewText': {
 					const text = String(msg.text ?? '');
-					const label = String(msg.label ?? 'data');
+					const label = String(msg.label ?? uiT('ui.webviews.pqEditor.copyDataFallback'));
 					await vscode.env.clipboard.writeText(text);
 					this._post({ type: 'status', message: uiT('ui.webviews.pqEditor.copiedToClipboard', { label }) });
 					return;

@@ -31,6 +31,7 @@ import type { ShapeEdit, ShapeInfo } from './vba/shapes';
 import { canRunMacro } from './vba/shapeCapabilities';
 import { onDidChangeUiLanguage, uiT } from './uiI18n';
 import './uiI18nWebviewsCatalog';
+import './uiI18nPolishBatch2Catalog';
 
 export interface ShapeEditorDeps {
 	bridge: ProjectEngine;
@@ -353,6 +354,31 @@ export function renderShapeEditorHtml(model: ShapeEditorWebviewModel): string {
 		adding: uiT('ui.webviews.shapeEditor.ui.adding'),
 		saving: uiT('ui.webviews.shapeEditor.ui.saving'),
 		deleting: uiT('ui.webviews.shapeEditor.ui.deleting'),
+		addSubtitle: uiT('ui.webviews.shapeEditor.ui.addSubtitle'),
+		editSubtitle: uiT('ui.webviews.shapeEditor.ui.editSubtitle'),
+		nameHintAuto: uiT('ui.webviews.shapeEditor.ui.nameHintAuto'),
+		stackBack: uiT('ui.webviews.shapeEditor.ui.stackBack'),
+		stackFront: uiT('ui.webviews.shapeEditor.ui.stackFront'),
+		stackPosition: uiT('ui.webviews.shapeEditor.ui.stackPosition'),
+		macroNotPublicSub: uiT('ui.webviews.shapeEditor.ui.macroNotPublicSub'),
+		'dash.solid': uiT('ui.webviews.shapeEditor.ui.dash.solid'),
+		'dash.dot': uiT('ui.webviews.shapeEditor.ui.dash.dot'),
+		'dash.dash': uiT('ui.webviews.shapeEditor.ui.dash.dash'),
+		'dash.lgDash': uiT('ui.webviews.shapeEditor.ui.dash.lgDash'),
+		'dash.dashDot': uiT('ui.webviews.shapeEditor.ui.dash.dashDot'),
+		'dash.lgDashDot': uiT('ui.webviews.shapeEditor.ui.dash.lgDashDot'),
+		'dash.lgDashDotDot': uiT('ui.webviews.shapeEditor.ui.dash.lgDashDotDot'),
+		'dash.sysDash': uiT('ui.webviews.shapeEditor.ui.dash.sysDash'),
+		'dash.sysDot': uiT('ui.webviews.shapeEditor.ui.dash.sysDot'),
+		'dash.sysDashDot': uiT('ui.webviews.shapeEditor.ui.dash.sysDashDot'),
+		'dash.sysDashDotDot': uiT('ui.webviews.shapeEditor.ui.dash.sysDashDotDot'),
+		'look.auto': uiT('ui.webviews.shapeEditor.ui.look.auto'),
+		'look.fillNone': uiT('ui.webviews.shapeEditor.ui.look.fillNone'),
+		'look.fillSolid': uiT('ui.webviews.shapeEditor.ui.look.fillSolid'),
+		'look.fillOther': uiT('ui.webviews.shapeEditor.ui.look.fillOther'),
+		'look.lineNone': uiT('ui.webviews.shapeEditor.ui.look.lineNone'),
+		'look.lineSolid': uiT('ui.webviews.shapeEditor.ui.look.lineSolid'),
+		'look.lineOther': uiT('ui.webviews.shapeEditor.ui.look.lineOther'),
 	});
 
 	return renderStarfallWebviewHtml({

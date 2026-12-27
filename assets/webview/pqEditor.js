@@ -1,6 +1,14 @@
 const vscode = acquireVsCodeApi();
 let I18N = xlideWebview.readJson('xlide-i18n', {});
-const i18n = (k, fb) => I18N[k] || fb;
+const i18n = (k, fb, vars) => {
+    const template = typeof I18N[k] === 'string' && I18N[k].length > 0 ? I18N[k] : fb;
+    if (!vars || typeof vars !== 'object') {
+        return template;
+    }
+    return template.replace(/\{([A-Za-z0-9_]+)\}/g, (match, name) =>
+        Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : match,
+    );
+};
 const esc = xlideWebview.escapeHtml;
 let state = null;
 let activeTab = 'preview';
@@ -40,7 +48,7 @@ function showError(msg) {
     $('errorBannerText').textContent = msg;
     banner.hidden = false;
     banner.dataset.state = 'open';
-    setStatus('Error: ' + msg);
+    setStatus(i18n('errorStatus', 'Error: {message}', { message: msg }));
 }
 
 function clearError() {
@@ -172,12 +180,12 @@ function renderQueries() {
     const renderRow = (q, depth) => {
         const sel = state.selectedQuery && state.selectedQuery.name === q.name;
         const badge = q.isParameter
-            ? 'param'
+            ? i18n('badgeParam', 'param')
             : q.isFunction
-              ? 'fn'
+              ? i18n('badgeFunction', 'fn')
               : q.stepCount === 1
                 ? i18n('oneStep', '1 step')
-                : q.stepCount + ' steps';
+                : i18n('manySteps', '{count} steps', { count: q.stepCount });
         const tip = q.name + ' (' + badge + ')' + (q.description ? '\n' + q.description : '');
         const depthAttr = ' data-depth="' + Math.min(depth, 8) + '"';
         return (
@@ -247,12 +255,20 @@ function renderQueries() {
             esc(g.id) +
             '" data-gname="' +
             esc(g.name) +
-            '" title="Rename group" aria-label="Rename group">✎</button>' +
+            '" title="' +
+            esc(i18n('renameGroupAria', 'Rename group')) +
+            '" aria-label="' +
+            esc(i18n('renameGroupAria', 'Rename group')) +
+            '">✎</button>' +
             '<button data-sf="xlide-btn compact" data-gop="delete" data-gid="' +
             esc(g.id) +
             '" data-gname="' +
             esc(g.name) +
-            '" title="Delete group" aria-label="Delete group">×</button>' +
+            '" title="' +
+            esc(i18n('deleteGroupAria', 'Delete group')) +
+            '" aria-label="' +
+            esc(i18n('deleteGroupAria', 'Delete group')) +
+            '">×</button>' +
             '</span></div>';
         if (!isCollapsed) {
             for (const child of childGroups) {
@@ -304,9 +320,9 @@ function renderQueries() {
         });
         hdr.addEventListener('contextmenu', (ev) => {
             ev.preventDefault();
-            showContextMenu(ev.clientX, ev.clientY, 'Group: ' + gname, [
+            showContextMenu(ev.clientX, ev.clientY, i18n('ctxGroupHeader', 'Group: {name}', { name: gname }), [
                 {
-                    label: 'Rename Group...',
+                    label: i18n('ctxRenameGroup', 'Rename Group...'),
                     run: () => vscode.postMessage({ type: 'renameGroup', groupId: gid, currentName: gname }),
                 },
                 {
@@ -339,7 +355,7 @@ function renderQueries() {
         });
         el.addEventListener('contextmenu', (ev) => {
             ev.preventDefault();
-            showContextMenu(ev.clientX, ev.clientY, 'Query: ' + qName, [
+            showContextMenu(ev.clientX, ev.clientY, i18n('ctxQueryHeader', 'Query: {name}', { name: qName }), [
                 {
                     label: i18n('openMCode', 'Open M Code (IntelliSense)'),
                     run: () =>
@@ -347,17 +363,17 @@ function renderQueries() {
                 },
                 { sep: true },
                 {
-                    label: 'Rename Query...',
+                    label: i18n('ctxRenameQuery', 'Rename Query...'),
                     run: () =>
                         confirmDiscardIfDirty(() => vscode.postMessage({ type: 'renameQuery', queryName: qName })),
                 },
                 {
-                    label: 'Duplicate Query...',
+                    label: i18n('ctxDuplicateQuery', 'Duplicate Query...'),
                     run: () =>
                         confirmDiscardIfDirty(() => vscode.postMessage({ type: 'duplicateQuery', queryName: qName })),
                 },
                 {
-                    label: 'Delete Query',
+                    label: i18n('ctxDeleteQuery', 'Delete Query'),
                     run: () =>
                         confirmDiscardIfDirty(() => vscode.postMessage({ type: 'deleteQuery', queryName: qName })),
                 },
@@ -392,11 +408,20 @@ function renderDiagnosticsPanel() {
         list.innerHTML = '';
         return;
     }
-    badge.textContent = errs + ' err, ' + warns + ' warn (' + lastDiagnostics.length + ' total)';
+    badge.textContent = i18n('diagnosticsSummary', '{errors} err, {warnings} warn ({total} total)', {
+        errors: errs,
+        warnings: warns,
+        total: lastDiagnostics.length,
+    });
     list.hidden = false;
     if (sash) sash.hidden = false;
     list.textContent = '';
     const diagFrag = document.createDocumentFragment();
+    const sevLabels = {
+        error: i18n('diagSeverityError', 'ERROR'),
+        warning: i18n('diagSeverityWarning', 'WARNING'),
+        info: i18n('diagSeverityInfo', 'INFO'),
+    };
     for (const d of lastDiagnostics) {
         const row = document.createElement('div');
         row.className = 'diag-row';
@@ -408,10 +433,13 @@ function renderDiagnosticsPanel() {
         } else {
             sevSpan.className = 'diag-sev-info';
         }
-        sevSpan.textContent = String(d.severity || '').toUpperCase();
+        sevSpan.textContent = sevLabels[d.severity] || String(d.severity || '').toUpperCase();
         const locSpan = document.createElement('span');
         locSpan.className = 'q-meta';
-        locSpan.textContent = 'Ln ' + Number(d.line) + ':' + Number(d.col);
+        locSpan.textContent = i18n('diagnosticLocation', 'Ln {line}:{col}', {
+            line: Number(d.line),
+            col: Number(d.col),
+        });
         const msgSpan = document.createElement('span');
         msgSpan.textContent = String(d.message || '');
         row.appendChild(sevSpan);
@@ -465,14 +493,23 @@ function renderCenter() {
     const q = state.selectedQuery;
     if (activeTab === 'preview') {
         if (previewLoading) {
-            const stepTag = previewLoadingStep ? ' @ step <strong>' + esc(previewLoadingStep) + '</strong>' : '';
+            const evalHtml = previewLoadingStep
+                ? esc(i18n('evaluatingPreviewAtStep', 'Evaluating {query} @ step {step} in Excel...')).replace(
+                      /\{(query|step)\}/g,
+                      (_, token) =>
+                          token === 'query'
+                              ? '<strong>' + esc(q.name) + '</strong>'
+                              : '<strong>' + esc(previewLoadingStep) + '</strong>',
+                  )
+                : esc(i18n('evaluatingPreview', 'Evaluating {query} in Excel...')).replace(
+                      '{query}',
+                      () => '<strong>' + esc(q.name) + '</strong>',
+                  );
             el.innerHTML =
                 '<div class="empty-state">' +
-                '<p><span class="spinner"></span>Evaluating <strong>' +
-                esc(q.name) +
-                '</strong>' +
-                stepTag +
-                ' in Excel...</p>' +
+                '<p><span class="spinner"></span>' +
+                evalHtml +
+                '</p>' +
                 '<button id="btnCancelPreview" data-sf="xlide-btn compact">' +
                 esc(i18n('cancel', 'Cancel')) +
                 '</button>' +
@@ -502,11 +539,19 @@ function renderCenter() {
             if (b) b.addEventListener('click', () => triggerPreview());
             return;
         }
-        const sourceLabel = p.source === 'excel-com' ? 'Excel COM' : 'Offline literal';
+        const sourceLabel =
+            p.source === 'excel-com'
+                ? i18n('sourceExcelCom', 'Excel COM')
+                : i18n('sourceOfflineLiteral', 'Offline literal');
         const badgeClass = p.source === 'excel-com' ? 'badge excel' : 'badge';
         const timingInfo =
-            typeof p.elapsedMs === 'number' ? ' | ' + p.elapsedMs + 'ms' + (p.sessionReused ? ' warm' : '') : '';
-        const stepInfo = p.stepName ? ' | Step: ' + p.stepName : '';
+            typeof p.elapsedMs === 'number'
+                ? ' | ' +
+                  (p.sessionReused
+                      ? i18n('timingMsWarm', '{ms}ms warm', { ms: p.elapsedMs })
+                      : i18n('timingMs', '{ms}ms', { ms: p.elapsedMs }))
+                : '';
+        const stepInfo = p.stepName ? ' | ' + i18n('stepInfoSuffix', 'Step: {stepName}', { stepName: p.stepName }) : '';
 
         const computeDisplayRows = () => {
             const term = previewRowFilter.trim().toLowerCase();
@@ -547,24 +592,34 @@ function renderCenter() {
                 : t === 'logical'
                   ? 'T/F'
                   : t === 'date'
-                    ? 'Date'
+                    ? i18n('typeBadgeDate', 'Date')
                     : t === 'text'
                       ? 'ABC'
                       : t === 'mixed'
-                        ? 'Any'
-                        : 'Null';
+                        ? i18n('typeBadgeAny', 'Any')
+                        : i18n('typeBadgeNull', 'Null');
         const profiles = p.profiles || [];
 
         const stepBannerHtml =
             p.stepName && q.steps.length > 1
                 ? (() => {
                       const sIdx = q.steps.findIndex((s) => s.name.toLowerCase() === p.stepName.toLowerCase());
-                      const posText = sIdx >= 0 ? ' (' + (sIdx + 1) + ' of ' + q.steps.length + ')' : '';
+                      const bannerHtml =
+                          sIdx >= 0
+                              ? esc(
+                                    i18n(
+                                        'previewingStepBannerOf',
+                                        'Previewing intermediate step {step} ({index} of {total})',
+                                        { index: sIdx + 1, total: q.steps.length },
+                                    ),
+                                ).replace('{step}', () => '<strong>' + esc(p.stepName) + '</strong>')
+                              : esc(i18n('previewingStepBanner', 'Previewing intermediate step {step}')).replace(
+                                    '{step}',
+                                    () => '<strong>' + esc(p.stepName) + '</strong>',
+                                );
                       return (
-                          '<div class="step-banner"><span>Previewing intermediate step <strong>' +
-                          esc(p.stepName) +
-                          '</strong>' +
-                          posText +
+                          '<div class="step-banner"><span>' +
+                          bannerHtml +
                           '</span>' +
                           '<button id="btnPreviewFinal" data-sf="xlide-btn compact primary">' +
                           esc(i18n('previewFinalOutput', 'Preview Final Output')) +
@@ -592,9 +647,11 @@ function renderCenter() {
                                     '"' +
                                     (isEmpty ? ' class="cell-empty"' : '') +
                                     ' title="' +
-                                    esc(val) +
-                                    ' (right-click for actions)">' +
-                                    (isEmpty ? '(empty)' : esc(val)) +
+                                    esc(
+                                        i18n('cellActionsTooltip', '{value} (right-click for actions)', { value: val }),
+                                    ) +
+                                    '">' +
+                                    (isEmpty ? esc(i18n('emptyCell', '(empty)')) : esc(val)) +
                                     '</td>'
                                 );
                             })
@@ -605,19 +662,23 @@ function renderCenter() {
 
         const countSummary = (rowsList) => {
             const term = previewRowFilter.trim();
-            return (
-                p.columns.length +
-                ' columns, ' +
-                rowsList.length +
-                (term ? ' / ' + p.rows.length + ' matched' : '') +
-                ' of ' +
-                (p.totalRowCount ?? p.rows.length) +
-                ' rows' +
-                (p.truncated ? ' (capped)' : '') +
-                stepInfo +
-                timingInfo +
-                (p.message ? ' | ' + p.message : '')
-            );
+            const total = p.totalRowCount ?? p.rows.length;
+            let summary = term
+                ? i18n('previewCountMatched', '{columns} columns, {shown} / {loaded} matched of {total} rows', {
+                      columns: p.columns.length,
+                      shown: rowsList.length,
+                      loaded: p.rows.length,
+                      total,
+                  })
+                : i18n('previewCount', '{columns} columns, {shown} of {total} rows', {
+                      columns: p.columns.length,
+                      shown: rowsList.length,
+                      total,
+                  });
+            if (p.truncated) {
+                summary = i18n('previewCountCapped', '{summary} (capped)', { summary });
+            }
+            return summary + stepInfo + timingInfo + (p.message ? ' | ' + p.message : '');
         };
 
         const filterPlaceholder = esc(i18n('filterPreviewPlaceholder', 'Filter preview rows...'));
@@ -631,7 +692,9 @@ function renderCenter() {
             '" aria-label="' +
             filterPlaceholder +
             '" />' +
-            '<select id="previewMaxRowsSel" data-sf="xlide-select" aria-label="Max preview rows">' +
+            '<select id="previewMaxRowsSel" data-sf="xlide-select" aria-label="' +
+            esc(i18n('maxPreviewRowsAria', 'Max preview rows')) +
+            '">' +
             [50, 100, 200, 500, 1000]
                 .map(
                     (n) =>
@@ -640,29 +703,41 @@ function renderCenter() {
                         '"' +
                         (previewMaxRows === n ? ' selected' : '') +
                         '>' +
-                        n +
-                        ' rows</option>',
+                        esc(i18n('previewRowsOption', '{count} rows', { count: n })) +
+                        '</option>',
                 )
                 .join('') +
             '</select>' +
-            '<button id="btnToggleQuality" data-sf="xlide-btn compact" title="Toggle column type & quality profiling">' +
+            '<button id="btnToggleQuality" data-sf="xlide-btn compact" title="' +
+            esc(i18n('toggleQualityTitle', 'Toggle column type & quality profiling')) +
+            '">' +
             esc(showColumnQuality ? i18n('hideQuality', 'Hide Quality') : i18n('columnQuality', 'Column Quality')) +
             '</button>' +
-            '<button id="btnToggleWrap" data-sf="xlide-btn compact" title="Toggle wrapping long cell text">' +
+            '<button id="btnToggleWrap" data-sf="xlide-btn compact" title="' +
+            esc(i18n('toggleWrapTitle', 'Toggle wrapping long cell text')) +
+            '">' +
             esc(wrapGridCells ? i18n('noWrap', 'No Wrap') : i18n('wrapText', 'Wrap Text')) +
             '</button>' +
-            '<label class="chk" title="Automatically re-run Excel live preview after right-click grid transforms"><input id="chkAutoRefresh" type="checkbox"' +
+            '<label class="chk" title="' +
+            esc(i18n('autoPreviewTitle', 'Automatically re-run Excel live preview after right-click grid transforms')) +
+            '"><input id="chkAutoRefresh" type="checkbox"' +
             (autoRefreshPreview ? ' checked' : '') +
             ' />' +
             esc(i18n('autoPreview', 'Auto-preview')) +
             '</label>' +
-            '<button id="btnCopyTsv" data-sf="xlide-btn compact" title="Copy visible grid as TSV">' +
+            '<button id="btnCopyTsv" data-sf="xlide-btn compact" title="' +
+            esc(i18n('copyTsvTitle', 'Copy visible grid as TSV')) +
+            '">' +
             esc(i18n('copyTsv', 'Copy TSV')) +
             '</button>' +
-            '<button id="btnCopyCsv" data-sf="xlide-btn compact" title="Copy visible grid as CSV">' +
+            '<button id="btnCopyCsv" data-sf="xlide-btn compact" title="' +
+            esc(i18n('copyCsvTitle', 'Copy visible grid as CSV')) +
+            '">' +
             esc(i18n('copyCsv', 'Copy CSV')) +
             '</button>' +
-            '<button id="btnCopyMd" data-sf="xlide-btn compact" title="Copy visible grid as Markdown table">' +
+            '<button id="btnCopyMd" data-sf="xlide-btn compact" title="' +
+            esc(i18n('copyMdTitle', 'Copy visible grid as Markdown table')) +
+            '">' +
             esc(i18n('copyMd', 'Copy MD')) +
             '</button>' +
             '</div>' +
@@ -683,25 +758,51 @@ function renderCenter() {
                     const prof = profiles[ci];
                     const arrow = sortColIdx === ci ? (sortDir === 1 ? ' ▲' : ' ▼') : '';
                     let qualHtml = '';
-                    let tip = c + ' (click to sort, right-click for M step actions)';
+                    let tip = i18n('colHeaderTooltip', '{column} (click to sort, right-click for M step actions)', {
+                        column: c,
+                    });
                     if (showColumnQuality && prof) {
                         const total = Math.max(1, prof.nonNullCount + prof.emptyCount + prof.errorCount);
                         const okPct = Math.round((prof.nonNullCount / total) * 100);
                         const empPct = Math.round((prof.emptyCount / total) * 100);
                         const errPct = Math.max(0, 100 - okPct - empPct);
                         tip =
-                            c +
-                            ' | Type: ' +
-                            prof.inferredType +
-                            ' | Valid: ' +
-                            prof.nonNullCount +
-                            ', Empty: ' +
-                            prof.emptyCount +
-                            ', Errors: ' +
-                            prof.errorCount +
-                            ', Distinct: ' +
-                            prof.distinctCount +
-                            (prof.min !== undefined ? ' | Range: ' + prof.min + ' .. ' + prof.max : '');
+                            prof.min !== undefined
+                                ? i18n(
+                                      'colProfileTooltipWithRange',
+                                      '{column} | Type: {type} | Valid: {valid}, Empty: {empty}, Errors: {errors}, Distinct: {distinct} | Range: {min} .. {max}',
+                                      {
+                                          column: c,
+                                          type: prof.inferredType,
+                                          valid: prof.nonNullCount,
+                                          empty: prof.emptyCount,
+                                          errors: prof.errorCount,
+                                          distinct: prof.distinctCount,
+                                          min: prof.min,
+                                          max: prof.max,
+                                      },
+                                  )
+                                : i18n(
+                                      'colProfileTooltip',
+                                      '{column} | Type: {type} | Valid: {valid}, Empty: {empty}, Errors: {errors}, Distinct: {distinct}',
+                                      {
+                                          column: c,
+                                          type: prof.inferredType,
+                                          valid: prof.nonNullCount,
+                                          empty: prof.emptyCount,
+                                          errors: prof.errorCount,
+                                          distinct: prof.distinctCount,
+                                      },
+                                  );
+                        const qualParts = [
+                            i18n('qualDistinct', '{count} distinct', { count: Number(prof.distinctCount) }),
+                        ];
+                        if (Number(prof.emptyCount) > 0) {
+                            qualParts.push(i18n('qualEmpty', '{count} empty', { count: Number(prof.emptyCount) }));
+                        }
+                        if (Number(prof.errorCount) > 0) {
+                            qualParts.push(i18n('qualErr', '{count} err', { count: Number(prof.errorCount) }));
+                        }
                         qualHtml =
                             '<div class="qual-bar"><div class="qual-ok" data-w="' +
                             Number(okPct) +
@@ -711,10 +812,7 @@ function renderCenter() {
                             Number(errPct) +
                             '"></div></div>' +
                             '<div class="qual-meta">' +
-                            Number(prof.distinctCount) +
-                            ' distinct' +
-                            (Number(prof.emptyCount) > 0 ? ', ' + Number(prof.emptyCount) + ' empty' : '') +
-                            (Number(prof.errorCount) > 0 ? ', ' + Number(prof.errorCount) + ' err' : '') +
+                            esc(qualParts.join(', ')) +
                             '</div>';
                     }
                     const pill = prof ? '<span class="type-pill">' + esc(typeBadge(prof.inferredType)) + '</span>' : '';
@@ -760,16 +858,21 @@ function renderCenter() {
                 const shortVal = val.length > 24 ? val.slice(0, 23) + '…' : val;
                 showContextMenu(ev.clientX, ev.clientY, colName, [
                     {
-                        label: 'Copy Value',
-                        run: () => vscode.postMessage({ type: 'copyPreviewText', label: 'cell value', text: val }),
+                        label: i18n('ctxCopyValue', 'Copy Value'),
+                        run: () =>
+                            vscode.postMessage({
+                                type: 'copyPreviewText',
+                                label: i18n('copyLabelCellValue', 'cell value'),
+                                text: val,
+                            }),
                     },
                     { sep: true },
                     {
-                        label: 'Filter Equals "' + shortVal + '"',
+                        label: i18n('ctxFilterEquals', 'Filter Equals "{value}"', { value: shortVal }),
                         run: () => runGridAction('filterEquals', colName, { value: val, inferredType }),
                     },
                     {
-                        label: 'Filter Does Not Equal "' + shortVal + '"',
+                        label: i18n('ctxFilterNotEquals', 'Filter Does Not Equal "{value}"', { value: shortVal }),
                         run: () => runGridAction('filterNotEquals', colName, { value: val, inferredType }),
                     },
                 ]);
@@ -795,9 +898,11 @@ function renderCenter() {
                         tb.innerHTML =
                             '<tr><td colspan="' +
                             (p.columns.length + 1) +
-                            '" class="q-meta preview-empty-cell">No rows match &quot;' +
-                            esc(previewRowFilter.trim()) +
-                            '&quot; <button id="btnClearPreviewFilter" data-sf="xlide-btn compact" type="button">' +
+                            '" class="q-meta preview-empty-cell">' +
+                            esc(
+                                i18n('noRowsMatchFilter', 'No rows match "{term}"', { term: previewRowFilter.trim() }),
+                            ) +
+                            ' <button id="btnClearPreviewFilter" data-sf="xlide-btn compact" type="button">' +
                             esc(i18n('clearFilter', 'Clear filter')) +
                             '</button></td></tr>';
                         const clr = $('btnClearPreviewFilter');
@@ -899,7 +1004,11 @@ function renderCenter() {
             vscode.postMessage({ type: 'copyPreviewText', label: 'CSV', text: serializeGrid('csv') }),
         );
         $('btnCopyMd').addEventListener('click', () =>
-            vscode.postMessage({ type: 'copyPreviewText', label: 'Markdown table', text: serializeGrid('md') }),
+            vscode.postMessage({
+                type: 'copyPreviewText',
+                label: i18n('copyLabelMarkdownTable', 'Markdown table'),
+                text: serializeGrid('md'),
+            }),
         );
 
         el.querySelectorAll('table.grid th[data-ci]').forEach((th) => {
@@ -921,36 +1030,59 @@ function renderCenter() {
             });
             th.addEventListener('contextmenu', (ev) => {
                 ev.preventDefault();
-                showContextMenu(ev.clientX, ev.clientY, 'Column: ' + colName, [
-                    { label: 'Sort Ascending (M step)', run: () => runGridAction('sortAsc', colName) },
-                    { label: 'Sort Descending (M step)', run: () => runGridAction('sortDesc', colName) },
-                    { label: 'Filter Non-Empty (M step)', run: () => runGridAction('filterNonEmpty', colName) },
-                    { sep: true },
-                    {
-                        label: 'Change Type -> Text',
-                        run: () => runGridAction('changeType', colName, { mType: 'type text' }),
-                    },
-                    {
-                        label: 'Change Type -> Whole Number',
-                        run: () => runGridAction('changeType', colName, { mType: 'Int64.Type' }),
-                    },
-                    {
-                        label: 'Change Type -> Decimal Number',
-                        run: () => runGridAction('changeType', colName, { mType: 'type number' }),
-                    },
-                    {
-                        label: 'Change Type -> Date',
-                        run: () => runGridAction('changeType', colName, { mType: 'type date' }),
-                    },
-                    {
-                        label: 'Change Type -> Logical',
-                        run: () => runGridAction('changeType', colName, { mType: 'type logical' }),
-                    },
-                    { sep: true },
-                    { label: 'Rename Column...', run: () => runGridAction('renameColumn', colName) },
-                    { label: 'Remove Duplicates', run: () => runGridAction('removeDuplicates', colName) },
-                    { label: 'Remove Column', run: () => runGridAction('removeColumn', colName) },
-                ]);
+                showContextMenu(
+                    ev.clientX,
+                    ev.clientY,
+                    i18n('ctxColumnHeader', 'Column: {column}', { column: colName }),
+                    [
+                        {
+                            label: i18n('ctxSortAsc', 'Sort Ascending (M step)'),
+                            run: () => runGridAction('sortAsc', colName),
+                        },
+                        {
+                            label: i18n('ctxSortDesc', 'Sort Descending (M step)'),
+                            run: () => runGridAction('sortDesc', colName),
+                        },
+                        {
+                            label: i18n('ctxFilterNonEmpty', 'Filter Non-Empty (M step)'),
+                            run: () => runGridAction('filterNonEmpty', colName),
+                        },
+                        { sep: true },
+                        {
+                            label: i18n('ctxChangeTypeText', 'Change Type -> Text'),
+                            run: () => runGridAction('changeType', colName, { mType: 'type text' }),
+                        },
+                        {
+                            label: i18n('ctxChangeTypeWholeNumber', 'Change Type -> Whole Number'),
+                            run: () => runGridAction('changeType', colName, { mType: 'Int64.Type' }),
+                        },
+                        {
+                            label: i18n('ctxChangeTypeDecimalNumber', 'Change Type -> Decimal Number'),
+                            run: () => runGridAction('changeType', colName, { mType: 'type number' }),
+                        },
+                        {
+                            label: i18n('ctxChangeTypeDate', 'Change Type -> Date'),
+                            run: () => runGridAction('changeType', colName, { mType: 'type date' }),
+                        },
+                        {
+                            label: i18n('ctxChangeTypeLogical', 'Change Type -> Logical'),
+                            run: () => runGridAction('changeType', colName, { mType: 'type logical' }),
+                        },
+                        { sep: true },
+                        {
+                            label: i18n('ctxRenameColumn', 'Rename Column...'),
+                            run: () => runGridAction('renameColumn', colName),
+                        },
+                        {
+                            label: i18n('ctxRemoveDuplicates', 'Remove Duplicates'),
+                            run: () => runGridAction('removeDuplicates', colName),
+                        },
+                        {
+                            label: i18n('ctxRemoveColumn', 'Remove Column'),
+                            run: () => runGridAction('removeColumn', colName),
+                        },
+                    ],
+                );
             });
         });
         return;
@@ -960,7 +1092,9 @@ function renderCenter() {
         const cycles = state.graphCycles || [];
         const cycleBanner =
             cycles.length > 0
-                ? '<div class="cycle-warn"><strong>Static Analysis:</strong> ' +
+                ? '<div class="cycle-warn"><strong>' +
+                  esc(i18n('staticAnalysisLabel', 'Static Analysis:')) +
+                  '</strong> ' +
                   cycles.map((c) => esc(c.message)).join(' | ') +
                   '</div>'
                 : '';
@@ -1021,7 +1155,7 @@ function renderCenter() {
                 esc(n.name) +
                 '">' +
                 '<title>' +
-                esc(n.name + (inCycle ? ' (cyclic dependency)' : '')) +
+                esc(inCycle ? i18n('cyclicDependencyNode', '{name} (cyclic dependency)', { name: n.name }) : n.name) +
                 '</title>' +
                 '<rect x="' +
                 n.x +
@@ -1046,16 +1180,14 @@ function renderCenter() {
                 '</g>';
         }
         svg += '</svg></div>';
-        el.innerHTML =
-            cycleBanner +
-            '<div class="dep-summary">Upstream (' +
-            upstream.length +
-            ') -> <strong>' +
-            esc(q.name) +
-            '</strong> -> Downstream (' +
-            downstream.length +
-            '). Click any node to open it.</div>' +
-            svg;
+        const depSummaryHtml = esc(
+            i18n(
+                'depGraphSummary',
+                'Upstream ({upstream}) -> {query} -> Downstream ({downstream}). Click any node to open it.',
+                { upstream: upstream.length, downstream: downstream.length },
+            ),
+        ).replace('{query}', () => '<strong>' + esc(q.name) + '</strong>');
+        el.innerHTML = cycleBanner + '<div class="dep-summary">' + depSummaryHtml + '</div>' + svg;
         el.querySelectorAll('.dep-node').forEach((g) => {
             const go = () => {
                 const targetQ = g.getAttribute('data-q');
@@ -1089,10 +1221,16 @@ function renderCenter() {
         esc(i18n('zeroIssues', '0 issues')) +
         '</span>' +
         '</div>' +
-        '<textarea id="codeEditor" data-sf="xlide-textarea" dir="ltr" class="code-area" aria-label="Power Query M formula" spellcheck="false">' +
+        '<textarea id="codeEditor" data-sf="xlide-textarea" dir="ltr" class="code-area" aria-label="' +
+        esc(i18n('codeEditorAria', 'Power Query M formula')) +
+        '" spellcheck="false">' +
         esc(draftFormula) +
         '</textarea>' +
-        '<div id="sashDiag" class="sash sash-h diag-sash" role="separator" aria-orientation="horizontal" aria-label="Resize diagnostics panel" tabindex="0" title="Drag to resize diagnostics panel (double-click to reset)" hidden><span class="sash-grip" aria-hidden="true"><svg width="20" height="6" viewBox="0 0 20 6" fill="currentColor"><circle cx="4" cy="3" r="1.1"/><circle cx="10" cy="3" r="1.1"/><circle cx="16" cy="3" r="1.1"/></svg></span></div>' +
+        '<div id="sashDiag" class="sash sash-h diag-sash" role="separator" aria-orientation="horizontal" aria-label="' +
+        esc(i18n('sashDiagAria', 'Resize diagnostics panel')) +
+        '" tabindex="0" title="' +
+        esc(i18n('sashDiagTitle', 'Drag to resize diagnostics panel (double-click to reset)')) +
+        '" hidden><span class="sash-grip" aria-hidden="true"><svg width="20" height="6" viewBox="0 0 20 6" fill="currentColor"><circle cx="4" cy="3" r="1.1"/><circle cx="10" cy="3" r="1.1"/><circle cx="16" cy="3" r="1.1"/></svg></span></div>' +
         '<div id="diagList" class="diag-list" hidden></div>';
     wireDiagSash();
     const ta = $('codeEditor');
@@ -1214,23 +1352,35 @@ function renderSettings() {
             ) +
             '</div>';
     } else {
-        html += '<div role="listbox" aria-label="Applied Steps">';
+        html += '<div role="listbox" aria-label="' + esc(i18n('appliedSteps', 'Applied Steps')) + '">';
         q.steps.forEach((step, idx) => {
             const sel = idx === selectedStepIndex;
             const canUp = idx > 0;
             const canDown = idx < q.steps.length - 1;
             const canDel = q.steps.length > 1;
             const badges =
-                (step.isResult ? '<span class="type-pill" title="Query output step">result</span>' : '') +
+                (step.isResult
+                    ? '<span class="type-pill" title="' +
+                      esc(i18n('stepResultTitle', 'Query output step')) +
+                      '">' +
+                      esc(i18n('stepResultBadge', 'result')) +
+                      '</span>'
+                    : '') +
                 (state.preview && state.preview.stepName === step.name
-                    ? '<span class="type-pill" title="Currently previewed step">preview</span>'
+                    ? '<span class="type-pill" title="' +
+                      esc(i18n('stepPreviewTitle', 'Currently previewed step')) +
+                      '">' +
+                      esc(i18n('stepPreviewBadge', 'preview')) +
+                      '</span>'
                     : '');
             html +=
                 '<div class="step-item" data-sf="xlide-list-row" role="option" tabindex="0" aria-selected="' +
                 (sel ? 'true' : 'false') +
                 '" data-idx="' +
                 idx +
-                '" title="Double-click or F2 to rename; Delete to remove; Alt+Up/Down to reorder">' +
+                '" title="' +
+                esc(i18n('stepItemTitle', 'Double-click or F2 to rename; Delete to remove; Alt+Up/Down to reorder')) +
+                '">' +
                 '<span class="step-label" title="' +
                 esc(step.name) +
                 ' (' +
@@ -1244,23 +1394,43 @@ function renderSettings() {
                 '<span class="step-actions">' +
                 '<button data-sf="xlide-btn compact" data-op="previewStep" data-idx="' +
                 idx +
-                '" aria-label="Preview data at this step" title="Preview data at this step in Excel">▶</button>' +
+                '" aria-label="' +
+                esc(i18n('previewStepAria', 'Preview data at this step')) +
+                '" title="' +
+                esc(i18n('previewStepTitle', 'Preview data at this step in Excel')) +
+                '">▶</button>' +
                 '<button data-sf="xlide-btn compact" data-op="moveUp" data-idx="' +
                 idx +
-                '" aria-label="Move step up" title="Move Up"' +
+                '" aria-label="' +
+                esc(i18n('moveStepUpAria', 'Move step up')) +
+                '" title="' +
+                esc(i18n('moveStepUpTitle', 'Move Up')) +
+                '"' +
                 (canUp ? '' : ' disabled') +
                 '>↑</button>' +
                 '<button data-sf="xlide-btn compact" data-op="moveDown" data-idx="' +
                 idx +
-                '" aria-label="Move step down" title="Move Down"' +
+                '" aria-label="' +
+                esc(i18n('moveStepDownAria', 'Move step down')) +
+                '" title="' +
+                esc(i18n('moveStepDownTitle', 'Move Down')) +
+                '"' +
                 (canDown ? '' : ' disabled') +
                 '>↓</button>' +
                 '<button data-sf="xlide-btn compact" data-op="renameStep" data-idx="' +
                 idx +
-                '" aria-label="Rename step" title="Rename">✎</button>' +
+                '" aria-label="' +
+                esc(i18n('renameStepAria', 'Rename step')) +
+                '" title="' +
+                esc(i18n('rename', 'Rename')) +
+                '">✎</button>' +
                 '<button data-sf="xlide-btn compact" data-op="deleteStep" data-idx="' +
                 idx +
-                '" aria-label="Delete step" title="Delete"' +
+                '" aria-label="' +
+                esc(i18n('deleteStepAria', 'Delete step')) +
+                '" title="' +
+                esc(i18n('delete', 'Delete')) +
+                '"' +
                 (canDel ? '' : ' disabled') +
                 '>×</button>' +
                 '</span></div>';
@@ -1822,7 +1992,9 @@ window.addEventListener('message', (event) => {
         if (state.statusMessage) setStatus(state.statusMessage);
         else
             setStatus(
-                state.selectedQuery ? 'Editing "' + state.selectedQuery.name + '"' : i18n('readyStatus', 'Ready'),
+                state.selectedQuery
+                    ? i18n('editingQueryStatus', 'Editing "{queryName}"', { queryName: state.selectedQuery.name })
+                    : i18n('readyStatus', 'Ready'),
             );
         updateRibbonState();
         renderQueries();
@@ -1834,11 +2006,14 @@ window.addEventListener('message', (event) => {
         previewLoadingStep = msg.stepName || '';
         updateRibbonState();
         setStatus(
-            'Evaluating "' +
-                msg.queryName +
-                '"' +
-                (previewLoadingStep ? ' @ step "' + previewLoadingStep + '"' : '') +
-                ' in Excel...',
+            previewLoadingStep
+                ? i18n('evaluatingQueryAtStep', 'Evaluating "{queryName}" @ step "{stepName}" in Excel...', {
+                      queryName: msg.queryName,
+                      stepName: previewLoadingStep,
+                  })
+                : i18n('evaluatingQuery', 'Evaluating "{queryName}" in Excel...', {
+                      queryName: msg.queryName,
+                  }),
         );
         if (activeTab === 'preview') renderCenter();
     } else if (msg.type === 'previewDone') {
@@ -2024,6 +2199,7 @@ function applyI18n(msg) {
     if (qList) qList.scrollTop = prevQScroll;
 
     if (activeTab === 'code' && $('codeEditor')) {
+        $('codeEditor').setAttribute('aria-label', i18n('codeEditorAria', 'Power Query M formula'));
         if ($('btnFormatM')) $('btnFormatM').textContent = i18n('formatM', 'Format M');
         if ($('btnJumpCode'))
             $('btnJumpCode').textContent = i18n('openInVsCodeEditor', 'Open in VS Code Editor (Full IntelliSense)');

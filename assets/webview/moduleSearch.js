@@ -1,6 +1,19 @@
 (() => {
     const vscode = acquireVsCodeApi();
     const store = xlideWebview.createStateStore(vscode);
+    const i18nMessages = window.__xlideI18n && typeof window.__xlideI18n === 'object' ? window.__xlideI18n : {};
+    function t(key, vars) {
+        let template = Object.prototype.hasOwnProperty.call(i18nMessages, key) ? i18nMessages[key] : key;
+        if (typeof template !== 'string') {
+            template = String(key);
+        }
+        if (!vars || typeof vars !== 'object') {
+            return template;
+        }
+        return template.replace(/\{([A-Za-z0-9_]+)\}/g, (match, name) =>
+            Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : match,
+        );
+    }
     const el = (id) => document.getElementById(id);
     const projects = new Map(),
         groups = new Map(),
@@ -120,9 +133,8 @@
         el('selectAll').disabled = busy || !complete || count === 0 || selectedCount === count;
         el('clearSelection').disabled = busy || !complete || selectedCount === 0;
         el('selected').disabled = busy || !complete || selectedCount === 0;
-        const previewSelectedLabel = 'Preview selected';
         el('selected').textContent =
-            selectedCount > 0 ? `${previewSelectedLabel} (${selectedCount})` : previewSelectedLabel;
+            selectedCount > 0 ? t('previewSelectedCount', { count: selectedCount }) : t('previewSelected');
         el('all').disabled = busy || !complete || !count || incomplete;
     }
     function clearResults() {
@@ -147,7 +159,7 @@
         send({ type: 'invalidate' });
         busy = false;
         clearResults();
-        el('status').textContent = 'Search again to update results.';
+        el('status').textContent = t('searchAgainStatus');
         persistSearchState();
     }
     function preview(ids, all = false) {
@@ -317,7 +329,7 @@
                 worker = new Worker(url);
                 worker.onmessage = ({ data }) => send({ type: 'matched', ...data });
                 worker.onerror = () => {
-                    send({ type: 'matched', id: activeMatchId, error: 'Search worker failed.' });
+                    send({ type: 'matched', id: activeMatchId, error: t('workerFailed') });
                     resetWorker();
                 };
             }
@@ -330,10 +342,10 @@
             project.disabled = !data.projectAvailable;
             module.disabled = !data.moduleAvailable;
             project.textContent = data.projectAvailable
-                ? `Project: ${data.project.split(/[\\/]/).pop()}`
-                : 'Selected project';
+                ? t('scopeProjectNamed', { name: data.project.split(/[\\/]/).pop() })
+                : t('scopeProject');
             project.title = data.project;
-            module.textContent = data.moduleAvailable ? `Module: ${data.module}` : 'Selected module';
+            module.textContent = data.moduleAvailable ? t('scopeModuleNamed', { name: data.module }) : t('scopeModule');
             const savedScope =
                 savedState?.hasDraftInputs && typeof savedState.scope === 'string' ? savedState.scope : undefined;
             const savedScopeOpt = savedScope ? el('scope').querySelector(`[value="${savedScope}"]`) : null;
@@ -360,7 +372,7 @@
         if (data.type === 'busy') {
             busy = true;
             clearResults();
-            el('status').textContent = 'Searching…';
+            el('status').textContent = t('searchingStatus');
         }
         if (data.type === 'results') {
             const fragmentsByGroup = new Map();
@@ -395,16 +407,16 @@
                 row.className = 'match';
                 const check = document.createElement('input');
                 check.type = 'checkbox';
-                check.setAttribute('aria-label', `Select ${match.module} line ${match.line}`);
+                check.setAttribute('aria-label', t('selectMatchAria', { module: match.module, line: match.line }));
                 const open = document.createElement('button');
                 open.className = 'link';
                 open.dataset.sf = 'xlide-btn ghost compact';
-                open.textContent = `Line ${match.line}`;
+                open.textContent = t('lineLabel', { line: match.line });
                 open.setAttribute('data-action', 'open');
                 open.setAttribute('data-match-id', String(match.id));
                 const one = document.createElement('button');
                 one.dataset.sf = 'xlide-btn compact';
-                one.textContent = 'Preview replacement';
+                one.textContent = t('previewOne');
                 one.setAttribute('data-action', 'preview-one');
                 one.setAttribute('data-match-id', String(match.id));
                 const snippet = document.createElement('div');
@@ -431,14 +443,15 @@
             for (const [groupEl, frag] of fragmentsByGroup) {
                 groupEl.append(frag);
             }
-            el('status').textContent = `${count} match(es) found; searching…`;
+            el('status').textContent = t('matchesFoundSearching', { count });
         }
         if (data.type === 'done') {
             busy = false;
             complete = true;
             incomplete = data.incomplete;
-            el('status').textContent =
-                `${data.count} match(es).${incomplete ? ' Search incomplete; Replace All is disabled. Narrow the scope or select individual results.' : ''}`;
+            el('status').textContent = incomplete
+                ? t('matchesDoneIncomplete', { count: data.count })
+                : t('matchesDone', { count: data.count });
             el('errors').textContent = data.errors.join('\n');
             if (pendingRestore) {
                 const restore = pendingRestore;
@@ -500,8 +513,8 @@
                     row.after.replaceChildren();
                     row.snippet.hidden = true;
                     for (const [key, label, sign] of [
-                        ['before', 'Before', '−'],
-                        ['after', 'After', '+'],
+                        ['before', t('before'), '−'],
+                        ['after', t('after'), '+'],
                     ]) {
                         const line = document.createElement('div');
                         line.className = `diff-line ${key}`;
@@ -512,14 +525,14 @@
                         const changed = document.createElement(key === 'before' ? 'del' : 'ins');
                         changed.textContent = change[key].text;
                         if (!change[key].text) {
-                            changed.textContent = key === 'before' ? '(insertion point)' : '(deleted)';
+                            changed.textContent = key === 'before' ? t('insertionPoint') : t('deleted');
                             changed.className = 'empty-change';
                         }
                         code.append(document.createTextNode(change.prefix), changed);
                         if (change[key].truncated) {
                             const omitted = document.createElement('span');
                             omitted.className = 'muted';
-                            omitted.textContent = ' … [change truncated]';
+                            omitted.textContent = ' ' + t('changeTruncated');
                             code.append(omitted);
                         }
                         code.append(document.createTextNode(change.suffix));
@@ -529,15 +542,14 @@
                     if (change.contextTruncated) {
                         const note = document.createElement('div');
                         note.className = 'muted';
-                        note.textContent = 'Surrounding context shortened.';
+                        note.textContent = t('contextShortened');
                         row.after.append(note);
                     }
                     row.row.append(row.after);
                     previewedRows.add(row);
                 }
             }
-            el('status').textContent =
-                `Preview: ${data.count} replacement(s) in ${data.modules} module(s). Review before applying.`;
+            el('status').textContent = t('previewSummary', { count: data.count, modules: data.modules });
             el('apply').hidden = false;
             if (pendingPreviewScrollRestore) {
                 const scrollState = pendingPreviewScrollRestore;
@@ -566,7 +578,7 @@
             pendingPreviewScrollRestore = null;
             busy = false;
             clearResults();
-            el('status').textContent = 'Search stopped. Run Search to refresh.';
+            el('status').textContent = t('stoppedStatus');
             persistSearchState();
         }
         if (data.type === 'applied') {
@@ -574,8 +586,7 @@
             pendingPreviewScrollRestore = null;
             busy = false;
             clearResults();
-            el('status').textContent =
-                `${data.count} replacement(s) applied to documents. Normal Save / Auto Save settings apply; use Undo to revert.`;
+            el('status').textContent = t('appliedStatus', { count: data.count });
             persistSearchState();
         }
         controls();
