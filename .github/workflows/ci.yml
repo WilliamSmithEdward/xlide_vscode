@@ -51,6 +51,8 @@ jobs:
           sarif_file: starfall.sarif
           category: starfallcss
       - name: Audit StarfallCSS multi-theme and LTR/RTL computed styles
+        env:
+          STARFALL_BROWSER: /usr/bin/google-chrome-stable
         run: npm run audit:ui -- --require-browser && npm run verify:starfall
       - name: Check Prettier formatting
         run: npm run format:check
