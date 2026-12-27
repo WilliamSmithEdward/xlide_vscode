@@ -108,7 +108,17 @@ export function argumentRelationHit(
 		parameterName: '',
 		value: '',
 		span: at,
-		message: t('vba.diag.runtimeValues.thisWillRaiseRunTimeError', { message, error, type: error === 11 ? 'Division by zero' : error === 9 ? 'Subscript out of range' : error === 13 ? 'Type mismatch' : 'Invalid procedure call or argument' }),
+		message: t('vba.diag.runtimeValues.thisWillRaiseRunTimeError', {
+			message,
+			error,
+			type: error === 11
+				? t('vba.vbeError.divisionByZero')
+				: error === 9
+					? t('vba.vbeError.subscriptOutOfRange')
+					: error === 13
+						? t('vba.vbeError.typeMismatch')
+						: t('vba.vbeError.invalidProcedureCallOrArgument'),
+		}),
 	});
 	const present = (count: number): boolean => call.slots.length >= count
 		&& call.slots.slice(0, count).every((slot) => slot.some((t) => t.kind !== 'comment' && t.kind !== 'newline'));
@@ -258,7 +268,7 @@ export function argumentRelationHit(
 			// Join reads one dimension of Strings or Variants: an array of Long,
 			// or of two dimensions, raises 5 (measured in Excel 16.0).
 			// Filter refuses the same arrays with 13 (issue #242).
-			const verb = join ? 'joins' : 'filters';
+			const verb = join ? t('vba.phrase.runtimeValuesRelations.verbJoins') : t('vba.phrase.runtimeValuesRelations.verbFilters');
 			const error = join ? 5 : 13;
 			if (declared.dimensions > 1) {
 				return hit(t('vba.diag.runtimeValues.anArrayOfOneDimensionBut', { displayName: call.displayName, verb, token: first[0].rawText, dimensions: declared.dimensions }), slotSpan(0), error);
@@ -329,25 +339,28 @@ export function dateAddPastMaximum(
 	const MS_PER_DAY = 86400000;
 	const units: Readonly<Record<string, number>> = { d: MS_PER_DAY, y: MS_PER_DAY, w: MS_PER_DAY, ww: 7 * MS_PER_DAY, h: 3600000, n: 60000, s: 1000 };
 	const months: Readonly<Record<string, number>> = { m: 1, q: 3, yyyy: 12 };
-	let past: 'past December 31, 9999' | 'before January 1, 100' | undefined;
+	let past: 'pastMax' | 'beforeMin' | undefined;
 	if (units[interval] !== undefined) {
 		const result = date.getTime() + count * units[interval];
-		past = result >= Date.UTC(10000, 0, 1) ? 'past December 31, 9999' : result < Date.UTC(100, 0, 1) ? 'before January 1, 100' : undefined;
+		past = result >= Date.UTC(10000, 0, 1) ? 'pastMax' : result < Date.UTC(100, 0, 1) ? 'beforeMin' : undefined;
 	} else if (months[interval] !== undefined) {
 		// The months are counted in a Long that wraps: DateAdd("yyyy",
 		// 2147483647, #1/1/2000#) gives 1/1/1999 (issue #332, measured).
 		const month = date.getUTCFullYear() * 12 + date.getUTCMonth() + (((count * months[interval]) % 2 ** 32) + 2 ** 32 + 2 ** 31) % 2 ** 32 - 2 ** 31;
-		past = month > 9999 * 12 + 11 ? 'past December 31, 9999' : month < 100 * 12 ? 'before January 1, 100' : undefined;
+		past = month > 9999 * 12 + 11 ? 'pastMax' : month < 100 * 12 ? 'beforeMin' : undefined;
 	}
 	if (!past) {
 		return undefined;
 	}
 	const first = dateSlot[0];
 	const last = dateSlot[dateSlot.length - 1];
+	const dateText = source.slice(span.start + first.start, span.start + last.end);
 	return {
 		displayName: 'DateAdd',
 		parameterName: 'Date',
-		value: `${source.slice(span.start + first.start, span.start + last.end)}, which the ${count} ${interval} interval(s) carry ${past}`,
+		value: past === 'pastMax'
+			? t('vba.phrase.runtimeValuesRelations.dateAddCarryPastMax', { date: dateText, count, interval })
+			: t('vba.phrase.runtimeValuesRelations.dateAddCarryBeforeMin', { date: dateText, count, interval }),
 		span: { start: span.start + first.start, end: span.start + last.end },
 	};
 }
@@ -432,7 +445,9 @@ export function dateSerialPastMaximum(
 	return {
 		displayName: call.displayName,
 		parameterName: 'Year',
-		value: `${year} with month ${month} and day ${day}, a date ${before ? 'before January 1, 100' : 'past December 31, 9999'}`,
+		value: before
+			? t('vba.phrase.runtimeValuesRelations.dateSerialBeforeMin', { year, month, day })
+			: t('vba.phrase.runtimeValuesRelations.dateSerialPastMax', { year, month, day }),
 		span: { start: span.start + first.start, end: span.start + last.end },
 	};
 }

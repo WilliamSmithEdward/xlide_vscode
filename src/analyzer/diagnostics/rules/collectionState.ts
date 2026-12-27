@@ -173,7 +173,10 @@ export function checkCollectionState(
 				if (item && (item.held === 'number' || item.held === 'string')) {
 					const first = value[0];
 					const last = value[value.length - 1];
-					push('variantValueMisuse', t('vba.diag.collectionState.holdsANotAnObjectSo', { list: value.map((tok) => tok.rawText).join(''), held: item.held }), { start: node.span.start + first.start, end: node.span.start + last.end });
+					const held = item.held === 'number'
+						? t('vba.direct.collectionState.heldNumber')
+						: t('vba.direct.collectionState.heldString');
+					push('variantValueMisuse', t('vba.diag.collectionState.holdsANotAnObjectSo', { list: value.map((tok) => tok.rawText).join(''), held }), { start: node.span.start + first.start, end: node.span.start + last.end });
 				}
 				forgetCollection(states, lower);
 				for (const tok of value) {

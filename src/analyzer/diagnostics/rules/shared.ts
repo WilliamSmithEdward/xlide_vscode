@@ -6,6 +6,7 @@
 // declaration name-token hits, the conditional-compilation branch-order
 // scanner, and the exhaustive member-surface resolver.
 
+import { t } from '../../i18n';
 import { bareCallStatementTarget as callStatementTarget } from '../../call/callContext';
 import {
 	type ExhaustiveMemberSurface,
@@ -110,8 +111,8 @@ export function defDecHead(source: string, span: Span): { token: VbaToken; label
 
 /** What the VBE says of a DefDec statement: above the first procedure, or after one or inside one. */
 export function defDecMessage(aboveProcedures: boolean): string {
-	const error = aboveProcedures ? 'Expected: line number or label or statement or end of statement' : 'Syntax error';
-	return `'DefDec' is a reserved word and no statement: VBA has no Decimal variable to give a default type. This is a VBE compile error: ${error}.`;
+	const error = aboveProcedures ? t('vba.vbeError.expectedLineNumberOrLabel') : t('vba.vbeError.syntaxError');
+	return t('vba.phrase.shared.defDecMessage', { error });
 }
 
 export function leadingDeclarationModifierCount(toks: readonly VbaToken[]): number {
@@ -133,14 +134,14 @@ export function moduleDeclarationStatementInProcedure(
 		return undefined;
 	}
 	if (head === 'option') {
-		return { label: 'Option statements', span: absoluteSpan(span, first) };
+		return { label: t('vba.phrase.shared.optionStatements'), span: absoluteSpan(span, first) };
 	}
 	if (head === 'attribute') {
-		return { label: 'Attribute statements', span: absoluteSpan(span, first) };
+		return { label: t('vba.phrase.shared.attributeStatements'), span: absoluteSpan(span, first) };
 	}
 	if (DEFTYPE_KEYWORDS.has(head)) {
 		return {
-			label: `${first.canonicalText ?? first.rawText} statements`,
+			label: t('vba.phrase.shared.keywordStatements', { keyword: first.canonicalText ?? first.rawText }),
 			span: absoluteSpan(span, first),
 		};
 	}
@@ -149,13 +150,13 @@ export function moduleDeclarationStatementInProcedure(
 	if (declarationHead === 'type' || declarationHead === 'enum') {
 		const tok = toks[modifierCount];
 		return {
-			label: declarationHead === 'type' ? 'Type blocks' : 'Enum blocks',
+			label: declarationHead === 'type' ? t('vba.phrase.shared.typeBlocks') : t('vba.phrase.shared.enumBlocks'),
 			span: tok ? absoluteSpan(span, tok) : absoluteSpan(span, first),
 		};
 	}
 	if (PROCEDURE_BODY_MODULE_DECLARATION_MODIFIERS.has(head)) {
 		return {
-			label: `${first.canonicalText ?? first.rawText} declarations`,
+			label: t('vba.phrase.shared.keywordDeclarations', { keyword: first.canonicalText ?? first.rawText }),
 			span: absoluteSpan(span, first),
 		};
 	}
@@ -810,7 +811,7 @@ export function sourceExpressionSyntaxProblem(sourceExpression: string): string 
 	// Lexed alone, a leading '#' reads as a directive: `#1/1/2000#`.
 	const text = sourceExpression.trim();
 	if (/^#[^#]*#$/.test(text)) {
-		return `the literal ${text}`;
+		return t('vba.phrase.shared.theLiteral', { literal: text });
 	}
 	const significant = rawExpressionTokens(text);
 	const first = significant[0];
@@ -819,10 +820,10 @@ export function sourceExpressionSyntaxProblem(sourceExpression: string): string 
 	}
 	const firstWord = tokenText(first);
 	if (first.kind === 'integerLiteral' || first.kind === 'floatLiteral' || first.kind === 'stringLiteral' || first.kind === 'dateLiteral') {
-		return `the literal ${first.rawText}`;
+		return t('vba.phrase.shared.theLiteral', { literal: first.rawText });
 	}
 	if (first.rawText === '(' || first.rawText === '-' || first.rawText === '+') {
-		return `an expression that opens with '${first.rawText}'`;
+		return t('vba.phrase.shared.expressionOpensWith', { token: first.rawText });
 	}
 	if (first.kind === 'keyword' && (NON_SOURCE_WORDS.has(firstWord) || (firstWord === 'len' && significant[1]?.rawText === '('))) {
 		return `'${first.rawText}'`;
@@ -835,7 +836,7 @@ export function sourceExpressionSyntaxProblem(sourceExpression: string): string 
 		} else if (tok.rawText === ')' || tok.rawText === ']') {
 			depth--;
 		} else if (depth === 0 && ((tok.kind === 'operator' && tok.rawText !== '!') || (tok.kind === 'keyword' && OPERATOR_WORDS.has(tokenText(tok))))) {
-			return `an expression joined by '${tok.rawText}'`;
+			return t('vba.phrase.shared.expressionJoinedBy', { token: tok.rawText });
 		}
 	}
 	return undefined;

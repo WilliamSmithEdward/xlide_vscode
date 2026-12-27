@@ -187,7 +187,7 @@ function checkStatement(span: Span, toks: readonly VbaToken[], instances: Readon
 		if (member.knownValue === 'nothing' && !fieldAssigned && !target) {
 			const operand = (after && VALUE_OPERATORS.has(tokenText(after) || after.rawText)) || (before && VALUE_OPERATORS.has(tokenText(before) || before.rawText));
 			if (memberOf || indexesResult || (operand && isObjectType(member, 'object')) || (plainRead && member.kind === 'method')) {
-				push('objectVariableNotSet', t('vba.diag.classInstanceValues.isNothingHereThisWillRaise', { shown, name: member.kind === 'method' ? `the Function ${member.name} returns nothing else` : `nothing in ${instance.type.name} sets ${member.name}` }), at);
+				push('objectVariableNotSet', t('vba.diag.classInstanceValues.isNothingHereThisWillRaise', { shown, name: member.kind === 'method' ? t('vba.phrase.classInstanceValues.functionReturnsNothingElse', { member: member.name }) : t('vba.phrase.classInstanceValues.nothingInClassSetsMember', { className: instance.type.name, member: member.name }) }), at);
 				continue;
 			}
 		}
@@ -197,7 +197,7 @@ function checkStatement(span: Span, toks: readonly VbaToken[], instances: Readon
 		}
 		if (member.knownValue === 'scalar') {
 			if (indexesResult && (target || !memberOf)) {
-				push('variantValueMisuse', t('vba.diag.classInstanceValues.givesASingleValueSoHas', { name: member.name, shown, arg: target ? 'assign' : 'read' }), at);
+				push('variantValueMisuse', t('vba.diag.classInstanceValues.givesASingleValueSoHas', { name: member.name, shown, arg: target ? t('vba.phrase.classInstanceValues.verbAssign') : t('vba.phrase.classInstanceValues.verbRead') }), at);
 				continue;
 			}
 			if (setRead && !indexesResult) {

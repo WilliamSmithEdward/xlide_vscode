@@ -147,7 +147,7 @@ function scalarMemberAccesses(
 		out.push({
 			name,
 			asType,
-			vbeError: memberName ? 'Invalid qualifier' : 'Syntax error',
+			vbeError: memberName ? t('vba.vbeError.invalidQualifier') : t('vba.vbeError.syntaxError'),
 			span: { start: span.start + toks[i].start, end: span.start + toks[i + 1].end },
 		});
 	}
@@ -222,7 +222,9 @@ export function checkObjectVariableNotSet(
 					if (!variable || toks[i - 1]?.rawText === '.' || toks[i - 1]?.rawText === '!' || (toks[i + 1].rawText !== '.' && toks[i + 1].rawText !== '!') || !tokenName(toks[i + 2])) {
 						continue;
 					}
-					const scope = variable.visibility === 'Public' || variable.visibility === 'Global' ? 'the project' : 'this module';
+					const scope = variable.visibility === 'Public' || variable.visibility === 'Global'
+						? t('vba.phrase.objectState.scopeProject')
+						: t('vba.phrase.objectState.scopeModule');
 					push(
 						'objectVariableNotSet',
 						t('vba.diag.objectState.objectVariableIsNeverSetAnywhere', { token: toks[i].rawText, scope }),

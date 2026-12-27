@@ -25,13 +25,20 @@ import { activeModuleMembers, isInactiveNode, statementTokensAfterLeadingLabel }
 import { knownArrayShapesAt, moduleOptionBase } from './arrays';
 import { t } from '../../i18n';
 
-const WHERE: Readonly<Record<ConditionForm, string>> = {
-	condition: 'the condition',
-	select: 'Select Case',
-	iif: 'IIf',
-	not: "'Not'",
-	logical: 'the Boolean operator',
-};
+function whereLabel(form: ConditionForm): string {
+	switch (form) {
+		case 'condition':
+			return t('vba.phrase.conditionValues.theCondition');
+		case 'select':
+			return 'Select Case';
+		case 'iif':
+			return 'IIf';
+		case 'not':
+			return "'Not'";
+		case 'logical':
+			return t('vba.phrase.conditionValues.theBooleanOperator');
+	}
+}
 
 export function checkConditionValues(
 	source: string,
@@ -66,7 +73,7 @@ export function checkConditionValues(
 				const tok = toks[index];
 				const lower = tok.rawText.toLowerCase();
 				const at = { start: stmt.span.start + tok.start, end: stmt.span.start + tok.end };
-				const where = WHERE[form];
+				const where = whereLabel(form);
 				if (collections.has(lower)) {
 					if (form === 'select' || form === 'not' || form === 'logical') {
 						push('collectionOperand', t('vba.diag.conditionValues.isACollectionItsDefaultMember', { tok: tok.rawText, where }), at);

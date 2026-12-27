@@ -241,7 +241,7 @@ function checkRedimBounds(ctx: StatementTypesContext, procSym: VbaSymbol | undef
 		if (array) {
 			ctx.push(
 				'redimBoundArray',
-				`'${array}' is an array, and a ReDim bound must be a single number. This is a VBE compile error: Type mismatch.`,
+				t('vba.direct.statementTypes.redimBoundArray', { name: array }),
 				bound.span,
 			);
 		}
@@ -265,7 +265,7 @@ function checkFor(
 	if (counters.includes(key)) {
 		ctx.push(
 			'forVariableInUse',
-			`'${name}' is already the control variable of an enclosing For. This is a VBE compile error: For control variable already in use.`,
+			t('vba.direct.statementTypes.forVariableInUse', { name }),
 			node.controlVariableSpan,
 		);
 	}
@@ -275,7 +275,7 @@ function checkFor(
 		if (array) {
 			ctx.push(
 				'forBoundArray',
-				`'${array}' is an array, and a For start, end or Step value must be a single value. This is a VBE compile error: Type mismatch.`,
+				t('vba.direct.statementTypes.forBoundArray', { name: array }),
 				bound.span,
 			);
 		}
@@ -285,13 +285,13 @@ function checkFor(
 		if (variable?.isArray) {
 			ctx.push(
 				'forCounterType',
-				`A For counter must be a number, a Date or a Variant, and '${name}' is an array. This is a VBE compile error: Type mismatch.`,
+				t('vba.direct.statementTypes.forCounterIsArray', { name }),
 				node.controlVariableSpan,
 			);
 		} else if (kind === 'string' || kind === 'boolean' || kind === 'object' || kind === 'udt' || kind === 'class') {
 			ctx.push(
 				'forCounterType',
-				`A For counter must be a number, a Date or a Variant, and '${name}' is declared As ${variable!.asType}. This is a VBE compile error: Type mismatch.`,
+				t('vba.direct.statementTypes.forCounterWrongType', { name, asType: variable!.asType }),
 				node.controlVariableSpan,
 			);
 		}
@@ -303,7 +303,9 @@ function checkFor(
 		if (array?.isArray && (array.fixedLength !== undefined || (element !== undefined && ctx.udts.has(element)))) {
 			ctx.push(
 				'forEachSourceType',
-				`For Each cannot walk '${sourceName}', an array of ${array.fixedLength !== undefined ? 'fixed-length strings' : `the user-defined type ${array.asType}`}. This is a VBE compile error: For Each may not be used on array of user-defined type or fixed-length strings.`,
+				array.fixedLength !== undefined
+					? t('vba.direct.statementTypes.forEachFixedStringArray', { name: sourceName })
+					: t('vba.direct.statementTypes.forEachUdtArray', { name: sourceName, asType: array.asType }),
 				node.sourceExpressionSpan,
 			);
 		}
@@ -326,7 +328,7 @@ function checkSelectHead(ctx: StatementTypesContext, body: readonly BodyNode[]):
 		}
 		ctx.push(
 			'statementBeforeFirstCase',
-			'Nothing but comments may come between Select Case and its first Case. This is a VBE compile error: Statements and labels invalid between Select Case and first Case.',
+			t('vba.direct.statementTypes.statementBeforeFirstCase'),
 			{ start: node.span.start + toks[0].start, end: node.span.start + toks[toks.length - 1].end },
 		);
 		return;
@@ -354,9 +356,12 @@ function checkWithTarget(ctx: StatementTypesContext, procSym: VbaSymbol | undefi
 		const element = array?.isArray ? category(ctx, { ...array, isArray: false }) : undefined;
 		const fn = array ? undefined : scalarFunctionNamed(ctx, procSym, name);
 		if (element === 'number' || element === 'string' || element === 'boolean' || element === 'date' || fn) {
+			const expr = toks.slice(1).map((tok) => tok.rawText).join('');
 			ctx.push(
 				'withScalarTarget',
-				`With needs an object, a user-defined type or a Variant, and '${toks.slice(1).map((tok) => tok.rawText).join('')}' is ${fn ? `a ${fn}, what the Function returns` : 'an element of a scalar array'}. This is a VBE compile error: With object must be user-defined type, Object, or Variant.`,
+				fn
+					? t('vba.direct.statementTypes.withScalarFunctionTarget', { expr, returnType: fn })
+					: t('vba.direct.statementTypes.withScalarArrayElementTarget', { expr }),
 				{ start: span.start + toks[1].start, end: span.start + toks[toks.length - 1].end },
 			);
 		}
@@ -374,7 +379,11 @@ function checkWithTarget(ctx: StatementTypesContext, procSym: VbaSymbol | undefi
 	if (literal || variable?.isArray || kind === 'number' || kind === 'string' || kind === 'boolean' || kind === 'date') {
 		ctx.push(
 			'withScalarTarget',
-			`With needs an object, a user-defined type or a Variant, and '${target.rawText}' is ${literal ? 'a literal' : variable?.isArray ? 'an array' : 'a scalar'}. This is a VBE compile error: With object must be user-defined type, Object, or Variant.`,
+			literal
+				? t('vba.direct.statementTypes.withLiteralTarget', { target: target.rawText })
+				: variable?.isArray
+					? t('vba.direct.statementTypes.withArrayTarget', { target: target.rawText })
+					: t('vba.direct.statementTypes.withScalarVarTarget', { target: target.rawText }),
 			absoluteSpan(span, target),
 		);
 	}

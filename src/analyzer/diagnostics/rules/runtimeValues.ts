@@ -247,10 +247,10 @@ export function checkRuntimeArgumentValues(
 					},
 				};
 				for (const hit of runtimeArgumentValueHits(source, stmt.span, moduleSignatures, env, lookup, stringCalls, sourceNames, host, declarationOf, isNullSlot, valueType, standIn)) {
-					const raises = hit.error === 6 ? `'6': Overflow` : `'5': Invalid procedure call or argument`;
+					const raises = hit.error === 6 ? t('vba.phrase.runtimeValues.runtimeError6Code') : t('vba.vbeError.runtimeError5Code');
 					report(
 						'runtimeArgumentValue',
-						hit.message ?? `Argument '${hit.parameterName}' of '${hit.displayName}' is ${hit.value}; this will raise Run-time error ${raises}.`,
+						hit.message ?? t('vba.phrase.runtimeValues.argumentIsRaisesError', { parameterName: hit.parameterName, displayName: hit.displayName, value: hit.value, raises }),
 						hit.span,
 					);
 				}

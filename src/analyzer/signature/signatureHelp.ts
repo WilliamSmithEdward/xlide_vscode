@@ -28,6 +28,7 @@ import { vbaRuntimeDescription } from '../runtime/vbaRuntimeDocs';
 import { extractLeadingDoc } from '../docs/docComment';
 import { DocRegistry } from '../docs/docRegistry';
 import { VbaDoc, hasDocContent, renderParamDocMarkdown, renderSignatureDocMarkdown } from '../docs/docModel';
+import { t } from '../i18n';
 import {
 	procedureDeclarationSignature,
 	type VbaProcedureSignature,
@@ -356,16 +357,16 @@ function declareDetails(info: {
 	libName?: string;
 	aliasName?: string;
 }): string[] {
-	const details: string[] = ['External declaration'];
+	const details: string[] = [t('vba.hover.externalDeclaration')];
 	if (info.moduleName) {
-		details.push(`Declared in Module: ${info.moduleName}`);
+		details.push(t('vba.hover.declaredInModule', { moduleName: info.moduleName }));
 	}
-	details.push(`Visibility: ${info.visibility ?? 'Public'}`);
+	details.push(t('vba.hover.visibility', { visibility: info.visibility ?? 'Public' }));
 	if (info.libName) {
-		details.push(`Lib: ${info.libName}`);
+		details.push(t('vba.hover.lib', { libName: info.libName }));
 	}
 	if (info.aliasName) {
-		details.push(`Alias: ${info.aliasName}`);
+		details.push(t('vba.hover.alias', { aliasName: info.aliasName }));
 	}
 	return details;
 }

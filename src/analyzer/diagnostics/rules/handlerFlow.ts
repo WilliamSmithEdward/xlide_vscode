@@ -615,7 +615,9 @@ function checkUnboundedRecursion(
 		const name = procedures.get(lower)!.name;
 		// 'A' calls 'B', which calls 'C', which calls 'A'.
 		const chain = [...path.slice(1), lower].map((next) => `'${procedures.get(next)!.name}'`);
-		const through = path.length === 1 ? 'calls itself' : `calls ${chain.join(', which calls ')},`;
+		const through = path.length === 1
+			? t('vba.phrase.handlerFlow.callsItself')
+			: t('vba.phrase.handlerFlow.callsChain', { chain: chain.join(t('vba.phrase.handlerFlow.whichCallsSep')) });
 		push(
 			'unboundedRecursion',
 			t('vba.diag.handlerFlow.beforeAnythingCouldMakeItReturn', { name, through }),

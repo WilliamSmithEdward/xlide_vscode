@@ -157,13 +157,13 @@ function nonScalarOperand(
 	}
 	const shape = shapes.get(expr.name.toLowerCase());
 	if (shape?.isArray === true) {
-		return { span: expr.span, detail: `'${expr.name}' is declared As an array` };
+		return { span: expr.span, detail: t('vba.phrase.binaryOperandScalar.declaredAsArray', { name: expr.name }) };
 	}
 	const declared = shape?.asType;
 	if (!arraysOnly && declared && udtNames.has(declared.toLowerCase())) {
 		return {
 			span: expr.span,
-			detail: `'${expr.name}' is declared As ${declared} (a user-defined Type)`,
+			detail: t('vba.phrase.binaryOperandScalar.declaredAsUdt', { name: expr.name, declared }),
 		};
 	}
 	return undefined; // scalar / Variant / Object / class / cross-module UDT / undeclared -> quiet

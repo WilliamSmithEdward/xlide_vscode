@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import {
 	spelledAnnotation,
 	type Annotation,
@@ -176,12 +177,12 @@ class ModuleText {
 			return;
 		}
 		if (!canInsert) {
-			skipped.push(attribute+' is not an attribute this kind of module carries.');
+			skipped.push(t('vba.direct.attributeRewriter.unsupportedModuleAttribute', { attribute }));
 			return;
 		}
 		const end = this.headerEnd();
 		if (!end) {
-			skipped.push('the module has no header to put '+attribute+' in.');
+			skipped.push(t('vba.direct.attributeRewriter.missingModuleHeader', { attribute }));
 			return;
 		}
 		this.insertAfter(end, 'Attribute '+attribute+' = '+value);
@@ -228,7 +229,7 @@ class ModuleText {
 		// A property's Get/Let/Set occurrence was counted before any insertions.
 		const header = this.procedures.get(owner.toLowerCase())?.[annotation.targetOccurrence ?? 0];
 		if (!header) {
-			skipped.push("no procedure named '"+owner+"' was found for "+spelledAnnotation(annotation.kind)+'.');
+			skipped.push(t('vba.direct.attributeRewriter.procedureNotFound', { owner, annotation: spelledAnnotation(annotation.kind) }));
 			return;
 		}
 		this.setOwned(header, owner, attribute, value, changes);
@@ -239,7 +240,7 @@ class ModuleText {
 		const owner = annotation.target!;
 		const line = this.variables.get(owner.toLowerCase());
 		if (!line) {
-			skipped.push("no module-level variable named '"+owner+"' was found for '@VariableDescription.");
+			skipped.push(t('vba.direct.attributeRewriter.variableNotFound', { owner }));
 			return;
 		}
 		this.setOwned(line, owner, 'VB_VarDescription', value, changes);

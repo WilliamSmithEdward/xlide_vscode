@@ -311,27 +311,34 @@ function mismatch(
 	defTypes: ReadonlyMap<string, string> | undefined,
 ): string | undefined {
 	if (proc.procKind !== 'Sub') {
-		return 'an event handler is a Sub';
+		return t('vba.phrase.eventHandlerSignatures.handlerIsSub');
 	}
 	const actual = proc.params;
 	if (actual.length !== expected.length) {
-		return `the event passes ${expected.length} parameter${expected.length === 1 ? '' : 's'}, this Sub takes ${actual.length}`;
+		return expected.length === 1
+			? t('vba.phrase.eventHandlerSignatures.paramCountMismatchSingular', { expected: expected.length, actual: actual.length })
+			: t('vba.phrase.eventHandlerSignatures.paramCountMismatchPlural', { expected: expected.length, actual: actual.length });
 	}
 	for (let i = 0; i < actual.length; i++) {
 		const param = actual[i];
 		const want = expected[i];
-		const label = `parameter ${i + 1}, '${param.name}'`;
 		if (param.optional || param.paramArray) {
-			return `${label} is ${param.optional ? 'Optional' : 'a ParamArray'}, and the event's is not`;
+			return param.optional
+				? t('vba.phrase.eventHandlerSignatures.paramOptional', { index: i + 1, name: param.name })
+				: t('vba.phrase.eventHandlerSignatures.paramParamArray', { index: i + 1, name: param.name });
 		}
 		if (Boolean(param.isArray) !== want.isArray) {
-			return param.isArray ? `${label} is an array, and the event's is not` : `${label} is not an array, and the event's is`;
+			return param.isArray
+				? t('vba.phrase.eventHandlerSignatures.paramIsArray', { index: i + 1, name: param.name })
+				: t('vba.phrase.eventHandlerSignatures.paramNotArray', { index: i + 1, name: param.name });
 		}
 		if (param.byVal !== want.byVal) {
-			return want.byVal ? `${label} must be ByVal` : `${label} must be ByRef, not ByVal`;
+			return want.byVal
+				? t('vba.phrase.eventHandlerSignatures.paramMustBeByVal', { index: i + 1, name: param.name })
+				: t('vba.phrase.eventHandlerSignatures.paramMustBeByRef', { index: i + 1, name: param.name });
 		}
 		if (!sameType(param, want.type, isEnum, defTypes)) {
-			return `${label} is ${declaredType(param, defTypes)}, and the event's is ${want.type}`;
+			return t('vba.phrase.eventHandlerSignatures.paramTypeMismatch', { index: i + 1, name: param.name, actual: declaredType(param, defTypes), expected: want.type });
 		}
 	}
 	return undefined;
@@ -342,10 +349,10 @@ function declaredType(param: ParameterNode, defTypes: ReadonlyMap<string, string
 		return param.asType;
 	}
 	if (param.typeSuffix) {
-		return `${param.typeSuffix} (a type suffix)`;
+		return t('vba.phrase.eventHandlerSignatures.typeSuffixNote', { suffix: param.typeSuffix });
 	}
 	const defType = defTypeFor(defTypes, param.name);
-	return defType ? `${defType} (by the module's DefType)` : 'Variant';
+	return defType ? t('vba.phrase.eventHandlerSignatures.defTypeNote', { type: defType }) : 'Variant';
 }
 
 /**

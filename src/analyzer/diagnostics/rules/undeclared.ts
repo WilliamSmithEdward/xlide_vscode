@@ -389,7 +389,7 @@ export function checkUndeclaredVariables(
 	// A Const's value and an Enum member's value name things too: `Const K =
 	// asdf` is "Variable not defined", and `eB = asdf` in an Enum "Constant
 	// expression required" (issue #369, measured in Excel 16.0).
-	const checkValue = (span: Span, procSym: VbaSymbol | undefined, enumMember: boolean, what = "a Const's value"): void => {
+	const checkValue = (span: Span, procSym: VbaSymbol | undefined, enumMember: boolean, contextKind: 'constValue' | 'optionalDefault' = 'constValue'): void => {
 		// The names in each value, after its `=`. A value calls nothing, so
 		// every name in it not after a `.` is read; a declaration's own names
 		// stand before an `=`.
@@ -419,7 +419,12 @@ export function checkUndeclaredVariables(
 					? t('vba.diag.libraryUsedWithoutDot', { name })
 					: enumMember
 						? t('vba.diag.undeclaredEnumValue', { name })
-						: t('vba.diag.undeclaredConstValue', { name, context: what }),
+						: t('vba.diag.undeclaredConstValue', {
+							name,
+							context: contextKind === 'optionalDefault'
+								? t('vba.direct.undeclared.optionalParamDefault')
+								: t('vba.direct.undeclared.constValue'),
+						}),
 				tokSpan,
 			);
 		}
@@ -440,7 +445,7 @@ export function checkUndeclaredVariables(
 			// "Variable not defined" (issue #445, measured in Excel 16.0).
 			for (const param of member.params) {
 				if (param.defaultRaw !== undefined) {
-					checkValue(param.span, undefined, false, "an Optional parameter's default");
+					checkValue(param.span, undefined, false, 'optionalDefault');
 				}
 			}
 			const procSym = procedureSymbolFor(symbols, member);

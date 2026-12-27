@@ -43,7 +43,7 @@ import {
 	tokenName,
 	tokenText,
 } from '../walker';
-import { t } from '../../i18n';
+import { joinLocalizedOr, t } from '../../i18n';
 
 export function checkImplementsMembers(
 	source: string,
@@ -95,10 +95,17 @@ export function checkImplementsMembers(
 			const missing = (foreign?.members ?? []).filter((required) => (procedures.get(`${foreign!.name}_${required.name}`.toLowerCase()) ?? []).length === 0);
 			if (foreign && missing.length > 0) {
 				const [first, ...rest] = missing;
+				const impl = `${foreign.name}_${first.name}`;
+				const msg = rest.length > 0
+					? (first.kind === 'property'
+						? t('vba.phrase.implementsMembers.missingForeignPropertyAndMore', { member: first.name, iface: foreign.name, impl, more: rest.map((required) => `'${foreign.name}_${required.name}'`).join(', ') })
+						: t('vba.phrase.implementsMembers.missingForeignSubOrFunctionAndMore', { member: first.name, iface: foreign.name, impl, more: rest.map((required) => `'${foreign.name}_${required.name}'`).join(', ') }))
+					: (first.kind === 'property'
+						? t('vba.phrase.implementsMembers.missingForeignProperty', { member: first.name, iface: foreign.name, impl })
+						: t('vba.phrase.implementsMembers.missingForeignSubOrFunction', { member: first.name, iface: foreign.name, impl }));
 				push(
 					'implementsMemberMissing',
-					`Object module needs to implement '${first.name}' for interface '${foreign.name}': add a ${first.kind === 'property' ? 'Property' : 'Sub or Function'} '${foreign.name}_${first.name}'`
-						+ (rest.length > 0 ? `, and ${rest.map((required) => `'${foreign.name}_${required.name}'`).join(', ')}.` : '.'),
+					msg,
 					absoluteSpan(member.span, nameToken),
 				);
 			}
@@ -165,7 +172,7 @@ export function checkImplementsMembers(
 				if (!hasGet || !hasSetter) {
 					push(
 						'implementsMemberMissing',
-						t('vba.diag.implementsMembers.objectModuleNeedsToImplementFor4', { name: required.name, name2: contract.name, arg: hasGet ? 'Let or Set' : 'Get', arg2: hasGet ? 'Get' : 'Let' }),
+						t('vba.diag.implementsMembers.objectModuleNeedsToImplementFor4', { name: required.name, name2: contract.name, arg: hasGet ? joinLocalizedOr(['Let', 'Set']) : 'Get', arg2: hasGet ? 'Get' : 'Let' }),
 						absoluteSpan(member.span, nameToken),
 					);
 				}
@@ -224,13 +231,13 @@ function passingMismatch(required: VbaProjectClassMember, implementation: VbaSym
 		return undefined;
 	}
 	if (declared.function && implementation.kind === 'sub') {
-		return 'the interface member is a Function, and a Sub returns nothing';
+		return t('vba.phrase.implementsMembers.interfaceIsFunctionNotSub');
 	}
 	if (declared.sub && implementation.kind === 'function') {
-		return 'the interface member is a Sub, not a Function';
+		return t('vba.phrase.implementsMembers.interfaceIsSubNotFunction');
 	}
 	if (declared.propertyGet && (implementation.kind === 'function' || implementation.kind === 'sub')) {
-		return `the interface member is a Property Get, not a ${implementation.kind === 'function' ? 'Function' : 'Sub'}`;
+		return t('vba.phrase.implementsMembers.interfaceIsPropertyGet', { kind: implementation.kind === 'function' ? 'Function' : 'Sub' });
 	}
 	const kind = implementation.kind as keyof typeof declared;
 	const expected = declared[kind];
@@ -245,13 +252,19 @@ function passingMismatch(required: VbaProjectClassMember, implementation: VbaSym
 			continue;
 		}
 		if (Boolean(want.byVal) !== Boolean(got.byVal)) {
-			return `parameter ${i + 1} is ${got.byVal ? 'ByVal' : 'ByRef'} here and ${want.byVal ? 'ByVal' : 'ByRef'} on the interface`;
+			return t('vba.phrase.implementsMembers.paramMismatch', { index: i + 1, actual: got.byVal ? 'ByVal' : 'ByRef', expected: want.byVal ? 'ByVal' : 'ByRef' });
 		}
 		if (want.optional !== got.optional) {
-			return `parameter ${i + 1} is ${got.optional ? 'Optional' : 'required'} here and ${want.optional ? 'Optional' : 'required'} on the interface`;
+			return got.optional
+				? t('vba.phrase.implementsMembers.paramOptionalHereRequiredOnInterface', { index: i + 1 })
+				: t('vba.phrase.implementsMembers.paramRequiredHereOptionalOnInterface', { index: i + 1 });
 		}
 		if (want.optional && (want.defaultRaw ?? '').trim().toLowerCase() !== (got.defaultRaw ?? '').trim().toLowerCase()) {
-			return `parameter ${i + 1} defaults to ${got.defaultRaw?.trim() || 'nothing'} here and ${want.defaultRaw?.trim() || 'nothing'} on the interface`;
+			return t('vba.phrase.implementsMembers.paramDefaultMismatch', {
+				index: i + 1,
+				actual: got.defaultRaw?.trim() || t('vba.phrase.implementsMembers.defaultNothing'),
+				expected: want.defaultRaw?.trim() || t('vba.phrase.implementsMembers.defaultNothing'),
+			});
 		}
 	}
 	return undefined;
@@ -315,9 +328,11 @@ function variableImplementationProblem(
 function expectedProcedureLabel(interfaceName: string, member: VbaProjectClassMember): string {
 	const name = `${interfaceName}_${member.name}`;
 	if (member.kind === 'property') {
-		return `a Property ${member.writable && !member.returns ? 'Let' : 'Get'} '${name}'`;
+		return t('vba.phrase.implementsMembers.expectedProperty', { accessor: member.writable && !member.returns ? 'Let' : 'Get', name });
 	}
-	return `a ${member.returns ? 'Function' : 'Sub or Function'} '${name}'`;
+	return member.returns
+		? t('vba.phrase.implementsMembers.expectedFunction', { name })
+		: t('vba.phrase.implementsMembers.expectedSubOrFunction', { name });
 }
 
 interface ParsedParam {
@@ -394,7 +409,9 @@ function signatureMismatch(required: VbaProjectClassMember, implementation: VbaS
 	// A setter's last parameter is the value the interface property holds.
 	const compared = implementation.kind === 'propertyLet' || implementation.kind === 'propertySet' ? params.slice(0, -1) : params;
 	if (compared.length !== expected.params.length) {
-		return `the interface member takes ${expected.params.length} parameter${expected.params.length === 1 ? '' : 's'}, this procedure ${compared.length}`;
+		return expected.params.length === 1
+			? t('vba.phrase.implementsMembers.paramCountMismatchSingular', { expected: expected.params.length, actual: compared.length })
+			: t('vba.phrase.implementsMembers.paramCountMismatchPlural', { expected: expected.params.length, actual: compared.length });
 	}
 	const bareType = (type: string): string => {
 		const dot = type.lastIndexOf('.');
@@ -403,7 +420,7 @@ function signatureMismatch(required: VbaProjectClassMember, implementation: VbaS
 	for (let i = 0; i < compared.length; i++) {
 		const actualType = normalizeType(compared[i].asType) ?? 'variant';
 		if (bareType(actualType) !== bareType(expected.params[i].type) || Boolean(compared[i].isArray) !== expected.params[i].isArray) {
-			return `parameter ${i + 1} is ${compared[i].asType ?? 'Variant'} here and ${expected.params[i].type} on the interface`;
+			return t('vba.phrase.implementsMembers.paramMismatch', { index: i + 1, actual: compared[i].asType ?? 'Variant', expected: expected.params[i].type });
 		}
 	}
 	if ((implementation.kind === 'propertyLet' || implementation.kind === 'propertySet') && params.length > 0) {
@@ -414,14 +431,14 @@ function signatureMismatch(required: VbaProjectClassMember, implementation: VbaS
 			const expectedValType = normalizeType(expectedValueParam.type) ?? 'variant';
 			const actualValType = normalizeType(actualValueParam.asType) ?? 'variant';
 			if (bareType(actualValType) !== bareType(expectedValType) || Boolean(actualValueParam.isArray) !== Boolean(expectedValueParam.isArray)) {
-				return `value parameter is ${actualValueParam.asType ?? 'Variant'} here and ${expectedValueParam.type ?? 'Variant'} on the interface`;
+				return t('vba.phrase.implementsMembers.valueParamTypeMismatch', { actual: actualValueParam.asType ?? 'Variant', expected: expectedValueParam.type ?? 'Variant' });
 			}
 		}
 	}
 	if (implementation.kind === 'function' || implementation.kind === 'propertyGet') {
 		const actualReturn = normalizeType(implementation.asType) ?? 'variant';
 		if (required.returns !== undefined && bareType(actualReturn) !== bareType(expected.returns)) {
-			return `it returns ${implementation.asType ?? 'Variant'} where the interface member returns ${required.returns}`;
+			return t('vba.phrase.implementsMembers.returnTypeMismatch', { actual: implementation.asType ?? 'Variant', expected: required.returns });
 		}
 	}
 	return undefined;

@@ -321,7 +321,7 @@ function checkMembers(base: Span, toks: readonly VbaToken[], states: Map<string,
 				push('objectVariableNotSet', t('vba.diag.lateBoundObjects.wasClosedSoItsHasNo', { token: toks[i].rawText, memberTok: memberTok.rawText }), at(memberTok));
 				ended.add(lower!);
 			} else if ((state.mode === 'write' && READS.has(memberName)) || (state.mode === 'read' && WRITES.has(memberName))) {
-				push('fileModeMismatch', t('vba.diag.lateBoundObjects.wasOpenedToSoCannotUse', { token: toks[i].rawText, arg: state.mode === 'read' ? 'read' : 'write', memberTok: memberTok.rawText }), at(memberTok));
+				push('fileModeMismatch', t('vba.diag.lateBoundObjects.wasOpenedToSoCannotUse', { token: toks[i].rawText, arg: state.mode === 'read' ? t('vba.phrase.lateBoundObjects.modeRead') : t('vba.phrase.lateBoundObjects.modeWrite'), memberTok: memberTok.rawText }), at(memberTok));
 			} else if (state.empty && READS.has(memberName)) {
 				push('fileModeMismatch', t('vba.diag.lateBoundObjects.readsAFileThisProcedureLeft', { token: toks[i].rawText, memberTok: memberTok.rawText }), at(memberTok));
 			} else if (WRITES.has(memberName) && state.file !== undefined) {
@@ -344,7 +344,7 @@ function checkMembers(base: Span, toks: readonly VbaToken[], states: Map<string,
 				state.open = false;
 				state.closed = true;
 			} else if (!state.open && CLOSED_RECORDSET.has(memberName)) {
-				push('lateBoundObjectState', t('vba.diag.lateBoundObjects.soHasNoRecordsToWork', { token: toks[i].rawText, arg: state.closed ? 'was closed above' : 'was never opened', memberTok: memberTok.rawText }), at(memberTok));
+				push('lateBoundObjectState', t('vba.diag.lateBoundObjects.soHasNoRecordsToWork', { token: toks[i].rawText, arg: state.closed ? t('vba.phrase.lateBoundObjects.wasClosedAbove') : t('vba.phrase.lateBoundObjects.wasNeverOpened'), memberTok: memberTok.rawText }), at(memberTok));
 			}
 			continue;
 		}
@@ -473,7 +473,12 @@ function matchIndexFault(
 		}
 	}
 	if (index.value >= matches.length) {
-		return { at: close + 2, message: t('vba.diag.lateBoundObjects.thePatternFindsInSoMatch', { count: matches.length === 0 ? 'no match' : `${matches.length} match${matches.length === 1 ? '' : 'es'}`, arg: JSON.stringify(subject), value: index.value }) };
+		const count = matches.length === 0
+			? t('vba.phrase.lateBoundObjects.noMatch')
+			: matches.length === 1
+				? t('vba.phrase.lateBoundObjects.matchSingular', { count: matches.length })
+				: t('vba.phrase.lateBoundObjects.matchPlural', { count: matches.length });
+		return { at: close + 2, message: t('vba.diag.lateBoundObjects.thePatternFindsInSoMatch', { count, arg: JSON.stringify(subject), value: index.value }) };
 	}
 	const after = index.end + 1;
 	if (toks[after]?.rawText === '.' && tokenText(toks[after + 1]) === 'submatches') {

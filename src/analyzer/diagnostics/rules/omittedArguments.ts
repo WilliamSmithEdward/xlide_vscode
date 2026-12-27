@@ -426,25 +426,40 @@ function parameterType(param: ParameterNode): string {
 
 function report(source: string, proc: ProcedureNode, omitted: Omitted, use: RaisingUse | ParamArrayRead, push: PushFn): void {
 	const name = omitted.param.name;
-	const where = `line ${lineOf(source, use.span.start)}`;
+	const where = t('vba.phrase.omittedArguments.lineNumber', { line: lineOf(source, use.span.start) });
 	if (!('rule' in use)) {
 		const bound = omitted.passed - 1;
 		push(
 			'arraySubscriptOutOfBounds',
-			t('vba.diag.omittedArguments.readsAndThisCallPassesTo', { name: proc.name, name2: name, index: use.index, where, value: omitted.passed === 0 ? 'no values' : omitted.passed === 1 ? '1 value' : `${omitted.passed} values`, bound }),
+			t('vba.diag.omittedArguments.readsAndThisCallPassesTo', {
+				name: proc.name,
+				name2: name,
+				index: use.index,
+				where,
+				value: omitted.passed === 0
+					? t('vba.phrase.omittedArguments.noValues')
+					: omitted.passed === 1
+						? t('vba.phrase.omittedArguments.oneValue')
+						: t('vba.phrase.omittedArguments.manyValues', { count: omitted.passed }),
+				bound,
+			}),
 			omitted.span,
 		);
 		return;
 	}
 	const value = omitted.value;
 	const holds = !value || value.kind === 'missing' ? 'Missing' : value.kind === 'nothing' ? 'Nothing'
-		: value.kind === 'unallocated' ? 'an array never allocated' : value.kind === 'string' ? JSON.stringify(value.value) : String(value.value);
+		: value.kind === 'unallocated' ? t('vba.phrase.omittedArguments.unallocatedArray') : value.kind === 'string' ? JSON.stringify(value.value) : String(value.value);
 	if (omitted.supplied) {
-		const passes = omitted.rounded === undefined ? `${holds} to '${name}'` : `${omitted.rounded} to '${name}', which holds ${holds}`;
+		const passes = omitted.rounded === undefined
+			? t('vba.phrase.omittedArguments.passesValueToParam', { value: holds, name })
+			: t('vba.phrase.omittedArguments.passesRoundedValueToParam', { passed: omitted.rounded, name, held: holds });
 		push(use.rule, t('vba.diag.omittedArguments.thisCallPassesAndThisWill', { passes, name: proc.name, does: use.does, where, error: use.error }), omitted.span);
 		return;
 	}
-	const subject = omitted.param.paramArray ? `skips an element of '${name}'` : `omits '${name}'`;
+	const subject = omitted.param.paramArray
+		? t('vba.phrase.omittedArguments.skipsParamArrayElement', { name })
+		: t('vba.phrase.omittedArguments.omitsParameter', { name });
 	push(
 		use.rule,
 		t('vba.diag.omittedArguments.thisCallSoItIsIn', { subject, holds, name: proc.name, does: use.does, where, error: use.error }),
@@ -641,13 +656,13 @@ class CalleeReader {
 			// `Alloc a()` passes the whole array, not an indexed element.
 			const indexed = nextText === '(' && toks[last + 2]?.rawText !== ')';
 			return indexed || bound
-				? { rule: 'unallocatedDynamicArrayAccess', does: `uses it in ${quote(this.operationText(toks, assignmentIndex(toks), spanStart))}`, error: "'9': Subscript out of range", span }
+				? { rule: 'unallocatedDynamicArrayAccess', does: t('vba.phrase.omittedArguments.usesItIn', { operation: quote(this.operationText(toks, assignmentIndex(toks), spanStart)) }), error: t('vba.vbeError.runtimeError9Code'), span }
 				: undefined;
 		}
 		if (value.kind === 'nothing') {
 			// `c.Count` or `c(1)` on Nothing (issue #449, measured in Excel 16.0).
 			return nextText === '(' || nextText === '.' || nextText === '!'
-				? { rule: 'objectVariableNotSet', does: `uses it in ${quote(this.operationText(toks, assignmentIndex(toks), spanStart))}`, error: "'91': Object variable or With block variable not set", span }
+				? { rule: 'objectVariableNotSet', does: t('vba.phrase.omittedArguments.usesItIn', { operation: quote(this.operationText(toks, assignmentIndex(toks), spanStart)) }), error: t('vba.vbeError.runtimeError91Code'), span }
 				: undefined;
 		}
 		if (nextText === '(' || nextText === '.' || nextText === '!') {
@@ -662,10 +677,10 @@ class CalleeReader {
 		const operation = quote(this.operationText(toks, assignAt, spanStart));
 		if (value.kind === 'missing') {
 			if (prevOperator && (MISSING_RAISING_OPERATORS.has(prevOperator) || prevOperator === 'not' || prevOperator === 'unary')) {
-				return missingUse(span, `uses it in ${operation}`);
+				return missingUse(span, t('vba.phrase.omittedArguments.usesItIn', { operation }));
 			}
 			if (nextOperator && MISSING_RAISING_OPERATORS.has(nextOperator)) {
-				return missingUse(span, `uses it in ${operation}`);
+				return missingUse(span, t('vba.phrase.omittedArguments.usesItIn', { operation }));
 			}
 			if (first === assignAt + 1 && last === toks.length - 1 && assignAt === (tokenText(toks[0]) === 'let' ? 2 : 1)) {
 				const targetTok = toks[assignAt - 1];
@@ -675,12 +690,12 @@ class CalleeReader {
 					: typeEnvironmentFor(this.symbols, proc).get(target);
 				const normalized = normalizeType(type);
 				if (normalized && isKnownScalarType(normalized)) {
-					return missingUse(span, `assigns it to '${targetTok.rawText}', a ${capitalize(normalized)}`);
+					return missingUse(span, t('vba.phrase.omittedArguments.assignsItToType', { target: targetTok.rawText, type: capitalize(normalized) }));
 				}
 				return undefined;
 			}
 			if (this.isWholeCondition(toks, first, last)) {
-				return missingUse(span, `tests it in ${quote(this.headText(toks))}`);
+				return missingUse(span, t('vba.phrase.omittedArguments.testsItIn', { statement: quote(this.headText(toks)) }));
 			}
 			const argument = argumentOf(toks, first, last);
 			if (argument) {
@@ -690,20 +705,20 @@ class CalleeReader {
 					const target = procedure.params[argument.position];
 					const type = target ? parameterType(target) : 'variant';
 					if (target && !target.paramArray && target.byVal && type !== 'variant' && isKnownScalarType(type)) {
-						return missingUse(span, `passes it ByVal to the ${capitalize(type)} '${target.name}' of '${procedure.name}'`);
+						return missingUse(span, t('vba.phrase.omittedArguments.passesItByValTo', { type: capitalize(type), param: target.name, callee: procedure.name }));
 					}
 					return undefined;
 				}
 				if (isBareOrVbaQualifiedIntrinsicCall(toks, argument.callee)
 					&& ((argument.position === 0 && MISSING_RAISING_INTRINSICS.has(calleeLower)) || (argument.position === 1 && MISSING_RAISING_SECOND.has(calleeLower)))) {
-					return missingUse(span, `passes it to ${argument.display}`);
+					return missingUse(span, t('vba.phrase.omittedArguments.passesItTo', { callee: argument.display }));
 				}
 			}
 			return undefined;
 		}
 		if (value.kind === 'number') {
 			if (value.value === 0 && prevOperator && (prevOperator === '/' || prevOperator === '\\' || prevOperator === 'mod') && nextText !== '^') {
-				return { rule: 'divisionByZero', does: `divides by it in ${operation}`, error: "'11': Division by zero", span };
+				return { rule: 'divisionByZero', does: t('vba.phrase.omittedArguments.dividesByItIn', { operation }), error: t('vba.vbeError.runtimeError11Code'), span };
 			}
 			return this.numberUse(proc, toks, first, last, assignAt, spanStart, value.value, type);
 		}
@@ -714,12 +729,12 @@ class CalleeReader {
 		const numberLiteral = (tok: VbaToken | undefined): boolean => tok?.kind === 'integerLiteral' || tok?.kind === 'floatLiteral';
 		if (coerces(prevOperator) || coerces(nextOperator)
 			|| (prevOperator === '+' && numberLiteral(toks[first - 2])) || (nextOperator === '+' && numberLiteral(toks[last + 2]))) {
-			return { rule: 'stringArithmeticCoercion', does: `uses it as a number in ${operation}`, error: "'13': Type mismatch", span };
+			return { rule: 'stringArithmeticCoercion', does: t('vba.phrase.omittedArguments.usesItAsNumberIn', { operation }), error: t('vba.vbeError.runtimeError13Code'), span };
 		}
 		const argument = argumentOf(toks, first, last);
 		if (argument && argument.position === 0 && argument.count === 1 && NUMBER_CONVERSIONS.has(argument.name)
 			&& isBareOrVbaQualifiedIntrinsicCall(toks, argument.callee)) {
-			return { rule: 'runtimeConversionValue', does: `converts it with ${argument.display}`, error: "'13': Type mismatch", span };
+			return { rule: 'runtimeConversionValue', does: t('vba.phrase.omittedArguments.convertsItWith', { callee: argument.display }), error: t('vba.vbeError.runtimeError13Code'), span };
 		}
 		return undefined;
 	}
@@ -737,14 +752,19 @@ class CalleeReader {
 			const start = argument.name === 'mid' || argument.name === 'mid$';
 			const length = ['left', 'left$', 'right', 'right$'].includes(argument.name);
 			if ((start && value < 1) || (length && value < 0)) {
-				return { rule: 'runtimeArgumentValue', does: `passes it to ${argument.display} as its ${start ? 'start' : 'length'}`, error: "'5': Invalid procedure call or argument", span };
+				return {
+					rule: 'runtimeArgumentValue',
+					does: start ? t('vba.phrase.omittedArguments.passesItAsStart', { callee: argument.display }) : t('vba.phrase.omittedArguments.passesItAsLength', { callee: argument.display }),
+					error: t('vba.vbeError.runtimeError5Code'),
+					span,
+				};
 			}
 		}
 		if (argument && argument.count === 1 && Number.isInteger(value) && toks[argument.callee + 1]?.rawText === '(' && toks[argument.callee - 1]?.rawText !== '.') {
 			const array = this.fixedArrays(proc).get(tokenText(toks[argument.callee]));
 			const dim = array?.dims.length === 1 ? array.dims[0] : undefined;
 			if (dim && (value < dim.lower || value > dim.upper)) {
-				return { rule: 'arraySubscriptOutOfBounds', does: `reads ${argument.display}(${value}), whose bounds are ${dim.lower} To ${dim.upper}`, error: "'9': Subscript out of range", span };
+				return { rule: 'arraySubscriptOutOfBounds', does: t('vba.phrase.omittedArguments.readsArrayOutOfBounds', { array: argument.display, index: value, lower: dim.lower, upper: dim.upper }), error: t('vba.vbeError.runtimeError9Code'), span };
 			}
 		}
 		// The whole value of an assignment: `x op literal` or `literal op x`.
@@ -770,7 +790,7 @@ class CalleeReader {
 			return undefined;
 		}
 		const typeName = works === INTEGER_RANGES.long ? 'Long' : 'Integer';
-		return { rule: 'arithmeticOverflow', does: `computes ${result} in ${quote(this.operationText(toks, assignAt, spanStart))}, past the ${typeName} range`, error: "'6': Overflow", span };
+		return { rule: 'arithmeticOverflow', does: t('vba.phrase.omittedArguments.computesPastRange', { result, operation: quote(this.operationText(toks, assignAt, spanStart)), type: typeName }), error: t('vba.phrase.omittedArguments.runtimeError6Code'), span };
 	}
 
 	private fixedArrays(proc: ProcedureNode): ReadonlyMap<string, FixedArrayBound> {
@@ -806,7 +826,7 @@ class CalleeReader {
 }
 
 function missingUse(span: Span, does: string): RaisingUse {
-	return { rule: 'variantValueMisuse', does, error: "'13': Type mismatch", span };
+	return { rule: 'variantValueMisuse', does, error: t('vba.vbeError.runtimeError13Code'), span };
 }
 
 function quote(text: string): string {

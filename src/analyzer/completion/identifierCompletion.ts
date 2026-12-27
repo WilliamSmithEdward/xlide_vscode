@@ -47,6 +47,7 @@ import {
 	isProcedureKind,
 } from '../symbols/symbolModel';
 import { hasDocContent, renderDocMarkdown } from '../docs/docModel';
+import { t } from '../i18n';
 import { vbaRuntimeDescription } from '../runtime/vbaRuntimeDocs';
 import {
 	isExplicitCallTargetCompletionContext,
@@ -141,20 +142,7 @@ const DECLARATION_INTRODUCERS = new Set([
 /** Keywords whose operand is a label or line number. */
 const LABEL_KEYWORDS = new Set(['goto', 'gosub', 'resume']);
 
-const BOOLEAN_LITERAL_COMPLETIONS: readonly IdentifierCompletion[] = [
-	{
-		name: 'True',
-		kind: 'value',
-		detail: 'Boolean literal',
-		documentation: `**Boolean literal**\n\n${VBA_CODE_FENCE}\nTrue\n\`\`\``,
-	},
-	{
-		name: 'False',
-		kind: 'value',
-		detail: 'Boolean literal',
-		documentation: `**Boolean literal**\n\n${VBA_CODE_FENCE}\nFalse\n\`\`\``,
-	},
-];
+const BOOLEAN_LITERAL_NAMES = ['True', 'False'] as const;
 
 /**
  * Resolves the identifier completions available at `offset`. Returns an empty
@@ -262,15 +250,20 @@ function identifierCompletionsAt(
 	};
 
 	if (isBooleanLiteralCompletionContext(tokens, last)) {
-		for (const literal of BOOLEAN_LITERAL_COMPLETIONS) {
-			add(literal.name, literal.kind, literal.detail, literal.documentation);
+		for (const literalName of BOOLEAN_LITERAL_NAMES) {
+			add(
+				literalName,
+				'value',
+				() => t('vba.completion.booleanLiteral'),
+				() => `**${t('vba.completion.booleanLiteral')}**\n\n${VBA_CODE_FENCE}\n${literalName}\n\`\`\``,
+			);
 		}
 	}
 
 	addInScopeSymbols(offset, getSymbols, add);
 
 	for (const name of ctx.codeNames ?? []) {
-		add(name, 'codeName', `${codeNameDisplayType(name, ctx)} object`);
+		add(name, 'codeName', () => t('vba.completion.objectOfType', { type: codeNameDisplayType(name, ctx) }));
 	}
 
 	addProjectModules(ctx.projectMemberSurfaces, add);
@@ -280,7 +273,7 @@ function identifierCompletionsAt(
 	if (ctx.includeGlobals !== false) {
 		for (const g of getHostGlobals(ctx.model)) {
 			const display = getHostType(g.type, ctx.model)?.displayName ?? g.type;
-			add(g.name, 'global', `${display} object`);
+			add(g.name, 'global', () => t('vba.completion.objectOfType', { type: display }));
 		}
 		// Members of the host's hidden Global interface are callable bare -
 		// Word's InchesToPoints, Excel's Union (issue #34). The injected
@@ -295,7 +288,7 @@ function identifierCompletionsAt(
 			add(
 				member.name,
 				'global',
-				hostGlobalMemberDetail(member, globalMemberHost),
+				() => hostGlobalMemberDetail(member, globalMemberHost),
 				() => hasDocContent(member.doc) ? renderDocMarkdown(member.doc) : undefined,
 				member.kind === 'method',
 			);
@@ -310,14 +303,14 @@ function identifierCompletionsAt(
 			add(f.name, 'runtime', f.signature, () => runtimeDocumentation(f));
 		}
 		for (const object of VBA_RUNTIME_OBJECTS) {
-			add(object.name, 'runtime', runtimeObjectDetail(object), () => runtimeObjectDocumentation(object), false);
+			add(object.name, 'runtime', () => runtimeObjectDetail(object), () => runtimeObjectDocumentation(object), false);
 		}
 		if (lowerPartial.length >= 2) {
 			for (const constant of VBA_RUNTIME_CONSTANTS) {
 				add(
 					constant.name,
 					'constant',
-					constantDetail('VBA constant', constant.type),
+					() => constantDetail(t('vba.completion.vbaConstant'), constant.type),
 					() => runtimeConstantDocumentation(constant),
 				);
 			}
@@ -329,7 +322,7 @@ function identifierCompletionsAt(
 				add(
 					constant.name,
 					'constant',
-					constantDetail(`${constantHost}/Office constant`, constant.type),
+					() => constantDetail(t('vba.hover.hostConstant', { host: constantHost }), constant.type),
 					() => hostConstantDocumentation(constantHost, constant),
 				);
 			}
@@ -508,7 +501,10 @@ function addProjectProcedures(
 ): void {
 	for (const procedure of procedures ?? []) {
 		add(procedure.name, 'procedure',
-			() => `${procedureDeclarationSignature(procedure)} in ${procedure.moduleName}`,
+			() => t('vba.completion.procedureInModule', {
+				signature: procedureDeclarationSignature(procedure),
+				moduleName: procedure.moduleName,
+			}),
 			() => projectProcedureDocumentation(procedure));
 	}
 }
@@ -518,13 +514,13 @@ function addProjectModules(
 	add: AddFn,
 ): void {
 	for (const surface of surfaces ?? []) {
-		let detail: string | undefined;
+		let detail: (() => string) | undefined;
 		if (surface.kind === 'standardModule') {
-			detail = 'Standard module';
+			detail = () => t('vba.hover.standardModule');
 		} else if (surface.kind === 'userform') {
-			detail = 'UserForm';
+			detail = () => t('vba.hover.userForm');
 		} else if (surface.kind === 'class' && surface.predeclaredId === true) {
-			detail = 'Predeclared class';
+			detail = () => t('vba.completion.predeclaredClass');
 		} else {
 			continue;
 		}
@@ -551,13 +547,13 @@ function projectProcedureDocumentation(
 		? `Declare ${procedureKindKeyword(procedure.kind)}`
 		: procedureKindKeyword(procedure.kind);
 	const lines = [
-		`**Project ${kind}**`,
+		t('vba.completion.projectProcedureHeading', { kind }),
 		'',
 		VBA_CODE_FENCE,
 		procedureDeclarationSignature(procedure),
 		'```',
 		'',
-		`Declared in module: \`${procedure.moduleName}\``,
+		t('vba.completion.declaredInModule', { moduleName: procedure.moduleName }),
 	];
 	const doc = hasDocContent(procedure.doc)
 		? renderDocMarkdown(procedure.doc)
@@ -575,8 +571,17 @@ function addReturnVariableSymbol(symbol: VbaSymbol, add: AddFn): void {
 	const documentation = () => hasDocContent(symbol.doc)
 		? renderDocMarkdown(symbol.doc)
 		: undefined;
-	const base = symbol.kind === 'propertyGet' ? 'Property Get return' : 'Function return';
-	add(symbol.name, 'variable', detailWithType(base, symbol.asType, symbol.isArray, symbol.arrayBounds), documentation);
+	add(
+		symbol.name,
+		'variable',
+		() => detailWithType(
+			symbol.kind === 'propertyGet' ? t('vba.completion.propertyGetReturn') : t('vba.completion.functionReturn'),
+			symbol.asType,
+			symbol.isArray,
+			symbol.arrayBounds,
+		),
+		documentation,
+	);
 }
 
 function addSymbol(symbol: VbaSymbol, add: AddFn): void {
@@ -585,16 +590,16 @@ function addSymbol(symbol: VbaSymbol, add: AddFn): void {
 		: undefined;
 	switch (symbol.kind) {
 		case 'parameter':
-			add(symbol.name, 'parameter', detailWithType('parameter', symbol.asType, symbol.isArray || symbol.paramArray, symbol.arrayBounds), documentation);
+			add(symbol.name, 'parameter', () => detailWithType(t('vba.completion.parameter'), symbol.asType, symbol.isArray || symbol.paramArray, symbol.arrayBounds), documentation);
 			return;
 		case 'localVariable':
-			add(symbol.name, 'variable', detailWithType('local variable', symbol.asType, symbol.isArray, symbol.arrayBounds), documentation);
+			add(symbol.name, 'variable', () => detailWithType(t('vba.completion.localVariable'), symbol.asType, symbol.isArray, symbol.arrayBounds), documentation);
 			return;
 		case 'moduleVariable':
-			add(symbol.name, 'variable', detailWithType('module variable', symbol.asType, symbol.isArray, symbol.arrayBounds), documentation);
+			add(symbol.name, 'variable', () => detailWithType(t('vba.completion.moduleVariable'), symbol.asType, symbol.isArray, symbol.arrayBounds), documentation);
 			return;
 		case 'constant':
-			add(symbol.name, 'constant', detailWithType('constant', symbol.asType), documentation);
+			add(symbol.name, 'constant', () => detailWithType(t('vba.completion.constant'), symbol.asType), documentation);
 			return;
 		case 'sub':
 		case 'function':
@@ -626,7 +631,9 @@ function addSymbol(symbol: VbaSymbol, add: AddFn): void {
 			add(
 				symbol.name,
 				'enumMember',
-				symbol.containerName ? `${symbol.containerName} member` : 'Enum member',
+				() => symbol.containerName
+					? t('vba.completion.containerMember', { container: symbol.containerName })
+					: t('vba.completion.enumMember'),
 				documentation,
 				undefined,
 				symbol.containerName ? `${symbol.moduleName}.${symbol.containerName}` : undefined,
@@ -653,7 +660,7 @@ function detailWithType(base: string, asType?: string, isArray?: boolean, arrayB
 function runtimeDocumentation(fn: VbaRuntimeFunction): string {
 	const description = vbaRuntimeDescription(fn.name);
 	const lines = [
-		`**VBA runtime ${fn.kind}**`,
+		`**${t('vba.hover.runtimeSymbol', { kind: fn.kind })}**`,
 		'',
 		VBA_CODE_FENCE,
 		fn.signature,
@@ -663,12 +670,12 @@ function runtimeDocumentation(fn: VbaRuntimeFunction): string {
 		lines.push('', description);
 	}
 	if (fn.params?.length) {
-		lines.push('', '**Parameters**');
+		lines.push('', t('vba.completion.parametersHeading'));
 		for (const param of fn.params) {
 			lines.push(`- ${runtimeParamDocumentation(param)}`);
 		}
 	}
-	lines.push('', 'Source: verified Microsoft VBA runtime metadata.');
+	lines.push('', t('vba.completion.runtimeMetadataSource'));
 	return lines.join('\n');
 }
 
@@ -677,19 +684,19 @@ function constantDetail(base: string, type?: string): string {
 }
 
 function runtimeConstantDocumentation(constant: VbaRuntimeConstant): string {
-	const lines = [`**VBA runtime constant**`, '', VBA_CODE_FENCE, constantSignature(constant), '```'];
-	lines.push('', 'Source: verified Microsoft VBA runtime metadata.');
+	const lines = [`**${t('vba.hover.runtimeConstant')}**`, '', VBA_CODE_FENCE, constantSignature(constant), '```'];
+	lines.push('', t('vba.completion.runtimeMetadataSource'));
 	return lines.join('\n');
 }
 
 function runtimeObjectDetail(object: VbaRuntimeObject): string {
-	return `VBA runtime object As ${object.type.replace(/^VBA\./, '')}`;
+	return `${t('vba.hover.runtimeObject')} As ${object.type.replace(/^VBA\./, '')}`;
 }
 
 function runtimeObjectDocumentation(object: VbaRuntimeObject): string {
 	const displayType = object.type.replace(/^VBA\./, '');
-	const lines = [`**VBA runtime object**`, '', VBA_CODE_FENCE, `${object.name} As ${displayType}`, '```'];
-	lines.push('', 'Source: verified Microsoft VBA runtime metadata.');
+	const lines = [`**${t('vba.hover.runtimeObject')}**`, '', VBA_CODE_FENCE, `${object.name} As ${displayType}`, '```'];
+	lines.push('', t('vba.completion.runtimeMetadataSource'));
 	return lines.join('\n');
 }
 
@@ -697,8 +704,8 @@ function hostConstantDocumentation(
 	host: string,
 	constant: { name: string; type?: string; value?: string | number },
 ): string {
-	const lines = [`**${host}/Office constant**`, '', VBA_CODE_FENCE, constantSignature(constant), '```'];
-	lines.push('', `Source: generated ${host}/Office reference metadata.`);
+	const lines = [`**${t('vba.hover.hostConstant', { host })}**`, '', VBA_CODE_FENCE, constantSignature(constant), '```'];
+	lines.push('', t('vba.completion.hostMetadataSource', { host }));
 	return lines.join('\n');
 }
 
@@ -712,13 +719,13 @@ function hostGlobalMemberDetail(
 	host: string,
 ): string {
 	if (member.kind === 'method') {
-		return member.signature ?? `${host} host method`;
+		return member.signature ?? t('vba.hover.hostMember', { host, kind: 'method' });
 	}
 	if (member.returns) {
-		return `${bareTypeName(member.returns)} object`;
+		return t('vba.completion.objectOfType', { type: bareTypeName(member.returns) });
 	}
 	// A property that chains nowhere still declares a type worth showing.
-	return member.declaredType ? `As ${member.declaredType}` : `${host} host property`;
+	return member.declaredType ? `As ${member.declaredType}` : t('vba.hover.hostMember', { host, kind: 'property' });
 }
 
 /**

@@ -9,6 +9,7 @@ import {
 	type IntegerConstantLookup,
 } from '../../constants/integerConstantExpression';
 import { tokenize } from '../../lexer/tokenize';
+import { t } from '../../i18n';
 import type { VbaToken } from '../../lexer/tokenKinds';
 import type {
 	ModuleNode,
@@ -431,7 +432,7 @@ export function impossibleBounds(
 	if (upper === undefined || lower === undefined || lower <= upper) {
 		return undefined;
 	}
-	return { lowerText: explicitLower ? String(lower) : `${lower} (Option Base ${lower})`, upper };
+	return { lowerText: explicitLower ? String(lower) : t('vba.phrase.arraysTokens.optionBaseLower', { lower }), upper };
 }
 
 const LONG_MIN = -2147483648;

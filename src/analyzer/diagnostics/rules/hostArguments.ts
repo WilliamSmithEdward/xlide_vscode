@@ -429,16 +429,16 @@ function collectionIndexError(
 ): { number: string; text: string } {
 	const bare = collection.slice(collection.indexOf('.') + 1);
 	if (host === 'PowerPoint') {
-		return { number: '-2147188160', text: 'Integer out of range' };
+		return { number: '-2147188160', text: t('vba.phrase.hostArguments.integerOutOfRange') };
 	}
 	if (bare === 'Shapes') {
-		return { number: '-2147024809', text: 'The index into the specified collection is out of bounds' };
+		return { number: '-2147024809', text: t('vba.phrase.hostArguments.indexIntoCollectionOutOfBounds') };
 	}
 	if (host === 'Word') {
-		return { number: '5941', text: 'The requested member of the collection does not exist' };
+		return { number: '5941', text: t('vba.phrase.hostArguments.requestedCollectionMemberNotExist') };
 	}
 	if (bare === 'PivotTables' || bare === 'Range' || resolveHostMember(collection, 'Item', model)?.returns === 'Excel.Range') {
-		return { number: '1004', text: 'Application-defined or object-defined error' };
+		return { number: '1004', text: t('vba.vbeError.applicationDefinedOrObjectDefinedError') };
 	}
-	return { number: '9', text: 'Subscript out of range' };
+	return { number: '9', text: t('vba.vbeError.subscriptOutOfRange') };
 }

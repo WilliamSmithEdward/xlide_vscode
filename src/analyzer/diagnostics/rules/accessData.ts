@@ -167,32 +167,32 @@ function sqlProblem(kind: string, sql: string): string | undefined {
 	const quotes = openQuote(sql);
 	if (kind === 'runsql') {
 		if (first === 'select' && !/\binto\b/i.test(outsideStrings(sql))) {
-			return `RunSQL runs an action query, and "${sql}" is a SELECT. This will raise Run-time error '2342': A RunSQL action requires an argument consisting of an SQL statement`;
+			return t('vba.phrase.accessData.runSqlSelect', { sql });
 		}
-		return quotes ? `The SQL leaves a quote open. This will raise Run-time error '2342': A RunSQL action requires an argument consisting of an SQL statement` : undefined;
+		return quotes ? t('vba.phrase.accessData.runSqlOpenQuote') : undefined;
 	}
 	if (kind === 'createquerydef') {
 		return first && !SQL_VERBS.has(first)
-			? `"${first}" starts no SQL statement. This will raise Run-time error '3129': Invalid SQL statement; expected 'DELETE', 'INSERT', 'PROCEDURE', 'SELECT', or 'UPDATE'`
+			? t('vba.phrase.accessData.createQueryDefBadVerb', { first })
 			: undefined;
 	}
 	if (sql.trim() === '' && kind === 'execute') {
-		return `Execute has no SQL to run, and no query is named "". This will raise Run-time error '3078': The Microsoft Access database engine cannot find the input table or query`;
+		return t('vba.phrase.accessData.executeEmptySql');
 	}
 	// Execute/OpenRecordset may receive the name of a runtime QueryDef,
 	// even when that name resembles misspelled SQL. Absence is not proven.
 	if (quotes) {
-		return `The SQL leaves a quote open. This will raise Run-time error '3075': Syntax error in string in query expression`;
+		return t('vba.phrase.accessData.sqlOpenQuote');
 	}
 	if (kind === 'execute' && first === 'insert' && (openParenthesis(sql) || !/^\s*insert\s+into\s+(?:\[[^\]]*\]|[^\s(]+)(?:\s+in\s+(?:'[^']*'|"[^"]*"))?\s*(?:\((?:\[[^\]]*\]|[^)\[])*\)\s*)?\(?\s*(?:values|select)\b/i.test(sql))) {
-		return `The INSERT ${openParenthesis(sql) ? 'leaves a parenthesis open' : 'has neither VALUES nor a SELECT'}. This will raise Run-time error '3134': Syntax error in INSERT INTO statement`;
+		return openParenthesis(sql) ? t('vba.phrase.accessData.insertOpenParen') : t('vba.phrase.accessData.insertMissingValuesOrSelect');
 	}
 	if (openParenthesis(sql)) {
-		return `The SQL leaves a parenthesis open. This will raise Run-time error '3075': Missing ), ], or Item in query expression`;
+		return t('vba.phrase.accessData.sqlOpenParen');
 	}
 	// SELECT ... INTO makes a table, an action query (issue #611).
 	if (kind === 'execute' && ((first === 'select' && !/\binto\b/i.test(outsideStrings(sql))) || first === 'transform')) {
-		return `Execute runs an action query, and this is a ${first === 'select' ? 'SELECT' : 'TRANSFORM'}. This will raise Run-time error '3065': Cannot execute a select query`;
+		return t('vba.phrase.accessData.executeSelectOrTransform', { verb: first === 'select' ? 'SELECT' : 'TRANSFORM' });
 	}
 	return undefined;
 }
@@ -389,7 +389,7 @@ function checkRecordsets(
 		}
 		if ((member === 'edit' || member === 'addnew' || member === 'delete') && toks.length === 3) {
 			if (held.snapshot || (held.forwardOnly && member !== 'delete')) {
-				push('hostArgumentOutOfRange', t('vba.diag.accessData.isWhichCannotBeChangedThis', { shown, arg: held.snapshot ? 'a snapshot' : 'forward-only' }), at(2, 2));
+				push('hostArgumentOutOfRange', t('vba.diag.accessData.isWhichCannotBeChangedThis', { shown, arg: held.snapshot ? t('vba.phrase.accessData.aSnapshot') : t('vba.phrase.accessData.forwardOnly') }), at(2, 2));
 				state.delete(lower!);
 				return;
 			}

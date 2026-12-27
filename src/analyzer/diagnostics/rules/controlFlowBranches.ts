@@ -389,9 +389,9 @@ function malformedOpenStatement(toks: readonly VbaToken[]): string | undefined {
 			const startsClause = next === '' || next === 'as' || next === 'access' || next === 'lock'
 				|| next === 'shared' || next === '#';
 			if (endsOperand && startsClause) {
-				return `An 'Open' statement's mode '${toks[i].rawText}' must follow 'For'.`;
+				return t('vba.phrase.controlFlowBranches.openModeMustFollowFor', { mode: toks[i].rawText });
 			}
 		}
 	}
-	return sawAs ? undefined : "An 'Open' statement requires an 'As #filenumber' clause.";
+	return sawAs ? undefined : t('vba.phrase.controlFlowBranches.openRequiresAsFilenumber');
 }

@@ -659,8 +659,8 @@ function integerArgumentOutsideBounds(
 		const value = toks[0].kind === 'stringLiteral'
 			? toks[0].rawText
 			: knownName === 'empty'
-				? `Empty, which it reads as ""`
-				: `"${text}" (${toks[0].rawText} is never given another value)`;
+				? t('vba.phrase.runtimeValuesSpecs.emptyReadAsEmptyString')
+				: t('vba.phrase.runtimeValuesSpecs.neverGivenAnotherValue', { text, name: toks[0].rawText });
 		return { value, span: { start: sliceStart + toks[0].start, end: sliceStart + toks[0].end } };
 	}
 	let sign = 1;
@@ -764,7 +764,7 @@ function shownArgumentValue(value: number, spec: RuntimeArgumentValueSpec): numb
 	const passed = passedArgumentValue(value, spec);
 	// 1E+300 as VBA prints it, not 1e+300.
 	const shown = Math.abs(value) >= 1e15 ? value.toExponential().replace('e', 'E') : value;
-	return passed === value ? shown : `${shown}, which VBA rounds to ${passed}`;
+	return passed === value ? shown : t('vba.phrase.runtimeValuesSpecs.vbaRoundsTo', { shown, passed });
 }
 
 function integerArgumentValueInBounds(

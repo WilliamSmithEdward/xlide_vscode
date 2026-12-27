@@ -32,6 +32,7 @@ import {
 import { functionIntegerResult, knownFunctionResults } from '../functionResults';
 import { EMPTY_COLLECTION, straightLineAssignments } from '../straightLineValues';
 import { conditionValue } from '../conditionValue';
+import { t } from '../../i18n';
 
 export function checkDivisionByZeroExpressions(
 	source: string,
@@ -315,8 +316,8 @@ function divisionByZeroDivisors(
 			|| (tokenName(dividend) !== undefined && constants.get(tokenName(dividend)!.toLowerCase()) === 0)
 		);
 		const message = operator === '/' && dividendZero
-			? "Expression divides zero by zero with '/'. This will raise Run-time error '6': Overflow."
-			: `Expression uses '${operator}' with a zero divisor. This will raise Run-time error '11': Division by zero.`;
+			? t('vba.phrase.expressionsDivision.zeroDividedByZero')
+			: t('vba.phrase.expressionsDivision.zeroDivisor', { operator });
 		hits.push({ operator, span: absoluteTokenGroupSpan(span, divisor), message });
 	}
 	return hits;

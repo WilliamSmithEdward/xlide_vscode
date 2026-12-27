@@ -88,7 +88,7 @@ export function runtimeStatementValueHits(
 			const start = startSlot ? integerGroupValue(source, span, startSlot, constants) : undefined;
 			if (length !== undefined && start !== undefined && start > length) {
 				const form = bytes ? 'MidB' : 'Mid';
-				const unit = bytes ? 'byte(s)' : 'character(s)';
+				const unit = bytes ? t('vba.phrase.runtimeValuesStatements.unitBytes') : t('vba.phrase.runtimeValuesStatements.unitCharacters');
 				out.push({
 					message: fixed === undefined ? t('vba.diag.runtimeValues.statementStartIsPastTheEnd', { form, start, token: split.slots[0][0].rawText, length, unit }) : t('vba.diag.runtimeValues.statementStartIsPastTheEnd2', { form, start, list: split.slots[0].map((tok) => tok.rawText).join(''), length, unit }),
 					span: split.spans[1] ?? at(toks[0]),
@@ -117,7 +117,7 @@ export function runtimeStatementValueHits(
 			? value !== undefined && (value === 0 || value > 65535 || value < -2147483648)
 			: value !== undefined && (value < 1 || value > 65535);
 		if (invalid) {
-			const valid = form === 'Err.Raise' ? '1 to 65535, or a negative Long such as vbObjectError + n' : '1 to 65535';
+			const valid = form === 'Err.Raise' ? t('vba.phrase.runtimeValuesStatements.validErrRaiseNumbers') : t('vba.phrase.runtimeValuesStatements.validErrorNumbers');
 			out.push({
 				message: t('vba.diag.runtimeValues.isNotAnErrorNumberValid', { form, value, valid }),
 				span: { start: span.start + group![0].start, end: span.start + group![group!.length - 1].end },
@@ -402,7 +402,7 @@ function invalidLikePattern(pattern: string, compareText = false): string | unde
 		}
 		const close = pattern.indexOf(']', i + 1);
 		if (close < 0) {
-			return 'opens a character list it never closes';
+			return t('vba.phrase.runtimeValuesStatements.likeUnclosedCharList');
 		}
 		let body = pattern.slice(i + 1, close);
 		if (body.startsWith('!')) {
@@ -416,7 +416,7 @@ function invalidLikePattern(pattern: string, compareText = false): string | unde
 					? lo.toLowerCase() > hi.toLowerCase()
 					: lo > hi;
 				if (reversed) {
-					return `has the reversed range ${lo}-${hi}`;
+					return t('vba.phrase.runtimeValuesStatements.likeReversedRange', { lo, hi });
 				}
 				k += 2;
 			}

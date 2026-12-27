@@ -209,9 +209,9 @@ function bareCallForbidsParensMessage(
 		? resolveRuntimeFunction(name)
 		: undefined;
 	if (runtime && !runtimeAllowsExplicitCall(runtime)) {
-		return `Standalone '${runtime.name}()' cannot use empty parentheses in statement context; use '${runtime.name}' as a statement or use it in an expression.`;
+		return t('vba.phrase.expressionsSyntax.runtimeCallForbidsParens', { name: runtime.name });
 	}
-	return 'Standalone zero-argument procedure calls cannot use empty parentheses unless they are prefixed with Call or used in an expression.';
+	return t('vba.phrase.expressionsSyntax.procedureCallForbidsParens');
 }
 
 function invalidExplicitCallTarget(
@@ -307,7 +307,7 @@ export function checkInvalidExpressionSyntax(
 			if (hit) {
 				push(
 					'invalidExpressionSyntax',
-					hit.message ?? `Invalid operator sequence '${hit.text}'; this will fail to compile as a syntax error.`,
+					hit.message ?? t('vba.phrase.expressionsSyntax.invalidOperatorSequence', { text: hit.text }),
 					hit.span,
 				);
 			}
@@ -390,7 +390,7 @@ export function checkInvalidExpressionSyntax(
 			if (hit) {
 				push(
 					'invalidExpressionSyntax',
-					hit.message ?? `Invalid operator sequence '${hit.text}'; this will fail to compile as a syntax error.`,
+					hit.message ?? t('vba.phrase.expressionsSyntax.invalidOperatorSequence', { text: hit.text }),
 					hit.span,
 				);
 				return;
@@ -479,7 +479,7 @@ function incompleteAssignmentValue(toks: readonly VbaToken[], offset: number): {
 	for (const tok of value) {
 		depth += tok.rawText === '(' ? 1 : tok.rawText === ')' ? -1 : 0;
 		if (depth === 0 && tok.rawText === ',') {
-			return { span: { start: offset + tok.start, end: offset + tok.end }, why: "An assignment takes one value; the ',' after it starts nothing." };
+			return { span: { start: offset + tok.start, end: offset + tok.end }, why: t('vba.phrase.expressionsSyntax.assignmentCommaStartsNothing') };
 		}
 	}
 	return undefined;
@@ -506,15 +506,15 @@ function typeOfValueOperand(toks: readonly VbaToken[], at: number): { last: numb
 		return undefined;
 	}
 	if (TYPEOF_LITERAL_KINDS.has(tok.kind) || TYPEOF_LITERAL_WORDS.has(tokenText(tok))) {
-		return { last: at, what: `${tok.rawText} is a literal` };
+		return { last: at, what: t('vba.phrase.expressionsSyntax.typeOfLiteral', { token: tok.rawText }) };
 	}
 	if (tok.rawText === '-' || tok.rawText === '+') {
-		return { last: at, what: `'${tok.rawText}' starts a value` };
+		return { last: at, what: t('vba.phrase.expressionsSyntax.typeOfSignStartsValue', { token: tok.rawText }) };
 	}
 	const suffix = toks[at + 1]?.rawText === '$' && toks[at + 1].start === tok.end ? 1 : 0;
 	const name = `${tokenText(tok)}${suffix ? '$' : ''}`;
 	if (tok.kind === 'keyword' && TYPEOF_KEYWORD_OPERANDS.has(name)) {
-		return { last: at + suffix, what: `${tok.rawText}${suffix ? '$' : ''} is one of VBA's own functions, which the VBE reads as a keyword here` };
+		return { last: at + suffix, what: t('vba.phrase.expressionsSyntax.typeOfVbaKeywordFunction', { name: `${tok.rawText}${suffix ? '$' : ''}` }) };
 	}
 	return undefined;
 }
@@ -525,11 +525,11 @@ function malformedTypeOf(toks: readonly VbaToken[], offset: number): { span: Spa
 			continue;
 		}
 		if (toks[i + 1]?.rawText === '(') {
-			return { span: { start: offset + toks[i + 1].start, end: offset + toks[i + 1].end }, why: "TypeOf takes its operand without parentheses: 'TypeOf o Is Collection'." };
+			return { span: { start: offset + toks[i + 1].start, end: offset + toks[i + 1].end }, why: t('vba.phrase.expressionsSyntax.typeOfParenthesizedOperand') };
 		}
 		const operand = typeOfValueOperand(toks, i + 1);
 		if (operand) {
-			return { span: { start: offset + toks[i + 1].start, end: offset + toks[operand.last].end }, why: `TypeOf tests an object, and ${operand.what}.` };
+			return { span: { start: offset + toks[i + 1].start, end: offset + toks[operand.last].end }, why: t('vba.phrase.expressionsSyntax.typeOfTestsObject', { what: operand.what }) };
 		}
 		let depth = 0;
 		for (let j = i + 1; j < toks.length; j++) {
@@ -537,7 +537,7 @@ function malformedTypeOf(toks: readonly VbaToken[], offset: number): { span: Spa
 			if (depth === 0 && tokenText(toks[j]) === 'is') {
 				const target = toks[j + 1];
 				if (target && TYPEOF_VALUE_TYPES.has(tokenText(target)) && toks[j + 2]?.rawText !== '.') {
-					return { span: { start: offset + target.start, end: offset + target.end }, why: `TypeOf tests for a class, and ${target.rawText} is a value type.` };
+					return { span: { start: offset + target.start, end: offset + target.end }, why: t('vba.phrase.expressionsSyntax.typeOfTestsClass', { target: target.rawText }) };
 				}
 				break;
 			}
@@ -680,13 +680,13 @@ export function incompleteExpression(all: readonly VbaToken[], offset: number): 
 	const at = (tok: VbaToken, why: string) => ({ span: { start: offset + tok.start, end: offset + tok.end }, why });
 	const second = toks[first + 1];
 	if ((head === 'if' || head === 'elseif') && second?.kind === 'keyword' && tokenText(second) === 'then') {
-		return at(toks[first], `'${toks[first].rawText}' has no condition.`);
+		return at(toks[first], t('vba.phrase.expressionsSyntax.hasNoCondition', { token: toks[first].rawText }));
 	}
 	if ((head === 'with' || isCase) && toks[first].kind === 'keyword' && !second) {
-		return at(toks[first], `'${toks[first].rawText}' has nothing after it.`);
+		return at(toks[first], t('vba.phrase.expressionsSyntax.hasNothingAfterIt', { token: toks[first].rawText }));
 	}
 	if (head === 'select' && tokenText(second) === 'case' && !toks[first + 2]) {
-		return at(second, "'Select Case' has nothing to test.");
+		return at(second, t('vba.phrase.expressionsSyntax.selectCaseNothingToTest'));
 	}
 	for (let i = first + 1; i < toks.length; i++) {
 		const tok = toks[i];
@@ -713,7 +713,7 @@ export function incompleteExpression(all: readonly VbaToken[], offset: number): 
 		const nextWord = tokenText(next);
 		if (!next || next.kind === 'colon' || next.rawText === ')' || next.rawText === ',' || next.rawText === ';'
 			|| (next.kind === 'keyword' && EXPRESSION_ENDING_WORDS.has(nextWord)) || (nextWord === 'step' && head === 'for')) {
-			return at(tok, `'${tok.rawText}' has nothing after it.`);
+			return at(tok, t('vba.phrase.expressionsSyntax.hasNothingAfterIt', { token: tok.rawText }));
 		}
 		if (!binary || tok.rawText === ':=' || (isCase && CASE_COMPARISONS.has(tok.rawText))) {
 			continue;
@@ -724,7 +724,7 @@ export function incompleteExpression(all: readonly VbaToken[], offset: number): 
 		// `Const K = * 1`. `=<` and `=>` are one comparison to the VBE.
 		if (prev.rawText === '(' || prev.rawText === ',' || prev.rawText === ';' || (prev.rawText === '=' && !CASE_COMPARISONS.has(tok.rawText))
 			|| (prev.kind === 'keyword' && EXPRESSION_OPENING_WORDS.has(prevWord)) || (prevWord === 'step' && head === 'for')) {
-			return at(tok, `'${tok.rawText}' has nothing before it.`);
+			return at(tok, t('vba.phrase.expressionsSyntax.hasNothingBeforeIt', { token: tok.rawText }));
 		}
 	}
 	return undefined;

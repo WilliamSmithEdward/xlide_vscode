@@ -3365,6 +3365,7 @@
     "knip": "knip",
     "llms:sync": "node scripts/generate-llms-index.mjs",
     "llms:check": "node scripts/generate-llms-index.mjs --check",
+    "check:i18n": "vitest run tests/analyzer/i18n.test.ts tests/analyzer/i18nHardcodedAudit.test.ts tests/editor/i18nHardcodedAudit.test.ts tests/editor/localization.test.ts tests/editor/localizationUiUxAudit.test.ts",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:integration": "npm run compile && vscode-test",

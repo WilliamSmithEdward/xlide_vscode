@@ -174,7 +174,7 @@ function collectionElementReceiver(
 	if (!rootName) { return undefined; }
 	if (normalizeType(declaredTypeOf(rootName)) !== 'collection') { return undefined; }
 	return {
-		type: 'Collection.Item returns Variant',
+		type: t('vba.phrase.lateBinding.collectionItemReturnsVariant'),
 		description: viaItem ? `'${rootName}.Item(...)'` : `'${rootName}(...)'`,
 	};
 }
@@ -261,6 +261,6 @@ function isRuntimeObjectMemberName(lower: string): boolean {
 
 function describeOwners(owners: readonly string[]): string {
 	const unique = [...new Set(owners)];
-	if (unique.length === 1) { return `class '${unique[0]}'`; }
-	return `classes ${unique.map((name) => `'${name}'`).join(', ')}`;
+	if (unique.length === 1) { return t('vba.phrase.lateBinding.singleClass', { name: unique[0] }); }
+	return t('vba.phrase.lateBinding.multipleClasses', { names: unique.map((name) => `'${name}'`).join(', ') });
 }

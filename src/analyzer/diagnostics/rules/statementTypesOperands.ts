@@ -174,7 +174,9 @@ function topLevelParts(toks: readonly VbaToken[], start: number, end: number): V
 }
 
 function describe(operand: Operand): string {
-	return operand.kind === 'array' ? 'an array' : `declared As ${operand.typeName}`;
+	return operand.kind === 'array'
+		? t('vba.direct.statementTypesOperands.anArray')
+		: t('vba.direct.statementTypesOperands.declaredAs', { typeName: operand.typeName });
 }
 
 function isLiteral(tok: VbaToken | undefined): boolean {
@@ -211,7 +213,7 @@ export function checkOperandTypes(ctx: StatementTypesContext, procSym: VbaSymbol
 	if (head === 'line' && tokenText(stmt[1]) === 'input' && stmt[2]?.rawText === '#') {
 		const parts = topLevelParts(stmt, 3, stmt.length);
 		if (parts.length === 2) {
-			stringTarget(parts[1], 'Line Input #', 'reads a line into', false);
+			stringTarget(parts[1], 'Line Input #', t('vba.direct.statementTypesOperands.readsALineInto'), false);
 		}
 		return;
 	}
@@ -225,7 +227,7 @@ export function checkOperandTypes(ctx: StatementTypesContext, procSym: VbaSymbol
 		if (parts.length >= 2 && parts.length <= 3) {
 			// A Type variable as the target is udt-variant-coercion's, which reads
 			// it as the Mid function's argument.
-			stringTarget(parts[0], 'The Mid statement', 'writes into', true);
+			stringTarget(parts[0], t('vba.direct.statementTypesOperands.theMidStatement'), t('vba.direct.statementTypesOperands.writesInto'), true);
 		}
 		// The value goes into a String, which a Type cannot (udt-value-mismatch).
 		const value = stmt.slice(close + 2);
@@ -246,7 +248,7 @@ export function checkOperandTypes(ctx: StatementTypesContext, procSym: VbaSymbol
 		// A whole array is no object, even one of objects.
 		if (literal || (target && target.kind !== 'variant' && target.kind !== 'object' && target.kind !== 'class')) {
 			const word = head === 'load' ? 'Load' : 'Unload';
-			report(operand, t('vba.diag.statementTypes.takesAnObjectSuchAsA', { word, arg: display(operand), arg2: literal ? 'a literal' : describe(target!) }));
+			report(operand, t('vba.diag.statementTypes.takesAnObjectSuchAsA', { word, arg: display(operand), arg2: literal ? t('vba.direct.statementTypesOperands.aLiteral') : describe(target!) }));
 		}
 		return;
 	}
@@ -256,10 +258,11 @@ export function checkOperandTypes(ctx: StatementTypesContext, procSym: VbaSymbol
 		if (parts.length !== 3 || operand.length === 0) {
 			return;
 		}
-		const word = head === 'get' ? 'Get' : 'Put';
-		const message = (what: string): string => `${word} cannot ${head === 'get' ? 'read into' : 'write'} an object, and '${display(operand)}' is ${what}. This is a VBE compile error: Can not Get or Put an object reference variable or a variable of user-defined type containing an object reference.`;
+		const message = (what: string): string => head === 'get'
+			? t('vba.direct.statementTypesOperands.getCannotReadObject', { operand: display(operand), what })
+			: t('vba.direct.statementTypesOperands.putCannotWriteObject', { operand: display(operand), what });
 		if (head === 'put' && operand.length === 1 && tokenText(operand[0]) === 'nothing') {
-			report(operand, message('an object reference'));
+			report(operand, message(t('vba.direct.statementTypesOperands.anObjectReference')));
 			return;
 		}
 		const target = operandOf(ctx, procSym, operand);
@@ -270,7 +273,12 @@ export function checkOperandTypes(ctx: StatementTypesContext, procSym: VbaSymbol
 		if (target.object) {
 			report(operand, message(describe(target)));
 		} else if (elementKind === 'udt' && target.type && typeHoldsObject(ctx, target.type)) {
-			report(operand, message(`${target.kind === 'array' ? 'an array of' : 'declared As'} ${target.typeName}, a user-defined type holding an object`));
+			report(
+				operand,
+				message(target.kind === 'array'
+					? t('vba.direct.statementTypesOperands.arrayOfUdtHoldingObject', { typeName: target.typeName })
+					: t('vba.direct.statementTypesOperands.declaredAsUdtHoldingObject', { typeName: target.typeName })),
+			);
 		}
 	}
 }

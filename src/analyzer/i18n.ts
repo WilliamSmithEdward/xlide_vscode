@@ -16,7 +16,14 @@ import {
 	CANONICAL_VBA_HOVER_MESSAGES,
 	CANONICAL_VBA_REFACTOR_MESSAGES,
 } from './i18nCatalog';
+import { CANONICAL_VBA_COMPLETION_MESSAGES } from './i18nCompletionCatalog';
+import { CANONICAL_VBA_DIRECT_DIAG_MESSAGES } from './i18nVbaDirectDiagCatalog';
 import { CANONICAL_VBA_RULE_DIAG_MESSAGES } from './i18nVbaDiagnosticsCatalog';
+import { CANONICAL_VBA_ERROR_MESSAGES } from './i18nVbaErrorsCatalog';
+import { CANONICAL_VBA_PHRASES_PART1_MESSAGES } from './i18nVbaPhrasesPart1Catalog';
+import { CANONICAL_VBA_PHRASES_PART2_MESSAGES } from './i18nVbaPhrasesPart2Catalog';
+import { CANONICAL_VBA_PHRASES_PART3_MESSAGES } from './i18nVbaPhrasesPart3Catalog';
+import { CANONICAL_VBA_PHRASES_PART4_MESSAGES } from './i18nVbaPhrasesPart4Catalog';
 
 export type AnalyzerMessageParams = Readonly<Record<string, string | number | boolean | null | undefined>>;
 
@@ -33,6 +40,13 @@ const canonicalMessages = new Map<string, string>([
 	...Object.entries(CANONICAL_PQ_MESSAGES),
 	...Object.entries(CANONICAL_VBA_CORE_DIAG_MESSAGES),
 	...Object.entries(CANONICAL_VBA_RULE_DIAG_MESSAGES),
+	...Object.entries(CANONICAL_VBA_ERROR_MESSAGES),
+	...Object.entries(CANONICAL_VBA_PHRASES_PART1_MESSAGES),
+	...Object.entries(CANONICAL_VBA_PHRASES_PART2_MESSAGES),
+	...Object.entries(CANONICAL_VBA_PHRASES_PART3_MESSAGES),
+	...Object.entries(CANONICAL_VBA_PHRASES_PART4_MESSAGES),
+	...Object.entries(CANONICAL_VBA_DIRECT_DIAG_MESSAGES),
+	...Object.entries(CANONICAL_VBA_COMPLETION_MESSAGES),
 	...Object.entries(CANONICAL_VBA_FIX_MESSAGES),
 	...Object.entries(CANONICAL_VBA_HOVER_MESSAGES),
 	...Object.entries(CANONICAL_VBA_REFACTOR_MESSAGES),
@@ -115,6 +129,26 @@ export function t(key: string, params?: AnalyzerMessageParams): string {
 	return template.replace(PLACEHOLDER_RE, (whole, name: string) => (
 		Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : whole
 	));
+}
+
+/** Joins items with a locale-aware "and" conjunction (`" and "` in English). */
+export function joinLocalizedAnd(items: readonly string[]): string {
+	return items.join(t('vba.common.listAndSep'));
+}
+
+/** Joins items with a locale-aware "or" conjunction (`" or "` in English). */
+export function joinLocalizedOr(items: readonly string[]): string {
+	return items.join(t('vba.common.listOrSep'));
+}
+
+/**
+ * Formats a type or construct name with a locale-appropriate indefinite phrase
+ * (`"a Long"` / `"an Integer"` in English, `"{name}"` in article-less locales).
+ */
+export function formatLocalizedIndefinite(name: string, soundHint = name): string {
+	return /^[aeiou]/i.test(soundHint)
+		? t('vba.common.indefiniteAn', { name })
+		: t('vba.common.indefiniteA', { name });
 }
 
 /**

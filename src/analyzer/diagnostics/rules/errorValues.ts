@@ -75,8 +75,6 @@ const FIRST_ARGUMENT_FUNCTIONS: ReadonlySet<string> = new Set(['iif', 'choose'])
 /** A formula whose value is an error whatever the sheet holds. */
 const ERROR_FORMULA = /^\s*(?:\d+(?:\.\d+)?\s*\/\s*0|na\(\s*\))\s*$/i;
 
-const MESSAGE_TAIL = "This will raise Run-time error '13': Type mismatch.";
-
 export function checkErrorValues(
 	source: string,
 	mod: ModuleNode,
@@ -120,7 +118,7 @@ export function checkErrorValues(
 		// Variant locals given an error value, by name: the text of the value
 		// the walk saw reach, which must still reach where it is read
 		// (issue #607). A cell's error is taken when it is read.
-		const errorLocals = new Map<string, { text: string; what: string }>();
+		const errorLocals = new Map<string, { text: string; source: string }>();
 		// Cells a formula of the procedure made an error, by address, in one
 		// straight run of statements.
 		let errorCells = new Map<string, string>();
@@ -163,17 +161,17 @@ export function checkErrorValues(
 				const otherValue = isLiteral(other) || tokenText(other) === 'empty' || (otherHeld?.length === 1 && (isLiteral(otherHeld[0]) || tokenText(otherHeld[0]) === 'empty'));
 				const comparedWithValue = !COMPARISONS.has(operator?.rawText ?? '') || (otherValue && otherWhole);
 				if ((binaryBefore || binaryAfter) && comparedWithValue) {
-					use = `an operand of ${operator.rawText}`;
+					use = t('vba.phrase.errorValues.useOperandOf', { operator: operator.rawText });
 				} else if (beforeText === 'not') {
-					use = 'the operand of Not';
+					use = t('vba.phrase.errorValues.useOperandOfNot');
 				} else if (before?.rawText === '-' && (i - 1 === 0 || i - 1 === assignAt + 1 || ['(', ',', '='].includes(toks[i - 2]?.rawText ?? '') || BINARY_OPERATORS.has(tokenText(toks[i - 2])))) {
-					use = 'the operand of -';
+					use = t('vba.phrase.errorValues.useOperandOfMinus');
 				} else if (header && head === 'do' && ['while', 'until'].includes(tokenText(toks[1])) && i === 2 && end === toks.length) {
-					use = 'the Do condition';
+					use = t('vba.phrase.errorValues.useDoCondition');
 				} else if (header && head === 'loop' && ['while', 'until'].includes(tokenText(toks[1])) && i === 2 && end === toks.length) {
-					use = 'the Loop condition';
+					use = t('vba.phrase.errorValues.useLoopCondition');
 				} else if (header && head === 'for' && ['to', 'step'].includes(beforeText) || (header && head === 'for' && before?.rawText === '=' && tokenText(after) === 'to')) {
-					use = 'a bound of the For';
+					use = t('vba.phrase.errorValues.useForBound');
 				} else if ((before?.rawText === '(' || before?.rawText === ',') && (after?.rawText === ')' || after?.rawText === ',')) {
 					const call = callAround(toks, i);
 					if (call) {
@@ -198,35 +196,39 @@ export function checkErrorValues(
 								cverrFitsByte = num !== undefined && num >= 0 && num <= 255;
 							}
 							if (!cverrFitsByte) {
-								use = `an argument of ${toks[call.name].rawText}`;
+								use = t('vba.phrase.errorValues.useArgumentOf', { name: toks[call.name].rawText });
 								error = name === 'cbyte' ? '6' : '13';
 							}
 						} else if (!qualified && FIRST_ARGUMENT_FUNCTIONS.has(name) && call.slot === 0) {
-							use = `the first argument of ${toks[call.name].rawText}`;
+							use = t('vba.phrase.errorValues.useFirstArgumentOf', { name: toks[call.name].rawText });
 						} else if (qualified && tokenText(toks[call.name - 2]) === 'worksheetfunction' && name === 'sum' && toks[call.name - 3]?.rawText !== '.') {
-							use = 'an argument of WorksheetFunction.Sum';
+							use = t('vba.phrase.errorValues.useWorksheetFunctionSumArg');
 							error = '1004';
 						} else if (!qualified && name === 'array' && arrayGivenToJoin(toks, call.name)) {
-							use = 'an element of the array Join is given';
+							use = t('vba.phrase.errorValues.useJoinArrayElement');
 						} else if (!qualified && arrayLocal(name)) {
-							use = `an index of '${toks[call.name].rawText}'`;
+							use = t('vba.phrase.errorValues.useIndexOf', { name: toks[call.name].rawText });
 						} else if (!qualified) {
 							const param = byValScalarParam(name, call.slot);
-							use = param ? `the argument of ${toks[call.name].rawText}'s ByVal ${param}` : undefined;
+							use = param ? t('vba.phrase.errorValues.useByValParam', { callee: toks[call.name].rawText, param }) : undefined;
 						}
 					}
 				} else if (header && (head === 'if' || head === 'elseif') && i === 1 && tokenText(after) === 'then') {
-					use = 'the If condition';
+					use = t('vba.phrase.errorValues.useIfCondition');
 				} else if (header && head === 'select' && tokenText(toks[1]) === 'case' && i === 2 && end === toks.length && selectHasLiteralCase) {
-					use = 'the Select Case subject, compared with each Case';
+					use = t('vba.phrase.errorValues.useSelectCaseSubject');
 				} else if (i === assignAt + 1 && end === toks.length && (assignAt === 1 || (assignAt === 2 && head === 'let'))) {
 					const target = toks[assignAt - 1];
 					const type = scalarLocal(tokenText(target));
-					use = type ? `Let into '${target.rawText}', a ${type}` : undefined;
+					use = type ? t('vba.phrase.errorValues.useLetInto', { name: target.rawText, type }) : undefined;
 				}
 				if (use) {
-					const tail = error === '6' ? "This will raise Run-time error '6': Overflow." : error === '1004' ? "This will raise Run-time error '1004': Unable to get the Sum property of the WorksheetFunction class." : MESSAGE_TAIL;
-					push('variantValueMisuse', t('vba.diag.errorValues.whichIsNoNumberOrText', { what, use, arg: error === '6' ? ', whose 2042 or so does not fit a Byte' : '', tail }), at);
+					const tail = error === '6'
+						? t('vba.vbeError.runtimeError6Sentence')
+						: error === '1004'
+							? t('vba.phrase.errorValues.runtimeError1004Sum')
+							: t('vba.vbeError.runtimeError13Sentence');
+					push('variantValueMisuse', t('vba.diag.errorValues.whichIsNoNumberOrText', { what, use, arg: error === '6' ? `, ${t('vba.phrase.errorValues.cbyteOverflowNote')}` : '', tail }), at);
 					if (binaryAfter) {
 						reportedOperator = end;
 					}
@@ -239,7 +241,7 @@ export function checkErrorValues(
 			const lower = toks[i - 1]?.rawText === '.' || toks[i + 1]?.rawText === '.' || toks[i + 1]?.rawText === '(' ? undefined : tokenName(toks[i])?.toLowerCase();
 			const given = lower ? errorLocals.get(lower) : undefined;
 			const now = lower ? held?.get(lower)?.filter((tok) => tok.kind !== 'comment').map((tok) => tok.rawText).join(' ') : undefined;
-			return given && now === given.text ? { end: i + 1, what: `'${toks[i].rawText}' ${given.what}` } : undefined;
+			return given && now === given.text ? { end: i + 1, what: t('vba.phrase.errorValues.localHoldsWhatError', { name: toks[i].rawText, source: given.source }) } : undefined;
 		};
 		// `v = Range("A1").Value` or `Let v = Range("A1").Value` after the error was written there, `v = a(1)`.
 		const noteGiven = (toks: readonly VbaToken[], held: ReachingAssignments | undefined): void => {
@@ -249,9 +251,9 @@ export function checkErrorValues(
 				return;
 			}
 			const value = toks.slice(offset + 2);
-			const found = errorOperand(value, 0, held, variantLocal, errorCells, optionBase) ?? arrayLiteralElement(value, optionBase);
+			const found = errorOperand(value, 0, held, variantLocal, errorCells, optionBase, false) ?? arrayLiteralElement(value, optionBase);
 			if (found && found.end === value.length) {
-				errorLocals.set(lower, { text: value.map((tok) => tok.rawText).join(' '), what: `holds what ${found.what.replace(/^'?([^' ]+)'? /, '$1 ')}, an error value,` });
+				errorLocals.set(lower, { text: value.map((tok) => tok.rawText).join(' '), source: found.what });
 			} else {
 				errorLocals.delete(lower);
 			}
@@ -361,6 +363,7 @@ function errorOperand(
 	variantLocal: (lower: string) => boolean,
 	errorCells: ReadonlyMap<string, string>,
 	optionBase: number,
+	quoted = true,
 ): { end: number; what: string } | undefined {
 	if (toks[i - 1]?.rawText === '.') {
 		return undefined;
@@ -368,11 +371,11 @@ function errorOperand(
 	const word = tokenText(toks[i]);
 	const close = toks[i + 1]?.rawText === '(' ? matchParenFrom(toks, i + 1) : -1;
 	if (word === 'cverr' && close > 0) {
-		return { end: close + 1, what: `${toks.slice(i, close + 1).map((tok) => tok.rawText).join('')} is an error value` };
+		return { end: close + 1, what: t('vba.phrase.errorValues.isAnErrorValue', { expr: toks.slice(i, close + 1).map((tok) => tok.rawText).join('') }) };
 	}
 	const formula = word === 'evaluate' && close === i + 3 && toks[i + 2].kind === 'stringLiteral' ? stringLiteralValue(toks[i + 2].rawText).replace(/^=/, '') : undefined;
 	if (formula !== undefined && ERROR_FORMULA.test(formula)) {
-		return { end: close + 1, what: `${toks.slice(i, close + 1).map((tok) => tok.rawText).join('')} gives an error value` };
+		return { end: close + 1, what: t('vba.phrase.errorValues.givesAnErrorValue', { expr: toks.slice(i, close + 1).map((tok) => tok.rawText).join('') }) };
 	}
 	// `Range("A1").Value` after the procedure wrote `=1/0` there, or
 	// `ActiveSheet.Range("A1")`, `Cells(1, 1)` (issue #607).
@@ -381,7 +384,7 @@ function errorOperand(
 		const valueRead = toks[cell.end]?.rawText === '.' && ['value', 'value2'].includes(tokenText(toks[cell.end + 1])) ? cell.end + 2 : -1;
 		const read = valueRead > 0 ? valueRead : toks[cell.end]?.rawText !== '.' ? cell.end : -1;
 		if (errorCells.has(cell.address) && read > 0 && toks[read]?.rawText !== '(') {
-			return { end: read, what: `${toks.slice(i, read).map((tok) => tok.rawText).join('')} holds the error value of ${errorCells.get(cell.address)}` };
+			return { end: read, what: t('vba.phrase.errorValues.holdsCellErrorValue', { expr: toks.slice(i, read).map((tok) => tok.rawText).join(''), formula: errorCells.get(cell.address) }) };
 		}
 		return undefined;
 	}
@@ -396,6 +399,9 @@ function errorOperand(
 	if (!value) {
 		return undefined;
 	}
+	const localError = (name: string, source: string): string => (quoted
+		? t('vba.phrase.errorValues.localHoldsErrorFrom', { name, source })
+		: t('vba.phrase.errorValues.localHoldsErrorFromUnquoted', { name, source }));
 	// `a(0)` with `a = Array(CVErr(2007))`.
 	if (close > 0) {
 		const index = close === i + 3 && toks[i + 2].kind === 'integerLiteral' ? Number(toks[i + 2].rawText) : undefined;
@@ -404,9 +410,9 @@ function errorOperand(
 		}
 		const elements = value.length > 3 ? splitTopLevelTokenGroups(value, 2, ',', value.length - 1) : [];
 		const element = elements[index - optionBase];
-		return element && isErrorSource(element) ? { end: close + 1, what: `'${toks[i].rawText}(${index})' holds an error value from ${element.map((tok) => tok.rawText).join('')} here` } : undefined;
+		return element && isErrorSource(element) ? { end: close + 1, what: localError(`${toks[i].rawText}(${index})`, element.map((tok) => tok.rawText).join('')) } : undefined;
 	}
-	return isErrorSource(value) ? { end: i + 1, what: `'${toks[i].rawText}' holds an error value from ${value.map((tok) => tok.rawText).join('')} here` } : undefined;
+	return isErrorSource(value) ? { end: i + 1, what: localError(toks[i].rawText, value.map((tok) => tok.rawText).join('')) } : undefined;
 }
 
 /**
@@ -479,7 +485,7 @@ function arrayLiteralElement(value: readonly VbaToken[], optionBase: number): { 
 	}
 	const elements = close > 2 ? splitTopLevelTokenGroups(value, 2, ',', close) : [];
 	const element = elements[Number(value[close + 2].rawText) - optionBase];
-	return element && isErrorSource(element) ? { end: close + 4, what: `an element ${element.map((tok) => tok.rawText).join('')} of an array` } : undefined;
+	return element && isErrorSource(element) ? { end: close + 4, what: t('vba.phrase.errorValues.arrayLiteralElement', { expr: element.map((tok) => tok.rawText).join('') }) } : undefined;
 }
 
 /** The call whose argument list holds `toks[i]`: its name's index and the argument's slot. */

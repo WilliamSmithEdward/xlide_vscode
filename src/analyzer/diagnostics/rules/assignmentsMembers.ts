@@ -96,18 +96,18 @@ function hostReadOnlyAssignmentError(
 	const dispatchOnly = isDispatchOnlyHostType(target.owner, memberCtx.model);
 	const withParameters = signatureDeclaresParameters(target.signature);
 	if (!scalar) {
-		return usesSet && target.returns && !withParameters ? 'Invalid use of property' : undefined;
+		return usesSet && target.returns && !withParameters ? t('vba.vbeError.invalidUseOfProperty') : undefined;
 	}
 	if (dispatchOnly) {
 		return withParameters
-			? 'Assignment to constant not permitted'
-			: 'Wrong number of arguments or invalid property assignment';
+			? t('vba.phrase.assignmentsMembers.assignmentToConstantNotPermitted')
+			: t('vba.vbeError.wrongNumberOfArgumentsOrInvalidPropertyAssignment');
 	}
 	if (!usesSet) {
-		return "Can't assign to read-only property";
+		return t('vba.vbeError.cantAssignToReadOnlyProperty');
 	}
 	const hasArgs = withParameters || HOST_PROPERTY_ARGUMENTS.has(`${target.owner}.${target.name}`.toLowerCase());
-	return !hasArgs ? 'Invalid use of property' : undefined;
+	return !hasArgs ? t('vba.vbeError.invalidUseOfProperty') : undefined;
 }
 
 /** Whether the receiver of the member ending at `offset` binds only at run time. */
@@ -140,12 +140,15 @@ export function pushObjectAssignmentMismatch(
 	actual: { label: string; span?: Span } | undefined,
 	reason: string,
 	fallback: Span,
-	scalarError: 'Type mismatch' | 'Object required',
+	scalarError: 'typeMismatch' | 'objectRequired',
 ): void {
 	if (reason === SCALAR_OBJECT_ASSIGNMENT_REASON) {
+		const errorText = scalarError === 'typeMismatch'
+			? t('vba.vbeError.typeMismatch')
+			: t('vba.vbeError.objectRequired');
 		push(
 			'setRequiresObject',
-			t('vba.diag.assignments.setAssignsAnObjectToWhich', { label, expected, arg: actual?.label, scalarError }),
+			t('vba.diag.assignments.setAssignsAnObjectToWhich', { label, expected, arg: actual?.label, scalarError: errorText }),
 			actual?.span ?? fallback,
 		);
 		return;
@@ -256,7 +259,7 @@ export function checkMemberAssignmentTypes(
 			} else if (!vbeError && target.kind === 'property' && target.owner === 'Excel.Range'
 				&& RANGE_READONLY_VALUES.has(target.name.toLowerCase())) {
 				const alternative = /^(height|width)$/i.test(target.name)
-					? ` Use ${target.name.toLowerCase() === 'height' ? 'RowHeight' : 'ColumnWidth'} to change it.` : '';
+					? ` ${t('vba.phrase.assignmentsMembers.usePropertyToChange', { property: target.name.toLowerCase() === 'height' ? 'RowHeight' : 'ColumnWidth' })}` : '';
 				push('hostReadonlyValueAssignment',
 					t('vba.diag.assignments.cannotAssignToReadOnlyProperty2', { label: assignment.label, alternative }),
 					assignment.memberSpan);
@@ -365,7 +368,7 @@ export function checkMemberAssignmentTypes(
 			}
 			push(
 				'readonlyMemberAssignment',
-				t('vba.diag.assignments.cannotAssignToReadOnlyProperty3', { label: assignment.label, arg: runtimeTarget ? " This is a VBE compile error: Can't assign to read-only property." : '' }),
+				t('vba.diag.assignments.cannotAssignToReadOnlyProperty3', { label: assignment.label, arg: runtimeTarget ? ` ${t('vba.vbeError.compileErrorWithDetailSentence', { error: t('vba.vbeError.cantAssignToReadOnlyProperty') })}` : '' }),
 				assignment.memberSpan,
 			);
 			return;
@@ -413,7 +416,7 @@ export function checkMemberAssignmentTypes(
 			);
 			const reason = objectAssignmentReason(expected, actual);
 			if (reason) {
-				pushObjectAssignmentMismatch(push, assignment.label, expected, actual, reason, assignment.memberSpan, 'Object required');
+				pushObjectAssignmentMismatch(push, assignment.label, expected, actual, reason, assignment.memberSpan, 'objectRequired');
 			}
 			return;
 		}

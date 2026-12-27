@@ -6,9 +6,11 @@
  */
 
 import type { HoverInfo } from '../hover/resolveHover';
+import { t } from '../i18n';
 import { lineEndAtOrAfter, lineStartAtAnyBreak } from '../../vbaSourceScan';
 
 type CommentAnnotationScope = 'module' | 'member' | 'statement';
+type CommentAnnotationOrigin = 'rubberduck' | 'xlide';
 
 interface CommentAnnotationSpec {
 	/** Canonical name including leading `@`, e.g. `@EntryPoint`. */
@@ -16,13 +18,13 @@ interface CommentAnnotationSpec {
 	/** Snippet insert text for completion (without leading `'`). */
 	readonly snippet: string;
 	/** Short one-line description for completion detail and hover header. */
-	readonly detail: string;
-	/** Origin label shown in hover details. */
-	readonly origin: 'Rubberduck annotation' | 'XLIDE directive';
+	readonly detail: () => string;
+	/** Origin category shown in hover details. */
+	readonly origin: CommentAnnotationOrigin;
 	/** Where the annotation applies. */
 	readonly scope: CommentAnnotationScope;
 	/** Markdown documentation shown in hover and completion docs. */
-	readonly documentation: string;
+	readonly documentation: () => string;
 }
 
 interface RubberduckIgnoreMapping {
@@ -31,44 +33,61 @@ interface RubberduckIgnoreMapping {
 	/** Corresponding XLIDE diagnostic code. */
 	readonly xlideCode: string;
 	/** Short description for completion. */
-	readonly detail: string;
+	readonly detail: () => string;
+}
+
+function annotationOriginLabel(origin: CommentAnnotationOrigin): string {
+	return origin === 'rubberduck'
+		? t('vba.annotation.origin.rubberduck')
+		: t('vba.annotation.origin.xlide');
+}
+
+function annotationScopeLabel(scope: CommentAnnotationScope): string {
+	switch (scope) {
+		case 'module':
+			return t('vba.annotation.scope.module');
+		case 'member':
+			return t('vba.annotation.scope.member');
+		case 'statement':
+			return t('vba.annotation.scope.statement');
+	}
 }
 
 const RUBBERDUCK_IGNORE_MAPPINGS: readonly RubberduckIgnoreMapping[] = [
 	{
 		rubberduckName: 'ProcedureNotUsed',
 		xlideCode: 'unused-procedure',
-		detail: 'Suppresses unused-procedure on the following Private procedure',
+		detail: () => t('vba.annotation.ignore.procedureNotUsed'),
 	},
 	{
 		rubberduckName: 'VariableNotUsed',
 		xlideCode: 'unused-variable',
-		detail: 'Suppresses unused-variable on the following variable declaration',
+		detail: () => t('vba.annotation.ignore.variableNotUsed'),
 	},
 	{
 		rubberduckName: 'ConstantNotUsed',
 		xlideCode: 'unused-variable',
-		detail: 'Suppresses unused-variable on the following constant declaration',
+		detail: () => t('vba.annotation.ignore.constantNotUsed'),
 	},
 	{
 		rubberduckName: 'LineLabelNotUsed',
 		xlideCode: 'unused-label',
-		detail: 'Suppresses unused-label on the following line label',
+		detail: () => t('vba.annotation.ignore.lineLabelNotUsed'),
 	},
 	{
 		rubberduckName: 'EmptyStringLiteral',
 		xlideCode: 'empty-string-literal',
-		detail: 'Suppresses empty-string-literal on the following statement or declaration',
+		detail: () => t('vba.annotation.ignore.emptyStringLiteral'),
 	},
 	{
 		rubberduckName: 'UnreachableCode',
 		xlideCode: 'unreachable-code',
-		detail: 'Suppresses unreachable-code on the following statement',
+		detail: () => t('vba.annotation.ignore.unreachableCode'),
 	},
 	{
 		rubberduckName: 'OptionExplicit',
 		xlideCode: 'option-explicit-missing',
-		detail: 'Suppresses option-explicit-missing in the module',
+		detail: () => t('vba.annotation.ignore.optionExplicit'),
 	},
 ];
 
@@ -77,278 +96,248 @@ const COMMENT_ANNOTATION_SPECS: readonly CommentAnnotationSpec[] = [
 	{
 		name: '@EntryPoint',
 		snippet: '@EntryPoint',
-		detail: 'Marks a Private procedure as externally called',
-		origin: 'Rubberduck annotation',
+		detail: () => t('vba.annotation.entryPoint.detail'),
+		origin: 'rubberduck',
 		scope: 'member',
-		documentation:
-			'Marks the following `Private` Sub, Function, or Property as an external entry point (for example, a Ribbon callback, `OnAction`, or `OnTime` target) so `unused-procedure` does not flag it.\n\n```vba\n\'@EntryPoint\nPrivate Sub RunProcedure(ByVal control As IRibbonControl)\n```\n\nConvention from [Rubberduck](https://github.com/rubberduck-vba/Rubberduck).',
+		documentation: () => t('vba.annotation.entryPoint.doc'),
 	},
 	{
 		name: '@Description',
 		snippet: '@Description("$1")',
-		detail: 'Sets VB_Description on the following procedure',
-		origin: 'Rubberduck annotation',
+		detail: () => t('vba.annotation.description.detail'),
+		origin: 'rubberduck',
 		scope: 'member',
-		documentation:
-			'Sets the hidden `VB_Description` attribute on the following procedure and serves as fallback hover/completion documentation when no `///` XML doc comment is present.\n\n```vba\n\'@Description("Calculates the net total.")\nPublic Function NetTotal() As Double\n```',
+		documentation: () => t('vba.annotation.description.doc'),
 	},
 	{
 		name: '@VariableDescription',
 		snippet: '@VariableDescription("$1")',
-		detail: 'Sets VB_VarDescription on the following module variable',
-		origin: 'Rubberduck annotation',
+		detail: () => t('vba.annotation.variableDescription.detail'),
+		origin: 'rubberduck',
 		scope: 'member',
-		documentation:
-			'Sets the hidden `VB_VarDescription` attribute on the following module-level variable and serves as fallback hover documentation.\n\n```vba\n\'@VariableDescription("Active workbook cache.")\nPrivate m_cache As Collection\n```',
+		documentation: () => t('vba.annotation.variableDescription.doc'),
 	},
 	{
 		name: '@DefaultMember',
 		snippet: '@DefaultMember',
-		detail: 'Marks the following procedure as the class default member (VB_UserMemId = 0)',
-		origin: 'Rubberduck annotation',
+		detail: () => t('vba.annotation.defaultMember.detail'),
+		origin: 'rubberduck',
 		scope: 'member',
-		documentation:
-			'Sets `Attribute <Member>.VB_UserMemId = 0` on the following class member so callers can omit the member name, and keeps `Private` default members quiet for `unused-procedure`.',
+		documentation: () => t('vba.annotation.defaultMember.doc'),
 	},
 	{
 		name: '@Enumerator',
 		snippet: '@Enumerator',
-		detail: 'Marks the following procedure as the For Each enumerator (VB_UserMemId = -4)',
-		origin: 'Rubberduck annotation',
+		detail: () => t('vba.annotation.enumerator.detail'),
+		origin: 'rubberduck',
 		scope: 'member',
-		documentation:
-			'Sets `Attribute <Member>.VB_UserMemId = -4` on the following class member so `For Each` can iterate the class, and keeps `Private` enumerators quiet for `unused-procedure`.',
+		documentation: () => t('vba.annotation.enumerator.doc'),
 	},
 	{
 		name: '@ExcelHotkey',
 		snippet: '@ExcelHotkey("$1")',
-		detail: 'Assigns an Excel macro keyboard shortcut (VB_Invoke_Func)',
-		origin: 'Rubberduck annotation',
+		detail: () => t('vba.annotation.excelHotkey.detail'),
+		origin: 'rubberduck',
 		scope: 'member',
-		documentation:
-			'Assigns a single-letter Excel macro shortcut (`VB_ProcData.VB_Invoke_Func`): lowercase for `Ctrl+<key>`, uppercase for `Ctrl+Shift+<key>`. Also keeps `Private` hotkey macros quiet for `unused-procedure`.\n\n```vba\n\'@ExcelHotkey("D")\nPrivate Sub RunDaily()\n```',
+		documentation: () => t('vba.annotation.excelHotkey.doc'),
 	},
 	{
 		name: '@Ignore',
 		snippet: '@Ignore ${1:ProcedureNotUsed}',
-		detail: 'Suppresses named Rubberduck inspections on the next declaration/statement',
-		origin: 'Rubberduck annotation',
+		detail: () => t('vba.annotation.ignore.detail'),
+		origin: 'rubberduck',
 		scope: 'statement',
-		documentation:
-			'Suppresses comma-separated Rubberduck inspection names on the following declaration or statement. XLIDE honors `ProcedureNotUsed`, `VariableNotUsed`, `ConstantNotUsed`, `LineLabelNotUsed`, `EmptyStringLiteral`, `UnreachableCode`, and `OptionExplicit` and silently ignores other Rubberduck inspection names.\n\n```vba\n\'@Ignore ProcedureNotUsed\nPrivate Sub Callback()\n```',
+		documentation: () => t('vba.annotation.ignore.doc'),
 	},
 	{
 		name: '@TestMethod',
 		snippet: '@TestMethod("$1")',
-		detail: 'Marks the following zero-argument Sub as a test',
-		origin: 'Rubberduck annotation',
+		detail: () => t('vba.annotation.testMethod.detail'),
+		origin: 'rubberduck',
 		scope: 'member',
-		documentation:
-			'Marks the following zero-argument public Sub in a standard module as a test discovered by the XLIDE test runner. An optional category argument becomes a test tag.\n\n```vba\n\'@TestMethod("Billing")\nPublic Sub TestInvoiceTotal()\n```',
+		documentation: () => t('vba.annotation.testMethod.doc'),
 	},
 	{
 		name: '@IgnoreTest',
 		snippet: '@IgnoreTest("$1")',
-		detail: 'Skips the following @TestMethod with an optional reason',
-		origin: 'Rubberduck annotation',
+		detail: () => t('vba.annotation.ignoreTest.detail'),
+		origin: 'rubberduck',
 		scope: 'member',
-		documentation:
-			'Marks the following `@TestMethod` as skipped in the XLIDE test runner, recording the optional reason.\n\n```vba\n\'@TestMethod("Billing")\n\'@IgnoreTest("Needs fixture update")\nPublic Sub TestInvoiceTotal()\n```',
+		documentation: () => t('vba.annotation.ignoreTest.doc'),
 	},
 	{
 		name: '@ModuleInitialize',
 		snippet: '@ModuleInitialize',
-		detail: 'Rubberduck test module setup hook',
-		origin: 'Rubberduck annotation',
+		detail: () => t('vba.annotation.moduleInitialize.detail'),
+		origin: 'rubberduck',
 		scope: 'member',
-		documentation:
-			'Marks a test module setup procedure (Rubberduck convention). Kept quiet for `unused-procedure`.',
+		documentation: () => t('vba.annotation.moduleInitialize.doc'),
 	},
 	{
 		name: '@ModuleCleanup',
 		snippet: '@ModuleCleanup',
-		detail: 'Rubberduck test module teardown hook',
-		origin: 'Rubberduck annotation',
+		detail: () => t('vba.annotation.moduleCleanup.detail'),
+		origin: 'rubberduck',
 		scope: 'member',
-		documentation:
-			'Marks a test module teardown procedure (Rubberduck convention). Kept quiet for `unused-procedure`.',
+		documentation: () => t('vba.annotation.moduleCleanup.doc'),
 	},
 	{
 		name: '@TestInitialize',
 		snippet: '@TestInitialize',
-		detail: 'Rubberduck per-test setup hook',
-		origin: 'Rubberduck annotation',
+		detail: () => t('vba.annotation.testInitialize.detail'),
+		origin: 'rubberduck',
 		scope: 'member',
-		documentation:
-			'Marks a per-test setup procedure (Rubberduck convention). Kept quiet for `unused-procedure`.',
+		documentation: () => t('vba.annotation.testInitialize.doc'),
 	},
 	{
 		name: '@TestCleanup',
 		snippet: '@TestCleanup',
-		detail: 'Rubberduck per-test teardown hook',
-		origin: 'Rubberduck annotation',
+		detail: () => t('vba.annotation.testCleanup.detail'),
+		origin: 'rubberduck',
 		scope: 'member',
-		documentation:
-			'Marks a per-test teardown procedure (Rubberduck convention). Kept quiet for `unused-procedure`.',
+		documentation: () => t('vba.annotation.testCleanup.doc'),
 	},
 
 	// ---- Rubberduck module annotations ----
 	{
 		name: '@Folder',
 		snippet: '@Folder("$1")',
-		detail: 'Places the module in a virtual folder in the project explorer',
-		origin: 'Rubberduck annotation',
+		detail: () => t('vba.annotation.folder.detail'),
+		origin: 'rubberduck',
 		scope: 'module',
-		documentation:
-			'Groups the module under a dot-separated folder path in the project explorer\'s Folders view.\n\n```vba\n\'@Folder("App.Ribbon")\n```',
+		documentation: () => t('vba.annotation.folder.doc'),
 	},
 	{
 		name: '@PredeclaredId',
 		snippet: '@PredeclaredId',
-		detail: 'Sets VB_PredeclaredId = True on a class module',
-		origin: 'Rubberduck annotation',
+		detail: () => t('vba.annotation.predeclaredId.detail'),
+		origin: 'rubberduck',
 		scope: 'module',
-		documentation:
-			'Sets `Attribute VB_PredeclaredId = True` on a class module, giving the class a default global instance named after itself.',
+		documentation: () => t('vba.annotation.predeclaredId.doc'),
 	},
 	{
 		name: '@ModuleDescription',
 		snippet: '@ModuleDescription("$1")',
-		detail: 'Sets VB_Description on the module',
-		origin: 'Rubberduck annotation',
+		detail: () => t('vba.annotation.moduleDescription.detail'),
+		origin: 'rubberduck',
 		scope: 'module',
-		documentation:
-			'Sets the hidden `VB_Description` attribute on the module and serves as fallback module hover documentation when no `///` header doc comment is present.\n\n```vba\n\'@ModuleDescription("Ribbon callback handlers.")\n```',
+		documentation: () => t('vba.annotation.moduleDescription.doc'),
 	},
 	{
 		name: '@Exposed',
 		snippet: '@Exposed',
-		detail: 'Sets VB_Exposed = True on a class module',
-		origin: 'Rubberduck annotation',
+		detail: () => t('vba.annotation.exposed.detail'),
+		origin: 'rubberduck',
 		scope: 'module',
-		documentation:
-			'Sets `Attribute VB_Exposed = True` on a class module so other VBA projects referencing this project can instantiate it.',
+		documentation: () => t('vba.annotation.exposed.doc'),
 	},
 	{
 		name: '@IgnoreModule',
 		snippet: '@IgnoreModule ${1:ProcedureNotUsed}',
-		detail: 'Suppresses named Rubberduck inspections across the entire module',
-		origin: 'Rubberduck annotation',
+		detail: () => t('vba.annotation.ignoreModule.detail'),
+		origin: 'rubberduck',
 		scope: 'module',
-		documentation:
-			'Suppresses comma-separated Rubberduck inspection names for the whole module. XLIDE honors `ProcedureNotUsed`, `VariableNotUsed`, `ConstantNotUsed`, `LineLabelNotUsed`, `EmptyStringLiteral`, `UnreachableCode`, and `OptionExplicit` and silently ignores other Rubberduck inspection names.',
+		documentation: () => t('vba.annotation.ignoreModule.doc'),
 	},
 	{
 		name: '@TestModule',
 		snippet: '@TestModule',
-		detail: 'Marks a standard module as a Rubberduck test module',
-		origin: 'Rubberduck annotation',
+		detail: () => t('vba.annotation.testModule.detail'),
+		origin: 'rubberduck',
 		scope: 'module',
-		documentation:
-			'Marks a standard module as a Rubberduck test module containing `@TestMethod` procedures.',
+		documentation: () => t('vba.annotation.testModule.doc'),
 	},
 
 	// ---- XLIDE analysis & test directives ----
 	{
 		name: '@xlide-analysis-disable-next-line',
 		snippet: '@xlide-analysis-disable-next-line ${1:code}',
-		detail: 'Suppresses XLIDE diagnostics on the next statement',
-		origin: 'XLIDE directive',
+		detail: () => t('vba.annotation.disableNextLine.detail'),
+		origin: 'xlide',
 		scope: 'statement',
-		documentation:
-			'Suppresses `all` or a comma-separated list of XLIDE diagnostic codes on the following statement (including line continuations).\n\n```vba\n\' @xlide-analysis-disable-next-line unused-procedure -- ribbon callback\n```',
+		documentation: () => t('vba.annotation.disableNextLine.doc'),
 	},
 	{
 		name: '@xlide-analysis-disable-line',
 		snippet: '@xlide-analysis-disable-line ${1:code}',
-		detail: 'Suppresses XLIDE diagnostics on the current statement',
-		origin: 'XLIDE directive',
+		detail: () => t('vba.annotation.disableLine.detail'),
+		origin: 'xlide',
 		scope: 'statement',
-		documentation:
-			'Suppresses `all` or a comma-separated list of XLIDE diagnostic codes on the current statement.',
+		documentation: () => t('vba.annotation.disableLine.doc'),
 	},
 	{
 		name: '@xlide-analysis-disable-next-member',
 		snippet: '@xlide-analysis-disable-next-member ${1:code}',
-		detail: 'Suppresses XLIDE diagnostics for the entire next procedure, Type, or Enum',
-		origin: 'XLIDE directive',
+		detail: () => t('vba.annotation.disableNextMember.detail'),
+		origin: 'xlide',
 		scope: 'member',
-		documentation:
-			'Suppresses `all` or a comma-separated list of XLIDE diagnostic codes across the entire following `Sub`, `Function`, `Property`, `Type`, or `Enum` (including its `///` doc comment).',
+		documentation: () => t('vba.annotation.disableNextMember.doc'),
 	},
 	{
 		name: '@xlide-analysis-disable-file',
 		snippet: '@xlide-analysis-disable-file ${1:code}',
-		detail: 'Suppresses XLIDE diagnostics for the entire module',
-		origin: 'XLIDE directive',
+		detail: () => t('vba.annotation.disableFile.detail'),
+		origin: 'xlide',
 		scope: 'module',
-		documentation:
-			'Suppresses `all` or a comma-separated list of XLIDE diagnostic codes across the whole module. Must appear before the first non-comment, non-attribute source line.',
+		documentation: () => t('vba.annotation.disableFile.doc'),
 	},
 	{
 		name: '@xlide-analysis-disable-block',
 		snippet: '@xlide-analysis-disable-block ${1:code}',
-		detail: 'Starts an XLIDE diagnostic suppression block',
-		origin: 'XLIDE directive',
+		detail: () => t('vba.annotation.disableBlock.detail'),
+		origin: 'xlide',
 		scope: 'statement',
-		documentation:
-			'Begins suppressing `all` or a comma-separated list of XLIDE diagnostic codes until a matching `@xlide-analysis-enable-block`.',
+		documentation: () => t('vba.annotation.disableBlock.doc'),
 	},
 	{
 		name: '@xlide-analysis-enable-block',
 		snippet: '@xlide-analysis-enable-block ${1:code}',
-		detail: 'Ends an XLIDE diagnostic suppression block',
-		origin: 'XLIDE directive',
+		detail: () => t('vba.annotation.enableBlock.detail'),
+		origin: 'xlide',
 		scope: 'statement',
-		documentation:
-			'Ends the innermost matching `@xlide-analysis-disable-block`.',
+		documentation: () => t('vba.annotation.enableBlock.doc'),
 	},
 	{
 		name: '@xlide-test',
 		snippet: '@xlide-test',
-		detail: 'Marks the following zero-argument public Sub as an XLIDE test',
-		origin: 'XLIDE directive',
+		detail: () => t('vba.annotation.xlideTest.detail'),
+		origin: 'xlide',
 		scope: 'member',
-		documentation:
-			'Marks the following zero-argument public Sub in a standard module as a test discovered by the XLIDE test runner. Supports metadata keys such as `tags="..."`, `owner=...`, `expected-error`.',
+		documentation: () => t('vba.annotation.xlideTest.doc'),
 	},
 	{
 		name: '@xlide-test-skip',
 		snippet: '@xlide-test-skip reason="$1"',
-		detail: 'Marks the following XLIDE test as skipped',
-		origin: 'XLIDE directive',
+		detail: () => t('vba.annotation.xlideTestSkip.detail'),
+		origin: 'xlide',
 		scope: 'member',
-		documentation:
-			'Marks the following XLIDE test as skipped and records the reason.',
+		documentation: () => t('vba.annotation.xlideTestSkip.doc'),
 	},
 	{
 		name: '@xlide-test-xfail',
 		snippet: '@xlide-test-xfail reason="$1"',
-		detail: 'Marks the following XLIDE test as expected to fail',
-		origin: 'XLIDE directive',
+		detail: () => t('vba.annotation.xlideTestXfail.detail'),
+		origin: 'xlide',
 		scope: 'member',
-		documentation:
-			'Marks the following XLIDE test as expected to fail (`xfail`).',
+		documentation: () => t('vba.annotation.xlideTestXfail.doc'),
 	},
 
 	// ---- Custom foldable region directives ----
 	{
 		name: '@Region',
 		snippet: '@Region ${1:Name}',
-		detail: 'Starts a custom foldable region (paired with \'@End Region)',
-		origin: 'XLIDE directive',
+		detail: () => t('vba.annotation.region.detail'),
+		origin: 'xlide',
 		scope: 'statement',
-		documentation:
-			'Opens a custom foldable code region that groups declarations, procedures, or statements in folding, the XLIDE Outline, and the XLIDE Regions view.\n\n```vba\n\'@Region Helper Functions\nPublic Sub DoWork()\nEnd Sub\n\'@End Region\n```\n\nSupports nesting, optional `:` delimiter (`\'@Region: Name`), `#region` / `#endregion` aliases, and `Rem` comment equivalents. Use `Ctrl+K Ctrl+8` / `Ctrl+K Ctrl+9` (or XLIDE Fold/Unfold All Regions) to toggle all regions.',
+		documentation: () => t('vba.annotation.region.doc'),
 	},
 	{
 		name: '@End Region',
 		snippet: '@End Region',
-		detail: 'Ends the nearest open \'@Region foldable block',
-		origin: 'XLIDE directive',
+		detail: () => t('vba.annotation.endRegion.detail'),
+		origin: 'xlide',
 		scope: 'statement',
-		documentation:
-			'Closes the nearest enclosing `\'@Region` block. Also accepts `\'@EndRegion` and `Rem @End Region`.',
+		documentation: () => t('vba.annotation.endRegion.doc'),
 	},
 ];
 
@@ -356,20 +345,18 @@ const HASH_REGION_SPECS: readonly CommentAnnotationSpec[] = [
 	{
 		name: '#region',
 		snippet: '#region ${1:Name}',
-		detail: 'Starts a custom foldable region (paired with \'#endregion)',
-		origin: 'XLIDE directive',
+		detail: () => t('vba.annotation.hashRegion.detail'),
+		origin: 'xlide',
 		scope: 'statement',
-		documentation:
-			'Opens a custom foldable code region (alias of `\'@Region`), grouped in folding, the XLIDE Outline, and the XLIDE Regions view.\n\n```vba\n\'#region Helpers\nPublic Sub DoWork()\nEnd Sub\n\'#endregion\n```',
+		documentation: () => t('vba.annotation.hashRegion.doc'),
 	},
 	{
 		name: '#endregion',
 		snippet: '#endregion',
-		detail: 'Ends the nearest open \'#region foldable block',
-		origin: 'XLIDE directive',
+		detail: () => t('vba.annotation.hashEndRegion.detail'),
+		origin: 'xlide',
 		scope: 'statement',
-		documentation:
-			'Closes the nearest enclosing `\'#region` block. Also accepts `\'#end region` and `Rem #endregion`.',
+		documentation: () => t('vba.annotation.hashEndRegion.doc'),
 	},
 ];
 
@@ -424,9 +411,12 @@ export function resolveCommentAnnotationHover(
 	const { spec, span, signature } = hit;
 	return {
 		signature,
-		details: [`${spec.origin} (${spec.scope})`],
+		details: [t('vba.annotation.hoverDetail', {
+			origin: annotationOriginLabel(spec.origin),
+			scope: annotationScopeLabel(spec.scope),
+		})],
 		span,
-		documentation: spec.documentation,
+		documentation: spec.documentation(),
 	};
 }
 
@@ -537,8 +527,8 @@ export function resolveCommentAnnotationCompletions(
 			.map((item, index) => ({
 				label: item.rubberduckName,
 				insertText: item.rubberduckName,
-				detail: `${item.xlideCode}: ${item.detail}`,
-				documentation: `Maps to XLIDE's \`${item.xlideCode}\` diagnostic rule.`,
+				detail: `${item.xlideCode}: ${item.detail()}`,
+				documentation: t('vba.annotation.ignore.mapsToRule', { code: item.xlideCode }),
 				sortText: `0:${index}:${item.rubberduckName}`,
 				range: { start: Math.max(commentStart, start), end },
 				exclusive: true,
@@ -557,8 +547,8 @@ export function resolveCommentAnnotationCompletions(
 			.map((spec, index) => ({
 				label: spec.name,
 				insertText: spec.snippet,
-				detail: spec.detail,
-				documentation: spec.documentation,
+				detail: spec.detail(),
+				documentation: spec.documentation(),
 				sortText: `3:${String(index).padStart(2, '0')}:${spec.name}`,
 				range: { start: commentStart, end },
 				exclusive: true,
@@ -579,8 +569,8 @@ export function resolveCommentAnnotationCompletions(
 		.map((spec, index) => ({
 			label: spec.name,
 			insertText: spec.snippet,
-			detail: spec.detail,
-			documentation: spec.documentation,
+			detail: spec.detail(),
+			documentation: spec.documentation(),
 			sortText: `3:${String(index).padStart(2, '0')}:${spec.name}`,
 			range: { start: commentStart, end },
 			exclusive: true,

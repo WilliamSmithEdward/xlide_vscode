@@ -136,7 +136,9 @@ export function checkParamArrayUse(
 						}
 						const byRef = via === 'late' ? true : takesByRef(via!, k, nameAt);
 						if (byRef) {
-							const what = via === 'late' ? `a member of late-bound '${toks[i - 2].rawText}', which may take it ByRef` : `'${toks[i - 2].rawText}.${toks[i].rawText}', which takes it ByRef`;
+							const what = via === 'late'
+								? t('vba.phrase.paramArrayUse.lateBoundMember', { receiver: toks[i - 2].rawText })
+								: t('vba.phrase.paramArrayUse.memberTakesByRef', { receiver: toks[i - 2].rawText, member: toks[i].rawText });
 							push('invalidParamArrayUse', t('vba.diag.paramArrayUse.paramarrayIsPassedWholeToThis', { token: value[0].rawText, what }), at(span, value[0]));
 						}
 					});

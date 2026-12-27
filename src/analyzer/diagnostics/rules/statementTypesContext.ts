@@ -1,5 +1,6 @@
 // Shared context, symbol lookup, and diagnostic helpers for statementTypes rules.
 
+import { t } from '../../i18n';
 import type { ConditionalActivityTracker } from '../../conditional/conditionalCompilation';
 import { resolveHostEnum } from '../../host/hostModel';
 import type { VbaToken } from '../../lexer/tokenKinds';
@@ -138,7 +139,7 @@ export function isConstantName(ctx: StatementTypesContext, procSym: VbaSymbol | 
 export function variableRequired(ctx: StatementTypesContext, name: string, span: Span): void {
 	ctx.push(
 		'variableRequired',
-		`'${name}' is a constant, and a constant cannot be assigned to here. This is a VBE compile error: Variable required - can't assign to this expression.`,
+		t('vba.direct.statementTypesContext.constantNotAssignable', { name }),
 		span,
 	);
 }
@@ -146,7 +147,7 @@ export function variableRequired(ctx: StatementTypesContext, name: string, span:
 export function udtMismatch(ctx: StatementTypesContext, name: string, span: Span): void {
 	ctx.push(
 		'udtValueMismatch',
-		`'${name}' is a user-defined type, which cannot be used as a single value here. This is a VBE compile error: Type mismatch.`,
+		t('vba.direct.statementTypesContext.udtUsedAsSingleValue', { name }),
 		span,
 	);
 }
@@ -154,7 +155,7 @@ export function udtMismatch(ctx: StatementTypesContext, name: string, span: Span
 export function udtCoercion(ctx: StatementTypesContext, name: string, span: Span): void {
 	ctx.push(
 		'udtVariantCoercion',
-		`'${name}' is a user-defined type, and a Variant cannot hold one declared in a standard module or a private class. This is a VBE compile error: Only user-defined types defined in public object modules can be coerced to or from a variant or passed to late-bound functions.`,
+		t('vba.direct.statementTypesContext.udtVariantCoercion', { name }),
 		span,
 	);
 }

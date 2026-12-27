@@ -11,6 +11,7 @@ import { isAccessDesignerClass, type ModuleSymbolKind } from '../symbols/symbolM
 import type { HostMember, HostObjectModel } from '../host/excelObjectModel';
 import { getHostEvents, getHostType } from '../host/hostModel';
 import { lineStartAtAnyBreak } from '../../vbaSourceScan';
+import { t } from '../i18n';
 import { completionLineCursorContext } from './cursorContext';
 
 export type EventHandlerDocumentType = 'workbook' | 'worksheet' | 'chart' | 'document' | 'userform';
@@ -47,7 +48,11 @@ interface EventHandlerDefinition {
 	params: string;
 	/** The table owners are a fixed set; a VB6 form's and an Access design's are its own class and its controls' classes. */
 	owner: 'Workbook' | 'Worksheet' | 'Chart' | 'Document' | 'UserForm' | string;
-	description: string;
+	description: string | (() => string);
+}
+
+function resolveEventDescription(description: EventHandlerDefinition['description']): string {
+	return typeof description === 'function' ? description() : description;
 }
 
 export interface EventHandlerProcedureMatch {
@@ -68,61 +73,61 @@ const WORKBOOK_EVENTS: readonly EventHandlerDefinition[] = [
 		name: 'Workbook_Open',
 		params: '',
 		owner: 'Workbook',
-		description: 'Occurs when the workbook is opened.',
+		description: () => t('vba.completion.event.workbookOpen'),
 	},
 	{
 		name: 'Workbook_BeforeClose',
 		params: 'Cancel As Boolean',
 		owner: 'Workbook',
-		description: 'Occurs before the workbook closes.',
+		description: () => t('vba.completion.event.workbookBeforeClose'),
 	},
 	{
 		name: 'Workbook_BeforeSave',
 		params: 'ByVal SaveAsUI As Boolean, Cancel As Boolean',
 		owner: 'Workbook',
-		description: 'Occurs before the workbook is saved.',
+		description: () => t('vba.completion.event.workbookBeforeSave'),
 	},
 	{
 		name: 'Workbook_BeforePrint',
 		params: 'Cancel As Boolean',
 		owner: 'Workbook',
-		description: 'Occurs before the workbook is printed.',
+		description: () => t('vba.completion.event.workbookBeforePrint'),
 	},
 	{
 		name: 'Workbook_Activate',
 		params: '',
 		owner: 'Workbook',
-		description: 'Occurs when the workbook is activated.',
+		description: () => t('vba.completion.event.workbookActivate'),
 	},
 	{
 		name: 'Workbook_Deactivate',
 		params: '',
 		owner: 'Workbook',
-		description: 'Occurs when the workbook is deactivated.',
+		description: () => t('vba.completion.event.workbookDeactivate'),
 	},
 	{
 		name: 'Workbook_NewSheet',
 		params: 'ByVal Sh As Object',
 		owner: 'Workbook',
-		description: 'Occurs when a new sheet is created in the workbook.',
+		description: () => t('vba.completion.event.workbookNewSheet'),
 	},
 	{
 		name: 'Workbook_SheetChange',
 		params: 'ByVal Sh As Object, ByVal Target As Range',
 		owner: 'Workbook',
-		description: 'Occurs when cells are changed on any worksheet in the workbook.',
+		description: () => t('vba.completion.event.workbookSheetChange'),
 	},
 	{
 		name: 'Workbook_SheetCalculate',
 		params: 'ByVal Sh As Object',
 		owner: 'Workbook',
-		description: 'Occurs after any worksheet is recalculated or chart data is plotted.',
+		description: () => t('vba.completion.event.workbookSheetCalculate'),
 	},
 	{
 		name: 'Workbook_SheetSelectionChange',
 		params: 'ByVal Sh As Object, ByVal Target As Range',
 		owner: 'Workbook',
-		description: 'Occurs when the selection changes on any worksheet in the workbook.',
+		description: () => t('vba.completion.event.workbookSheetSelectionChange'),
 	},
 ];
 
@@ -131,49 +136,49 @@ const WORKSHEET_EVENTS: readonly EventHandlerDefinition[] = [
 		name: 'Worksheet_Change',
 		params: 'ByVal Target As Range',
 		owner: 'Worksheet',
-		description: 'Occurs when cells on the worksheet are changed.',
+		description: () => t('vba.completion.event.worksheetChange'),
 	},
 	{
 		name: 'Worksheet_SelectionChange',
 		params: 'ByVal Target As Range',
 		owner: 'Worksheet',
-		description: 'Occurs when the selection changes on the worksheet.',
+		description: () => t('vba.completion.event.worksheetSelectionChange'),
 	},
 	{
 		name: 'Worksheet_Calculate',
 		params: '',
 		owner: 'Worksheet',
-		description: 'Occurs after the worksheet is recalculated.',
+		description: () => t('vba.completion.event.worksheetCalculate'),
 	},
 	{
 		name: 'Worksheet_Activate',
 		params: '',
 		owner: 'Worksheet',
-		description: 'Occurs when the worksheet is activated.',
+		description: () => t('vba.completion.event.worksheetActivate'),
 	},
 	{
 		name: 'Worksheet_Deactivate',
 		params: '',
 		owner: 'Worksheet',
-		description: 'Occurs when the worksheet is deactivated.',
+		description: () => t('vba.completion.event.worksheetDeactivate'),
 	},
 	{
 		name: 'Worksheet_BeforeDoubleClick',
 		params: 'ByVal Target As Range, Cancel As Boolean',
 		owner: 'Worksheet',
-		description: 'Occurs before the default double-click action on the worksheet.',
+		description: () => t('vba.completion.event.worksheetBeforeDoubleClick'),
 	},
 	{
 		name: 'Worksheet_BeforeRightClick',
 		params: 'ByVal Target As Range, Cancel As Boolean',
 		owner: 'Worksheet',
-		description: 'Occurs before the default right-click action on the worksheet.',
+		description: () => t('vba.completion.event.worksheetBeforeRightClick'),
 	},
 	{
 		name: 'Worksheet_FollowHyperlink',
 		params: 'ByVal Target As Hyperlink',
 		owner: 'Worksheet',
-		description: 'Occurs when a hyperlink on the worksheet is selected.',
+		description: () => t('vba.completion.event.worksheetFollowHyperlink'),
 	},
 ];
 
@@ -182,67 +187,67 @@ const CHART_EVENTS: readonly EventHandlerDefinition[] = [
 		name: 'Chart_Activate',
 		params: '',
 		owner: 'Chart',
-		description: 'Occurs when the chart is activated.',
+		description: () => t('vba.completion.event.chartActivate'),
 	},
 	{
 		name: 'Chart_Deactivate',
 		params: '',
 		owner: 'Chart',
-		description: 'Occurs when the chart is deactivated.',
+		description: () => t('vba.completion.event.chartDeactivate'),
 	},
 	{
 		name: 'Chart_Calculate',
 		params: '',
 		owner: 'Chart',
-		description: 'Occurs after the chart plots new or changed data.',
+		description: () => t('vba.completion.event.chartCalculate'),
 	},
 	{
 		name: 'Chart_Resize',
 		params: '',
 		owner: 'Chart',
-		description: 'Occurs when the chart is resized.',
+		description: () => t('vba.completion.event.chartResize'),
 	},
 	{
 		name: 'Chart_Select',
 		params: 'ByVal ElementID As Long, ByVal Arg1 As Long, ByVal Arg2 As Long',
 		owner: 'Chart',
-		description: 'Occurs when a chart element is selected.',
+		description: () => t('vba.completion.event.chartSelect'),
 	},
 	{
 		name: 'Chart_SeriesChange',
 		params: 'ByVal SeriesIndex As Long, ByVal PointIndex As Long',
 		owner: 'Chart',
-		description: 'Occurs when the value of a chart data point is changed.',
+		description: () => t('vba.completion.event.chartSeriesChange'),
 	},
 	{
 		name: 'Chart_BeforeDoubleClick',
 		params: 'ByVal ElementID As Long, ByVal Arg1 As Long, ByVal Arg2 As Long, Cancel As Boolean',
 		owner: 'Chart',
-		description: 'Occurs before the default double-click action on the chart.',
+		description: () => t('vba.completion.event.chartBeforeDoubleClick'),
 	},
 	{
 		name: 'Chart_BeforeRightClick',
 		params: 'Cancel As Boolean',
 		owner: 'Chart',
-		description: 'Occurs before the default right-click action on the chart.',
+		description: () => t('vba.completion.event.chartBeforeRightClick'),
 	},
 	{
 		name: 'Chart_MouseDown',
 		params: 'ByVal Button As Long, ByVal Shift As Long, ByVal X As Long, ByVal Y As Long',
 		owner: 'Chart',
-		description: 'Occurs when a mouse button is pressed over the chart.',
+		description: () => t('vba.completion.event.chartMouseDown'),
 	},
 	{
 		name: 'Chart_MouseMove',
 		params: 'ByVal Button As Long, ByVal Shift As Long, ByVal X As Long, ByVal Y As Long',
 		owner: 'Chart',
-		description: 'Occurs when the mouse pointer moves over the chart.',
+		description: () => t('vba.completion.event.chartMouseMove'),
 	},
 	{
 		name: 'Chart_MouseUp',
 		params: 'ByVal Button As Long, ByVal Shift As Long, ByVal X As Long, ByVal Y As Long',
 		owner: 'Chart',
-		description: 'Occurs when a mouse button is released over the chart.',
+		description: () => t('vba.completion.event.chartMouseUp'),
 	},
 ];
 
@@ -256,37 +261,37 @@ const USERFORM_EVENTS: readonly EventHandlerDefinition[] = [
 		name: 'UserForm_Initialize',
 		params: '',
 		owner: 'UserForm',
-		description: "Occurs after an object is loaded, but before it's shown.",
+		description: () => t('vba.completion.event.userFormInitialize'),
 	},
 	{
 		name: 'UserForm_Activate',
 		params: '',
 		owner: 'UserForm',
-		description: 'Occurs when an object becomes the active window.',
+		description: () => t('vba.completion.event.userFormActivate'),
 	},
 	{
 		name: 'UserForm_Deactivate',
 		params: '',
 		owner: 'UserForm',
-		description: 'Occurs when an object is no longer the active window.',
+		description: () => t('vba.completion.event.userFormDeactivate'),
 	},
 	{
 		name: 'UserForm_QueryClose',
 		params: 'Cancel As Integer, CloseMode As Integer',
 		owner: 'UserForm',
-		description: 'Occurs before a UserForm closes.',
+		description: () => t('vba.completion.event.userFormQueryClose'),
 	},
 	{
 		name: 'UserForm_Resize',
 		params: '',
 		owner: 'UserForm',
-		description: 'Occurs when a user form is resized.',
+		description: () => t('vba.completion.event.userFormResize'),
 	},
 	{
 		name: 'UserForm_Terminate',
 		params: '',
 		owner: 'UserForm',
-		description: 'Occurs when all references to an instance of an object are removed from memory.',
+		description: () => t('vba.completion.event.userFormTerminate'),
 	},
 ];
 
@@ -295,67 +300,67 @@ const DOCUMENT_EVENTS: readonly EventHandlerDefinition[] = [
 		name: 'Document_New',
 		params: '',
 		owner: 'Document',
-		description: 'Occurs when a new document based on the template is created.',
+		description: () => t('vba.completion.event.documentNew'),
 	},
 	{
 		name: 'Document_Open',
 		params: '',
 		owner: 'Document',
-		description: 'Occurs when the document is opened.',
+		description: () => t('vba.completion.event.documentOpen'),
 	},
 	{
 		name: 'Document_Close',
 		params: '',
 		owner: 'Document',
-		description: 'Occurs before the document closes.',
+		description: () => t('vba.completion.event.documentClose'),
 	},
 	{
 		name: 'Document_ContentControlAfterAdd',
 		params: 'ByVal NewContentControl As ContentControl, ByVal InUndoRedo As Boolean',
 		owner: 'Document',
-		description: 'Occurs after a content control is added to the document.',
+		description: () => t('vba.completion.event.documentContentControlAfterAdd'),
 	},
 	{
 		name: 'Document_ContentControlBeforeDelete',
 		params: 'ByVal OldContentControl As ContentControl, ByVal InUndoRedo As Boolean',
 		owner: 'Document',
-		description: 'Occurs before a content control is deleted from the document.',
+		description: () => t('vba.completion.event.documentContentControlBeforeDelete'),
 	},
 	{
 		name: 'Document_ContentControlOnEnter',
 		params: 'ByVal ContentControl As ContentControl',
 		owner: 'Document',
-		description: 'Occurs when the selection enters a content control.',
+		description: () => t('vba.completion.event.documentContentControlOnEnter'),
 	},
 	{
 		name: 'Document_ContentControlOnExit',
 		params: 'ByVal ContentControl As ContentControl, Cancel As Boolean',
 		owner: 'Document',
-		description: 'Occurs when the selection leaves a content control.',
+		description: () => t('vba.completion.event.documentContentControlOnExit'),
 	},
 	{
 		name: 'Document_ContentControlBeforeStoreUpdate',
 		params: 'ByVal ContentControl As ContentControl, Content As String',
 		owner: 'Document',
-		description: 'Occurs before the XML data store updates from a bound content control.',
+		description: () => t('vba.completion.event.documentContentControlBeforeStoreUpdate'),
 	},
 	{
 		name: 'Document_ContentControlBeforeContentUpdate',
 		params: 'ByVal ContentControl As ContentControl, Content As String',
 		owner: 'Document',
-		description: 'Occurs before a bound content control updates from the XML data store.',
+		description: () => t('vba.completion.event.documentContentControlBeforeContentUpdate'),
 	},
 	{
 		name: 'Document_BuildingBlockInsert',
 		params: 'ByVal Range As Range, ByVal Name As String, ByVal Category As String, ByVal Blocktype As String, ByVal Template As String',
 		owner: 'Document',
-		description: 'Occurs when a building block is inserted into the document.',
+		description: () => t('vba.completion.event.documentBuildingBlockInsert'),
 	},
 	{
 		name: 'Document_Sync',
 		params: 'ByVal SyncEventType As Office.MsoSyncEventType',
 		owner: 'Document',
-		description: 'Occurs when the local copy of a shared document is synchronized.',
+		description: () => t('vba.completion.event.documentSync'),
 	},
 ];
 
@@ -369,13 +374,13 @@ const CLASS_EVENTS: readonly EventHandlerDefinition[] = [
 		name: 'Class_Initialize',
 		params: '',
 		owner: 'Class',
-		description: 'Occurs when an instance of the class is created.',
+		description: () => t('vba.completion.event.classInitialize'),
 	},
 	{
 		name: 'Class_Terminate',
 		params: '',
 		owner: 'Class',
-		description: 'Occurs when all references to an instance of the class are removed from memory.',
+		description: () => t('vba.completion.event.classTerminate'),
 	},
 ];
 
@@ -469,7 +474,7 @@ export function eventHandlerProcedureForName(
 		signature: `${definition.name}(${definition.params})`,
 		owner: definition.owner,
 		documentType,
-		description: definition.description,
+		description: resolveEventDescription(definition.description),
 	};
 }
 
@@ -734,8 +739,8 @@ function toCompletion(
 	return {
 		name: definition.name,
 		signature,
-		detail: `${definition.owner} event handler`,
-		documentation: definition.description,
+		detail: t('vba.completion.eventHandlerDetail', { owner: definition.owner }),
+		documentation: resolveEventDescription(definition.description),
 		insertText,
 	};
 }

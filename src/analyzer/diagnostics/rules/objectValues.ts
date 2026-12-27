@@ -52,7 +52,7 @@ import {
 	type ProcedureStatementVisitor,
 } from '../walker';
 import { builtinNameBefore, ONE_VALUE_BUILTINS } from './shared';
-import { t } from '../../i18n';
+import { formatLocalizedIndefinite, t } from '../../i18n';
 
 
 export function checkObjectDefaultValues(
@@ -198,8 +198,8 @@ export function checkObjectDefaultValues(
 			for (const hit of noDefaultReads(condition, ['if', 'elseif'].includes(tokenText(condition[0])), (lower) => verdictFor(lower) === 'noDefault' && !classOf(lower))) {
 				const lower = hit.rawText.toLowerCase();
 				const type = env.get(lower)!;
-				const nothing = autoInstanced.has(lower) ? '' : `, or '91' while it is Nothing`;
-				push('objectDefaultValue', t('vba.diag.objectValues.isWhichHasNoDefaultMember', { hit: hit.rawText, type: article(type), type2: type, nothing }), { start: stmt.span.start + hit.start, end: stmt.span.start + hit.end });
+				const nothing = autoInstanced.has(lower) ? '' : `, ${t('vba.phrase.objectValues.or91WhileNothing')}`;
+				push('objectDefaultValue', t('vba.diag.objectValues.isWhichHasNoDefaultMember', { hit: hit.rawText, type2: formatLocalizedIndefinite(type), nothing }), { start: stmt.span.start + hit.start, end: stmt.span.start + hit.end });
 			}
 			for (const span of statementAndBranchSpans(stmt)) {
 				for (const hit of hostChainReads(source, span, memberCtx, (lower) => env.has(lower) || moduleNames.has(lower), isObjectVariable, defaultQueries)) {
@@ -232,7 +232,7 @@ export function checkObjectDefaultValues(
 					const cls = classOf(lower);
 					const wrongWay = cls && !read.operator && !read.intoTypedValue ? defaultFactsFor(cls).problem : undefined;
 					if (wrongWay) {
-						push('objectDefaultValue', t('vba.diag.objectValues.is', { token: read.tok.rawText, name: article(cls!.name), name2: cls!.name, wrongWay }), { start: span.start + read.tok.start, end: span.start + read.tok.end });
+						push('objectDefaultValue', t('vba.diag.objectValues.is', { token: read.tok.rawText, name2: formatLocalizedIndefinite(cls!.name), wrongWay }), { start: span.start + read.tok.start, end: span.start + read.tok.end });
 						continue;
 					}
 					const verdict = verdictFor(lower);
@@ -243,8 +243,8 @@ export function checkObjectDefaultValues(
 					// DAO checks the missing index itself (issue #464).
 					const daoError = verdict === 'argument' && !read.operator && !read.intoTypedValue ? daoWholeValueError(type) : undefined;
 					if (daoError) {
-						const nothing = autoInstanced.has(lower) ? '' : `, or '91' while it is Nothing`;
-						push('objectDefaultValue', t('vba.diag.objectValues.isReadWholeItsDefaultMember', { token: read.tok.rawText, type: article(type), type2: type, daoError, nothing }), { start: span.start + read.tok.start, end: span.start + read.tok.end });
+						const nothing = autoInstanced.has(lower) ? '' : `, ${t('vba.phrase.objectValues.or91WhileNothing')}`;
+						push('objectDefaultValue', t('vba.diag.objectValues.isReadWholeItsDefaultMember', { token: read.tok.rawText, type2: formatLocalizedIndefinite(type), daoError, nothing }), { start: span.start + read.tok.start, end: span.start + read.tok.end });
 						continue;
 					}
 					// A default member that needs an index raises 450 read as a
@@ -253,11 +253,11 @@ export function checkObjectDefaultValues(
 					if (verdict === 'argument' && (read.operator || read.intoTypedValue || !defaultQueries.needsIndex(type))) {
 						continue;
 					}
-					const nothing = autoInstanced.has(lower) ? '' : `, or '91' while it is Nothing`;
+					const nothing = autoInstanced.has(lower) ? '' : `, ${t('vba.phrase.objectValues.or91WhileNothing')}`;
 					const at: Span = { start: span.start + read.tok.start, end: span.start + read.tok.end };
 					push(
 						'objectDefaultValue',
-						verdict === 'noDefault' ? t('vba.diag.objectValues.isWhichHasNoDefaultMember2', { token: read.tok.rawText, type: article(type), type2: type, nothing }) : t('vba.diag.objectValues.isItsDefaultMemberItemNeeds', { token: read.tok.rawText, type: article(type), type2: type, nothing }),
+						verdict === 'noDefault' ? t('vba.diag.objectValues.isWhichHasNoDefaultMember2', { token: read.tok.rawText, type2: formatLocalizedIndefinite(type), nothing }) : t('vba.diag.objectValues.isItsDefaultMemberItemNeeds', { token: read.tok.rawText, type2: formatLocalizedIndefinite(type), nothing }),
 						at,
 					);
 				}
@@ -282,10 +282,15 @@ const EXCEL_DEFAULT_READS: ReadonlySet<string> = new Set(['application', 'names'
  */
 const WORD_DEFAULT_READS: ReadonlySet<string> = new Set(['document']);
 /** What each type with a String default gives as its value, for the message. */
-const NAME_DEFAULTS: Readonly<Record<string, { what: string; value: string }>> = {
-	application: { what: 'the Application', value: 'its Name, "Microsoft Excel"' },
-	document: { what: 'a Document', value: 'its Name, a file name' },
-};
+function nameDefaultInfo(type: string): { what: string; value: string } | undefined {
+	if (type === 'application') {
+		return { what: t('vba.phrase.objectValues.theApplication'), value: t('vba.phrase.objectValues.applicationNameValue') };
+	}
+	if (type === 'document') {
+		return { what: t('vba.phrase.objectValues.aDocument'), value: t('vba.phrase.objectValues.documentNameValue') };
+	}
+	return undefined;
+}
 const ARITHMETIC: ReadonlySet<string> = new Set(['-', '*', '/', '\\', '^', 'mod']);
 const COMPARISONS: ReadonlySet<string> = new Set(['=', '<>', '<', '>', '<=', '>=', '+']);
 
@@ -321,13 +326,13 @@ function hostDefaultReads(
 		// An Object is read as what it holds, late.
 		const late = declared === 'object';
 		const type = late ? held(lower!) : declared;
-		if (!type || !(type in NAME_DEFAULTS || (!late && type === 'names'))) {
+		const named = type ? nameDefaultInfo(type) : undefined;
+		if (!type || (!named && (late || type !== 'names'))) {
 			continue;
 		}
 		const before = i - 1 === eq ? undefined : toks[i - 1];
 		const after = toks[i + 1];
 		const op = (tok: VbaToken | undefined): string => (tok ? tokenText(tok) || tok.rawText : '');
-		const named = NAME_DEFAULTS[type];
 		if (named) {
 			if (after?.rawText === '(') {
 				// Typed, a Document's index is argument-count's from its type library.
@@ -345,7 +350,7 @@ function hostDefaultReads(
 			const arithmetic = ARITHMETIC.has(op(after)) || ARITHMETIC.has(op(before));
 			const numericCompare = (COMPARISONS.has(op(after)) && numeric(toks[i + 2])) || (COMPARISONS.has(op(before)) && before !== undefined && numeric(toks[i - 2]));
 			if (condition || arithmetic || numericCompare) {
-				out.push({ tok: toks[i], rule: 'assignmentTypeMismatch', message: t('vba.diag.objectValues.whoseValueIsWhichIsNot', { token: toks[i].rawText, arg: late ? 'holds' : 'is', what: named.what, value: named.value }) });
+				out.push({ tok: toks[i], rule: 'assignmentTypeMismatch', message: t('vba.diag.objectValues.whoseValueIsWhichIsNot', { token: toks[i].rawText, arg: late ? t('vba.phrase.objectValues.verbHolds') : t('vba.phrase.objectValues.verbIs'), what: named.what, value: named.value }) });
 			}
 			continue;
 		}
@@ -378,26 +383,33 @@ const EXCEL_NO_DEFAULT: ReadonlySet<string> = new Set(['worksheetfunction', 'com
  */
 function heldValueError(held: string, defaultQueries: ReturnType<typeof createObjectDefaultQueries>): { what: string; error: string } | undefined {
 	const key = hostTypeKey(held);
-	const needsIndex = "This will raise Run-time error '450': Wrong number of arguments or invalid property assignment.";
+	const needsIndex = (): string => t('vba.phrase.objectValues.runtimeError450Sentence');
 	switch (key) {
 		case 'collection':
-			return { what: 'a Collection, whose default member Item needs an index', error: needsIndex };
+			return { what: t('vba.phrase.objectValues.heldCollection'), error: needsIndex() };
 		case 'sheets':
-			return { what: 'a Sheets collection, whose default member Item needs an index', error: needsIndex };
+			return { what: t('vba.phrase.objectValues.heldSheets'), error: needsIndex() };
 		case 'scripting.dictionary':
-			return { what: 'a Dictionary, whose default member Item needs a key', error: needsIndex };
+			return { what: t('vba.phrase.objectValues.heldDictionary'), error: needsIndex() };
 		case 'names':
-			return { what: 'a Names collection, whose default member Item needs its argument', error: "This will raise Run-time error '449': Argument not optional." };
+			return { what: t('vba.phrase.objectValues.heldNames'), error: t('vba.phrase.objectValues.runtimeError449Sentence') };
 		case 'worksheet or chart':
-			return { what: 'a Worksheet or a Chart, neither of which has a default member', error: "This will raise Run-time error '438': Object doesn't support this property or method." };
+			return { what: t('vba.phrase.objectValues.heldWorksheetOrChart'), error: t('vba.vbeError.runtimeError438Sentence') };
 		case undefined:
 		case 'application':
 		case 'document':
 			return undefined;
 	}
+	const noDefaultWhat = (): string => (article(held) === 'an'
+		? t('vba.phrase.objectValues.heldNoDefaultAn', { type: held })
+		: t('vba.phrase.objectValues.heldNoDefaultA', { type: held }));
 	if (EXCEL_NO_DEFAULT.has(key)) {
-		const none = key === 'comment' ? ", or '91' while it holds no comment" : '';
-		return { what: `${article(held)} ${held}, which has no default member`, error: `This will raise Run-time error '438': Object doesn't support this property or method${none}.` };
+		return {
+			what: noDefaultWhat(),
+			error: key === 'comment'
+				? t('vba.phrase.objectValues.runtimeError438Or91NoComment')
+				: t('vba.vbeError.runtimeError438Sentence'),
+		};
 	}
 	// A class of the project has rules of its own (issue #256).
 	const name = held.split('.').pop()!.toLowerCase();
@@ -405,8 +417,15 @@ function heldValueError(held: string, defaultQueries: ReturnType<typeof createOb
 		return undefined;
 	}
 	const verdict = defaultQueries.verdictFor(held);
-	return verdict === 'noDefault' ? { what: `${article(held)} ${held}, which has no default member`, error: "This will raise Run-time error '438': Object doesn't support this property or method." }
-		: verdict === 'argument' ? { what: `${article(held)} ${held}, whose default member Item needs an index`, error: needsIndex }
+	return verdict === 'noDefault'
+		? { what: noDefaultWhat(), error: t('vba.vbeError.runtimeError438Sentence') }
+		: verdict === 'argument'
+			? {
+				what: article(held) === 'an'
+					? t('vba.phrase.objectValues.heldNeedsIndexAn', { type: held })
+					: t('vba.phrase.objectValues.heldNeedsIndexA', { type: held }),
+				error: needsIndex(),
+			}
 			: undefined;
 }
 
@@ -693,15 +712,23 @@ function hostChainReads(
 		const late = tokenText(chain[0]) === 'activesheet' && chain.length > 1;
 		const verdict = normalized === 'worksheet or chart' || EXCEL_NO_DEFAULT.has(normalized) ? 'noDefault' : normalized === 'sheets' ? 'argument' : defaultQueries.verdictFor(type);
 		if (verdict === 'noDefault') {
-			const what = normalized === 'worksheet or chart' ? 'a Worksheet or a Chart, neither of which has' : `${article(type)} ${type}, which has`;
-			const none = normalized === 'comment' ? ", or '91' where the cell has no comment" : '';
+			const what = normalized === 'worksheet or chart'
+				? t('vba.phrase.objectValues.chainWorksheetOrChartWhichHas')
+				: article(type) === 'an'
+					? t('vba.phrase.objectValues.chainTypeWhichHasAn', { type })
+					: t('vba.phrase.objectValues.chainTypeWhichHasA', { type });
+			const none = normalized === 'comment' ? `, ${t('vba.phrase.objectValues.or91NoCellComment')}` : '';
 			out.push({ ...at, rule: 'objectDefaultValue', message: t('vba.diag.objectValues.isNoDefaultMemberSoIt', { shown, what, none }) });
 		} else if (normalized === 'names') {
 			out.push(whole || late
 				? { ...at, rule: 'objectDefaultValue', message: t('vba.diag.objectValues.isANamesCollectionWhoseDefault3', { shown }) }
 				: { ...at, rule: 'objectDefaultValue', message: t('vba.diag.objectValues.isANamesCollectionWhoseDefault4', { shown }) });
 		} else if (verdict === 'argument' && (normalized === 'sheets' || late)) {
-			const what = normalized === 'sheets' ? 'a Sheets collection' : `${article(type)} ${type}`;
+			const what = normalized === 'sheets'
+				? t('vba.phrase.objectValues.aSheetsCollection')
+				: article(type) === 'an'
+					? t('vba.phrase.objectValues.anType', { type })
+					: t('vba.phrase.objectValues.aType', { type });
 			out.push(whole || late
 				? { ...at, rule: 'objectDefaultValue', message: t('vba.diag.objectValues.isWhoseDefaultMemberItemNeeds', { shown, what }) }
 				: { ...at, rule: 'collectionOperand', message: t('vba.diag.objectValues.isWhoseDefaultMemberItemNeeds2', { shown, what }) });
@@ -803,7 +830,7 @@ function defaultReadProblem(member: VbaProjectClassMember | undefined): string |
 	const first = /^[^(]*\(([^,)]*)/.exec(member.signature ?? '')?.[1]?.trim() ?? '';
 	// The signature writes an Optional parameter in brackets: `Item([i As Long = 1])`.
 	if (first !== '' && !first.startsWith('[') && !/^paramarray\b/i.test(first)) {
-		return `whose default member ${member.name} takes an argument this read does not give. This will raise Run-time error '449': Argument not optional.`;
+		return t('vba.phrase.objectValues.defaultMemberNeedsArg', { name: member.name });
 	}
 	// Let evaluates the class default only once, even when it returns an object.
 	// Its return type alone cannot establish a failure at this read.
@@ -821,7 +848,7 @@ function indexedWithoutDefault(
 		const lower = tokenName(toks[i])?.toLowerCase();
 		const cls = lower && toks[i + 1].rawText === '(' && toks[i - 1]?.rawText !== '.' && toks[i - 1]?.rawText !== '!' ? classOf(lower) : undefined;
 		if (cls && !hasDefault(cls)) {
-			out.push({ tok: toks[i], message: t('vba.diag.objectValues.isWhichHasNoDefaultMember3', { token: toks[i].rawText, name: article(cls.name), name2: cls.name }) });
+			out.push({ tok: toks[i], message: t('vba.diag.objectValues.isWhichHasNoDefaultMember3', { token: toks[i].rawText, name2: formatLocalizedIndefinite(cls.name) }) });
 		}
 	}
 	return out;
@@ -845,9 +872,9 @@ function checkForEachEnumerators(
 			const enumerator = cls ? enumeratorFor(cls) : undefined;
 			const returns = normalizeType(enumerator?.returns);
 			if (cls && !enumerator) {
-				push('objectDefaultValue', t('vba.diag.objectValues.isWhichHasNoMemberMarked', { over, name: article(cls.name), name2: cls.name }), node.sourceExpressionSpan);
+				push('objectDefaultValue', t('vba.diag.objectValues.isWhichHasNoMemberMarked', { over, name2: formatLocalizedIndefinite(cls.name) }), node.sourceExpressionSpan);
 			} else if (cls && enumerator && returns === 'collection') {
-				push('objectDefaultValue', t('vba.diag.objectValues.isWhoseEnumeratorReturnsACollection', { over, name: article(cls.name), name2: cls.name, name3: enumerator.name }), node.sourceExpressionSpan);
+				push('objectDefaultValue', t('vba.diag.objectValues.isWhoseEnumeratorReturnsACollection', { over, name2: formatLocalizedIndefinite(cls.name), name3: enumerator.name }), node.sourceExpressionSpan);
 			}
 		}
 		if (node.kind === 'IfBlock') {

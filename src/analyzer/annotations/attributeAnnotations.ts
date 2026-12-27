@@ -24,6 +24,8 @@
  * Parity with xlide_vbide's AttributeAnnotations.
  */
 
+import { t } from '../i18n';
+
 export type AnnotationKind =
 	| 'ModuleDescription'
 	| 'PredeclaredId'
@@ -152,7 +154,7 @@ export function readAttributeAnnotations(source: string | undefined): ModuleAnno
 			if (!inDeclarations) {
 				problems.push({
 					line: number,
-					message: `${spelledAnnotation(kind)} is a module annotation and belongs in the declarations section, above the first procedure.`,
+					message: t('vba.direct.attributeAnnotations.moduleAnnotationInDeclarations', { annotation: spelledAnnotation(kind) }),
 				});
 				continue;
 			}
@@ -163,7 +165,7 @@ export function readAttributeAnnotations(source: string | undefined): ModuleAnno
 			if (moduleKinds.has(kind)) {
 				problems.push({
 					line: number,
-					message: `${spelledAnnotation(kind)} appears more than once; the first one counts.`,
+					message: t('vba.direct.attributeAnnotations.duplicateModuleAnnotation', { annotation: spelledAnnotation(kind) }),
 				});
 				continue;
 			}
@@ -194,9 +196,9 @@ export function readAttributeAnnotations(source: string | undefined): ModuleAnno
 		for (const one of pending) {
 			problems.push({
 				line: one.line,
-				message: `${spelledAnnotation(one.kind)} is above a line that is not a `
-					+ `${one.kind === 'VariableDescription' ? 'module-level variable' : 'procedure'}, `
-					+ 'so there is nothing to bind it to.',
+				message: one.kind === 'VariableDescription'
+					? t('vba.direct.attributeAnnotations.aboveNonVariable', { annotation: spelledAnnotation(one.kind) })
+					: t('vba.direct.attributeAnnotations.aboveNonProcedure', { annotation: spelledAnnotation(one.kind) }),
 			});
 		}
 		pending = [];
@@ -205,7 +207,7 @@ export function readAttributeAnnotations(source: string | undefined): ModuleAnno
 	for (const one of pending) {
 		problems.push({
 			line: one.line,
-			message: `${spelledAnnotation(one.kind)} is above nothing, so there is nothing to bind it to.`,
+			message: t('vba.direct.attributeAnnotations.aboveNothing', { annotation: spelledAnnotation(one.kind) }),
 		});
 	}
 
@@ -218,7 +220,7 @@ export function readAttributeAnnotations(source: string | undefined): ModuleAnno
 			if (one.kind === 'VariableDescription') {
 				problems.push({
 					line: one.line,
-					message: `${spelledAnnotation(one.kind)} describes a module-level variable, and '${name}' is a procedure. Use '@Description for a procedure.`,
+					message: t('vba.direct.attributeAnnotations.variableAnnotationOnProcedure', { annotation: spelledAnnotation(one.kind), name }),
 				});
 				continue;
 			}
@@ -229,7 +231,7 @@ export function readAttributeAnnotations(source: string | undefined): ModuleAnno
 			if (one.kind === 'ExcelHotkey' && !isHotkeyArgument(one.argument)) {
 				problems.push({
 					line: one.line,
-					message: `${spelledAnnotation(one.kind)} takes one letter: a lower-case letter is Ctrl+letter, an upper-case one Ctrl+Shift+letter.`,
+					message: t('vba.direct.attributeAnnotations.excelHotkeyInvalid', { annotation: spelledAnnotation(one.kind) }),
 				});
 				continue;
 			}
@@ -237,7 +239,7 @@ export function readAttributeAnnotations(source: string | undefined): ModuleAnno
 				if (defaultMemberAt !== 0) {
 					problems.push({
 						line: one.line,
-						message: `'@DefaultMember appears again; a class has one default member, and line ${defaultMemberAt} already names it.`,
+						message: t('vba.direct.attributeAnnotations.duplicateDefaultMember', { line: defaultMemberAt }),
 					});
 					continue;
 				}
@@ -246,7 +248,7 @@ export function readAttributeAnnotations(source: string | undefined): ModuleAnno
 			if (acceptedKinds.has(one.kind)) {
 				problems.push({
 					line: one.line,
-					message: `${spelledAnnotation(one.kind)} appears more than once above '${name}'; the first one counts.`,
+					message: t('vba.direct.attributeAnnotations.duplicateMemberAnnotation', { annotation: spelledAnnotation(one.kind), name }),
 				});
 				continue;
 			}
@@ -268,7 +270,7 @@ export function readAttributeAnnotations(source: string | undefined): ModuleAnno
 			if (one.kind !== 'VariableDescription') {
 				problems.push({
 					line: one.line,
-					message: `${spelledAnnotation(one.kind)} describes a procedure, and '${name}' is a variable. Use '@VariableDescription for a variable.`,
+					message: t('vba.direct.attributeAnnotations.procedureAnnotationOnVariable', { annotation: spelledAnnotation(one.kind), name }),
 				});
 				continue;
 			}
@@ -279,7 +281,7 @@ export function readAttributeAnnotations(source: string | undefined): ModuleAnno
 			if (variableTargets.has(name)) {
 				problems.push({
 					line: one.line,
-					message: `${spelledAnnotation(one.kind)} appears more than once above '${name}'; the first one counts.`,
+					message: t('vba.direct.attributeAnnotations.duplicateMemberAnnotation', { annotation: spelledAnnotation(one.kind), name }),
 				});
 				continue;
 			}
@@ -297,8 +299,7 @@ export function readAttributeAnnotations(source: string | undefined): ModuleAnno
 }
 
 function needsArgumentMessage(kind: AnnotationKind): string {
-	const spelled = spelledAnnotation(kind);
-	return `${spelled} needs the text to write, in brackets: ${spelled}("...").`;
+	return t('vba.direct.attributeAnnotations.needsArgument', { annotation: spelledAnnotation(kind) });
 }
 
 function kindOf(name: string): AnnotationKind | undefined {

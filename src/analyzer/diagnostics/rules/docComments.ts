@@ -162,7 +162,7 @@ function checkMember(
 				'docTagDuplicate',
 				tag.tag === 'param' ? t('vba.diag.docComments.theDocCommentAlreadyDescribesParameter', { name: tag.name }) : t('vba.diag.docComments.theDocCommentAlreadyHasA', { tag: tag.tag }),
 				tag.nameSpan ?? tag.open,
-				[removeFix(block, tag, `Remove the repeated <${tag.tag}>`)],
+				[removeFix(block, tag, t('vba.phrase.docComments.fixRemoveRepeatedTag', { tag: tag.tag }))],
 			);
 			continue;
 		}
@@ -174,11 +174,11 @@ function checkMember(
 					tag.open,
 					[
 						...undescribed.map((param): VbaDocCommentFix => ({
-							title: `Name the <param> '${param.name}'`,
+							title: t('vba.phrase.docComments.fixNameParam', { name: param.name }),
 							isPreferred: undescribed.length === 1,
 							edits: [{ span: at(tag.open.start + '<param'.length), newText: ` name="${param.name}"` }],
 						})),
-						removeFix(block, tag, 'Remove the <param>'),
+						removeFix(block, tag, t('vba.phrase.docComments.fixRemoveParam')),
 					],
 				);
 			} else if (!byName.has(tag.name.toLowerCase())) {
@@ -189,11 +189,11 @@ function checkMember(
 					nameSpan,
 					[
 						...undescribed.map((param): VbaDocCommentFix => ({
-							title: `Rename the <param> to '${param.name}'`,
+							title: t('vba.phrase.docComments.fixRenameParam', { name: param.name }),
 							isPreferred: undescribed.length === 1,
 							edits: [{ span: nameSpan, newText: param.name }],
 						})),
-						removeFix(block, tag, `Remove the <param> for '${tag.name}'`),
+						removeFix(block, tag, t('vba.phrase.docComments.fixRemoveParamFor', { name: tag.name })),
 					],
 				);
 			} else if (empty) {
@@ -205,7 +205,7 @@ function checkMember(
 					'docReturnsUnexpected',
 					t('vba.diag.docComments.returnsNoValueButItsDoc', { label: surface.label, name: member.name }),
 					tag.open,
-					[removeFix(block, tag, 'Remove the <returns>')],
+					[removeFix(block, tag, t('vba.phrase.docComments.fixRemoveReturns'))],
 				);
 			} else if (empty) {
 				report('docReturnsMissing', t('vba.diag.docComments.theReturnsIsEmpty'), tag.open);
@@ -216,7 +216,7 @@ function checkMember(
 	const missing = undescribed.filter((param) => param !== surface.valueParam);
 	const addAll: VbaDocCommentFix | undefined = missing.length > 1
 		? {
-			title: `Add the ${missing.length} missing <param> tags`,
+			title: t('vba.phrase.docComments.fixAddAllMissingParams', { count: missing.length }),
 			edits: mergeInsertions(missing.map((param) => addParamEdit(block, surface, param, paramTags))),
 		}
 		: undefined;
@@ -227,7 +227,7 @@ function checkMember(
 			param.nameSpan ?? param.span,
 			[
 				{
-					title: `Add a <param> for '${param.name}'`,
+					title: t('vba.phrase.docComments.fixAddParam', { name: param.name }),
 					isPreferred: true,
 					edits: [addParamEdit(block, surface, param, paramTags)],
 				},
@@ -240,7 +240,7 @@ function checkMember(
 			'docReturnsMissing',
 			t('vba.diag.docComments.theDocCommentDoesNotDescribe2', { name: member.name }),
 			member.nameSpan ?? member.span,
-			[{ title: 'Add a <returns>', isPreferred: true, edits: [addReturnsEdit(block)] }],
+			[{ title: t('vba.phrase.docComments.fixAddReturns'), isPreferred: true, edits: [addReturnsEdit(block)] }],
 		);
 	}
 }

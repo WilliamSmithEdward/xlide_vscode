@@ -43,13 +43,11 @@ import {
 	withKnownLocals,
 	type SourceNameScope,
 } from '../typeInference';
-import { activeModuleMembers, matchParenFrom, pluralizeCount, rawExpressionTokens, statementAndBranchSpans, statementTokensAfterLeadingLabel, tokenName, tokenText } from '../walker';
+import { activeModuleMembers, matchParenFrom, rawExpressionTokens, statementAndBranchSpans, statementTokensAfterLeadingLabel, tokenName, tokenText } from '../walker';
 import { moduleOptionBase, shapeSubscriptViolation, type FixedArrayBound } from './arrays';
 import { isBareOrVbaQualifiedIntrinsicCall } from './shared';
 import { resolveRuntimeFunction } from '../../runtime/vbaRuntime';
-import { t } from '../../i18n';
-
-const SUBSCRIPT_ERROR = `This will raise Run-time error '9': Subscript out of range.`;
+import { formatLocalizedIndefinite, t } from '../../i18n';
 
 export function checkTypeFieldArrays(
 	source: string,
@@ -122,7 +120,7 @@ function chainViolation(
 			: isArrayBounds(state) ? { ...state, name: step.display } : undefined;
 		if (step.open !== undefined) {
 			if (state === 'unallocated') {
-				return { span: { start: span.start + toks[start].start, end: span.start + toks[step.close!].end }, message: t('vba.diag.typeFieldArrays.message', { display: step.display, NO_ELEMENTS }) };
+				return { span: { start: span.start + toks[start].start, end: span.start + toks[step.close!].end }, message: t('vba.diag.typeFieldArrays.message', { display: step.display, NO_ELEMENTS: noElementsMessage() }) };
 			}
 			const hit = shape ? shapeSubscriptViolation(span, toks, shape, step.open, lookup) : undefined;
 			if (hit) {
@@ -136,7 +134,7 @@ function chainViolation(
 	return undefined;
 }
 
-const NO_ELEMENTS = `has no elements here: it is a dynamic array field that nothing has ReDimmed, or that Erase emptied. ${SUBSCRIPT_ERROR}`;
+const noElementsMessage = (): string => t('vba.phrase.typeFieldArrays.noElements', { error: t('vba.vbeError.runtimeError9Sentence') });
 
 /** `UBound(t.arr, 2)` past the field's dimensions, or UBound of a field with no elements. */
 function boundViolation(
@@ -153,7 +151,7 @@ function boundViolation(
 	}
 	const name = toks[start - 2].rawText;
 	if (shape === 'unallocated') {
-		return { span: { start: span.start + toks[start].start, end: span.start + toks[step.at].end }, message: t('vba.diag.typeFieldArrays.readsTheBoundsOfWhich', { name, display: step.display, NO_ELEMENTS }) };
+		return { span: { start: span.start + toks[start].start, end: span.start + toks[step.at].end }, message: t('vba.diag.typeFieldArrays.readsTheBoundsOfWhich', { name, display: step.display, NO_ELEMENTS: noElementsMessage() }) };
 	}
 	const close = matchParenFrom(toks, start - 1);
 	const dimension = after === ',' && close > step.at + 2 ? toks.slice(step.at + 2, close) : [];
@@ -165,9 +163,12 @@ function boundViolation(
 	if (value === undefined || !Number.isFinite(value) || (value >= 1 && value <= shape.dims.length)) {
 		return undefined;
 	}
+	const count = shape.dims.length === 1
+		? t('vba.phrase.typeFieldArrays.dimensionOne', { count: shape.dims.length })
+		: t('vba.phrase.typeFieldArrays.dimensionMany', { count: shape.dims.length });
 	return {
 		span: { start: span.start + dimension[0].start, end: span.start + dimension[0].end },
-		message: t('vba.diag.typeFieldArrays.asksForDimensionOfWhichHas', { name, value, display: step.display, count: pluralizeCount(shape.dims.length, 'dimension'), SUBSCRIPT_ERROR }),
+		message: t('vba.diag.typeFieldArrays.asksForDimensionOfWhichHas', { name, value, display: step.display, count, SUBSCRIPT_ERROR: t('vba.vbeError.runtimeError9Sentence') }),
 	};
 }
 
@@ -213,7 +214,7 @@ function lenOfArrays(
 		} else if (!array && toks[i - 1]?.rawText !== '.') {
 			const type = nonStringValueType(toks.slice(from, to + 1), symbols, proc, valueType);
 			if (type) {
-				out.push({ span: at, rule: 'variableRequired', message: t('vba.diag.typeFieldArrays.ofReportsAVariableSStorage', { token: toks[i].rawText, type: /^[AEIOU]/.test(type) ? 'an' : 'a', type2: type, list: toks.slice(from, to + 1).map((tok) => tok.rawText).join('') }) });
+				out.push({ span: at, rule: 'variableRequired', message: t('vba.diag.typeFieldArrays.ofReportsAVariableSStorage', { token: toks[i].rawText, type2: formatLocalizedIndefinite(type), list: toks.slice(from, to + 1).map((tok) => tok.rawText).join('') }) });
 			}
 		} else if (array && array.elementType !== 'byte') {
 			out.push({ span: at, rule: 'variantValueMisuse', message: t('vba.diag.typeFieldArrays.isAnArrayAndNotOf', { display: array.display, token: toks[i].rawText }) });

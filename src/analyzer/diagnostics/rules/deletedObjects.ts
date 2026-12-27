@@ -33,19 +33,22 @@ import { selectArms } from '../blockHeaders';
 import { activeModuleMembers, isInactiveNode, matchParenFrom, statementTokensAfterLeadingLabel, tokenName, tokenText } from '../walker';
 import { t } from '../../i18n';
 
+type EndingAction = 'closed' | 'unlisted' | 'deleted';
+type DerivedKind = 'range' | 'sheet' | 'slide';
+
 /** What a successful deletion/closure raises. Cancellable operations cannot
  * establish ended-object state: Excel prompts and Office BeforeClose events
  * can leave the object alive without raising an error. */
-const ENDINGS: Readonly<Record<string, { verb: string; error: string; cancellable?: boolean }>> = {
-	worksheet: { cancellable: true, verb: 'delete', error: "'-2147221080': Method 'MEMBER' of object '_Worksheet' failed" },
-	workbook: { cancellable: true, verb: 'close', error: "'-2147221080': Method 'MEMBER' of object '_Workbook' failed" },
-	shape: { verb: 'delete', error: "'424': Object required" },
-	name: { verb: 'delete', error: "'424': Object required" },
-	listobject: { verb: 'unlist', error: "'1004': Application-defined or object-defined error" },
+const ENDINGS: Readonly<Record<string, { verb: string; error: (member: string) => string; cancellable?: boolean }>> = {
+	worksheet: { cancellable: true, verb: 'delete', error: (member) => t('vba.phrase.deletedObjects.errWorksheetMethodFailed', { member }) },
+	workbook: { cancellable: true, verb: 'close', error: (member) => t('vba.phrase.deletedObjects.errWorkbookMethodFailed', { member }) },
+	shape: { verb: 'delete', error: () => t('vba.vbeError.runtimeError424Code') },
+	name: { verb: 'delete', error: () => t('vba.vbeError.runtimeError424Code') },
+	listobject: { verb: 'unlist', error: () => t('vba.vbeError.runtimeError1004Code') },
 	// Word and PowerPoint (issue #683, measured in Word and PowerPoint 16.0).
-	document: { cancellable: true, verb: 'close', error: "'5825': Object has been deleted" },
-	presentation: { cancellable: true, verb: 'close', error: "'-2147188720': Presentation (unknown member) : Object does not exist" },
-	slide: { verb: 'delete', error: "'-2147188720': Slide (unknown member) : Object does not exist" },
+	document: { cancellable: true, verb: 'close', error: () => t('vba.phrase.deletedObjects.errDocumentDeleted') },
+	presentation: { cancellable: true, verb: 'close', error: () => t('vba.phrase.deletedObjects.errPresentationDoesNotExist') },
+	slide: { verb: 'delete', error: () => t('vba.phrase.deletedObjects.errSlideDoesNotExist') },
 };
 
 /** Members of a sheet that give a Range of it. */
@@ -63,38 +66,38 @@ const WORKBOOK_SHEETS: ReadonlySet<string> = new Set(['sheets', 'worksheets', 'a
  * Slide's error. `chain` is the member names after the owner, `ws.Range`
  * as ['range'].
  */
-function derivedEnding(ownerType: string, type: string, chain: readonly string[]): { kind: string; error: string } | undefined {
+function derivedEnding(ownerType: string, type: string, chain: readonly string[]): { kind: DerivedKind; error: (member: string) => string } | undefined {
 	if (ownerType === 'worksheet' && type === 'range' && SHEET_RANGES.has(chain[0])) {
-		return { kind: 'a range', error: "'424': Object required" };
+		return { kind: 'range', error: () => t('vba.vbeError.runtimeError424Code') };
 	}
 	if (ownerType === 'workbook' && WORKBOOK_SHEETS.has(chain[0])) {
 		if (type === 'worksheet' && chain.length === 1) {
-			return { kind: 'a sheet', error: ENDINGS.worksheet.error };
+			return { kind: 'sheet', error: ENDINGS.worksheet.error };
 		}
 		if (type === 'range' && chain.length === 2 && SHEET_RANGES.has(chain[1])) {
-			return { kind: 'a range', error: "'424': Object required" };
+			return { kind: 'range', error: () => t('vba.vbeError.runtimeError424Code') };
 		}
 	}
 	if (ownerType === 'document' && type === 'range') {
-		return { kind: 'a range', error: ENDINGS.document.error };
+		return { kind: 'range', error: ENDINGS.document.error };
 	}
 	if (ownerType === 'presentation' && type === 'slide' && chain[0] === 'slides') {
-		return { kind: 'a slide', error: ENDINGS.slide.error };
+		return { kind: 'slide', error: ENDINGS.slide.error };
 	}
 	return undefined;
 }
 
 interface Ended {
-	/** How it ended, for the message: "deleted on line 7". */
-	how: string;
-	error: string;
+	action: EndingAction;
+	line: number;
+	derived?: { kind: DerivedKind; ownerShown: string };
+	error: (member: string) => string;
 }
 
 interface Derived {
 	owner: string;
-	/** How the message names it: "a range". */
-	kind: string;
-	error: string;
+	kind: DerivedKind;
+	error: (member: string) => string;
 }
 
 export function checkDeletedObjects(
@@ -193,14 +196,14 @@ export function checkDeletedObjects(
 				const ending = subject ? ENDINGS[typeOf.get(subject) ?? ''] : undefined;
 				if (subject && ending && !ending.cancellable && toks[1]?.rawText === '.' && tokenText(toks[2]) === ending.verb && (toks.length === 3 || ending.verb === 'close')) {
 					const line = lineIndexOf(lineStarts ??= lineStartOffsets(source), node.span.start) + 1;
-					const how = `${ending.verb === 'close' ? 'closed' : ending.verb === 'unlist' ? 'unlisted' : 'deleted'} on line ${line}`;
-					ended.set(subject, { how, error: ending.error });
+					const action: EndingAction = ending.verb === 'close' ? 'closed' : ending.verb === 'unlist' ? 'unlisted' : 'deleted';
+					ended.set(subject, { action, line, error: ending.error });
 					// What was taken from it, and from that in turn: a sheet of a
 					// closed workbook and a range of that sheet.
 					const endFrom = (owner: string, shown: string): void => {
 						for (const [taken, derived] of rangesOf) {
 							if (derived.owner === owner && !ended.has(taken)) {
-								ended.set(taken, { how: `${derived.kind} of '${shown}', which was ${how}`, error: derived.error });
+								ended.set(taken, { action, line, derived: { kind: derived.kind, ownerShown: shown }, error: derived.error });
 								endFrom(taken, shown);
 							}
 						}
@@ -268,8 +271,19 @@ function report(toks: readonly VbaToken[], start: number, ended: Map<string, End
 		const gone = ended.get(lower);
 		if (gone && toks[i + 1]?.rawText === '.' && tokenName(toks[i + 2])) {
 			const name = toks[i + 2].rawText;
-			const what = /^a (?:range|sheet|slide) /.test(gone.how) ? `'${tok.rawText}' is ${gone.how}` : `'${tok.rawText}' was ${gone.how}`;
-			push('objectUsedAfterDelete', t('vba.diag.deletedObjects.soItsIsGoneThisWill', { what, name, name2: gone.error.replace('MEMBER', name) }), at);
+			const how = gone.action === 'closed'
+				? t('vba.phrase.deletedObjects.closedOnLine', { line: gone.line })
+				: gone.action === 'unlisted'
+					? t('vba.phrase.deletedObjects.unlistedOnLine', { line: gone.line })
+					: t('vba.phrase.deletedObjects.deletedOnLine', { line: gone.line });
+			const what = gone.derived
+				? (gone.derived.kind === 'range'
+					? t('vba.phrase.deletedObjects.isRangeOfEnded', { name: tok.rawText, owner: gone.derived.ownerShown, how })
+					: gone.derived.kind === 'sheet'
+						? t('vba.phrase.deletedObjects.isSheetOfEnded', { name: tok.rawText, owner: gone.derived.ownerShown, how })
+						: t('vba.phrase.deletedObjects.isSlideOfEnded', { name: tok.rawText, owner: gone.derived.ownerShown, how }))
+				: t('vba.phrase.deletedObjects.wasEnded', { name: tok.rawText, how });
+			push('objectUsedAfterDelete', t('vba.diag.deletedObjects.soItsIsGoneThisWill', { what, name, name2: gone.error(name) }), at);
 			ended.delete(lower);
 		}
 	});

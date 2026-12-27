@@ -37,9 +37,6 @@ import {
 } from '../walker';
 import { t } from '../../i18n';
 
-const PRIVATE_TYPE_MESSAGE =
-	'Private Enum and user defined types cannot be used as parameters or return types for public procedures, public data members, or fields of public user defined types.';
-
 
 export function checkRefusedDeclarations(
 	source: string,
@@ -86,7 +83,7 @@ export function checkRefusedDeclarations(
 					if (param.optional || param.paramArray) {
 						push(
 							'eventParameterForm',
-							t('vba.diag.refusedDeclarations.anEventParameterCannotBeIn', { arg: param.paramArray ? 'a ParamArray' : 'Optional', name: param.name, name2: member.name }),
+							t('vba.diag.refusedDeclarations.anEventParameterCannotBeIn', { arg: param.paramArray ? t('vba.phrase.refusedDeclarations.aParamArray') : 'Optional', name: param.name, name2: member.name }),
 							param.nameSpan ?? param.span,
 						);
 					} else if (param.isArray && param.byVal) {
@@ -149,7 +146,7 @@ export function checkRefusedDeclarations(
 						member.nameSpan ?? member.span,
 					);
 				}
-				repeatedName(enumNames, member.name, member.nameSpan ?? member.span, 'Enums');
+				repeatedName(enumNames, member.name, member.nameSpan ?? member.span, t('vba.phrase.refusedDeclarations.enumsPlural'));
 				break;
 			case 'Type':
 				for (const field of member.fields) {
@@ -163,7 +160,7 @@ export function checkRefusedDeclarations(
 						);
 					}
 				}
-				repeatedName(typeNames, member.name, member.nameSpan ?? member.span, 'Types');
+				repeatedName(typeNames, member.name, member.nameSpan ?? member.span, t('vba.phrase.refusedDeclarations.typesPlural'));
 				break;
 			default:
 				break;
@@ -211,7 +208,7 @@ function checkConstTypes(
 			continue;
 		}
 		const object = asType.toLowerCase() === 'object';
-		const vbeError = scope === 'procedure' ? 'Syntax error' : 'Expected: type name';
+		const vbeError = scope === 'procedure' ? t('vba.vbeError.syntaxError') : t('vba.vbeError.expectedTypeName');
 		push(
 			'constInvalidType',
 			object ? t('vba.diag.refusedDeclarations.aConstCannotBeDeclaredAs') : t('vba.diag.refusedDeclarations.aConstCanOnlyBeDeclared', { asType, vbeError }),
@@ -254,7 +251,7 @@ function checkPrivateTypesInPublicSignatures(
 	if (privateEnums.size === 0 && (!isObjectModule || privateTypes.size === 0)) {
 		return;
 	}
-	const report = (span: Span): void => push('privateTypeInPublicSignature', t('vba.diag.refusedDeclarations.thisIsAVbeCompileError', { PRIVATE_TYPE_MESSAGE }), span);
+	const report = (span: Span): void => push('privateTypeInPublicSignature', t('vba.diag.refusedDeclarations.thisIsAVbeCompileError', { PRIVATE_TYPE_MESSAGE: t('vba.phrase.refusedDeclarations.privateTypeMessage') }), span);
 	const checkParams = (params: readonly ParameterNode[]): void => {
 		for (const param of params) {
 			if (refused(param.asType)) {

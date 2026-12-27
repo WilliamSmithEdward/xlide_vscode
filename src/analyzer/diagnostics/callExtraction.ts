@@ -14,6 +14,7 @@ import { matchParenFrom } from '../lexer/tokenHelpers';
 import { isThenOrElseKeywordAt } from '../parser/parserState';
 import { bareCallStatementTarget as callStatementTarget } from '../call/callContext';
 import { qualifiedProcedureKey } from '../symbols/symbolModel';
+import { t } from '../i18n';
 import type { PushFn, VbaDiagnosticData } from './analysisContext';
 import {
 	firstExecutableTokenIndex,
@@ -483,15 +484,19 @@ export function callableAcceptsZeroArguments(sig: CallableTypeSignature): boolea
 	return sig.params.every((param) => param.optional || param.paramArray);
 }
 
-/** Describes a procedure's acceptable argument-count range for a message. */
-function describeArity(required: number, max: number): string {
+/** Builds a localized wrong-argument-count diagnostic for a procedure's acceptable arity range. */
+function wrongArgumentCountMessage(displayName: string, required: number, max: number, actual: number): string {
 	if (max === Infinity) {
-		return `at least ${required} argument${required === 1 ? '' : 's'}`;
+		return required === 1
+			? t('vba.direct.callExtraction.wrongArgCountAtLeastOne', { displayName, actual })
+			: t('vba.direct.callExtraction.wrongArgCountAtLeastMany', { displayName, required, actual });
 	}
 	if (required === max) {
-		return `${required} argument${required === 1 ? '' : 's'}`;
+		return required === 1
+			? t('vba.direct.callExtraction.wrongArgCountExactOne', { displayName, actual })
+			: t('vba.direct.callExtraction.wrongArgCountExactMany', { displayName, required, actual });
 	}
-	return `between ${required} and ${max} arguments`;
+	return t('vba.direct.callExtraction.wrongArgCountRange', { displayName, required, max, actual });
 }
 
 /**
@@ -542,7 +547,7 @@ export function validateArity(
 			if (slot.length > 0) {
 				push(
 					'argumentCount',
-					`A positional argument may not follow a named argument in the call to '${displayName}'.`,
+					t('vba.direct.callExtraction.positionalAfterNamed', { displayName }),
 					{
 						start: call.sliceStart + slot[0].start,
 						end: call.sliceStart + slot[slot.length - 1].end,
@@ -551,7 +556,7 @@ export function validateArity(
 			} else {
 				push(
 					'argumentCount',
-					`An omitted argument may not follow a named argument in the call to '${displayName}'.`,
+					t('vba.direct.callExtraction.omittedAfterNamed', { displayName }),
 					call.slotSpans?.[i] ?? call.nameSpan,
 				);
 			}
@@ -569,7 +574,7 @@ export function validateArity(
 		if (paramArray && firstName && paramNames.has(firstName) && firstName !== stripHeaderBrackets(paramArray.name).toLowerCase()) {
 			push(
 				'argumentCount',
-				`'${displayName}' has a ParamArray, '${stripHeaderBrackets(paramArray.name)}', so no argument to it may be named. This is a VBE compile error: Argument in ParamArray may not be named.`,
+				t('vba.direct.callExtraction.namedArgWithParamArray', { displayName, paramArray: stripHeaderBrackets(paramArray.name) }),
 				{
 					start: call.sliceStart + named[0][0].start,
 					end: call.sliceStart + named[0][0].end,
@@ -591,7 +596,7 @@ export function validateArity(
 			if (!paramNames.has(lower)) {
 				push(
 					'argumentCount',
-					`Named argument not found: '${raw}' is not a parameter of '${displayName}'.`,
+					t('vba.direct.callExtraction.namedArgNotFound', { name: raw, displayName }),
 					{
 						start: call.sliceStart + slot[0].start,
 						end: call.sliceStart + slot[0].end,
@@ -603,7 +608,7 @@ export function validateArity(
 			if (params.find((p) => stripHeaderBrackets(p.name).toLowerCase() === lower)?.paramArray) {
 				push(
 					'argumentCount',
-					`'${raw}' is the ParamArray of '${displayName}', which may not be named. This is a VBE compile error: Argument in ParamArray may not be named.`,
+					t('vba.direct.callExtraction.namedParamArrayArg', { name: raw, displayName }),
 					{
 						start: call.sliceStart + slot[0].start,
 						end: call.sliceStart + slot[0].end,
@@ -614,7 +619,7 @@ export function validateArity(
 			if (seen.has(lower) || positionalBound.has(lower)) {
 				push(
 					'argumentCount',
-					`Named argument already specified: '${raw}' is supplied more than once to '${displayName}'.`,
+					t('vba.direct.callExtraction.duplicateNamedArg', { name: raw, displayName }),
 					{
 						start: call.sliceStart + slot[0].start,
 						end: call.sliceStart + slot[0].end,
@@ -631,7 +636,7 @@ export function validateArity(
 				: call.slotSpans?.[params.length] ?? call.nameSpan;
 			push(
 				'argumentCount',
-				`Too many arguments for '${displayName}': expected at most ${params.length}. This is a VBE compile error: Wrong number of arguments or invalid property assignment.`,
+				t('vba.direct.callExtraction.tooManyArgsNamedCall', { displayName, max: params.length }),
 				extraSpan,
 			);
 			return;
@@ -646,7 +651,11 @@ export function validateArity(
 			if (missing) {
 				push(
 					'argumentCount',
-					`Parameter '${stripHeaderBrackets(missing.name)}' of '${displayName}' is not Optional, and the call gives it no argument, by position or by name. This is a VBE compile error: ${syntaxWhenShort(source, sig, call) ? 'Syntax error' : 'Argument not optional'}.`,
+					t('vba.direct.callExtraction.missingRequiredNamedCall', {
+						param: stripHeaderBrackets(missing.name),
+						displayName,
+						error: syntaxWhenShort(source, sig, call) ? t('vba.vbeError.syntaxError') : t('vba.vbeError.argumentNotOptional'),
+					}),
 					call.nameSpan,
 				);
 			}
@@ -663,7 +672,7 @@ export function validateArity(
 		const param = params[n - 1];
 		push(
 			'argumentCount',
-			`The call to '${displayName}' ends in an empty argument. This is a VBE compile error: Syntax error.`,
+			t('vba.direct.callExtraction.trailingEmptyArg', { displayName }),
 			call.slotSpans?.[n - 1] ?? call.nameSpan,
 			param && !param.optional && !param.paramArray ? omittedArgumentPlaceholderData(source, call, param, n - 1) : undefined,
 		);
@@ -681,7 +690,7 @@ export function validateArity(
 				const placeholder = omittedArgumentPlaceholderData(source, call, param, i);
 				push(
 					'argumentCount',
-					`Argument not optional: '${name}' is required by '${displayName}'.`,
+					t('vba.direct.callExtraction.omittedRequiredArg', { name, displayName }),
 					call.slotSpans?.[i] ?? call.nameSpan,
 					placeholder,
 				);
@@ -714,10 +723,14 @@ export function validateArity(
 		// the VBE parses as its own syntax, where it is a Syntax error
 		// (measured in Excel, Word, PowerPoint and Access 16.0).
 		const message = !missingParam
-			? `Wrong number of arguments to '${displayName}': expected ${describeArity(required, max)}, but got ${n}.`
+			? wrongArgumentCountMessage(displayName, required, max, n)
 			: syntaxWhenShort(source, sig, call)
-				? `The call to '${displayName}' gives ${n} of its ${required} required argument${required === 1 ? '' : 's'}. This is a VBE compile error: Syntax error.`
-				: `'${stripHeaderBrackets(missingParam.name)}' is required by '${displayName}', which got ${n} argument${n === 1 ? '' : 's'}. This is a VBE compile error: Argument not optional.`;
+				? (required === 1
+					? t('vba.direct.callExtraction.shortCallSyntaxOne', { displayName, actual: n })
+					: t('vba.direct.callExtraction.shortCallSyntaxMany', { displayName, actual: n, required }))
+				: (n === 1
+					? t('vba.direct.callExtraction.missingRequiredArgGotOne', { param: stripHeaderBrackets(missingParam.name), displayName })
+					: t('vba.direct.callExtraction.missingRequiredArgGotMany', { param: stripHeaderBrackets(missingParam.name), displayName, actual: n }));
 		push('argumentCount', message, call.nameSpan, placeholder);
 	}
 }

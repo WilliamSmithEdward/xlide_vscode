@@ -49,7 +49,7 @@ import {
 	updateElements,
 	type ObjectArrayElements,
 } from './objectStateArrays';
-import { t } from '../../i18n';
+import { formatLocalizedIndefinite, t } from '../../i18n';
 
 
 /** Intrinsics that read an object argument and never Set it. */
@@ -257,7 +257,9 @@ export function checkObjectVariableNotSetStatement(
 		const verdict = defaultQueries.verdictFor(locals.get(lower)!.asType);
 		if (letState === 'unset' && verdict !== 'noDefault' && verdict !== 'argument'
 			&& !objectHoldingDefault(locals.get(lower)!.asType, memberCtx) && !readOnlyHostDefault(locals.get(lower)!.asType, memberCtx)) {
-			const what = locals.get(lower)!.letOnly ? `The result '${let_.name}'` : `Object variable '${let_.name}'`;
+			const what = locals.get(lower)!.letOnly
+				? t('vba.phrase.objectStateStatement.theResult', { name: let_.name })
+				: t('vba.phrase.objectStateStatement.objectVariable', { name: let_.name });
 			push(
 				'objectVariableNotSet',
 				t('vba.diag.objectState.isNothingBeforeTheDefaultMember', { what }),
@@ -275,7 +277,15 @@ export function checkObjectVariableNotSetStatement(
 		const local = locals.get(lower);
 		if (local && !local.letOnly && !local.variant && state.get(lower) === 'unset' && !guardedAt(lower, stmt.span.start + toks[index].start)
 			&& defaultQueries.verdictFor(local.asType) !== 'noDefault') {
-			const reads = form === 'condition' ? 'the condition reads' : form === 'select' ? 'Select Case reads' : form === 'iif' ? 'IIf reads' : `'${form === 'not' ? 'Not' : 'the Boolean operator'}' reads`;
+			const reads = form === 'condition'
+				? t('vba.phrase.objectStateStatement.readsCondition')
+				: form === 'select'
+					? t('vba.phrase.objectStateStatement.readsSelectCase')
+					: form === 'iif'
+						? t('vba.phrase.objectStateStatement.readsIif')
+						: form === 'not'
+							? t('vba.phrase.objectStateStatement.readsNot')
+							: t('vba.phrase.objectStateStatement.readsBooleanOp');
 			push(
 				'objectVariableNotSet',
 				t('vba.diag.objectState.objectVariableIsNothingWhenIts', { token: toks[index].rawText, reads }),
@@ -288,7 +298,7 @@ export function checkObjectVariableNotSetStatement(
 			// Collection is condition-values'.
 			push(
 				'objectDefaultValue',
-				t('vba.diag.objectState.isItsDefaultMemberItemNeeds', { token: toks[index].rawText, arg: /^[aeiou]/i.test(local.asType ?? '') ? 'an' : 'a', asType: local.asType, arg2: form === 'iif' ? 'IIf' : 'the condition' }),
+				t('vba.diag.objectState.isItsDefaultMemberItemNeeds', { token: toks[index].rawText, asType: formatLocalizedIndefinite(local.asType ?? ''), arg2: form === 'iif' ? 'IIf' : t('vba.phrase.objectStateStatement.theCondition') }),
 				{ start: stmt.span.start + toks[index].start, end: stmt.span.start + toks[index].end },
 			);
 		}
@@ -368,7 +378,7 @@ export function checkObjectVariableNotSetStatement(
 			}
 			push(
 				'objectVariableNotSet',
-				t('vba.diag.objectState.objectVariableIsNothingWhenIts4', { token: operandToks[i].rawText, value: indexed ? 'default member is indexed' : argument ? 'value is read' : 'default member is read as an operand' }),
+				t('vba.diag.objectState.objectVariableIsNothingWhenIts4', { token: operandToks[i].rawText, value: indexed ? t('vba.phrase.objectStateStatement.defaultMemberIndexed') : argument ? t('vba.phrase.objectStateStatement.valueIsRead') : t('vba.phrase.objectStateStatement.defaultMemberReadOperand') }),
 				{ start: span.start + operandToks[i].start, end: span.start + operandToks[i].end },
 			);
 		}

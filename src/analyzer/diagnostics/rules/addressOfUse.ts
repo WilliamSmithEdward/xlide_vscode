@@ -45,14 +45,20 @@ import { t } from '../../i18n';
 const NARROW: ReadonlySet<string> = new Set(['long', 'integer', 'byte']);
 
 /** The VBA functions measured to refuse an AddressOf argument, and the error each gives. */
-const ADDRESSOF_REFUSED_BY: ReadonlyMap<string, string> = new Map([
-	['len', 'Syntax error'],
-	['clng', 'Syntax error'],
-	['clngptr', 'Syntax error'],
-	['cstr', 'Syntax error'],
-	['abs', 'Syntax error'],
-	['objptr', 'Type mismatch'],
-]);
+function addressOfRefusedByError(name: string): string | undefined {
+	switch (name) {
+		case 'len':
+		case 'clng':
+		case 'clngptr':
+		case 'cstr':
+		case 'abs':
+			return t('vba.vbeError.syntaxError');
+		case 'objptr':
+			return t('vba.vbeError.typeMismatch');
+		default:
+			return undefined;
+	}
+}
 
 export function checkAddressOfUse(
 	source: string,
@@ -190,46 +196,46 @@ function addressOfProblem(toks: readonly VbaToken[], at: number, scope: Scope): 
 		&& (slotStart === chainEnd || slotBefore?.rawText === ',');
 	// `Debug.Print AddressOf Cb`: Print takes no AddressOf, whatever it names.
 	if (open < 0 && tokenText(toks[0]) === 'debug' && toks[1]?.rawText === '.' && tokenText(toks[2]) === 'print') {
-		return { why: `Debug.Print takes no 'AddressOf ${text}'.`, error: 'Syntax error' };
+		return { why: t('vba.phrase.addressOfUse.debugPrintTakesNoAddressOf', { text }), error: t('vba.vbeError.syntaxError') };
 	}
 	const startsSlot = slotBefore?.rawText === '(' || slotBefore?.rawText === ',' || statementArgument;
 	if (!startsSlot || (open < 0 && !statementArgument)) {
-		return { why: `AddressOf can stand only as an argument, and 'AddressOf ${text}' is not one.`, error: 'Syntax error' };
+		return { why: t('vba.phrase.addressOfUse.onlyAsArgument', { text }), error: t('vba.vbeError.syntaxError') };
 	}
 	if (after && after.rawText !== ',' && after.rawText !== ')') {
-		return { why: `'AddressOf ${text}' must be the whole argument, and an operator follows it.`, error: 'Argument not optional' };
+		return { why: t('vba.phrase.addressOfUse.mustBeWholeArgument', { text }), error: t('vba.vbeError.argumentNotOptional') };
 	}
 	const callee = open >= 0 ? toks[open - 1] : toks[0];
 	const calleeName = tokenName(callee)?.toLowerCase();
 	if (open >= 0 && (!calleeName || toks[open - 1]?.rawText === '(')) {
-		return { why: `'AddressOf ${text}' cannot stand in parentheses of its own.`, error: 'Syntax error' };
+		return { why: t('vba.phrase.addressOfUse.cannotStandInParentheses', { text }), error: t('vba.vbeError.syntaxError') };
 	}
 	const member = open >= 0 ? toks[open - 2]?.rawText === '.' : toks[1]?.rawText === '.';
 	// Some VBA functions take it and some do not: VarPtr, StrPtr, Hex,
 	// IsEmpty and TypeName compile; these do not (measured in Excel 16.0).
-	const refused = calleeName && !member && !scope.signatures.has(calleeName) ? ADDRESSOF_REFUSED_BY.get(calleeName) : undefined;
+	const refused = calleeName && !member && !scope.signatures.has(calleeName) ? addressOfRefusedByError(calleeName) : undefined;
 	if (refused) {
-		return { why: `${callee.rawText} takes no 'AddressOf ${text}'.`, error: refused };
+		return { why: t('vba.phrase.addressOfUse.calleeTakesNoAddressOf', { callee: callee.rawText, text }), error: refused };
 	}
 	// What it names.
 	if (qualified) {
 		const procedures = scope.standardModules.get(name.toLowerCase());
 		const procedure = tokenName(toks[at + 3])!.toLowerCase();
 		if (!procedures?.has(procedure)) {
-			return scope.explicit ? { why: `'${text}' names no procedure of a standard module, and AddressOf takes only those.`, error: 'Variable not defined' } : undefined;
+			return scope.explicit ? { why: t('vba.phrase.addressOfUse.namesNoStandardModuleProcedure', { text }), error: t('vba.vbeError.variableNotDefined') } : undefined;
 		}
 	} else {
 		const lower = name.toLowerCase();
 		const kind = scope.moduleMembers.get(lower);
 		if (scope.locals.has(lower) || kind === 'moduleVariable' || kind === 'constant') {
-			return { why: `'${name}' is a variable, and AddressOf takes a Sub, Function or Property.`, error: 'Expected Sub, Function, or Property' };
+			return { why: t('vba.phrase.addressOfUse.isVariable', { name }), error: t('vba.phrase.addressOfUse.expectedSubFunctionOrProperty') };
 		}
 		if (kind === 'declare') {
-			return { why: `'${name}' is a Declare, whose address AddressOf cannot take.`, error: 'Invalid use of AddressOf operator' };
+			return { why: t('vba.phrase.addressOfUse.isDeclare', { name }), error: t('vba.vbeError.invalidUseOfAddressOf') };
 		}
 		const ownProcedure = kind === 'sub' || kind === 'function' || kind?.startsWith('property');
 		if (ownProcedure && !scope.isStandardModule) {
-			return { why: `'${name}' is a procedure of a non-standard module, and AddressOf takes only standard-module procedures.`, error: 'Invalid use of AddressOf operator' };
+			return { why: t('vba.phrase.addressOfUse.isNonStandardModuleProcedure', { name }), error: t('vba.vbeError.invalidUseOfAddressOf') };
 		}
 		const procedure = ownProcedure || scope.projectProcedureNames.has(lower);
 		if (!procedure) {
@@ -238,9 +244,9 @@ function addressOfProblem(toks: readonly VbaToken[], at: number, scope: Scope): 
 				return undefined;
 			}
 			if (resolveRuntimeFunction(lower)) {
-				return { why: `'${name}' is a VBA function, and AddressOf takes only the project's procedures.`, error: 'Invalid use of AddressOf operator' };
+				return { why: t('vba.phrase.addressOfUse.isVbaFunction', { name }), error: t('vba.vbeError.invalidUseOfAddressOf') };
 			}
-			return scope.explicit ? { why: `'${name}' names no procedure of the project.`, error: 'Variable not defined' } : undefined;
+			return scope.explicit ? { why: t('vba.phrase.addressOfUse.namesNoProjectProcedure', { name }), error: t('vba.vbeError.variableNotDefined') } : undefined;
 		}
 	}
 	// AddressOf gives a LongPtr, which a ByVal Long takes no more than a LongLong (#298).
@@ -266,7 +272,10 @@ function addressOfProblem(toks: readonly VbaToken[], at: number, scope: Scope): 
 		}
 		const type = normalizeType(param?.type);
 		if (param && !param.byRef && type && NARROW.has(type)) {
-			return { why: `'AddressOf ${text}' is a LongPtr in 64-bit VBA, and the ByVal ${param.type} '${param.name}' of '${signature.name}' takes no LongPtr.`, error: 'Type mismatch' };
+			return {
+				why: t('vba.phrase.addressOfUse.longPtrIn64Bit', { text, paramType: param.type, paramName: param.name, signatureName: signature.name }),
+				error: t('vba.vbeError.typeMismatch'),
+			};
 		}
 	}
 	return undefined;

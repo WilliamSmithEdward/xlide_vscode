@@ -505,7 +505,7 @@ export function checkSetAssignments(
 					heldAt ??= heldObjectsAt(source, member, symbols, activity);
 					const held = heldAt(stmt).classes.get(tokenName(value[0])!.toLowerCase());
 					if (held) {
-						shown = { type: held, label: `'${value[0].rawText}', which holds a ${held} here`, span: { start: span.start + value[0].start, end: span.start + value[0].end } };
+						shown = { type: held, label: t('vba.phrase.assignmentsStatements.holdsClassHere', { name: value[0].rawText, className: held }), span: { start: span.start + value[0].start, end: span.start + value[0].end } };
 						reason = objectAssignmentIncompatibilityReason(expected, shown, memberCtx, resolveObjectType, shareInterfaces, implementsType);
 					}
 				}
@@ -514,16 +514,16 @@ export function checkSetAssignments(
 				// Excel 16.0: 13).
 				if (!reason && value.length === 1 && tokenText(value[0]) === 'activesheet' && !sourceNames.runtimeShadows.has('activesheet')
 					&& (targetType === 'collection' || (targetType !== undefined && isProjectClass(targetType)))) {
-					shown = { type: 'Object', label: 'ActiveSheet, a Worksheet or a Chart', span: { start: span.start + value[0].start, end: span.start + value[0].end } };
-					reason = `ActiveSheet holds a sheet, never a ${expected}.`;
+					shown = { type: 'Object', label: t('vba.phrase.assignmentsStatements.activeSheetLabel'), span: { start: span.start + value[0].start, end: span.start + value[0].end } };
+					reason = t('vba.phrase.assignmentsStatements.activeSheetNever', { expected });
 				}
 				const sheets = reason ? undefined : sheetsFromCollectionProperty(value, expected, sourceNames, memberCtx);
 				if (sheets) {
-					shown = { type: 'Excel.Sheets', label: `'${sheets.text}', which returns a Sheets object`, span: { start: span.start + value[0].start, end: span.start + value[value.length - 1].end } };
-					reason = `Excel's Worksheets and Charts properties return a Sheets object, never a ${sheets.collection} one.`;
+					shown = { type: 'Excel.Sheets', label: t('vba.phrase.assignmentsStatements.returnsSheetsObject', { text: sheets.text }), span: { start: span.start + value[0].start, end: span.start + value[value.length - 1].end } };
+					reason = t('vba.phrase.assignmentsStatements.worksheetsChartsReturnSheets', { collection: sheets.collection });
 				}
 				if (reason) {
-					pushObjectAssignmentMismatch(push, target === element ? element.label : target.name, expected, shown, reason, target.span, 'Type mismatch');
+					pushObjectAssignmentMismatch(push, target === element ? element.label : target.name, expected, shown, reason, target.span, 'typeMismatch');
 				}
 				return;
 			}
@@ -680,6 +680,6 @@ function midStatementLiteralTargetViolation(
 	return {
 		span: { start: span.start + target[0].start, end: span.start + target[0].end },
 		message:
-			t('vba.diag.assignments.theTargetOfAMidStatement', { arg: target[0].kind === 'stringLiteral' ? 'string literal' : 'number' }),
+			t('vba.diag.assignments.theTargetOfAMidStatement', { arg: target[0].kind === 'stringLiteral' ? t('vba.phrase.assignmentsStatements.stringLiteral') : t('vba.phrase.assignmentsStatements.number') }),
 	};
 }

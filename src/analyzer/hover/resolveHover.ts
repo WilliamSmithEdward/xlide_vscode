@@ -292,7 +292,7 @@ function runtimeReferenceMarkdown(name: string, kind: string): string | undefine
 	const description = vbaRuntimeDescription(name);
 	return description === undefined
 		? undefined
-		: `**VBA runtime ${kind}**
+		: `**${t('vba.hover.runtimeSymbol', { kind })}**
 
 ${description}`;
 }
@@ -350,7 +350,7 @@ function typeSignature(typeRef: ResolvedTypeReference): string {
 		case 'class':
 			return `Class ${typeRef.name}`;
 		case 'document':
-			return `Document module ${typeRef.name}`;
+			return t('vba.hover.documentModuleNamed', { name: typeRef.name });
 		case 'userform':
 			return `UserForm ${typeRef.name}`;
 		case 'enum':
@@ -555,7 +555,7 @@ function resolveProjectProcedureHover(
 const MODULE_SURFACE_HOVER: Record<string, { signature: (name: string) => string; detail: () => string }> = {
 	standardModule: { signature: (name) => `Module ${name}`, detail: () => t('vba.hover.standardModule') },
 	class: { signature: (name) => `Class ${name}`, detail: () => t('vba.hover.classModule') },
-	document: { signature: (name) => `Document module ${name}`, detail: () => t('vba.hover.documentModule') },
+	document: { signature: (name) => t('vba.hover.documentModuleNamed', { name }), detail: () => t('vba.hover.documentModule') },
 	userform: { signature: (name) => `UserForm ${name}`, detail: () => t('vba.hover.userForm') },
 };
 

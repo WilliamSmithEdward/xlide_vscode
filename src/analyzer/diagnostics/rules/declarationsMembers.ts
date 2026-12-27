@@ -36,7 +36,6 @@ import {
 	activeModuleMembers,
 	declaredNameSpan,
 	forEachVariableGroup,
-	pluralizeCount,
 	statementTokens,
 	tokenName,
 	tokenText
@@ -101,22 +100,53 @@ function namesAsType(asType: string | undefined): boolean {
 	return /^(?:New\s+|(?!New(?:\s|$)))(?:[\p{L}_]|\[[^\]])/iu.test(asType ?? '');
 }
 
+type ReservedDeclarationKind =
+	| 'variable'
+	| 'userType'
+	| 'typeField'
+	| 'enum'
+	| 'enumMember'
+	| 'declareProcedure'
+	| 'procedure'
+	| 'parameter';
+
+function reservedDeclarationKindLabel(kind: ReservedDeclarationKind): string {
+	switch (kind) {
+		case 'variable':
+			return t('vba.phrase.declarationsMembers.kindVariable');
+		case 'userType':
+			return t('vba.phrase.declarationsMembers.kindUserDefinedType');
+		case 'typeField':
+			return t('vba.phrase.declarationsMembers.kindTypeField');
+		case 'enum':
+			return t('vba.phrase.declarationsMembers.kindEnum');
+		case 'enumMember':
+			return t('vba.phrase.declarationsMembers.kindEnumMember');
+		case 'declareProcedure':
+			return t('vba.phrase.declarationsMembers.kindDeclareProcedure');
+		case 'procedure':
+			return t('vba.phrase.declarationsMembers.kindProcedure');
+		case 'parameter':
+			return t('vba.phrase.declarationsMembers.kindParameter');
+	}
+}
+
 export function checkReservedDeclarationNames(
 	source: string,
 	mod: ModuleNode,
 	activity: ConditionalActivityTracker | undefined,
 	push: PushFn,
 ): void {
-	const report = (kind: string, hit: NameTokenHit | undefined): void => {
+	const report = (kind: ReservedDeclarationKind, hit: NameTokenHit | undefined): void => {
 		if (!hit || hit.bracketed || !isReservedIdentifier(hit.name)) {
 			return;
 		}
-		if (kind === 'type field' && hit.name.toLowerCase() === 'type') {
+		if (kind === 'typeField' && hit.name.toLowerCase() === 'type') {
 			return;
 		}
 		push(
 			'invalidDeclarationName',
-			t('vba.diag.declarations.reservedVbaKeywordCannotBeUsed', { name: hit.name, kind }),
+			t('vba.diag.declarations.reservedVbaKeywordCannotBeUsed', { name: hit.name, kind: reservedDeclarationKindLabel(kind) }),
 			hit.span,
 		);
 	};
@@ -133,7 +163,7 @@ export function checkReservedDeclarationNames(
 			continue;
 		}
 		if (member.kind === 'Type') {
-			report('user-defined type', typeOrEnumNameHit(source, member.span, 'type'));
+			report('userType', typeOrEnumNameHit(source, member.span, 'type'));
 			for (const field of member.fields) {
 				// A reserved word names a Type member when an As clause with a type
 				// follows: `Next As Long`, `Long As Long`, `Loop As New Collection`
@@ -143,19 +173,19 @@ export function checkReservedDeclarationNames(
 				if (field.name.toLowerCase() !== 'me' && field.hasAsClause && !field.typeSuffix && !field.isArray && namesAsType(field.asType)) {
 					continue;
 				}
-				report('type field', declarationNameHit(source, field.span, field.name));
+				report('typeField', declarationNameHit(source, field.span, field.name));
 			}
 			continue;
 		}
 		if (member.kind === 'Enum') {
 			report('enum', typeOrEnumNameHit(source, member.span, 'enum'));
 			for (const enumMember of member.members) {
-				report('enum member', declarationNameHit(source, enumMember.span, enumMember.name));
+				report('enumMember', declarationNameHit(source, enumMember.span, enumMember.name));
 			}
 			continue;
 		}
 		if (member.kind === 'Declare') {
-			report('Declare procedure', declareNameHit(source, member.span));
+			report('declareProcedure', declareNameHit(source, member.span));
 			continue;
 		}
 		if (member.kind !== 'Procedure') {
@@ -427,7 +457,9 @@ function propertyIndexParameterMismatch(
 	symbols?: ReturnType<typeof buildModuleSymbols>,
 ): string | undefined {
 	if (getParams.length !== setterIndexParams.length) {
-		return `Expected ${pluralizeCount(getParams.length, 'index parameter')}, but found ${setterIndexParams.length}.`;
+		return getParams.length === 1
+			? t('vba.phrase.declarationsMembers.expectedIndexParameterSingle', { actual: setterIndexParams.length })
+			: t('vba.phrase.declarationsMembers.expectedIndexParameterPlural', { expected: getParams.length, actual: setterIndexParams.length });
 	}
 	for (let i = 0; i < getParams.length; i++) {
 		const expected = getParams[i];
@@ -436,10 +468,10 @@ function propertyIndexParameterMismatch(
 			continue;
 		}
 		if (expected.isArray !== actual.isArray) {
-			return `Index parameter ${i + 1} array shape must match.`;
+			return t('vba.phrase.declarationsMembers.indexParamArrayShapeMismatch', { index: i + 1 });
 		}
 		if (effectivePassingMode(expected) !== effectivePassingMode(actual)) {
-			return `Index parameter ${i + 1} passing mode must match.`;
+			return t('vba.phrase.declarationsMembers.indexParamPassingModeMismatch', { index: i + 1 });
 		}
 		const typeReason = propertyParameterTypeMismatch(expected, actual, i + 1, symbols);
 		if (typeReason) {
@@ -464,7 +496,7 @@ function propertyParameterNameMismatch(expected: ParameterNode, actual: Paramete
 	const bare = (name: string): string => name.replace(/^\[|\]$/g, '').toLowerCase();
 	return bare(expected.name) === bare(actual.name)
 		? undefined
-		: `Index parameter ${index} must keep its name: expected '${expected.name}', found '${actual.name}'.`;
+		: t('vba.phrase.declarationsMembers.indexParamNameMismatch', { index, expected: expected.name, actual: actual.name });
 }
 
 function propertyParameterTypeMismatch(
@@ -488,7 +520,11 @@ function propertyParameterTypeMismatch(
 	if (!scalarOrVariant) {
 		return undefined;
 	}
-	return `Index parameter ${index} type must match: expected ${expected.asType ?? 'Variant'}, found ${actual.asType ?? 'Variant'}.`;
+	return t('vba.phrase.declarationsMembers.indexParamTypeMismatch', {
+		index,
+		expected: expected.asType ?? 'Variant',
+		actual: actual.asType ?? 'Variant',
+	});
 }
 
 function effectivePassingMode(param: ParameterNode): 'byval' | 'byref' {
@@ -583,8 +619,17 @@ export function checkTooManyParameters(
 		) {
 			continue;
 		}
-		const what = member.kind === 'Procedure' ? 'a procedure' : member.kind === 'Event' ? 'an Event' : 'a Declare';
-		const subject = moduleKind === 'class' ? `In a class module, ${what}` : `${what[0].toUpperCase()}${what.slice(1)}`;
+		const subject = moduleKind === 'class'
+			? member.kind === 'Procedure'
+				? t('vba.phrase.declarationsMembers.classProcedureSubject')
+				: member.kind === 'Event'
+					? t('vba.phrase.declarationsMembers.classEventSubject')
+					: t('vba.phrase.declarationsMembers.classDeclareSubject')
+			: member.kind === 'Procedure'
+				? t('vba.phrase.declarationsMembers.procedureSubject')
+				: member.kind === 'Event'
+					? t('vba.phrase.declarationsMembers.eventSubject')
+					: t('vba.phrase.declarationsMembers.declareSubject');
 		push(
 			'tooManyParameters',
 			t('vba.diag.declarations.mayHaveAtMostParametersDeclares', { subject, limit, name: member.name, count: member.params.length }),

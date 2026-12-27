@@ -12,6 +12,7 @@
 
 import type { HostConstant, HostEnum, HostMember } from './excelObjectModel';
 import type { VbaDoc } from '../docs/docModel';
+import { t } from '../i18n';
 import { bareTypeName } from './hostModel';
 
 /**
@@ -29,12 +30,6 @@ function declaredType(member: HostMember): string | undefined {
 	}
 	return member.returns ? bareTypeName(member.returns) : undefined;
 }
-
-const ACCESS_PREFIX: Record<string, string> = {
-	'read-only': 'Read-only',
-	'read/write': 'Read/write',
-	'write-only': 'Write-only',
-};
 
 /**
  * A description composed from the type library's own declaration, for a member
@@ -69,15 +64,30 @@ function propertySummary(
 	type: string | undefined,
 	owner: string,
 ): string {
-	const access = member.access ? ACCESS_PREFIX[member.access] : undefined;
-	const lead = access ? `${access} ` : '';
-	const typed = type ? `${type} ` : '';
-	return `${lead}${typed}property of the ${owner} object.`;
+	if (member.access === 'read-only') {
+		return type
+			? t('vba.hostDoc.propertyReadOnlyTyped', { type, owner })
+			: t('vba.hostDoc.propertyReadOnly', { owner });
+	}
+	if (member.access === 'read/write') {
+		return type
+			? t('vba.hostDoc.propertyReadWriteTyped', { type, owner })
+			: t('vba.hostDoc.propertyReadWrite', { owner });
+	}
+	if (member.access === 'write-only') {
+		return type
+			? t('vba.hostDoc.propertyWriteOnlyTyped', { type, owner })
+			: t('vba.hostDoc.propertyWriteOnly', { owner });
+	}
+	return type
+		? t('vba.hostDoc.propertyTyped', { type, owner })
+		: t('vba.hostDoc.propertyUntyped', { owner });
 }
 
 function methodSummary(type: string | undefined, owner: string): string {
-	const returns = type && type !== 'void' ? ` Returns ${type}.` : '';
-	return `Method of the ${owner} object.${returns}`;
+	return type && type !== 'void'
+		? t('vba.hostDoc.methodWithReturn', { owner, type })
+		: t('vba.hostDoc.method', { owner });
 }
 
 /**
@@ -104,8 +114,8 @@ export function derivedConstantDoc(
 	const about = owner?.doc?.summary;
 	return {
 		summary: about
-			? `Member of ${enumName}: ${about}`
-			: `Member of the ${enumName} enumeration.`,
+			? t('vba.hostDoc.enumMemberWithAbout', { enumName, about })
+			: t('vba.hostDoc.enumMember', { enumName }),
 		params: [],
 		source: 'derived',
 	};

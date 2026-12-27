@@ -46,7 +46,12 @@ const ZERO_HARDCODED_REQUIRED_FILES: readonly string[] = [
 
 // Technical tokens, acronyms, key chords, and symbol names that remain untranslated across locales.
 const PRESERVED_TOKEN_RE =
-    /^(?:XLIDE|VBA|VBE|Git|UTF-8|UTF-16|BOM|CRLF|LF|CR|JSON|XML|CSV|HTML|CSS|SVG|URL|URI|HTTP|HTTPS|API|CLI|UI|IDE|COM|DLL|OCX|TLB|GUID|UUID|CLSID|IID|REG|SQL|ODBC|OLEDB|PQ|M|OK|ID|PR|CI|OS|RTL|LTR|LOC|Mermaid|Markdown|N\/A|NaN|True|False|Nothing|Null|Empty|Sub|Function|Property|Class|Module|UserForm|Power Query|Excel|Word|Access|PowerPoint|Outlook|Visio|Publisher|Office|Windows|Visual Studio|VS Code|Monaco|GitHub|StarfallCSS|Vim|NORMAL|INSERT|VISUAL|REPLACE|COMMAND|LINE|BLOCK|BG|KEY|FUNC|TYPE|TEXT|TODO|FIXME|NOTE|HACK|BUG|XXX|HEAD|main|master|origin|0x[0-9A-Fa-f]+)$/i;
+    /^(?:XLIDE|VBA|VBE|Git|UTF-8|UTF-16|BOM|CRLF|LF|CR|JSON|XML|CSV|HTML|CSS|SVG|URL|URI|HTTP|HTTPS|API|CLI|UI|IDE|COM|DLL|OCX|TLB|GUID|UUID|CLSID|IID|REG|SQL|ODBC|OLEDB|Mermaid|Markdown|N\/A|NaN|True|False|Nothing|Null|Empty|Sub|Function|Property|Class|Module|UserForm|Power Query|Excel|Word|Access|PowerPoint|Outlook|Visio|Publisher|Office|Windows|Visual Studio|VS Code|Monaco|GitHub|StarfallCSS|Vim|HEAD|main|master|origin|0x[0-9A-Fa-f]+)$/i;
+
+// All-caps status badges, short codes, and tag prefixes are preserved only when written in ALL CAPS
+// so normal English prose words like "command", "line", "text", or "type" are never silently skipped.
+const PRESERVED_CAPS_TOKEN_RE =
+    /^(?:PQ|M|OK|ID|PR|CI|OS|RTL|LTR|LOC|NORMAL|INSERT|VISUAL|REPLACE|COMMAND|LINE|BLOCK|BG|KEY|FUNC|TYPE|TEXT|TODO|FIXME|NOTE|HACK|BUG|XXX)$/;
 
 const SHORTCUT_RE =
     /^(?:(?:Ctrl|Alt|Shift|Meta|Cmd|Win|Fn)\+)+(?:[A-Za-z0-9]|F\d{1,2}|Space|Enter|Tab|Esc|Escape|Backspace|Delete|Insert|Home|End|PageUp|PageDown|Up|Down|Left|Right|Click|Drag|[[\]\\;',./`-])(?:\s*\/\s*(?:(?:Ctrl|Alt|Shift|Meta|Cmd|Win|Fn)\+)+[A-Za-z0-9]+)*$/i;
@@ -98,7 +103,7 @@ function isUserFacingEnglish(raw: string): boolean {
     if (/^\.[a-z0-9]{1,6}$/i.test(text)) {
         return false;
     }
-    if (SHORTCUT_RE.test(text) || PRESERVED_TOKEN_RE.test(text)) {
+    if (SHORTCUT_RE.test(text) || PRESERVED_TOKEN_RE.test(text) || PRESERVED_CAPS_TOKEN_RE.test(text)) {
         return false;
     }
 
@@ -117,7 +122,11 @@ function isUserFacingEnglish(raw: string): boolean {
 
     const words = stripped.split(/\s+/).filter(Boolean);
     const meaningful = words.filter(
-        (word) => /[A-Za-z]{2,}/.test(word) && !PRESERVED_TOKEN_RE.test(word) && !SHORTCUT_RE.test(word),
+        (word) =>
+            /[A-Za-z]{2,}/.test(word) &&
+            !PRESERVED_TOKEN_RE.test(word) &&
+            !PRESERVED_CAPS_TOKEN_RE.test(word) &&
+            !SHORTCUT_RE.test(word),
     );
     return meaningful.length > 0;
 }
@@ -161,7 +170,22 @@ function collectHardcodedStrings(expr: ts.Expression | undefined, out: string[])
     if (!expr) {
         return;
     }
-    if (isLocalizedCall(expr) || isErrorMessageCall(expr)) {
+    if (isErrorMessageCall(expr)) {
+        return;
+    }
+    if (isLocalizedCall(expr) && ts.isCallExpression(expr)) {
+        // Still inspect object-literal placeholder params passed into uiT/t(key, { ... })
+        // so hardcoded English phrases interpolated into localized templates are caught (#1908).
+        for (let i = 1; i < expr.arguments.length; i++) {
+            const arg = expr.arguments[i];
+            if (ts.isObjectLiteralExpression(arg)) {
+                for (const prop of arg.properties) {
+                    if (ts.isPropertyAssignment(prop)) {
+                        collectHardcodedStrings(prop.initializer, out);
+                    }
+                }
+            }
+        }
         return;
     }
 
@@ -498,6 +522,8 @@ describe('i18n hardcoded-string AST ratchet (#523)', () => {
             'el.textContent = "Mermaid";',
             'el.textContent = "LOC";',
             'el.textContent = "OK";',
+            'el.textContent = "LINE";',
+            'el.textContent = "line 5";',
             'el.textContent = "->";',
             'el.setAttribute("aria-label", "Ctrl+Shift+P");',
         ].join('\n');
@@ -515,6 +541,7 @@ describe('i18n hardcoded-string AST ratchet (#523)', () => {
             'createTextNode|Unlocalized node',
             'showToast()|Saved successfully',
             'showToast()|Action failed',
+            '.textContent|line 5',
         ]);
 
         const srcSample = [
@@ -522,6 +549,7 @@ describe('i18n hardcoded-string AST ratchet (#523)', () => {
             'vscode.window.showWarningMessage("Unsaved changes remain");',
             'vscode.window.showErrorMessage(`Could not open ${name}`);',
             'vscode.window.showInformationMessage(uiT("ui.commands.saved"));',
+            'vscode.window.showWarningMessage(uiT("ui.commands.warn", { detail: "missing file" }));',
             'vscode.window.showWarningMessage(t("ui.commands.warn"));',
             'vscode.window.showErrorMessage(`XLIDE: ${errorMessage(err)}`);',
         ].join('\n');
@@ -531,6 +559,7 @@ describe('i18n hardcoded-string AST ratchet (#523)', () => {
             'showInformationMessage()|Saved workbook',
             'showWarningMessage()|Unsaved changes remain',
             'showErrorMessage()|Could not open {...}',
+            'showWarningMessage()|missing file',
         ]);
     });
 });

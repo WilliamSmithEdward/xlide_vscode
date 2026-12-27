@@ -22,7 +22,6 @@ import type { ModuleNode, Span } from '../../parser/nodes';
 import type { buildModuleSymbols } from '../../symbols/buildModuleSymbols';
 import type { PushFn } from '../analysisContext';
 import { normalizeType, createObjectDefaultQueries, typeEnvironmentFor } from '../typeInference';
-import { indefiniteArticle } from '../vbaRuleTables';
 import {
 	activeModuleMembers,
 	firstExecutableTokenIndex,
@@ -33,7 +32,7 @@ import {
 	tokenName,
 	tokenText,
 } from '../walker';
-import { t } from '../../i18n';
+import { formatLocalizedIndefinite, t } from '../../i18n';
 
 /** Keywords that an expression can follow: a paren after one groups. */
 const OPERAND_KEYWORDS: ReadonlySet<string> = new Set([
@@ -85,7 +84,7 @@ function checkStatement(
 		return;
 	}
 	const at = (tok: VbaToken): Span => ({ start: span.start + tok.start, end: span.start + tok.end });
-	const syntax = (message: string, where: Span, error = 'Syntax error'): void => {
+	const syntax = (message: string, where: Span, error = t('vba.vbeError.syntaxError')): void => {
 		push('malformedStatement', t('vba.diag.parentheses.thisIsAVbeCompileError', { message, error }), where);
 	};
 	if (toks[0].rawText === '(') {
@@ -163,7 +162,7 @@ function checkStatement(
 			syntax(
 				afterPrint ? t('vba.diag.parentheses.aMemberCannotBeReadFrom') : t('vba.diag.parentheses.aMemberCannotBeReadFrom2'),
 				at(toks[close + 1]),
-				afterPrint ? 'Invalid or unqualified reference' : 'Syntax error',
+				afterPrint ? t('vba.vbeError.invalidOrUnqualifiedReference') : t('vba.vbeError.syntaxError'),
 			);
 			continue;
 		}
@@ -173,7 +172,7 @@ function checkStatement(
 		if (type) {
 			push(
 				'collectionOperand',
-				t('vba.diag.parentheses.isTheDefaultMemberOfWhose', { text: source.slice(span.start + toks[i].start, span.start + toks[close].end), type: article(type), type2: type }),
+				t('vba.diag.parentheses.isTheDefaultMemberOfWhose', { text: source.slice(span.start + toks[i].start, span.start + toks[close].end), type2: formatLocalizedIndefinite(type, normalizeType(type) ?? type) }),
 				{ start: span.start + toks[i].start, end: span.start + toks[close].end },
 			);
 		}
@@ -205,7 +204,4 @@ function parenthesisFacts(toks: readonly VbaToken[]) {
 function firstNamedArgument(toks: readonly VbaToken[], from: number, to: number): number {
 	for (let i = from; i < to; i++) { if (toks[i].rawText === ':=') { return i; } }
 	return to;
-}
-function article(type: string): string {
-	return indefiniteArticle(normalizeType(type) ?? type);
 }

@@ -60,7 +60,7 @@ export function checkScalarElements(source: string, node: BodyNode, states: Read
 		const isOperand = (tokenText(toks[at + 1]) === 'is' && tokenText(toks[at - 1]) !== 'typeof') || (tokenText(toks[at - 1]) === 'is' && tokenText(toks[at - 2]) !== 'typeof');
 		const member = toks[at + 1]?.rawText === '.' && tokenName(toks[at + 2]) !== undefined;
 		if (isOperand || member) {
-			push('variantValueMisuse', t('vba.diag.collectionState.holdsAnElementOfEachA', { token: toks[at].rawText, arg: node.sourceExpression.trim(), arg2: member ? ' with members' : ' for Is to compare' }), { start: child.span.start + toks[at].start, end: child.span.start + toks[at].end });
+			push('variantValueMisuse', t('vba.diag.collectionState.holdsAnElementOfEachA', { token: toks[at].rawText, arg: node.sourceExpression.trim(), arg2: member ? t('vba.direct.collectionStateLoops.withMembers') : t('vba.direct.collectionStateLoops.forIsToCompare') }), { start: child.span.start + toks[at].start, end: child.span.start + toks[at].end });
 		}
 		return;
 	}
@@ -204,10 +204,11 @@ export function simulateCountedLoop(
 				return; // the walk into the block reports the first pass
 			}
 			const span = { start: use.base + use.arg[0].start, end: use.base + use.arg[use.arg.length - 1].end };
-			const where = `On the pass of the For loop where '${node.controlVariable}' is ${value}`;
 			const message = count === 0
-				? `${where}, '${use.display}' holds nothing, so no index reaches an element. This will raise Run-time error '5': Invalid procedure call or argument.`
-				: `${where}, '${use.display}' holds ${count} element${count === 1 ? '' : 's'}, indexed 1 to ${count}; ${index} is outside that. This will raise Run-time error '9': Subscript out of range.`;
+				? t('vba.direct.collectionStateLoops.countedLoopEmpty', { controlVariable: node.controlVariable, value, display: use.display })
+				: count === 1
+					? t('vba.direct.collectionStateLoops.countedLoopOutOfRangeOne', { controlVariable: node.controlVariable, value, display: use.display, index })
+					: t('vba.direct.collectionStateLoops.countedLoopOutOfRangeMany', { controlVariable: node.controlVariable, value, display: use.display, count, index });
 			push('collectionIndexOutOfRange', message, span);
 			return;
 		}
@@ -414,12 +415,10 @@ export function checkCollectionLoopCounters(
 
 function collectionCounterMessage(name: string, lower: string, counterName: string, counter: LoopCounter): string | undefined {
 	const count = (atom: { kind: string; name: string }): boolean => atom.kind === 'count' && atom.name === lower;
-	let reached: string | undefined;
+	let reached: { pass: 'first' | 'last'; valueText: string } | undefined;
 	for (const pass of numericCounterPasses(counter, () => undefined)) {
 		if (pass.value < 1) {
-			reached = pass.pass === 'first'
-				? `Counter '${counterName}' is ${pass.value} on its first pass`
-				: `Counter '${counterName}' reaches ${pass.value} on its last pass`;
+			reached = { pass: pass.pass, valueText: String(pass.value) };
 			break;
 		}
 	}
@@ -427,9 +426,7 @@ function collectionCounterMessage(name: string, lower: string, counterName: stri
 		const passes: Array<['first' | 'last', typeof counter.first | undefined]> = [['first', counter.first], ['last', counter.last]];
 		for (const [pass, value] of passes) {
 			if (value?.atom && count(value.atom) && value.offset > 0) {
-				reached = pass === 'first'
-					? `Counter '${counterName}' is ${counterText(value)} on its first pass`
-					: `Counter '${counterName}' reaches ${counterText(value)} on its last pass`;
+				reached = { pass, valueText: counterText(value) };
 				break;
 			}
 		}
@@ -437,10 +434,15 @@ function collectionCounterMessage(name: string, lower: string, counterName: stri
 	if (!reached) {
 		return undefined;
 	}
-	const error = runsWithAnElement(counter, count)
-		? `This will raise Run-time error '9': Subscript out of range.`
-		: `This will raise Run-time error '9': Subscript out of range, or '5' if '${name}' is empty.`;
-	return `${reached}, and '${name}' holds its elements at 1 to ${name}.Count. ${error}`;
+	const hasElement = runsWithAnElement(counter, count);
+	if (reached.pass === 'first') {
+		return hasElement
+			? t('vba.direct.collectionStateLoops.counterFirstPassError9', { counterName, value: reached.valueText, name })
+			: t('vba.direct.collectionStateLoops.counterFirstPassError9Or5', { counterName, value: reached.valueText, name });
+	}
+	return hasElement
+		? t('vba.direct.collectionStateLoops.counterLastPassError9', { counterName, value: reached.valueText, name })
+		: t('vba.direct.collectionStateLoops.counterLastPassError9Or5', { counterName, value: reached.valueText, name });
 }
 
 /** Whether the loop's bounds show it runs only when the collection has an element: `For i = 0 To c.Count - 1`. */

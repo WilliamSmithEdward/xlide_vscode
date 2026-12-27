@@ -100,14 +100,14 @@ export function checkLockedArrays(
 				if (node.kind === 'ForBlock' && node.each) {
 					const lower = node.sourceExpression?.trim().toLowerCase();
 					if (lower && /^[a-z_]\w*$/.test(lower) && (dynamic.has(lower) || variants.has(lower)) && holdsElements(node, lower)) {
-						reportUnlocks(source, node.body as BodyNode[], lower, variants.has(lower), 'the For Each over it', activity, push);
+						reportUnlocks(source, node.body as BodyNode[], lower, variants.has(lower), t('vba.phrase.lockedArrays.lockForEach'), activity, push);
 					}
 				}
 				if (node.kind === 'WithBlock') {
 					const header = statementTokensAfterLeadingLabel(source, blockHeaderLineSpan(source, node.span));
 					const lower = tokenName(header[1])?.toLowerCase();
 					if (tokenText(header[0]) === 'with' && lower && udtDynamic.has(lower) && header[2]?.rawText === '(' && matchParenFrom(header, 2) === header.length - 1) {
-						reportUnlocks(source, node.body as BodyNode[], lower, false, 'the With on its element', activity, push);
+						reportUnlocks(source, node.body as BodyNode[], lower, false, t('vba.phrase.lockedArrays.lockWithElement'), activity, push);
 					}
 				}
 				visit(node.body as BodyNode[]);
@@ -165,14 +165,14 @@ function reportUnlocks(
 		let what = '';
 		if (head === 'erase') {
 			at = toks.find((tok, i) => i > 0 && tokenName(tok)?.toLowerCase() === lower && toks[i - 1]?.rawText !== '.');
-			what = 'Erase cannot free it';
+			what = t('vba.phrase.lockedArrays.eraseCannotFree');
 		} else if (head === 'redim') {
 			const target = toks[tokenText(toks[1]) === 'preserve' ? 2 : 1];
 			at = tokenName(target)?.toLowerCase() === lower ? target : undefined;
-			what = 'ReDim cannot resize it';
+			what = t('vba.phrase.lockedArrays.redimCannotResize');
 		} else if (variant && tokenName(toks[0])?.toLowerCase() === lower && toks[1]?.rawText === '=') {
 			at = toks[0];
-			what = 'an assignment cannot replace it';
+			what = t('vba.phrase.lockedArrays.assignmentCannotReplace');
 		}
 		if (at) {
 			push('arrayTemporarilyLocked', t('vba.diag.lockedArrays.isLockedBySoThisWill', { at: at.rawText, lock, what }), { start: node.span.start + at.start, end: node.span.start + at.end });
