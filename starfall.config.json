@@ -4,7 +4,6 @@
   "content": ["src", "assets/webview"],
   "out": "assets/webview/xlide.starfall.css",
   "types": "src/webview/starfall-env.d.ts",
-  "augmentHelper": false,
   "includeDefaultDarkTheme": false,
   "includeHiddenReset": true,
   "includeFocusReset": true,

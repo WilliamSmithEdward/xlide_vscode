@@ -1,28 +1,10 @@
-import type { SfSlotFor, SfTemplateName, SfVariantFor } from './starfall-env';
-
-type SfVariantToken<T extends SfTemplateName> = [SfVariantFor<T>] extends [never] ? never : SfVariantFor<T>;
-
 /**
- * Strongly typed StarfallCSS `data-sf` value composer backed by the generated
- * `src/webview/starfall-env.d.ts` strict template and variant contract.
+ * Strongly typed StarfallCSS `data-sf` value and slot composers backed directly
+ * by `starfallcss/helper` and augmented by `src/webview/starfall-env.d.ts`.
  *
- * Named `sf(...)` so StarfallCSS's static content extractor and tree-shaker
- * recognize every literal template and variant token natively.
+ * `sfTemplate` is re-exported as `sf` so StarfallCSS's static content extractor
+ * and tree-shaker recognize every literal template and variant token natively,
+ * while `starfallcss` 1.8.2's `sideEffects` metadata lets esbuild tree-shake
+ * the unused DOM/motion/overlay helpers out of both Desktop and Web bundles.
  */
-export function sf<T extends SfTemplateName>(
-    template: T,
-    ...variants: ReadonlyArray<SfVariantToken<T> | false | null | undefined>
-): string {
-    const parts: string[] = [template];
-    for (const variant of variants) {
-        if (typeof variant === 'string' && variant.length > 0) {
-            parts.push(variant);
-        }
-    }
-    return parts.join(' ');
-}
-
-/** Strongly typed `data-sf="@slot"` composer for a parent template's declared slots. */
-export function sfSlot<T extends SfTemplateName>(slot: SfSlotFor<T>): string {
-    return slot;
-}
+export { sfSlot, sfTemplate as sf } from 'starfallcss/helper';

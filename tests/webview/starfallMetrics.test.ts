@@ -64,7 +64,7 @@ function listMarkupSources(dir: string, out: string[] = []): string[] {
 	return out;
 }
 
-describe('StarfallCSS 1.8.1 architecture, config, and metrics', () => {
+describe('StarfallCSS 1.8.2 architecture, config, and metrics', () => {
 	const sfFiles = listSfFiles(STARFALL_DIR);
 	const config = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')) as {
 		includeDefaultDarkTheme?: boolean;
@@ -100,7 +100,7 @@ describe('StarfallCSS 1.8.1 architecture, config, and metrics', () => {
 		expect(findings).toEqual([]);
 	});
 
-	it('passes StarfallCSS 1.8.1 duplicate, cascade-shadowing, layout-safety, opacity, inline-style, token, z-index, markup-duplicate, and unused-selector audits', () => {
+	it('passes StarfallCSS 1.8.2 duplicate, cascade-shadowing, layout-safety, opacity, inline-style, token, z-index, markup-duplicate, and unused-selector audits', () => {
 		const audit = auditStarfallDuplicates(entryAst);
 		expect(audit.macroMatches).toEqual([]);
 		expect(audit.duplicateBlocks).toEqual([]);
@@ -194,8 +194,10 @@ describe('StarfallCSS 1.8.1 architecture, config, and metrics', () => {
 			expect(fs.readFileSync(file, 'utf8'), `${path.basename(file)} should use @container rather than @media`).not.toMatch(/@media\b/);
 		}
 		const dts = fs.readFileSync(path.join(ROOT, 'src', 'webview', 'starfall-env.d.ts'), 'utf8');
-		expect(dts).not.toContain("declare module 'starfallcss/helper'");
-		expect(dts).toContain('export type SfTemplateName');
+		expect(dts).toContain("declare module 'starfallcss/helper'");
+		expect(dts).toContain('interface SfHelperRegistry');
+		const sfHelperSource = fs.readFileSync(path.join(ROOT, 'src', 'webview', 'sf.ts'), 'utf8');
+		expect(sfHelperSource).toContain("from 'starfallcss/helper'");
 		const vscodeignore = fs.readFileSync(path.join(ROOT, '.vscodeignore'), 'utf8');
 		expect(vscodeignore).toContain('assets/webview/xlide.starfall.css');
 		const abstractNames = ['xlide-webview-page', 'xlide-inspector-page', 'xlide-pq-preview', 'xlide-form-canvas'];
