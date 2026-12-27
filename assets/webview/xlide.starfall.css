@@ -216,8 +216,11 @@
     --sf-color-errored: var(--vscode-testing-iconErrored, #f14c4c);
     --sf-color-skipped: var(--vscode-testing-iconSkipped, #cca700);
     --sf-color-git-added: var(--vscode-gitDecoration-addedResourceForeground, #6b6);
+    --sf-color-git-added-text: color-mix(in srgb, var(--vscode-gitDecoration-addedResourceForeground, #6b6) 65%, var(--vscode-foreground, #cccccc));
     --sf-color-git-modified: var(--vscode-gitDecoration-modifiedResourceForeground, #e2c08d);
+    --sf-color-git-modified-text: color-mix(in srgb, var(--vscode-gitDecoration-modifiedResourceForeground, #e2c08d) 65%, var(--vscode-foreground, #cccccc));
     --sf-color-git-deleted: var(--vscode-gitDecoration-deletedResourceForeground, #e66);
+    --sf-color-git-deleted-text: color-mix(in srgb, var(--vscode-gitDecoration-deletedResourceForeground, #e66) 60%, var(--vscode-foreground, #cccccc));
     --sf-color-diff-add-bg: var(--vscode-diffEditor-insertedLineBackground, rgba(0, 255, 0, 0.09));
     --sf-color-diff-del-bg: var(--vscode-diffEditor-removedLineBackground, rgba(255, 0, 0, 0.09));
     --sf-color-diff-add-text: var(--vscode-diffEditor-insertedTextBackground, rgba(155, 185, 85, 0.2));
@@ -955,8 +958,8 @@
 
   [data-sf~="xlide-settings-page"] .pageHeader {
     display: flex;
-    justify-content: space-between;
     align-items: flex-start;
+    justify-content: space-between;
     gap: var(--sf-space-4);
     padding-bottom: 18px;
     border-bottom: 1px solid var(--sf-color-border);
@@ -1606,6 +1609,12 @@
     font: inherit;
   }
 
+  [data-sf~="xlide-analysis-page"] h1 {
+    margin: 0;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
   [data-sf~="xlide-analysis-page"] .headerIdentity, [data-sf~="xlide-analysis-page"] .headerTitle {
     min-width: 0;
   }
@@ -1642,9 +1651,7 @@
   }
 
   [data-sf~="xlide-analysis-page"] h1 {
-    margin: 0;
     font-size: var(--sf-text-base);
-    font-weight: 600;
   }
 
   [data-sf~="xlide-analysis-page"] .subtle {
@@ -2110,6 +2117,12 @@
     font: inherit;
   }
 
+  [data-sf~="xlide-dep-graph-page"] h1 {
+    margin: 0;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
   [data-sf~="xlide-dep-graph-page"] .headerIdentity, [data-sf~="xlide-dep-graph-page"] .headerTitle {
     min-width: 0;
   }
@@ -2149,10 +2162,7 @@
   }
 
   [data-sf~="xlide-dep-graph-page"] h1 {
-    margin: 0;
     font-size: var(--sf-text-base);
-    font-weight: 600;
-    line-height: 1.35;
   }
 
   [data-sf~="xlide-dep-graph-page"] .subtle {
@@ -2784,6 +2794,12 @@
     font: inherit;
   }
 
+  [data-sf~="xlide-health-page"] h1 {
+    margin: 0;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
   [data-sf~="xlide-health-page"] .headerIdentity, [data-sf~="xlide-health-page"] .headerTitle {
     min-width: 0;
   }
@@ -2821,10 +2837,7 @@
   }
 
   [data-sf~="xlide-health-page"] h1 {
-    margin: 0;
     font-size: 17px;
-    font-weight: 600;
-    line-height: 1.35;
   }
 
   [data-sf~="xlide-health-page"] .subtle {
@@ -3083,6 +3096,12 @@
     font: inherit;
   }
 
+  [data-sf~="xlide-object-browser-page"] h1 {
+    margin: 0;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
   [data-sf~="xlide-object-browser-page"] .headerIdentity, [data-sf~="xlide-object-browser-page"] .headerTitle {
     min-width: 0;
   }
@@ -3122,10 +3141,7 @@
   }
 
   [data-sf~="xlide-object-browser-page"] h1 {
-    margin: 0;
     font-size: 17px;
-    font-weight: 600;
-    line-height: 1.35;
     color: var(--sf-color-fg);
   }
 
@@ -3445,8 +3461,8 @@
     align-items: flex-start;
     justify-content: space-between;
     gap: var(--sf-space-4);
-    border-bottom: 1px solid var(--sf-color-border);
     padding-bottom: var(--sf-space-4);
+    border-bottom: 1px solid var(--sf-color-border);
   }
 
   [data-sf~="xlide-vba-tests-page"] h1 {
@@ -4360,17 +4376,17 @@
   }
 
   [data-sf~="xlide-module-sync-page"] .badge.create {
-    color: var(--sf-color-git-added);
+    color: var(--sf-color-git-added-text);
     background: var(--sync-added);
   }
 
   [data-sf~="xlide-module-sync-page"] .badge.remove, [data-sf~="xlide-module-sync-page"] .badge.error {
-    color: var(--sf-color-git-deleted);
+    color: var(--sf-color-git-deleted-text);
     background: var(--sync-removed);
   }
 
   [data-sf~="xlide-module-sync-page"] .badge.write {
-    color: var(--sf-color-git-modified);
+    color: var(--sf-color-git-modified-text);
     background: var(--sync-changed);
   }
 
@@ -6592,15 +6608,18 @@
     padding: 0;
   }
 
-  [data-sf~="xlide-form-designer-page"] .colorpop {
+  [data-sf~="xlide-form-designer-page"] .colorpop, [data-sf~="xlide-form-designer-page"] .fontpop {
     position: fixed;
     z-index: var(--sf-z-menu);
     background: var(--sf-color-designer-bar);
     border: 1px solid var(--sf-color-designer-border);
     border-radius: var(--sf-radius-sm);
     box-shadow: var(--sf-shadow-sm);
-    padding: var(--sf-space-2);
     width: 208px;
+  }
+
+  [data-sf~="xlide-form-designer-page"] .colorpop {
+    padding: var(--sf-space-2);
   }
 
   [data-sf~="xlide-form-designer-page"] .colorpop .grid {
@@ -6796,14 +6815,7 @@
   }
 
   [data-sf~="xlide-form-designer-page"] .fontpop {
-    position: fixed;
-    z-index: var(--sf-z-menu);
-    background: var(--sf-color-designer-bar);
-    border: 1px solid var(--sf-color-designer-border);
-    border-radius: var(--sf-radius-sm);
-    box-shadow: var(--sf-shadow-sm);
     padding: var(--sf-space-1);
-    width: 208px;
     max-height: 240px;
     overflow-y: auto;
   }

@@ -67,8 +67,11 @@
   color.errored: var(--vscode-testing-iconErrored, #f14c4c);
   color.skipped: var(--vscode-testing-iconSkipped, #cca700);
   color.git-added: var(--vscode-gitDecoration-addedResourceForeground, #6b6);
+  color.git-added-text: color-mix(in srgb, var(--vscode-gitDecoration-addedResourceForeground, #6b6) 65%, var(--vscode-foreground, #cccccc));
   color.git-modified: var(--vscode-gitDecoration-modifiedResourceForeground, #e2c08d);
+  color.git-modified-text: color-mix(in srgb, var(--vscode-gitDecoration-modifiedResourceForeground, #e2c08d) 65%, var(--vscode-foreground, #cccccc));
   color.git-deleted: var(--vscode-gitDecoration-deletedResourceForeground, #e66);
+  color.git-deleted-text: color-mix(in srgb, var(--vscode-gitDecoration-deletedResourceForeground, #e66) 60%, var(--vscode-foreground, #cccccc));
   color.diff-add-bg: var(--vscode-diffEditor-insertedLineBackground, rgba(0, 255, 0, 0.09));
   color.diff-del-bg: var(--vscode-diffEditor-removedLineBackground, rgba(255, 0, 0, 0.09));
   color.diff-add-text: var(--vscode-diffEditor-insertedTextBackground, rgba(155, 185, 85, 0.2));

@@ -125,6 +125,15 @@
   line-height: 1.35;
 }
 
+@macro xlide-page-header($align: flex-start, $pb: 18px) {
+  display: flex;
+  align-items: $align;
+  justify-content: space-between;
+  gap: $space.4;
+  padding-bottom: $pb;
+  border-bottom: 1px solid $color.border;
+}
+
 @macro xlide-ltr-isolate {
   direction: ltr;
   unicode-bidi: isolate;
@@ -244,6 +253,12 @@
   & input,
   & select {
     font: inherit;
+  }
+
+  & h1 {
+    margin: 0;
+    font-weight: 600;
+    line-height: 1.35;
   }
 
   & .headerIdentity,

@@ -276,18 +276,18 @@
   }
 
   & .badge.create {
-    color: $color.git-added;
+    color: $color.git-added-text;
     background: var(--sync-added);
   }
 
   & .badge.remove,
   & .badge.error {
-    color: $color.git-deleted;
+    color: $color.git-deleted-text;
     background: var(--sync-removed);
   }
 
   & .badge.write {
-    color: $color.git-modified;
+    color: $color.git-modified-text;
     background: var(--sync-changed);
   }
 

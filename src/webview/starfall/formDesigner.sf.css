@@ -236,15 +236,19 @@
     padding: 0;
   }
 
-  & .colorpop {
+  & .colorpop,
+  & .fontpop {
     position: fixed;
     z-index: $z.menu;
     background: $color.designer-bar;
     border: 1px solid $color.designer-border;
     border-radius: $radius.sm;
     box-shadow: $shadow.sm;
-    padding: $space.2;
     width: 208px;
+  }
+
+  & .colorpop {
+    padding: $space.2;
   }
 
   & .colorpop .grid {
@@ -416,14 +420,7 @@
   }
 
   & .fontpop {
-    position: fixed;
-    z-index: $z.menu;
-    background: $color.designer-bar;
-    border: 1px solid $color.designer-border;
-    border-radius: $radius.sm;
-    box-shadow: $shadow.sm;
     padding: $space.1;
-    width: 208px;
     max-height: 240px;
     overflow-y: auto;
   }
