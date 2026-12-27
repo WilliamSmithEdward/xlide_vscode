@@ -2,6 +2,20 @@
 
 All notable changes to **XLIDE: VBA for VS Code** are documented here.
 
+## [14.1.2] - 2026-12-27
+
+Eliminates remaining hardcoded English strings across the VBA and Power Query analyzer, VS Code UI, Power Query Editor, and extension manifest with zero-baseline CI localization audits across all 24 languages; upgrades to **StarfallCSS 1.8.4** with smaller minified webview CSS bundles and stricter CI parity checks; and fixes Dark+ and Light+ WCAG AA contrast issues on Module Sync badges and Project Health stat cards.
+
+- **Zero-baseline localization across analyzer, UI, Power Query, and manifest (#1908, #1909, #1910, #1911):**
+  - Localized all 111 remaining analyzer diagnostic, annotation, hover, completion, and host-documentation modules across all 24 bundled languages (`2,381` shared analyzer keys, `1,961` runtime UI keys, and `199` manifest NLS keys per locale), and replaced hardcoded English indefinite-article prefixes with `formatLocalizedIndefinite(...)`.
+  - Burned down all 60 legacy UI hardcoded-string baseline entries to `0`, localized the Power Query Editor UI (`pqEditor.html`, `pqEditor.js`, live preview, mutations, and virtual filesystem), localized remaining `vbaFormPreview` status-bar messages, and localized all 6 `package.json` `deprecationMessage` strings across `package.nls.json` and all 23 `locales/nls/<lang>.json` packs.
+  - Wired `npm run check:i18n` into CI with TypeScript AST hardcoded-string audits for both analyzer and UI code, a 14-webview HTML pseudolocale leak audit (`tests/editor/localizationUiUxAudit.test.ts`), manifest non-NLS `contributes` guardrails (`tests/packageManifest.test.ts`), and zero-orphaned UI key plus verbatim-English-copy checks (`tests/editor/localization.test.ts`).
+- **StarfallCSS 1.8.4 upgrade, bundle reductions, WCAG AA contrast fixes, and `data-*` state cleanup (#1912, #1913, #1914, #1915):**
+  - Upgraded `starfallcss` from `1.8.2` to `1.8.4`, setting `augmentJsx: false`, removing redundant `--sf-color-primary: $color.focus` and `STARFALL_BROWSER` workarounds, adopting shared DRY macros (`xlide-between-row`, `xlide-center`, `xlide-pane-frame`, `xlide-scroll-pane`, `xlide-plain-btn`, `xlide-page-header`), enabling `lint.unusedCssSelectors.includeTemplateDescendants`, and adding `starfall build --check` and `starfall types --check` to CI.
+  - Reduced the 15 minified per-webview CSS split bundles from `324.77 KB` to `279.70 KB` (`4.52` to `34.45 KB` per webview) and tightened master and per-entry size budgets.
+  - Completed `src/webview/starfall/contrast-themes.json` for all bridged VS Code git, diff, widget, checkbox, blockquote, menu, and sash variables across Dark+, Light+, High Contrast Dark, and High Contrast Light (`42/42` WCAG AA `contrastPairs`), fixing Dark+ contrast failures on Module Sync deleted badges (`color.git-{added,modified,deleted}-text`) and Project Health high-risk stat cards (promoted to typed `xlide-stat` `@variant danger` and `@variant warn`).
+  - Migrated dynamic status, tone, kind, side, source, and depth modifier classes across Sidebar, VBA Test Results, Module Sync, Module Search, and Power Query Editor to scoped `data-*` attributes, shrinking `lint.unusedCssSelectors.safelist` from 45 entries down to 2 (`["rowLibrary", "wide"]`).
+
 ## [14.1.1] - 2026-12-26
 
 Upgrades to **StarfallCSS 1.8.2**, bridges VS Code focus-ring, scrollbar, and base-font tokens across all four built-in VS Code theme families (including High Contrast Light), trims Desktop VSIX and VS Code Web CSS payloads, and fixes Module Search button localization and webview keyboard focus indicators.
