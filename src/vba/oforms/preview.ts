@@ -792,12 +792,8 @@ ${interactive ? `	<div class="split-grip" id="splitGrip"><button class="grip-btn
 				const room = box.getBoundingClientRect();
 				if (room.width <= 0 || room.height <= 0 || image.naturalWidth === 0) { return; }
 				if (image.naturalWidth > room.width || image.naturalHeight > room.height) {
-					if (getComputedStyle(box).position === 'static') { box.style.position = 'relative'; }
-					image.style.position = 'absolute';
-					image.style.inset = '0';
-					image.style.width = '100%';
-					image.style.height = '100%';
-					image.style.objectFit = 'fill';
+					if (getComputedStyle(box).position === 'static') { box.classList.add('pic-box-rel'); }
+					image.classList.add('pic-fill');
 				}
 			};
 			const dress = () => { keyOut(); stretchIfOversized(); };

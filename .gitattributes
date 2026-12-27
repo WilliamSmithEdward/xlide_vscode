@@ -8,3 +8,7 @@ tests/fixtures/vb6/** -text
 *.pgx binary
 *.dsx binary
 *.res binary
+
+# StarfallCSS templates are formatted with LF by `starfall format`; keep LF
+# across Windows and Linux checkouts so `format:sf:check` stays consistent.
+*.sf.css text eol=lf

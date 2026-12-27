@@ -421,6 +421,11 @@
     background: var(--sync-removed);
   }
 
+  & .line.probe {
+    position: static;
+    visibility: hidden;
+  }
+
   & footer {
     min-height: 34px;
     padding: 8px 12px;
@@ -439,6 +444,8 @@
 
   & .quickTooltip {
     position: fixed;
+    inset-inline-start: var(--tooltip-inline, 0px);
+    inset-block-start: var(--tooltip-block, 0px);
     z-index: $z.tooltip;
     max-width: min(420px, calc(100vw - 16px));
     padding: 6px 8px;

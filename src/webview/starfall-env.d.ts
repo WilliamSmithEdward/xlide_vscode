@@ -167,3 +167,17 @@ export declare function sfSlot<T extends SfTemplateName>(
   template: T,
   slot: SfSlotFor<T>
 ): SfSlotFor<T>;
+
+type _SfProjectTemplates = SfTemplateName;
+type _SfProjectVariants = SfVariantMap;
+type _SfProjectSlots = SfSlotMap;
+type _SfProjectStates = SfStateMap;
+
+declare module 'starfallcss/helper' {
+  interface SfHelperRegistry {
+    templates: _SfProjectTemplates;
+    variants: _SfProjectVariants;
+    slots: _SfProjectSlots;
+    states: _SfProjectStates;
+  }
+}

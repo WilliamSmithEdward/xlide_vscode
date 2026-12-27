@@ -54,6 +54,12 @@
     "maxUtilityPct": 3,
     "maxUtilityKb": 5
   },
+  "audit": {
+    "tokens": {
+      "allowFiles": ["tokens.sf.css", "formDesignerCanvas.sf.css"],
+      "exactOnly": true
+    }
+  },
   "entries": [
     {
       "name": "core",
@@ -61,7 +67,7 @@
       "content": ["src/webview/page.ts"],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 8 }
+      "budget": { "maxKb": 7 }
     },
     {
       "name": "languagePicker",
@@ -69,7 +75,7 @@
       "content": ["src/localizationCore.ts"],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 12 }
+      "budget": { "maxKb": 10 }
     },
     {
       "name": "globalSettings",
@@ -82,7 +88,7 @@
       ],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 22 }
+      "budget": { "maxKb": 18 }
     },
     {
       "name": "sidebar",
@@ -90,7 +96,7 @@
       "content": ["src/xlideSidebar.ts", "src/xlideSidebarModel.ts"],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 24 }
+      "budget": { "maxKb": 20 }
     },
     {
       "name": "projectAnalysis",
@@ -103,7 +109,7 @@
       ],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 28 }
+      "budget": { "maxKb": 27 }
     },
     {
       "name": "moduleDependencyGraph",
@@ -116,7 +122,7 @@
       ],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 32 }
+      "budget": { "maxKb": 29 }
     },
     {
       "name": "projectHealth",
@@ -129,7 +135,7 @@
       ],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 24 }
+      "budget": { "maxKb": 21 }
     },
     {
       "name": "objectBrowser",
@@ -142,7 +148,7 @@
       ],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 24 }
+      "budget": { "maxKb": 22 }
     },
     {
       "name": "vbaTests",
@@ -155,7 +161,7 @@
       ],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 20 }
+      "budget": { "maxKb": 18 }
     },
     {
       "name": "vbaTestResults",
@@ -168,7 +174,7 @@
       ],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 18 }
+      "budget": { "maxKb": 16 }
     },
     {
       "name": "moduleSync",
@@ -181,7 +187,7 @@
       ],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 26 }
+      "budget": { "maxKb": 24 }
     },
     {
       "name": "moduleSearch",
@@ -194,7 +200,7 @@
       ],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 15 }
+      "budget": { "maxKb": 14 }
     },
     {
       "name": "shapeEditor",
@@ -207,7 +213,7 @@
       ],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 20 }
+      "budget": { "maxKb": 15 }
     },
     {
       "name": "pqEditor",
@@ -221,7 +227,7 @@
       ],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 38 }
+      "budget": { "maxKb": 34 }
     },
     {
       "name": "formDesigner",
@@ -229,7 +235,7 @@
       "content": ["assets/webview/formDesigner.js", "src/vba/oforms/preview.ts", "src/webview/formDesignerHost.ts"],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 34 }
+      "budget": { "maxKb": 30 }
     }
   ],
   "lint": {
@@ -249,7 +255,10 @@
     },
     "noDuplicates": true,
     "cascadeShadowing": true,
-    "layoutSafety": true,
+    "layoutSafety": {
+      "enabled": true,
+      "requireFlexShrinkOnClippedColumnItem": true
+    },
     "noRawZIndex": true,
     "preferColorPipe": true,
     "preferAlphaPipe": true,
@@ -259,10 +268,11 @@
     },
     "noInlineStyles": {
       "enabled": true,
-      "mode": "physical-only",
+      "mode": "static-values",
       "forbidPhysicalProperties": true,
       "forbidStaticColors": true,
-      "allowFiles": ["formDesigner.js", "moduleSync.js"]
+      "ignoreEmptyResets": true,
+      "allowFiles": ["formDesigner.js", "xlsxShapes.ts"]
     },
     "noDeadClasses": {
       "enabled": true,

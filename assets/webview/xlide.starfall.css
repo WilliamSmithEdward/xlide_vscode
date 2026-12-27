@@ -4535,6 +4535,11 @@
     background: var(--sync-removed);
   }
 
+  [data-sf~="xlide-module-sync-page"] .line.probe {
+    position: static;
+    visibility: hidden;
+  }
+
   [data-sf~="xlide-module-sync-page"] footer {
     min-height: 34px;
     padding: 8px 12px;
@@ -4553,6 +4558,8 @@
 
   [data-sf~="xlide-module-sync-page"] .quickTooltip {
     position: fixed;
+    inset-inline-start: var(--tooltip-inline, 0px);
+    inset-block-start: var(--tooltip-block, 0px);
     z-index: var(--sf-z-tooltip);
     max-width: min(420px, calc(100vw - 16px));
     padding: 6px 8px;
@@ -6335,6 +6342,18 @@
     cursor: pointer;
   }
 
+  [data-sf~="xlide-form-designer-page"] .pic-box-rel {
+    position: relative;
+  }
+
+  [data-sf~="xlide-form-designer-page"] img.pic-fill {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: fill;
+  }
+
   [data-sf~="xlide-form-designer-page"] .ctl.dragging {
     z-index: var(--sf-z-layer-5);
     opacity: 0.85;
@@ -7363,7 +7382,7 @@
 }
 
 @keyframes xlideSpin {
-to {
+  to {
     transform: rotate(360deg);
   }
 }

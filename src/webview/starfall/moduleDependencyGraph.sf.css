@@ -229,6 +229,7 @@
   }
 
   & .legendSwatch {
+    @contrast-role non-text;
     width: 10px;
     height: 10px;
     border-radius: $radius.2xs;
@@ -236,16 +237,19 @@
   }
 
   & .legendCycle {
+    @contrast-role non-text;
     background: $color.surface-elevated | mix($color.error, 24%);
     border: 1.5px solid $color.error;
   }
 
   & .legendHub {
+    @contrast-role non-text;
     background: $color.surface-elevated | mix($color.info, 22%);
     border: 1.5px solid $color.info;
   }
 
   & .legendIsolated {
+    @contrast-role non-text;
     background: $color.surface-elevated;
     border: 1.5px dashed $color.muted;
   }

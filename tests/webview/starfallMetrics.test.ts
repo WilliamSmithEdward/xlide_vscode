@@ -12,6 +12,7 @@ import {
 	lintCascadeShadowing,
 	lintContainerOpacity,
 	lintLayoutSafety,
+	lintNoInlineStyles,
 	lintStarfallSource,
 	lintUnusedCssSelectors,
 	parseStarfall,
@@ -63,7 +64,7 @@ function listMarkupSources(dir: string, out: string[] = []): string[] {
 	return out;
 }
 
-describe('StarfallCSS 1.7.0 architecture, config, and metrics', () => {
+describe('StarfallCSS 1.8.1 architecture, config, and metrics', () => {
 	const sfFiles = listSfFiles(STARFALL_DIR);
 	const config = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')) as {
 		includeDefaultDarkTheme?: boolean;
@@ -99,18 +100,29 @@ describe('StarfallCSS 1.7.0 architecture, config, and metrics', () => {
 		expect(findings).toEqual([]);
 	});
 
-	it('passes StarfallCSS 1.7.0 duplicate, cascade-shadowing, layout-safety, opacity, token, z-index, markup-duplicate, and unused-selector audits', () => {
+	it('passes StarfallCSS 1.8.1 duplicate, cascade-shadowing, layout-safety, opacity, inline-style, token, z-index, markup-duplicate, and unused-selector audits', () => {
 		const audit = auditStarfallDuplicates(entryAst);
 		expect(audit.macroMatches).toEqual([]);
 		expect(audit.duplicateBlocks).toEqual([]);
 		expect(lintCascadeShadowing(entryAst)).toEqual([]);
-		expect(lintLayoutSafety(entryAst)).toEqual([]);
+		expect(lintLayoutSafety(entryAst, config.lint?.layoutSafety ?? true)).toEqual([]);
 		expect(lintContainerOpacity(entryAst, config.lint?.noContainerOpacity ?? true)).toEqual([]);
 		const templateSources = sfFiles.map((file) => ({
 			file: path.relative(ROOT, file).replace(/\\/g, '/'),
 			content: fs.readFileSync(file, 'utf8'),
 		}));
 		expect(lintUnusedCssSelectors(templateSources, markupContents, config.lint?.unusedCssSelectors ?? true)).toEqual([]);
+		const inlineStyleFindings: string[] = [];
+		for (const file of [
+			...listMarkupSources(path.join(ROOT, 'src')),
+			...listMarkupSources(path.join(ROOT, 'assets', 'webview')),
+		]) {
+			const rel = path.relative(ROOT, file).replace(/\\/g, '/');
+			for (const d of lintNoInlineStyles(fs.readFileSync(file, 'utf8'), rel, config.lint?.noInlineStyles ?? true)) {
+				inlineStyleFindings.push(`${rel}:${d.line ?? 0} [${d.code}] ${d.message}`);
+			}
+		}
+		expect(inlineStyleFindings).toEqual([]);
 		const zAudit = auditZIndexStacking(entryAst);
 		expect(zAudit.rawCount).toBe(0);
 		expect(zAudit.collisions).toEqual([]);
@@ -153,7 +165,7 @@ describe('StarfallCSS 1.7.0 architecture, config, and metrics', () => {
 		expect(result.diagnostics).toEqual([]);
 	});
 
-	it('enforces @interface contracts and emits zero CSS selectors for @abstract templates', () => {
+	it('enforces @interface contracts (including min-height: 0) and emits starfallcss/helper augmentation', () => {
 		expect(Object.keys(entryAst.interfaces ?? {})).toEqual(
 			expect.arrayContaining([
 				'xlide-stat-contract',
@@ -162,6 +174,11 @@ describe('StarfallCSS 1.7.0 architecture, config, and metrics', () => {
 				'xlide-dialog-contract',
 			]),
 		);
+		const primitivesSource = fs.readFileSync(path.join(STARFALL_DIR, 'primitives.sf.css'), 'utf8');
+		expect(primitivesSource).toContain('@require min-height: 0 on @slot body;');
+		const dts = fs.readFileSync(path.join(ROOT, 'src', 'webview', 'starfall-env.d.ts'), 'utf8');
+		expect(dts).toContain("declare module 'starfallcss/helper'");
+		expect(dts).toContain('interface SfHelperRegistry');
 		const abstractNames = ['xlide-webview-page', 'xlide-accent-buttons', 'xlide-pq-preview', 'xlide-form-canvas'];
 		const css = fs.readFileSync(COMPILED_CSS, 'utf8');
 		for (const name of abstractNames) {

@@ -233,6 +233,7 @@
   }
 
   & .props .swatch {
+    @contrast-role non-text;
     width: 16px;
     height: 16px;
     flex: none;

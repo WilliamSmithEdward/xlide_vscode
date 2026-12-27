@@ -230,8 +230,9 @@ function showTooltipFor(target) {
     if (top + tooltipHeight > window.innerHeight - pad) {
         top = Math.max(pad, rect.top - tooltipHeight - 6);
     }
-    tooltip.style.left = `${left}px`;
-    tooltip.style.top = `${top}px`;
+    const inlineStart = document.documentElement.dir === 'rtl' ? window.innerWidth - (left + tooltipWidth) : left;
+    tooltip.style.setProperty('--tooltip-inline', `${inlineStart}px`);
+    tooltip.style.setProperty('--tooltip-block', `${top}px`);
     requestAnimationFrame(() => tooltip.classList.add('visible'));
 }
 
@@ -514,8 +515,7 @@ function buildDiffRow(line) {
  */
 function measureDiffMetrics() {
     const probe = buildDiffRow({ kind: '', leftNumber: '1', left: 'M', rightNumber: '', right: '' });
-    probe.style.position = 'static';
-    probe.style.visibility = 'hidden';
+    probe.classList.add('probe');
     diffCanvas.append(probe);
     const pre = probe.querySelector('pre.left');
     const style = getComputedStyle(pre);

@@ -11,6 +11,7 @@
 @interface xlide-stat-contract {
   @slot value;
   @slot label;
+  @require display: flex;
   @require min-width: 0 on @slot label;
 }
 
@@ -20,12 +21,15 @@
 
 @interface xlide-interactive-contract {
   @state pressed;
+  @require cursor: pointer;
 }
 
 @interface xlide-dialog-contract {
   @slot header;
   @slot body;
+  @require overflow: hidden;
   @require min-width: 0 on @slot body;
+  @require min-height: 0 on @slot body;
 }
 
 @macro xlide-truncate {
