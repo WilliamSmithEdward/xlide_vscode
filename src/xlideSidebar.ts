@@ -443,7 +443,7 @@ function renderXlideSidebarHtml(sections: readonly XlideSidebarNode[], page: Xli
 ${getStarfallCss('sidebar')}
     </style>
 </head>
-<body data-sf="xlide-sidebar-page">
+<body data-sf="${sf('xlide-sidebar-page')}">
     <main class="shell">
         ${sections.map((section) => renderSection(section, page)).join('')}
     </main>
@@ -785,9 +785,9 @@ function renderSection(section: XlideSidebarNode, page: XlideSidebarPageOptions)
     const dialogs = children.some((node) => node.dialog === 'agentInstructions')
         ? renderAgentInstructionsDialog(page.mcpEditMirror)
         : '';
-    return `<section class="${sectionClass}" aria-label="${escapeAttr(section.label)}">
-        <div class="sectionHeader">${escapeHtml(section.label)}</div>
-        <div class="${isActionSection ? 'actionGrid' : 'sectionBody'}">
+    return `<section class="${sectionClass}" data-sf="${sf('xlide-card')}" aria-label="${escapeAttr(section.label)}">
+        <div class="sectionHeader" data-sf="${sfSlot<'xlide-card'>('@header')}">${escapeHtml(section.label)}</div>
+        <div class="${isActionSection ? 'actionGrid' : 'sectionBody'}" data-sf="${sfSlot<'xlide-card'>('@body')}">
             ${children.length > 0
         ? children.map((node) => isActionSection && node.kind === 'action'
             ? renderActionNode(node)
@@ -831,12 +831,12 @@ function renderAgentInstructionsDialog(mcpEditMirror: boolean | undefined): stri
         <div class="dialogCard" data-sf="${sf('xlide-dialog')}" role="dialog" aria-modal="true" aria-labelledby="agent-instructions-title" aria-describedby="agent-instructions-steps">
             <div class="dialogHead" data-sf="${sfSlot<'xlide-dialog'>('@header')}">
                 <div class="dialogTitle" id="agent-instructions-title">${escapeHtml(uiT('ui.views.sidebar.agentDialogTitle'))}</div>
-                <button class="dialogClose" type="button" data-dialog-close aria-label="${escapeAttr(closeLabel)}" title="${escapeAttr(uiT('ui.views.sidebar.dialogCloseEsc'))}">&times;</button>
+                <button class="dialogClose" data-sf="${sf('xlide-btn', 'ghost')}" type="button" data-dialog-close aria-label="${escapeAttr(closeLabel)}" title="${escapeAttr(uiT('ui.views.sidebar.dialogCloseEsc'))}">&times;</button>
             </div>
             <div class="dialogBody" data-sf="${sfSlot<'xlide-dialog'>('@body')}">
                 <ol class="agentSteps" id="agent-instructions-steps">${steps}</ol>${mirror}
                 <label class="agentTextLabel" for="agent-instructions-text">${escapeHtml(uiT('ui.views.sidebar.agentInstructionsForAgent'))}</label>
-                <textarea class="agentText" data-sf="${sf('xlide-input')}" id="agent-instructions-text" readonly spellcheck="false">${escapeHtml(AGENT_INSTRUCTIONS)}</textarea>
+                <textarea class="agentText" data-sf="${sf('xlide-textarea')}" id="agent-instructions-text" readonly spellcheck="false">${escapeHtml(AGENT_INSTRUCTIONS)}</textarea>
                 <div class="agentActions">
                     <button data-sf="${sf('xlide-btn', 'primary')}" type="button" data-agent-copy data-dialog-focus>${escapeHtml(uiT('ui.views.sidebar.dialogCopy'))}</button>
                     <button data-sf="${sf('xlide-btn', 'secondary')}" type="button" data-dialog-close>${escapeHtml(closeLabel)}</button>

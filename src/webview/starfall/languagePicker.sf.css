@@ -40,10 +40,6 @@
     padding: 6px 8px;
   }
 
-  & select:focus {
-    outline: 1px solid $color.focus;
-  }
-
   & .checkboxRow {
     display: flex;
     align-items: flex-start;

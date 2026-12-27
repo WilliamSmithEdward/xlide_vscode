@@ -38,15 +38,11 @@ export function starfallCssEntryForHtmlAsset(htmlAssetPath: string): XlideStarfa
 }
 
 /**
- * Returns the compiled StarfallCSS stylesheet for an XLIDE webview.
- * When `entry` is provided, loads that webview's minified, tree-shaken CSS
- * bundle (`assets/webview/css/<entry>.css`), cutting per-panel inline CSS size
- * by ~80-90% on both desktop and VS Code Web while preserving
+ * Returns the minified, tree-shaken StarfallCSS bundle
+ * (`assets/webview/css/<entry>.css`) for an XLIDE webview, cutting per-panel
+ * inline CSS size by ~80-90% on both desktop and VS Code Web while preserving
  * `localResourceRoots: []` and nonce-pinned `<style nonce="...">` CSP.
  */
-export function getStarfallCss(entry?: XlideStarfallCssEntry): string {
-    if (entry) {
-        return readExtensionTextAsset(`assets/webview/css/${entry}.css`);
-    }
-    return readExtensionTextAsset('assets/webview/xlide.starfall.css');
+export function getStarfallCss(entry: XlideStarfallCssEntry): string {
+    return readExtensionTextAsset(`assets/webview/css/${entry}.css`);
 }

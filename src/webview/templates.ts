@@ -141,7 +141,11 @@ export function renderStarfallWebviewHtml(options: StarfallWebviewHtmlOptions): 
               ? renderWebviewTemplate(options.jsAssetPath, options.jsSubstitutions ?? {})
               : undefined;
     const head = webviewHeadHtml(nonce, options.title, options.headOptions);
-    const css = getStarfallCss(options.cssEntry ?? starfallCssEntryForHtmlAsset(options.htmlAssetPath));
+    const cssEntry = options.cssEntry ?? starfallCssEntryForHtmlAsset(options.htmlAssetPath);
+    if (!cssEntry) {
+        throw new Error(`No split StarfallCSS entry configured for webview template: ${options.htmlAssetPath}`);
+    }
+    const css = getStarfallCss(cssEntry);
     const callerSlots = options.slots ?? {};
     const htmlTemplate = readExtensionTextAsset(options.htmlAssetPath);
     const hasCallerSlot = (name: string): boolean => Object.prototype.hasOwnProperty.call(callerSlots, name);

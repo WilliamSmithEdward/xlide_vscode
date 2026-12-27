@@ -208,7 +208,7 @@ function hideTooltip() {
     clearTooltipTimer();
     tooltipTarget = undefined;
     const tooltip = el('tooltip');
-    tooltip.classList.remove('visible');
+    delete tooltip.dataset.state;
     tooltip.hidden = true;
 }
 
@@ -218,7 +218,7 @@ function showTooltipFor(target) {
     const tooltip = el('tooltip');
     tooltip.textContent = text;
     tooltip.hidden = false;
-    tooltip.classList.remove('visible');
+    delete tooltip.dataset.state;
     const rect = target.getBoundingClientRect();
     const pad = 8;
     const tooltipWidth = tooltip.offsetWidth;
@@ -230,9 +230,12 @@ function showTooltipFor(target) {
     if (top + tooltipHeight > window.innerHeight - pad) {
         top = Math.max(pad, rect.top - tooltipHeight - 6);
     }
-    tooltip.style.left = `${left}px`;
-    tooltip.style.top = `${top}px`;
-    requestAnimationFrame(() => tooltip.classList.add('visible'));
+    const inlineStart = document.documentElement.dir === 'rtl' ? window.innerWidth - (left + tooltipWidth) : left;
+    tooltip.style.setProperty('--tooltip-inline', `${inlineStart}px`);
+    tooltip.style.setProperty('--tooltip-block', `${top}px`);
+    requestAnimationFrame(() => {
+        tooltip.dataset.state = 'open';
+    });
 }
 
 function installFastTooltips() {
@@ -331,7 +334,7 @@ function renderChrome() {
             ? 'Choose the folder to compare with this file and receive exported module files.'
             : 'Choose the folder containing module files to compare with and import into this file.',
     );
-    el('modeField').classList.remove('hidden');
+    el('modeField').hidden = false;
     const mode = el('syncMode');
     mode.innerHTML = '';
     if (plan.direction === 'export') {
@@ -388,10 +391,12 @@ function renderChrome() {
     setTooltip('cancel', 'Close this preview without applying changes.');
     setTooltip('toggleHeaders', 'Toggle hidden VBA Attribute header lines in the diff preview and copy buttons.');
     if (shouldShowWarnings()) {
-        el('warnings').classList.add('visible');
+        el('warnings').hidden = false;
+        el('warnings').setAttribute('data-state', 'open');
         el('warnings').textContent = plan.warnings.join('\n');
     } else {
-        el('warnings').classList.remove('visible');
+        el('warnings').hidden = true;
+        el('warnings').removeAttribute('data-state');
         el('warnings').textContent = '';
     }
 }
@@ -424,6 +429,7 @@ function renderList() {
         const tone = statusTone(item);
         const row = document.createElement('div');
         row.className = `item status-${tone}`;
+        row.dataset.sf = 'xlide-list-row';
         row.dataset.id = item.id;
         row.setAttribute('role', 'option');
         const checkHit = document.createElement('div');
@@ -480,7 +486,6 @@ function syncListState() {
         const node = listNodes.get(item.id);
         if (!node) continue;
         const isActive = item.id === activeId;
-        node.row.classList.toggle('active', isActive);
         node.row.setAttribute('aria-selected', isActive ? 'true' : 'false');
         node.row.tabIndex = isActive ? 0 : -1;
         node.checkbox.checked = selected.has(item.id);
@@ -514,8 +519,7 @@ function buildDiffRow(line) {
  */
 function measureDiffMetrics() {
     const probe = buildDiffRow({ kind: '', leftNumber: '1', left: 'M', rightNumber: '', right: '' });
-    probe.style.position = 'static';
-    probe.style.visibility = 'hidden';
+    probe.classList.add('probe');
     diffCanvas.append(probe);
     const pre = probe.querySelector('pre.left');
     const style = getComputedStyle(pre);

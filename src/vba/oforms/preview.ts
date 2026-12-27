@@ -16,6 +16,7 @@ import { decodeArrayStrings, effectiveVariousPropertyBits, formatOleColor } from
 import { parseStdFont } from './formStream';
 import { escapeHtml as esc, scriptJson } from '../../webview/html';
 import { webviewHeadHtml } from '../../webview/page';
+import { sf } from '../../webview/sf';
 
 export { esc };
 import { getStarfallCss } from '../../webview/starfallCss';
@@ -689,11 +690,11 @@ export function renderFormSceneHtml(scene: FormScene, options: FormPreviewOption
 <html lang="${lang}" dir="${dir}">
 <head>
 ${webviewHeadHtml(nonce, caption || 'UserForm', { imgSrc: 'data: blob:', styleSrc: "'unsafe-inline'" })}
-<style>
+<style nonce="${nonce}">
 ${getStarfallCss('formDesigner')}
 </style>
 </head>
-<body data-sf="xlide-form-designer-page">
+<body data-sf="${sf('xlide-form-designer-page')}">
 	<div class="work">
 ${interactive ? `	<div class="toolbar" id="toolbar">
 		<span id="toolboxLabel">${esc(uiT('ui.webviews.formDesigner.addLabel'))}</span>
@@ -792,12 +793,8 @@ ${interactive ? `	<div class="split-grip" id="splitGrip"><button class="grip-btn
 				const room = box.getBoundingClientRect();
 				if (room.width <= 0 || room.height <= 0 || image.naturalWidth === 0) { return; }
 				if (image.naturalWidth > room.width || image.naturalHeight > room.height) {
-					if (getComputedStyle(box).position === 'static') { box.style.position = 'relative'; }
-					image.style.position = 'absolute';
-					image.style.inset = '0';
-					image.style.width = '100%';
-					image.style.height = '100%';
-					image.style.objectFit = 'fill';
+					if (getComputedStyle(box).position === 'static') { box.classList.add('pic-box-rel'); }
+					image.classList.add('pic-fill');
 				}
 			};
 			const dress = () => { keyOut(); stretchIfOversized(); };

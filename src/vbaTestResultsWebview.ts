@@ -173,7 +173,7 @@ export function renderVbaTestResultsHtml(
             stoppedLabel: escapeHtml(timing.stoppedLabel),
             elapsed: escapeHtml(uiT('ui.webviews.vbaTestResults.elapsedTotal', { durationMs: report.durationMs })),
             rerunActions: canRerunFailed ? `<div class="actions">
-                    <button type="button" data-action="rerunFailed"${rerunRunningAttrs} title="${escapeAttr(uiT(
+                    <button data-sf="${sf('xlide-btn', 'accent')}" type="button" data-action="rerunFailed"${rerunRunningAttrs} title="${escapeAttr(uiT(
                         rerunFailedCount === 1
                             ? 'ui.webviews.vbaTestResults.rerunFailedTitleOne'
                             : 'ui.webviews.vbaTestResults.rerunFailedTitleMany',

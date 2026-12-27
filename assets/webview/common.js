@@ -104,8 +104,8 @@
             return { left: 0, top: 0, width: 0, height: 0 };
         }
         const margin = typeof pad === 'number' && Number.isFinite(pad) ? pad : 6;
-        menu.style.setProperty('--menu-inline', '0px');
-        menu.style.setProperty('--menu-block', '0px');
+        menu.style.removeProperty('--menu-inline');
+        menu.style.removeProperty('--menu-block');
         const rect = menu.getBoundingClientRect();
         const left = Math.max(margin, Math.min(x, window.innerWidth - rect.width - margin));
         const top = Math.max(margin, Math.min(y, window.innerHeight - rect.height - margin));

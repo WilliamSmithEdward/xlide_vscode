@@ -1,12 +1,6 @@
 /* XLIDE VBA Object Browser webview styles (StarfallCSS). */
 
-@template xlide-object-browser-page extends xlide-webview-page {
-  & button,
-  & input,
-  & select {
-    font: inherit;
-  }
-
+@template xlide-object-browser-page extends xlide-inspector-page {
   & .shell {
     min-height: 100vh;
     height: 100vh;
@@ -16,18 +10,7 @@
   }
 
   & .header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px 16px;
-    padding-block: $space.3;
-    padding-inline: 18px;
-    border-block-end: 1px solid $color.border;
-  }
-
-  & .headerIdentity {
-    min-width: 0;
+    @include xlide-bar($space.3, 10px 16px);
   }
 
   & h1 {
@@ -46,32 +29,13 @@
     font-size: $text.xs;
   }
 
-  & .headerActions {
-    @include xlide-flex-wrap(8px);
-    justify-content: flex-end;
-    flex-shrink: 0;
-  }
-
-  & .filterCount {
-    @include xlide-ltr-isolate;
-    font-variant-numeric: tabular-nums;
-  }
-
   & .toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px 14px;
-    padding-block: 9px;
-    padding-inline: 18px;
+    @include xlide-bar(9px, 8px 14px);
     background: $color.surface;
-    border-block-end: 1px solid $color.border;
   }
 
   & .toolbarControls {
-    @include xlide-flex-wrap(8px);
-    align-items: center;
+    @include xlide-flex-row($space.2);
     min-width: 0;
     flex: 1 1 420px;
   }
@@ -172,22 +136,11 @@
     min-width: 0;
     color: $color.fg;
     background: transparent;
-    cursor: pointer;
-    user-select: none;
   }
 
-  & .listRow:hover {
-    background: $color.surface-hover;
-  }
-
-  & .listRow.selected {
-    color: $color.surface-active-fg;
-    background: $color.surface-active;
-  }
-
-  & .listRow.selected .rowLibrary,
-  & .listRow.selected .rowDetail,
-  & .listRow.selected .rowCount {
+  & .listRow[aria-selected="true"] .rowLibrary,
+  & .listRow[aria-selected="true"] .rowDetail,
+  & .listRow[aria-selected="true"] .rowCount {
     color: inherit;
   }
 

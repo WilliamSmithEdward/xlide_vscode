@@ -2,6 +2,19 @@
 
 All notable changes to **XLIDE: VBA for VS Code** are documented here.
 
+## [14.1.1] - 2026-12-26
+
+Upgrades to **StarfallCSS 1.8.2**, bridges VS Code focus-ring, scrollbar, and base-font tokens across all four built-in VS Code theme families (including High Contrast Light), trims Desktop VSIX and VS Code Web CSS payloads, and fixes Module Search button localization and webview keyboard focus indicators.
+
+- **StarfallCSS 1.8.2 upgrade, `starfall:ui` primitives, and tree-shaken helpers:**
+  - Upgraded `starfallcss` from `1.7.0` to `1.8.2`, switching `src/webview/sf.ts` to re-export tree-shaken `sfTemplate` / `sfSlot` directly from `starfallcss/helper` (`tsconfig.json` `module: "Node20"`), extending `ui-btn`, `ui-badge`, `ui-input`, `ui-textarea`, `ui-card`, and `ui-dialog`, extracting shared `xlide-sort-header` and `xlide-inspector-page` abstractions, and converting the final `@media` query (`vbaTestResults.sf.css`) to `@container`.
+  - Replaced legacy `.visible`, `.hidden`, `.active`, and `.selected` state classes across Module Sync, Power Query Editor, Project Analysis, Object Browser, and Global Settings with declarative `@state` / ARIA attributes (`xlide-banner`, `xlide-menu`, `xlide-list-row`, `xlide-tooltip`, `xlide-tab`) and native HTML `hidden`.
+  - Trimmed ~206 KB of unused unminified `assets/webview/xlide.starfall.css` from packaged `.vsix` builds (requiring explicit split bundles in `getStarfallCss`), removed unused `page.ts` scans and `ui-toast` slots from split entries (`core.css` `4.50 KB`, all 15 split bundles `4.50` to `38.66 KB`), and deleted 15 orphaned CSS rules across `projectAnalysis.sf.css` and `vbaTests.sf.css`.
+- **Theme bridging, accessibility, localization, and CI guardrails:**
+  - Bridged `color.border-strong` (`--vscode-scrollbarSlider-background`), `font.sans` (`--vscode-font-family`), and focus outlines (`--sf-color-primary: $color.focus`) so scrollbars and focus rings follow the active VS Code theme across Dark+, Light+, High Contrast Dark, and newly audited **High Contrast Light** (`112/112` headless browser checks + `8/8` `starfall verify` checks + SARIF code-scanning upload in CI).
+  - Fixed `:focus` and `outline: none` overrides fighting `includeFocusReset` across Global Settings, Language Picker, Project Analysis, Sidebar, and VBA Test Results to preserve WCAG keyboard `:focus-visible` indicators.
+  - Fixed `Module Search` `Search` / `Stop` localization replacement needles in `src/moduleSearchPanel.ts` and added a Vitest ratchet (`tests/editor/localizationUiUxAudit.test.ts`) verifying every static `localizedReplacements` needle matches its HTML template.
+
 ## [14.1.0] - 2026-12-26
 
 Adds interactive **VBA Object Browser**, **Module Dependency Graph**, and **Project Health & Complexity** webviews; native **Call Hierarchy**, **CodeLens**, **Code Tags**, **Regions**, and **Inline Git Blame**; VBA code generators, multi-host templates, curated snippets, and live target-file auto-retargeting; upgrades to **StarfallCSS 1.7.0** with minified per-webview split bundles, strict UI alignment fixes, and DRY consolidation; and synchronizes all 24 languages with full CI browser UI auditing.

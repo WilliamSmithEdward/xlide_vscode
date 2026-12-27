@@ -98,12 +98,17 @@ function assertCleanCompile(label, result) {
         const details = errors.map((d) => `${d.code ?? 'error'}: ${d.message}`).join('\n');
         throw new Error(`StarfallCSS compilation failed (${label}):\n${details}`);
     }
-    const contrastWarnings = (result.diagnostics ?? []).filter(
-        (d) => d.code === 'SF_TEMPLATE_CONTRAST' || d.code === 'SF_CONTRAST_FAILURE',
+    const blockingWarnings = (result.diagnostics ?? []).filter(
+        (d) =>
+            d.code === 'SF_TEMPLATE_CONTRAST' ||
+            d.code === 'SF_CONTRAST_FAILURE' ||
+            d.code === 'SF_UNEXPANDED_SYNTAX' ||
+            d.code === 'SF_SUBCLASS_BLOCK_SHADOW' ||
+            d.code === 'SF_DROPPED_STATE_HOOK',
     );
-    if (contrastWarnings.length > 0) {
-        const details = contrastWarnings.map((d) => `${d.code}: ${d.message}`).join('\n');
-        throw new Error(`StarfallCSS contrast audit failed (${label}):\n${details}`);
+    if (blockingWarnings.length > 0) {
+        const details = blockingWarnings.map((d) => `${d.code}: ${d.message}`).join('\n');
+        throw new Error(`StarfallCSS diagnostic audit failed (${label}):\n${details}`);
     }
 }
 
@@ -131,6 +136,7 @@ export function compileXlideStarfall({ watch = false } = {}) {
         content,
         contrastThemes,
         contrastPairs: config.contrastPairs,
+        contrastIgnoreSelectors: config.contrastIgnoreSelectors,
     });
     assertCleanCompile('master', masterResult);
 
@@ -185,6 +191,7 @@ export function compileXlideStarfall({ watch = false } = {}) {
 
     const typegen = generateStrictStarfallTypes(source, {
         imports: resolveStarfallImport,
+        augmentHelper: config.augmentHelper,
     });
     const dts = `${typegen.dts.trimEnd()}\n`.replace(/\r\n/g, '\n');
     return { css: normalizedCss, dts, budget, entries };

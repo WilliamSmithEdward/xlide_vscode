@@ -1,9 +1,8 @@
 /* XLIDE VBA Test Results webview styles (StarfallCSS). */
 
 @template xlide-test-results-page extends xlide-webview-page {
-  @use xlide-accent-buttons;
   padding: $space.6;
-  font: 13px/1.45 $font.ui;
+  font: 13px/1.45 $font.sans;
 
   & .shell {
     max-width: 1120px;
@@ -131,17 +130,14 @@
     min-height: 0;
   }
 
-  & .testNameLink:hover,
-  & .testNameLink:focus-visible {
+  & .testNameLink:hover {
     color: $color.link-hover;
     background: transparent;
   }
 
-  & .testNameLink:focus:not(:focus-visible) {
-    outline: none;
-  }
-
   & .testNameLink:focus-visible {
+    color: $color.link-hover;
+    background: transparent;
     outline: 1px solid $color.focus;
     outline-offset: 2px;
   }
@@ -266,13 +262,11 @@
     margin-top: $space.4;
   }
 
-  @media (max-width: 720px) {
-    & {
-      padding: $space.4;
-    }
-  }
-
   @container (max-width: 720px) {
+    & .shell {
+      padding: 0;
+    }
+
     & .header {
       display: block;
     }

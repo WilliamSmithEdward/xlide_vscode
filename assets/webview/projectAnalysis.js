@@ -155,8 +155,10 @@ function renderStats() {
 
 function buildModuleFilterButton(filter, labelNode, count) {
     const button = element('button', 'moduleFilter');
+    button.dataset.sf = 'xlide-btn';
     button.type = 'button';
     button.dataset.moduleFilter = filter;
+    button.setAttribute('aria-pressed', 'false');
     button.appendChild(labelNode);
     button.appendChild(element('span', undefined, String(count)));
     return button;
@@ -413,19 +415,17 @@ function compareText(left, right) {
 
 function setActive(buttons, activeButton) {
     for (const button of buttons) {
-        button.classList.toggle('active', button === activeButton);
+        button.setAttribute('aria-pressed', button === activeButton ? 'true' : 'false');
     }
 }
 
 function syncHiddenToggleButton() {
-    showHiddenButton?.classList.toggle('active', showHiddenItems);
     showHiddenButton?.setAttribute('aria-pressed', showHiddenItems ? 'true' : 'false');
 }
 
 function syncSeverityFilterButtons() {
     for (const button of document.querySelectorAll('[data-severity-toggle]')) {
         const active = visibleSeverities.has(button.dataset.severityToggle);
-        button.classList.toggle('active', active);
         button.setAttribute('aria-pressed', active ? 'true' : 'false');
     }
 }

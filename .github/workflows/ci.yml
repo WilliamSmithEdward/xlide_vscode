@@ -23,6 +23,9 @@ jobs:
   lint:
     name: Lint and docs index
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      security-events: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -39,8 +42,16 @@ jobs:
         run: npm run lint:css
       - name: Check StarfallCSS build, strict lint, audits, and formatting
         run: npm run check:starfall && npm run format:sf:check
+      - name: Emit StarfallCSS SARIF report
+        run: npx --no-install starfall check --strict --sarif > starfall.sarif
+      - name: Upload StarfallCSS SARIF to GitHub code scanning
+        if: ${{ !cancelled() && hashFiles('starfall.sarif') != '' }}
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: starfall.sarif
+          category: starfallcss
       - name: Audit StarfallCSS multi-theme and LTR/RTL computed styles
-        run: npm run audit:ui -- --require-browser
+        run: npm run audit:ui -- --require-browser && npm run verify:starfall
       - name: Check Prettier formatting
         run: npm run format:check
       - name: Check dead code and unused exports

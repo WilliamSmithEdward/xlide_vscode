@@ -476,4 +476,31 @@ describe('multi-language UI/UX, HTML/JS syntax, CSS cleanliness, and VSIX bundli
 			expect(fs.existsSync(path.join(LOCALES_DIR, `ui.${lang}.json`)), `missing locales/ui.${lang}.json`).toBe(true);
 		}
 	});
+
+	it('matches every static localizedReplacements needle against its target webview HTML template', () => {
+		const pairs: ReadonlyArray<readonly [string, string]> = [
+			['src/moduleSearchPanel.ts', 'assets/webview/moduleSearch.html'],
+			['src/globalSettingsWebview.ts', 'assets/webview/globalSettings.html'],
+			['src/moduleSyncWebview.ts', 'assets/webview/moduleSync.html'],
+			['src/shapeEditor.ts', 'assets/webview/shapeEditor.html'],
+			['src/vbaTestsWebview.ts', 'assets/webview/vbaTests.html'],
+			['src/vbaTestResultsWebview.ts', 'assets/webview/vbaTestResults.html'],
+			['src/powerQuery/pqEditorHtml.ts', 'assets/webview/pqEditor.html'],
+			['src/projectAnalysisWebview.ts', 'assets/webview/projectAnalysis.html'],
+		];
+		const missed: string[] = [];
+		for (const [tsRel, htmlRel] of pairs) {
+			const ts = fs.readFileSync(path.join(REPO_ROOT, tsRel), 'utf8');
+			const html = fs.readFileSync(path.join(REPO_ROOT, htmlRel), 'utf8');
+			for (const match of ts.matchAll(/\[\s*'([^']+)'\s*,/g)) {
+				const needle = match[1];
+				if ((needle.includes('<') || needle.includes('>') || needle.includes('=')) && !needle.startsWith('<title>')) {
+					if (!html.includes(needle)) {
+						missed.push(`${tsRel} -> ${htmlRel}: ${needle}`);
+					}
+				}
+			}
+		}
+		expect(missed).toEqual([]);
+	});
 });

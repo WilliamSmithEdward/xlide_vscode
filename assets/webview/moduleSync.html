@@ -48,7 +48,7 @@
                     <button data-sf="xlide-btn secondary" id="selectChanged">Select Pending</button>
                     <button data-sf="xlide-btn secondary" id="clear">Clear</button>
                 </div>
-                <div class="warnings" id="warnings"></div>
+                <div data-sf="xlide-banner warn" id="warnings" hidden></div>
                 <div class="list" id="list" role="listbox" aria-label="Modules to sync"></div>
             </aside>
             <div class="splitter" id="splitter" role="separator" aria-orientation="vertical" aria-label="Resize module list" tabindex="0"></div>
@@ -76,7 +76,7 @@
             <span class="result" id="result"></span>
         </footer>
     </div>
-    <div class="quickTooltip" id="tooltip" role="tooltip" hidden></div>
+    <div data-sf="xlide-tooltip" id="tooltip" role="tooltip" hidden></div>
     <script type="application/json" id="xlide-plan">{{planJson}}</script>
     <script type="application/json" id="xlide-i18n">{{i18nJson}}</script>
     <script nonce="{{nonce}}">

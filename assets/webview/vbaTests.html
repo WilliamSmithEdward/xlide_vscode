@@ -19,7 +19,7 @@
                 <section class="status-{{supportState}}">
                     <div class="sectionHeader">
                         <h2>Test Support</h2>
-                        <button type="button" data-action="installSupport" title="{{installTitle}}" {{installDisabled}}>{{installLabel}}</button>
+                        <button data-sf="xlide-btn accent" type="button" data-action="installSupport" title="{{installTitle}}" {{installDisabled}}>{{installLabel}}</button>
                     </div>
                     <div class="sectionBody">
                         <div class="statusRow">
@@ -52,12 +52,12 @@
                 </div>
                 <div class="sectionBody">
                     <div class="runGrid">
-                        <button class="runButton" type="button" data-action="runAll" {{runDisabled}}>Run All Tests</button>
-                        <button class="runButton" type="button" data-action="runSelected" title="{{selectedRunTitle}}" {{selectedRunDisabled}}>Run Selected</button>
-                        <button class="runButton" type="button" data-action="runCurrentModule" title="{{currentScopeTitle}}" {{runDisabled}}>Run Current Module</button>
-                        <button class="runButton" type="button" data-action="runCurrentTest" title="{{currentScopeTitle}}" {{runDisabled}}>Run Current Test</button>
-                        <button class="runButton" type="button" data-action="runWithFilters" title="{{filterRunTitle}}" {{filterRunDisabled}}>Run With Filters</button>
-                        <button class="runButton" type="button" data-action="rerunFailed" title="{{rerunFailedTitle}}" {{rerunFailedDisabled}}>Rerun Failed{{rerunFailedCount}}</button>
+                        <button class="runButton" data-sf="xlide-btn accent" type="button" data-action="runAll" {{runDisabled}}>Run All Tests</button>
+                        <button class="runButton" data-sf="xlide-btn accent" type="button" data-action="runSelected" title="{{selectedRunTitle}}" {{selectedRunDisabled}}>Run Selected</button>
+                        <button class="runButton" data-sf="xlide-btn accent" type="button" data-action="runCurrentModule" title="{{currentScopeTitle}}" {{runDisabled}}>Run Current Module</button>
+                        <button class="runButton" data-sf="xlide-btn accent" type="button" data-action="runCurrentTest" title="{{currentScopeTitle}}" {{runDisabled}}>Run Current Test</button>
+                        <button class="runButton" data-sf="xlide-btn accent" type="button" data-action="runWithFilters" title="{{filterRunTitle}}" {{filterRunDisabled}}>Run With Filters</button>
+                        <button class="runButton" data-sf="xlide-btn accent" type="button" data-action="rerunFailed" title="{{rerunFailedTitle}}" {{rerunFailedDisabled}}>Rerun Failed{{rerunFailedCount}}</button>
                     </div>
                     {{runHelp}}
                     {{testSelection}}

@@ -46,13 +46,22 @@
     { "fg": "$color.success-text", "bg": "$color.surface", "label": "semantic success text on surface" },
     { "fg": "$color.pq-ok-text", "bg": "$color.bg", "label": "PQ ok text on background" },
     { "fg": "$color.pq-ok-text", "bg": "$color.surface", "label": "PQ ok text on surface" },
+    { "fg": "$color.btn-fg", "bg": "$color.pq-accent", "label": "PQ success button text" },
     { "fg": "$color.notif-fg", "bg": "$color.notif-bg", "label": "toast notification text" }
   ],
   "budget": {
-    "maxKb": 230,
-    "maxGzipKb": 32,
+    "maxKb": 215,
+    "maxGzipKb": 28,
+    "maxRules": 1200,
+    "maxSelectors": 1450,
     "maxUtilityPct": 3,
     "maxUtilityKb": 5
+  },
+  "audit": {
+    "tokens": {
+      "allowFiles": ["tokens.sf.css", "formDesignerCanvas.sf.css"],
+      "exactOnly": true
+    }
   },
   "entries": [
     {
@@ -61,7 +70,7 @@
       "content": ["src/webview/page.ts"],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 8 }
+      "budget": { "maxKb": 6, "maxGzipKb": 2.5 }
     },
     {
       "name": "languagePicker",
@@ -69,7 +78,7 @@
       "content": ["src/localizationCore.ts"],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 12 }
+      "budget": { "maxKb": 15, "maxGzipKb": 3.5 }
     },
     {
       "name": "globalSettings",
@@ -77,12 +86,11 @@
       "content": [
         "assets/webview/globalSettings.html",
         "assets/webview/globalSettings.js",
-        "src/globalSettingsWebview.ts",
-        "src/webview/page.ts"
+        "src/globalSettingsWebview.ts"
       ],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 22 }
+      "budget": { "maxKb": 26, "maxGzipKb": 5 }
     },
     {
       "name": "sidebar",
@@ -90,7 +98,7 @@
       "content": ["src/xlideSidebar.ts", "src/xlideSidebarModel.ts"],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 24 }
+      "budget": { "maxKb": 31, "maxGzipKb": 6 }
     },
     {
       "name": "projectAnalysis",
@@ -98,12 +106,12 @@
       "content": [
         "assets/webview/projectAnalysis.html",
         "assets/webview/projectAnalysis.js",
-        "src/projectAnalysisWebview.ts",
-        "src/webview/page.ts"
+        "src/projectAnalysisWebview.ts"
       ],
+      "safelist": ["xlide-toast", "xlide-stat"],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 28 }
+      "budget": { "maxKb": 31, "maxGzipKb": 6.5 }
     },
     {
       "name": "moduleDependencyGraph",
@@ -111,12 +119,12 @@
       "content": [
         "assets/webview/moduleDependencyGraph.html",
         "assets/webview/moduleDependencyGraph.js",
-        "src/moduleDependencyGraphWebview.ts",
-        "src/webview/page.ts"
+        "src/moduleDependencyGraphWebview.ts"
       ],
+      "safelist": ["xlide-toast", "xlide-stat"],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 32 }
+      "budget": { "maxKb": 36, "maxGzipKb": 6.5 }
     },
     {
       "name": "projectHealth",
@@ -124,12 +132,12 @@
       "content": [
         "assets/webview/projectHealth.html",
         "assets/webview/projectHealth.js",
-        "src/projectHealthWebview.ts",
-        "src/webview/page.ts"
+        "src/projectHealthWebview.ts"
       ],
+      "safelist": ["xlide-toast"],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 24 }
+      "budget": { "maxKb": 29, "maxGzipKb": 5.5 }
     },
     {
       "name": "objectBrowser",
@@ -137,25 +145,21 @@
       "content": [
         "assets/webview/objectBrowser.html",
         "assets/webview/objectBrowser.js",
-        "src/vbaObjectBrowserWebview.ts",
-        "src/webview/page.ts"
+        "src/vbaObjectBrowserWebview.ts"
       ],
+      "safelist": ["xlide-toast"],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 24 }
+      "budget": { "maxKb": 30, "maxGzipKb": 5.5 }
     },
     {
       "name": "vbaTests",
       "out": "assets/webview/css/vbaTests.css",
-      "content": [
-        "assets/webview/vbaTests.html",
-        "assets/webview/vbaTests.js",
-        "src/vbaTestsWebview.ts",
-        "src/webview/page.ts"
-      ],
+      "content": ["assets/webview/vbaTests.html", "assets/webview/vbaTests.js", "src/vbaTestsWebview.ts"],
+      "safelist": ["xlide-toast"],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 20 }
+      "budget": { "maxKb": 21, "maxGzipKb": 4.5 }
     },
     {
       "name": "vbaTestResults",
@@ -163,51 +167,36 @@
       "content": [
         "assets/webview/vbaTestResults.html",
         "assets/webview/vbaTestResults.js",
-        "src/vbaTestResultsWebview.ts",
-        "src/webview/page.ts"
+        "src/vbaTestResultsWebview.ts"
       ],
+      "safelist": ["xlide-toast"],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 18 }
+      "budget": { "maxKb": 21, "maxGzipKb": 4.5 }
     },
     {
       "name": "moduleSync",
       "out": "assets/webview/css/moduleSync.css",
-      "content": [
-        "assets/webview/moduleSync.html",
-        "assets/webview/moduleSync.js",
-        "src/moduleSyncWebview.ts",
-        "src/webview/page.ts"
-      ],
+      "content": ["assets/webview/moduleSync.html", "assets/webview/moduleSync.js", "src/moduleSyncWebview.ts"],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 26 }
+      "budget": { "maxKb": 29, "maxGzipKb": 6 }
     },
     {
       "name": "moduleSearch",
       "out": "assets/webview/css/moduleSearch.css",
-      "content": [
-        "assets/webview/moduleSearch.html",
-        "assets/webview/moduleSearch.js",
-        "src/moduleSearchPanel.ts",
-        "src/webview/page.ts"
-      ],
+      "content": ["assets/webview/moduleSearch.html", "assets/webview/moduleSearch.js", "src/moduleSearchPanel.ts"],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 15 }
+      "budget": { "maxKb": 21, "maxGzipKb": 4.5 }
     },
     {
       "name": "shapeEditor",
       "out": "assets/webview/css/shapeEditor.css",
-      "content": [
-        "assets/webview/shapeEditor.html",
-        "assets/webview/shapeEditor.js",
-        "src/shapeEditor.ts",
-        "src/webview/page.ts"
-      ],
+      "content": ["assets/webview/shapeEditor.html", "assets/webview/shapeEditor.js", "src/shapeEditor.ts"],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 20 }
+      "budget": { "maxKb": 25, "maxGzipKb": 4.5 }
     },
     {
       "name": "pqEditor",
@@ -216,12 +205,11 @@
         "assets/webview/pqEditor.html",
         "assets/webview/pqEditor.js",
         "src/powerQuery/pqEditorHtml.ts",
-        "src/powerQuery/pqEditorWebview.ts",
-        "src/webview/page.ts"
+        "src/powerQuery/pqEditorWebview.ts"
       ],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 38 }
+      "budget": { "maxKb": 45, "maxGzipKb": 8 }
     },
     {
       "name": "formDesigner",
@@ -229,7 +217,7 @@
       "content": ["assets/webview/formDesigner.js", "src/vba/oforms/preview.ts", "src/webview/formDesignerHost.ts"],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 34 }
+      "budget": { "maxKb": 29, "maxGzipKb": 6 }
     }
   ],
   "lint": {
@@ -249,7 +237,10 @@
     },
     "noDuplicates": true,
     "cascadeShadowing": true,
-    "layoutSafety": true,
+    "layoutSafety": {
+      "enabled": true,
+      "requireFlexShrinkOnClippedColumnItem": true
+    },
     "noRawZIndex": true,
     "preferColorPipe": true,
     "preferAlphaPipe": true,
@@ -259,10 +250,11 @@
     },
     "noInlineStyles": {
       "enabled": true,
-      "mode": "physical-only",
+      "mode": "static-values",
       "forbidPhysicalProperties": true,
       "forbidStaticColors": true,
-      "allowFiles": ["formDesigner.js", "moduleSync.js"]
+      "ignoreEmptyResets": true,
+      "allowFiles": ["formDesigner.js", "xlsxShapes.ts"]
     },
     "noDeadClasses": {
       "enabled": true,
@@ -278,7 +270,11 @@
       "kindBadge",
       "ratingBadge",
       "listEmpty",
-      "emptyState"
+      "emptyState",
+      "error-banner",
+      "warnings",
+      "sortHeader",
+      "numericHeader"
     ],
     "validateSlotContracts": {
       "enabled": true,

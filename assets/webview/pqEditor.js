@@ -36,13 +36,17 @@ function setStatus(text) {
 }
 
 function showError(msg) {
+    const banner = $('errorBanner');
     $('errorBannerText').textContent = msg;
-    $('errorBanner').classList.add('visible');
+    banner.hidden = false;
+    banner.dataset.state = 'open';
     setStatus('Error: ' + msg);
 }
 
 function clearError() {
-    $('errorBanner').classList.remove('visible');
+    const banner = $('errorBanner');
+    delete banner.dataset.state;
+    banner.hidden = true;
     $('errorBannerText').textContent = '';
 }
 
@@ -179,8 +183,7 @@ function renderQueries() {
         return (
             '<div class="q-item' +
             (depth > 0 ? ' in-group' : '') +
-            (sel ? ' selected' : '') +
-            '" role="option" tabindex="0" aria-selected="' +
+            '" data-sf="xlide-list-row" role="option" tabindex="0" aria-selected="' +
             (sel ? 'true' : 'false') +
             '" data-q="' +
             esc(q.name) +
@@ -240,12 +243,12 @@ function renderQueries() {
             subtreeCount +
             ')</span></span>' +
             '<span class="group-actions">' +
-            '<button data-gop="rename" data-gid="' +
+            '<button data-sf="xlide-btn compact" data-gop="rename" data-gid="' +
             esc(g.id) +
             '" data-gname="' +
             esc(g.name) +
             '" title="Rename group" aria-label="Rename group">✎</button>' +
-            '<button data-gop="delete" data-gid="' +
+            '<button data-sf="xlide-btn compact" data-gop="delete" data-gid="' +
             esc(g.id) +
             '" data-gname="' +
             esc(g.name) +
@@ -384,14 +387,14 @@ function renderDiagnosticsPanel() {
     const warns = lastDiagnostics.filter((d) => d.severity === 'warning').length;
     if (lastDiagnostics.length === 0) {
         badge.textContent = i18n('zeroIssues', '0 issues');
-        list.classList.add('hidden');
-        if (sash) sash.classList.add('hidden');
+        list.hidden = true;
+        if (sash) sash.hidden = true;
         list.innerHTML = '';
         return;
     }
     badge.textContent = errs + ' err, ' + warns + ' warn (' + lastDiagnostics.length + ' total)';
-    list.classList.remove('hidden');
-    if (sash) sash.classList.remove('hidden');
+    list.hidden = false;
+    if (sash) sash.hidden = false;
     list.textContent = '';
     const diagFrag = document.createDocumentFragment();
     for (const d of lastDiagnostics) {
@@ -445,10 +448,10 @@ function renderCenter() {
             ) +
             '</p>' +
             '<div class="empty-actions">' +
-            '<button id="emptyNewQ" class="pq-green">' +
+            '<button id="emptyNewQ" data-sf="xlide-btn compact success">' +
             esc(i18n('newQueryButton', '+ New Query')) +
             '</button>' +
-            '<button id="emptyNewP">' +
+            '<button id="emptyNewP" data-sf="xlide-btn compact">' +
             esc(i18n('newParameterButton', '+ New Parameter')) +
             '</button>' +
             '</div></div>';
@@ -470,7 +473,7 @@ function renderCenter() {
                 '</strong>' +
                 stepTag +
                 ' in Excel...</p>' +
-                '<button id="btnCancelPreview">' +
+                '<button id="btnCancelPreview" data-sf="xlide-btn compact">' +
                 esc(i18n('cancel', 'Cancel')) +
                 '</button>' +
                 '</div>';
@@ -492,7 +495,7 @@ function renderCenter() {
             el.innerHTML =
                 '<div class="empty-state"><p>' +
                 msg +
-                '</p><button id="inlinePreviewBtn" class="primary">' +
+                '</p><button id="inlinePreviewBtn" data-sf="xlide-btn compact primary">' +
                 esc(i18n('queryExcel', 'Query Excel')) +
                 '</button></div>';
             const b = $('inlinePreviewBtn');
@@ -563,7 +566,7 @@ function renderCenter() {
                           '</strong>' +
                           posText +
                           '</span>' +
-                          '<button id="btnPreviewFinal" class="primary">' +
+                          '<button id="btnPreviewFinal" data-sf="xlide-btn compact primary">' +
                           esc(i18n('previewFinalOutput', 'Preview Final Output')) +
                           '</button></div>'
                       );
@@ -621,14 +624,14 @@ function renderCenter() {
         let html =
             stepBannerHtml +
             '<div class="preview-tools">' +
-            '<input id="previewFilterInput" placeholder="' +
+            '<input id="previewFilterInput" data-sf="xlide-input" placeholder="' +
             filterPlaceholder +
             '" value="' +
             esc(previewRowFilter) +
             '" aria-label="' +
             filterPlaceholder +
             '" />' +
-            '<select id="previewMaxRowsSel" aria-label="Max preview rows">' +
+            '<select id="previewMaxRowsSel" data-sf="xlide-select" aria-label="Max preview rows">' +
             [50, 100, 200, 500, 1000]
                 .map(
                     (n) =>
@@ -642,10 +645,10 @@ function renderCenter() {
                 )
                 .join('') +
             '</select>' +
-            '<button id="btnToggleQuality" title="Toggle column type & quality profiling">' +
+            '<button id="btnToggleQuality" data-sf="xlide-btn compact" title="Toggle column type & quality profiling">' +
             esc(showColumnQuality ? i18n('hideQuality', 'Hide Quality') : i18n('columnQuality', 'Column Quality')) +
             '</button>' +
-            '<button id="btnToggleWrap" title="Toggle wrapping long cell text">' +
+            '<button id="btnToggleWrap" data-sf="xlide-btn compact" title="Toggle wrapping long cell text">' +
             esc(wrapGridCells ? i18n('noWrap', 'No Wrap') : i18n('wrapText', 'Wrap Text')) +
             '</button>' +
             '<label class="chk" title="Automatically re-run Excel live preview after right-click grid transforms"><input id="chkAutoRefresh" type="checkbox"' +
@@ -653,13 +656,13 @@ function renderCenter() {
             ' />' +
             esc(i18n('autoPreview', 'Auto-preview')) +
             '</label>' +
-            '<button id="btnCopyTsv" title="Copy visible grid as TSV">' +
+            '<button id="btnCopyTsv" data-sf="xlide-btn compact" title="Copy visible grid as TSV">' +
             esc(i18n('copyTsv', 'Copy TSV')) +
             '</button>' +
-            '<button id="btnCopyCsv" title="Copy visible grid as CSV">' +
+            '<button id="btnCopyCsv" data-sf="xlide-btn compact" title="Copy visible grid as CSV">' +
             esc(i18n('copyCsv', 'Copy CSV')) +
             '</button>' +
-            '<button id="btnCopyMd" title="Copy visible grid as Markdown table">' +
+            '<button id="btnCopyMd" data-sf="xlide-btn compact" title="Copy visible grid as Markdown table">' +
             esc(i18n('copyMd', 'Copy MD')) +
             '</button>' +
             '</div>' +
@@ -794,7 +797,7 @@ function renderCenter() {
                             (p.columns.length + 1) +
                             '" class="q-meta preview-empty-cell">No rows match &quot;' +
                             esc(previewRowFilter.trim()) +
-                            '&quot; <button id="btnClearPreviewFilter" type="button">' +
+                            '&quot; <button id="btnClearPreviewFilter" data-sf="xlide-btn compact" type="button">' +
                             esc(i18n('clearFilter', 'Clear filter')) +
                             '</button></td></tr>';
                         const clr = $('btnClearPreviewFilter');
@@ -1075,10 +1078,10 @@ function renderCenter() {
     el.innerHTML =
         '<div class="code-toolbar">' +
         '<div class="code-toolbar-actions">' +
-        '<button id="btnFormatM">' +
+        '<button id="btnFormatM" data-sf="xlide-btn compact">' +
         esc(i18n('formatM', 'Format M')) +
         '</button>' +
-        '<button id="btnJumpCode" class="primary">' +
+        '<button id="btnJumpCode" data-sf="xlide-btn compact primary">' +
         esc(i18n('openInVsCodeEditor', 'Open in VS Code Editor (Full IntelliSense)')) +
         '</button>' +
         '</div>' +
@@ -1086,11 +1089,11 @@ function renderCenter() {
         esc(i18n('zeroIssues', '0 issues')) +
         '</span>' +
         '</div>' +
-        '<textarea id="codeEditor" dir="ltr" class="code-area" aria-label="Power Query M formula" spellcheck="false">' +
+        '<textarea id="codeEditor" data-sf="xlide-textarea" dir="ltr" class="code-area" aria-label="Power Query M formula" spellcheck="false">' +
         esc(draftFormula) +
         '</textarea>' +
-        '<div id="sashDiag" class="sash sash-h diag-sash hidden" role="separator" aria-orientation="horizontal" aria-label="Resize diagnostics panel" tabindex="0" title="Drag to resize diagnostics panel (double-click to reset)"><span class="sash-grip" aria-hidden="true"><svg width="20" height="6" viewBox="0 0 20 6" fill="currentColor"><circle cx="4" cy="3" r="1.1"/><circle cx="10" cy="3" r="1.1"/><circle cx="16" cy="3" r="1.1"/></svg></span></div>' +
-        '<div id="diagList" class="diag-list hidden"></div>';
+        '<div id="sashDiag" class="sash sash-h diag-sash" role="separator" aria-orientation="horizontal" aria-label="Resize diagnostics panel" tabindex="0" title="Drag to resize diagnostics panel (double-click to reset)" hidden><span class="sash-grip" aria-hidden="true"><svg width="20" height="6" viewBox="0 0 20 6" fill="currentColor"><circle cx="4" cy="3" r="1.1"/><circle cx="10" cy="3" r="1.1"/><circle cx="16" cy="3" r="1.1"/></svg></span></div>' +
+        '<div id="diagList" class="diag-list" hidden></div>';
     wireDiagSash();
     const ta = $('codeEditor');
     ta.addEventListener('input', () => {
@@ -1169,19 +1172,19 @@ function renderSettings() {
         '' +
         '<div class="prop-row"><label for="propName">' +
         esc(i18n('propName', 'Name')) +
-        '</label><div class="prop-name-row"><input id="propName" value="' +
+        '</label><div class="prop-name-row"><input id="propName" data-sf="xlide-input" value="' +
         esc(q.name) +
-        '" readonly /><button id="btnRenameQ">' +
+        '" readonly /><button id="btnRenameQ" data-sf="xlide-btn compact">' +
         esc(i18n('rename', 'Rename')) +
         '</button></div></div>' +
         '<div class="prop-row"><label for="propDesc">' +
         esc(i18n('propDescription', 'Description')) +
-        '</label><textarea id="propDesc" rows="2">' +
+        '</label><textarea id="propDesc" data-sf="xlide-input" rows="2">' +
         esc(q.description || '') +
         '</textarea></div>' +
         '<div class="prop-row"><label for="propGroup">' +
         esc(i18n('propGroup', 'Group')) +
-        '</label><select id="propGroup">' +
+        '</label><select id="propGroup" data-sf="xlide-select">' +
         groupOpts +
         '</select></div>' +
         '<div class="prop-row prop-row-check"><input id="propPrivate" type="checkbox"' +
@@ -1189,9 +1192,9 @@ function renderSettings() {
         ' /><label for="propPrivate">' +
         esc(i18n('propPrivate', 'Private query')) +
         '</label></div>' +
-        '<div class="prop-actions"><button id="btnDupQ">' +
+        '<div class="prop-actions"><button id="btnDupQ" data-sf="xlide-btn compact">' +
         esc(i18n('duplicate', 'Duplicate')) +
-        '</button><button id="btnDelQ">' +
+        '</button><button id="btnDelQ" data-sf="xlide-btn compact">' +
         esc(i18n('delete', 'Delete')) +
         '</button></div>' +
         '<div class="pane-header steps-hdr"><span>' +
@@ -1223,9 +1226,7 @@ function renderSettings() {
                     ? '<span class="type-pill" title="Currently previewed step">preview</span>'
                     : '');
             html +=
-                '<div class="step-item ' +
-                (sel ? 'selected' : '') +
-                '" role="option" tabindex="0" aria-selected="' +
+                '<div class="step-item" data-sf="xlide-list-row" role="option" tabindex="0" aria-selected="' +
                 (sel ? 'true' : 'false') +
                 '" data-idx="' +
                 idx +
@@ -1241,23 +1242,23 @@ function renderSettings() {
                 ')</span></span>' +
                 badges +
                 '<span class="step-actions">' +
-                '<button data-op="previewStep" data-idx="' +
+                '<button data-sf="xlide-btn compact" data-op="previewStep" data-idx="' +
                 idx +
                 '" aria-label="Preview data at this step" title="Preview data at this step in Excel">▶</button>' +
-                '<button data-op="moveUp" data-idx="' +
+                '<button data-sf="xlide-btn compact" data-op="moveUp" data-idx="' +
                 idx +
                 '" aria-label="Move step up" title="Move Up"' +
                 (canUp ? '' : ' disabled') +
                 '>↑</button>' +
-                '<button data-op="moveDown" data-idx="' +
+                '<button data-sf="xlide-btn compact" data-op="moveDown" data-idx="' +
                 idx +
                 '" aria-label="Move step down" title="Move Down"' +
                 (canDown ? '' : ' disabled') +
                 '>↓</button>' +
-                '<button data-op="renameStep" data-idx="' +
+                '<button data-sf="xlide-btn compact" data-op="renameStep" data-idx="' +
                 idx +
                 '" aria-label="Rename step" title="Rename">✎</button>' +
-                '<button data-op="deleteStep" data-idx="' +
+                '<button data-sf="xlide-btn compact" data-op="deleteStep" data-idx="' +
                 idx +
                 '" aria-label="Delete step" title="Delete"' +
                 (canDel ? '' : ' disabled') +
@@ -1429,7 +1430,7 @@ function saveCurrent(onSaved) {
 function hideContextMenu() {
     const m = $('ctxMenu');
     if (m) {
-        m.classList.remove('visible');
+        delete m.dataset.state;
         m.innerHTML = '';
     }
 }
@@ -1451,7 +1452,7 @@ function showContextMenu(x, y, header, items) {
         }
     });
     m.innerHTML = html;
-    m.classList.add('visible');
+    m.dataset.state = 'open';
     xlideWebview.positionMenu(m, x, y, 6);
     const menuItems = Array.from(m.querySelectorAll('.ctx-item'));
     menuItems.forEach((el, mi) => {

@@ -1,11 +1,6 @@
 /* XLIDE Module Dependency Graph webview styles (StarfallCSS). */
 
-@template xlide-dep-graph-page extends xlide-webview-page {
-  & button,
-  & input {
-    font: inherit;
-  }
-
+@template xlide-dep-graph-page extends xlide-inspector-page {
   & .shell {
     min-height: 100vh;
     height: 100vh;
@@ -15,17 +10,7 @@
   }
 
   & .header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: $space.4;
-    padding-block: $space.3.5;
-    padding-inline: 18px;
-    border-block-end: 1px solid $color.border;
-  }
-
-  & .headerIdentity {
-    min-width: 0;
+    @include xlide-bar($space.3.5, $space.4);
   }
 
   & h1 {
@@ -40,27 +25,6 @@
     @include xlide-truncate;
     color: $color.muted;
     margin-block-start: 2px;
-  }
-
-  & .headerActions {
-    @include xlide-flex-wrap(8px);
-    justify-content: flex-end;
-    flex-shrink: 0;
-  }
-
-  & .segmentBtn {
-    @include xlide-btn-base($border: 1px solid $color.btn-panel-border);
-    @include xlide-btn-secondary;
-    padding-block: 5px;
-    padding-inline: $space.2.5;
-  }
-
-  & .segmentBtn:hover:not(:disabled) {
-    @include xlide-btn-secondary-hover;
-  }
-
-  & .segmentBtn:disabled {
-    @include xlide-disabled-btn;
   }
 
   & .stats {
@@ -95,10 +59,6 @@
     border-block-end: 1px solid $color.error-border;
   }
 
-  & .cycleBanner[hidden] {
-    display: none;
-  }
-
   & .cycleBannerTitle {
     color: $color.error-fg;
     font-weight: 600;
@@ -110,9 +70,8 @@
   }
 
   & .cycleChain {
-    @include xlide-flex-center(4px);
+    @include xlide-flex-row($space.1);
     @include xlide-ltr-isolate;
-    flex-wrap: wrap;
     padding-block: 3px;
     padding-inline: $space.2;
     border-radius: $radius.sm;
@@ -121,19 +80,15 @@
   }
 
   & .cycleModuleBtn {
-    border: 0;
+    color: $color.fg;
     padding-block: 1px;
     padding-inline: $space.1;
     border-radius: $radius.xs;
-    background: transparent;
-    color: $color.fg;
     font-family: $font.mono;
     font-size: $text.xs;
-    cursor: pointer;
   }
 
   & .cycleModuleBtn:hover {
-    background: $color.surface-hover;
     color: $color.link;
   }
 
@@ -144,26 +99,17 @@
   }
 
   & .toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px 14px;
-    padding-block: $space.2.5;
-    padding-inline: 18px;
+    @include xlide-bar($space.2.5, 10px 14px);
     background: $color.surface;
-    border-block-end: 1px solid $color.border;
   }
 
   & .controlGroup {
-    @include xlide-flex-center(10px);
-    flex-wrap: wrap;
+    @include xlide-flex-row($space.2.5);
     min-width: 0;
   }
 
   & .toolbarEnd {
-    @include xlide-flex-center(14px);
-    flex-wrap: wrap;
+    @include xlide-flex-row($space.3.5);
     margin-inline-start: auto;
   }
 
@@ -174,7 +120,7 @@
   }
 
   & .segmentBtn {
-    border-radius: 0;
+    --sf-btn-radius: 0;
   }
 
   & .segmentBtn:first-child {
@@ -186,18 +132,6 @@
     border-start-end-radius: $radius.sm;
     border-end-end-radius: $radius.sm;
     border-inline-start: 0;
-  }
-
-  & .segmentBtn.active {
-    color: $color.btn-fg;
-    border-color: $color.accent-border;
-    background: $color.accent-bg;
-    font-weight: 600;
-  }
-
-  & .segmentBtn.active:hover {
-    color: $color.btn-fg;
-    background: $color.accent-hover;
   }
 
   & .controlCheck {
@@ -229,6 +163,7 @@
   }
 
   & .legendSwatch {
+    @contrast-role non-text;
     width: 10px;
     height: 10px;
     border-radius: $radius.2xs;
@@ -236,16 +171,19 @@
   }
 
   & .legendCycle {
+    @contrast-role non-text;
     background: $color.surface-elevated | mix($color.error, 24%);
     border: 1.5px solid $color.error;
   }
 
   & .legendHub {
+    @contrast-role non-text;
     background: $color.surface-elevated | mix($color.info, 22%);
     border: 1.5px solid $color.info;
   }
 
   & .legendIsolated {
+    @contrast-role non-text;
     background: $color.surface-elevated;
     border: 1.5px dashed $color.muted;
   }
@@ -420,7 +358,7 @@
   & .depgraph-node text {
     fill: $color.fg;
     font-size: $text.xs;
-    font-family: $font.ui;
+    font-family: $font.sans;
     pointer-events: none;
   }
 

@@ -9,40 +9,40 @@
 <body data-sf="xlide-pq-page">
   <div class="ribbon" role="toolbar" aria-label="Power Query actions">
     <div class="ribbon-group">
-      <button id="btnNewQuery" class="pq-green">+ Query</button>
-      <button id="btnNewDbQuery">+ Database</button>
-      <button id="btnNewParam">+ Parameter</button>
-      <button id="btnNewGroup">+ Group</button>
+      <button id="btnNewQuery" data-sf="xlide-btn compact success">+ Query</button>
+      <button id="btnNewDbQuery" data-sf="xlide-btn compact">+ Database</button>
+      <button id="btnNewParam" data-sf="xlide-btn compact">+ Parameter</button>
+      <button id="btnNewGroup" data-sf="xlide-btn compact">+ Group</button>
     </div>
     <div class="ribbon-group" id="quickStepGroup">
-      <button data-step="filter">Filter</button>
-      <button data-step="addColumn">Add Column</button>
-      <button data-step="selectCols">Choose Cols</button>
-      <button data-step="removeCols">Remove Cols</button>
-      <button data-step="sort">Sort</button>
-      <button data-step="group">Group By</button>
-      <button data-step="changeType">Change Type</button>
-      <button data-step="custom">+ Custom Step</button>
+      <button data-sf="xlide-btn compact" data-step="filter">Filter</button>
+      <button data-sf="xlide-btn compact" data-step="addColumn">Add Column</button>
+      <button data-sf="xlide-btn compact" data-step="selectCols">Choose Cols</button>
+      <button data-sf="xlide-btn compact" data-step="removeCols">Remove Cols</button>
+      <button data-sf="xlide-btn compact" data-step="sort">Sort</button>
+      <button data-sf="xlide-btn compact" data-step="group">Group By</button>
+      <button data-sf="xlide-btn compact" data-step="changeType">Change Type</button>
+      <button data-sf="xlide-btn compact" data-step="custom">+ Custom Step</button>
     </div>
     <div class="ribbon-group">
-      <button id="btnPreview" class="primary">Query Excel</button>
-      <button id="btnOpenCode">Open M Code (IntelliSense)</button>
-      <button id="btnSave" class="pq-green">Save</button>
-      <button id="btnRefresh">Refresh</button>
+      <button id="btnPreview" data-sf="xlide-btn compact primary">Query Excel</button>
+      <button id="btnOpenCode" data-sf="xlide-btn compact">Open M Code (IntelliSense)</button>
+      <button id="btnSave" data-sf="xlide-btn compact success">Save</button>
+      <button id="btnRefresh" data-sf="xlide-btn compact">Refresh</button>
     </div>
   </div>
 
-  <div id="errorBanner" class="error-banner" role="alert">
+  <div id="errorBanner" data-sf="xlide-banner" role="alert" hidden>
     <span id="errorBannerText"></span>
-    <button id="btnCloseError" aria-label="Dismiss error">×</button>
+    <button id="btnCloseError" data-sf="xlide-btn ghost compact" aria-label="Dismiss error">×</button>
   </div>
 
   <div class="formula-bar" dir="ltr">
     <span class="fx-badge" aria-hidden="true">fx</span>
     <span id="fxStepLabel" class="q-meta"></span>
-    <textarea id="fxInput" dir="ltr" rows="1" class="formula-input" aria-label="Step M expression" spellcheck="false" placeholder="Select an Applied Step to edit its M expression (Enter to apply, Shift+Enter for newline, Esc to revert)..."></textarea>
-    <button id="btnExpandFx" title="Expand or collapse multi-line formula bar" aria-label="Toggle multi-line formula bar">▾</button>
-    <button id="btnApplyFx">Apply Step</button>
+    <textarea id="fxInput" dir="ltr" rows="1" class="formula-input" data-sf="xlide-input" aria-label="Step M expression" spellcheck="false" placeholder="Select an Applied Step to edit its M expression (Enter to apply, Shift+Enter for newline, Esc to revert)..."></textarea>
+    <button id="btnExpandFx" data-sf="xlide-btn compact" title="Expand or collapse multi-line formula bar" aria-label="Toggle multi-line formula bar">▾</button>
+    <button id="btnApplyFx" data-sf="xlide-btn compact">Apply Step</button>
   </div>
   <div id="sashFx" class="sash sash-h" role="separator" aria-orientation="horizontal" aria-label="Resize formula bar" tabindex="0" title="Drag to resize formula bar (double-click to reset)">
     <span class="sash-grip" aria-hidden="true"><svg width="20" height="6" viewBox="0 0 20 6" fill="currentColor"><circle cx="4" cy="3" r="1.1"/><circle cx="10" cy="3" r="1.1"/><circle cx="16" cy="3" r="1.1"/></svg></span>
@@ -52,7 +52,7 @@
     <div class="pane pane-queries">
       <div class="pane-header"><span>Queries</span><span id="queryCount">0</span></div>
       <div class="pane-body">
-        <input id="querySearch" class="search-box" aria-label="Filter queries" placeholder="Filter queries..." />
+        <input id="querySearch" class="search-box" data-sf="xlide-input" aria-label="Filter queries" placeholder="Filter queries..." />
         <div id="queriesList" role="listbox" aria-label="Workbook Power Queries"></div>
       </div>
     </div>
@@ -63,9 +63,9 @@
 
     <div class="pane">
       <div class="tabs" role="tablist" aria-label="Query views">
-        <button class="tab active" role="tab" aria-selected="true" data-tab="preview">Data Preview</button>
-        <button class="tab" role="tab" aria-selected="false" data-tab="deps">Dependencies</button>
-        <button class="tab" id="tabCode" role="tab" aria-selected="false" data-tab="code">M Formula</button>
+        <button class="tab" data-sf="xlide-tab" role="tab" aria-selected="true" data-tab="preview">Data Preview</button>
+        <button class="tab" data-sf="xlide-tab" role="tab" aria-selected="false" data-tab="deps">Dependencies</button>
+        <button class="tab" data-sf="xlide-tab" id="tabCode" role="tab" aria-selected="false" data-tab="code">M Formula</button>
       </div>
       <div id="centerContent" class="center-content"></div>
     </div>

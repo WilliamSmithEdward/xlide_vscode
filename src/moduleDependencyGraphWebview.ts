@@ -4,7 +4,7 @@ import {
     type ModuleDependencyGraph,
 } from './vbaCallGraph';
 import { escapeAttr, escapeHtml, scriptJson } from './webview/html';
-import { sf } from './webview/sf';
+import { sf, sfSlot } from './webview/sf';
 import { renderWebviewErrorPageHtml, statHtml } from './webview/page';
 import {
     bindWebviewLanguageRefresh,
@@ -140,7 +140,7 @@ function buildClientModel(
 function renderSummaryStatsHtml(stats: ModuleDependencyGraphStats): string {
     const cyclesStatHtml =
         stats.cycleCount > 0
-            ? `<div class="stat statAlert" data-sf="xlide-stat" data-alert="true"><strong data-sf="@value">${escapeHtml(String(stats.cycleCount))}</strong><span data-sf="@label">${escapeHtml(uiT('ui.webviews.depGraph.stat.cycles'))}</span></div>`
+            ? `<div class="stat statAlert" data-sf="${sf('xlide-stat')}" data-alert="true"><strong data-sf="${sfSlot<'xlide-stat'>('@value')}">${escapeHtml(String(stats.cycleCount))}</strong><span data-sf="${sfSlot<'xlide-stat'>('@label')}">${escapeHtml(uiT('ui.webviews.depGraph.stat.cycles'))}</span></div>`
             : statHtml(stats.cycleCount, uiT('ui.webviews.depGraph.stat.cycles'));
 
     return [
@@ -164,7 +164,7 @@ function renderCycleBannerContentHtml(cycles: readonly string[][]): string {
         .map((cycle) => {
             const sequence = cycle.length > 0 ? [...cycle, cycle[0]] : [];
             const parts = sequence.map((mod, idx) => {
-                const button = `<button type="button" class="cycleModuleBtn" data-cycle-module="${escapeAttr(mod)}">${escapeHtml(mod)}</button>`;
+                const button = `<button type="button" class="cycleModuleBtn" data-sf="${sf('xlide-btn', 'ghost', 'compact')}" data-cycle-module="${escapeAttr(mod)}">${escapeHtml(mod)}</button>`;
                 if (idx === 0) {
                     return button;
                 }

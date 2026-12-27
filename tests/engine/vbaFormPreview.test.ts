@@ -30,7 +30,7 @@ describe('the canvas stylesheet places every control where the scene says', () =
 		'frame', 'multipage', 'foreign', 'line', 'shape', 'timer', 'data', 'ole', 'picture'];
 
 	it('never lets a control kind override the absolute position .ctl sets', () => {
-		const style = /<style>([\s\S]*?)<\/style>/.exec(fixtureHtml())?.[1];
+		const style = /<style(?:\s+nonce="[^"]+")?>([\s\S]*?)<\/style>/.exec(fixtureHtml())?.[1];
 		expect(style).toBeDefined();
 		for (const cls of KIND_CLASSES) {
 			const rule = new RegExp(`(^|[^-\\w.])\\.${cls}\\s*\\{([^}]*)\\}`, 'g');
