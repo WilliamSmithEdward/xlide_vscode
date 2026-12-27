@@ -86,13 +86,6 @@
   border-block-end: 1px solid $color.border;
 }
 
-@macro xlide-ghost-btn($color: $color.muted) {
-  background: transparent;
-  border: 0;
-  color: $color;
-  cursor: pointer;
-}
-
 @macro xlide-page-h1 {
   margin: 0;
   font-size: 22px;
@@ -207,7 +200,7 @@
   margin: 0;
   color: $color.fg;
   background: $color.bg;
-  font-family: $font.ui;
+  font-family: $font.sans;
   font-size: $font.size-ui;
   line-height: 1.45;
   box-sizing: border-box;

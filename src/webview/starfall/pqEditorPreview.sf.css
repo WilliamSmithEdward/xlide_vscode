@@ -273,7 +273,8 @@
   }
 
   & .code-area {
-    @include xlide-input($border: $color.border, $radius: $radius.xs);
+    border-color: $color.border;
+    border-radius: $radius.xs;
     width: 100%;
     flex: 1;
     min-height: 120px;

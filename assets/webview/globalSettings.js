@@ -15,12 +15,8 @@ document.getElementById('ruleList')?.addEventListener('scroll', persistGlobalSet
 document.getElementById('overrideList')?.addEventListener('scroll', persistGlobalSettingsState, { passive: true });
 
 const initialToast = document.getElementById('toast');
-if (
-    initialToast &&
-    (initialToast.classList.contains('visible') || initialToast.getAttribute('data-state') === 'open')
-) {
+if (initialToast && initialToast.getAttribute('data-state') === 'open') {
     setTimeout(() => {
-        initialToast.classList.remove('visible');
         initialToast.removeAttribute('data-state');
     }, 2600);
 }

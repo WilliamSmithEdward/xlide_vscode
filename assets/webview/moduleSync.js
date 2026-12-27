@@ -334,7 +334,7 @@ function renderChrome() {
             ? 'Choose the folder to compare with this file and receive exported module files.'
             : 'Choose the folder containing module files to compare with and import into this file.',
     );
-    el('modeField').classList.remove('hidden');
+    el('modeField').hidden = false;
     const mode = el('syncMode');
     mode.innerHTML = '';
     if (plan.direction === 'export') {
@@ -391,10 +391,12 @@ function renderChrome() {
     setTooltip('cancel', 'Close this preview without applying changes.');
     setTooltip('toggleHeaders', 'Toggle hidden VBA Attribute header lines in the diff preview and copy buttons.');
     if (shouldShowWarnings()) {
-        el('warnings').classList.add('visible');
+        el('warnings').hidden = false;
+        el('warnings').setAttribute('data-state', 'open');
         el('warnings').textContent = plan.warnings.join('\n');
     } else {
-        el('warnings').classList.remove('visible');
+        el('warnings').hidden = true;
+        el('warnings').removeAttribute('data-state');
         el('warnings').textContent = '';
     }
 }
@@ -427,6 +429,7 @@ function renderList() {
         const tone = statusTone(item);
         const row = document.createElement('div');
         row.className = `item status-${tone}`;
+        row.dataset.sf = 'xlide-list-row';
         row.dataset.id = item.id;
         row.setAttribute('role', 'option');
         const checkHit = document.createElement('div');
@@ -483,7 +486,6 @@ function syncListState() {
         const node = listNodes.get(item.id);
         if (!node) continue;
         const isActive = item.id === activeId;
-        node.row.classList.toggle('active', isActive);
         node.row.setAttribute('aria-selected', isActive ? 'true' : 'false');
         node.row.tabIndex = isActive ? 0 : -1;
         node.checkbox.checked = selected.has(item.id);

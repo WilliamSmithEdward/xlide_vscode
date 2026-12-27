@@ -143,11 +143,13 @@ describe('StarfallCSS 1.8.1 architecture, config, and metrics', () => {
 		expect(tokenAudit.findings.filter((f) => f.exact)).toEqual([]);
 	});
 
-	it('passes multi-theme WCAG AA contrast audit across Dark+, Light+, and High Contrast Dark', () => {
+	it('passes multi-theme WCAG AA contrast audit across Dark+, Light+, High Contrast Dark, and High Contrast Light', () => {
 		expect(config.contrastThemesFile).toBe('src/webview/starfall/contrast-themes.json');
 		const themesPath = path.resolve(ROOT, config.contrastThemesFile!);
 		const contrastThemes = JSON.parse(fs.readFileSync(themesPath, 'utf8')) as Record<string, Record<string, string>>;
-		expect(Object.keys(contrastThemes)).toEqual(expect.arrayContaining(['Dark+', 'Light+', 'High Contrast Dark']));
+		expect(Object.keys(contrastThemes)).toEqual(
+			expect.arrayContaining(['Dark+', 'Light+', 'High Contrast Dark', 'High Contrast Light']),
+		);
 
 		const result = compileStarfall(fs.readFileSync(ENTRY_FILE, 'utf8'), {
 			file: path.relative(ROOT, ENTRY_FILE),
@@ -165,7 +167,7 @@ describe('StarfallCSS 1.8.1 architecture, config, and metrics', () => {
 		expect(result.diagnostics).toEqual([]);
 	});
 
-	it('enforces @interface contracts (including min-height: 0) and emits starfallcss/helper augmentation', () => {
+	it('enforces @interface contracts (including min-height: 0), starfall:ui extensions, and strict types', () => {
 		expect(Object.keys(entryAst.interfaces ?? {})).toEqual(
 			expect.arrayContaining([
 				'xlide-stat-contract',
@@ -183,15 +185,19 @@ describe('StarfallCSS 1.8.1 architecture, config, and metrics', () => {
 		expect(primitivesSource).toContain('@template xlide-badge extends ui-badge');
 		expect(primitivesSource).toContain('@template xlide-input extends ui-input');
 		expect(primitivesSource).toContain('@template xlide-select extends ui-input');
+		expect(primitivesSource).toContain('@template xlide-textarea extends ui-textarea');
+		expect(primitivesSource).toContain('@template xlide-card extends ui-card');
 		expect(primitivesSource).toContain('@template xlide-dialog extends ui-dialog');
-		expect(primitivesSource).toContain('@template xlide-toast extends ui-toast');
+		expect(primitivesSource).toContain('@template xlide-toast implements xlide-overlay-contract');
 		expect(macrosSource).toContain('@require min-height: 0 on @slot body;');
 		for (const file of sfFiles) {
 			expect(fs.readFileSync(file, 'utf8'), `${path.basename(file)} should use @container rather than @media`).not.toMatch(/@media\b/);
 		}
 		const dts = fs.readFileSync(path.join(ROOT, 'src', 'webview', 'starfall-env.d.ts'), 'utf8');
-		expect(dts).toContain("declare module 'starfallcss/helper'");
-		expect(dts).toContain('interface SfHelperRegistry');
+		expect(dts).not.toContain("declare module 'starfallcss/helper'");
+		expect(dts).toContain('export type SfTemplateName');
+		const vscodeignore = fs.readFileSync(path.join(ROOT, '.vscodeignore'), 'utf8');
+		expect(vscodeignore).toContain('assets/webview/xlide.starfall.css');
 		const abstractNames = ['xlide-webview-page', 'xlide-inspector-page', 'xlide-pq-preview', 'xlide-form-canvas'];
 		const css = fs.readFileSync(COMPILED_CSS, 'utf8');
 		for (const name of abstractNames) {
@@ -201,7 +207,7 @@ describe('StarfallCSS 1.8.1 architecture, config, and metrics', () => {
 		expect(css).toContain(':where(button, input, select, textarea, a, summary, [tabindex]):focus-visible');
 	});
 
-	it('references every custom token declared in tokens.sf.css in at least one .sf.css module', () => {
+	it('references every custom token declared in tokens.sf.css in a .sf.css module or sf.reset', () => {
 		const tokensPath = path.join(STARFALL_DIR, 'tokens.sf.css');
 		const tokensSource = fs.readFileSync(tokensPath, 'utf8');
 		const declaredTokens = new Set<string>();
@@ -217,13 +223,16 @@ describe('StarfallCSS 1.8.1 architecture, config, and metrics', () => {
 			.filter((file) => path.basename(file) !== 'tokens.sf.css')
 			.map((file) => fs.readFileSync(file, 'utf8'))
 			.join('\n');
+		const compiledCss = fs.readFileSync(COMPILED_CSS, 'utf8');
+		const resetLayer = compiledCss.slice(0, compiledCss.indexOf('@layer sf.tokens'));
 
 		const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 		const unusedTokens = [...declaredTokens].filter((token) => {
 			const cssVar = tokenToCssVarName(token);
 			const usesVar = new RegExp(`var\\(${escapeRegExp(cssVar)}(?=[),\\s])`).test(consumerSources);
 			const usesDollar = new RegExp(`\\$${escapeRegExp(token)}(?![a-zA-Z0-9_.-])`).test(consumerSources);
-			return !usesVar && !usesDollar;
+			const usedInReset = new RegExp(`var\\(${escapeRegExp(cssVar)}(?=[),\\s])`).test(resetLayer);
+			return !usesVar && !usesDollar && !usedInReset;
 		});
 		expect(unusedTokens, `Unused tokens in tokens.sf.css: ${unusedTokens.join(', ')}`).toEqual([]);
 	});

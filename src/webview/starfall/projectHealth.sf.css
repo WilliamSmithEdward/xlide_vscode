@@ -66,10 +66,6 @@
     gap: $space.2.5;
   }
 
-  & .missingBanner[hidden] {
-    display: none;
-  }
-
   & .missingBannerHeader {
     @include xlide-between(10px 14px);
   }
@@ -177,66 +173,6 @@
     background: $color.bg;
   }
 
-  & .sortHeader {
-    border: 0;
-    display: grid;
-    grid-template-columns: minmax(0, auto) 12px;
-    align-items: center;
-    gap: 5px;
-    color: inherit;
-    background: transparent;
-    text-align: start;
-    cursor: pointer;
-    font-weight: inherit;
-    min-width: 0;
-  }
-
-  & .sortHeader.numericHeader {
-    justify-content: end;
-    text-align: end;
-  }
-
-  & .sortHeader:hover,
-  & .sortHeader:focus-visible {
-    background: $color.surface-hover;
-  }
-
-  & .sortHeader[aria-sort="ascending"],
-  & .sortHeader[aria-sort="descending"] {
-    color: $color.fg;
-  }
-
-  & .sortHeaderText {
-    @include xlide-trunc-label;
-  }
-
-  & .sortIndicator {
-    inline-size: 10px;
-    block-size: 10px;
-    flex-shrink: 0;
-  }
-
-  & .sortIndicator::before {
-    content: "";
-    display: block;
-    width: 0;
-    height: 0;
-    margin-block: 2px 0;
-    margin-inline: auto;
-    border-inline: 4px solid transparent;
-    opacity: 0;
-  }
-
-  & .sortHeader[aria-sort="ascending"] .sortIndicator::before {
-    border-block-end: 6px solid currentColor;
-    opacity: 1;
-  }
-
-  & .sortHeader[aria-sort="descending"] .sortIndicator::before {
-    border-block-start: 6px solid currentColor;
-    opacity: 1;
-  }
-
   & .procRow {
     width: 100%;
     border: 0;
@@ -245,10 +181,6 @@
     background: transparent;
     text-align: start;
     cursor: pointer;
-  }
-
-  & .procRow[hidden] {
-    display: none;
   }
 
   & .procRow:hover,
@@ -287,10 +219,6 @@
 
   & .cell.ratingCell {
     overflow: visible;
-  }
-
-  & .empty[hidden] {
-    display: none;
   }
 
   @container (max-width: 860px) {

@@ -17,12 +17,12 @@
   color.surface-active: var(--vscode-list-activeSelectionBackground, #094771);
   color.surface-active-fg: var(--vscode-list-activeSelectionForeground, #ffffff);
   color.border: var(--vscode-panel-border, #3c3c3c);
+  color.border-strong: var(--vscode-scrollbarSlider-background, rgba(121, 121, 121, 0.4));
   color.sync-border: color-mix(in srgb, var(--vscode-editor-foreground, var(--vscode-foreground, #cccccc)) 18%, transparent);
   color.widget-border: var(--vscode-editorWidget-border, var(--vscode-widget-border, var(--vscode-panel-border, #454545)));
   color.sidebar-title: var(--vscode-sideBarTitle-foreground, var(--vscode-foreground, #cccccc));
   color.sidebar-header-bg: var(--vscode-sideBarSectionHeader-background, #252526);
   color.sidebar-header-border: var(--vscode-sideBarSectionHeader-border, var(--vscode-panel-border, #3c3c3c));
-  color.toolbar-hover: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.2));
   color.quote-bg: var(--vscode-textBlockQuote-background, rgba(127, 127, 127, 0.1));
   color.focus: var(--vscode-focusBorder, #007fd4);
   color.sash-hover: var(--vscode-sash-hoverBorder, var(--vscode-focusBorder, #007fd4));
@@ -108,7 +108,7 @@
   color.sidebar-accent-hover: color-mix(in srgb, #2e629c 88%, var(--vscode-sideBar-background, #252526));
   color.sidebar-accent-border: color-mix(in srgb, #245285 76%, var(--vscode-dropdown-border, #3c3c3c));
   color.backdrop: rgba(0, 0, 0, 0.45);
-  font.ui: var(--vscode-font-family, system-ui, -apple-system, sans-serif);
+  font.sans: var(--vscode-font-family, system-ui, -apple-system, sans-serif);
   font.mono: var(--vscode-editor-font-family, ui-monospace, Consolas, monospace);
   font.size-ui: var(--vscode-font-size, 13px);
   font.size-mono: var(--vscode-editor-font-size, 12px);

@@ -398,10 +398,12 @@
                 check.setAttribute('aria-label', `Select ${match.module} line ${match.line}`);
                 const open = document.createElement('button');
                 open.className = 'link';
+                open.dataset.sf = 'xlide-btn ghost compact';
                 open.textContent = `Line ${match.line}`;
                 open.setAttribute('data-action', 'open');
                 open.setAttribute('data-match-id', String(match.id));
                 const one = document.createElement('button');
+                one.dataset.sf = 'xlide-btn compact';
                 one.textContent = 'Preview replacement';
                 one.setAttribute('data-action', 'preview-one');
                 one.setAttribute('data-match-id', String(match.id));

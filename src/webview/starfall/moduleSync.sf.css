@@ -123,10 +123,6 @@
     padding: 3px 8px;
   }
 
-  & .hidden {
-    display: none;
-  }
-
   & .actions {
     display: flex;
     flex-wrap: wrap;
@@ -191,17 +187,10 @@
     font-weight: 600;
   }
 
-  & .warnings {
+  & #warnings {
     padding: 8px 12px;
-    display: none;
-    background: var(--sync-warn);
-    border-bottom: 1px solid $color.sync-border;
-    color: $color.warn-text;
     line-height: 1.35;
-  }
-
-  & .warnings.visible {
-    display: block;
+    white-space: pre-wrap;
   }
 
   & .list {
@@ -239,8 +228,9 @@
   }
 
   & .item:hover,
-  & .item.active {
+  & .item[aria-selected="true"] {
     background: var(--sync-row);
+    color: $color.editor-fg;
   }
 
   & .checkHit {

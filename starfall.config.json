@@ -4,6 +4,7 @@
   "content": ["src", "assets/webview"],
   "out": "assets/webview/xlide.starfall.css",
   "types": "src/webview/starfall-env.d.ts",
+  "augmentHelper": false,
   "includeDefaultDarkTheme": false,
   "includeHiddenReset": true,
   "includeFocusReset": true,
@@ -50,8 +51,10 @@
     { "fg": "$color.notif-fg", "bg": "$color.notif-bg", "label": "toast notification text" }
   ],
   "budget": {
-    "maxKb": 230,
-    "maxGzipKb": 32,
+    "maxKb": 215,
+    "maxGzipKb": 28,
+    "maxRules": 1200,
+    "maxSelectors": 1450,
     "maxUtilityPct": 3,
     "maxUtilityKb": 5
   },
@@ -68,7 +71,7 @@
       "content": ["src/webview/page.ts"],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 14 }
+      "budget": { "maxKb": 6, "maxGzipKb": 2.5 }
     },
     {
       "name": "languagePicker",
@@ -76,7 +79,7 @@
       "content": ["src/localizationCore.ts"],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 16 }
+      "budget": { "maxKb": 15, "maxGzipKb": 3.5 }
     },
     {
       "name": "globalSettings",
@@ -89,7 +92,7 @@
       ],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 30 }
+      "budget": { "maxKb": 26, "maxGzipKb": 5 }
     },
     {
       "name": "sidebar",
@@ -97,7 +100,7 @@
       "content": ["src/xlideSidebar.ts", "src/xlideSidebarModel.ts"],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 28 }
+      "budget": { "maxKb": 31, "maxGzipKb": 6 }
     },
     {
       "name": "projectAnalysis",
@@ -110,7 +113,7 @@
       ],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 40 }
+      "budget": { "maxKb": 31, "maxGzipKb": 6.5 }
     },
     {
       "name": "moduleDependencyGraph",
@@ -123,7 +126,7 @@
       ],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 41 }
+      "budget": { "maxKb": 36, "maxGzipKb": 6.5 }
     },
     {
       "name": "projectHealth",
@@ -136,7 +139,7 @@
       ],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 36 }
+      "budget": { "maxKb": 29, "maxGzipKb": 5.5 }
     },
     {
       "name": "objectBrowser",
@@ -149,7 +152,7 @@
       ],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 37 }
+      "budget": { "maxKb": 30, "maxGzipKb": 5.5 }
     },
     {
       "name": "vbaTests",
@@ -162,7 +165,7 @@
       ],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 27 }
+      "budget": { "maxKb": 21, "maxGzipKb": 4.5 }
     },
     {
       "name": "vbaTestResults",
@@ -175,7 +178,7 @@
       ],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 27 }
+      "budget": { "maxKb": 21, "maxGzipKb": 4.5 }
     },
     {
       "name": "moduleSync",
@@ -188,7 +191,7 @@
       ],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 35 }
+      "budget": { "maxKb": 29, "maxGzipKb": 6 }
     },
     {
       "name": "moduleSearch",
@@ -201,7 +204,7 @@
       ],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 27 }
+      "budget": { "maxKb": 21, "maxGzipKb": 4.5 }
     },
     {
       "name": "shapeEditor",
@@ -214,7 +217,7 @@
       ],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 29 }
+      "budget": { "maxKb": 25, "maxGzipKb": 4.5 }
     },
     {
       "name": "pqEditor",
@@ -228,7 +231,7 @@
       ],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 49 }
+      "budget": { "maxKb": 45, "maxGzipKb": 8 }
     },
     {
       "name": "formDesigner",
@@ -236,7 +239,7 @@
       "content": ["assets/webview/formDesigner.js", "src/vba/oforms/preview.ts", "src/webview/formDesignerHost.ts"],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 30 }
+      "budget": { "maxKb": 29, "maxGzipKb": 6 }
     }
   ],
   "lint": {
@@ -289,7 +292,11 @@
       "kindBadge",
       "ratingBadge",
       "listEmpty",
-      "emptyState"
+      "emptyState",
+      "error-banner",
+      "warnings",
+      "sortHeader",
+      "numericHeader"
     ],
     "validateSlotContracts": {
       "enabled": true,

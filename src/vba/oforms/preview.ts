@@ -690,7 +690,7 @@ export function renderFormSceneHtml(scene: FormScene, options: FormPreviewOption
 <html lang="${lang}" dir="${dir}">
 <head>
 ${webviewHeadHtml(nonce, caption || 'UserForm', { imgSrc: 'data: blob:', styleSrc: "'unsafe-inline'" })}
-<style>
+<style nonce="${nonce}">
 ${getStarfallCss('formDesigner')}
 </style>
 </head>

@@ -164,7 +164,7 @@ function renderCycleBannerContentHtml(cycles: readonly string[][]): string {
         .map((cycle) => {
             const sequence = cycle.length > 0 ? [...cycle, cycle[0]] : [];
             const parts = sequence.map((mod, idx) => {
-                const button = `<button type="button" class="cycleModuleBtn" data-cycle-module="${escapeAttr(mod)}">${escapeHtml(mod)}</button>`;
+                const button = `<button type="button" class="cycleModuleBtn" data-sf="${sf('xlide-btn', 'ghost', 'compact')}" data-cycle-module="${escapeAttr(mod)}">${escapeHtml(mod)}</button>`;
                 if (idx === 0) {
                     return button;
                 }

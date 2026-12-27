@@ -681,9 +681,9 @@ export function renderProjectAnalysisResultsHtml(
             </button>
         `).join('');
     const moduleButtons = [
-        `<button class="moduleFilter active" type="button" data-module-filter="all">${escapeHtml(uiT('ui.webviews.projectAnalysis.allModules'))} <span>${clientModel.totalProblems}</span></button>`,
+        `<button class="moduleFilter" data-sf="${sf('xlide-btn')}" type="button" data-module-filter="all" aria-pressed="true">${escapeHtml(uiT('ui.webviews.projectAnalysis.allModules'))} <span>${clientModel.totalProblems}</span></button>`,
         ...clientModel.groups.map((group) => `
-                <button class="moduleFilter" type="button" data-module-filter="${escapeAttr(group.moduleName)}">
+                <button class="moduleFilter" data-sf="${sf('xlide-btn')}" type="button" data-module-filter="${escapeAttr(group.moduleName)}" aria-pressed="false">
                     <span class="moduleIdentity">
                         <span class="moduleIcon" title="${escapeAttr(group.moduleTypeLabel)}">${escapeHtml(group.moduleIcon)}</span>
                         <span class="moduleName">${escapeHtml(group.moduleName)}</span>
@@ -694,7 +694,7 @@ export function renderProjectAnalysisResultsHtml(
     ].join('');
     const filterButtons = ANALYSIS_SEVERITIES.map((severity) => {
         const active = clientModel.visibleSeverities.includes(severity);
-        return `<button class="filterButton${active ? ' active' : ''}" data-sf="${sf('xlide-btn')}" type="button" data-severity-toggle="${severity}" aria-pressed="${active ? 'true' : 'false'}">${severityFilterLabel(severity)}</button>`;
+        return `<button class="filterButton" data-sf="${sf('xlide-btn')}" type="button" data-severity-toggle="${severity}" aria-pressed="${active ? 'true' : 'false'}">${severityFilterLabel(severity)}</button>`;
     }).join('');
     const projectUntrackedRulesHtml = projectUntrackedRulesSettingsHtml(clientModel.projectUntrackedRules);
     const rulesSourceIsProject = clientModel.rulesSourceIsProject;
@@ -833,7 +833,8 @@ function renderProjectAnalysisErrorHtml(
 
 function sortHeaderHtml(key: string, label: string): string {
     return `<button
-        class="cell sortHeader"
+        class="cell"
+        data-sf="${sf('xlide-sort-header')}"
         type="button"
         role="columnheader"
         data-sort="${escapeAttr(key)}"

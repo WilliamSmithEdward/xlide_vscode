@@ -32,27 +32,6 @@
     @include xlide-ltr-isolate;
   }
 
-  & .moduleFilter {
-    @include xlide-btn-base($border: 1px solid $color.btn-panel-border);
-    @include xlide-btn-secondary;
-    padding: 5px 10px;
-  }
-
-  & .moduleFilter:hover {
-    @include xlide-btn-secondary-hover;
-  }
-
-  & .moduleFilter.active {
-    color: $color.btn-fg;
-    border-color: $color.accent-border;
-    background: $color.accent-bg;
-  }
-
-  & .moduleFilter.active:hover {
-    color: $color.btn-fg;
-    background: $color.accent-hover;
-  }
-
   & .filterButton.transient {
     margin-inline-start: $space.1.5;
   }
@@ -197,60 +176,6 @@
     background: $color.bg;
   }
 
-  & .sortHeader {
-    border: 0;
-    display: grid;
-    grid-template-columns: minmax(0, auto) 12px;
-    align-items: center;
-    gap: 5px;
-    color: inherit;
-    background: transparent;
-    text-align: start;
-    cursor: pointer;
-    font-weight: inherit;
-  }
-
-  & .sortHeader:hover,
-  & .sortHeader:focus {
-    outline: none;
-    background: $color.surface-hover;
-  }
-
-  & .sortHeader[aria-sort="ascending"],
-  & .sortHeader[aria-sort="descending"] {
-    color: $color.fg;
-  }
-
-  & .sortHeaderText {
-    @include xlide-trunc-label;
-  }
-
-  & .sortIndicator {
-    width: 10px;
-    height: 10px;
-    color: currentColor;
-  }
-
-  & .sortIndicator::before {
-    content: "";
-    display: block;
-    width: 0;
-    height: 0;
-    margin: 2px auto 0;
-    border-inline: 4px solid transparent;
-    opacity: 0;
-  }
-
-  & .sortHeader[aria-sort="ascending"] .sortIndicator::before {
-    border-bottom: 6px solid currentColor;
-    opacity: 1;
-  }
-
-  & .sortHeader[aria-sort="descending"] .sortIndicator::before {
-    border-top: 6px solid currentColor;
-    opacity: 1;
-  }
-
   & .problemRow {
     width: 100%;
     border: 0;
@@ -262,8 +187,7 @@
   }
 
   & .problemRow:hover,
-  & .problemRow:focus {
-    outline: none;
+  & .problemRow:focus-visible {
     background: $color.surface-hover;
   }
 
@@ -340,8 +264,7 @@
   }
 
   & .contextMenu button:hover,
-  & .contextMenu button:focus {
-    outline: none;
+  & .contextMenu button:focus-visible {
     background: $color.menu-sel-bg;
     color: $color.menu-sel-fg;
   }
@@ -353,7 +276,7 @@
   }
 
   & .contextMenu button:disabled:hover,
-  & .contextMenu button:disabled:focus {
+  & .contextMenu button:disabled:focus-visible {
     color: $color.disabled-fg;
     background: transparent;
   }
@@ -469,18 +392,6 @@
     font-size: $text.xs;
   }
 
-  & .settingsHint {
-    margin: -2px 0 8px;
-    color: $color.muted;
-    font-size: $text.xs;
-    line-height: 1.4;
-  }
-
-  & .settingsHeaderActions {
-    @include xlide-flex-wrap(8px);
-    justify-content: flex-end;
-  }
-
   & .settingsResetButton {
     flex-shrink: 0;
     white-space: nowrap;
@@ -488,86 +399,6 @@
 
   & .settingsResetButton:disabled {
     @include xlide-disabled-btn;
-  }
-
-  & .settingsChoices {
-    display: grid;
-    gap: $space.2;
-  }
-
-  & .settingsChoice,
-  & .settingsRuleRow {
-    display: flex;
-    align-items: center;
-    gap: $space.2.5;
-    min-height: 32px;
-    padding: 6px 8px;
-    border: 1px solid $color.border;
-    border-radius: $radius.sm;
-  }
-
-  & .settingsChoice input,
-  & .settingsRuleRow input {
-    flex-shrink: 0;
-    width: 18px;
-    height: 18px;
-    margin: 0;
-  }
-
-  & .settingsRuleList {
-    display: grid;
-    gap: $space.1.5;
-  }
-
-  & .settingsRuleTracking {
-    display: flex;
-    align-items: center;
-    gap: $space.2.5;
-    min-width: 0;
-    flex: 1;
-  }
-
-  & .settingsRuleMain {
-    min-width: 0;
-    flex: 1;
-  }
-
-  & .settingsRuleControls {
-    display: flex;
-    align-items: center;
-    gap: $space.2;
-    margin-inline-start: auto;
-  }
-
-  & .settingsRuleControlLabel,
-  & .settingsRuleFixed {
-    color: $color.muted;
-    font-size: $text.xs;
-    white-space: nowrap;
-  }
-
-  & .settingsRuleTitle {
-    @include xlide-truncate;
-    line-height: 1.5;
-    padding-block: 1px;
-    font-weight: 600;
-  }
-
-  & .settingsRuleMeta {
-    @include xlide-truncate;
-    margin-top: $space.0.5;
-    line-height: 1.5;
-    padding-block: 1px;
-    color: $color.muted;
-    font-size: $text.xs;
-  }
-
-  & .settingsRuleSelect {
-    @include xlide-select;
-    min-width: 150px;
-    min-height: 30px;
-    padding: 3px 8px;
-    line-height: 1.45;
   }
 
   & .settingsTable {
@@ -609,14 +440,6 @@
 
   & .settingsEmpty {
     color: $color.muted;
-  }
-
-  & .settingsFooterActions {
-    display: flex;
-    justify-content: flex-end;
-    margin-top: 18px;
-    padding-top: $space.3.5;
-    border-top: 1px solid $color.border;
   }
 
   @container (max-width: 860px) {

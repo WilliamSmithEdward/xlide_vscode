@@ -106,11 +106,13 @@ function buildProbeHtml(cssByEntry, themeName, dir) {
       document.body.setAttribute('data-sf', item.template);
       void document.body.offsetWidth;
       const bodyStyle = getComputedStyle(document.body);
+      const rootStyle = getComputedStyle(document.documentElement);
       results.push({
         template: item.template,
         entry: item.entry,
         bg: bodyStyle.backgroundColor,
         fg: bodyStyle.color,
+        borderStrong: rootStyle.getPropertyValue('--sf-color-border-strong').trim(),
         overflow: document.documentElement.scrollWidth > window.innerWidth,
       });
     }
@@ -216,6 +218,17 @@ function main() {
                     } else if (isTransparent(item.fg)) {
                         console.error(
                             'FAIL %s/%s %s (%s.css): body color is transparent',
+                            themeName,
+                            dir,
+                            item.template,
+                            item.entry,
+                            item,
+                        );
+                        failures++;
+                        comboFailures++;
+                    } else if (item.borderStrong.toLowerCase() === '#cbd5e1') {
+                        console.error(
+                            'FAIL %s/%s %s (%s.css): unbridged Starfall default --sf-color-border-strong',
                             themeName,
                             dir,
                             item.template,

@@ -22,7 +22,7 @@ import {
     type XlideGlobalSettingsProblem,
 } from './globalSettings';
 import { escapeAttr, escapeHtml, scriptJson } from './webview/html';
-import { sf } from './webview/sf';
+import { sf, sfSlot } from './webview/sf';
 import { bindWebviewLanguageRefresh, bridgeWebviewMessages, createXlideWebviewPanel } from './webview/panelRegistry';
 import { renderStarfallWebviewHtml } from './webview/templates';
 import { registerXlideCommand } from './xlideCommandRegistration';
@@ -267,7 +267,6 @@ function renderXlideGlobalSettingsHtml(
         title: uiT('ui.webviews.globalSettings.title'),
         jsAssetPath: 'assets/webview/globalSettings.js',
         substitutions: {
-            toastClass: initialError ? ' visible' : '',
             toastState: initialError ? ' data-state="open"' : '',
         },
         slots: {
@@ -469,15 +468,16 @@ function renderSettingCard(
     const infoBubble = description
         ? `<span class="infoBubble" tabindex="0" role="img" aria-label="${escapeAttr(description)}" title="${escapeAttr(description)}">i</span>`
         : '';
-    return `<section class="card ${escapeAttr(extraClass)}" data-setting-card="${escapeAttr(fullKey)}">
-        <div class="cardHeader">
+    const extraAttr = extraClass ? ` class="${escapeAttr(extraClass)}"` : '';
+    return `<section${extraAttr} data-sf="${sf('xlide-card')}" data-setting-card="${escapeAttr(fullKey)}">
+        <div class="cardHeader" data-sf="${sfSlot<'xlide-card'>('@header')}">
             <div class="titleBlock">
                 <h3>${escapeHtml(title)}${infoBubble}</h3>
                 <div class="source">${escapeHtml(uiT('ui.webviews.globalSettings.sourcePrefix', { source: sourceLabel(settingSource(model, key)) }))}</div>
             </div>
             <button data-sf="${sf('xlide-btn', 'compact')}" type="button" data-reset-setting="${escapeAttr(key)}">${escapeHtml(uiT('ui.webviews.globalSettings.reset'))}</button>
         </div>
-        <div class="cardBody">
+        <div class="cardBody" data-sf="${sfSlot<'xlide-card'>('@body')}">
             ${body}
             ${cardProblems.map((problem) => `<div class="problem">${escapeHtml(problem.message)}</div>`).join('')}
         </div>

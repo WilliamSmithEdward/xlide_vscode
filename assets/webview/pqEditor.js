@@ -1089,7 +1089,7 @@ function renderCenter() {
         esc(i18n('zeroIssues', '0 issues')) +
         '</span>' +
         '</div>' +
-        '<textarea id="codeEditor" dir="ltr" class="code-area" aria-label="Power Query M formula" spellcheck="false">' +
+        '<textarea id="codeEditor" data-sf="xlide-textarea" dir="ltr" class="code-area" aria-label="Power Query M formula" spellcheck="false">' +
         esc(draftFormula) +
         '</textarea>' +
         '<div id="sashDiag" class="sash sash-h diag-sash hidden" role="separator" aria-orientation="horizontal" aria-label="Resize diagnostics panel" tabindex="0" title="Drag to resize diagnostics panel (double-click to reset)"><span class="sash-grip" aria-hidden="true"><svg width="20" height="6" viewBox="0 0 20 6" fill="currentColor"><circle cx="4" cy="3" r="1.1"/><circle cx="10" cy="3" r="1.1"/><circle cx="16" cy="3" r="1.1"/></svg></span></div>' +

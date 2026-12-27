@@ -37,7 +37,7 @@
     background: $color.designer-bar;
     color: $color.designer-fg;
     padding: 6px 10px;
-    font: 12px $font.ui;
+    font: 12px $font.sans;
   }
 
   & .toolbar .tool,
@@ -107,7 +107,7 @@
     overflow-y: auto;
     background: transparent;
     color: $color.designer-fg;
-    font: 12px $font.ui;
+    font: 12px $font.sans;
     padding: $space.2.5;
   }
 
@@ -329,7 +329,7 @@
     padding: $space.2.5;
     width: min(380px, calc(100vw - 24px));
     box-sizing: border-box;
-    font: 12px $font.ui;
+    font: 12px $font.sans;
   }
 
   & .taborder h3 {
@@ -526,7 +526,7 @@
     background: $color.error-bg;
     color: $color.error-text;
     padding: 2px 10px;
-    font: 12px $font.ui;
+    font: 12px $font.sans;
     white-space: pre-wrap;
   }
 

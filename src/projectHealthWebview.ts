@@ -322,14 +322,14 @@ function sortHeaderHtml(
     options: { numeric?: boolean; defaultSort?: 'ascending' | 'descending' | 'none' } = {},
 ): string {
     const ariaSort = options.defaultSort ?? 'none';
-    const numericClass = options.numeric ? ' numericHeader' : '';
+    const headerSf = options.numeric ? sf('xlide-sort-header', 'numeric') : sf('xlide-sort-header');
     const title =
         ariaSort === 'descending'
             ? uiT('ui.webviews.projectHealth.sortDescTitle', { label })
             : ariaSort === 'ascending'
               ? uiT('ui.webviews.projectHealth.sortAscTitle', { label })
               : uiT('ui.webviews.projectHealth.sortBy', { label });
-    return `<button class="cell sortHeader${numericClass}" type="button" role="columnheader" data-sort="${escapeAttr(key)}" data-sort-label="${escapeAttr(label)}" aria-sort="${ariaSort}" title="${escapeAttr(title)}"><span class="sortHeaderText">${escapeHtml(label)}</span><span class="sortIndicator" aria-hidden="true"></span></button>`;
+    return `<button class="cell" data-sf="${headerSf}" type="button" role="columnheader" data-sort="${escapeAttr(key)}" data-sort-label="${escapeAttr(label)}" aria-sort="${ariaSort}" title="${escapeAttr(title)}"><span class="sortHeaderText">${escapeHtml(label)}</span><span class="sortIndicator" aria-hidden="true"></span></button>`;
 }
 
 export function renderProjectHealthHtml(

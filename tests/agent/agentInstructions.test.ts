@@ -197,7 +197,7 @@ describe('the Agent Instructions dialog', () => {
 
     it('opens from the Agentic AI section, between Welcome and Project Actions', () => {
         const html = renderXlideSidebarHtml(buildXlideSidebarModel({}));
-        const at = (label: string) => html.indexOf(`<section class="section" aria-label="${label}">`);
+        const at = (label: string) => html.indexOf(`<section class="section" data-sf="xlide-card" aria-label="${label}">`);
 
         expect(at('Welcome')).toBeGreaterThanOrEqual(0);
         expect(at('Welcome')).toBeLessThan(at('Agentic AI'));
@@ -209,7 +209,7 @@ describe('the Agent Instructions dialog', () => {
     it('shows the steps, then the text read-only and exactly, with Copy', () => {
         const html = renderXlideSidebarHtml(buildXlideSidebarModel({}));
         const dialog = /<div class="dialogBackdrop" data-sf="xlide-dialog-backdrop" id="agent-instructions-dialog" data-dialog hidden>[\s\S]*?<\/div>\s*<\/div>\s*<\/div>/.exec(html)?.[0] ?? '';
-        const text = /<textarea class="agentText" data-sf="xlide-input" id="agent-instructions-text" readonly spellcheck="false">([\s\S]*?)<\/textarea>/.exec(dialog)?.[1];
+        const text = /<textarea class="agentText" data-sf="xlide-textarea" id="agent-instructions-text" readonly spellcheck="false">([\s\S]*?)<\/textarea>/.exec(dialog)?.[1];
 
         expect(dialog).toContain('role="dialog" aria-modal="true"');
         expect([...dialog.matchAll(/<li>/g)]).toHaveLength(AGENT_INSTRUCTIONS_STEPS.length);

@@ -12,8 +12,7 @@
   }
 
   & .section {
-    @include xlide-surface($border: $color.sidebar-header-border);
-    overflow: hidden;
+    border-color: $color.sidebar-header-border;
   }
 
   & .section.hasCustomSelect {
@@ -21,17 +20,12 @@
   }
 
   & .sectionHeader {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: $space.2;
-    padding: 8px 10px;
     min-width: 0;
     overflow-wrap: break-word;
     font-weight: 700;
     color: $color.sidebar-title;
     background: $color.sidebar-header-bg;
-    border-bottom: 1px solid $color.sidebar-header-border;
+    border-block-end-color: $color.sidebar-header-border;
   }
 
   & .sectionBody {
@@ -169,7 +163,7 @@
     background: $color.dropdown-bg | mix($color.accent-blue, 18%);
   }
 
-  & .selectButton:focus {
+  & .selectButton:focus-visible {
     outline: 1px solid $color.sidebar-accent-border;
     outline-offset: 1px;
   }
@@ -229,8 +223,7 @@
   }
 
   & .selectOption:hover,
-  & .selectOption:focus {
-    outline: none;
+  & .selectOption:focus-visible {
     background: $color.surface-hover;
   }
 
@@ -240,7 +233,7 @@
   }
 
   & .selectOption[aria-selected="true"]:hover,
-  & .selectOption[aria-selected="true"]:focus {
+  & .selectOption[aria-selected="true"]:focus-visible {
     color: $color.btn-fg;
     background: $color.sidebar-accent-hover;
   }
@@ -281,18 +274,8 @@
     height: 24px;
     min-height: 0;
     padding: 0;
-    border: 0;
-    border-radius: $radius.sm;
-    background: transparent;
-    color: $color.muted;
     font-size: $text.base;
     line-height: 1;
-    cursor: pointer;
-  }
-
-  & .dialogClose:hover {
-    color: $color.fg;
-    background: $color.toolbar-hover;
   }
 
   & .agentSteps {
@@ -332,11 +315,6 @@
     font-size: $text.xs;
     line-height: 1.45;
     text-align: start;
-  }
-
-  & .agentText:focus {
-    outline: 1px solid $color.focus;
-    outline-offset: -1px;
   }
 
   & .agentActions {

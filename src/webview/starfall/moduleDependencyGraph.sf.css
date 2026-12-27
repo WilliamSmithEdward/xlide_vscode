@@ -59,10 +59,6 @@
     border-block-end: 1px solid $color.error-border;
   }
 
-  & .cycleBanner[hidden] {
-    display: none;
-  }
-
   & .cycleBannerTitle {
     color: $color.error-fg;
     font-weight: 600;
@@ -84,7 +80,7 @@
   }
 
   & .cycleModuleBtn {
-    @include xlide-ghost-btn($color.fg);
+    color: $color.fg;
     padding-block: 1px;
     padding-inline: $space.1;
     border-radius: $radius.xs;
@@ -93,7 +89,6 @@
   }
 
   & .cycleModuleBtn:hover {
-    background: $color.surface-hover;
     color: $color.link;
   }
 
@@ -363,7 +358,7 @@
   & .depgraph-node text {
     fill: $color.fg;
     font-size: $text.xs;
-    font-family: $font.ui;
+    font-family: $font.sans;
     pointer-events: none;
   }
 

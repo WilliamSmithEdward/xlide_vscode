@@ -84,10 +84,6 @@
     background: $color.input-bg;
   }
 
-  & [aria-invalid="true"] {
-    border-color: $color.error-border;
-  }
-
   & .fieldError {
     margin: 0;
     color: $color.error-fg;
@@ -160,12 +156,7 @@
   }
 
   & .visuallyHidden {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
+    @apply sr-only;
   }
 
   & .actions {
@@ -185,9 +176,7 @@
   & .errorSummary {
     padding: 12px 16px;
     margin-bottom: $space.4;
-    border: 1px solid $color.error-border;
-    border-radius: $radius.sm;
-    background: $color.error-bg | alpha(40%);
+    white-space: normal;
   }
 
   & .errorSummary p {

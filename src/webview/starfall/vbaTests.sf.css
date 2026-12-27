@@ -139,7 +139,6 @@
 
   & .filterHeader,
   & .filterColumnHeader,
-  & .filterActions,
   & .testListHeader,
   & .checkRow {
     display: flex;
