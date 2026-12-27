@@ -190,9 +190,20 @@ export function compileXlideStarfall({ watch = false } = {}) {
     return { css: normalizedCss, dts, budget, entries };
 }
 
+function readTextIfPresent(filePath) {
+    try {
+        return fs.readFileSync(filePath, 'utf8').replace(/\r\n/g, '\n');
+    } catch (error) {
+        if (error && error.code === 'ENOENT') {
+            return null;
+        }
+        throw error;
+    }
+}
+
 function writeIfChanged(filePath, content) {
     fs.mkdirSync(path.dirname(filePath), { recursive: true });
-    const existing = fs.existsSync(filePath) ? fs.readFileSync(filePath, 'utf8').replace(/\r\n/g, '\n') : null;
+    const existing = readTextIfPresent(filePath);
     if (existing === content) {
         return false;
     }
@@ -201,10 +212,7 @@ function writeIfChanged(filePath, content) {
 }
 
 function isUpToDate(filePath, content) {
-    if (!fs.existsSync(filePath)) {
-        return false;
-    }
-    return fs.readFileSync(filePath, 'utf8').replace(/\r\n/g, '\n') === content;
+    return readTextIfPresent(filePath) === content;
 }
 
 function runBuild({ check = false, watch = false } = {}) {

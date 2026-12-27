@@ -320,6 +320,16 @@ function defaultReturnsText(returnType: string): string {
     return `The return value (${returnType}).`;
 }
 
+function formatXmlDocTag(
+    indent: string,
+    tag: string,
+    body: string,
+    attr?: readonly [string, string],
+): string {
+    const attrPart = attr ? ` ${attr[0]}="${escapeXmlAttr(attr[1])}"` : '';
+    return [indent, "''' ", '<', tag, attrPart, '>', escapeXmlText(body), '</', tag, '>'].join('');
+}
+
 /** Builds an XLIDE XML doc-comment block (`''' <summary>`, `<param>`, `<returns>`). */
 export function buildProcedureDocComment(
     proc: ParsedVbaProcedure,
@@ -331,16 +341,12 @@ export function buildProcedureDocComment(
     const returnsFn = labels.returns ?? defaultReturnsText;
 
     const p = proc.indent;
-    const out: string[] = [
-        `${p}''' <summary>${escapeXmlText(summaryFn(proc.name))}</summary>`,
-    ];
+    const out: string[] = [formatXmlDocTag(p, 'summary', summaryFn(proc.name))];
     for (const param of proc.params) {
-        out.push(
-            `${p}''' <param name="${escapeXmlAttr(param.name)}">${escapeXmlText(paramFn(param))}</param>`,
-        );
+        out.push(formatXmlDocTag(p, 'param', paramFn(param), ['name', param.name]));
     }
     if (proc.returnType !== null) {
-        out.push(`${p}''' <returns>${escapeXmlText(returnsFn(proc.returnType))}</returns>`);
+        out.push(formatXmlDocTag(p, 'returns', returnsFn(proc.returnType)));
     }
     return out.join(eol) + eol;
 }

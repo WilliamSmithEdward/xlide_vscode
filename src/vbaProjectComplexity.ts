@@ -297,7 +297,7 @@ function escapeCsvCell(value: string): string {
 }
 
 function escapeMarkdownCell(value: string): string {
-    return value.replace(/\|/g, '\\|');
+    return value.replace(/\\/g, '\\\\').replace(/\|/g, '\\|');
 }
 
 /** Formats complexity hotspots as a Markdown table or CSV text. */

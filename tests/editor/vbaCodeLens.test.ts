@@ -101,7 +101,7 @@ describe('VbaCodeLensProvider', () => {
     });
 
     it('returns lenses immediately without awaiting project indexing and resolves reference counts lazily', async () => {
-        const projectPath = 'C:\\work\\Book1.xlsm';
+        const projectPath = process.platform === 'win32' ? 'C:\\work\\Book1.xlsm' : '/work/Book1.xlsm';
         const uri = encodeModuleUri(projectPath, 'TestMath');
         const doc = makeDoc(uri, SAMPLE_TEST_MODULE);
 

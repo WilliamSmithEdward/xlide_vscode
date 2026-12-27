@@ -627,11 +627,11 @@ describe('the one-unit canvas', () => {
 		// one font, padding, and line-height rule or the paint drifts off the
 		// glyphs; the scanner and its classes must survive generation.
 		expect(html).toContain('id="markupColor"');
-		expect(html).toContain('[data-sf~="xlide-form-designer-page"] #markupText, [data-sf~="xlide-form-designer-page"] #markupColor {');
-		expect(html).toMatch(/#markupText \{[^}]*color: transparent/);
+		expect(html).toMatch(/\[data-sf~="xlide-form-designer-page"\] #markupText,\s*\[data-sf~="xlide-form-designer-page"\] #markupColor\s*\{/);
+		expect(html).toMatch(/#markupText\s*\{[^}]*color:\s*transparent/);
 		expect(html).toContain('paintMarkup');
 		for (const cls of ['mk-t', 'mk-a', 'mk-s', 'mk-p', 'mk-c']) {
-			expect(html).toContain('#markupColor .' + cls + ' {');
+			expect(html).toMatch(new RegExp(`#markupColor \\.${cls}\\s*\\{`));
 		}
 		// The scanner must reach the emitted script with its escapes intact:
 		// a template literal eats a lone backslash, which would silently turn

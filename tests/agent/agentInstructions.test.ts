@@ -203,20 +203,20 @@ describe('the Agent Instructions dialog', () => {
         expect(at('Welcome')).toBeLessThan(at('Agentic AI'));
         expect(at('Agentic AI')).toBeLessThan(html.indexOf('id="agent-instructions-dialog"'));
         expect(html.indexOf('id="agent-instructions-dialog"')).toBeLessThan(at('Project Actions'));
-        expect(html).toMatch(/<button class="actionCard secondary" type="button" data-dialog-open="agent-instructions-dialog" aria-haspopup="dialog"[^>]*>\s*<div class="label">Agent Instructions<\/div>/);
+        expect(html).toMatch(/<button class="actionCard" data-sf="xlide-btn secondary" type="button" data-dialog-open="agent-instructions-dialog" aria-haspopup="dialog"[^>]*>\s*<div class="label">Agent Instructions<\/div>/);
     });
 
     it('shows the steps, then the text read-only and exactly, with Copy', () => {
         const html = renderXlideSidebarHtml(buildXlideSidebarModel({}));
-        const dialog = /<div class="dialogBackdrop" id="agent-instructions-dialog" data-dialog hidden>[\s\S]*?<\/div>\s*<\/div>\s*<\/div>/.exec(html)?.[0] ?? '';
-        const text = /<textarea class="agentText" id="agent-instructions-text" readonly spellcheck="false">([\s\S]*?)<\/textarea>/.exec(dialog)?.[1];
+        const dialog = /<div class="dialogBackdrop" data-sf="xlide-dialog-backdrop" id="agent-instructions-dialog" data-dialog hidden>[\s\S]*?<\/div>\s*<\/div>\s*<\/div>/.exec(html)?.[0] ?? '';
+        const text = /<textarea class="agentText" data-sf="xlide-input" id="agent-instructions-text" readonly spellcheck="false">([\s\S]*?)<\/textarea>/.exec(dialog)?.[1];
 
         expect(dialog).toContain('role="dialog" aria-modal="true"');
         expect([...dialog.matchAll(/<li>/g)]).toHaveLength(AGENT_INSTRUCTIONS_STEPS.length);
         expect(dialog).toContain('<code>CLAUDE.md</code>');
         expect(text).toBeDefined();
         expect(decodeHtml(text!)).toBe(AGENT_INSTRUCTIONS);
-        expect(dialog).toMatch(/<button type="button" data-agent-copy data-dialog-focus>Copy<\/button>/);
+        expect(dialog).toMatch(/<button data-sf="xlide-btn primary" type="button" data-agent-copy data-dialog-focus>Copy<\/button>/);
         expect(dialog).toContain('role="status"');
     });
 
