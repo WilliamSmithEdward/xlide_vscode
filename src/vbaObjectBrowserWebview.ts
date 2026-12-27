@@ -276,7 +276,7 @@ function renderSsrTypesHtml(types: readonly ObjectBrowserType[]): string {
         const badge = TYPE_KIND_BADGE[type.kind];
         const badgeSf = selected ? sf('xlide-badge', 'mono', 'inverted') : sf('xlide-badge', 'mono', badge.tone);
         parts.push(
-            `<div class="listRow${selected ? ' selected' : ''}" id="ob-type-${i}" role="option" aria-selected="${selected ? 'true' : 'false'}" data-type-index="${i}">` +
+            `<div class="listRow" data-sf="${sf('xlide-list-row')}" id="ob-type-${i}" role="option" aria-selected="${selected ? 'true' : 'false'}" data-type-index="${i}">` +
                 `<span data-sf="${badgeSf}" title="${escapeAttr(uiT(badge.i18nKey))}">${badge.tag}</span>` +
                 `<span class="rowName" title="${escapeAttr(type.qualifiedName ?? type.name)}">${escapeHtml(type.name)}</span>` +
                 `<span class="rowCount">${type.members.length}</span>` +
@@ -310,7 +310,7 @@ function renderSsrMembersHtml(members: readonly ObjectBrowserMember[], hasSelect
                 ? `<span class="rowDetail" title="${escapeAttr(detailText)}">${escapeHtml(detailText)}</span>`
                 : '';
             return (
-                `<div class="listRow${selected ? ' selected' : ''}" id="ob-member-${index}" role="option" aria-selected="${selected ? 'true' : 'false'}" data-member-index="${index}">` +
+                `<div class="listRow" data-sf="${sf('xlide-list-row')}" id="ob-member-${index}" role="option" aria-selected="${selected ? 'true' : 'false'}" data-member-index="${index}">` +
                 `<span data-sf="${badgeSf}" title="${escapeAttr(uiT(badge.i18nKey))}">${badge.tag}</span>` +
                 `<span class="rowName" title="${escapeAttr(member.signature)}">${escapeHtml(member.name)}</span>` +
                 detailSpan +

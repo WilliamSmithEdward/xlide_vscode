@@ -226,10 +226,6 @@
     font-size: $text.xs;
   }
 
-  & .ctx-menu.visible {
-    display: block;
-  }
-
   & .ctx-item {
     padding: 5px 12px;
     cursor: pointer;

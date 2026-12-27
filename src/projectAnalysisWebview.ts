@@ -694,7 +694,7 @@ export function renderProjectAnalysisResultsHtml(
     ].join('');
     const filterButtons = ANALYSIS_SEVERITIES.map((severity) => {
         const active = clientModel.visibleSeverities.includes(severity);
-        return `<button class="filterButton${active ? ' active' : ''}" type="button" data-severity-toggle="${severity}" aria-pressed="${active ? 'true' : 'false'}">${severityFilterLabel(severity)}</button>`;
+        return `<button class="filterButton${active ? ' active' : ''}" data-sf="${sf('xlide-btn')}" type="button" data-severity-toggle="${severity}" aria-pressed="${active ? 'true' : 'false'}">${severityFilterLabel(severity)}</button>`;
     }).join('');
     const projectUntrackedRulesHtml = projectUntrackedRulesSettingsHtml(clientModel.projectUntrackedRules);
     const rulesSourceIsProject = clientModel.rulesSourceIsProject;

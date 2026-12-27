@@ -32,26 +32,22 @@
     @include xlide-ltr-isolate;
   }
 
-  & .filterButton:not([data-sf]),
   & .moduleFilter {
     @include xlide-btn-base($border: 1px solid $color.btn-panel-border);
     @include xlide-btn-secondary;
     padding: 5px 10px;
   }
 
-  & .filterButton:not([data-sf]):hover,
   & .moduleFilter:hover {
     @include xlide-btn-secondary-hover;
   }
 
-  & .filterButton:not([data-sf]).active,
   & .moduleFilter.active {
     color: $color.btn-fg;
     border-color: $color.accent-border;
     background: $color.accent-bg;
   }
 
-  & .filterButton:not([data-sf]).active:hover,
   & .moduleFilter.active:hover {
     color: $color.btn-fg;
     background: $color.accent-hover;

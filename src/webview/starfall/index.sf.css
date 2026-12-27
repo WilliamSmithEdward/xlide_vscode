@@ -1,6 +1,7 @@
 /* XLIDE StarfallCSS entry stylesheet. */
 
 @import "./tokens.sf.css";
+@import "./macros.sf.css";
 @import "./primitives.sf.css";
 @import "./languagePicker.sf.css";
 @import "./globalSettings.sf.css";

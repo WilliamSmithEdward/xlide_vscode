@@ -26,55 +26,13 @@
     border-inline-end: none;
   }
 
-  & button:not([data-sf]) {
-    @include xlide-btn-base($border: 1px solid transparent, $radius: $radius.xs);
-    @include xlide-btn-secondary;
-    padding: 4px 8px;
-    font-size: $text.xs;
-  }
-
-  & button:not([data-sf]):hover:not(:disabled) {
-    filter: brightness(1.12);
-  }
-
-  & button:not([data-sf]):disabled {
-    @include xlide-disabled-btn;
-  }
-
-  & button:not([data-sf]).primary {
-    @include xlide-btn-primary;
-  }
-
-  & button:not([data-sf]).pq-green {
-    background: $color.pq-accent;
-    color: $color.btn-fg;
-  }
-
   & button.dirty-pulse {
     box-shadow: 0 0 0 1px $color.focus;
     font-weight: 600;
   }
 
-  & .error-banner {
-    display: none;
-    align-items: center;
-    justify-content: space-between;
-    gap: $space.2;
-    padding: 6px 12px;
-    background: $color.error-bg;
-    border-bottom: 1px solid $color.error-border;
-    color: $color.editor-fg;
-    font-size: $text.xs;
-  }
-
-  & .error-banner.visible {
-    display: flex;
-  }
-
   & .error-banner button {
-    background: transparent;
-    color: $color.editor-fg;
-    border: none;
+    @include xlide-ghost-btn($color.editor-fg);
     padding: 2px 6px;
     font-size: $text.sm;
   }
@@ -378,18 +336,7 @@
     unicode-bidi: isolate;
   }
 
-  & .q-item:hover,
-  & .step-item:hover {
-    background: $color.surface-hover;
-  }
-
-  & .q-item.selected,
-  & .step-item.selected {
-    background: $color.surface-active;
-    color: $color.surface-active-fg;
-  }
-
-  & .q-item.selected.in-group::before {
+  & .q-item[aria-selected="true"].in-group::before {
     color: transparent;
     background: $color.surface-active-fg | alpha(45%);
   }
@@ -402,7 +349,7 @@
     font-variant-numeric: tabular-nums;
   }
 
-  & .q-item.selected .q-meta {
+  & .q-item[aria-selected="true"] .q-meta {
     @contrast-bg $color.surface-active;
     color: $color.surface-active-fg;
   }

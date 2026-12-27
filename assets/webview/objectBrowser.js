@@ -359,8 +359,9 @@
             const entry = entries[i];
             const isSelected = entry.key === selectedTypeKey;
             const rowId = `ob-type-${i}`;
-            const row = el('div', isSelected ? 'listRow selected' : 'listRow');
+            const row = el('div', 'listRow');
             row.id = rowId;
+            row.dataset.sf = 'xlide-list-row';
             row.setAttribute('role', 'option');
             row.setAttribute('aria-selected', isSelected ? 'true' : 'false');
             row.dataset.typeIndex = String(i);
@@ -450,8 +451,9 @@
             const member = visibleMembers[i];
             const isSelected = i === selectedMemberIndex;
             const rowId = `ob-member-${i}`;
-            const row = el('div', isSelected ? 'listRow selected' : 'listRow');
+            const row = el('div', 'listRow');
             row.id = rowId;
+            row.dataset.sf = 'xlide-list-row';
             row.setAttribute('role', 'option');
             row.setAttribute('aria-selected', isSelected ? 'true' : 'false');
             row.dataset.memberIndex = String(i);
@@ -612,7 +614,7 @@
     }
 
     function scrollSelectedIntoView(container) {
-        const selected = container?.querySelector('.listRow.selected');
+        const selected = container?.querySelector('.listRow[aria-selected="true"]');
         if (selected && typeof selected.scrollIntoView === 'function') {
             selected.scrollIntoView({ block: 'nearest' });
         }

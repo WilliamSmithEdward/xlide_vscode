@@ -173,12 +173,22 @@ describe('StarfallCSS 1.8.1 architecture, config, and metrics', () => {
 				'xlide-interactive-contract',
 				'xlide-dialog-contract',
 				'xlide-tab-contract',
+				'xlide-selectable-contract',
 			]),
 		);
+		const macrosSource = fs.readFileSync(path.join(STARFALL_DIR, 'macros.sf.css'), 'utf8');
 		const primitivesSource = fs.readFileSync(path.join(STARFALL_DIR, 'primitives.sf.css'), 'utf8');
 		expect(primitivesSource).toContain('@import "starfall:ui";');
 		expect(primitivesSource).toContain('@template xlide-btn extends ui-btn');
-		expect(primitivesSource).toContain('@require min-height: 0 on @slot body;');
+		expect(primitivesSource).toContain('@template xlide-badge extends ui-badge');
+		expect(primitivesSource).toContain('@template xlide-input extends ui-input');
+		expect(primitivesSource).toContain('@template xlide-select extends ui-input');
+		expect(primitivesSource).toContain('@template xlide-dialog extends ui-dialog');
+		expect(primitivesSource).toContain('@template xlide-toast extends ui-toast');
+		expect(macrosSource).toContain('@require min-height: 0 on @slot body;');
+		for (const file of sfFiles) {
+			expect(fs.readFileSync(file, 'utf8'), `${path.basename(file)} should use @container rather than @media`).not.toMatch(/@media\b/);
+		}
 		const dts = fs.readFileSync(path.join(ROOT, 'src', 'webview', 'starfall-env.d.ts'), 'utf8');
 		expect(dts).toContain("declare module 'starfallcss/helper'");
 		expect(dts).toContain('interface SfHelperRegistry');

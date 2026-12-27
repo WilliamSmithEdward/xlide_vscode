@@ -136,22 +136,11 @@
     min-width: 0;
     color: $color.fg;
     background: transparent;
-    cursor: pointer;
-    user-select: none;
   }
 
-  & .listRow:hover {
-    background: $color.surface-hover;
-  }
-
-  & .listRow.selected {
-    color: $color.surface-active-fg;
-    background: $color.surface-active;
-  }
-
-  & .listRow.selected .rowLibrary,
-  & .listRow.selected .rowDetail,
-  & .listRow.selected .rowCount {
+  & .listRow[aria-selected="true"] .rowLibrary,
+  & .listRow[aria-selected="true"] .rowDetail,
+  & .listRow[aria-selected="true"] .rowCount {
     color: inherit;
   }
 

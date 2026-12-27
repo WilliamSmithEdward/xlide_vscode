@@ -265,13 +265,11 @@
     margin-top: $space.4;
   }
 
-  @media (max-width: 720px) {
-    & {
-      padding: $space.4;
-    }
-  }
-
   @container (max-width: 720px) {
+    & .shell {
+      padding: 0;
+    }
+
     & .header {
       display: block;
     }

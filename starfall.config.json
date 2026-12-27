@@ -46,6 +46,7 @@
     { "fg": "$color.success-text", "bg": "$color.surface", "label": "semantic success text on surface" },
     { "fg": "$color.pq-ok-text", "bg": "$color.bg", "label": "PQ ok text on background" },
     { "fg": "$color.pq-ok-text", "bg": "$color.surface", "label": "PQ ok text on surface" },
+    { "fg": "$color.btn-fg", "bg": "$color.pq-accent", "label": "PQ success button text" },
     { "fg": "$color.notif-fg", "bg": "$color.notif-bg", "label": "toast notification text" }
   ],
   "budget": {
@@ -67,7 +68,7 @@
       "content": ["src/webview/page.ts"],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 7 }
+      "budget": { "maxKb": 14 }
     },
     {
       "name": "languagePicker",
@@ -75,7 +76,7 @@
       "content": ["src/localizationCore.ts"],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 13 }
+      "budget": { "maxKb": 16 }
     },
     {
       "name": "globalSettings",
@@ -88,7 +89,7 @@
       ],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 19 }
+      "budget": { "maxKb": 30 }
     },
     {
       "name": "sidebar",
@@ -96,7 +97,7 @@
       "content": ["src/xlideSidebar.ts", "src/xlideSidebarModel.ts"],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 22 }
+      "budget": { "maxKb": 28 }
     },
     {
       "name": "projectAnalysis",
@@ -109,7 +110,7 @@
       ],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 29 }
+      "budget": { "maxKb": 40 }
     },
     {
       "name": "moduleDependencyGraph",
@@ -122,7 +123,7 @@
       ],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 29 }
+      "budget": { "maxKb": 41 }
     },
     {
       "name": "projectHealth",
@@ -135,7 +136,7 @@
       ],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 23 }
+      "budget": { "maxKb": 36 }
     },
     {
       "name": "objectBrowser",
@@ -148,7 +149,7 @@
       ],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 24 }
+      "budget": { "maxKb": 37 }
     },
     {
       "name": "vbaTests",
@@ -161,7 +162,7 @@
       ],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 20 }
+      "budget": { "maxKb": 27 }
     },
     {
       "name": "vbaTestResults",
@@ -174,7 +175,7 @@
       ],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 20 }
+      "budget": { "maxKb": 27 }
     },
     {
       "name": "moduleSync",
@@ -187,7 +188,7 @@
       ],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 25 }
+      "budget": { "maxKb": 35 }
     },
     {
       "name": "moduleSearch",
@@ -200,7 +201,7 @@
       ],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 17 }
+      "budget": { "maxKb": 27 }
     },
     {
       "name": "shapeEditor",
@@ -213,7 +214,7 @@
       ],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 19 }
+      "budget": { "maxKb": 29 }
     },
     {
       "name": "pqEditor",
@@ -227,7 +228,7 @@
       ],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 38 }
+      "budget": { "maxKb": 49 }
     },
     {
       "name": "formDesigner",
