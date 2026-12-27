@@ -690,7 +690,7 @@ export function renderFormSceneHtml(scene: FormScene, options: FormPreviewOption
 <head>
 ${webviewHeadHtml(nonce, caption || 'UserForm', { imgSrc: 'data: blob:', styleSrc: "'unsafe-inline'" })}
 <style>
-${getStarfallCss()}
+${getStarfallCss('formDesigner')}
 </style>
 </head>
 <body data-sf="xlide-form-designer-page">
@@ -739,7 +739,7 @@ ${interactive ? `	<aside class="props" id="props"><div class="props-sash" id="pr
 	</div>
 	</div>
 ${interactive ? `	<div class="split-grip" id="splitGrip"><button class="grip-btn" id="gripUp" title="${esc(uiT('ui.webviews.formDesigner.collapseDesignerTitle'))}">&#9650;</button><div class="grip-dots" id="gripDots" title="${esc(uiT('ui.webviews.formDesigner.resizeSplitTitle'))}"><span></span><span></span><span></span><span></span><span></span></div><button class="grip-btn" id="gripDown" title="${esc(uiT('ui.webviews.formDesigner.collapseMarkupTitle'))}">&#9660;</button></div>
-	<div class="markup-pane" id="markupPane"><div class="markup-error" id="markupError"></div><div class="markup-editor" dir="ltr"><pre id="markupColor" dir="ltr" aria-hidden="true"></pre><textarea id="markupText" dir="ltr" spellcheck="false" wrap="off">${esc(options.markup ?? '')}</textarea></div></div>` : ''}
+	<div class="markup-pane" id="markupPane"><div class="markup-error" id="markupError" hidden></div><div class="markup-editor" dir="ltr"><pre id="markupColor" dir="ltr" aria-hidden="true"></pre><textarea id="markupText" dir="ltr" spellcheck="false" wrap="off">${esc(options.markup ?? '')}</textarea></div></div>` : ''}
 	<script type="application/json" id="cpicData">${picturesJson}</script>
 	<script nonce="${nonce}">
 		// Caption pictures, the way MSForms actually draws them (measured in

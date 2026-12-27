@@ -1,0 +1,323 @@
+/* XLIDE VBA Object Browser webview styles (StarfallCSS). */
+
+@template xlide-object-browser-page extends xlide-webview-page {
+  & button,
+  & input,
+  & select {
+    font: inherit;
+  }
+
+  & .shell {
+    min-height: 100vh;
+    height: 100vh;
+    display: grid;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    overflow: hidden;
+  }
+
+  & .header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+    padding-block: $space.3;
+    padding-inline: 18px;
+    border-block-end: 1px solid $color.border;
+  }
+
+  & .headerIdentity {
+    min-width: 0;
+  }
+
+  & h1 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.35;
+    color: $color.fg;
+  }
+
+  & .subtle {
+    @include xlide-truncate;
+    min-width: 0;
+    color: $color.muted;
+    margin-block-start: 2px;
+    font-size: $text.xs;
+  }
+
+  & .headerActions {
+    @include xlide-flex-wrap(8px);
+    justify-content: flex-end;
+    flex-shrink: 0;
+  }
+
+  & .filterCount {
+    @include xlide-ltr-isolate;
+    font-variant-numeric: tabular-nums;
+  }
+
+  & .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 14px;
+    padding-block: 9px;
+    padding-inline: 18px;
+    background: $color.surface;
+    border-block-end: 1px solid $color.border;
+  }
+
+  & .toolbarControls {
+    @include xlide-flex-wrap(8px);
+    align-items: center;
+    min-width: 0;
+    flex: 1 1 420px;
+  }
+
+  & .librarySelect {
+    min-inline-size: 168px;
+    max-inline-size: 260px;
+  }
+
+  & .searchInput {
+    min-inline-size: 180px;
+    flex: 1 1 220px;
+    max-inline-size: 360px;
+  }
+
+  & .kindFilters {
+    @include xlide-flex-wrap(6px);
+    min-width: 0;
+  }
+
+  & .countSummary {
+    color: $color.muted;
+    font-size: $text.xs;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    margin-inline-start: auto;
+  }
+
+  & .workspace {
+    min-width: 0;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(240px, 0.9fr) minmax(280px, 1.35fr);
+    overflow: hidden;
+  }
+
+  & .pane {
+    min-width: 0;
+    min-height: 0;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    overflow: hidden;
+  }
+
+  & .typesPane {
+    border-inline-end: 1px solid $color.border;
+  }
+
+  & .paneHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: $space.2;
+    padding-block: $space.2;
+    padding-inline: $space.3.5;
+    background: $color.surface;
+    border-block-end: 1px solid $color.border;
+  }
+
+  & .paneTitle {
+    @include xlide-truncate;
+    min-width: 0;
+    margin: 0;
+    font-size: $text.xs;
+    font-weight: 600;
+    color: $color.sidebar-title;
+  }
+
+  & .paneBadge {
+    @include xlide-badge($radius: $radius.pill, $size: 11px, $weight: 600, $lh: 1.35);
+    @include xlide-ltr-isolate;
+    padding-block: 1px;
+    padding-inline: 7px;
+    color: $color.muted;
+    background: $color.bg;
+    border: 1px solid $color.border;
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
+  }
+
+  & .listBox {
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+    padding-block: $space.1;
+    background: $color.bg;
+  }
+
+  & .listBox:focus-visible {
+    outline: 1px solid $color.focus;
+    outline-offset: -1px;
+  }
+
+  & .listRow {
+    @include xlide-flex-center(8px);
+    padding-block: 5px;
+    padding-inline: $space.3;
+    min-width: 0;
+    color: $color.fg;
+    background: transparent;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  & .listRow:hover {
+    background: $color.surface-hover;
+  }
+
+  & .listRow.selected {
+    color: $color.surface-active-fg;
+    background: $color.surface-active;
+  }
+
+  & .listRow.selected .rowLibrary,
+  & .listRow.selected .rowDetail,
+  & .listRow.selected .rowCount {
+    color: inherit;
+  }
+
+  & .rowName {
+    @include xlide-ltr-isolate;
+    @include xlide-truncate;
+    min-width: 0;
+    flex: 1 1 auto;
+    font-family: $font.mono;
+    font-size: $font.size-mono;
+  }
+
+  & .rowLibrary,
+  & .rowDetail {
+    @include xlide-ltr-isolate;
+    @include xlide-truncate;
+    min-width: 0;
+    max-inline-size: 42%;
+    color: $color.muted;
+    font-size: 11px;
+  }
+
+  & .rowCount {
+    @include xlide-ltr-isolate;
+    color: $color.muted;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
+  }
+
+  & .listTruncatedNotice {
+    @include xlide-empty(10px 14px);
+    border-block-start: 1px solid $color.border;
+    font-size: 11px;
+    text-align: center;
+  }
+
+  & .detailStrip {
+    display: grid;
+    gap: $space.2;
+    padding-block: $space.3;
+    padding-inline: 18px;
+    background: $color.surface;
+    border-block-start: 1px solid $color.border;
+  }
+
+  & .detailHeader {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 14px;
+  }
+
+  & .detailIdentity {
+    @include xlide-flex-wrap(8px);
+    align-items: center;
+    min-width: 0;
+    flex: 1 1 280px;
+  }
+
+  & .detailBreadcrumb {
+    @include xlide-ltr-isolate;
+    @include xlide-truncate;
+    min-width: 0;
+    font-weight: 600;
+    color: $color.fg;
+  }
+
+  & .detailMeta {
+    @include xlide-flex-wrap(6px);
+    align-items: center;
+  }
+
+  & .metaChip {
+    @include xlide-badge($radius: $radius.pill, $size: 11px, $weight: 600, $lh: 1.35);
+    padding-block: 1px;
+    padding-inline: $space.2;
+    color: $color.fg;
+    background: $color.bg;
+    border: 1px solid $color.border;
+  }
+
+  & .detailActions {
+    @include xlide-flex-wrap(8px);
+    flex-shrink: 0;
+  }
+
+  & .detailSignature {
+    @include xlide-ltr-isolate;
+    @include xlide-surface($bg: $color.bg);
+    margin: 0;
+    padding-block: $space.2;
+    padding-inline: $space.2.5;
+    overflow-x: auto;
+    font-family: $font.mono;
+    font-size: $font.size-mono;
+    color: $color.editor-fg;
+    line-height: 1.45;
+  }
+
+  & .detailDescription {
+    margin: 0;
+    color: $color.muted;
+    font-size: $text.xs;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+
+  @container (max-width: 760px) {
+    & .shell {
+      height: auto;
+      overflow: visible;
+    }
+
+    & .countSummary {
+      margin-inline-start: 0;
+    }
+
+    & .workspace {
+      grid-template-columns: 1fr;
+    }
+
+    & .typesPane {
+      border-inline-end: 0;
+      border-block-end: 1px solid $color.border;
+    }
+
+    & .listBox {
+      max-block-size: 280px;
+    }
+  }
+}

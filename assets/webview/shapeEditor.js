@@ -153,6 +153,9 @@ function fillMacros(current) {
     option(select, '', t('noneOption', '(none)'));
     const known = new Map();
     for (const macro of model.macros) {
+        if (!macro || typeof macro.macro !== 'string' || !macro.macro) {
+            continue;
+        }
         const key = macro.macro.toLowerCase();
         if (!known.has(key)) {
             known.set(key, macro.macro);

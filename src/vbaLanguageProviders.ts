@@ -40,6 +40,9 @@ import { registerLinkedExportFolderLocator } from './linkedExportFolderLocator';
 import { registerVb6ProjectLocator } from './vb6ProjectLocator';
 import { analysisSourceForDocument, moduleLocationOfDocument } from './vbaDocumentLocation';
 import { VbaFormattingProvider } from './vbaFormattingProvider';
+import { VbaCallHierarchyProvider } from './vbaCallHierarchy';
+import { VbaCodeLensProvider } from './vbaCodeLensProvider';
+import { platformFeatures } from './platformFeatures';
 
 const VBA_SELECTOR: vscode.DocumentSelector = [
     { scheme: XLIDE_SCHEME, language: VBA_LANGUAGE_ID },
@@ -77,10 +80,15 @@ export function registerVbaLanguageProviders(
 
     const typeSemanticTokensProvider = new VbaTypeSemanticTokensProvider(projectIndexService);
     const formattingProvider = new VbaFormattingProvider(projectIndexService, log);
+    const codeLensProvider = new VbaCodeLensProvider(projectIndexService, {
+        enableTestLenses: platformFeatures.name === 'desktop',
+    });
     context.subscriptions.push(
         index,
         projectIndexService,
         typeSemanticTokensProvider,
+        codeLensProvider,
+        vscode.languages.registerCodeLensProvider(VBA_SELECTOR, codeLensProvider),
         vscode.languages.registerDocumentFormattingEditProvider(VBA_SELECTOR, formattingProvider),
         vscode.languages.registerDocumentRangeFormattingEditProvider(VBA_SELECTOR, formattingProvider),
         vscode.languages.registerDocumentSymbolProvider(
@@ -107,6 +115,10 @@ export function registerVbaLanguageProviders(
         vscode.languages.registerRenameProvider(
             VBA_SELECTOR,
             new VbaRenameProvider(projectIndexService),
+        ),
+        vscode.languages.registerCallHierarchyProvider(
+            VBA_SELECTOR,
+            new VbaCallHierarchyProvider(projectIndexService),
         ),
         vscode.languages.registerCodeActionsProvider(
             VBA_SELECTOR,

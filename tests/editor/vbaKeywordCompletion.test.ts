@@ -27,25 +27,31 @@ describe('keyword completion - statement snippets', () => {
 		);
 	});
 
-	it('preserves literal tab indentation when materializing nested snippet bodies', () => {
+	it('preserves literal tab indentation and indents interior blank padding lines (#537)', () => {
 		const snippet = 'For ${1:i} = ${2:1} To ${3:10}\n\n\t$0\n\nNext ${1/(.*)/$1/}';
 
 		expect(materializeKeywordSnippet(snippet, '    ')).toBe(
-			'For ${1:i} = ${2:1} To ${3:10}\n\n    \t$0\n\n    Next ${1/(.*)/$1/}',
+			'For ${1:i} = ${2:1} To ${3:10}\n    \t\n    \t$0\n    \t\n    Next ${1/(.*)/$1/}',
 		);
 	});
 
-	it('writes each template tab as one level of the editor indentation', () => {
+	it('writes each template tab as one level of the editor indentation and aligns blank padding lines (#537)', () => {
 		const snippet = 'Select Case ${1:expression}\n\n\tCase ${2:value}\n\n\t\t$0\n\nEnd Select';
 
 		expect(materializeKeywordSnippet(snippet, '', '  ')).toBe(
-			'Select Case ${1:expression}\n\n  Case ${2:value}\n\n    $0\n\nEnd Select',
+			'Select Case ${1:expression}\n  \n  Case ${2:value}\n    \n    $0\n    \nEnd Select',
 		);
 		expect(materializeKeywordSnippet(snippet, '    ', '    ')).toBe(
-			'Select Case ${1:expression}\n\n        Case ${2:value}\n\n            $0\n\n    End Select',
+			'Select Case ${1:expression}\n        \n        Case ${2:value}\n            \n            $0\n            \n    End Select',
 		);
 		expect(materializeKeywordSnippet(snippet, '\t', '\t')).toBe(
-			'Select Case ${1:expression}\n\n\t\tCase ${2:value}\n\n\t\t\t$0\n\n\tEnd Select',
+			'Select Case ${1:expression}\n\t\t\n\t\tCase ${2:value}\n\t\t\t\n\t\t\t$0\n\t\t\t\n\tEnd Select',
+		);
+
+		// Section boundaries (e.g. ErrHandler: label) keep shallower sibling base indentation on their separator blank line.
+		const errHandler = 'On Error GoTo ErrHandler\n\n\t$0\n\nErrHandler:\n\tResume Next';
+		expect(materializeKeywordSnippet(errHandler, '    ', '    ')).toBe(
+			'On Error GoTo ErrHandler\n        \n        $0\n    \n    ErrHandler:\n        Resume Next',
 		);
 	});
 

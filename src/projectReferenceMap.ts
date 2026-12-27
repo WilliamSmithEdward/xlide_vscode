@@ -30,8 +30,12 @@ export interface ProjectReferenceMap {
     edges: ModuleReferenceEdge[];
 }
 
-const QUALIFIED_ACCESS_RE = /\b([\p{L}_][\p{L}\p{M}\p{N}_]*)\s*\.\s*([\p{L}_][\p{L}\p{M}\p{N}_]*)/gu;
-const IDENTIFIER_RE = /\b([\p{L}_][\p{L}\p{M}\p{N}_]*)\b/gu;
+// Unicode-safe identifier boundaries: JS `\b` is ASCII-only ([A-Za-z0-9_]),
+// which misses non-Latin module and procedure names (Japanese, Arabic,
+// Cyrillic, accented Latin, or combining marks).
+const QUALIFIED_ACCESS_RE =
+    /(?<![\p{L}\p{M}\p{N}_])([\p{L}_][\p{L}\p{M}\p{N}_]*)\s*\.\s*([\p{L}_][\p{L}\p{M}\p{N}_]*)(?![\p{L}\p{M}\p{N}_])/gu;
+const IDENTIFIER_RE = /(?<![\p{L}\p{M}\p{N}_])([\p{L}_][\p{L}\p{M}\p{N}_]*)(?![\p{L}\p{M}\p{N}_])/gu;
 const DECLARATION_LINE_RE = /^\s*(?:(?:Public|Private|Friend|Global|Static|Dim|Const)\s+)*(?:Sub|Function|Property\s+(?:Get|Let|Set)|Type|Enum|Event|Declare\s+(?:PtrSafe\s+)?(?:Sub|Function))\s+([\p{L}_][\p{L}\p{M}\p{N}_]*)/iu;
 
 function addEdgeSymbol(
@@ -148,7 +152,10 @@ export function buildProjectReferenceMap(
                 }
 
                 // Skip member names immediately after a dot (handled by qualified pass).
-                const beforeIdx = im.index - 1;
+                let beforeIdx = im.index - 1;
+                while (beforeIdx >= 0 && (line[beforeIdx] === ' ' || line[beforeIdx] === '\t')) {
+                    beforeIdx -= 1;
+                }
                 if (beforeIdx >= 0 && line[beforeIdx] === '.') {
                     continue;
                 }
@@ -178,11 +185,15 @@ export function buildProjectReferenceMap(
         .map((entry) => ({
             from: entry.from,
             to: entry.to,
-            symbols: [...entry.symbols.values()].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })),
+            symbols: [...entry.symbols.values()].sort(
+                (a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }) || a.localeCompare(b),
+            ),
         }))
         .sort((a, b) => (
             a.from.localeCompare(b.from, undefined, { sensitivity: 'base' })
+            || a.from.localeCompare(b.from)
             || a.to.localeCompare(b.to, undefined, { sensitivity: 'base' })
+            || a.to.localeCompare(b.to)
         ));
 
     const outgoing = new Map<string, number>();
@@ -195,7 +206,11 @@ export function buildProjectReferenceMap(
     }
 
     const summaryModules: ProjectReferenceMapModule[] = [...modules]
-        .sort((a, b) => a.moduleName.localeCompare(b.moduleName, undefined, { sensitivity: 'base' }))
+        .sort(
+            (a, b) =>
+                a.moduleName.localeCompare(b.moduleName, undefined, { sensitivity: 'base' })
+                || a.moduleName.localeCompare(b.moduleName),
+        )
         .map((mod) => {
             const key = mod.moduleName.toLowerCase();
             return {

@@ -98,6 +98,7 @@ export {
 } from './completion/identifierCompletion';
 export {
 	KeywordCompletion,
+	indentSnippetBlankLines,
 	materializeKeywordSnippet,
 	resolveKeywordCompletions,
 } from './completion/keywordCompletion';
@@ -230,6 +231,14 @@ export {
 	VbaTextEdit,
 } from './codeActions/diagnosticCodeActions';
 export {
+	createLazyModuleParser,
+	declareLoopVariableData,
+	declareUndeclaredVariableData,
+	repositionDeclareVariableEdit,
+	type DeclareVariablePosition,
+	type DeclareVariableQuickFixData,
+} from './codeActions/declareVariableQuickFix';
+export {
 	formatVbaModule,
 	tokenStreamDifference,
 	type VbaFormatOptions,
@@ -279,6 +288,14 @@ export {
 	scanAnalysisSuppressions,
 	ScanAnalysisSuppressionsContext,
 } from './diagnostics/analysisSuppressions';
+export {
+	vbaFoldingRanges,
+	extractVbaRegions,
+	isVbaRegionStart,
+	isVbaRegionEnd,
+	type VbaFoldingRange,
+	type VbaRegion,
+} from './folding/foldingRanges';
 export {
 	t,
 	setAnalyzerMessages,

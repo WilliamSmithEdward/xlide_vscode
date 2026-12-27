@@ -22,12 +22,16 @@ import { openVbaTestResults, setVbaTestResultsRunning } from '../vbaTestResultsW
 import { checkOfficeComAvailability } from '../officeComAvailability';
 import { officeHostForPath } from '../officeHostApps';
 import {
+    hasOpenVbaTestsPanels,
     openVbaTestsPanel,
+    retargetOpenVbaTestsPanel,
+    type VbaTestsPanelOptions,
     type VbaTestsRunFilterRequest,
     type VbaTestsRunSelectedRequest,
     type VbaTestSupportStatusModel,
     type VbaTestsPanelModel,
 } from '../vbaTestsWebview';
+import { onDidChangeSelectedTargetProject } from '../projectTarget';
 import {
     normalizeVbaTestSupportModuleSource,
     XLIDE_ASSERT_MODULE_NAME,
@@ -201,8 +205,8 @@ export function registerVbaTestCommands(deps: CommandDeps): vscode.Disposable[] 
         }
     }
 
-    function openVbaTestsForProject(filePath: string): void {
-        openVbaTestsPanel(context, filePath, {
+    function vbaTestsPanelOptionsForProject(filePath: string): VbaTestsPanelOptions {
+        return {
             getModel: () => vbaTestsPanelModel(filePath),
             onInstallSupport: async () => {
                 await installVbaTestSupportModule(filePath);
@@ -226,7 +230,11 @@ export function registerVbaTestCommands(deps: CommandDeps): vscode.Disposable[] 
                 await rerunFailedVbaTestsForProject(filePath, request.failFast);
             },
             onDidChangeProjectTree: explorer.onDidChangeTreeData,
-        });
+        };
+    }
+
+    function openVbaTestsForProject(filePath: string): void {
+        openVbaTestsPanel(context, filePath, vbaTestsPanelOptionsForProject(filePath));
     }
 
     async function vbaTestsPanelModel(filePath: string): Promise<VbaTestsPanelModel> {
@@ -513,6 +521,51 @@ export function registerVbaTestCommands(deps: CommandDeps): vscode.Disposable[] 
             }
             await bridge.call('ensureProjectAccess', { path: filePath });
             openVbaTestsForProject(filePath);
+        }),
+        // Run a single discovered VBA test procedure (invoked by the CodeLens `Run test` lens).
+        registerXlideCommand(
+            'xlide.runSingleVbaTest',
+            async (filePath?: string, moduleName?: string, procedureName?: string) => {
+                if (!filePath || !moduleName || !procedureName) {
+                    vscode.window.showWarningMessage(uiT('ui.commands.vbaTest.noFileSelected'));
+                    return;
+                }
+                const dirtyDoc = vscode.workspace.textDocuments.find((doc) => {
+                    if (!doc.isDirty || doc.isClosed) {
+                        return false;
+                    }
+                    try {
+                        const decoded = decodeModuleUri(doc.uri);
+                        return sameProjectPath(decoded.projectPath, filePath)
+                            && decoded.moduleName.toLowerCase() === moduleName.toLowerCase();
+                    } catch {
+                        return false;
+                    }
+                });
+                if (dirtyDoc) {
+                    const saved = await dirtyDoc.save();
+                    if (!saved) {
+                        vscode.window.showWarningMessage(uiT('ui.commands.vbaTest.saveBeforeRunningTests'));
+                        return;
+                    }
+                }
+                await bridge.call('ensureProjectAccess', { path: filePath });
+                await runVbaTestsForProject(filePath, {
+                    selection: { moduleName, procedureName },
+                    failFast: false,
+                });
+            },
+        ),
+        onDidChangeSelectedTargetProject((nextFilePath) => {
+            if (!nextFilePath || !hasOpenVbaTestsPanels()) {
+                return;
+            }
+            void retargetOpenVbaTestsPanel(
+                nextFilePath,
+                vbaTestsPanelOptionsForProject(nextFilePath),
+            ).catch((err) => {
+                log(`[targetSwitch] VBA Unit Tests refresh skipped: ${errorMessage(err)}`);
+            });
         }),
     ];
 }

@@ -1,6 +1,6 @@
 /* XLIDE UserForm & VB6 Form Designer canvas and control styles (StarfallCSS). */
 
-@template xlide-form-canvas {
+@abstract template xlide-form-canvas {
   & .dialog {
     width: var(--form-w);
     box-shadow: 2px 2px 8px rgba(0, 0, 0, 0.5);
@@ -8,7 +8,7 @@
   }
 
   & .dialog.form-selected {
-    outline: 1px dashed var(--sf-color-btn-bg);
+    outline: 1px dashed $color.btn-bg;
     outline-offset: 2px;
   }
 
@@ -17,8 +17,8 @@
     width: 7px;
     height: 7px;
     background: #fff;
-    border: 1px solid var(--sf-color-btn-bg);
-    z-index: 7;
+    border: 1px solid $color.btn-bg;
+    z-index: $z.layer-7;
   }
 
   & .titlebar {
@@ -44,7 +44,7 @@
     position: absolute;
     background: #d4d0c8;
     border: 1px solid #a0a0a0;
-    z-index: 3;
+    z-index: $z.layer-3;
     pointer-events: none;
   }
 
@@ -73,7 +73,7 @@
     font: 8.25pt "MS Sans Serif", Tahoma, sans-serif;
     color: #000;
     display: flex;
-    gap: 12px;
+    gap: $space.3;
   }
 
   & .frame.picture {
@@ -143,7 +143,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    color: var(--sf-color-designer-ole-fg);
+    color: $color.designer-ole-fg;
     overflow: hidden;
   }
 
@@ -165,7 +165,7 @@
   }
 
   & .ctl.selected {
-    outline: 1px dashed var(--sf-color-btn-bg);
+    outline: 1px dashed $color.btn-bg;
     outline-offset: 1px;
     cursor: move;
   }
@@ -186,7 +186,7 @@
   }
 
   & .ctl.dragging {
-    z-index: 5;
+    z-index: $z.layer-5;
     opacity: 0.85;
     pointer-events: none;
   }
@@ -259,7 +259,7 @@
   & .button {
     background: linear-gradient(#f6f6f6, #e8e8e8);
     border: 1px solid #8b8b8b;
-    border-radius: var(--sf-radius-2xs);
+    border-radius: $radius.2xs;
     box-shadow: 0 1px 1px rgba(0, 0, 0, 0.1);
     display: flex;
     align-items: center;
@@ -329,7 +329,7 @@
     background: var(--form-bg);
     padding: 0 3px;
     line-height: 1.1;
-    z-index: 1;
+    z-index: $z.layer-1;
   }
 
   & .frame .surface {
@@ -346,7 +346,7 @@
     height: 14pt;
     align-items: flex-end;
     position: relative;
-    z-index: 1;
+    z-index: $z.layer-1;
   }
 
   & .tab {
@@ -354,7 +354,7 @@
     border: 1px solid #a0a0a0;
     border-bottom: none;
     padding: 0 8px 1px;
-    border-radius: var(--sf-radius-xs) var(--sf-radius-xs) 0 0;
+    border-radius: $radius.xs $radius.xs 0 0;
     cursor: pointer;
   }
 
@@ -391,22 +391,22 @@
     width: 6px;
     height: 6px;
     background: #fff;
-    border: 1px solid var(--sf-color-btn-bg);
-    z-index: 5;
+    border: 1px solid $color.btn-bg;
+    z-index: $z.layer-5;
   }
 
   & .marquee {
     position: absolute;
-    border: 1px dashed var(--sf-color-btn-bg);
+    border: 1px dashed $color.btn-bg;
     background: rgba(14, 99, 156, 0.1);
-    z-index: 6;
+    z-index: $z.layer-6;
     pointer-events: none;
   }
 
   & .guide {
     position: absolute;
     background: #e51400;
-    z-index: 4;
+    z-index: $z.layer-4;
     pointer-events: none;
   }
 
@@ -428,21 +428,21 @@
 
   & .diag {
     @include xlide-ltr-isolate;
-    color: var(--sf-color-designer-diag);
-    margin-inline-start: 12px;
+    color: $color.designer-diag;
+    margin-inline-start: $space.3;
     font-weight: bold;
   }
 
   & .ghost {
     position: absolute;
-    border: 1px dashed var(--sf-color-btn-bg);
+    border: 1px dashed $color.btn-bg;
     background: rgba(14, 99, 156, 0.12);
-    z-index: 6;
+    z-index: $z.layer-6;
     pointer-events: none;
   }
 
   & .drop-target {
-    outline: 2px solid var(--sf-color-btn-bg);
+    outline: 2px solid $color.btn-bg;
     outline-offset: -2px;
   }
 }

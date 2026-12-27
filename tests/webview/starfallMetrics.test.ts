@@ -1,12 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import * as zlib from 'node:zlib';
 import {
+	analyzeCssBudget,
+	auditMarkupDuplicates,
 	auditStarfallDuplicates,
+	auditTokenization,
+	auditZIndexStacking,
+	compileStarfall,
 	lintCascadeShadowing,
+	lintContainerOpacity,
 	lintLayoutSafety,
 	lintStarfallSource,
+	lintUnusedCssSelectors,
 	parseStarfall,
+	tokenToCssVarName,
+	type StarfallBudgetLimits,
+	type StarfallContrastPair,
 	type StarfallLintConfig,
 } from 'starfallcss';
 
@@ -34,15 +45,46 @@ function resolveImport(specifier: string): string | null {
 	return fs.existsSync(resolved) ? fs.readFileSync(resolved, 'utf8') : null;
 }
 
-describe('StarfallCSS 1.5.0 architecture, config, and metrics', () => {
+function listMarkupSources(dir: string, out: string[] = []): string[] {
+	if (!fs.existsSync(dir)) {
+		return out;
+	}
+	for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+		const full = path.join(dir, entry.name);
+		if (entry.isDirectory()) {
+			if (entry.name === 'starfall' || entry.name === 'node_modules') {
+				continue;
+			}
+			listMarkupSources(full, out);
+		} else if (entry.isFile() && /\.(ts|html|js)$/i.test(entry.name) && entry.name !== 'starfall-env.d.ts') {
+			out.push(full);
+		}
+	}
+	return out;
+}
+
+describe('StarfallCSS 1.7.0 architecture, config, and metrics', () => {
 	const sfFiles = listSfFiles(STARFALL_DIR);
 	const config = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')) as {
+		includeDefaultDarkTheme?: boolean;
+		includeHiddenReset?: boolean;
+		includeFocusReset?: boolean;
+		includeScriptLineHeight?: boolean;
+		autoMotionReduce?: boolean;
+		rtlSelector?: 'dir-pseudo' | 'attr' | 'both';
+		contrastThemesFile?: string;
+		contrastPairs?: StarfallContrastPair[];
+		budget?: StarfallBudgetLimits;
 		lint?: StarfallLintConfig;
 	};
 	const entryAst = parseStarfall(fs.readFileSync(ENTRY_FILE, 'utf8'), {
 		file: path.relative(ROOT, ENTRY_FILE),
 		imports: resolveImport,
 	});
+	const markupContents = [
+		...listMarkupSources(path.join(ROOT, 'src')),
+		...listMarkupSources(path.join(ROOT, 'assets', 'webview')),
+	].map((file) => fs.readFileSync(file, 'utf8'));
 
 	it('passes starfall.config.json strict source lint across every .sf.css module', () => {
 		expect(sfFiles.length).toBeGreaterThanOrEqual(3);
@@ -57,12 +99,76 @@ describe('StarfallCSS 1.5.0 architecture, config, and metrics', () => {
 		expect(findings).toEqual([]);
 	});
 
-	it('passes StarfallCSS 1.5.0 duplicate, cascade-shadowing, and layout-safety audits', () => {
+	it('passes StarfallCSS 1.7.0 duplicate, cascade-shadowing, layout-safety, opacity, token, z-index, markup-duplicate, and unused-selector audits', () => {
 		const audit = auditStarfallDuplicates(entryAst);
 		expect(audit.macroMatches).toEqual([]);
 		expect(audit.duplicateBlocks).toEqual([]);
 		expect(lintCascadeShadowing(entryAst)).toEqual([]);
 		expect(lintLayoutSafety(entryAst)).toEqual([]);
+		expect(lintContainerOpacity(entryAst, config.lint?.noContainerOpacity ?? true)).toEqual([]);
+		const templateSources = sfFiles.map((file) => ({
+			file: path.relative(ROOT, file).replace(/\\/g, '/'),
+			content: fs.readFileSync(file, 'utf8'),
+		}));
+		expect(lintUnusedCssSelectors(templateSources, markupContents, config.lint?.unusedCssSelectors ?? true)).toEqual([]);
+		const zAudit = auditZIndexStacking(entryAst);
+		expect(zAudit.rawCount).toBe(0);
+		expect(zAudit.collisions).toEqual([]);
+		const markupAudit = auditMarkupDuplicates(
+			[
+				...listMarkupSources(path.join(ROOT, 'src')),
+				...listMarkupSources(path.join(ROOT, 'assets', 'webview')),
+			].map((file) => ({
+				file: path.relative(ROOT, file).replace(/\\/g, '/'),
+				content: fs.readFileSync(file, 'utf8'),
+			})),
+		);
+		expect(markupAudit.groups).toEqual([]);
+		const nonCanvasTemplates = templateSources.filter(
+			(t) => !t.file.endsWith('/tokens.sf.css') && !t.file.endsWith('/index.sf.css') && !t.file.endsWith('/formDesignerCanvas.sf.css'),
+		);
+		const tokenAudit = auditTokenization(entryAst, nonCanvasTemplates);
+		expect(tokenAudit.findings.filter((f) => f.exact)).toEqual([]);
+	});
+
+	it('passes multi-theme WCAG AA contrast audit across Dark+, Light+, and High Contrast Dark', () => {
+		expect(config.contrastThemesFile).toBe('src/webview/starfall/contrast-themes.json');
+		const themesPath = path.resolve(ROOT, config.contrastThemesFile!);
+		const contrastThemes = JSON.parse(fs.readFileSync(themesPath, 'utf8')) as Record<string, Record<string, string>>;
+		expect(Object.keys(contrastThemes)).toEqual(expect.arrayContaining(['Dark+', 'Light+', 'High Contrast Dark']));
+
+		const result = compileStarfall(fs.readFileSync(ENTRY_FILE, 'utf8'), {
+			file: path.relative(ROOT, ENTRY_FILE),
+			content: markupContents,
+			imports: resolveImport,
+			includeDefaultDarkTheme: config.includeDefaultDarkTheme ?? false,
+			includeHiddenReset: config.includeHiddenReset ?? true,
+			includeFocusReset: config.includeFocusReset ?? true,
+			includeScriptLineHeight: config.includeScriptLineHeight ?? true,
+			autoMotionReduce: config.autoMotionReduce ?? true,
+			rtlSelector: config.rtlSelector ?? 'attr',
+			contrastThemes,
+			contrastPairs: config.contrastPairs,
+		});
+		expect(result.diagnostics).toEqual([]);
+	});
+
+	it('enforces @interface contracts and emits zero CSS selectors for @abstract templates', () => {
+		expect(Object.keys(entryAst.interfaces ?? {})).toEqual(
+			expect.arrayContaining([
+				'xlide-stat-contract',
+				'xlide-overlay-contract',
+				'xlide-interactive-contract',
+				'xlide-dialog-contract',
+			]),
+		);
+		const abstractNames = ['xlide-webview-page', 'xlide-accent-buttons', 'xlide-pq-preview', 'xlide-form-canvas'];
+		const css = fs.readFileSync(COMPILED_CSS, 'utf8');
+		for (const name of abstractNames) {
+			expect(entryAst.templates[name]?.isAbstract).toBe(true);
+			expect(css).not.toContain(`[data-sf~="${name}"]`);
+		}
+		expect(css).toContain(':where(button, input, select, textarea, a, summary, [tabindex]):focus-visible');
 	});
 
 	it('references every custom token declared in tokens.sf.css in at least one .sf.css module', () => {
@@ -70,7 +176,7 @@ describe('StarfallCSS 1.5.0 architecture, config, and metrics', () => {
 		const tokensSource = fs.readFileSync(tokensPath, 'utf8');
 		const declaredTokens = new Set<string>();
 		for (const line of tokensSource.split(/\r?\n/)) {
-			const match = /^\s*([a-z][a-z0-9-]*)\s*:/.exec(line);
+			const match = /^\s*([a-z][a-z0-9.-]*)\s*:/.exec(line);
 			if (match) {
 				declaredTokens.add(match[1]);
 			}
@@ -82,9 +188,13 @@ describe('StarfallCSS 1.5.0 architecture, config, and metrics', () => {
 			.map((file) => fs.readFileSync(file, 'utf8'))
 			.join('\n');
 
-		const unusedTokens = [...declaredTokens].filter(
-			(token) => !new RegExp(`var\\(--sf-${token}(?=[),\\s])`).test(consumerSources),
-		);
+		const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+		const unusedTokens = [...declaredTokens].filter((token) => {
+			const cssVar = tokenToCssVarName(token);
+			const usesVar = new RegExp(`var\\(${escapeRegExp(cssVar)}(?=[),\\s])`).test(consumerSources);
+			const usesDollar = new RegExp(`\\$${escapeRegExp(token)}(?![a-zA-Z0-9_.-])`).test(consumerSources);
+			return !usesVar && !usesDollar;
+		});
 		expect(unusedTokens, `Unused tokens in tokens.sf.css: ${unusedTokens.join(', ')}`).toEqual([]);
 	});
 
@@ -95,45 +205,19 @@ describe('StarfallCSS 1.5.0 architecture, config, and metrics', () => {
 		}));
 		const declaredTemplates = new Set<string>();
 		for (const { source } of sfSources) {
-			for (const match of source.matchAll(/@template\s+([a-zA-Z0-9_-]+)/g)) {
+			for (const match of source.matchAll(/@(?:abstract\s+)?template\s+([a-zA-Z0-9_-]+)/g)) {
 				declaredTemplates.add(match[1]);
 			}
 		}
 		expect(declaredTemplates.size).toBeGreaterThan(0);
 
 		const allSfSource = sfSources.map((entry) => entry.source).join('\n');
-		function listMarkupSources(dir: string, out: string[] = []): string[] {
-			if (!fs.existsSync(dir)) {
-				return out;
-			}
-			for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-				const full = path.join(dir, entry.name);
-				if (entry.isDirectory()) {
-					if (entry.name === 'starfall' || entry.name === 'node_modules') {
-						continue;
-					}
-					listMarkupSources(full, out);
-				} else if (
-					entry.isFile() &&
-					/\.(ts|html|js)$/i.test(entry.name) &&
-					entry.name !== 'starfall-env.d.ts'
-				) {
-					out.push(full);
-				}
-			}
-			return out;
-		}
-
-		const markupSource = [
-			...listMarkupSources(path.join(ROOT, 'src')),
-			...listMarkupSources(path.join(ROOT, 'assets', 'webview')),
-		]
-			.map((file) => fs.readFileSync(file, 'utf8'))
-			.join('\n');
+		const markupSource = markupContents.join('\n');
 
 		const unusedTemplates = [...declaredTemplates].filter((name) => {
 			const usedInSf = new RegExp(`(?:@use|extends)\\s+${name}(?=[\\s;,{])`).test(allSfSource);
-			const usedInMarkup = new RegExp(`data-sf\\s*=\\s*["'\`][^"'\`]*\\b${name}\\b`).test(markupSource);
+			const usedInMarkup = new RegExp(`data-sf\\s*=\\s*["'\`][^"'\`]*\\b${name}\\b`).test(markupSource)
+				|| new RegExp(`\\bsf\\(\\s*["'\`]${name}["'\`]`).test(markupSource);
 			return !usedInSf && !usedInMarkup;
 		});
 
@@ -151,6 +235,51 @@ describe('StarfallCSS 1.5.0 architecture, config, and metrics', () => {
 		);
 		expect(css).toContain('--sf-color-bg:');
 		expect(css).toContain('--sf-color-accent-bg:');
+		expect(css).toContain('[data-sf~="xlide-dep-graph-page"]');
+		expect(css).toContain('[data-sf~="xlide-health-page"]');
+		expect(css).toContain('[data-sf~="xlide-object-browser-page"]');
+		expect(css).toContain('interpolate-size: allow-keywords');
+	});
+
+	it('emits minified, tree-shaken per-webview split CSS entries within per-entry budgets', () => {
+		const rawConfig = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')) as {
+			entries?: Array<{ name: string; out: string; minify?: boolean; budget?: StarfallBudgetLimits }>;
+		};
+		const entries = rawConfig.entries ?? [];
+		expect(entries.length).toBeGreaterThanOrEqual(15);
+
+		const masterSize = fs.statSync(COMPILED_CSS).size;
+		for (const entry of entries) {
+			const entryPath = path.resolve(ROOT, entry.out);
+			expect(fs.existsSync(entryPath), `missing split CSS entry ${entry.out}`).toBe(true);
+			const css = fs.readFileSync(entryPath, 'utf8');
+			expect(css.length, `${entry.out} should be significantly smaller than master CSS`).toBeLessThan(masterSize * 0.5);
+			const gzipBytes = zlib.gzipSync(css).length;
+			const report = analyzeCssBudget(css, {
+				limits: entry.budget,
+				gzipBytes,
+				file: entry.out,
+			});
+			expect(report.violations, `${entry.out} budget violations`).toEqual([]);
+			expect(report.ok, `${entry.out} budget`).toBe(true);
+		}
+	});
+
+	it('stays within starfall.config.json CSS budget ceilings', () => {
+		expect(config.budget).toBeDefined();
+		const css = fs.readFileSync(COMPILED_CSS, 'utf8');
+		const gzipBytes = zlib.gzipSync(css).length;
+		const report = analyzeCssBudget(css, {
+			limits: config.budget,
+			gzipBytes,
+			file: path.relative(ROOT, COMPILED_CSS).replace(/\\/g, '/'),
+		});
+		expect(report.violations).toEqual([]);
+		expect(report.ok).toBe(true);
+		expect(report.ruleCount).toBeGreaterThan(0);
+		expect(report.selectorCount).toBeGreaterThan(0);
+		expect(report.layerSummary.utilityPct).toBeLessThanOrEqual(config.budget?.maxUtilityPct ?? 5);
+		expect(report.layerSummary.templateAndSlotPct).toBeGreaterThan(80);
 	});
 
 	it('has zero adjacent duplicate-selector property clobbers from @include macro expansion', () => {

@@ -1,10 +1,8 @@
 /* XLIDE Power Query Editor webview styles (StarfallCSS). */
 
-@template xlide-pq-page {
+@template xlide-pq-page extends xlide-webview-page {
   @use xlide-pq-preview;
-  @use xlide-page;
-  @use xlide-focus;
-  color: var(--sf-color-editor-fg);
+  color: $color.editor-fg;
   font-size: 13px;
   height: 100vh;
   display: flex;
@@ -15,19 +13,19 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
+    gap: $space.1.5;
     padding: 8px 12px;
-    background: var(--sf-color-surface);
-    border-bottom: 1px solid var(--sf-color-border);
+    background: $color.surface;
+    border-bottom: 1px solid $color.border;
   }
 
   & .ribbon-group {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 4px;
-    padding-inline-end: 8px;
-    border-inline-end: 1px solid var(--sf-color-border);
+    gap: $space.1;
+    padding-inline-end: $space.2;
+    border-inline-end: 1px solid $color.border;
   }
 
   & .ribbon-group:last-child {
@@ -39,10 +37,10 @@
   }
 
   & button {
-    @include xlide-btn-base($border: 1px solid transparent, $radius: var(--sf-radius-xs));
+    @include xlide-btn-base($border: 1px solid transparent, $radius: $radius.xs);
     @include xlide-btn-secondary;
     padding: 4px 8px;
-    font-size: 12px;
+    font-size: $text.xs;
   }
 
   & button:hover:not(:disabled) {
@@ -50,8 +48,7 @@
   }
 
   & button:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
+    @include xlide-disabled-btn;
   }
 
   & button.primary {
@@ -59,12 +56,12 @@
   }
 
   & button.pq-green {
-    background: var(--sf-color-pq-accent);
-    color: var(--sf-color-btn-fg);
+    background: $color.pq-accent;
+    color: $color.btn-fg;
   }
 
   & button.dirty-pulse {
-    box-shadow: 0 0 0 1px var(--sf-color-focus);
+    box-shadow: 0 0 0 1px $color.focus;
     font-weight: 600;
   }
 
@@ -72,12 +69,12 @@
     display: none;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    gap: $space.2;
     padding: 6px 12px;
-    background: var(--sf-color-error-bg);
-    border-bottom: 1px solid var(--sf-color-error-border);
-    color: var(--sf-color-editor-fg);
-    font-size: 12px;
+    background: $color.error-bg;
+    border-bottom: 1px solid $color.error-border;
+    color: $color.editor-fg;
+    font-size: $text.xs;
   }
 
   & .error-banner.visible {
@@ -86,19 +83,19 @@
 
   & .error-banner button {
     background: transparent;
-    color: var(--sf-color-editor-fg);
+    color: $color.editor-fg;
     border: none;
     padding: 2px 6px;
-    font-size: 14px;
+    font-size: $text.sm;
   }
 
   & .formula-bar {
     display: flex;
     flex-wrap: wrap;
     align-items: flex-start;
-    gap: 8px;
+    gap: $space.2;
     padding: 8px 12px;
-    background: var(--sf-color-surface);
+    background: $color.surface;
     flex-shrink: 0;
     min-width: 0;
   }
@@ -109,11 +106,11 @@
     justify-content: center;
     font-style: italic;
     font-weight: 700;
-    color: var(--sf-color-editor-fg);
-    background: var(--sf-color-bg);
-    border: 1px solid var(--sf-color-border);
-    border-inline-start: 3px solid var(--sf-color-pq-accent);
-    border-radius: var(--sf-radius-xs);
+    color: $color.editor-fg;
+    background: $color.bg;
+    border: 1px solid $color.border;
+    border-inline-start: 3px solid $color.pq-accent;
+    border-radius: $radius.xs;
     font-family: Georgia, serif;
     font-size: 13px;
     min-height: 32px;
@@ -133,10 +130,10 @@
     flex-shrink: 0;
     font-size: 11px;
     font-weight: 600;
-    color: var(--sf-color-editor-fg);
-    background: var(--sf-color-bg);
-    border: 1px solid var(--sf-color-border);
-    border-radius: var(--sf-radius-xs);
+    color: $color.editor-fg;
+    background: $color.bg;
+    border: 1px solid $color.border;
+    border-radius: $radius.xs;
   }
 
   & #fxStepLabel:empty {
@@ -144,10 +141,10 @@
   }
 
   & .formula-input {
-    @include xlide-input($radius: var(--sf-radius-xs));
+    @include xlide-input($radius: $radius.xs);
     flex: 1 1 180px;
     min-width: 0;
-    font-family: var(--sf-font-mono);
+    font-family: $font.mono;
     font-size: 13px;
     line-height: 1.45;
     padding: 5px 10px;
@@ -159,8 +156,8 @@
   }
 
   & .formula-input:focus {
-    border-color: var(--sf-color-focus);
-    box-shadow: 0 0 0 1px var(--sf-color-focus);
+    border-color: $color.focus;
+    box-shadow: 0 0 0 1px $color.focus;
     outline: none;
   }
 
@@ -169,13 +166,15 @@
   }
 
   & .formula-input:disabled {
-    opacity: 0.55;
+    color: $color.muted;
+    background: $color.surface;
+    cursor: not-allowed;
   }
 
   & .formula-bar button {
     min-height: 32px;
     height: auto;
-    padding-block: 4px;
+    padding-block: $space.1;
     flex-shrink: 0;
     white-space: nowrap;
   }
@@ -183,20 +182,22 @@
   & .sash {
     position: relative;
     flex-shrink: 0;
-    background: var(--sf-color-border);
+    color: transparent;
+    background: transparent;
     display: flex;
     align-items: center;
     justify-content: center;
     user-select: none;
     touch-action: none;
-    transition: background var(--sf-duration-base);
-    z-index: 5;
+    transition: background $duration.base;
+    z-index: $z.layer-5;
   }
 
   & .sash:hover,
   & .sash.dragging,
   & .sash:focus-visible {
-    background: var(--sf-color-sash-hover);
+    color: transparent;
+    background: $color.sash-hover;
     outline: none;
   }
 
@@ -213,16 +214,18 @@
     bottom: 0;
     inset-inline-start: 50%;
     width: 1px;
-    background: var(--sf-color-border);
+    color: transparent;
+    background: $color.border;
     transform: translateX(-50%);
-    transition: width var(--sf-duration-base), background var(--sf-duration-base);
+    transition: width $duration.base, background $duration.base;
   }
 
   & .sash-v:hover::before,
   & .sash-v.dragging::before,
   & .sash-v:focus-visible::before {
     width: 3px;
-    background: var(--sf-color-sash-hover);
+    color: transparent;
+    background: $color.sash-hover;
   }
 
   & .sash-h {
@@ -238,35 +241,35 @@
     inset-inline: 0;
     top: 50%;
     height: 1px;
-    background: var(--sf-color-border);
+    color: transparent;
+    background: $color.border;
     transform: translateY(-50%);
-    transition: height var(--sf-duration-base), background var(--sf-duration-base);
+    transition: height $duration.base, background $duration.base;
   }
 
   & .sash-h:hover::before,
   & .sash-h.dragging::before,
   & .sash-h:focus-visible::before {
     height: 3px;
-    background: var(--sf-color-sash-hover);
+    color: transparent;
+    background: $color.sash-hover;
   }
 
   & .sash-grip {
     position: relative;
-    z-index: 1;
+    z-index: $z.layer-1;
     display: flex;
     align-items: center;
     justify-content: center;
-    color: var(--sf-color-muted);
-    opacity: 0.65;
+    color: $color.muted;
     pointer-events: none;
-    transition: opacity var(--sf-duration-base), color var(--sf-duration-base);
+    transition: color $duration.base;
   }
 
   & .sash:hover .sash-grip,
   & .sash.dragging .sash-grip,
   & .sash:focus-visible .sash-grip {
-    opacity: 1;
-    color: var(--sf-color-editor-fg);
+    color: $color.editor-fg;
   }
 
   & .workspace {
@@ -278,7 +281,7 @@
     min-width: 0;
   }
 
-  @media (max-width: 860px) {
+  @container (max-width: 860px) {
     & .workspace {
       grid-template-columns: minmax(140px, var(--left-w, 200px)) 6px minmax(200px, 1fr);
       grid-template-rows: 1fr 220px;
@@ -290,7 +293,7 @@
 
     & .pane-settings {
       grid-column: 1 / -1;
-      border-top: 1px solid var(--sf-color-border);
+      border-top: 1px solid $color.border;
     }
   }
 
@@ -311,13 +314,13 @@
     font-weight: 600;
     font-size: 11px;
     letter-spacing: 0.03em;
-    color: var(--sf-color-muted);
-    background: var(--sf-color-surface);
-    border-bottom: 1px solid var(--sf-color-border);
+    color: $color.muted;
+    background: $color.surface;
+    border-bottom: 1px solid $color.border;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 6px;
+    gap: $space.1.5;
     flex-shrink: 0;
     min-width: 0;
     overflow-wrap: break-word;
@@ -326,7 +329,7 @@
   & .pane-body {
     flex: 1;
     overflow: auto;
-    padding: 6px;
+    padding: $space.1.5;
     min-height: 0;
     min-width: 0;
   }
@@ -337,11 +340,11 @@
   }
 
   & .search-box {
-    @include xlide-input($border: var(--sf-color-border), $radius: var(--sf-radius-xs));
+    @include xlide-input($border: $color.border, $radius: $radius.xs);
     width: 100%;
     padding: 4px 7px;
-    margin-bottom: 6px;
-    font-size: 12px;
+    margin-bottom: $space.1.5;
+    font-size: $text.xs;
   }
 
   & .q-item,
@@ -349,16 +352,16 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 6px;
+    gap: $space.1.5;
     padding: 5px 8px;
-    border-radius: var(--sf-radius-xs);
+    border-radius: $radius.xs;
     cursor: pointer;
-    margin-bottom: 2px;
+    margin-bottom: $space.0.5;
     min-width: 0;
   }
 
   & .q-item.in-group {
-    padding-inline-start: 20px;
+    padding-inline-start: $space.5;
     position: relative;
   }
 
@@ -369,8 +372,8 @@
     top: 3px;
     bottom: 3px;
     width: 1px;
-    background: var(--sf-color-border);
-    opacity: 0.7;
+    color: transparent;
+    background: $color.border | alpha(70%);
   }
 
   & .q-name,
@@ -385,38 +388,43 @@
 
   & .q-item:hover,
   & .step-item:hover {
-    background: var(--sf-color-surface-hover);
+    background: $color.surface-hover;
   }
 
   & .q-item.selected,
   & .step-item.selected {
-    background: var(--sf-color-surface-active);
-    color: var(--sf-color-surface-active-fg);
+    background: $color.surface-active;
+    color: $color.surface-active-fg;
   }
 
   & .q-item.selected.in-group::before {
-    background: var(--sf-color-surface-active-fg);
-    opacity: 0.45;
+    color: transparent;
+    background: $color.surface-active-fg | alpha(45%);
   }
 
   & .q-meta {
     font-size: 11px;
-    opacity: 0.75;
+    color: $color.muted;
     flex-shrink: 0;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
+  }
+
+  & .q-item.selected .q-meta {
+    @contrast-bg $color.surface-active;
+    color: $color.surface-active-fg;
   }
 
   & .group-hdr {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 6px;
+    gap: $space.1.5;
     font-size: 11px;
     font-weight: 600;
-    color: var(--sf-color-muted);
+    color: $color.muted;
     padding: 6px 6px 4px;
-    margin-top: 4px;
+    margin-top: $space.1;
     letter-spacing: 0.02em;
     user-select: none;
     min-width: 0;
@@ -428,12 +436,12 @@
 
   & .group-hdr.collapsible {
     cursor: pointer;
-    border-radius: var(--sf-radius-xs);
+    border-radius: $radius.xs;
   }
 
   & .group-hdr.collapsible:hover {
-    background: var(--sf-color-surface-hover);
-    color: var(--sf-color-editor-fg);
+    background: $color.surface-hover;
+    color: $color.editor-fg;
   }
 
   & .group-hdr-label {
@@ -464,17 +472,16 @@
   & .group-count {
     flex-shrink: 0;
     font-weight: 400;
-    opacity: 0.75;
     font-variant-numeric: tabular-nums;
   }
 
   & .group-actions {
     display: flex;
     align-items: center;
-    gap: 2px;
+    gap: $space.0.5;
     flex-shrink: 0;
     opacity: 0;
-    transition: opacity var(--sf-duration-base);
+    transition: opacity $duration.base;
   }
 
   & .group-hdr:hover .group-actions,
@@ -501,7 +508,19 @@
   }
 
   & td.cell-empty {
-    color: var(--sf-color-muted);
+    color: $color.muted;
     font-style: italic;
+  }
+
+  &.resizing-col,
+  &.resizing-col * {
+    cursor: col-resize;
+    user-select: none;
+  }
+
+  &.resizing-row,
+  &.resizing-row * {
+    cursor: row-resize;
+    user-select: none;
   }
 }

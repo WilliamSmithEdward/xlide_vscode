@@ -22,6 +22,7 @@ import {
     type XlideGlobalSettingsProblem,
 } from './globalSettings';
 import { escapeAttr, escapeHtml, scriptJson } from './webview/html';
+import { sf } from './webview/sf';
 import { bindWebviewLanguageRefresh, bridgeWebviewMessages, createXlideWebviewPanel } from './webview/panelRegistry';
 import { renderStarfallWebviewHtml } from './webview/templates';
 import { registerXlideCommand } from './xlideCommandRegistration';
@@ -333,7 +334,7 @@ function renderTextSetting(
 ): string {
     const value = String(settingValue(model, key, ''));
     return renderSettingCard(model, problems, key, title, `
-        <input type="text" data-setting-kind="text" data-setting-key="${escapeAttr(key)}" value="${escapeAttr(value)}" aria-label="${escapeAttr(title)}">
+        <input data-sf="${sf('xlide-input')}" type="text" data-setting-kind="text" data-setting-key="${escapeAttr(key)}" value="${escapeAttr(value)}" aria-label="${escapeAttr(title)}">
     `);
 }
 
@@ -371,7 +372,7 @@ function renderEnumSetting(
             : ''
     );
     return renderSettingCard(model, problems, key, title, `
-        <select data-setting-kind="enum" data-setting-key="${escapeAttr(key)}" aria-label="${escapeAttr(title)}"${key === 'language' ? ' dir="ltr"' : ''}>
+        <select data-sf="${sf('xlide-select')}" data-setting-kind="enum" data-setting-key="${escapeAttr(key)}" aria-label="${escapeAttr(title)}"${key === 'language' ? ' dir="ltr"' : ''}>
             ${values.map((value) => `<option value="${escapeAttr(value)}"${optionLang(value)}${value === current ? ' selected' : ''}>${escapeHtml(optionLabel(value))}</option>`).join('')}
         </select>
     `);
@@ -412,17 +413,17 @@ function renderRulePickerSetting(
                 <span class="code">${escapeHtml(rule.code)}</span>
             </span>
             <span class="tagSet">
-                <span class="tag">${escapeHtml(defaultSeverityLabel)}</span>
-                <span class="tag">${escapeHtml(rule.category)}</span>
+                <span class="tag" data-sf="${sf('xlide-badge')}">${escapeHtml(defaultSeverityLabel)}</span>
+                <span class="tag" data-sf="${sf('xlide-badge')}">${escapeHtml(rule.category)}</span>
             </span>
         </label>`;
     }).join('');
     return renderSettingCard(model, problems, key, title, `
         <div class="ruleTools">
-            <input type="search" id="ruleSearch" dir="auto" aria-label="${escapeAttr(uiT('ui.webviews.globalSettings.searchRulesAria'))}" placeholder="${escapeAttr(uiT('ui.webviews.globalSettings.searchRulesPlaceholder'))}">
+            <input data-sf="${sf('xlide-input')}" type="search" id="ruleSearch" dir="auto" aria-label="${escapeAttr(uiT('ui.webviews.globalSettings.searchRulesAria'))}" placeholder="${escapeAttr(uiT('ui.webviews.globalSettings.searchRulesPlaceholder'))}">
         </div>
         <div class="ruleList" id="ruleList" aria-label="${escapeAttr(title)}">
-            ${rows || `<div class="empty">${escapeHtml(uiT('ui.webviews.globalSettings.noRules'))}</div>`}
+            ${rows || `<div data-sf="${sf('xlide-empty', 'compact')}">${escapeHtml(uiT('ui.webviews.globalSettings.noRules'))}</div>`}
         </div>
     `, 'wide');
 }
@@ -442,14 +443,14 @@ function renderRuleSeverityOverridesSetting(
             <div class="ruleTitle">${escapeHtml(rule.title)}</div>
             <div class="code">${escapeHtml(rule.code)}</div>
         </div>
-        <select data-rule-severity data-rule-code="${escapeAttr(rule.code)}" aria-label="${escapeAttr(uiT('ui.webviews.globalSettings.severityOverrideAria', { title: rule.title }))}">
+        <select data-sf="${sf('xlide-select')}" data-rule-severity data-rule-code="${escapeAttr(rule.code)}" aria-label="${escapeAttr(uiT('ui.webviews.globalSettings.severityOverrideAria', { title: rule.title }))}">
             <option value=""${overrides[rule.code] ? '' : ' selected'}>${escapeHtml(uiT('ui.webviews.globalSettings.defaultSeverity', { severity: settingOptionLabel(rule.defaultSeverity) }))}</option>
             ${rule.allowedSeverityOverrides.map((severity) => `<option value="${escapeAttr(severity)}"${overrides[rule.code] === severity ? ' selected' : ''}>${escapeHtml(settingOptionLabel(severity))}</option>`).join('')}
         </select>
     </div>`).join('');
     return renderSettingCard(model, problems, key, title, `
         <div class="overrideList" id="overrideList">
-            ${rows || `<div class="empty">${escapeHtml(uiT('ui.webviews.globalSettings.noSeverityOverrides'))}</div>`}
+            ${rows || `<div data-sf="${sf('xlide-empty', 'compact')}">${escapeHtml(uiT('ui.webviews.globalSettings.noSeverityOverrides'))}</div>`}
         </div>
     `, 'wide');
 }
@@ -474,7 +475,7 @@ function renderSettingCard(
                 <h3>${escapeHtml(title)}${infoBubble}</h3>
                 <div class="source">${escapeHtml(uiT('ui.webviews.globalSettings.sourcePrefix', { source: sourceLabel(settingSource(model, key)) }))}</div>
             </div>
-            <button type="button" data-reset-setting="${escapeAttr(key)}">${escapeHtml(uiT('ui.webviews.globalSettings.reset'))}</button>
+            <button data-sf="${sf('xlide-btn', 'compact')}" type="button" data-reset-setting="${escapeAttr(key)}">${escapeHtml(uiT('ui.webviews.globalSettings.reset'))}</button>
         </div>
         <div class="cardBody">
             ${body}

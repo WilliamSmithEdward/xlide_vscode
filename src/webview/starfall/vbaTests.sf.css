@@ -1,7 +1,6 @@
 /* XLIDE VBA Unit Tests webview styles (StarfallCSS). */
 
-@template xlide-vba-tests-page {
-  @use xlide-page;
+@template xlide-vba-tests-page extends xlide-webview-page {
   @use xlide-accent-buttons;
 
   & .shell {
@@ -13,14 +12,14 @@
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 16px;
-    border-bottom: 1px solid var(--sf-color-border);
-    padding-bottom: 16px;
+    gap: $space.4;
+    border-bottom: 1px solid $color.border;
+    padding-bottom: $space.4;
   }
 
   & h1 {
     margin: 0 0 4px;
-    font-size: 20px;
+    font-size: $text.xl;
     font-weight: 700;
   }
 
@@ -31,20 +30,20 @@
   }
 
   & .subtle {
-    color: var(--sf-color-muted);
+    color: $color.muted;
     line-height: 1.45;
   }
 
   & main {
     display: grid;
-    gap: 16px;
-    padding-top: 16px;
+    gap: $space.4;
+    padding-top: $space.4;
   }
 
   & .statusGrid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
-    gap: 16px;
+    gap: $space.4;
     align-items: stretch;
   }
 
@@ -57,9 +56,9 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: $space.3;
     padding: 13px 15px;
-    border-bottom: 1px solid var(--sf-color-border);
+    border-bottom: 1px solid $color.border;
   }
 
   & .statusGrid .sectionHeader {
@@ -78,30 +77,34 @@
   & .statusRow {
     display: grid;
     grid-template-columns: auto 1fr;
-    gap: 12px;
+    gap: $space.3;
     align-items: start;
   }
 
   & .statusDot {
     width: 11px;
     height: 11px;
-    margin-top: 4px;
+    margin-top: $space.1;
     border-radius: 50%;
-    background: var(--sf-color-muted);
+    color: transparent;
+    background: $color.muted;
   }
 
   & .status-installed .statusDot {
-    background: var(--sf-color-success);
+    color: transparent;
+    background: $color.success;
   }
 
   & .status-missing .statusDot,
   & .status-outdated .statusDot,
   & .status-unknown .statusDot {
-    background: var(--sf-color-warn-queued);
+    color: transparent;
+    background: $color.warn-queued;
   }
 
   & .status-blocked .statusDot {
-    background: var(--sf-color-errored);
+    color: transparent;
+    background: $color.errored;
   }
 
   & .statusTitle {
@@ -111,29 +114,29 @@
 
   & .helpText {
     max-width: 760px;
-    color: var(--sf-color-muted);
+    color: $color.muted;
     line-height: 1.5;
   }
 
   & .runGrid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-    gap: 10px;
+    gap: $space.2.5;
   }
 
   & .runButton {
     width: 100%;
     min-height: 44px;
-    border-color: var(--sf-color-accent-border);
+    border-color: $color.accent-border;
     text-align: start;
   }
 
   & .filterPanel {
     display: grid;
-    gap: 12px;
-    margin-top: 14px;
-    border-top: 1px solid var(--sf-color-border);
-    padding-top: 14px;
+    gap: $space.3;
+    margin-top: $space.3.5;
+    border-top: 1px solid $color.border;
+    padding-top: $space.3.5;
   }
 
   & .filterHeader,
@@ -143,7 +146,7 @@
   & .checkRow {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: $space.2.5;
   }
 
   & .filterHeader {
@@ -163,19 +166,19 @@
   }
 
   & .filterSummary {
-    color: var(--sf-color-muted);
-    font-size: 12px;
+    color: $color.muted;
+    font-size: $text.xs;
   }
 
   & .filterColumns {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-    gap: 12px;
+    gap: $space.3;
   }
 
   & .filterColumn {
     display: grid;
-    gap: 8px;
+    gap: $space.2;
     min-width: 0;
   }
 
@@ -192,23 +195,17 @@
     white-space: nowrap;
   }
 
-  & button.compact {
-    min-height: 28px;
-    padding: 3px 8px;
-    font-size: 12px;
-  }
-
   & .tagList {
     display: grid;
-    gap: 6px;
+    gap: $space.1.5;
   }
 
   & .testList {
     display: grid;
-    gap: 6px;
+    gap: $space.1.5;
     max-height: 290px;
     overflow: auto;
-    padding-inline-end: 2px;
+    padding-inline-end: $space.0.5;
   }
 
   & .tagChoice {
@@ -217,22 +214,22 @@
     gap: 9px;
     align-items: center;
     min-height: 32px;
-    border: 1px solid var(--sf-color-border);
-    border-radius: var(--sf-radius-sm);
+    border: 1px solid $color.border;
+    border-radius: $radius.sm;
     padding: 5px 8px;
-    background: var(--sf-color-bg);
+    background: $color.bg;
   }
 
   & .testChoice {
     display: grid;
     grid-template-columns: auto minmax(180px, 1fr) minmax(120px, 0.55fr);
-    gap: 10px;
+    gap: $space.2.5;
     align-items: center;
     min-height: 32px;
-    border: 1px solid var(--sf-color-border);
-    border-radius: var(--sf-radius-sm);
+    border: 1px solid $color.border;
+    border-radius: $radius.sm;
     padding: 7px 8px;
-    background: var(--sf-color-bg);
+    background: $color.bg;
     min-width: 0;
   }
 
@@ -240,7 +237,7 @@
   & .testChoice input,
   & .checkRow input {
     flex-shrink: 0;
-    accent-color: var(--sf-color-checkbox-select);
+    accent-color: $color.checkbox-select;
   }
 
   & .tagName {
@@ -253,8 +250,8 @@
   & .tagCount {
     flex-shrink: 0;
     white-space: nowrap;
-    color: var(--sf-color-muted);
-    font-size: 12px;
+    color: $color.muted;
+    font-size: $text.xs;
   }
 
   & .testInfo {
@@ -282,8 +279,8 @@
     @include xlide-truncate;
     line-height: 1.45;
     padding-block: 1px;
-    color: var(--sf-color-muted);
-    font-size: 12px;
+    color: $color.muted;
+    font-size: $text.xs;
   }
 
   & .testMeta {
@@ -301,23 +298,22 @@
 
   & .testTag {
     @include xlide-badge($size: inherit, $weight: 400);
-    margin-inline-start: 4px;
-    border: 1px solid var(--sf-color-border);
+    margin-inline-start: $space.1;
+    border: 1px solid $color.border;
     padding-block: 1px;
-    padding-inline: 6px;
-    color: var(--sf-color-muted);
-    background: color-mix(in srgb, var(--sf-color-surface) 80%, var(--sf-color-btn-secondary-bg));
+    padding-inline: $space.1.5;
+    color: $color.fg;
+    background: $color.btn-secondary-bg | mix($color.surface, 80%);
   }
 
-  & .emptyState {
-    @include xlide-empty;
-    border: 1px dashed var(--sf-color-border);
-    border-radius: var(--sf-radius-sm);
+  & .emptyBox {
+    border: 1px dashed $color.border;
+    border-radius: $radius.sm;
   }
 
-  @media (max-width: 620px) {
+  @container (max-width: 620px) {
     & .shell {
-      padding: 16px;
+      padding: $space.4;
     }
 
     & header,

@@ -80,11 +80,10 @@ async function formatted(subject: VbaFormattingProvider, moduleName: string, tex
 		document(moduleName, text) as never,
 		{ tabSize: 4, insertSpaces: true } as never,
 		{ isCancellationRequested: false } as never,
-	) as { range: { start: number }; newText: string }[];
+	) as { range: { start: { line: number } }; newText: string }[];
 	const lines = text.split('\n');
 	for (const edit of edits) {
-		// The vscode mock keeps a range's start line as a number.
-		lines[edit.range.start] = edit.newText;
+		lines[edit.range.start.line] = edit.newText;
 	}
 	return lines.join('\n');
 }

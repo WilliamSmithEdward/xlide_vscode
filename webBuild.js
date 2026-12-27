@@ -26,23 +26,32 @@ const BUNDLED_ASSET_DIRS = ["assets/webview"];
 /** Reads those directories into the map src/webview/bundledAssets.ts declares. */
 function collectBundledAssets() {
   const assets = {};
-  for (const dir of BUNDLED_ASSET_DIRS) {
-    const absolute = path.join(ROOT, dir);
-    if (!fs.existsSync(absolute)) {
-      continue;
+  const walk = (absoluteDir, relativeDir) => {
+    if (!fs.existsSync(absoluteDir)) {
+      return;
     }
-    // The directory listing says which entries are files, so nothing is
-    // checked and then read as a separate step.
-    for (const entry of fs.readdirSync(absolute, { withFileTypes: true })) {
+    for (const entry of fs.readdirSync(absoluteDir, { withFileTypes: true })) {
+      const rel = `${relativeDir}/${entry.name}`;
+      const full = path.join(absoluteDir, entry.name);
+      if (entry.isDirectory()) {
+        walk(full, rel);
+        continue;
+      }
       if (!entry.isFile()) {
         continue;
       }
-      const name = entry.name;
-      const file = path.join(absolute, name);
+      // Webviews consume the minified per-webview bundles under assets/webview/css/*.css;
+      // omit the unminified combined reference stylesheet from the browser bundle.
+      if (rel === "assets/webview/xlide.starfall.css") {
+        continue;
+      }
       // Line endings normalized to LF, exactly as readExtensionTextAsset does,
       // so a webview renders the same however the repo was checked out.
-      assets[`${dir}/${name}`] = fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n");
+      assets[rel] = fs.readFileSync(full, "utf8").replace(/\r\n/g, "\n");
     }
+  };
+  for (const dir of BUNDLED_ASSET_DIRS) {
+    walk(path.join(ROOT, dir), dir);
   }
   return assets;
 }

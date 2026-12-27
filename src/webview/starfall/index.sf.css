@@ -6,6 +6,9 @@
 @import "./globalSettings.sf.css";
 @import "./sidebar.sf.css";
 @import "./projectAnalysis.sf.css";
+@import "./moduleDependencyGraph.sf.css";
+@import "./projectHealth.sf.css";
+@import "./objectBrowser.sf.css";
 @import "./vbaTests.sf.css";
 @import "./vbaTestResults.sf.css";
 @import "./moduleSync.sf.css";

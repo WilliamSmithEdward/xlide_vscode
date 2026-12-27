@@ -2,6 +2,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { measurePerformance } from './performanceTrace';
 import { escapeAttr, escapeHtml, scriptJson } from './webview/html';
+import { sf } from './webview/sf';
 import {
     renderWebviewErrorPageHtml,
     renderWebviewMessagePageHtml,
@@ -11,6 +12,7 @@ import {
     bridgeWebviewMessages,
     createWebviewPanelRegistry,
     createXlideWebviewPanel,
+    pickPanelEntryForRetarget,
     registerOwnedPanel,
 } from './webview/panelRegistry';
 import { DebouncedRefresher } from './webview/refresh';
@@ -120,10 +122,37 @@ interface VbaTestsWebviewMessage {
 interface OpenVbaTestsPanelEntry {
     panel: vscode.WebviewPanel;
     options: VbaTestsPanelOptions;
+    getFilePath: () => string;
+    setFilePath: (filePath: string) => void;
     refresh: () => Promise<void>;
 }
 
 const openVbaTestsPanels = createWebviewPanelRegistry<OpenVbaTestsPanelEntry>();
+
+export function hasOpenVbaTestsPanels(): boolean {
+    return openVbaTestsPanels.size() > 0;
+}
+
+export async function retargetOpenVbaTestsPanel(
+    filePath: string,
+    options: VbaTestsPanelOptions,
+): Promise<boolean> {
+    const target = pickPanelEntryForRetarget(openVbaTestsPanels, filePath);
+    if (!target) {
+        return false;
+    }
+    const previousFilePath = target.getFilePath();
+    target.options = options;
+    target.setFilePath(filePath);
+    openVbaTestsPanels.rekey(previousFilePath, filePath, target);
+    try {
+        await target.refresh();
+    } catch (err) {
+        const error = errorMessage(err);
+        target.panel.webview.html = renderVbaTestsErrorHtml(path.basename(filePath), error);
+    }
+    return true;
+}
 
 export function openVbaTestsPanel(
     context: vscode.ExtensionContext,
@@ -141,6 +170,7 @@ export function openVbaTestsPanel(
         return existing.panel;
     }
 
+    let currentFilePath = filePath;
     let disposed = false;
     let renderVersion = 0;
     let actionBusy = false;
@@ -148,18 +178,22 @@ export function openVbaTestsPanel(
     // and the script restores its filter state from vscode.getState.
     const panel = createXlideWebviewPanel(
         'xlideVbaTests',
-        uiT('ui.webviews.vbaTests.panelTitle', { projectName: path.basename(filePath) }),
+        uiT('ui.webviews.vbaTests.panelTitle', { projectName: path.basename(currentFilePath) }),
     );
-    panel.webview.html = renderVbaTestsLoadingHtml(path.basename(filePath));
+    panel.webview.html = renderVbaTestsLoadingHtml(path.basename(currentFilePath));
     const entry: OpenVbaTestsPanelEntry = {
         panel,
         options,
+        getFilePath: () => currentFilePath,
+        setFilePath: (nextPath) => {
+            currentFilePath = nextPath;
+        },
         refresh: async () => { /* assigned below */ },
     };
 
     const renderPanel = async (): Promise<void> => {
         const version = ++renderVersion;
-        await measurePerformance('vbaTests.renderPanel', path.basename(filePath), async () => {
+        await measurePerformance('vbaTests.renderPanel', path.basename(currentFilePath), async () => {
         const model = await entry.options.getModel();
         if (disposed || version !== renderVersion) {
             return;
@@ -292,13 +326,12 @@ export function openVbaTestsPanel(
     // own it misses content changes (a new/edited test sub) to modules that are not
     // currently expanded in the explorer; a save reliably reflects the on-disk
     // workbook the discovery reads.
-    const projectKey = projectIdentityKey(filePath);
     const saveSub = vscode.workspace.onDidSaveTextDocument((doc) => {
         if (doc.uri.scheme !== XLIDE_SCHEME) {
             return;
         }
         try {
-            if (projectIdentityKey(decodeModuleUri(doc.uri).projectPath) === projectKey) {
+            if (projectIdentityKey(decodeModuleUri(doc.uri).projectPath) === projectIdentityKey(currentFilePath)) {
                 refresher.schedule();
             }
         } catch {
@@ -319,7 +352,9 @@ export function openVbaTestsPanel(
     ];
     registerOwnedPanel(context.subscriptions, panel, () => {
         disposed = true;
-        openVbaTestsPanels.delete(filePath);
+        if (openVbaTestsPanels.get(currentFilePath) === entry) {
+            openVbaTestsPanels.delete(currentFilePath);
+        }
         disposeAll(panelDisposables);
     });
 
@@ -477,8 +512,8 @@ function renderTestSelection(model: VbaTestsPanelModel): string {
                 <div class="filterSummary" id="selectedTestSummary" data-has-error="${discovery.error ? 'true' : 'false'}">${testSummary}</div>
             </div>
             <span class="filterTools">
-                <button class="secondary compact" type="button" data-test-action="selectAll">${escapeHtml(uiT('ui.webviews.vbaTests.selectAll'))}</button>
-                <button class="secondary compact" type="button" data-test-action="clear">${escapeHtml(uiT('ui.webviews.vbaTests.clear'))}</button>
+                <button data-sf="${sf('xlide-btn', 'secondary', 'compact')}" type="button" data-test-action="selectAll">${escapeHtml(uiT('ui.webviews.vbaTests.selectAll'))}</button>
+                <button data-sf="${sf('xlide-btn', 'secondary', 'compact')}" type="button" data-test-action="clear">${escapeHtml(uiT('ui.webviews.vbaTests.clear'))}</button>
             </span>
         </div>
         ${discovery.tests.length > 0 ? /* html */`
@@ -486,7 +521,7 @@ function renderTestSelection(model: VbaTestsPanelModel): string {
                 ${discovery.tests.map(renderTestChoice).join('')}
             </div>
         ` : /* html */`
-            <div class="emptyState">${escapeHtml(uiT('ui.webviews.vbaTests.noTestsDiscovered'))}</div>
+            <div class="emptyBox" data-sf="${sf('xlide-empty')}">${escapeHtml(uiT('ui.webviews.vbaTests.noTestsDiscovered'))}</div>
         `}
     </div>`;
 }
@@ -531,7 +566,7 @@ function renderTagFilters(model: VbaTestsPanelModel): string {
             </div>
             <div class="filterSummary" id="filterSummary"></div>
         ` : /* html */`
-            <div class="emptyState">${escapeHtml(uiT('ui.webviews.vbaTests.noTagsDiscovered'))}</div>
+            <div class="emptyBox" data-sf="${sf('xlide-empty')}">${escapeHtml(uiT('ui.webviews.vbaTests.noTagsDiscovered'))}</div>
         `}
     </div>`;
 }
@@ -546,8 +581,8 @@ function renderTagFilterColumn(
         <div class="filterColumnHeader">
             <span class="filterColumnTitle">${escapeHtml(title)}</span>
             <span class="filterTools">
-                <button class="secondary compact" type="button" data-filter-action="selectAll" data-filter-kind="${kind}">${escapeHtml(uiT('ui.webviews.vbaTests.selectAll'))}</button>
-                <button class="secondary compact" type="button" data-filter-action="clear" data-filter-kind="${kind}">${escapeHtml(uiT('ui.webviews.vbaTests.clear'))}</button>
+                <button data-sf="${sf('xlide-btn', 'secondary', 'compact')}" type="button" data-filter-action="selectAll" data-filter-kind="${kind}">${escapeHtml(uiT('ui.webviews.vbaTests.selectAll'))}</button>
+                <button data-sf="${sf('xlide-btn', 'secondary', 'compact')}" type="button" data-filter-action="clear" data-filter-kind="${kind}">${escapeHtml(uiT('ui.webviews.vbaTests.clear'))}</button>
             </span>
         </div>
         <div class="tagList">

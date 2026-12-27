@@ -1,71 +1,54 @@
 #!/usr/bin/env node
 // Headless multi-theme (Dark+, Light+, High Contrast) + LTR/RTL computed-style
-// audit for all 11 XLIDE StarfallCSS webview page templates.
+// audit for all 14 XLIDE StarfallCSS webview page templates using their actual
+// shipped minified split CSS bundles (`assets/webview/css/<entry>.css`).
 //
-// Usage: node scripts/audit-starfall-ui.mjs
+// Usage:
+//   node scripts/audit-starfall-ui.mjs
+//   node scripts/audit-starfall-ui.mjs --require-browser   # fail if no browser binary is found (CI)
 
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const COMPILED_CSS_PATH = path.join(ROOT, 'assets', 'webview', 'xlide.starfall.css');
+const SPLIT_CSS_DIR = path.join(ROOT, 'assets', 'webview', 'css');
+const CONTRAST_THEMES_PATH = path.join(ROOT, 'src', 'webview', 'starfall', 'contrast-themes.json');
 
-const PAGE_TEMPLATES = [
-    'xlide-picker-page',
-    'xlide-settings-page',
-    'xlide-sidebar-page',
-    'xlide-analysis-page',
-    'xlide-vba-tests-page',
-    'xlide-test-results-page',
-    'xlide-module-sync-page',
-    'xlide-search-page',
-    'xlide-shape-page',
-    'xlide-pq-page',
-    'xlide-form-designer-page',
+const PAGE_ENTRIES = [
+    { template: 'xlide-picker-page', entry: 'languagePicker' },
+    { template: 'xlide-settings-page', entry: 'globalSettings' },
+    { template: 'xlide-sidebar-page', entry: 'sidebar' },
+    { template: 'xlide-analysis-page', entry: 'projectAnalysis' },
+    { template: 'xlide-dep-graph-page', entry: 'moduleDependencyGraph' },
+    { template: 'xlide-health-page', entry: 'projectHealth' },
+    { template: 'xlide-object-browser-page', entry: 'objectBrowser' },
+    { template: 'xlide-vba-tests-page', entry: 'vbaTests' },
+    { template: 'xlide-test-results-page', entry: 'vbaTestResults' },
+    { template: 'xlide-module-sync-page', entry: 'moduleSync' },
+    { template: 'xlide-search-page', entry: 'moduleSearch' },
+    { template: 'xlide-shape-page', entry: 'shapeEditor' },
+    { template: 'xlide-pq-page', entry: 'pqEditor' },
+    { template: 'xlide-form-designer-page', entry: 'formDesigner' },
 ];
 
-const THEMES = {
-    dark: {
-        '--vscode-editor-background': '#1e1e1e',
-        '--vscode-foreground': '#cccccc',
-        '--vscode-editor-foreground': '#cccccc',
-        '--vscode-descriptionForeground': '#9d9d9d',
-        '--vscode-sideBar-background': '#252526',
-        '--vscode-panel-border': '#3c3c3c',
-        '--vscode-button-foreground': '#ffffff',
-    },
-    light: {
-        '--vscode-editor-background': '#ffffff',
-        '--vscode-foreground': '#333333',
-        '--vscode-editor-foreground': '#333333',
-        '--vscode-descriptionForeground': '#616161',
-        '--vscode-sideBar-background': '#f3f3f3',
-        '--vscode-panel-border': '#d4d4d4',
-        '--vscode-button-foreground': '#ffffff',
-    },
-    highContrast: {
-        '--vscode-editor-background': '#000000',
-        '--vscode-foreground': '#ffffff',
-        '--vscode-editor-foreground': '#ffffff',
-        '--vscode-descriptionForeground': '#f38518',
-        '--vscode-sideBar-background': '#000000',
-        '--vscode-panel-border': '#6fc3df',
-        '--vscode-button-foreground': '#ffffff',
-    },
-};
+const THEMES = JSON.parse(fs.readFileSync(CONTRAST_THEMES_PATH, 'utf8'));
 
 function findBrowser() {
-    const candidates =
-        process.platform === 'win32'
+    const envBin = process.env.CHROME_BIN || process.env.PUPPETEER_EXECUTABLE_PATH;
+    const candidates = [
+        ...(envBin ? [envBin] : []),
+        ...(process.platform === 'win32'
             ? [
                   'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
                   'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
                   'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
               ]
-            : ['chromium', 'chromium-browser', 'google-chrome', 'microsoft-edge'];
+            : ['google-chrome-stable', 'google-chrome', 'chromium', 'chromium-browser', 'microsoft-edge']),
+    ];
     for (const candidate of candidates) {
         if (path.isAbsolute(candidate)) {
             if (fs.existsSync(candidate)) {
@@ -87,41 +70,45 @@ function isTransparent(color) {
     return !color || color === 'transparent' || color === 'rgba(0, 0, 0, 0)';
 }
 
-function buildProbeHtml(css, themeName, dir) {
+function buildProbeHtml(cssByEntry, themeName, dir) {
     const vars = Object.entries(THEMES[themeName])
         .map(([k, v]) => `${k}: ${v};`)
         .join('\n');
+    const serializedEntries = JSON.stringify(PAGE_ENTRIES).replace(/</g, '\\u003c');
+    const serializedCssMap = JSON.stringify(cssByEntry).replace(/</g, '\\u003c');
     return `<!DOCTYPE html>
 <html lang="${dir === 'rtl' ? 'ar' : 'en'}" dir="${dir}">
 <head>
   <meta charset="UTF-8">
-  <style>
-    :root { ${vars} }
-    ${css}
-  </style>
+  <style>:root { ${vars} }</style>
+  <style id="sf-entry-style"></style>
 </head>
 <body data-sf="xlide-page">
   <main data-sf="xlide-main">
     <h1 data-sf="xlide-heading">XLIDE StarfallCSS Audit (${themeName}, ${dir})</h1>
     <p data-sf="xlide-subtle">Theme token and layout verification surface.</p>
     <div data-sf="xlide-stat">
-      <strong data-sf="@value">11</strong>
+      <strong data-sf="@value">14</strong>
       <span data-sf="@label">Webview Templates</span>
     </div>
-    <button type="button">Primary Action</button>
-    <button type="button" class="secondary">Secondary</button>
+    <button type="button" data-sf="xlide-btn primary">Primary Action</button>
+    <button type="button" data-sf="xlide-btn secondary">Secondary</button>
     <div data-sf="xlide-error-box">Sample error box</div>
     <div id="audit-out"></div>
   </main>
   <script>
-    const templates = ${JSON.stringify(PAGE_TEMPLATES)};
+    const entries = ${serializedEntries};
+    const cssByEntry = ${serializedCssMap};
+    const styleEl = document.getElementById('sf-entry-style');
     const results = [];
-    for (const template of templates) {
-      document.body.setAttribute('data-sf', template);
+    for (const item of entries) {
+      styleEl.textContent = cssByEntry[item.entry] || '';
+      document.body.setAttribute('data-sf', item.template);
       void document.body.offsetWidth;
       const bodyStyle = getComputedStyle(document.body);
       results.push({
-        template,
+        template: item.template,
+        entry: item.entry,
         bg: bodyStyle.backgroundColor,
         fg: bodyStyle.color,
         overflow: document.documentElement.scrollWidth > window.innerWidth,
@@ -138,32 +125,54 @@ function buildProbeHtml(css, themeName, dir) {
 }
 
 function main() {
+    const args = new Set(process.argv.slice(2));
+    const requireBrowser = args.has('--require-browser') || process.env.CI === 'true';
+
     if (!fs.existsSync(COMPILED_CSS_PATH)) {
         console.error('Missing assets/webview/xlide.starfall.css. Run npm run build:starfall first.');
         process.exit(1);
     }
-    const css = fs.readFileSync(COMPILED_CSS_PATH, 'utf8');
+    const cssByEntry = {};
+    for (const { entry } of PAGE_ENTRIES) {
+        const entryPath = path.join(SPLIT_CSS_DIR, `${entry}.css`);
+        if (!fs.existsSync(entryPath)) {
+            console.error('Missing split StarfallCSS bundle %s. Run npm run build:starfall first.', entryPath);
+            process.exit(1);
+        }
+        cssByEntry[entry] = fs.readFileSync(entryPath, 'utf8');
+    }
+
     const browser = findBrowser();
     if (!browser) {
+        if (requireBrowser) {
+            console.error('No headless Chromium/Edge binary found (required by --require-browser / CI).');
+            process.exit(1);
+        }
         console.log('No headless Chromium/Edge binary found; skipping live computed-style probe.');
         return;
     }
+
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'xlide-sf-audit-'));
     let failures = 0;
     let totalChecks = 0;
     try {
         for (const themeName of Object.keys(THEMES)) {
             for (const dir of ['ltr', 'rtl']) {
-                const htmlPath = path.join(tmpDir, `${themeName}-${dir}.html`);
-                fs.writeFileSync(htmlPath, buildProbeHtml(css, themeName, dir), 'utf8');
+                const safeTheme = themeName
+                    .replace(/[^a-z0-9]+/gi, '-')
+                    .replace(/^-|-$/g, '')
+                    .toLowerCase();
+                const htmlPath = path.join(tmpDir, `${safeTheme}-${dir}.html`);
+                fs.writeFileSync(htmlPath, buildProbeHtml(cssByEntry, themeName, dir), 'utf8');
                 const dom = execFileSync(
                     browser,
                     [
                         '--headless=new',
                         '--disable-gpu',
+                        '--disable-dev-shm-usage',
                         '--no-sandbox',
                         '--dump-dom',
-                        `file://${htmlPath.replace(/\\/g, '/')}`,
+                        pathToFileURL(htmlPath).href,
                     ],
                     { encoding: 'utf8', timeout: 30_000 },
                 );
@@ -174,8 +183,8 @@ function main() {
                     continue;
                 }
                 const report = JSON.parse(match[1]);
-                if (!Array.isArray(report.results) || report.results.length !== PAGE_TEMPLATES.length) {
-                    console.error('FAIL %s/%s: expected %d template results', themeName, dir, PAGE_TEMPLATES.length);
+                if (!Array.isArray(report.results) || report.results.length !== PAGE_ENTRIES.length) {
+                    console.error('FAIL %s/%s: expected %d template results', themeName, dir, PAGE_ENTRIES.length);
                     failures++;
                     continue;
                 }
@@ -184,37 +193,46 @@ function main() {
                     totalChecks++;
                     if (item.overflow) {
                         console.error(
-                            'FAIL %s/%s %s: horizontal overflow detected',
+                            'FAIL %s/%s %s (%s.css): horizontal overflow detected',
                             themeName,
                             dir,
                             item.template,
+                            item.entry,
                             item,
                         );
                         failures++;
                         comboFailures++;
                     } else if (isTransparent(item.bg)) {
                         console.error(
-                            'FAIL %s/%s %s: body background is transparent',
+                            'FAIL %s/%s %s (%s.css): body background is transparent',
                             themeName,
                             dir,
                             item.template,
+                            item.entry,
                             item,
                         );
                         failures++;
                         comboFailures++;
                     } else if (isTransparent(item.fg)) {
-                        console.error('FAIL %s/%s %s: body color is transparent', themeName, dir, item.template, item);
+                        console.error(
+                            'FAIL %s/%s %s (%s.css): body color is transparent',
+                            themeName,
+                            dir,
+                            item.template,
+                            item.entry,
+                            item,
+                        );
                         failures++;
                         comboFailures++;
                     }
                 }
                 if (comboFailures === 0) {
                     console.log(
-                        'PASS %s/%s: %d/%d templates verified',
+                        'PASS %s/%s: %d/%d split-bundle templates verified',
                         themeName,
                         dir,
                         report.results.length,
-                        PAGE_TEMPLATES.length,
+                        PAGE_ENTRIES.length,
                     );
                 }
             }
@@ -223,10 +241,10 @@ function main() {
         fs.rmSync(tmpDir, { recursive: true, force: true });
     }
     console.log(
-        'Audit summary: %d/%d checks passed across %d templates.',
+        'Audit summary: %d/%d checks passed across %d split-bundle templates.',
         totalChecks - failures,
         totalChecks,
-        PAGE_TEMPLATES.length,
+        PAGE_ENTRIES.length,
     );
     if (failures > 0) {
         process.exit(1);

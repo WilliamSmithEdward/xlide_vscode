@@ -8,6 +8,7 @@
     "archive/**",
     ".vscode-test*/**",
     "assets/webview/xlide.starfall.css",
+    "assets/webview/css/**",
     "**/*.sf.css",
     "**/*.sf"
   ],

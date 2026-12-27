@@ -103,6 +103,125 @@ const STATEMENT_SNIPPETS: readonly KeywordSpec[] = [
 		['onerror'],
 	),
 	snippet('Debug.Print', 'Debug.Print ${1:value}$0', 'Debug.Print statement', undefined, ['dp']),
+	snippet(
+		'errhandler',
+		blockText(
+			'On Error GoTo ErrHandler',
+			'',
+			"${1:' Body}",
+			'',
+			'CleanExit:',
+			I + 'Exit ${2|Sub,Function,Property|}',
+			'',
+			'ErrHandler:',
+			I + 'Debug.Print "Error " & Err.Number & ": " & Err.Description',
+			I + 'Resume CleanExit',
+			'$0',
+		),
+		'Standard On Error GoTo ErrHandler scaffold',
+	),
+	snippet(
+		'perfguard',
+		blockText(
+			'Dim prevUpdating As Boolean: prevUpdating = Application.ScreenUpdating',
+			'Dim prevEvents As Boolean: prevEvents = Application.EnableEvents',
+			'Dim prevCalc As XlCalculation: prevCalc = Application.Calculation',
+			'On Error GoTo CleanExit',
+			'Application.ScreenUpdating = False',
+			'Application.EnableEvents = False',
+			'Application.Calculation = xlCalculationManual',
+			'',
+			"${1:' Fast work here}",
+			'',
+			'CleanExit:',
+			I + 'Application.Calculation = prevCalc',
+			I + 'Application.EnableEvents = prevEvents',
+			I + 'Application.ScreenUpdating = prevUpdating',
+			'$0',
+		),
+		'Application performance guard (ScreenUpdating, Calculation, EnableEvents)',
+	),
+	snippet(
+		'propgetlet',
+		blockText(
+			'Private m${1:Name} As ${2:String}',
+			'',
+			'Public Property Get ${1:Name}() As ${2:String}',
+			I + '${1:Name} = m${1:Name}',
+			'End Property',
+			'',
+			'Public Property Let ${1:Name}(ByVal value As ${2:String})',
+			I + 'm${1:Name} = value',
+			'End Property$0',
+		),
+		'Value property (Private field with Property Get and Let)',
+	),
+	snippet(
+		'propgetset',
+		blockText(
+			'Private m${1:Item} As ${2:Object}',
+			'',
+			'Public Property Get ${1:Item}() As ${2:Object}',
+			I + 'Set ${1:Item} = m${1:Item}',
+			'End Property',
+			'',
+			'Public Property Set ${1:Item}(ByVal value As ${2:Object})',
+			I + 'Set m${1:Item} = value',
+			'End Property$0',
+		),
+		'Object property (Private field with Property Get and Set)',
+	),
+	snippet(
+		'dict',
+		blockText(
+			'Dim ${1:dict} As Object',
+			'Set ${1:dict} = CreateObject("Scripting.Dictionary")',
+			'Dim ${2:key} As Variant',
+			'For Each ${2:key} In ${1:dict}.Keys',
+			I + '${3:Debug.Print ${2:key}, ${1:dict}(${2:key})}',
+			'Next ${2:key}$0',
+		),
+		'Late-bound Scripting.Dictionary loop',
+	),
+	snippet(
+		'fso',
+		blockText(
+			'Dim ${1:fso} As Object',
+			'Set ${1:fso} = CreateObject("Scripting.FileSystemObject")',
+			'If ${1:fso}.FileExists(${2:filePath}) Then',
+			I + '$0',
+			'End If',
+		),
+		'Late-bound Scripting.FileSystemObject scaffold',
+	),
+	snippet(
+		'adodb',
+		blockText(
+			'Dim conn As Object: Set conn = CreateObject("ADODB.Connection")',
+			'Dim rs As Object: Set rs = CreateObject("ADODB.Recordset")',
+			'conn.Open ${1:connString}',
+			'rs.Open ${2:sql}, conn',
+			'Do While Not rs.EOF',
+			I + "${3:' Process rs.Fields(0).Value}",
+			I + 'rs.MoveNext',
+			'Loop',
+			'rs.Close: conn.Close$0',
+		),
+		'Late-bound ADODB Connection and Recordset query',
+	),
+	snippet(
+		'lastrow',
+		blockText(
+			'Dim ${1:lastRow} As Long',
+			'${1:lastRow} = ${2:ws}.Cells(${2:ws}.Rows.Count, ${3:"A"}).End(xlUp).Row$0',
+		),
+		'Last non-empty row in a worksheet column',
+	),
+	snippet(
+		'region',
+		blockText("'@Region ${1:RegionName}", '$0', "'@End Region"),
+		"Foldable code region block ('@Region ... '@End Region)",
+	),
 ];
 
 const MODIFIER_SNIPPETS: readonly KeywordSpec[] = [
@@ -415,18 +534,85 @@ export function resolveKeywordCompletions(
  * given: each tab the template indents with becomes one level of the editor's
  * indentation, and each line but empty ones takes the current line's indent.
  */
+/**
+ * Indents interior empty padding lines inside a multi-line completion snippet
+ * so they match the surrounding block's indentation (#537).
+ *
+ * Sibling procedure/property headers and top-level label sections (such as
+ * `ErrHandler:` / `CleanExit:`) separate at the shallower sibling indent;
+ * interior padding lines inside a block use the deeper enclosing block indent.
+ */
+export function indentSnippetBlankLines(insertText: string): string {
+	if (!insertText.includes('\n')) {
+		return insertText;
+	}
+	const eol = insertText.includes('\r\n') ? '\r\n' : '\n';
+	const lines = insertText.split(eol);
+	if (lines.length < 3) {
+		return insertText;
+	}
+
+	const indentOf = (line: string): string => /^[ \t]*/.exec(line)?.[0] ?? '';
+	let changed = false;
+
+	for (let i = 1; i < lines.length - 1; i++) {
+		if (lines[i] !== '') {
+			continue;
+		}
+
+		let prevIndent = '';
+		for (let p = i - 1; p >= 0; p--) {
+			if (lines[p].trim().length > 0) {
+				prevIndent = indentOf(lines[p]);
+				break;
+			}
+		}
+
+		let nextIndent = '';
+		let nextNonEmpty = '';
+		for (let n = i + 1; n < lines.length; n++) {
+			const trimmed = lines[n].trim();
+			if (trimmed.length > 0) {
+				nextIndent = indentOf(lines[n]);
+				nextNonEmpty = trimmed;
+				break;
+			}
+		}
+
+		const isSectionBoundary =
+			nextIndent.length < prevIndent.length &&
+			(/^(?:(?:Public|Private|Friend|Global)\s+)?(?:Static\s+)?(?:Sub|Function|Property\s+(?:Get|Let|Set))\b/i.test(
+				nextNonEmpty,
+			) ||
+				/^[\p{L}_][\p{L}\p{N}\p{M}_]*:\s*$/u.test(nextNonEmpty));
+
+		const target = isSectionBoundary
+			? nextIndent
+			: prevIndent.length >= nextIndent.length
+				? prevIndent
+				: nextIndent;
+		if (target.length > 0) {
+			lines[i] = target;
+			changed = true;
+		}
+	}
+
+	return changed ? lines.join(eol) : insertText;
+}
+
 export function materializeKeywordSnippet(
 	insertText: string,
 	baseIndent: string,
 	indentUnit: string = I,
 ): string {
-	const indented = indentUnit === I
+	const converted = indentUnit === I
 		? insertText
 		: insertText.replace(/^\t+/gm, (tabs) => indentUnit.repeat(tabs.length));
+	const indented = indentSnippetBlankLines(converted);
 	if (!baseIndent) {
 		return indented;
 	}
-	return indented.replace(/\n(?!\n|$)/g, `\n${baseIndent}`);
+	return indented.replace(/\n(?!$)/g, `\n${baseIndent}`);
 }
 
 function completionContext(source: string, offset: number): CompletionContext | undefined {

@@ -56,6 +56,7 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
     private _lastRevealedNodeId: string | undefined;
     private _activeExpandedNodeId: string | undefined;
     private readonly _expandedTopIds = new Set<string>();
+    private readonly _collapsedRegionIds = new Set<string>();
     private readonly _nodeRenderVersions = new Map<string, number>();
     private _revealGeneration = 0;
     private _revealQueue: Promise<void> = Promise.resolve();
@@ -160,12 +161,20 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
                 }
             }),
             treeView.onDidExpandElement((event) => {
-                if (!event.element.parent) {
+                if (event.element.symbol.kind === 'region') {
+                    this._collapsedRegionIds.delete(event.element.id);
+                    return;
+                }
+                if (isAutoExpandableMember(event.element)) {
                     this._expandedTopIds.add(event.element.id);
                 }
             }),
             treeView.onDidCollapseElement((event) => {
-                if (!event.element.parent) {
+                if (event.element.symbol.kind === 'region') {
+                    this._collapsedRegionIds.add(event.element.id);
+                    return;
+                }
+                if (isAutoExpandableMember(event.element)) {
                     this._expandedTopIds.delete(event.element.id);
                     if (this._activeExpandedNodeId === event.element.id) {
                         this._activeExpandedNodeId = undefined;
@@ -281,7 +290,9 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
     }
 
     getTreeItem(element: VbaOutlineNode): vscode.TreeItem {
-        const isAutoExpanded = !element.parent
+        const isRegion = element.symbol.kind === 'region';
+        const isAutoExpanded = !isRegion
+            && isAutoExpandableMember(element)
             && element.children.length > 0
             && this._followCursor
             && this._autoExpandCollapse
@@ -289,12 +300,16 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
 
         const collapsibleState = element.children.length === 0
             ? vscode.TreeItemCollapsibleState.None
-            : isAutoExpanded
-                ? vscode.TreeItemCollapsibleState.Expanded
-                : vscode.TreeItemCollapsibleState.Collapsed;
+            : isRegion
+                ? (this._collapsedRegionIds.has(element.id)
+                    ? vscode.TreeItemCollapsibleState.Collapsed
+                    : vscode.TreeItemCollapsibleState.Expanded)
+                : isAutoExpanded
+                    ? vscode.TreeItemCollapsibleState.Expanded
+                    : vscode.TreeItemCollapsibleState.Collapsed;
 
         const item = new vscode.TreeItem(element.symbol.name, collapsibleState);
-        if (!element.parent && element.children.length > 0) {
+        if (!isRegion && isAutoExpandableMember(element) && element.children.length > 0) {
             const version = this._nodeRenderVersions.get(element.id) ?? 0;
             item.id = version === 0 ? element.id : `${element.id}::v${version}`;
         } else {
@@ -360,6 +375,7 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
     private _resetExpansionState(): void {
         this._activeExpandedNodeId = undefined;
         this._expandedTopIds.clear();
+        this._collapsedRegionIds.clear();
         this._nodeRenderVersions.clear();
     }
 
@@ -402,7 +418,7 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
         const document = editor.document;
         const previousUri = this._activeDocumentUri?.toString();
         const nextUri = document.uri.toString();
-        const cacheKey = `${nextUri}@${document.version}:${this._sort}:${uiT('ui.views.outline.pqResultDetail', { category: '' })}:${uiT('ui.views.symbols.local')}`;
+        const cacheKey = `${nextUri}@${document.version}:${this._sort}:${uiT('ui.views.outline.pqResultDetail', { category: '' })}:${uiT('ui.views.symbols.local')}:${uiT('ui.views.regions.untitled')}`;
         if (cacheKey === this._cachedKey) {
             this._updateViewChrome(document);
             return false;
@@ -473,10 +489,24 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
     }
 
     private _pruneStaleExpansionIds(): void {
-        const liveIds = new Set(this._roots.map((r) => r.id));
+        const liveIds = new Set<string>();
+        const visit = (nodes: readonly VbaOutlineNode[]): void => {
+            for (const node of nodes) {
+                liveIds.add(node.id);
+                if (node.children.length > 0) {
+                    visit(node.children);
+                }
+            }
+        };
+        visit(this._roots);
         for (const id of this._expandedTopIds) {
             if (!liveIds.has(id)) {
                 this._expandedTopIds.delete(id);
+            }
+        }
+        for (const id of this._collapsedRegionIds) {
+            if (!liveIds.has(id)) {
+                this._collapsedRegionIds.delete(id);
             }
         }
         for (const id of this._nodeRenderVersions.keys()) {
@@ -536,10 +566,12 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
             return;
         }
         this._lastRevealedNodeId = match.id;
-        const matchIndex = this._roots.indexOf(match);
+        const siblings = match.parent ? match.parent.children : this._roots;
+        const matchIndex = siblings.indexOf(match);
 
-        const shouldExpand = this._autoExpandCollapse && match.children.length > 0;
-        if (this._autoExpandCollapse) {
+        const isRegionMatch = match.symbol.kind === 'region';
+        const shouldExpand = !isRegionMatch && this._autoExpandCollapse && match.children.length > 0;
+        if (this._autoExpandCollapse && !isRegionMatch) {
             let collapsedAny = false;
             const toCollapse = new Set<string>();
             if (this._activeExpandedNodeId && this._activeExpandedNodeId !== match.id) {
@@ -567,7 +599,7 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
         }
 
         const generation = ++this._revealGeneration;
-        const scrollTarget = this._scrollContextTarget(match, matchIndex, shouldExpand);
+        const scrollTarget = this._scrollContextTarget(match, siblings, matchIndex, shouldExpand);
         this._revealQueue = this._revealQueue
             .then(() => this._performReveal(generation, match, shouldExpand, scrollTarget))
             .catch(() => undefined);
@@ -575,12 +607,13 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
 
     private _scrollContextTarget(
         match: VbaOutlineNode,
+        siblings: readonly VbaOutlineNode[],
         matchIndex: number,
         shouldExpand: boolean,
     ): VbaOutlineNode | undefined {
-        const hasFollowingSibling = matchIndex >= 0 && matchIndex + 1 < this._roots.length;
+        const hasFollowingSibling = matchIndex >= 0 && matchIndex + 1 < siblings.length;
         const followingSibling = hasFollowingSibling
-            ? this._roots[Math.min(this._roots.length - 1, matchIndex + SIBLING_SCROLL_LOOKAHEAD)]
+            ? siblings[Math.min(siblings.length - 1, matchIndex + SIBLING_SCROLL_LOOKAHEAD)]
             : undefined;
 
         if (shouldExpand && match.children.length > 0) {
@@ -622,6 +655,13 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
             // Tree may have updated before reveal settled; safe to ignore.
         }
     }
+}
+
+function isAutoExpandableMember(node: VbaOutlineNode): boolean {
+    if (node.symbol.kind === 'region') {
+        return false;
+    }
+    return !node.parent || node.parent.symbol.kind === 'region';
 }
 
 function outlineNodesEqual(a: VbaOutlineNode, b: VbaOutlineNode): boolean {

@@ -401,7 +401,7 @@ describe('inserted blocks in the editor indentation', () => {
     ])('writes a block snippet body in the editor indentation %j', async (options, unit) => {
         const result = await requestAt('Sub Demo()\n  Wh\nEnd Sub\n', 1, 4, { moduleName: 'Module1', moduleKind: 'standard' }, options);
         const item = result.items.find(candidate => candidate.label === 'While')!;
-        expect((item.insertText as vscodeTypes.SnippetString).value).toBe(`While \${1:condition}\n\n  ${unit}$0\n\n  Wend`);
+        expect((item.insertText as vscodeTypes.SnippetString).value).toBe(`While \${1:condition}\n  ${unit}\n  ${unit}$0\n  ${unit}\n  Wend`);
         expect(item.keepWhitespace).toBe(true);
     });
 

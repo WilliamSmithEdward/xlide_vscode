@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    {{head}}
+    <style nonce="{{nonce}}">
+{{css}}
+    </style>
+</head>
+<body data-sf="xlide-dep-graph-page">
+    <div class="shell">
+        <header class="header">
+            <div class="headerIdentity">
+                <h1>{{title}}</h1>
+                <div class="subtle" id="projectSubtitle">{{projectName}}</div>
+            </div>
+            <div class="headerActions">
+                <button data-sf="xlide-btn" id="refreshGraph" type="button"{{refreshDisabled}}>{{refreshLabel}}</button>
+                <button data-sf="xlide-btn" id="copyMermaid" type="button">{{copyMermaidLabel}}</button>
+            </div>
+        </header>
+        <section class="stats" id="statsSection" aria-label="{{summaryAria}}">
+            {{summaryStats}}
+        </section>
+        <section class="cycleBanner" id="cycleBanner" aria-label="{{cycleBannerAria}}"{{cycleBannerHidden}}>
+            {{cycleBannerContent}}
+        </section>
+        <div class="toolbar" role="toolbar" aria-label="{{controlsAria}}">
+            <div class="controlGroup">
+                <div class="segmented" role="group" aria-label="{{layoutAria}}">
+                    <button class="segmentBtn" id="layoutLayered" type="button" data-layout="layered" aria-pressed="true">{{layoutLayeredLabel}}</button>
+                    <button class="segmentBtn" id="layoutCircular" type="button" data-layout="circular" aria-pressed="false">{{layoutCircularLabel}}</button>
+                </div>
+                <label class="controlCheck">
+                    <input type="checkbox" id="hideIsolated">
+                    <span>{{hideIsolatedLabel}}</span>
+                </label>
+                <label class="controlCheck" id="cyclesOnlyLabel">
+                    <input type="checkbox" id="cyclesOnly"{{cyclesOnlyDisabled}}>
+                    <span>{{cyclesOnlyLabel}}</span>
+                </label>
+                <input class="searchInput" data-sf="xlide-input" id="moduleSearch" type="search" placeholder="{{searchPlaceholder}}" aria-label="{{searchAria}}">
+            </div>
+            <div class="toolbarEnd">
+                <div class="legend">
+                    <span class="legendItem" title="{{legendCycleTitle}}"><span class="legendSwatch legendCycle" aria-hidden="true"></span>{{legendCycleLabel}}</span>
+                    <span class="legendItem" title="{{legendHubTitle}}"><span class="legendSwatch legendHub" aria-hidden="true"></span>{{legendHubLabel}}</span>
+                    <span class="legendItem" title="{{legendIsolatedTitle}}"><span class="legendSwatch legendIsolated" aria-hidden="true"></span>{{legendIsolatedLabel}}</span>
+                </div>
+                <div class="zoomControls">
+                    <button data-sf="xlide-btn compact" id="zoomOut" type="button" title="{{zoomOutLabel}}" aria-label="{{zoomOutLabel}}">-</button>
+                    <span class="zoomPercent" id="zoomPercent" aria-label="{{zoomLevelAria}}">100%</span>
+                    <button data-sf="xlide-btn compact" id="zoomIn" type="button" title="{{zoomInLabel}}" aria-label="{{zoomInLabel}}">+</button>
+                    <button data-sf="xlide-btn compact" id="zoomFit" type="button">{{zoomFitLabel}}</button>
+                </div>
+            </div>
+        </div>
+        <div class="workspace" id="workspace">
+            <main class="canvasPane">
+                <div class="graphStage" id="graphStage" aria-label="{{graphAria}}">{{initialStageContent}}</div>
+            </main>
+            <aside class="inspector" id="inspector" aria-label="{{inspectorAria}}">
+                <div class="inspectorHeader">
+                    <h2 id="inspectorHeading">{{inspectorHeading}}</h2>
+                    <button data-sf="xlide-btn compact" id="toggleInspector" type="button" aria-expanded="true" aria-controls="inspectorBody">{{inspectorToggleLabel}}</button>
+                </div>
+                <div class="inspectorBody" id="inspectorBody">
+                    <div data-sf="xlide-empty compact">{{inspectorEmpty}}</div>
+                </div>
+            </aside>
+        </div>
+    </div>
+    {{toastHtml}}
+    <script type="application/json" id="xlide-model">{{modelJson}}</script>
+    <script type="application/json" id="xlide-i18n">{{i18nJson}}</script>
+    <script nonce="{{nonce}}">{{commonScript}}</script>
+    <script nonce="{{nonce}}">{{toastScript}}</script>
+    <script nonce="{{nonce}}">
+{{js}}
+    </script>
+</body>
+</html>

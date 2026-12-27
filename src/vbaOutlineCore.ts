@@ -8,8 +8,7 @@
 import './uiI18nViewsCatalog';
 import { uiT } from './uiI18n';
 import { lineStartOffsets } from './vbaSourceScan';
-import type { VbaPresentedSymbol } from './vbaSymbolPresentation';
-import type { VbaSymbolKind } from './analyzer';
+import type { VbaPresentedSymbol, VbaPresentedSymbolKind } from './vbaSymbolPresentation';
 
 export type OutlineSortOrder = 'code' | 'name' | 'kind' | 'visibility';
 
@@ -36,7 +35,8 @@ export interface VbaOutlineNode {
     readonly fullEndLine: number;
 }
 
-const KIND_RANK: Record<VbaSymbolKind, number> = {
+const KIND_RANK: Record<VbaPresentedSymbolKind, number> = {
+    region: -1,
     constant: 0,
     moduleVariable: 1,
     enum: 2,
@@ -55,7 +55,7 @@ const KIND_RANK: Record<VbaSymbolKind, number> = {
     typeField: 13,
 };
 
-const PROPERTY_PART_RANK: Partial<Record<VbaSymbolKind, number>> = {
+const PROPERTY_PART_RANK: Partial<Record<VbaPresentedSymbolKind, number>> = {
     propertyGet: 0,
     propertyLet: 1,
     propertySet: 2,
@@ -67,7 +67,7 @@ const VISIBILITY_RANK: Record<'Public' | 'Friend' | 'Private', number> = {
     Private: 2,
 };
 
-function isPropertyKind(kind: VbaSymbolKind): boolean {
+function isPropertyKind(kind: VbaPresentedSymbolKind): boolean {
     return kind === 'propertyGet' || kind === 'propertyLet' || kind === 'propertySet';
 }
 
@@ -140,7 +140,13 @@ export function orderOutlineSymbols(
             || left.first - right.first,
     );
 
-    return groups.flatMap((group) => group.members);
+    return groups.flatMap((group) =>
+        group.members.map((member) =>
+            member.kind === 'region' && member.children.length > 0
+                ? { ...member, children: orderOutlineSymbols(member.children, sort) }
+                : member,
+        ),
+    );
 }
 
 /**
@@ -184,6 +190,8 @@ export function outlineSymbolIcon(symbol: VbaPresentedSymbol): OutlineIconSpec {
     }
 
     switch (symbol.kind) {
+        case 'region':
+            return { type: 'theme', icon: 'fold', colorId: 'symbolIcon.namespaceForeground' };
         case 'parameter':
         case 'localVariable':
             return { type: 'theme', icon: 'symbol-variable', colorId: 'symbolIcon.variableForeground' };
@@ -281,9 +289,10 @@ export function buildOutlineTree(
 }
 
 /**
- * Finds the top-level Outline node enclosing the given 0-based editor line.
- * When multiple spans overlap (for example on a single-line declaration list),
- * prefers the narrowest enclosing span.
+ * Finds the active Outline node enclosing the given 0-based editor line.
+ * Descends recursively through `'region'` container nodes so cursor tracking
+ * highlights the enclosing declaration or procedure inside a region (falling
+ * back to the region itself when no inner symbol spans `line`).
  */
 export function findActiveOutlineNodeByLine(
     roots: readonly VbaOutlineNode[],
@@ -300,12 +309,25 @@ export function findActiveOutlineNodeByLine(
             }
         }
     }
+    if (best && best.symbol.kind === 'region' && best.children.length > 0) {
+        const inner = findActiveOutlineNodeByLine(best.children, line);
+        if (inner) {
+            return inner;
+        }
+    }
     return best;
 }
 
 /** Tooltip text for an XLIDE Outline row. */
 export function outlineNodeTooltip(node: VbaOutlineNode): string {
     const line = node.nameLine + 1;
+    if (node.symbol.kind === 'region') {
+        return uiT('ui.views.regions.tooltipRegion', {
+            name: node.symbol.name,
+            start: node.fullStartLine + 1,
+            end: node.fullEndLine + 1,
+        });
+    }
     if (node.id.startsWith('pq-step::')) {
         return uiT('ui.views.outline.tooltipStep', {
             name: node.symbol.name,

@@ -16,6 +16,7 @@ import { registerVbaTestCommands } from './commands/vbaTestCommands';
 import type { CommandDeps } from './commands/shared';
 import { GitChangeMarks, watchRepositoriesForMarks } from './gitChangeMarks';
 import { gitModuleCompareDeps, registerGitCompareCommands } from './gitModuleCompare';
+import { registerVbaGitBlameCommands } from './vbaGitBlame';
 import { mirrorMcpEdits } from './mcpEditMirror';
 import type { ProjectEngine } from './projectEngine';
 import type { ProjectExplorer } from './projectExplorer';
@@ -82,6 +83,7 @@ export const platformFeatures: PlatformFeatures = {
 			...registerSupportBundleCommands(deps),
 			...registerVbaTestCommands(deps),
 			...registerGitCompareCommands(deps.bridge),
+			...registerVbaGitBlameCommands(deps.bridge),
 		];
 	},
 

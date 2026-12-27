@@ -26,7 +26,6 @@ import {
     type VbaProjectClassMemberDefinition,
     type Span,
     VbaSymbol as AstSymbol,
-    type VbaSymbolKind,
 } from './analyzer';
 import {
     analysisSourceForDocument,
@@ -55,13 +54,15 @@ import {
     documentOutlineSymbolsForSource,
     workspaceSymbols as presentedWorkspaceSymbols,
     type VbaPresentedSymbol,
+    type VbaPresentedSymbolKind,
     type VbaPresentedWorkspaceSymbol,
 } from './vbaSymbolPresentation';
 import { uiT } from './uiI18n';
 import './uiI18nCommandsCatalog';
 
-function astSymbolKindToVscode(kind: VbaSymbolKind): vscode.SymbolKind {
+function astSymbolKindToVscode(kind: VbaPresentedSymbolKind): vscode.SymbolKind {
     switch (kind) {
+        case 'region': return vscode.SymbolKind.Namespace;
         case 'module': return vscode.SymbolKind.Module;
         case 'sub': return vscode.SymbolKind.Method;
         case 'function': return vscode.SymbolKind.Function;
@@ -237,7 +238,11 @@ export class VbaFoldingRangeProvider implements vscode.FoldingRangeProvider {
         await yieldToExtensionHost();
         if (token.isCancellationRequested || document.isClosed || !isVbaDocument(document)) { return []; }
         return vbaFoldingRanges(analysisSourceForDocument(document), document.getText())
-            .map((range) => new vscode.FoldingRange(range.start, range.end));
+            .map((range) => new vscode.FoldingRange(
+                range.start,
+                range.end,
+                range.kind === 'region' ? vscode.FoldingRangeKind.Region : undefined,
+            ));
     }
 }
 

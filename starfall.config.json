@@ -1,11 +1,237 @@
 {
+  "$schema": "./node_modules/starfallcss/starfall.config.schema.json",
   "templates": ["src/webview/starfall/index.sf.css"],
-  "content": ["src/webview", "src/powerQuery", "assets/webview"],
+  "content": ["src", "assets/webview"],
   "out": "assets/webview/xlide.starfall.css",
   "types": "src/webview/starfall-env.d.ts",
   "includeDefaultDarkTheme": false,
+  "includeHiddenReset": true,
+  "includeFocusReset": true,
+  "includeScriptLineHeight": true,
+  "includeInterpolateSize": true,
   "autoMotionReduce": true,
   "rtlSelector": "attr",
+  "contrastThemesFile": "src/webview/starfall/contrast-themes.json",
+  "contrastPairs": [
+    { "fg": "$color.fg", "bg": "$color.bg", "label": "body foreground on background" },
+    { "fg": "$color.fg", "bg": "$color.surface", "label": "foreground on surface" },
+    { "fg": "$color.editor-fg", "bg": "$color.bg", "label": "editor foreground on background" },
+    { "fg": "$color.widget-fg", "bg": "$color.surface-elevated", "label": "widget foreground on elevated surface" },
+    { "fg": "$color.muted", "bg": "$color.bg", "label": "muted text on background" },
+    { "fg": "$color.muted", "bg": "$color.surface", "label": "muted text on surface" },
+    { "fg": "$color.sidebar-title", "bg": "$color.surface", "label": "sidebar title on surface" },
+    { "fg": "$color.link", "bg": "$color.bg", "label": "link on background" },
+    { "fg": "$color.link", "bg": "$color.surface", "label": "link on surface" },
+    { "fg": "$color.surface-active-fg", "bg": "$color.surface-active", "label": "active selection text" },
+    { "fg": "$color.input-fg", "bg": "$color.input-bg", "label": "input text on input background" },
+    { "fg": "$color.dropdown-fg", "bg": "$color.dropdown-bg", "label": "dropdown text on dropdown background" },
+    { "fg": "$color.menu-fg", "bg": "$color.menu-bg", "label": "menu text on menu background" },
+    { "fg": "$color.menu-sel-fg", "bg": "$color.menu-sel-bg", "label": "selected menu item text" },
+    { "fg": "$color.btn-fg", "bg": "$color.btn-bg", "label": "primary button text" },
+    { "fg": "$color.btn-fg", "bg": "$color.btn-hover", "label": "primary button hover text" },
+    { "fg": "$color.btn-fg", "bg": "$color.accent-bg", "label": "accent button text" },
+    { "fg": "$color.btn-fg", "bg": "$color.accent-hover", "label": "accent button hover text" },
+    { "fg": "$color.btn-fg", "bg": "$color.sidebar-accent-bg", "label": "sidebar accent button text" },
+    { "fg": "$color.btn-fg", "bg": "$color.sidebar-accent-hover", "label": "sidebar accent button hover text" },
+    { "fg": "$color.btn-secondary-fg", "bg": "$color.btn-secondary-bg", "label": "secondary button text" },
+    { "fg": "$color.btn-secondary-fg", "bg": "$color.btn-secondary-hover", "label": "secondary button hover text" },
+    { "fg": "$color.error-fg", "bg": "$color.bg", "label": "error text on background" },
+    { "fg": "$color.error-text", "bg": "$color.bg", "label": "semantic error text on background" },
+    { "fg": "$color.error-text", "bg": "$color.surface", "label": "semantic error text on surface" },
+    { "fg": "$color.warn-text", "bg": "$color.bg", "label": "semantic warn text on background" },
+    { "fg": "$color.warn-text", "bg": "$color.surface", "label": "semantic warn text on surface" },
+    { "fg": "$color.info-text", "bg": "$color.bg", "label": "semantic info text on background" },
+    { "fg": "$color.info-text", "bg": "$color.surface", "label": "semantic info text on surface" },
+    { "fg": "$color.success-text", "bg": "$color.bg", "label": "semantic success text on background" },
+    { "fg": "$color.success-text", "bg": "$color.surface", "label": "semantic success text on surface" },
+    { "fg": "$color.pq-ok-text", "bg": "$color.bg", "label": "PQ ok text on background" },
+    { "fg": "$color.pq-ok-text", "bg": "$color.surface", "label": "PQ ok text on surface" },
+    { "fg": "$color.notif-fg", "bg": "$color.notif-bg", "label": "toast notification text" }
+  ],
+  "budget": {
+    "maxKb": 230,
+    "maxGzipKb": 32,
+    "maxUtilityPct": 3,
+    "maxUtilityKb": 5
+  },
+  "entries": [
+    {
+      "name": "core",
+      "out": "assets/webview/css/core.css",
+      "content": ["src/webview/page.ts"],
+      "minify": true,
+      "treeShakeTemplates": true,
+      "budget": { "maxKb": 8 }
+    },
+    {
+      "name": "languagePicker",
+      "out": "assets/webview/css/languagePicker.css",
+      "content": ["src/localizationCore.ts"],
+      "minify": true,
+      "treeShakeTemplates": true,
+      "budget": { "maxKb": 12 }
+    },
+    {
+      "name": "globalSettings",
+      "out": "assets/webview/css/globalSettings.css",
+      "content": [
+        "assets/webview/globalSettings.html",
+        "assets/webview/globalSettings.js",
+        "src/globalSettingsWebview.ts",
+        "src/webview/page.ts"
+      ],
+      "minify": true,
+      "treeShakeTemplates": true,
+      "budget": { "maxKb": 22 }
+    },
+    {
+      "name": "sidebar",
+      "out": "assets/webview/css/sidebar.css",
+      "content": ["src/xlideSidebar.ts", "src/xlideSidebarModel.ts"],
+      "minify": true,
+      "treeShakeTemplates": true,
+      "budget": { "maxKb": 24 }
+    },
+    {
+      "name": "projectAnalysis",
+      "out": "assets/webview/css/projectAnalysis.css",
+      "content": [
+        "assets/webview/projectAnalysis.html",
+        "assets/webview/projectAnalysis.js",
+        "src/projectAnalysisWebview.ts",
+        "src/webview/page.ts"
+      ],
+      "minify": true,
+      "treeShakeTemplates": true,
+      "budget": { "maxKb": 28 }
+    },
+    {
+      "name": "moduleDependencyGraph",
+      "out": "assets/webview/css/moduleDependencyGraph.css",
+      "content": [
+        "assets/webview/moduleDependencyGraph.html",
+        "assets/webview/moduleDependencyGraph.js",
+        "src/moduleDependencyGraphWebview.ts",
+        "src/webview/page.ts"
+      ],
+      "minify": true,
+      "treeShakeTemplates": true,
+      "budget": { "maxKb": 32 }
+    },
+    {
+      "name": "projectHealth",
+      "out": "assets/webview/css/projectHealth.css",
+      "content": [
+        "assets/webview/projectHealth.html",
+        "assets/webview/projectHealth.js",
+        "src/projectHealthWebview.ts",
+        "src/webview/page.ts"
+      ],
+      "minify": true,
+      "treeShakeTemplates": true,
+      "budget": { "maxKb": 24 }
+    },
+    {
+      "name": "objectBrowser",
+      "out": "assets/webview/css/objectBrowser.css",
+      "content": [
+        "assets/webview/objectBrowser.html",
+        "assets/webview/objectBrowser.js",
+        "src/vbaObjectBrowserWebview.ts",
+        "src/webview/page.ts"
+      ],
+      "minify": true,
+      "treeShakeTemplates": true,
+      "budget": { "maxKb": 24 }
+    },
+    {
+      "name": "vbaTests",
+      "out": "assets/webview/css/vbaTests.css",
+      "content": [
+        "assets/webview/vbaTests.html",
+        "assets/webview/vbaTests.js",
+        "src/vbaTestsWebview.ts",
+        "src/webview/page.ts"
+      ],
+      "minify": true,
+      "treeShakeTemplates": true,
+      "budget": { "maxKb": 20 }
+    },
+    {
+      "name": "vbaTestResults",
+      "out": "assets/webview/css/vbaTestResults.css",
+      "content": [
+        "assets/webview/vbaTestResults.html",
+        "assets/webview/vbaTestResults.js",
+        "src/vbaTestResultsWebview.ts",
+        "src/webview/page.ts"
+      ],
+      "minify": true,
+      "treeShakeTemplates": true,
+      "budget": { "maxKb": 18 }
+    },
+    {
+      "name": "moduleSync",
+      "out": "assets/webview/css/moduleSync.css",
+      "content": [
+        "assets/webview/moduleSync.html",
+        "assets/webview/moduleSync.js",
+        "src/moduleSyncWebview.ts",
+        "src/webview/page.ts"
+      ],
+      "minify": true,
+      "treeShakeTemplates": true,
+      "budget": { "maxKb": 26 }
+    },
+    {
+      "name": "moduleSearch",
+      "out": "assets/webview/css/moduleSearch.css",
+      "content": [
+        "assets/webview/moduleSearch.html",
+        "assets/webview/moduleSearch.js",
+        "src/moduleSearchPanel.ts",
+        "src/webview/page.ts"
+      ],
+      "minify": true,
+      "treeShakeTemplates": true,
+      "budget": { "maxKb": 15 }
+    },
+    {
+      "name": "shapeEditor",
+      "out": "assets/webview/css/shapeEditor.css",
+      "content": [
+        "assets/webview/shapeEditor.html",
+        "assets/webview/shapeEditor.js",
+        "src/shapeEditor.ts",
+        "src/webview/page.ts"
+      ],
+      "minify": true,
+      "treeShakeTemplates": true,
+      "budget": { "maxKb": 20 }
+    },
+    {
+      "name": "pqEditor",
+      "out": "assets/webview/css/pqEditor.css",
+      "content": [
+        "assets/webview/pqEditor.html",
+        "assets/webview/pqEditor.js",
+        "src/powerQuery/pqEditorHtml.ts",
+        "src/powerQuery/pqEditorWebview.ts",
+        "src/webview/page.ts"
+      ],
+      "minify": true,
+      "treeShakeTemplates": true,
+      "budget": { "maxKb": 38 }
+    },
+    {
+      "name": "formDesigner",
+      "out": "assets/webview/css/formDesigner.css",
+      "content": ["assets/webview/formDesigner.js", "src/vba/oforms/preview.ts", "src/webview/formDesignerHost.ts"],
+      "minify": true,
+      "treeShakeTemplates": true,
+      "budget": { "maxKb": 34 }
+    }
+  ],
   "lint": {
     "forbidVarPrefixes": {
       "prefixes": ["--vscode-"],
@@ -16,10 +242,53 @@
       "enabled": true,
       "allowFiles": ["tokens.sf.css", "formDesignerCanvas.sf.css"]
     },
-    "maxFileLines": 999,
-    "preferLogicalProperties": true,
+    "maxFileLines": 700,
+    "preferLogicalProperties": {
+      "enabled": true,
+      "includeUtilities": true
+    },
     "noDuplicates": true,
     "cascadeShadowing": true,
-    "layoutSafety": true
+    "layoutSafety": true,
+    "noRawZIndex": true,
+    "preferColorPipe": true,
+    "preferAlphaPipe": true,
+    "noContainerOpacity": {
+      "enabled": true,
+      "ignoreSelectors": [".ctl.dragging"]
+    },
+    "noInlineStyles": {
+      "enabled": true,
+      "mode": "physical-only",
+      "forbidPhysicalProperties": true,
+      "forbidStaticColors": true,
+      "allowFiles": ["formDesigner.js", "moduleSync.js"]
+    },
+    "noDeadClasses": {
+      "enabled": true,
+      "ignoreDomQueryHooks": true,
+      "ignoreClasses": ["cls", "badgeClass"]
+    },
+    "forbidClassesOnDataSf": [
+      "actionButton",
+      "primaryButton",
+      "secondaryButton",
+      "kindFilter",
+      "ratingFilter",
+      "kindBadge",
+      "ratingBadge",
+      "listEmpty",
+      "emptyState"
+    ],
+    "validateSlotContracts": {
+      "enabled": true,
+      "warnUnstyledSiblings": true
+    },
+    "warnDynamicSf": true,
+    "unusedCssSelectors": true,
+    "unusedTokens": true,
+    "unusedTemplates": true,
+    "unusedMacros": true,
+    "unusedKeyframes": true
   }
 }

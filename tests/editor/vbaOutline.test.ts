@@ -215,4 +215,86 @@ describe('vbaOutlineCore', () => {
         expect(findActiveOutlineNodeByLine(roots, 20)?.symbol.name).toBe('Compute');
         expect(findActiveOutlineNodeByLine(roots, 28)?.symbol.name).toBe('RunDemo');
     });
+
+    it('groups module symbols and procedure-internal locals recursively inside custom regions', () => {
+        const source = [
+            'Option Explicit', // 0
+            "'@Region Declarations", // 1
+            'Private Type MyRec', // 2
+            '    Id As Long', // 3
+            'End Type', // 4
+            "'@End Region", // 5
+            '', // 6
+            "'@Region Helper Functions", // 7
+            'Public Sub Main()', // 8
+            "    '@Region Setup", // 9
+            '    Dim x As Long', // 10
+            "    '@Region Inner", // 11
+            '    x = 1', // 12
+            "    '@End Region", // 13
+            "    '@End Region", // 14
+            'End Sub', // 15
+            '', // 16
+            'Private Function Calc() As Long', // 17
+            '    Calc = 1', // 18
+            'End Function', // 19
+            "'@End Region", // 20
+            '', // 21
+            "'#region", // 22
+            'Public Sub 集計()', // 23
+            'End Sub', // 24
+            "'#endregion", // 25
+            '', // 26
+            'Public Sub Outside()', // 27
+            'End Sub', // 28
+        ].join('\r\n');
+
+        const symbols = documentOutlineSymbolsForSource('RegionMod', 'standard', source);
+        expect(symbols.map((s) => [s.kind, s.name])).toEqual([
+            ['region', 'Declarations'],
+            ['region', 'Helper Functions'],
+            ['region', '(unnamed region)'],
+            ['sub', 'Outside'],
+        ]);
+        expect(symbols[0].children.map((c) => [c.kind, c.name])).toEqual([['type', 'MyRec']]);
+        expect(symbols[1].children.map((c) => [c.kind, c.name])).toEqual([
+            ['sub', 'Main'],
+            ['function', 'Calc'],
+        ]);
+
+        // Procedure-internal region Setup nests inside Main and absorbs Local x and Inner sub-region.
+        const main = symbols[1].children[0];
+        expect(main.children.map((c) => [c.kind, c.name])).toEqual([['region', 'Setup']]);
+        expect(main.children[0].children.map((c) => [c.kind, c.name])).toEqual([
+            ['localVariable', 'x'],
+            ['region', 'Inner'],
+        ]);
+        expect(symbols[2].children.map((c) => [c.kind, c.name])).toEqual([['sub', '集計']]);
+
+        // Region icon, tooltip, recursive sorting, and cursor lookup through region wrappers.
+        const roots = buildOutlineTree(symbols, source, 'code');
+        expect(outlineSymbolIcon(roots[0].symbol)).toEqual({
+            type: 'theme',
+            icon: 'fold',
+            colorId: 'symbolIcon.namespaceForeground',
+        });
+        expect(outlineNodeTooltip(roots[0])).toBe('Region Declarations (lines 2-6)');
+        // Cursor inside Calc resolves to Calc (not the outer Helper Functions region).
+        expect(findActiveOutlineNodeByLine(roots, 18)?.symbol.name).toBe('Calc');
+        // Cursor on blank line between Main and Calc resolves to the enclosing region.
+        expect(findActiveOutlineNodeByLine(roots, 16)?.symbol.name).toBe('Helper Functions');
+        // Cursor on Outside resolves directly to Outside.
+        expect(findActiveOutlineNodeByLine(roots, 27)?.symbol.name).toBe('Outside');
+
+        // Sorting by name sorts top-level regions AND members inside each region.
+        const byName = orderOutlineSymbols(symbols, 'name');
+        expect(byName.map((s) => s.name)).toEqual([
+            '(unnamed region)',
+            'Declarations',
+            'Helper Functions',
+            'Outside',
+        ]);
+        const helpersSorted = byName.find((s) => s.name === 'Helper Functions')!;
+        expect(helpersSorted.children.map((c) => c.name)).toEqual(['Calc', 'Main']);
+    });
 });

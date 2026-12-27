@@ -1,21 +1,19 @@
 /* XLIDE Global Settings webview styles (StarfallCSS). */
 
-@template xlide-settings-page {
-  @use xlide-page;
-
+@template xlide-settings-page extends xlide-webview-page {
   & .shell {
     max-width: 1120px;
     margin: 0 auto;
-    padding: 24px;
+    padding: $space.6;
   }
 
   & .pageHeader {
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
-    gap: 16px;
+    gap: $space.4;
     padding-bottom: 18px;
-    border-bottom: 1px solid var(--sf-color-border);
+    border-bottom: 1px solid $color.border;
   }
 
   & h1,
@@ -26,7 +24,7 @@
   }
 
   & h1 {
-    font-size: 24px;
+    font-size: $text.2xl;
     line-height: 1.35;
   }
 
@@ -46,10 +44,10 @@
     justify-content: center;
     width: 15px;
     height: 15px;
-    margin-inline-start: 6px;
+    margin-inline-start: $space.1.5;
     border-radius: 50%;
-    border: 1px solid var(--sf-color-muted);
-    color: var(--sf-color-muted);
+    border: 1px solid $color.muted;
+    color: $color.muted;
     font-family: Georgia, "Times New Roman", serif;
     font-size: 10px;
     font-weight: 700;
@@ -62,8 +60,8 @@
 
   & .infoBubble:hover,
   & .infoBubble:focus {
-    border-color: var(--sf-color-focus);
-    color: var(--sf-color-fg);
+    border-color: $color.focus;
+    color: $color.fg;
     outline: none;
   }
 
@@ -72,11 +70,11 @@
   & .description,
   & .code,
   & .empty {
-    color: var(--sf-color-muted);
+    color: $color.muted;
   }
 
   & .subtitle {
-    margin-top: 4px;
+    margin-top: $space.1;
   }
 
   & .section {
@@ -87,16 +85,16 @@
     display: flex;
     align-items: baseline;
     justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 10px;
-    padding-bottom: 6px;
-    border-bottom: 1px solid var(--sf-color-border);
+    gap: $space.3;
+    margin-bottom: $space.2.5;
+    padding-bottom: $space.1.5;
+    border-bottom: 1px solid $color.border;
   }
 
   & .grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
-    gap: 12px;
+    gap: $space.3;
   }
 
   & .card {
@@ -113,11 +111,11 @@
     display: flex;
     flex-wrap: nowrap;
     justify-content: space-between;
-    gap: 12px;
+    gap: $space.3;
     align-items: flex-start;
     padding: 12px 14px;
-    border-bottom: 1px solid var(--sf-color-border);
-    background: var(--sf-color-surface-elevated);
+    border-bottom: 1px solid $color.border;
+    background: $color.surface-elevated;
   }
 
   & [data-reset-setting] {
@@ -126,7 +124,7 @@
   }
 
   & .cardBody {
-    padding: 14px;
+    padding: $space.3.5;
   }
 
   & .titleBlock {
@@ -135,30 +133,29 @@
   }
 
   & .source {
-    margin-top: 2px;
-    font-size: 12px;
+    margin-top: $space.0.5;
+    font-size: $text.xs;
   }
 
   & .problem {
-    margin-top: 10px;
-    border-inline-start: 3px solid var(--sf-color-error);
+    margin-top: $space.2.5;
+    border-inline-start: 3px solid $color.error;
     padding-inline-start: 9px;
-    color: var(--sf-color-error);
+    color: $color.error-text;
   }
 
   & .problemBanner {
-    margin-top: 14px;
-    border: 1px solid var(--sf-color-error);
-    border-radius: var(--sf-radius-md);
+    margin-top: $space.3.5;
+    border: 1px solid $color.error;
+    border-radius: $radius.md;
     padding: 10px 12px;
-    color: var(--sf-color-error);
-    background: color-mix(in srgb, var(--sf-color-error) 8%, transparent);
+    color: $color.error-text;
+    background: $color.error | alpha(8%);
   }
 
   & input[type="text"],
   & input[type="search"],
   & select {
-    @include xlide-input;
     width: 100%;
     min-width: 0;
     min-height: 32px;
@@ -175,19 +172,8 @@
   & input:focus,
   & select:focus,
   & button:focus {
-    outline: 1px solid var(--sf-color-focus);
+    outline: 1px solid $color.focus;
     outline-offset: 2px;
-  }
-
-  & button {
-    @include xlide-btn-base;
-    @include xlide-btn-secondary;
-    padding: 4px 8px;
-    min-height: 26px;
-  }
-
-  & button:hover {
-    background: var(--sf-color-btn-secondary-hover);
   }
 
   & .checkRow,
@@ -195,7 +181,7 @@
   & .ruleRow,
   & .overrideRow {
     display: grid;
-    gap: 10px;
+    gap: $space.2.5;
     align-items: center;
   }
 
@@ -206,13 +192,13 @@
 
   & .checkRow input {
     flex-shrink: 0;
-    margin-top: 2px;
+    margin-top: $space.0.5;
   }
 
   & .severitySet {
     display: flex;
     flex-wrap: wrap;
-    gap: 10px;
+    gap: $space.2.5;
   }
 
   & .severityRow {
@@ -220,24 +206,24 @@
   }
 
   & .ruleTools {
-    margin-bottom: 10px;
+    margin-bottom: $space.2.5;
   }
 
   & .ruleList,
   & .overrideList {
     display: grid;
-    gap: 8px;
+    gap: $space.2;
     max-height: 430px;
     overflow: auto;
-    padding-inline-end: 4px;
+    padding-inline-end: $space.1;
   }
 
   & .ruleRow {
     grid-template-columns: 18px minmax(0, 1fr) auto;
-    border: 1px solid var(--sf-color-border);
-    border-radius: var(--sf-radius-sm);
-    padding: 8px;
-    background: var(--sf-color-bg);
+    border: 1px solid $color.border;
+    border-radius: $radius.sm;
+    padding: $space.2;
+    background: $color.bg;
   }
 
   & .ruleTitle {
@@ -247,30 +233,30 @@
 
   & .code {
     @include xlide-ltr-isolate;
-    font-family: var(--sf-font-mono);
-    font-size: 12px;
+    font-family: $font.mono;
+    font-size: $text.xs;
     overflow-wrap: anywhere;
   }
 
   & .tagSet {
     display: flex;
-    gap: 6px;
+    gap: $space.1.5;
     flex-wrap: wrap;
     justify-content: flex-end;
   }
 
   & .tag {
-    @include xlide-badge($radius: var(--sf-radius-sm), $size: 12px, $weight: 400);
-    border: 1px solid var(--sf-color-border);
+    border: 1px solid $color.border;
+    border-radius: $radius.sm;
+    font-size: $text.xs;
+    font-weight: 400;
     padding: 2px 6px;
-    color: var(--sf-color-fg);
-    background: var(--sf-color-surface-elevated);
-    white-space: nowrap;
+    background: $color.surface-elevated;
   }
 
   & .overrideRow {
     grid-template-columns: minmax(0, 1fr) minmax(160px, 260px);
-    border-bottom: 1px solid var(--sf-color-border);
+    border-bottom: 1px solid $color.border;
     padding: 8px 0;
   }
 
@@ -278,9 +264,9 @@
     border-bottom: 0;
   }
 
-  @media (max-width: 640px) {
+  @container (max-width: 640px) {
     & .shell {
-      padding: 16px;
+      padding: $space.4;
     }
 
     & .pageHeader,

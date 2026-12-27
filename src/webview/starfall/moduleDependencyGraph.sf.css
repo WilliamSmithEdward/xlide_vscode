@@ -1,0 +1,649 @@
+/* XLIDE Module Dependency Graph webview styles (StarfallCSS). */
+
+@template xlide-dep-graph-page extends xlide-webview-page {
+  & button,
+  & input {
+    font: inherit;
+  }
+
+  & .shell {
+    min-height: 100vh;
+    height: 100vh;
+    display: grid;
+    grid-template-rows: auto auto auto auto 1fr;
+    overflow: hidden;
+  }
+
+  & .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: $space.4;
+    padding-block: $space.3.5;
+    padding-inline: 18px;
+    border-block-end: 1px solid $color.border;
+  }
+
+  & .headerIdentity {
+    min-width: 0;
+  }
+
+  & h1 {
+    margin: 0;
+    font-size: $text.base;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
+  & .subtle {
+    @include xlide-ltr-isolate;
+    @include xlide-truncate;
+    color: $color.muted;
+    margin-block-start: 2px;
+  }
+
+  & .headerActions {
+    @include xlide-flex-wrap(8px);
+    justify-content: flex-end;
+    flex-shrink: 0;
+  }
+
+  & .segmentBtn {
+    @include xlide-btn-base($border: 1px solid $color.btn-panel-border);
+    @include xlide-btn-secondary;
+    padding-block: 5px;
+    padding-inline: $space.2.5;
+  }
+
+  & .segmentBtn:hover:not(:disabled) {
+    @include xlide-btn-secondary-hover;
+  }
+
+  & .segmentBtn:disabled {
+    @include xlide-disabled-btn;
+  }
+
+  & .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+    gap: $space.2.5;
+    padding-block: $space.2.5;
+    padding-inline: 18px;
+    background: $color.bg;
+    border-block-end: 1px solid $color.border;
+  }
+
+  & .stat {
+    min-width: 0;
+  }
+
+  & .stat.statAlert {
+    border-color: $color.error-border;
+    background: $color.surface | mix($color.error-bg, 32%);
+  }
+
+  & .stat.statAlert strong {
+    color: $color.error-fg;
+  }
+
+  & .cycleBanner {
+    display: grid;
+    gap: $space.1.5;
+    padding-block: $space.2.5;
+    padding-inline: 18px;
+    background: $color.surface | mix($color.error-bg, 36%);
+    border-block-end: 1px solid $color.error-border;
+  }
+
+  & .cycleBanner[hidden] {
+    display: none;
+  }
+
+  & .cycleBannerTitle {
+    color: $color.error-fg;
+    font-weight: 600;
+    font-size: $text.xs;
+  }
+
+  & .cycleChains {
+    @include xlide-flex-wrap(8px);
+  }
+
+  & .cycleChain {
+    @include xlide-flex-center(4px);
+    @include xlide-ltr-isolate;
+    flex-wrap: wrap;
+    padding-block: 3px;
+    padding-inline: $space.2;
+    border-radius: $radius.sm;
+    background: $color.bg;
+    border: 1px solid $color.error-border;
+  }
+
+  & .cycleModuleBtn {
+    border: 0;
+    padding-block: 1px;
+    padding-inline: $space.1;
+    border-radius: $radius.xs;
+    background: transparent;
+    color: $color.fg;
+    font-family: $font.mono;
+    font-size: $text.xs;
+    cursor: pointer;
+  }
+
+  & .cycleModuleBtn:hover {
+    background: $color.surface-hover;
+    color: $color.link;
+  }
+
+  & .cycleArrow {
+    color: $color.error-fg;
+    font-family: $font.mono;
+    font-size: 11px;
+  }
+
+  & .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 14px;
+    padding-block: $space.2.5;
+    padding-inline: 18px;
+    background: $color.surface;
+    border-block-end: 1px solid $color.border;
+  }
+
+  & .controlGroup {
+    @include xlide-flex-center(10px);
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+
+  & .toolbarEnd {
+    @include xlide-flex-center(14px);
+    flex-wrap: wrap;
+    margin-inline-start: auto;
+  }
+
+  & .segmented {
+    display: inline-flex;
+    border-radius: $radius.sm;
+    overflow: hidden;
+  }
+
+  & .segmentBtn {
+    border-radius: 0;
+  }
+
+  & .segmentBtn:first-child {
+    border-start-start-radius: $radius.sm;
+    border-end-start-radius: $radius.sm;
+  }
+
+  & .segmentBtn:last-child {
+    border-start-end-radius: $radius.sm;
+    border-end-end-radius: $radius.sm;
+    border-inline-start: 0;
+  }
+
+  & .segmentBtn.active {
+    color: $color.btn-fg;
+    border-color: $color.accent-border;
+    background: $color.accent-bg;
+    font-weight: 600;
+  }
+
+  & .segmentBtn.active:hover {
+    color: $color.btn-fg;
+    background: $color.accent-hover;
+  }
+
+  & .controlCheck {
+    @include xlide-flex-center(6px);
+    color: $color.fg;
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+  }
+
+  & .controlCheck:has(input:disabled) {
+    color: $color.muted;
+    cursor: default;
+  }
+
+  & .searchInput {
+    min-width: 170px;
+  }
+
+  & .legend {
+    @include xlide-flex-center(10px);
+    color: $color.muted;
+    font-size: $text.xs;
+  }
+
+  & .legendItem {
+    @include xlide-flex-center(5px);
+    white-space: nowrap;
+  }
+
+  & .legendSwatch {
+    width: 10px;
+    height: 10px;
+    border-radius: $radius.2xs;
+    display: inline-block;
+  }
+
+  & .legendCycle {
+    background: $color.surface-elevated | mix($color.error, 24%);
+    border: 1.5px solid $color.error;
+  }
+
+  & .legendHub {
+    background: $color.surface-elevated | mix($color.info, 22%);
+    border: 1.5px solid $color.info;
+  }
+
+  & .legendIsolated {
+    background: $color.surface-elevated;
+    border: 1.5px dashed $color.muted;
+  }
+
+  & .zoomControls {
+    @include xlide-flex-center(6px);
+  }
+
+  & .zoomPercent {
+    min-inline-size: 42px;
+    text-align: center;
+    font-family: $font.mono;
+    font-size: $text.xs;
+    color: $color.muted;
+  }
+
+  & .workspace {
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 1fr minmax(260px, 320px);
+    gap: $space.3;
+    padding: $space.3;
+    background: $color.bg;
+  }
+
+  & .workspace.inspectorCollapsed {
+    grid-template-columns: 1fr auto;
+  }
+
+  & .canvasPane {
+    min-width: 0;
+    min-height: 0;
+    display: grid;
+    overflow: hidden;
+    background: $color.bg;
+  }
+
+  & .graphStage {
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+    display: grid;
+    place-items: safe center;
+    padding: $space.4;
+    cursor: grab;
+  }
+
+  & .graphStage.panning {
+    cursor: grabbing;
+    user-select: none;
+  }
+
+  & .depgraph-svg {
+    display: block;
+    user-select: none;
+  }
+
+  & .depgraph-edge {
+    fill: none;
+    stroke: $color.muted;
+    stroke-width: 1.5;
+    stroke-opacity: 0.52;
+    transition: stroke-opacity $duration.fast ease, stroke-width $duration.fast ease;
+  }
+
+  & .depgraph-edge-cycle {
+    stroke: $color.error;
+    stroke-dasharray: 5 3;
+    stroke-width: 2;
+    stroke-opacity: 0.92;
+  }
+
+  & .depgraph-edge-focused,
+  & .depgraph-edge-hovered {
+    stroke: $color.link;
+    stroke-width: 2.25;
+    stroke-opacity: 1;
+  }
+
+  & .depgraph-edge-cycle.depgraph-edge-focused,
+  & .depgraph-edge-cycle.depgraph-edge-hovered {
+    stroke: $color.error;
+    stroke-width: 2.5;
+    stroke-opacity: 1;
+  }
+
+  & .depgraph-arrow {
+    fill: $color.muted;
+  }
+
+  & .depgraph-arrow-cycle {
+    fill: $color.error;
+  }
+
+  & .depgraph-arrow-focused {
+    fill: $color.link;
+  }
+
+  & .depgraph-node {
+    cursor: pointer;
+    transition: fill-opacity $duration.fast ease, stroke-opacity $duration.fast ease;
+  }
+
+  & .depgraph-node .depgraph-node-backdrop {
+    fill: $color.bg;
+    fill-opacity: 1;
+    stroke: none;
+  }
+
+  & .depgraph-node .depgraph-node-box {
+    fill: $color.surface-elevated;
+    stroke: $color.border;
+    stroke-width: 1.25;
+  }
+
+  & .depgraph-node:hover .depgraph-node-box {
+    fill: $color.surface-elevated | mix($color.focus, 20%);
+    stroke: $color.focus;
+    stroke-width: 1.75;
+  }
+
+  & .depgraph-node:focus-visible {
+    outline: none;
+  }
+
+  & .depgraph-node:focus-visible .depgraph-node-box {
+    stroke: $color.focus;
+    stroke-width: 2.25;
+  }
+
+  & .depgraph-node-hub .depgraph-node-box {
+    fill: $color.surface-elevated | mix($color.info, 16%);
+    stroke: $color.info;
+    stroke-width: 1.6;
+  }
+
+  & .depgraph-node-hub:hover .depgraph-node-box {
+    fill: $color.surface-elevated | mix($color.info, 28%);
+    stroke: $color.focus;
+    stroke-width: 1.85;
+  }
+
+  & .depgraph-node-cycle .depgraph-node-box {
+    fill: $color.surface-elevated | mix($color.error, 18%);
+    stroke: $color.error;
+    stroke-width: 1.8;
+  }
+
+  & .depgraph-node-cycle:hover .depgraph-node-box {
+    fill: $color.surface-elevated | mix($color.error, 30%);
+    stroke: $color.error;
+    stroke-width: 2.1;
+  }
+
+  & .depgraph-node-isolated .depgraph-node-box {
+    fill: $color.surface;
+    stroke-dasharray: 4 3;
+  }
+
+  & .depgraph-node-isolated:hover .depgraph-node-box {
+    fill: $color.surface-elevated | mix($color.focus, 16%);
+    stroke: $color.focus;
+  }
+
+  & .depgraph-node-focused .depgraph-node-box,
+  & .depgraph-node-focused:hover .depgraph-node-box {
+    fill: $color.surface-active;
+    stroke: $color.focus;
+    stroke-width: 2.25;
+  }
+
+  & .depgraph-node text {
+    fill: $color.fg;
+    font-size: $text.xs;
+    font-family: $font.ui;
+    pointer-events: none;
+  }
+
+  & .depgraph-node-focused text {
+    fill: $color.surface-active-fg;
+    font-weight: 600;
+  }
+
+  & .depgraph-edge.depgraph-dimmed {
+    stroke-opacity: 0.18;
+  }
+
+  & .depgraph-node.depgraph-dimmed .depgraph-node-box,
+  & .depgraph-node.depgraph-dimmed text {
+    fill-opacity: 0.45;
+    stroke-opacity: 0.48;
+  }
+
+  & .inspector {
+    min-width: 0;
+    min-height: 0;
+    display: grid;
+    grid-template-rows: auto 1fr;
+    border: 1px solid $color.border;
+    border-radius: $radius.md;
+    overflow: hidden;
+    background: $color.surface;
+  }
+
+  & .inspector.collapsed {
+    align-self: start;
+  }
+
+  & .inspector.collapsed .inspectorHeader {
+    border-block-end: 0;
+  }
+
+  & .inspector.collapsed .inspectorBody {
+    display: none;
+  }
+
+  & .inspector.collapsed .inspectorHeader h2 {
+    display: none;
+  }
+
+  & .inspectorHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: $space.2.5;
+    padding-block: $space.2.5;
+    padding-inline: $space.3.5;
+    border-block-end: 1px solid $color.border;
+  }
+
+  & .inspectorHeader h2 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: $color.sidebar-title;
+  }
+
+  & .inspectorBody {
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+    padding: $space.3.5;
+    display: flex;
+    flex-direction: column;
+    gap: $space.3.5;
+  }
+
+  & .inspectorModuleHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: $space.2.5;
+  }
+
+  & .inspectorModuleName {
+    @include xlide-ltr-isolate;
+    @include xlide-truncate;
+    min-width: 0;
+    font-size: 15px;
+    font-weight: 600;
+    color: $color.fg;
+  }
+
+  & .inspectorBadges {
+    @include xlide-flex-wrap(6px);
+  }
+
+  & .inspectorCycleWarning {
+    padding-block: $space.2;
+    padding-inline: $space.2.5;
+    border-radius: $radius.sm;
+    border: 1px solid $color.error-border;
+    background: $color.error-bg | alpha(42%);
+    color: $color.error-text;
+    font-size: $text.xs;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+
+  & .inspectorMeta {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: $space.2;
+  }
+
+  & .inspectorMetaItem {
+    @include xlide-surface($bg: $color.bg);
+    min-width: 0;
+    padding-block: $space.2;
+    padding-inline: $space.2.5;
+    display: grid;
+    gap: $space.0.5;
+  }
+
+  & .inspectorMetaLabel {
+    @include xlide-truncate;
+    color: $color.muted;
+    font-size: 11px;
+  }
+
+  & .inspectorMetaValue {
+    font-size: 15px;
+    font-weight: 600;
+    color: $color.fg;
+  }
+
+  & .inspectorSection {
+    display: grid;
+    gap: $space.2;
+  }
+
+  & .inspectorSection h3 {
+    margin: 0;
+    font-size: $text.xs;
+    font-weight: 600;
+    color: $color.muted;
+  }
+
+  & .inspectorMuted {
+    color: $color.muted;
+    font-size: $text.xs;
+  }
+
+  & .inspectorList {
+    display: grid;
+    gap: $space.1.5;
+  }
+
+  & .inspectorPeerBtn {
+    @include xlide-surface($bg: $color.bg);
+    width: 100%;
+    padding-block: 7px;
+    padding-inline: $space.2.5;
+    display: grid;
+    gap: 3px;
+    text-align: start;
+    color: $color.fg;
+    cursor: pointer;
+  }
+
+  & .inspectorPeerBtn:hover {
+    background: $color.surface-hover;
+    border-color: $color.focus;
+  }
+
+  & .inspectorPeerBtn.isCycle {
+    border-color: $color.error-border;
+  }
+
+  & .inspectorPeerTop {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: $space.2;
+    min-width: 0;
+  }
+
+  & .inspectorPeerName {
+    @include xlide-ltr-isolate;
+    @include xlide-truncate;
+    min-width: 0;
+    font-weight: 600;
+  }
+
+  & .inspectorPeerCount {
+    color: $color.muted;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  & .inspectorPeerCalls {
+    @include xlide-ltr-isolate;
+    @include xlide-truncate;
+    color: $color.muted;
+    font-family: $font.mono;
+    font-size: 11px;
+  }
+
+  @motion-reduce {
+    & .depgraph-edge,
+    & .depgraph-node {
+      transition: none;
+    }
+  }
+
+  @container (max-width: 860px) {
+    & .shell {
+      height: auto;
+      overflow: visible;
+    }
+
+    & .workspace,
+    & .workspace.inspectorCollapsed {
+      grid-template-columns: 1fr;
+    }
+
+    & .graphStage {
+      min-height: 320px;
+    }
+  }
+}

@@ -12,6 +12,14 @@ import { ANALYSIS_SUPPRESSION_DIRECTIVE_CODE, statementLineStart } from '../diag
 import { diagnosticSuppressionScopesForCode } from '../diagnostics/ruleMetadata';
 import type { VbaDiagnosticData } from '../diagnostics/analyzeModule';
 import { t } from '../i18n';
+import {
+	createLazyModuleParser,
+	declareLoopVariableData,
+	declareUndeclaredVariableData,
+	repositionDeclareVariableEdit,
+	type DeclareVariablePosition,
+	type DeclareVariableQuickFixData,
+} from './declareVariableQuickFix';
 
 export interface VbaDiagnosticCodeActionInput {
 	code: string;
@@ -22,6 +30,7 @@ export interface VbaDiagnosticCodeActionInput {
 	expectedCloseReplacementSpan?: Span;
 	expectedCloseReplacementText?: string;
 	includeSuppressionAction?: boolean;
+	declareVariablePosition?: DeclareVariablePosition;
 	data?: VbaDiagnosticData;
 }
 
@@ -101,7 +110,7 @@ function ruleSpecificDiagnosticCodeActions(
 		case 'unknown-call':
 			return createProcedureStubActions(diagnostic);
 		case 'undeclared-variable':
-			return declareVariableActions(diagnostic);
+			return declareVariableActions(source, diagnostic);
 		case 'unused-variable':
 			return removeDeclarationActions(diagnostic);
 		case 'unused-procedure':
@@ -281,9 +290,25 @@ function createProcedureStubActions(
  * (github.com/WilliamSmithEdward/xlide_vscode/issues/59).
  */
 function declareVariableActions(
+	source: string,
 	diagnostic: VbaDiagnosticCodeActionInput,
 ): VbaDiagnosticCodeAction[] {
-	const data = diagnostic.data?.declareVariable;
+	const position: DeclareVariablePosition = diagnostic.declareVariablePosition ?? 'top';
+	const getParsed = createLazyModuleParser(source);
+	let data: DeclareVariableQuickFixData | undefined;
+	if (diagnostic.data?.declareVariable) {
+		data = repositionDeclareVariableEdit(
+			source,
+			diagnostic.span,
+			diagnostic.data.declareVariable,
+			getParsed,
+			position,
+		);
+	} else if (!isLibraryUsedWithoutDotMessage(source, diagnostic)) {
+		data =
+			declareLoopVariableData(source, diagnostic.span, getParsed, position) ??
+			declareUndeclaredVariableData(source, diagnostic.span, getParsed, position);
+	}
 	if (!data) {
 		return [];
 	}
@@ -293,6 +318,21 @@ function declareVariableActions(
 		isPreferred: true,
 		edits: [data.edit],
 	}];
+}
+
+function isLibraryUsedWithoutDotMessage(
+	source: string,
+	diagnostic: VbaDiagnosticCodeActionInput,
+): boolean {
+	if (!diagnostic.message) {
+		return false;
+	}
+	const raw = source.slice(diagnostic.span.start, diagnostic.span.end).trim();
+	if (!raw) {
+		return false;
+	}
+	const name = raw.startsWith('[') && raw.endsWith(']') ? raw.slice(1, -1) : raw;
+	return diagnostic.message === t('vba.diag.libraryUsedWithoutDot', { name });
 }
 
 /**

@@ -768,11 +768,13 @@ describe('VBA language configuration', () => {
 			// served Excel: still contributed, marked deprecated, so a value a
 			// user already stored keeps working and is not flagged as unknown.
 			'xlide.attachToRunningExcel',
+			'xlide.codeLens.enabled',
 			'xlide.diagnostics.enabled',
 			'xlide.docs.enabled',
 			'xlide.docs.metadataGlob',
 			'xlide.editor.blockLayout',
 			'xlide.editor.continueCommentOnNewline',
+			'xlide.editor.declareVariablePosition',
 			'xlide.editor.mirrorCommentSpacing',
 			'xlide.excelIntegration.coordinationMode',
 			'xlide.excelIntegration.reopenAfterClose',
@@ -796,6 +798,7 @@ describe('VBA language configuration', () => {
 			'xlide.performance.trace',
 			'xlide.smartEnter.autoInsertOnErrorGoTo0',
 			'xlide.smartEnter.omitNextLoopVariable',
+			'xlide.templates.custom',
 			'xlide.vb6.codePage',
 		]);
 
@@ -963,6 +966,10 @@ describe('VBA language configuration', () => {
 			'xlide.analyzeProject',
 			'xlide.runVbaTests',
 			'xlide.exportReferenceMap',
+			'xlide.newModuleFromTemplate',
+			'xlide.openModuleDependencyGraph',
+			'xlide.openProjectHealth',
+			'xlide.openObjectBrowser',
 		]);
 
 		expect(rowOnly.filter((command) => !palette.has(command!) && !answersThePalette.has(command!))).toEqual([]);

@@ -28,6 +28,11 @@ import { workspaceEditFor } from './vbaWorkspaceEdit';
 import { analysisSourceForDocument, moduleLocationOfDocument } from './vbaDocumentLocation';
 import { HOST_LIBRARY_NAMES } from './analyzer/host/hostLibraries';
 import type { VbaHostToken } from './analyzer/host/hostRegistry';
+import { officeHostForPath } from './officeHostApps';
+import { xlideEditorDeclareVariablePositionFromConfig } from './globalSettings';
+import { stripVbaLineStringsAndComments, VBA_PROC_START_RE } from './vbaCallGraph';
+import { generateProcedureDocCommentEdit } from './vbaDocCommentGenerator';
+import { alignAsClauses, generateClassProperties, wrapProcedureInErrorHandler } from './vbaCodeGenerators';
 import { uiT } from './uiI18n';
 import './uiI18nCommandsCatalog';
 
@@ -61,8 +66,10 @@ export class VbaCodeActionProvider implements vscode.CodeActionProvider {
 
         let cachedSource: string | undefined;
         const getSource = (): string => (cachedSource ??= analysisSourceForDocument(document));
+        const isAutomatic = context.triggerKind === (vscode.CodeActionTriggerKind?.Automatic ?? 2);
+        const suppressBroadActions = isAutomatic && !context.only;
         const actions: vscode.CodeAction[] = [];
-        if (wantsAnalyzeCurrentModule && document.uri.scheme === XLIDE_SCHEME) {
+        if (!suppressBroadActions && wantsAnalyzeCurrentModule && document.uri.scheme === XLIDE_SCHEME) {
             const action = new vscode.CodeAction(
                 uiT('ui.commands.codeAction.analyzeCurrentModule'),
                 XLIDE_ANALYZE_CURRENT_MODULE_ACTION_KIND,
@@ -73,7 +80,7 @@ export class VbaCodeActionProvider implements vscode.CodeActionProvider {
             };
             actions.push(action);
         }
-        if (wantsExportCurrentModule && document.uri.scheme === XLIDE_SCHEME && !document.uri.authority) {
+        if (!suppressBroadActions && wantsExportCurrentModule && document.uri.scheme === XLIDE_SCHEME && !document.uri.authority) {
             const action = new vscode.CodeAction(
                 uiT('ui.commands.codeAction.exportCurrentModule'),
                 XLIDE_EXPORT_CURRENT_MODULE_ACTION_KIND,
@@ -88,12 +95,15 @@ export class VbaCodeActionProvider implements vscode.CodeActionProvider {
             // Extract Variable needs a selection; a bare caret, which every
             // cursor move asks about, reads no project facts.
             const typeContext = _range.isEmpty ? undefined : extractVariableTypeContext(document, this._projects);
-            actions.push(...refactorActions(document, _range, getSource, typeContext, context.only));
+            actions.push(...refactorActions(document, _range, getSource, typeContext, context.only, suppressBroadActions));
         }
         if (!wantsQuickFix || context.diagnostics.length === 0) {
             return actions;
         }
         const source = getSource();
+        const declareVariablePosition = xlideEditorDeclareVariablePositionFromConfig(
+            vscode.workspace.getConfiguration('xlide'),
+        ).value;
         let structuralDiagnostics: ReturnType<typeof analyzeVbaStructure> | undefined;
         for (const diagnostic of context.diagnostics) {
             if (!isXlideDiagnosticSource(diagnostic.source)) { continue; }
@@ -129,6 +139,7 @@ export class VbaCodeActionProvider implements vscode.CodeActionProvider {
                     end: document.offsetAt(diagnostic.range.end),
                 },
                 includeSuppressionAction: true,
+                declareVariablePosition,
                 data: (diagnostic as XlideDiagnosticWithData)[XLIDE_DIAGNOSTIC_DATA],
             });
             for (const fix of fixes) {
@@ -198,12 +209,23 @@ function caretTouchesIdentifierOnLine(document: vscode.TextDocument, position: v
     return /[\p{L}\p{M}\p{N}_]/u.test(at) || /[\p{L}\p{M}\p{N}_]/u.test(before);
 }
 
+function documentLineText(document: vscode.TextDocument, line: number, getSource: () => string): string {
+    if (typeof document.lineAt === 'function' && line >= 0 && line < document.lineCount) {
+        return document.lineAt(line).text;
+    }
+    const lines = getSource().split(/\r?\n/);
+    return lines[line] ?? '';
+}
+
+const CLASS_FIELD_DECL_LINE_RE = /^[ \t]*(?:Private|Dim)[ \t]+/i;
+
 function refactorActions(
     document: vscode.TextDocument,
     range: vscode.Range,
     getSource: () => string,
     typeContext: ExpressionTypeContext | undefined,
     only?: vscode.CodeActionKind,
+    suppressBroadActions = false,
 ): vscode.CodeAction[] {
     const out: vscode.CodeAction[] = [];
     const wantsExtract = !range.isEmpty && codeActionKindRequested(only, vscode.CodeActionKind.RefactorExtract);
@@ -236,16 +258,83 @@ function refactorActions(
         out.push(action);
     }
 
-    for (const [command, titleKey, kind] of [
-        ['xlide.refactor.implementInterface', 'ui.commands.codeAction.implementInterface', vscode.CodeActionKind.RefactorRewrite],
-        ['xlide.refactor.introduceParameter', 'ui.commands.codeAction.introduceParameter', vscode.CodeActionKind.RefactorRewrite],
-        ['xlide.refactor.moveToModule', 'ui.commands.codeAction.moveToModule', vscode.CodeActionKind.RefactorMove],
-    ] as const) {
-        if (!codeActionKindRequested(only, kind)) { continue; }
-        const title = uiT(titleKey);
-        const action = new vscode.CodeAction(title, kind);
-        action.command = { command, title };
-        out.push(action);
+    if (!suppressBroadActions) {
+        for (const [command, titleKey, kind] of [
+            ['xlide.refactor.implementInterface', 'ui.commands.codeAction.implementInterface', vscode.CodeActionKind.RefactorRewrite],
+            ['xlide.refactor.introduceParameter', 'ui.commands.codeAction.introduceParameter', vscode.CodeActionKind.RefactorRewrite],
+            ['xlide.refactor.moveToModule', 'ui.commands.codeAction.moveToModule', vscode.CodeActionKind.RefactorMove],
+        ] as const) {
+            if (!codeActionKindRequested(only, kind)) { continue; }
+            const title = uiT(titleKey);
+            const action = new vscode.CodeAction(title, kind);
+            action.command = { command, title };
+            out.push(action);
+        }
+    }
+
+    if (wantsRewrite) {
+        const startLine1 = range.start.line + 1;
+        const endLine1 = range.end.line + 1;
+        const cleanedStartLine = suppressBroadActions
+            ? stripVbaLineStringsAndComments(documentLineText(document, range.start.line, getSource))
+            : '';
+        const allowProcGenerators = !suppressBroadActions
+            || (range.isEmpty && VBA_PROC_START_RE.test(cleanedStartLine));
+        const allowClassProperties = !suppressBroadActions
+            || !range.isEmpty
+            || CLASS_FIELD_DECL_LINE_RE.test(cleanedStartLine);
+        const allowAlignAs = !suppressBroadActions || !range.isEmpty;
+
+        if (allowProcGenerators || allowClassProperties || allowAlignAs) {
+            const source = getSource();
+
+            if (allowProcGenerators && generateProcedureDocCommentEdit(source, startLine1).ok) {
+                const title = uiT('ui.commands.codeAction.generateDocComment');
+                const action = new vscode.CodeAction(title, vscode.CodeActionKind.RefactorRewrite);
+                action.command = { command: 'xlide.generateDocComment', title };
+                out.push(action);
+            }
+
+            if (allowProcGenerators && wrapProcedureInErrorHandler(source, startLine1).changed) {
+                const title = uiT('ui.commands.codeAction.wrapInErrorHandler');
+                const action = new vscode.CodeAction(title, vscode.CodeActionKind.RefactorRewrite);
+                action.command = { command: 'xlide.wrapInErrorHandler', title };
+                out.push(action);
+
+                const projectPath = moduleLocationOfDocument(document)?.projectPath;
+                const host = projectPath ? officeHostForPath(projectPath) : undefined;
+                if (host === undefined || host === 'excel' || host === 'word' || host === 'powerpoint' || host === 'access') {
+                    const guardTitle = uiT('ui.commands.codeAction.wrapInExcelStateGuard');
+                    const guardAction = new vscode.CodeAction(guardTitle, vscode.CodeActionKind.RefactorRewrite);
+                    guardAction.command = { command: 'xlide.wrapInExcelStateGuard', title: guardTitle };
+                    out.push(guardAction);
+                }
+            }
+
+            if (allowClassProperties && generateClassProperties(source, startLine1, endLine1).changed) {
+                const title = uiT('ui.commands.codeAction.generateClassProperties');
+                const action = new vscode.CodeAction(title, vscode.CodeActionKind.RefactorRewrite);
+                action.command = { command: 'xlide.generateClassProperties', title };
+                out.push(action);
+            }
+
+            if (allowAlignAs) {
+                const alignOpts = range.isEmpty ? {} : { startLine: startLine1, endLine: endLine1 };
+                if (alignAsClauses(source, alignOpts) !== source) {
+                    const title = uiT('ui.commands.codeAction.alignAsClauses');
+                    const action = new vscode.CodeAction(title, vscode.CodeActionKind.RefactorRewrite);
+                    action.command = { command: 'xlide.alignAsClauses', title };
+                    out.push(action);
+                }
+            }
+        }
+
+        if (!range.isEmpty) {
+            const title = uiT('ui.commands.codeAction.surroundWithRegion');
+            const action = new vscode.CodeAction(title, vscode.CodeActionKind.RefactorRewrite);
+            action.command = { command: 'xlide.surroundWithRegion', title };
+            out.push(action);
+        }
     }
     return out;
 }

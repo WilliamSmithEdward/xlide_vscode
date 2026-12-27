@@ -18,6 +18,12 @@ const CANONICAL_UI_COMMANDS_MESSAGES: Readonly<Record<string, string>> = {
     'ui.commands.codeAction.implementInterface': 'Implement Interface',
     'ui.commands.codeAction.introduceParameter': 'Introduce Parameter',
     'ui.commands.codeAction.moveToModule': 'Move to Module',
+    'ui.commands.codeAction.generateDocComment': 'Generate Procedure Doc Comment',
+    'ui.commands.codeAction.wrapInErrorHandler': 'Wrap Procedure in Error Handler',
+    'ui.commands.codeAction.wrapInExcelStateGuard': 'Wrap Procedure in Application State Guard',
+    'ui.commands.codeAction.generateClassProperties': 'Generate Property Get/Let/Set from Class Fields',
+    'ui.commands.codeAction.alignAsClauses': "Align 'As' Clauses",
+    'ui.commands.codeAction.surroundWithRegion': 'Surround Selection with Region',
 
     // 2. officeWriteCoordinator.ts
     'ui.commands.coordinator.unsavedChangesInApp':
@@ -574,6 +580,96 @@ const CANONICAL_UI_COMMANDS_MESSAGES: Readonly<Record<string, string>> = {
 
     // 22. commands/shared.ts
     'ui.commands.shared.didNotOpenAnalysisDocument': 'VS Code did not open the analysis source document.',
+
+    // 23. commands/analysisCommands.ts (Dependency Graph & Project Health)
+    'ui.commands.analysis.noFileForDependencyGraph': 'XLIDE: No file selected for the module dependency graph.',
+    'ui.commands.analysis.dependencyGraphErrorPrefix': 'XLIDE: Could not open module dependency graph',
+    'ui.commands.analysis.noFileForProjectHealth': 'XLIDE: No file selected for Project Health.',
+    'ui.commands.analysis.projectHealthErrorPrefix': 'XLIDE: Could not open Project Health',
+    'ui.commands.analysis.objectBrowserErrorPrefix': 'XLIDE: Could not open Object Browser',
+
+    // 23b. vbaCodeTagsView.ts & vbaGitBlame.ts
+    'ui.commands.tags.copiedLocation': 'Copied tag location: {location}',
+    'ui.commands.tags.copiedText': 'Copied tag text ({badge})',
+    'ui.commands.gitBlame.openVbaModule': 'XLIDE: Open a VBA module to toggle inline Git blame.',
+    'ui.commands.gitBlame.loading': 'XLIDE: Loading Git blame...',
+    'ui.commands.gitBlame.enabled': 'XLIDE: Inline Git blame enabled',
+    'ui.commands.gitBlame.disabled': 'XLIDE: Inline Git blame disabled',
+    'ui.commands.gitBlame.notInRepo': 'XLIDE: This file is not inside a Git repository.',
+    'ui.commands.gitBlame.untracked': 'XLIDE: This file has not been committed to Git yet.',
+    'ui.commands.gitBlame.unavailable': 'XLIDE: Git blame unavailable: {detail}',
+    'ui.commands.gitBlame.uncommitted': 'Not committed yet',
+    'ui.commands.gitBlame.uncommittedHover': 'Not committed yet (working copy or unsaved buffer change).',
+    'ui.commands.gitBlame.commitLabel': 'Commit',
+    'ui.commands.gitBlame.authorLabel': 'Author',
+    'ui.commands.gitBlame.dateLabel': 'Date',
+    'ui.commands.gitBlame.truncatedHistoryNote': 'Binary module history limited to the most recent {limit} commits.',
+
+    // 24. commands/productivityCommands.ts
+    'ui.commands.productivity.openModuleFirst': 'XLIDE: Open a VBA module first.',
+    'ui.commands.productivity.couldNotApplyEdit': 'XLIDE: Could not apply the edit.',
+    'ui.commands.productivity.docComment.summaryPlaceholder': 'Describe {name}.',
+    'ui.commands.productivity.docComment.paramPlaceholder': 'The {name} value ({type}).',
+    'ui.commands.productivity.docComment.returnsPlaceholder': 'The return value ({returnType}).',
+    'ui.commands.productivity.docComment.noProcedure':
+        'XLIDE: Place the cursor inside a Sub, Function, or Property to generate a doc comment.',
+    'ui.commands.productivity.docComment.alreadyDocumented':
+        'XLIDE: This procedure already has an XML doc comment.',
+    'ui.commands.productivity.docComment.insertedStatus': 'XLIDE: Generated doc comment for {name}',
+    'ui.commands.productivity.errorHandler.noProcedure':
+        'XLIDE: Place the cursor inside a Sub, Function, or Property to wrap it in an error handler.',
+    'ui.commands.productivity.errorHandler.alreadyHandled':
+        'XLIDE: This procedure already contains an On Error GoTo handler.',
+    'ui.commands.productivity.errorHandler.wrappedStatus': 'XLIDE: Wrapped procedure in error handler',
+    'ui.commands.productivity.errorHandler.wrappedExcelStateStatus':
+        'XLIDE: Wrapped procedure in error handler with application state guard',
+    'ui.commands.productivity.classProperties.noFields':
+        'XLIDE: Select one or more Private or Dim class fields (such as mName or _count) without existing properties.',
+    'ui.commands.productivity.classProperties.generatedStatus': 'XLIDE: Generated Property accessors',
+    'ui.commands.productivity.alignAs.alreadyAlignedStatus': 'XLIDE: As clauses are already aligned',
+    'ui.commands.productivity.alignAs.alignedStatus': 'XLIDE: Aligned As clauses',
+    'ui.commands.productivity.newModuleFromTemplate.noProject':
+        'XLIDE: Select a project in the XLIDE Explorer, or open a project module first.',
+    'ui.commands.productivity.newModuleFromTemplate.pickTitle': 'New VBA Module from Template',
+    'ui.commands.productivity.newModuleFromTemplate.pickPlaceholder': 'Choose a module template',
+    'ui.commands.productivity.newModuleFromTemplate.namePrompt': 'Enter a name for the new VBA module',
+    'ui.commands.productivity.newModuleFromTemplate.moduleAlreadyExists':
+        'A module named "{name}" already exists in this project',
+    'ui.commands.productivity.newModuleFromTemplate.createdStatus': 'XLIDE: Created module {name}',
+    'ui.commands.productivity.newModuleFromTemplate.failedError':
+        'XLIDE: Failed to create module from template: {error}',
+    'ui.commands.productivity.template.kindStandard': 'Standard module (default: {defaultName})',
+    'ui.commands.productivity.template.kindClass': 'Class module (default: {defaultName})',
+    'ui.commands.productivity.template.kindStandardCustom': 'Custom standard module (default: {defaultName})',
+    'ui.commands.productivity.template.kindClassCustom': 'Custom class module (default: {defaultName})',
+    'ui.commands.productivity.template.customDefaultDesc': 'Custom VBA module template',
+    'ui.commands.productivity.template.utility.title': 'Utility Module',
+    'ui.commands.productivity.template.utility.desc':
+        'Standard module with Option Explicit and structured error handling',
+    'ui.commands.productivity.template.class.title': 'Class Module',
+    'ui.commands.productivity.template.class.desc':
+        'Class module with Initialize/Terminate lifecycle hooks and encapsulated properties',
+    'ui.commands.productivity.template.interface.title': 'Interface Class',
+    'ui.commands.productivity.template.interface.desc':
+        'Abstract interface contract to implement via Implements',
+    'ui.commands.productivity.template.tests.title': 'Unit Test Module',
+    'ui.commands.productivity.template.tests.desc':
+        'XLIDE unit test module using @xlide-test and XlideAssert',
+    'ui.commands.productivity.template.events.title': 'Form Event Handler',
+    'ui.commands.productivity.template.events.desc':
+        'Generic Form_Load and Form_Unload lifecycle event handlers',
+    'ui.commands.productivity.template.events.excel.title': 'Worksheet Event Handler',
+    'ui.commands.productivity.template.events.excel.desc':
+        'Excel Worksheet_Change scaffold with Application.EnableEvents guard',
+    'ui.commands.productivity.template.events.word.title': 'Document Event Handler',
+    'ui.commands.productivity.template.events.word.desc':
+        'Word Document_Open and Document_Close lifecycle handlers',
+    'ui.commands.productivity.template.events.powerpoint.title': 'Application Event Class',
+    'ui.commands.productivity.template.events.powerpoint.desc':
+        'PowerPoint WithEvents Application class with App_SlideShowBegin',
+    'ui.commands.productivity.template.events.access.title': 'Form Event Handler',
+    'ui.commands.productivity.template.events.access.desc':
+        'Access Form_Load and Form_Current event handlers',
 };
 
 registerCanonicalUiMessages(CANONICAL_UI_COMMANDS_MESSAGES);

@@ -1,8 +1,6 @@
 /* XLIDE Project Analysis webview styles (StarfallCSS). */
 
-@template xlide-analysis-page {
-  @use xlide-page;
-
+@template xlide-analysis-page extends xlide-webview-page {
   & button {
     font: inherit;
   }
@@ -17,19 +15,19 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 16px;
+    gap: $space.4;
     padding: 14px 18px;
-    border-bottom: 1px solid var(--sf-color-border);
+    border-bottom: 1px solid $color.border;
   }
 
   & h1 {
     margin: 0;
-    font-size: 16px;
+    font-size: $text.base;
     font-weight: 600;
   }
 
   & .subtle {
-    color: var(--sf-color-muted);
+    color: $color.muted;
   }
 
   & header .subtle,
@@ -46,46 +44,33 @@
     justify-content: flex-end;
   }
 
-  & .actionButton,
   & .filterButton,
-  & .moduleFilter,
-  & .secondaryButton {
-    @include xlide-btn-base($border: 1px solid var(--sf-color-btn-panel-border));
+  & .moduleFilter {
+    @include xlide-btn-base($border: 1px solid $color.btn-panel-border);
     @include xlide-btn-secondary;
     padding: 5px 10px;
   }
 
-  & .actionButton:hover,
   & .filterButton:hover,
-  & .moduleFilter:hover,
-  & .secondaryButton:hover {
-    background: var(--sf-color-btn-secondary-hover);
-  }
-
-  & .actionButton:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
-
-  & .secondaryButton {
-    color: var(--sf-color-fg);
-    background: transparent;
+  & .moduleFilter:hover {
+    @include xlide-btn-secondary-hover;
   }
 
   & .filterButton.active,
   & .moduleFilter.active {
-    color: var(--sf-color-btn-fg);
-    border-color: var(--sf-color-accent-border);
-    background: var(--sf-color-accent-bg);
+    color: $color.btn-fg;
+    border-color: $color.accent-border;
+    background: $color.accent-bg;
   }
 
   & .filterButton.active:hover,
   & .moduleFilter.active:hover {
-    background: var(--sf-color-accent-hover);
+    color: $color.btn-fg;
+    background: $color.accent-hover;
   }
 
   & .filterButton.transient {
-    margin-inline-start: 6px;
+    margin-inline-start: $space.1.5;
   }
 
   & .stats {
@@ -94,8 +79,8 @@
     flex-wrap: wrap;
     gap: 8px 28px;
     padding: 9px 18px;
-    background: var(--sf-color-bg);
-    border-bottom: 1px solid var(--sf-color-border);
+    background: $color.bg;
+    border-bottom: 1px solid $color.border;
   }
 
   & .stat {
@@ -110,7 +95,7 @@
 
   & .stat strong {
     display: block;
-    font-size: 16px;
+    font-size: $text.base;
     font-weight: 600;
     line-height: 1.5;
     padding-block: 1px;
@@ -119,8 +104,8 @@
   & .stat span {
     @include xlide-truncate;
     display: block;
-    color: var(--sf-color-muted);
-    font-size: 12px;
+    color: $color.muted;
+    font-size: $text.xs;
     letter-spacing: 0;
     line-height: 1.5;
     padding-block: 1px;
@@ -134,8 +119,8 @@
 
   & aside {
     min-width: 0;
-    padding: 12px;
-    border-inline-end: 1px solid var(--sf-color-border);
+    padding: $space.3;
+    border-inline-end: 1px solid $color.border;
     overflow: auto;
   }
 
@@ -145,12 +130,12 @@
     font-size: 13px;
     font-weight: 600;
     letter-spacing: 0;
-    color: var(--sf-color-muted);
+    color: $color.muted;
   }
 
   & .moduleList {
     display: grid;
-    gap: 6px;
+    gap: $space.1.5;
   }
 
   & .moduleFilter {
@@ -158,7 +143,7 @@
     display: grid;
     grid-template-columns: 1fr auto;
     align-items: center;
-    gap: 8px;
+    gap: $space.2;
     text-align: start;
   }
 
@@ -175,9 +160,9 @@
     display: inline-grid;
     place-items: center;
     flex: 0 0 auto;
-    border: 1px solid var(--sf-color-border);
-    border-radius: var(--sf-radius-xs);
-    color: var(--sf-color-muted);
+    border: 1px solid $color.border;
+    border-radius: $radius.xs;
+    color: $color.muted;
     font-size: 11px;
     line-height: 1;
   }
@@ -200,9 +185,9 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: $space.3;
     padding: 12px 14px;
-    border-bottom: 1px solid var(--sf-color-border);
+    border-bottom: 1px solid $color.border;
   }
 
   & .filters {
@@ -210,7 +195,7 @@
   }
 
   & .visibleCount {
-    color: var(--sf-color-muted);
+    color: $color.muted;
     white-space: nowrap;
   }
 
@@ -231,8 +216,8 @@
     @include xlide-th;
     position: sticky;
     top: 0;
-    z-index: 1;
-    background: var(--sf-color-bg);
+    z-index: $z.sticky;
+    background: $color.bg;
   }
 
   & .sortHeader {
@@ -251,12 +236,12 @@
   & .sortHeader:hover,
   & .sortHeader:focus {
     outline: none;
-    background: var(--sf-color-surface-hover);
+    background: $color.surface-hover;
   }
 
   & .sortHeader[aria-sort="ascending"],
   & .sortHeader[aria-sort="descending"] {
-    color: var(--sf-color-fg);
+    color: $color.fg;
   }
 
   & .sortHeaderText {
@@ -292,8 +277,8 @@
   & .problemRow {
     width: 100%;
     border: 0;
-    border-bottom: 1px solid var(--sf-color-border);
-    color: var(--sf-color-fg);
+    border-bottom: 1px solid $color.border;
+    color: $color.fg;
     background: transparent;
     text-align: start;
     cursor: pointer;
@@ -302,22 +287,23 @@
   & .problemRow:hover,
   & .problemRow:focus {
     outline: none;
-    background: var(--sf-color-surface-hover);
+    background: $color.surface-hover;
   }
 
   & .problemRow.hiddenVisible {
-    opacity: 0.52;
+    color: $color.muted;
     background-image: repeating-linear-gradient(
         -45deg,
         transparent,
         transparent 9px,
-        color-mix(in srgb, var(--sf-color-muted) 18%, transparent) 9px,
-        color-mix(in srgb, var(--sf-color-muted) 18%, transparent) 10px
+        ($color.muted | alpha(18%)) 9px,
+        ($color.muted | alpha(18%)) 10px
       );
   }
 
   & .problemRow.suppressedVisible {
-    opacity: 0.62;
+    color: $color.muted;
+    font-style: italic;
   }
 
   & .cell {
@@ -342,18 +328,18 @@
   }
 
   & .severity-error .severity {
-    color: var(--sf-color-error-fg);
+    color: $color.error-fg;
   }
 
   & .severity-warning .severity {
-    color: var(--sf-color-warn);
+    color: $color.warn-text;
   }
 
   & .code,
   & .kind,
   & .location,
   & .status {
-    color: var(--sf-color-muted);
+    color: $color.muted;
   }
 
   & .empty {
@@ -361,20 +347,14 @@
   }
 
   & .contextMenu {
-    @include xlide-menu($radius: var(--sf-radius-sm));
-    position: fixed;
-    min-width: 190px;
-    max-width: calc(100vw - 16px);
-    max-height: calc(100vh - 16px);
-    overflow-y: auto;
-    padding: 4px;
+    padding: $space.1;
   }
 
   & .contextMenu button {
     width: 100%;
     display: block;
     border: 0;
-    border-radius: var(--sf-radius-xs);
+    border-radius: $radius.xs;
     padding: 6px 9px;
     color: inherit;
     background: transparent;
@@ -385,26 +365,27 @@
   & .contextMenu button:hover,
   & .contextMenu button:focus {
     outline: none;
-    background: var(--sf-color-menu-sel-bg);
-    color: var(--sf-color-menu-sel-fg);
+    background: $color.menu-sel-bg;
+    color: $color.menu-sel-fg;
   }
 
   & .contextMenu button:disabled {
-    color: var(--sf-color-disabled-fg);
+    color: $color.disabled-fg;
     background: transparent;
     cursor: default;
   }
 
   & .contextMenu button:disabled:hover,
   & .contextMenu button:disabled:focus {
-    color: var(--sf-color-disabled-fg);
+    color: $color.disabled-fg;
     background: transparent;
   }
 
   & .contextDivider {
-    height: 1px;
-    margin: 4px;
-    background: var(--sf-color-menu-sep);
+    height: 0;
+    margin: $space.1;
+    border-block-start: 1px solid $color.menu-sep;
+    background: transparent;
   }
 
   & .contextItemWithSubmenu {
@@ -414,12 +395,12 @@
   & .contextItemWithSubmenu > button {
     display: flex;
     align-items: center;
-    gap: 24px;
+    gap: $space.6;
   }
 
   & .submenuChevron {
     margin-inline-start: auto;
-    color: var(--sf-color-muted);
+    color: $color.muted;
 
     @rtl {
       display: inline-block;
@@ -428,7 +409,6 @@
   }
 
   & .contextSubmenu {
-    @include xlide-menu($radius: var(--sf-radius-sm));
     position: absolute;
     display: none;
     top: 0;
@@ -436,7 +416,7 @@
     inset-inline-end: auto;
     min-width: 260px;
     max-width: min(420px, calc(100vw - 32px));
-    padding: 4px;
+    padding: $space.1;
   }
 
   & .contextSubmenu.flipLeft {
@@ -454,29 +434,19 @@
   }
 
   & .settingsBackdrop {
-    @include xlide-dialog-backdrop;
     display: grid;
     place-items: center;
-    padding: 24px;
+    padding: $space.6;
   }
 
   & .settingsDialog {
-    @include xlide-dialog-card($bg: var(--sf-color-bg), $border: var(--sf-color-border));
     width: min(760px, 100%);
     max-height: min(760px, calc(100vh - 48px));
-    display: grid;
-    grid-template-rows: auto 1fr;
-    color: var(--sf-color-fg);
-    overflow: hidden;
   }
 
   & .settingsHeader {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
+    gap: $space.4;
     padding: 12px 14px;
-    border-bottom: 1px solid var(--sf-color-border);
   }
 
   & .settingsHeader h2 {
@@ -490,10 +460,7 @@
   }
 
   & .settingsBody {
-    min-height: 0;
-    overflow-y: auto;
-    overflow-x: hidden;
-    padding: 14px;
+    padding: $space.3.5;
   }
 
   & .settingsSection + .settingsSection {
@@ -505,30 +472,30 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 14px;
-    margin-bottom: 8px;
+    gap: $space.3.5;
+    margin-bottom: $space.2;
   }
 
   & .settingsSection h3 {
     margin: 0 0 8px;
-    color: var(--sf-color-muted);
+    color: $color.muted;
     font-size: 13px;
     font-weight: 600;
   }
 
   & .settingsSectionHeader h3 {
-    margin-bottom: 2px;
+    margin-bottom: $space.0.5;
   }
 
   & .settingsSource {
-    color: var(--sf-color-muted);
-    font-size: 12px;
+    color: $color.muted;
+    font-size: $text.xs;
   }
 
   & .settingsHint {
     margin: -2px 0 8px;
-    color: var(--sf-color-muted);
-    font-size: 12px;
+    color: $color.muted;
+    font-size: $text.xs;
     line-height: 1.4;
   }
 
@@ -543,24 +510,23 @@
   }
 
   & .settingsResetButton:disabled {
-    opacity: 0.45;
-    cursor: default;
+    @include xlide-disabled-btn;
   }
 
   & .settingsChoices {
     display: grid;
-    gap: 8px;
+    gap: $space.2;
   }
 
   & .settingsChoice,
   & .settingsRuleRow {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: $space.2.5;
     min-height: 32px;
     padding: 6px 8px;
-    border: 1px solid var(--sf-color-border);
-    border-radius: var(--sf-radius-sm);
+    border: 1px solid $color.border;
+    border-radius: $radius.sm;
   }
 
   & .settingsChoice input,
@@ -573,13 +539,13 @@
 
   & .settingsRuleList {
     display: grid;
-    gap: 6px;
+    gap: $space.1.5;
   }
 
   & .settingsRuleTracking {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: $space.2.5;
     min-width: 0;
     flex: 1;
   }
@@ -592,14 +558,14 @@
   & .settingsRuleControls {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: $space.2;
     margin-inline-start: auto;
   }
 
   & .settingsRuleControlLabel,
   & .settingsRuleFixed {
-    color: var(--sf-color-muted);
-    font-size: 12px;
+    color: $color.muted;
+    font-size: $text.xs;
     white-space: nowrap;
   }
 
@@ -612,11 +578,11 @@
 
   & .settingsRuleMeta {
     @include xlide-truncate;
-    margin-top: 2px;
+    margin-top: $space.0.5;
     line-height: 1.5;
     padding-block: 1px;
-    color: var(--sf-color-muted);
-    font-size: 12px;
+    color: $color.muted;
+    font-size: $text.xs;
   }
 
   & .settingsRuleSelect {
@@ -631,20 +597,20 @@
     width: 100%;
     border-collapse: collapse;
     table-layout: auto;
-    border: 1px solid var(--sf-color-border);
+    border: 1px solid $color.border;
   }
 
   & .settingsTable th,
   & .settingsTable td {
     padding: 7px 9px;
-    border-bottom: 1px solid var(--sf-color-border);
+    border-bottom: 1px solid $color.border;
     text-align: start;
     vertical-align: middle;
   }
 
   & .settingsTable th {
     @include xlide-th;
-    font-size: 12px;
+    font-size: $text.xs;
   }
 
   & .settingsTable td {
@@ -653,8 +619,8 @@
 
   & .settingsTableCode {
     width: 34%;
-    color: var(--sf-color-muted);
-    font-family: var(--sf-font-mono);
+    color: $color.muted;
+    font-family: $font.mono;
   }
 
   & .settingsTableAction {
@@ -665,18 +631,18 @@
   }
 
   & .settingsEmpty {
-    color: var(--sf-color-muted);
+    color: $color.muted;
   }
 
   & .settingsFooterActions {
     display: flex;
     justify-content: flex-end;
     margin-top: 18px;
-    padding-top: 14px;
-    border-top: 1px solid var(--sf-color-border);
+    padding-top: $space.3.5;
+    border-top: 1px solid $color.border;
   }
 
-  @media (max-width: 860px) {
+  @container (max-width: 860px) {
     & .stats {
       gap: 8px 18px;
     }
@@ -687,7 +653,7 @@
 
     & aside {
       border-inline-end: 0;
-      border-bottom: 1px solid var(--sf-color-border);
+      border-bottom: 1px solid $color.border;
       max-height: 180px;
     }
   }

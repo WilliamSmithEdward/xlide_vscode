@@ -1,0 +1,343 @@
+/* XLIDE Project Health & Complexity Inspector webview styles (StarfallCSS). */
+
+@template xlide-health-page extends xlide-webview-page {
+  & button {
+    font: inherit;
+  }
+
+  & .shell {
+    min-height: 100vh;
+    display: grid;
+    grid-template-rows: auto auto auto 1fr;
+  }
+
+  & header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 16px;
+    padding-block: $space.3.5;
+    padding-inline: 18px;
+    border-block-end: 1px solid $color.border;
+  }
+
+  & .headerTitle {
+    min-width: 0;
+  }
+
+  & h1 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
+  & .subtle {
+    @include xlide-ltr-isolate;
+    color: $color.muted;
+    margin-block-start: 2px;
+  }
+
+  & .headerActions {
+    @include xlide-flex-wrap(8px);
+    justify-content: flex-end;
+    min-width: 0;
+  }
+
+  & .filterCount {
+    @include xlide-ltr-isolate;
+    font-variant-numeric: tabular-nums;
+  }
+
+  & .stats {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(112px, 1fr));
+    gap: $space.2.5;
+    padding-block: $space.3;
+    padding-inline: 18px;
+    border-block-end: 1px solid $color.border;
+  }
+
+  & .stat {
+    min-width: 0;
+  }
+
+  & .stat strong {
+    @include xlide-ltr-isolate;
+    font-variant-numeric: tabular-nums;
+  }
+
+  & .stat span {
+    @include xlide-trunc-label;
+  }
+
+  & .stat.stat-high strong {
+    color: $color.fail;
+  }
+
+  & .stat.stat-warn strong {
+    color: $color.warn-text;
+  }
+
+  & .missingBanner {
+    margin-block: 12px 0;
+    margin-inline: 18px;
+    padding-block: $space.3;
+    padding-inline: $space.3.5;
+    border: 1px solid $color.border | mix($color.warn, 48%);
+    border-radius: $radius.md;
+    background: $color.surface | mix($color.warn, 10%);
+    display: grid;
+    gap: $space.2.5;
+  }
+
+  & .missingBanner[hidden] {
+    display: none;
+  }
+
+  & .missingBannerHeader {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 14px;
+  }
+
+  & .missingBannerText {
+    min-width: 0;
+    flex: 1 1 280px;
+  }
+
+  & .missingBannerText h2 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: $color.warn-text;
+  }
+
+  & .missingDesc {
+    margin-block: 4px 0;
+    margin-inline: 0;
+    color: $color.muted;
+    font-size: $text.xs;
+    line-height: 1.45;
+  }
+
+  & .missingModules {
+    @include xlide-flex-wrap(6px);
+  }
+
+  & .moduleBadge {
+    @include xlide-ltr-isolate;
+    font-family: $font.mono;
+    font-size: $font.size-mono;
+    padding-block: 3px;
+    padding-inline: 9px;
+  }
+
+  & main {
+    min-width: 0;
+    min-height: 0;
+    display: grid;
+    grid-template-rows: auto 1fr;
+    overflow: hidden;
+  }
+
+  & .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 14px;
+    padding-block: $space.3;
+    padding-inline: 18px;
+    border-block-end: 1px solid $color.border;
+  }
+
+  & .toolbarControls {
+    @include xlide-flex-wrap(8px);
+    align-items: center;
+    min-width: 0;
+    flex: 1 1 360px;
+  }
+
+  & .ratingFilters {
+    @include xlide-flex-wrap(6px);
+    min-width: 0;
+  }
+
+  & .moduleSelect {
+    min-width: 150px;
+    max-width: 240px;
+  }
+
+  & .searchInput {
+    min-width: 180px;
+    flex: 1 1 200px;
+    max-width: 320px;
+  }
+
+  & .visibleCount {
+    color: $color.muted;
+    font-size: $text.xs;
+    white-space: nowrap;
+    margin-inline-start: auto;
+  }
+
+  & .table {
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+  }
+
+  & .tableHeader,
+  & .procRow {
+    display: grid;
+    grid-template-columns:
+      minmax(130px, 1.3fr)
+      minmax(160px, 1.7fr)
+      minmax(64px, 0.55fr)
+      minmax(96px, 0.75fr)
+      minmax(106px, 0.85fr)
+      minmax(68px, 0.55fr)
+      minmax(76px, 0.6fr)
+      minmax(96px, 0.75fr);
+    align-items: center;
+    min-width: 780px;
+  }
+
+  & .tableHeader {
+    @include xlide-th;
+    position: sticky;
+    inset-block-start: 0;
+    z-index: $z.sticky;
+    background: $color.bg;
+  }
+
+  & .sortHeader {
+    border: 0;
+    display: grid;
+    grid-template-columns: minmax(0, auto) 12px;
+    align-items: center;
+    gap: 5px;
+    color: inherit;
+    background: transparent;
+    text-align: start;
+    cursor: pointer;
+    font-weight: inherit;
+    min-width: 0;
+  }
+
+  & .sortHeader.numericHeader {
+    justify-content: end;
+    text-align: end;
+  }
+
+  & .sortHeader:hover,
+  & .sortHeader:focus-visible {
+    background: $color.surface-hover;
+  }
+
+  & .sortHeader[aria-sort="ascending"],
+  & .sortHeader[aria-sort="descending"] {
+    color: $color.fg;
+  }
+
+  & .sortHeaderText {
+    @include xlide-trunc-label;
+  }
+
+  & .sortIndicator {
+    inline-size: 10px;
+    block-size: 10px;
+    flex-shrink: 0;
+  }
+
+  & .sortIndicator::before {
+    content: "";
+    display: block;
+    width: 0;
+    height: 0;
+    margin-block: 2px 0;
+    margin-inline: auto;
+    border-inline: 4px solid transparent;
+    opacity: 0;
+  }
+
+  & .sortHeader[aria-sort="ascending"] .sortIndicator::before {
+    border-block-end: 6px solid currentColor;
+    opacity: 1;
+  }
+
+  & .sortHeader[aria-sort="descending"] .sortIndicator::before {
+    border-block-start: 6px solid currentColor;
+    opacity: 1;
+  }
+
+  & .procRow {
+    width: 100%;
+    border: 0;
+    border-block-end: 1px solid $color.border;
+    color: $color.fg;
+    background: transparent;
+    text-align: start;
+    cursor: pointer;
+  }
+
+  & .procRow[hidden] {
+    display: none;
+  }
+
+  & .procRow:hover,
+  & .procRow:focus-visible {
+    background: $color.surface-hover;
+  }
+
+  & .cell {
+    @include xlide-truncate;
+    min-width: 0;
+    padding-block: $space.2;
+    padding-inline: $space.2.5;
+    line-height: 1.5;
+  }
+
+  & .cell.moduleCell,
+  & .cell.procCell {
+    @include xlide-ltr-isolate;
+    font-family: $font.mono;
+    font-size: $font.size-mono;
+  }
+
+  & .cell.moduleCell {
+    color: $color.muted;
+  }
+
+  & .cell.numCell {
+    @include xlide-ltr-isolate;
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+
+  & .cell.complexityCell {
+    font-weight: 600;
+  }
+
+  & .cell.ratingCell {
+    overflow: visible;
+  }
+
+  & .empty[hidden] {
+    display: none;
+  }
+
+  @container (max-width: 860px) {
+    & .stats {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    & .visibleCount {
+      margin-inline-start: 0;
+    }
+  }
+}
