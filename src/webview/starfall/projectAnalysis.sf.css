@@ -1,10 +1,6 @@
 /* XLIDE Project Analysis webview styles (StarfallCSS). */
 
-@template xlide-analysis-page extends xlide-webview-page {
-  & button {
-    font: inherit;
-  }
-
+@template xlide-analysis-page extends xlide-inspector-page {
   & .shell {
     min-height: 100vh;
     display: grid;
@@ -12,10 +8,7 @@
   }
 
   & header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: $space.4;
+    @include xlide-between($space.4);
     padding: 14px 18px;
     border-bottom: 1px solid $color.border;
   }
@@ -39,31 +32,26 @@
     @include xlide-ltr-isolate;
   }
 
-  & .headerActions {
-    @include xlide-flex-wrap(8px);
-    justify-content: flex-end;
-  }
-
-  & .filterButton,
+  & .filterButton:not([data-sf]),
   & .moduleFilter {
     @include xlide-btn-base($border: 1px solid $color.btn-panel-border);
     @include xlide-btn-secondary;
     padding: 5px 10px;
   }
 
-  & .filterButton:hover,
+  & .filterButton:not([data-sf]):hover,
   & .moduleFilter:hover {
     @include xlide-btn-secondary-hover;
   }
 
-  & .filterButton.active,
+  & .filterButton:not([data-sf]).active,
   & .moduleFilter.active {
     color: $color.btn-fg;
     border-color: $color.accent-border;
     background: $color.accent-bg;
   }
 
-  & .filterButton.active:hover,
+  & .filterButton:not([data-sf]).active:hover,
   & .moduleFilter.active:hover {
     color: $color.btn-fg;
     background: $color.accent-hover;
@@ -74,10 +62,7 @@
   }
 
   & .stats {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px 28px;
+    @include xlide-flex-row(8px 28px);
     padding: 9px 18px;
     background: $color.bg;
     border-bottom: 1px solid $color.border;
@@ -181,11 +166,7 @@
   }
 
   & .toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: $space.3;
+    @include xlide-between($space.3);
     padding: 12px 14px;
     border-bottom: 1px solid $color.border;
   }

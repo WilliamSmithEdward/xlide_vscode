@@ -1,10 +1,6 @@
 /* XLIDE Project Health & Complexity Inspector webview styles (StarfallCSS). */
 
-@template xlide-health-page extends xlide-webview-page {
-  & button {
-    font: inherit;
-  }
-
+@template xlide-health-page extends xlide-inspector-page {
   & .shell {
     min-height: 100vh;
     display: grid;
@@ -12,18 +8,7 @@
   }
 
   & header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px 16px;
-    padding-block: $space.3.5;
-    padding-inline: 18px;
-    border-block-end: 1px solid $color.border;
-  }
-
-  & .headerTitle {
-    min-width: 0;
+    @include xlide-bar($space.3.5, 12px 16px);
   }
 
   & h1 {
@@ -37,17 +22,6 @@
     @include xlide-ltr-isolate;
     color: $color.muted;
     margin-block-start: 2px;
-  }
-
-  & .headerActions {
-    @include xlide-flex-wrap(8px);
-    justify-content: flex-end;
-    min-width: 0;
-  }
-
-  & .filterCount {
-    @include xlide-ltr-isolate;
-    font-variant-numeric: tabular-nums;
   }
 
   & .stats {
@@ -97,11 +71,7 @@
   }
 
   & .missingBannerHeader {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px 14px;
+    @include xlide-between(10px 14px);
   }
 
   & .missingBannerText {
@@ -145,19 +115,11 @@
   }
 
   & .toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px 14px;
-    padding-block: $space.3;
-    padding-inline: 18px;
-    border-block-end: 1px solid $color.border;
+    @include xlide-bar($space.3, 10px 14px);
   }
 
   & .toolbarControls {
-    @include xlide-flex-wrap(8px);
-    align-items: center;
+    @include xlide-flex-row($space.2);
     min-width: 0;
     flex: 1 1 360px;
   }

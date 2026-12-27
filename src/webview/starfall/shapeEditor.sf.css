@@ -1,7 +1,6 @@
 /* XLIDE Shape Editor webview styles (StarfallCSS). */
 
 @template xlide-shape-page extends xlide-webview-page {
-  @use xlide-accent-buttons;
   line-height: 1.5;
 
   & .shell {
@@ -167,17 +166,6 @@
     overflow: hidden;
     clip: rect(0 0 0 0);
     white-space: nowrap;
-  }
-
-  & button.danger {
-    background: $color.bg;
-    color: $color.error-text;
-    border: 1px solid $color.error-border;
-  }
-
-  & button.danger:hover:not(:disabled) {
-    color: $color.error-text;
-    background: $color.error-bg | alpha(25%);
   }
 
   & .actions {

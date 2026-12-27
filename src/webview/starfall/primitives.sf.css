@@ -2,6 +2,8 @@
  * Consumed across XLIDE webviews via data-sf attributes.
  */
 
+@import "starfall:ui";
+
 @keyframes xlideSpin {
   to {
     transform: rotate(360deg);
@@ -32,6 +34,11 @@
   @require min-height: 0 on @slot body;
 }
 
+@interface xlide-tab-contract {
+  @state selected;
+  @require cursor: pointer;
+}
+
 @macro xlide-truncate {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -55,6 +62,35 @@
   display: flex;
   align-items: center;
   gap: $gap;
+}
+
+@macro xlide-flex-row($gap: $space.2) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $gap;
+}
+
+@macro xlide-between($gap: $space.3) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: $gap;
+}
+
+@macro xlide-bar($py: $space.3, $gap: 10px 14px) {
+  @include xlide-between($gap);
+  padding-block: $py;
+  padding-inline: 18px;
+  border-block-end: 1px solid $color.border;
+}
+
+@macro xlide-ghost-btn($color: $color.muted) {
+  background: transparent;
+  border: 0;
+  color: $color;
+  cursor: pointer;
 }
 
 @macro xlide-page-h1 {
@@ -166,34 +202,6 @@
   border-bottom: 1px solid $color.border;
 }
 
-@abstract template xlide-accent-buttons {
-  & button {
-    @include xlide-btn-base;
-    min-height: 32px;
-    padding: 5px 12px;
-    color: $color.btn-fg;
-    background: $color.accent-bg;
-    font-weight: 600;
-  }
-
-  & button:hover:not(:disabled) {
-    color: $color.btn-fg;
-    background: $color.accent-hover;
-  }
-
-  & button:disabled {
-    @include xlide-disabled-btn;
-  }
-
-  & button.secondary {
-    @include xlide-btn-secondary;
-  }
-
-  & button.secondary:hover:not(:disabled) {
-    @include xlide-btn-secondary-hover;
-  }
-}
-
 @abstract template xlide-webview-page {
   container-type: inline-size;
   margin: 0;
@@ -203,6 +211,31 @@
   font-size: $font.size-ui;
   line-height: 1.45;
   box-sizing: border-box;
+}
+
+@abstract template xlide-inspector-page extends xlide-webview-page {
+  & button,
+  & input,
+  & select {
+    font: inherit;
+  }
+
+  & .headerIdentity,
+  & .headerTitle {
+    min-width: 0;
+  }
+
+  & .headerActions {
+    @include xlide-flex-wrap(8px);
+    justify-content: flex-end;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+
+  & .filterCount {
+    @include xlide-ltr-isolate;
+    font-variant-numeric: tabular-nums;
+  }
 }
 
 @template xlide-page extends xlide-webview-page {
@@ -282,19 +315,15 @@
   }
 }
 
-@template xlide-btn implements xlide-interactive-contract {
+@template xlide-btn extends ui-btn implements xlide-interactive-contract {
   @block layout {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+    @parent;
+    --sf-btn-radius: $radius.sm;
     gap: $space.1.5;
     padding-block: 5px;
     padding-inline: $space.2.5;
-    border-radius: $radius.sm;
-    white-space: nowrap;
-    cursor: pointer;
     font: inherit;
-    flex-shrink: 0;
+    line-height: 1.45;
   }
 
   @block surface {
@@ -302,12 +331,22 @@
     border: 1px solid $color.btn-panel-border;
   }
 
-  &:hover:not(:disabled) {
-    @include xlide-btn-secondary-hover;
+  @block motion {
+    transition: none;
   }
 
-  &:disabled {
+  @state hover {
+    @include xlide-btn-secondary-hover;
+    transform: none;
+  }
+
+  @state active {
+    transform: none;
+  }
+
+  @state disabled {
     @include xlide-disabled-btn;
+    opacity: 1;
   }
 
   @state pressed {
@@ -323,13 +362,14 @@
   @variant primary {
     border-color: $color.btn-border;
     color: $color.btn-fg;
-    background: $color.btn-bg;
+    background-color: $color.btn-bg;
+    background-image: none;
     font-weight: 600;
     padding-inline: $space.3;
 
     &:hover:not(:disabled) {
       color: $color.btn-fg;
-      background: $color.btn-hover;
+      background-color: $color.btn-hover;
     }
 
     &:is([aria-pressed="true"], [data-pressed="true"]) {
@@ -349,6 +389,45 @@
     }
   }
 
+  @variant accent {
+    min-height: 32px;
+    padding: 5px 12px;
+    border-color: $color.btn-border;
+    color: $color.btn-fg;
+    background: $color.accent-bg;
+    font-weight: 600;
+
+    &:hover:not(:disabled) {
+      color: $color.btn-fg;
+      background: $color.accent-hover;
+    }
+  }
+
+  @variant danger {
+    min-height: 32px;
+    padding: 5px 12px;
+    color: $color.error-text;
+    background: $color.bg;
+    border-color: $color.error-border;
+
+    &:hover:not(:disabled) {
+      color: $color.error-text;
+      background: $color.error-bg | alpha(25%);
+    }
+  }
+
+  @variant success {
+    border-color: transparent;
+    color: $color.btn-fg;
+    background: $color.pq-accent;
+
+    &:hover:not(:disabled) {
+      color: $color.btn-fg;
+      background: $color.pq-accent;
+      filter: brightness(1.12);
+    }
+  }
+
   @variant compact {
     padding-block: 3px;
     padding-inline: $space.2;
@@ -356,7 +435,7 @@
   }
 
   @variant pill {
-    border-radius: $radius.pill;
+    --sf-btn-radius: $radius.pill;
     padding-block: $space.1;
     padding-inline: 11px;
   }
@@ -490,5 +569,58 @@
   @variant editor {
     background: $color.bg;
     border-color: $color.border;
+  }
+}
+
+@template xlide-tooltip implements xlide-overlay-contract {
+  position: fixed;
+  inset-inline-start: var(--tooltip-inline, 0px);
+  inset-block-start: var(--tooltip-block, 0px);
+  z-index: $z.tooltip;
+  max-width: min(420px, calc(100vw - 16px));
+  padding: 6px 8px;
+  border: 1px solid $color.widget-border;
+  border-radius: $radius.xs;
+  color: $color.widget-fg;
+  background: $color.surface-elevated;
+  box-shadow: $shadow.sm;
+  font-size: $text.xs;
+  line-height: 1.45;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(2px);
+  transition: opacity $duration.fast ease, transform $duration.fast ease;
+
+  @state open {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  @motion-reduce {
+    transition: none;
+    transform: none;
+  }
+}
+
+@template xlide-tab implements xlide-tab-contract {
+  background: transparent;
+  border: 0;
+  color: $color.muted;
+  cursor: pointer;
+  padding: 7px 12px;
+  font-size: $text.xs;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  white-space: nowrap;
+  flex-shrink: 0;
+
+  &:hover {
+    color: $color.editor-fg;
+  }
+
+  @state selected {
+    color: $color.editor-fg;
+    border-bottom-color: $color.pq-accent;
+    font-weight: 600;
   }
 }

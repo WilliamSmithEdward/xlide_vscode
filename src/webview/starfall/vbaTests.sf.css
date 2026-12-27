@@ -1,8 +1,6 @@
 /* XLIDE VBA Unit Tests webview styles (StarfallCSS). */
 
 @template xlide-vba-tests-page extends xlide-webview-page {
-  @use xlide-accent-buttons;
-
   & .shell {
     max-width: 1040px;
     padding: 22px;

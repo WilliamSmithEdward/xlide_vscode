@@ -3352,6 +3352,7 @@
     "check:starfall": "node scripts/build-starfall.mjs --check && npx --no-install starfall check --strict && npx --no-install starfall audit --duplicates --unused-selectors --markup-duplicates --z-index --budget --tokens --exact-only",
     "format:sf": "npx --no-install starfall format src/webview/starfall",
     "format:sf:check": "npx --no-install starfall format src/webview/starfall --check",
+    "verify:starfall": "npx --no-install starfall verify",
     "audit:ui": "node scripts/audit-starfall-ui.mjs",
     "package": "npm run check-types && node esbuild.js --production",
     "vsix": "node -e \"const {execSync}=require('child_process'),{version}=require('./package.json');require('fs').mkdirSync('dist',{recursive:true});try{execSync('npx @vscode/vsce package --out dist/xlide-'+version+'.vsix',{stdio:'inherit'})}finally{execSync('node scripts/stage-package-nls.mjs --clean',{stdio:'inherit'})}\"",

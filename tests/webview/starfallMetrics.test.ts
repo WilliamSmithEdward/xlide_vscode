@@ -172,14 +172,17 @@ describe('StarfallCSS 1.8.1 architecture, config, and metrics', () => {
 				'xlide-overlay-contract',
 				'xlide-interactive-contract',
 				'xlide-dialog-contract',
+				'xlide-tab-contract',
 			]),
 		);
 		const primitivesSource = fs.readFileSync(path.join(STARFALL_DIR, 'primitives.sf.css'), 'utf8');
+		expect(primitivesSource).toContain('@import "starfall:ui";');
+		expect(primitivesSource).toContain('@template xlide-btn extends ui-btn');
 		expect(primitivesSource).toContain('@require min-height: 0 on @slot body;');
 		const dts = fs.readFileSync(path.join(ROOT, 'src', 'webview', 'starfall-env.d.ts'), 'utf8');
 		expect(dts).toContain("declare module 'starfallcss/helper'");
 		expect(dts).toContain('interface SfHelperRegistry');
-		const abstractNames = ['xlide-webview-page', 'xlide-accent-buttons', 'xlide-pq-preview', 'xlide-form-canvas'];
+		const abstractNames = ['xlide-webview-page', 'xlide-inspector-page', 'xlide-pq-preview', 'xlide-form-canvas'];
 		const css = fs.readFileSync(COMPILED_CSS, 'utf8');
 		for (const name of abstractNames) {
 			expect(entryAst.templates[name]?.isAbstract).toBe(true);
@@ -242,6 +245,26 @@ describe('StarfallCSS 1.8.1 architecture, config, and metrics', () => {
 			unusedTemplates,
 			`Unused Starfall templates in src/webview/starfall/*.sf.css: ${unusedTemplates.join(', ')}`,
 		).toEqual([]);
+	});
+
+	it('uses typed sf()/sfSlot() helpers for every data-sf attribute emitted from src/ TypeScript', () => {
+		const rawLiterals: string[] = [];
+		for (const file of listMarkupSources(path.join(ROOT, 'src'))) {
+			if (!file.endsWith('.ts') || file.includes(`${path.sep}test${path.sep}`)) {
+				continue;
+			}
+			const rel = path.relative(ROOT, file).replace(/\\/g, '/');
+			if (rel === 'src/webview/sf.ts') {
+				continue;
+			}
+			const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
+			lines.forEach((line, idx) => {
+				if (/data-sf="/.test(line) && !/data-sf="\$\{/.test(line)) {
+					rawLiterals.push(`${rel}:${idx + 1}: ${line.trim()}`);
+				}
+			});
+		}
+		expect(rawLiterals).toEqual([]);
 	});
 
 	it('compiles assets/webview/xlide.starfall.css with the 8-tier Starfall layer declaration', () => {

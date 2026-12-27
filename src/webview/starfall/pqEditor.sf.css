@@ -10,20 +10,14 @@
   overflow: hidden;
 
   & .ribbon {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: $space.1.5;
+    @include xlide-flex-row($space.1.5);
     padding: 8px 12px;
     background: $color.surface;
     border-bottom: 1px solid $color.border;
   }
 
   & .ribbon-group {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: $space.1;
+    @include xlide-flex-row($space.1);
     padding-inline-end: $space.2;
     border-inline-end: 1px solid $color.border;
   }
@@ -32,30 +26,26 @@
     border-inline-end: none;
   }
 
-  & .ribbon button {
-    white-space: nowrap;
-  }
-
-  & button {
+  & button:not([data-sf]) {
     @include xlide-btn-base($border: 1px solid transparent, $radius: $radius.xs);
     @include xlide-btn-secondary;
     padding: 4px 8px;
     font-size: $text.xs;
   }
 
-  & button:hover:not(:disabled) {
+  & button:not([data-sf]):hover:not(:disabled) {
     filter: brightness(1.12);
   }
 
-  & button:disabled {
+  & button:not([data-sf]):disabled {
     @include xlide-disabled-btn;
   }
 
-  & button.primary {
+  & button:not([data-sf]).primary {
     @include xlide-btn-primary;
   }
 
-  & button.pq-green {
+  & button:not([data-sf]).pq-green {
     background: $color.pq-accent;
     color: $color.btn-fg;
   }
@@ -141,7 +131,7 @@
   }
 
   & .formula-input {
-    @include xlide-input($radius: $radius.xs);
+    border-radius: $radius.xs;
     flex: 1 1 180px;
     min-width: 0;
     font-family: $font.mono;
@@ -340,8 +330,10 @@
   }
 
   & .search-box {
-    @include xlide-input($border: $color.border, $radius: $radius.xs);
+    border-color: $color.border;
+    border-radius: $radius.xs;
     width: 100%;
+    min-block-size: auto;
     padding: 4px 7px;
     margin-bottom: $space.1.5;
     font-size: $text.xs;

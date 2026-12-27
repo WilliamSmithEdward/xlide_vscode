@@ -441,36 +441,4 @@
   & .result {
     color: $color.editor-fg;
   }
-
-  & .quickTooltip {
-    position: fixed;
-    inset-inline-start: var(--tooltip-inline, 0px);
-    inset-block-start: var(--tooltip-block, 0px);
-    z-index: $z.tooltip;
-    max-width: min(420px, calc(100vw - 16px));
-    padding: 6px 8px;
-    border: 1px solid $color.widget-border;
-    border-radius: $radius.xs;
-    color: $color.widget-fg;
-    background: $color.surface-elevated;
-    box-shadow: $shadow.sm;
-    font-size: $text.xs;
-    line-height: 1.45;
-    pointer-events: none;
-    opacity: 0;
-    transform: translateY(2px);
-    transition: opacity $duration.fast ease, transform $duration.fast ease;
-  }
-
-  & .quickTooltip.visible {
-    opacity: 1;
-    transform: translateY(0);
-  }
-
-  & .quickTooltip {
-    @motion-reduce {
-      transition: none;
-      transform: none;
-    }
-  }
 }

@@ -443,7 +443,7 @@ function renderXlideSidebarHtml(sections: readonly XlideSidebarNode[], page: Xli
 ${getStarfallCss('sidebar')}
     </style>
 </head>
-<body data-sf="xlide-sidebar-page">
+<body data-sf="${sf('xlide-sidebar-page')}">
     <main class="shell">
         ${sections.map((section) => renderSection(section, page)).join('')}
     </main>

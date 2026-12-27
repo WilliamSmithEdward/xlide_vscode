@@ -11,29 +11,6 @@
     flex-shrink: 0;
   }
 
-  & .tab {
-    padding: 7px 12px;
-    cursor: pointer;
-    font-size: $text.xs;
-    border: none;
-    background: transparent;
-    color: $color.muted;
-    border-bottom: 2px solid transparent;
-    border-radius: 0;
-    white-space: nowrap;
-    flex-shrink: 0;
-  }
-
-  & .tab:hover,
-  & .tab.active {
-    color: $color.editor-fg;
-  }
-
-  & .tab.active {
-    border-bottom-color: $color.pq-accent;
-    font-weight: 600;
-  }
-
   & .center-content {
     flex: 1;
     min-height: 0;
@@ -44,21 +21,14 @@
   }
 
   & .preview-bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: $space.1.5;
+    @include xlide-between($space.1.5);
     margin-bottom: $space.1.5;
     font-size: 11px;
     color: $color.muted;
   }
 
   & .preview-tools {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: $space.1.5;
+    @include xlide-flex-row($space.1.5);
     margin-bottom: $space.1.5;
   }
 

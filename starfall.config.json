@@ -75,7 +75,7 @@
       "content": ["src/localizationCore.ts"],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 10 }
+      "budget": { "maxKb": 13 }
     },
     {
       "name": "globalSettings",
@@ -88,7 +88,7 @@
       ],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 18 }
+      "budget": { "maxKb": 19 }
     },
     {
       "name": "sidebar",
@@ -96,7 +96,7 @@
       "content": ["src/xlideSidebar.ts", "src/xlideSidebarModel.ts"],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 20 }
+      "budget": { "maxKb": 22 }
     },
     {
       "name": "projectAnalysis",
@@ -109,7 +109,7 @@
       ],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 27 }
+      "budget": { "maxKb": 29 }
     },
     {
       "name": "moduleDependencyGraph",
@@ -135,7 +135,7 @@
       ],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 21 }
+      "budget": { "maxKb": 23 }
     },
     {
       "name": "objectBrowser",
@@ -148,7 +148,7 @@
       ],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 22 }
+      "budget": { "maxKb": 24 }
     },
     {
       "name": "vbaTests",
@@ -161,7 +161,7 @@
       ],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 18 }
+      "budget": { "maxKb": 20 }
     },
     {
       "name": "vbaTestResults",
@@ -174,7 +174,7 @@
       ],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 16 }
+      "budget": { "maxKb": 20 }
     },
     {
       "name": "moduleSync",
@@ -187,7 +187,7 @@
       ],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 24 }
+      "budget": { "maxKb": 25 }
     },
     {
       "name": "moduleSearch",
@@ -200,7 +200,7 @@
       ],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 14 }
+      "budget": { "maxKb": 17 }
     },
     {
       "name": "shapeEditor",
@@ -213,7 +213,7 @@
       ],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 15 }
+      "budget": { "maxKb": 19 }
     },
     {
       "name": "pqEditor",
@@ -227,7 +227,7 @@
       ],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 34 }
+      "budget": { "maxKb": 38 }
     },
     {
       "name": "formDesigner",

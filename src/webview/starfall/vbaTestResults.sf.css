@@ -1,7 +1,6 @@
 /* XLIDE VBA Test Results webview styles (StarfallCSS). */
 
 @template xlide-test-results-page extends xlide-webview-page {
-  @use xlide-accent-buttons;
   padding: $space.6;
   font: 13px/1.45 $font.ui;
 

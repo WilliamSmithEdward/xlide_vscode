@@ -208,7 +208,7 @@ function hideTooltip() {
     clearTooltipTimer();
     tooltipTarget = undefined;
     const tooltip = el('tooltip');
-    tooltip.classList.remove('visible');
+    delete tooltip.dataset.state;
     tooltip.hidden = true;
 }
 
@@ -218,7 +218,7 @@ function showTooltipFor(target) {
     const tooltip = el('tooltip');
     tooltip.textContent = text;
     tooltip.hidden = false;
-    tooltip.classList.remove('visible');
+    delete tooltip.dataset.state;
     const rect = target.getBoundingClientRect();
     const pad = 8;
     const tooltipWidth = tooltip.offsetWidth;
@@ -233,7 +233,9 @@ function showTooltipFor(target) {
     const inlineStart = document.documentElement.dir === 'rtl' ? window.innerWidth - (left + tooltipWidth) : left;
     tooltip.style.setProperty('--tooltip-inline', `${inlineStart}px`);
     tooltip.style.setProperty('--tooltip-block', `${top}px`);
-    requestAnimationFrame(() => tooltip.classList.add('visible'));
+    requestAnimationFrame(() => {
+        tooltip.dataset.state = 'open';
+    });
 }
 
 function installFastTooltips() {

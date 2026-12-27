@@ -16,6 +16,7 @@ import { decodeArrayStrings, effectiveVariousPropertyBits, formatOleColor } from
 import { parseStdFont } from './formStream';
 import { escapeHtml as esc, scriptJson } from '../../webview/html';
 import { webviewHeadHtml } from '../../webview/page';
+import { sf } from '../../webview/sf';
 
 export { esc };
 import { getStarfallCss } from '../../webview/starfallCss';
@@ -693,7 +694,7 @@ ${webviewHeadHtml(nonce, caption || 'UserForm', { imgSrc: 'data: blob:', styleSr
 ${getStarfallCss('formDesigner')}
 </style>
 </head>
-<body data-sf="xlide-form-designer-page">
+<body data-sf="${sf('xlide-form-designer-page')}">
 	<div class="work">
 ${interactive ? `	<div class="toolbar" id="toolbar">
 		<span id="toolboxLabel">${esc(uiT('ui.webviews.formDesigner.addLabel'))}</span>
