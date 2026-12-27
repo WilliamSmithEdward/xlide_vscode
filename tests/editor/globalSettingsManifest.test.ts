@@ -1,11 +1,11 @@
-import { readFileSync } from 'fs';
 import { describe, expect, it } from 'vitest';
 import { xlideGlobalSettingManifest } from '../../src/globalSettings';
+import { loadPatchedPackageJson } from '../helpers/packageManifestNls';
 
 function contributedConfigurationProperties(): Record<string, Record<string, unknown>> {
-	const manifest = JSON.parse(readFileSync('package.json', 'utf8')) as {
+	const manifest = loadPatchedPackageJson<{
 		contributes?: { configuration?: { properties?: Record<string, Record<string, unknown>> } };
-	};
+	}>();
 	return manifest.contributes?.configuration?.properties ?? {};
 }
 

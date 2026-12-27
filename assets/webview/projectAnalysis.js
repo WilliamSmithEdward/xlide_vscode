@@ -221,6 +221,7 @@ function buildProblemRow(row) {
     button.dataset.ruleCode = row.ruleCode;
     button.dataset.message = row.message;
     button.dataset.evidence = row.evidence;
+    button.dataset.evidenceLabel = row.evidenceLabel || row.evidence;
     button.dataset.quickFixes = JSON.stringify(row.quickFixTitles ?? []);
     button.dataset.suppressionScopes = JSON.stringify(row.suppressionScopes ?? []);
     button.dataset.tracked = row.tracked ? 'yes' : 'no';
@@ -229,7 +230,7 @@ function buildProblemRow(row) {
     button.appendChild(element('span', 'cell status', row.statusLabel));
     button.appendChild(element('span', 'cell location', row.location));
     button.appendChild(element('span', 'cell code', row.rule));
-    button.appendChild(element('span', 'cell kind', row.evidence));
+    button.appendChild(element('span', 'cell kind', row.evidenceLabel || row.evidence));
     button.appendChild(element('span', 'cell message', row.message));
     return button;
 }
@@ -325,18 +326,9 @@ function updateRows() {
             shownHidden += 1;
         }
     }
-    if (model.activeLanguage && model.activeLanguage !== 'en') {
-        const trackedTotal = rows.filter((r) => r.dataset.tracked !== 'no' && r.dataset.suppressed !== 'yes').length;
-        visibleCount.textContent = showHiddenItems
-            ? `${count} / ${trackedTotal} (+${shownHidden})`
-            : `${count} / ${trackedTotal}`;
-    } else {
-        const details = [];
-        if (showHiddenItems) {
-            details.push(`${shownHidden} non-tracked/suppressed visible`);
-        }
-        visibleCount.textContent = details.length > 0 ? `${count} shown, ${details.join(', ')}` : `${count} shown`;
-    }
+    visibleCount.textContent = showHiddenItems
+        ? t('visibleCountShownWithHidden', { count, hidden: shownHidden })
+        : t('visibleCountShown', { count });
 
     let filterEmpty = table.querySelector('.filterEmpty');
     const allFilteredOut = rows.length > 0 && count === 0 && shownHidden === 0;
@@ -390,7 +382,12 @@ function compareRows(left, right, key) {
         return compareText(left.dataset.message, right.dataset.message) || compareLocation(left, right);
     }
     if (key === 'evidence') {
-        return compareText(left.dataset.evidence, right.dataset.evidence) || compareLocation(left, right);
+        return (
+            compareText(
+                left.dataset.evidenceLabel || left.dataset.evidence,
+                right.dataset.evidenceLabel || right.dataset.evidence,
+            ) || compareLocation(left, right)
+        );
     }
     return compareLocation(left, right);
 }
@@ -431,23 +428,16 @@ function syncSeverityFilterButtons() {
 }
 
 function syncSortHeaders() {
-    const localized = Boolean(model.activeLanguage && model.activeLanguage !== 'en');
     for (const header of sortHeaders) {
         const active = header.dataset.sort === sortKey;
         const sortValue = active ? (sortDirection === 'asc' ? 'ascending' : 'descending') : 'none';
-        const label = header.dataset.sortLabel ?? header.textContent?.trim() ?? 'column';
+        const label = header.dataset.sortLabel ?? header.textContent?.trim() ?? '';
         header.setAttribute('aria-sort', sortValue);
-        if (localized) {
-            const baseTitle = model.sortByTemplate
-                ? model.sortByTemplate.replace('{column}', () => label)
-                : header.dataset.sortTitle || header.title.replace(/\s*[\u2191\u2193]$/, '');
-            header.dataset.sortTitle = baseTitle;
-            const arrow = active ? (sortDirection === 'asc' ? ' \u2191' : ' \u2193') : '';
-            header.title = baseTitle + arrow;
-        } else {
-            const nextDirection = active && sortDirection === 'asc' ? 'descending' : 'ascending';
-            header.title = active ? `Sorted ${sortValue}. Click to sort ${nextDirection}.` : `Sort by ${label}`;
-        }
+        header.title = active
+            ? sortDirection === 'asc'
+                ? t('sortedAscendingTitle')
+                : t('sortedDescendingTitle')
+            : t('sortBy', { label });
     }
 }
 
@@ -836,17 +826,19 @@ window.addEventListener('message', (event) => {
         showToast(t('toastQuickFixUnavailable', 'No quick fix available'));
     } else if (event.data?.type === 'ruleTrackingChanged') {
         const code = String(event.data.code ?? '').toLowerCase();
-        if (model.activeLanguage && model.activeLanguage !== 'en') {
-            const updatedLabel = t('toastRuleTrackingUpdated', 'Rule tracking updated');
-            showToast(code ? `${updatedLabel} (${code})` : updatedLabel);
+        if (!code) {
+            showToast(t('toastRuleTrackingUpdated', 'Rule tracking updated'));
         } else {
             const tracked = event.data.tracked === true;
-            const scope = event.data.scope === 'global' ? 'globally' : 'in this file';
-            showToast(
-                code
-                    ? (tracked ? 'Tracked ' : 'Untracked ') + code + ' ' + scope
-                    : t('toastRuleTrackingUpdated', 'Rule tracking updated'),
-            );
+            const isGlobal = event.data.scope === 'global';
+            const key = tracked
+                ? isGlobal
+                    ? 'toastTrackedGlobally'
+                    : 'toastTrackedInFile'
+                : isGlobal
+                  ? 'toastUntrackedGlobally'
+                  : 'toastUntrackedInFile';
+            showToast(t(key, { code }));
         }
     } else if (event.data?.type === 'error') {
         showToast(event.data.error || t('toastActionFailed', 'XLIDE action failed'));

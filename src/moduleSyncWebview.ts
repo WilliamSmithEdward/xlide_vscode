@@ -3,7 +3,7 @@ import * as path from 'path';
 import type { ImportMode, ModuleSyncFolderSource, ModuleSyncModeSource, ModuleSyncPlan } from './moduleSyncPlan';
 import { settingsPathForProject, type ExportMode, type FolderLayout } from './projectSettings';
 import { measurePerformance, measurePerformanceSync } from './performanceTrace';
-import { escapeHtml, scriptJson } from './webview/html';
+import { escapeAttr, escapeHtml, scriptJson } from './webview/html';
 import { bindWebviewLanguageRefresh, createXlideWebviewPanel, safePostWebviewMessage } from './webview/panelRegistry';
 import { disposeAll } from './util/disposables';
 import { DebouncedRefresher, RefreshGate } from './webview/refresh';
@@ -11,6 +11,7 @@ import { renderStarfallWebviewHtml } from './webview/templates';
 import { errorMessage } from './util/errors';
 import { uiT } from './uiI18n';
 import './uiI18nWebviewsCatalog';
+import './uiI18nPolishBatch1Catalog';
 
 export interface ModuleSyncApplyResult {
     summary: string;
@@ -415,6 +416,47 @@ export function renderModuleSyncHtml(plan: ModuleSyncPlan): string {
         rightCopied: uiT('ui.webviews.moduleSync.rightCopied'),
         applied: uiT('ui.webviews.moduleSync.applied'),
         settingsUpdatedReview: uiT('ui.webviews.moduleSync.settingsUpdatedReview'),
+        selectModuleAria: uiT('ui.webviews.moduleSync.selectModuleAria'),
+        sourcePrefix: uiT('ui.webviews.moduleSync.sourcePrefix'),
+        selectedCount: uiT('ui.webviews.moduleSync.selectedCount'),
+        skippingImportCount: uiT('ui.webviews.moduleSync.skippingImportCount'),
+        autoSavingSettings: uiT('ui.webviews.moduleSync.autoSavingSettings'),
+        settingsChangedAutoSaving: uiT('ui.webviews.moduleSync.settingsChangedAutoSaving'),
+        settingsFileDetail: uiT('ui.webviews.moduleSync.settingsFileDetail'),
+        sourceProjectOverride: uiT('ui.webviews.moduleSync.source.projectOverride'),
+        sourceCurrentSession: uiT('ui.webviews.moduleSync.source.currentSession'),
+        sourceMachineSetting: uiT('ui.webviews.moduleSync.source.machineSetting'),
+        sourceUnknown: uiT('ui.webviews.moduleSync.source.unknown'),
+        sourceBuiltInDefault: uiT('ui.webviews.moduleSync.source.builtInDefault'),
+        sourceProjectSidecar: uiT('ui.webviews.moduleSync.source.projectSidecar'),
+        sourceNotSaved: uiT('ui.webviews.moduleSync.source.notSaved'),
+        copyTooltipLeft: uiT('ui.webviews.moduleSync.copyTooltip.left'),
+        copyTooltipRight: uiT('ui.webviews.moduleSync.copyTooltip.right'),
+        copyTooltipNoRepoCode: uiT('ui.webviews.moduleSync.copyTooltip.noRepoCode'),
+        copyTooltipRepoMissing: uiT('ui.webviews.moduleSync.copyTooltip.repoMissing'),
+        copyTooltipNoFileCode: uiT('ui.webviews.moduleSync.copyTooltip.noFileCode'),
+        copyTooltipFileMissing: uiT('ui.webviews.moduleSync.copyTooltip.fileMissing'),
+        copyTooltipNoLeftCode: uiT('ui.webviews.moduleSync.copyTooltip.noLeftCode'),
+        copyTooltipNoRightCode: uiT('ui.webviews.moduleSync.copyTooltip.noRightCode'),
+        modeDescExportTrueUp: uiT('ui.webviews.moduleSync.modeDesc.exportTrueUp'),
+        modeDescExportAll: uiT('ui.webviews.moduleSync.modeDesc.exportAll'),
+        modeDescImportTrueUp: uiT('ui.webviews.moduleSync.modeDesc.importTrueUp'),
+        modeDescImportUpdate: uiT('ui.webviews.moduleSync.modeDesc.importUpdate'),
+        tooltipFolderExport: uiT('ui.webviews.moduleSync.tooltip.folderExport'),
+        tooltipFolderImport: uiT('ui.webviews.moduleSync.tooltip.folderImport'),
+        tooltipFolderSource: uiT('ui.webviews.moduleSync.tooltip.folderSource'),
+        tooltipChooseFolderExport: uiT('ui.webviews.moduleSync.tooltip.chooseFolderExport'),
+        tooltipChooseFolderImport: uiT('ui.webviews.moduleSync.tooltip.chooseFolderImport'),
+        tooltipModeSource: uiT('ui.webviews.moduleSync.tooltip.modeSource'),
+        tooltipFolderLayout: uiT('ui.webviews.moduleSync.tooltip.folderLayout'),
+        tooltipLayoutSource: uiT('ui.webviews.moduleSync.tooltip.layoutSource'),
+        tooltipSelectPendingImport: uiT('ui.webviews.moduleSync.tooltip.selectPendingImport'),
+        tooltipSelectPendingExport: uiT('ui.webviews.moduleSync.tooltip.selectPendingExport'),
+        tooltipClear: uiT('ui.webviews.moduleSync.tooltip.clear'),
+        tooltipApplyImport: uiT('ui.webviews.moduleSync.tooltip.applyImport'),
+        tooltipApplyExport: uiT('ui.webviews.moduleSync.tooltip.applyExport'),
+        tooltipCancel: uiT('ui.webviews.moduleSync.tooltip.cancel'),
+        tooltipToggleHeaders: uiT('ui.webviews.moduleSync.tooltip.toggleHeaders'),
     });
 
     return renderStarfallWebviewHtml({
@@ -437,6 +479,8 @@ export function renderModuleSyncHtml(plan: ModuleSyncPlan): string {
             ['>Clear</button>', `>${escapeHtml(uiT('ui.webviews.moduleSync.clear'))}</button>`],
             ['>Show Headers in Diff</button>', `>${escapeHtml(uiT('ui.webviews.moduleSync.showHeaders'))}</button>`],
             ['>Copy</button>', `>${escapeHtml(uiT('ui.webviews.moduleSync.copy'))}</button>`],
+            ['aria-label="Modules to sync"', `aria-label="${escapeAttr(uiT('ui.webviews.moduleSync.modulesListAria'))}"`],
+            ['aria-label="Resize module list"', `aria-label="${escapeAttr(uiT('ui.webviews.moduleSync.resizeListAria'))}"`],
         ],
     });
 }

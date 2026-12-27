@@ -125,27 +125,23 @@ function statusTone(item) {
 
 function copyTooltip(item, side, hasCode) {
     if (hasCode) {
-        return side === 'left' ? 'Copy left code to clipboard.' : 'Copy right code to clipboard.';
+        return side === 'left' ? t('copyTooltipLeft') : t('copyTooltipRight');
     }
     const source = side === 'left' ? item.leftSource : item.rightSource;
     if (source === 'repo') {
-        return item.existsInRepo ? 'No repo file code to copy.' : 'Repo file does not exist yet.';
+        return item.existsInRepo ? t('copyTooltipNoRepoCode') : t('copyTooltipRepoMissing');
     }
     if (source === 'file') {
-        return item.existsInProject
-            ? 'No module code in the file to copy.'
-            : 'The module does not exist in the file yet.';
+        return item.existsInProject ? t('copyTooltipNoFileCode') : t('copyTooltipFileMissing');
     }
     const title = side === 'left' ? item.leftTitle : item.rightTitle;
     if (title.startsWith(t('repoPrefix', 'Repo:'))) {
-        return item.existsInRepo ? 'No repo file code to copy.' : 'Repo file does not exist yet.';
+        return item.existsInRepo ? t('copyTooltipNoRepoCode') : t('copyTooltipRepoMissing');
     }
     if (title.startsWith(t('filePrefix', 'File:'))) {
-        return item.existsInProject
-            ? 'No module code in the file to copy.'
-            : 'The module does not exist in the file yet.';
+        return item.existsInProject ? t('copyTooltipNoFileCode') : t('copyTooltipFileMissing');
     }
-    return side === 'left' ? 'No left-side code to copy.' : 'No right-side code to copy.';
+    return side === 'left' ? t('copyTooltipNoLeftCode') : t('copyTooltipNoRightCode');
 }
 
 function shouldShowWarnings() {
@@ -280,31 +276,27 @@ function installFastTooltips() {
 function modeDescription(modeValue) {
     const mode = modeValue || el('syncMode').value;
     if (plan.direction === 'export') {
-        return mode === 'trueUp'
-            ? 'Export every module in the file to the selected folder, then delete stale .bas/.cls module files that no longer exist in the file.'
-            : 'Export every module in the file to the selected folder. XLIDE will create missing module files and update changed files, but will not delete stale files.';
+        return mode === 'trueUp' ? t('modeDescExportTrueUp') : t('modeDescExportAll');
     }
-    return mode === 'trueUpStandardClass'
-        ? 'Import/update selected .bas/.cls files, then delete file-only standard/class modules missing from the folder. New standard/class modules can be created; existing document modules and UserForm .cls code-behind are updated on name match; document modules and UserForm code-behind are never created or deleted by this mode.'
-        : 'Import/update selected .bas/.cls files without deleting existing file modules. New standard/class modules can be created; existing document modules and UserForm .cls code-behind are updated on name match; missing document modules and UserForm code-behind are skipped because XLIDE cannot create them directly.';
+    return mode === 'trueUpStandardClass' ? t('modeDescImportTrueUp') : t('modeDescImportUpdate');
 }
 
 function settingsSourceLabel(source) {
-    if (source === 'project') return 'Project override';
-    if (source === 'session') return 'Current session';
-    if (source === 'machine') return 'VS Code machine setting';
-    if (source === 'unknown') return 'Unknown';
-    return 'Built-in default';
+    if (source === 'project') return t('sourceProjectOverride');
+    if (source === 'session') return t('sourceCurrentSession');
+    if (source === 'machine') return t('sourceMachineSetting');
+    if (source === 'unknown') return t('sourceUnknown');
+    return t('sourceBuiltInDefault');
 }
 
 function folderSourceLabel(source) {
-    if (source === 'project') return 'Project sidecar';
-    if (source === 'session') return 'Current session';
-    return 'Not saved';
+    if (source === 'project') return t('sourceProjectSidecar');
+    if (source === 'session') return t('sourceCurrentSession');
+    return t('sourceNotSaved');
 }
 
-function settingsPathDescription() {
-    return plan.settingsPath ? ` Settings file: ${plan.settingsPath}` : '';
+function appendSettingsPath(base) {
+    return plan.settingsPath ? `${base} ${t('settingsFileDetail', { path: plan.settingsPath })}` : base;
 }
 
 function updateModeTitle() {
@@ -320,19 +312,17 @@ function renderChrome() {
     el('folderLabel').textContent =
         plan.direction === 'export' ? t('exportFolder', 'Export folder') : t('importFolder', 'Import folder');
     el('folderValue').textContent = plan.folderPath;
-    el('folderSource').textContent = `Source: ${folderSourceLabel(plan.folderPathSource)}`;
+    el('folderSource').textContent = t('sourcePrefix', { source: folderSourceLabel(plan.folderPathSource) });
     setTooltip(
         'folderValue',
         plan.direction === 'export'
-            ? `Folder XLIDE will compare against and write selected file modules into: ${plan.folderPath}`
-            : `Folder XLIDE will compare against and import selected module files from: ${plan.folderPath}`,
+            ? t('tooltipFolderExport', { folderPath: plan.folderPath })
+            : t('tooltipFolderImport', { folderPath: plan.folderPath }),
     );
-    setTooltip('folderSource', `This folder is saved per file.${settingsPathDescription()}`);
+    setTooltip('folderSource', appendSettingsPath(t('tooltipFolderSource')));
     setTooltip(
         'chooseFolder',
-        plan.direction === 'export'
-            ? 'Choose the folder to compare with this file and receive exported module files.'
-            : 'Choose the folder containing module files to compare with and import into this file.',
+        plan.direction === 'export' ? t('tooltipChooseFolderExport') : t('tooltipChooseFolderImport'),
     );
     el('modeField').hidden = false;
     const mode = el('syncMode');
@@ -357,39 +347,23 @@ function renderChrome() {
         mode.value = plan.importMode || 'updateOnly';
     }
     const modeSource = plan.direction === 'export' ? plan.exportModeSource : plan.importModeSource;
-    el('modeSource').textContent = `Source: ${settingsSourceLabel(modeSource)}`;
-    setTooltip(
-        'modeSource',
-        `This mode uses a project override when present, otherwise the built-in default.${settingsPathDescription()}`,
-    );
+    el('modeSource').textContent = t('sourcePrefix', { source: settingsSourceLabel(modeSource) });
+    setTooltip('modeSource', appendSettingsPath(t('tooltipModeSource')));
     const layout = el('folderLayout');
     layout.value = plan.folderLayout || 'folders';
-    el('layoutSource').textContent = `Source: ${settingsSourceLabel(plan.folderLayoutSource)}`;
-    setTooltip(
-        'folderLayout',
-        'By @Folder Annotation (default) mirrors Rubberduck @Folder("A.B") paths into subfolders. Flat stores all modules in one folder.',
-    );
-    setTooltip(
-        'layoutSource',
-        `This layout uses a project override when present, otherwise the built-in default (By @Folder Annotation).${settingsPathDescription()}`,
-    );
+    el('layoutSource').textContent = t('sourcePrefix', { source: settingsSourceLabel(plan.folderLayoutSource) });
+    setTooltip('folderLayout', t('tooltipFolderLayout'));
+    setTooltip('layoutSource', appendSettingsPath(t('tooltipLayoutSource')));
     updateModeTitle();
     el('selectChanged').textContent = t('selectPending', 'Select Pending');
     setTooltip(
         'selectChanged',
-        plan.direction === 'import'
-            ? 'Select every pending import row that will create, update, or delete a module under the current import mode.'
-            : 'Select every pending export row that will create, overwrite, or remove files under the current export mode.',
+        plan.direction === 'import' ? t('tooltipSelectPendingImport') : t('tooltipSelectPendingExport'),
     );
-    setTooltip('clear', 'Clear the current module selection without changing files.');
-    setTooltip(
-        'apply',
-        plan.direction === 'import'
-            ? 'Apply the selected import changes to the file.'
-            : 'Apply the selected export changes to the folder.',
-    );
-    setTooltip('cancel', 'Close this preview without applying changes.');
-    setTooltip('toggleHeaders', 'Toggle hidden VBA Attribute header lines in the diff preview and copy buttons.');
+    setTooltip('clear', t('tooltipClear'));
+    setTooltip('apply', plan.direction === 'import' ? t('tooltipApplyImport') : t('tooltipApplyExport'));
+    setTooltip('cancel', t('tooltipCancel'));
+    setTooltip('toggleHeaders', t('tooltipToggleHeaders'));
     if (shouldShowWarnings()) {
         el('warnings').hidden = false;
         el('warnings').setAttribute('data-state', 'open');
@@ -437,7 +411,7 @@ function renderList() {
         const checkbox = document.createElement('input');
         checkbox.type = 'checkbox';
         checkbox.disabled = !item.selectable;
-        checkbox.setAttribute('aria-label', `Select ${item.moduleName}`);
+        checkbox.setAttribute('aria-label', t('selectModuleAria', { moduleName: item.moduleName }));
         checkHit.addEventListener('click', (event) => {
             event.stopPropagation();
             if (!item.selectable) return;
@@ -695,9 +669,14 @@ function renderDiff(force) {
 function renderCounts() {
     const selectedItems = plan.items.filter((item) => selected.has(item.id));
     const unsupported = selectedItems.filter((item) => item.unsupportedDirectCreation).length;
-    const settingsStatus = settingsSaving ? ' | auto-saving settings' : '';
-    el('counts').textContent =
-        `${selectedItems.length} selected${unsupported ? ' | ' + unsupported + ' will show skipping import warning' : ''}${settingsStatus}`;
+    const parts = [t('selectedCount', { count: selectedItems.length })];
+    if (unsupported) {
+        parts.push(t('skippingImportCount', { count: unsupported }));
+    }
+    if (settingsSaving) {
+        parts.push(t('autoSavingSettings'));
+    }
+    el('counts').textContent = parts.join(' | ');
     el('apply').disabled = applying || applied || selectedItems.length === 0;
     el('chooseFolder').disabled = applying;
     el('syncMode').disabled = applying;
@@ -713,7 +692,7 @@ function clearSettingsAutosave() {
 
 function scheduleSettingsAutosave() {
     clearSettingsAutosave();
-    el('result').textContent = 'Settings changed. Auto-saving...';
+    el('result').textContent = t('settingsChangedAutoSaving');
     settingsSaveTimer = setTimeout(() => {
         settingsSaveTimer = undefined;
         settingsSaving = true;

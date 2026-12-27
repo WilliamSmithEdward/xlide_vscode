@@ -16,12 +16,13 @@ import {
     registerOwnedPanel,
 } from './webview/panelRegistry';
 import { DebouncedRefresher } from './webview/refresh';
-import { renderStarfallWebviewHtml, renderWebviewTemplate } from './webview/templates';
+import { renderStarfallWebviewHtml } from './webview/templates';
 import { errorMessage } from './util/errors';
 import { disposeAll } from './util/disposables';
 import { XLIDE_SCHEME, decodeModuleUri, projectIdentityKey } from './xlideFileSystem';
-import { getActiveUiLanguage, hasActiveUiMessages, uiT } from './uiI18n';
+import { uiT } from './uiI18n';
 import './uiI18nWebviewsCatalog';
+import './uiI18nPolishBatch2Catalog';
 
 type VbaTestSupportState = 'installed' | 'missing' | 'outdated' | 'blocked' | 'unknown';
 
@@ -415,30 +416,18 @@ export function renderVbaTestsHtml(model: VbaTestsPanelModel): string {
         hasTests,
         hasLastFailed,
         i18n: {
-            activeLanguage: getActiveUiLanguage(),
-            includeTagsLabel: uiT('ui.webviews.vbaTests.includeTags'),
-            excludeTagsLabel: uiT('ui.webviews.vbaTests.excludeTags'),
-            discoveredTemplate: uiT('ui.webviews.vbaTests.discoveredCount', { count: '{total}' }),
+            filterSummary: uiT('ui.webviews.vbaTests.filterSummary'),
+            selectedSummary: uiT('ui.webviews.vbaTests.selectedSummary'),
+            actionFailed: uiT('ui.webviews.vbaTests.actionFailed'),
+            supportRefreshed: uiT('ui.webviews.vbaTests.supportRefreshed'),
         },
     });
-    let js = renderWebviewTemplate('assets/webview/vbaTests.js', {});
-    if (hasActiveUiMessages()) {
-        js = js
-            .replace(
-                "|| 'XLIDE test action failed'",
-                () => `|| ${scriptJson(uiT('ui.webviews.vbaTests.actionFailed'))}`,
-            )
-            .replace(
-                "showToast('Test support refreshed')",
-                () => `showToast(${scriptJson(uiT('ui.webviews.vbaTests.supportRefreshed'))})`,
-            );
-    }
 
     const rerunCountSuffix = hasLastFailed ? ` (${failedCount})` : '';
     return renderStarfallWebviewHtml({
         htmlAssetPath: 'assets/webview/vbaTests.html',
         title: uiT('ui.webviews.vbaTests.headTitle'),
-        js,
+        jsAssetPath: 'assets/webview/vbaTests.js',
         substitutions: {
             supportState: escapeAttr(model.support.state),
             installDisabled,

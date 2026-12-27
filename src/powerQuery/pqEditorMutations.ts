@@ -4,6 +4,8 @@
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { uiT } from '../uiI18n';
+import '../uiI18nWebviewsCatalog';
+import '../uiI18nPolishBatch3Catalog';
 import {
 	formatMIdentifier,
 	renameIdentifierInMExpression,
@@ -31,13 +33,13 @@ export async function promptDatabaseQuerySpec(): Promise<{
 			defaultName: 'SqlServerQuery',
 		},
 		{
-			label: 'SQLite (via ODBC)',
-			description: 'Odbc.DataSource / Odbc.Query (requires SQLite3 ODBC Driver)',
+			label: uiT('ui.webviews.pqEditor.db.connectorSqliteLabel'),
+			description: uiT('ui.webviews.pqEditor.db.connectorSqliteDesc'),
 			dbKind: 'sqlite',
 			defaultName: 'SqliteQuery',
 		},
 		{
-			label: 'ODBC (DSN / Connection String)',
+			label: uiT('ui.webviews.pqEditor.db.connectorOdbcLabel'),
 			description: 'Odbc.DataSource / Odbc.Query',
 			dbKind: 'odbc',
 			defaultName: 'OdbcQuery',
@@ -87,19 +89,21 @@ export async function promptDatabaseQuerySpec(): Promise<{
 			title: uiT('ui.webviews.pqEditor.promptServerTitle', { connector: dbChoice.label }),
 			prompt: uiT('ui.webviews.pqEditor.promptServer'),
 			value: 'localhost',
-			placeHolder: dbChoice.dbKind === 'sqlServer' ? 'e.g. localhost or SERVER\\SQLEXPRESS' : 'e.g. localhost',
+			placeHolder: dbChoice.dbKind === 'sqlServer'
+				? uiT('ui.webviews.pqEditor.db.placeholderSqlServerHost')
+				: uiT('ui.webviews.pqEditor.db.placeholderServerHost'),
 		});
 		if (server === undefined || !server.trim()) { return undefined; }
 		const database = await vscode.window.showInputBox({
 			title: uiT('ui.webviews.pqEditor.promptDatabaseTitle', { connector: dbChoice.label }),
 			prompt: uiT('ui.webviews.pqEditor.promptDatabase'),
-			placeHolder: 'e.g. SalesDB',
+			placeHolder: uiT('ui.webviews.pqEditor.db.placeholderDatabase'),
 		});
 		if (database === undefined || !database.trim()) { return undefined; }
 		const sqlQuery = await vscode.window.showInputBox({
 			title: uiT('ui.webviews.pqEditor.promptOptionalSqlTitle', { connector: dbChoice.label }),
 			prompt: uiT('ui.webviews.pqEditor.promptOptionalNativeSql'),
-			placeHolder: 'e.g. SELECT TOP 100 * FROM dbo.Orders',
+			placeHolder: uiT('ui.webviews.pqEditor.db.placeholderSqlServerQuery'),
 		});
 		if (sqlQuery === undefined) { return undefined; }
 		spec.server = server.trim();
@@ -110,14 +114,17 @@ export async function promptDatabaseQuerySpec(): Promise<{
 		const picked = await vscode.window.showOpenDialog({
 			title: uiT('ui.webviews.pqEditor.selectSqliteTitle'),
 			canSelectMany: false,
-			filters: { 'SQLite Databases': ['db', 'sqlite', 'sqlite3'], 'All Files': ['*'] },
+			filters: {
+				[uiT('ui.webviews.pqEditor.db.filterSqlite')]: ['db', 'sqlite', 'sqlite3'],
+				[uiT('ui.webviews.pqEditor.db.filterAllFiles')]: ['*'],
+			},
 		});
 		if (!picked || picked.length === 0) { return undefined; }
 		const filePath = picked[0].fsPath;
 		const sqlQuery = await vscode.window.showInputBox({
 			title: uiT('ui.webviews.pqEditor.promptOptionalSqlTitle', { connector: 'SQLite (ODBC)' }),
 			prompt: uiT('ui.webviews.pqEditor.promptOptionalSql'),
-			placeHolder: 'e.g. SELECT * FROM items LIMIT 100',
+			placeHolder: uiT('ui.webviews.pqEditor.db.placeholderSqliteQuery'),
 		});
 		if (sqlQuery === undefined) { return undefined; }
 		spec.filePath = filePath;
@@ -127,7 +134,10 @@ export async function promptDatabaseQuerySpec(): Promise<{
 		const picked = await vscode.window.showOpenDialog({
 			title: uiT('ui.webviews.pqEditor.selectAccessTitle'),
 			canSelectMany: false,
-			filters: { 'Access Databases': ['accdb', 'mdb'], 'All Files': ['*'] },
+			filters: {
+				[uiT('ui.webviews.pqEditor.db.filterAccess')]: ['accdb', 'mdb'],
+				[uiT('ui.webviews.pqEditor.db.filterAllFiles')]: ['*'],
+			},
 		});
 		if (!picked || picked.length === 0) { return undefined; }
 		const filePath = picked[0].fsPath;
@@ -140,14 +150,14 @@ export async function promptDatabaseQuerySpec(): Promise<{
 				? uiT('ui.webviews.pqEditor.promptOdbcConnStr')
 				: uiT('ui.webviews.pqEditor.promptOleDbConnStr'),
 			placeHolder: dbChoice.dbKind === 'odbc'
-				? 'e.g. dsn=MyDsn or Driver={SQLite3 ODBC Driver};Database=C:\\data\\app.db;'
-				: 'e.g. Provider=MSOLEDBSQL;Data Source=localhost;Initial Catalog=MyDB;',
+				? uiT('ui.webviews.pqEditor.db.placeholderOdbcConnStr')
+				: uiT('ui.webviews.pqEditor.db.placeholderOleDbConnStr'),
 		});
 		if (connectionString === undefined || !connectionString.trim()) { return undefined; }
 		const sqlQuery = await vscode.window.showInputBox({
 			title: uiT('ui.webviews.pqEditor.promptOptionalSqlTitle', { connector: dbChoice.label }),
 			prompt: uiT('ui.webviews.pqEditor.promptOptionalSql'),
-			placeHolder: 'e.g. SELECT * FROM MyTable',
+			placeHolder: uiT('ui.webviews.pqEditor.db.placeholderGenericSqlQuery'),
 		});
 		if (sqlQuery === undefined) { return undefined; }
 		spec.connectionString = connectionString.trim();
@@ -156,13 +166,13 @@ export async function promptDatabaseQuerySpec(): Promise<{
 		const server = await vscode.window.showInputBox({
 			title: uiT('ui.webviews.pqEditor.promptServerTitle', { connector: 'Oracle' }),
 			prompt: uiT('ui.webviews.pqEditor.promptOracleServer'),
-			placeHolder: 'e.g. localhost:1521/ORCL',
+			placeHolder: uiT('ui.webviews.pqEditor.db.placeholderOracleServer'),
 		});
 		if (server === undefined || !server.trim()) { return undefined; }
 		const sqlQuery = await vscode.window.showInputBox({
 			title: uiT('ui.webviews.pqEditor.promptOptionalSqlTitle', { connector: 'Oracle' }),
 			prompt: uiT('ui.webviews.pqEditor.promptOptionalNativeSql'),
-			placeHolder: 'e.g. SELECT * FROM HR.EMPLOYEES FETCH FIRST 100 ROWS ONLY',
+			placeHolder: uiT('ui.webviews.pqEditor.db.placeholderOracleQuery'),
 		});
 		if (sqlQuery === undefined) { return undefined; }
 		spec.server = server.trim();

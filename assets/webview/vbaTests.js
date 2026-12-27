@@ -1,9 +1,25 @@
 const vscode = acquireVsCodeApi();
 const store = xlideWebview.createStateStore(vscode);
-const { projectPath, tagNames, testIds, canRun, hasTags, hasTests, hasLastFailed, i18n } = xlideWebview.readJson(
-    'xlide-bootstrap',
-    {},
-);
+const {
+    projectPath,
+    tagNames,
+    testIds,
+    canRun,
+    hasTags,
+    hasTests,
+    hasLastFailed,
+    i18n = {},
+} = xlideWebview.readJson('xlide-bootstrap', {});
+
+function t(key, vars) {
+    const template = Object.prototype.hasOwnProperty.call(i18n, key) ? String(i18n[key]) : key;
+    if (!vars) {
+        return template;
+    }
+    return template.replace(/\{([A-Za-z0-9_]+)\}/g, (match, name) =>
+        Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : match,
+    );
+}
 let filterState = initialFilterState();
 let running = false;
 const installInitiallyDisabled = Boolean(document.querySelector('button[data-action="installSupport"]')?.disabled);
@@ -74,21 +90,19 @@ function syncFilterUi() {
     if (failFast) {
         failFast.checked = filterState.failFast;
     }
-    const localized = Boolean(i18n.activeLanguage && i18n.activeLanguage !== 'en');
     const summary = document.getElementById('filterSummary');
     if (summary) {
         const includeCount = filterState.includeTags.length;
         const excludeCount = filterState.excludeTags.length;
-        summary.textContent = localized
-            ? `${i18n.includeTagsLabel}: ${includeCount} \u00b7 ${i18n.excludeTagsLabel}: ${excludeCount}`
-            : includeCount + ' include, ' + excludeCount + ' exclude';
+        summary.textContent = t('filterSummary', { includeCount, excludeCount });
     }
     const selectedSummary = document.getElementById('selectedTestSummary');
     if (selectedSummary && selectedSummary.dataset.hasError !== 'true') {
         const count = filterState.selectedTestIds.length;
-        selectedSummary.textContent = localized
-            ? `${count} / ${i18n.discoveredTemplate.replace('{total}', () => String(testIds.length))}`
-            : count + ' selected, ' + testIds.length + ' discovered';
+        selectedSummary.textContent = t('selectedSummary', {
+            selectedCount: count,
+            totalCount: testIds.length,
+        });
     }
     document
         .querySelectorAll(
@@ -257,10 +271,10 @@ document.addEventListener('click', (event) => {
 window.addEventListener('message', (event) => {
     if (event.data?.type === 'error') {
         setRunning(false);
-        showToast(event.data.error || 'XLIDE test action failed');
+        showToast(event.data.error || t('actionFailed'));
     } else if (event.data?.type === 'refreshed') {
         setRunning(false);
-        showToast('Test support refreshed');
+        showToast(t('supportRefreshed'));
     }
 });
 

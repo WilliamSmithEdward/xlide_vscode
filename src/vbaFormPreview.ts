@@ -42,6 +42,8 @@ import type { GestureMessage as GestureMessageAny } from './vba/oforms/designerM
 import { openOrCreateEventHandler } from './vbaEventHandlerNavigation';
 import { activeFormLaunchTarget, lastFormLaunchTarget } from './vbaFormLaunchTarget';
 import { moduleLocationOfDocument } from './vbaDocumentLocation';
+import { uiT } from './uiI18n';
+import './uiI18nPolishBatch2Catalog';
 
 const FORM_DESIGNER_VIEW_TYPE = 'xlideFormDesigner';
 
@@ -239,7 +241,7 @@ export function registerFormPreview(
 			 * Ctrl+Z, and both name their result so the canvas can select it.
 			 */
 			const applyMarkupTransform = async <T>(
-				verb: string,
+				formatError: (error: string) => string,
 				method: string,
 				names: string[],
 				selectAfter: (result: T) => string | undefined,
@@ -258,7 +260,7 @@ export function registerFormPreview(
 					await setDocumentText(markup, true);
 					await host.render(selectAfter(result));
 				} catch (err) {
-					void vscode.window.showErrorMessage(`XLIDE: could not ${verb}: ${errorMessage(err)}`);
+					void vscode.window.showErrorMessage(formatError(errorMessage(err)));
 					await host.render();
 				}
 			};
@@ -266,12 +268,20 @@ export function registerFormPreview(
 			/** Paste duplicates by NAME, and lands selected on the first copy. */
 			const applyPaste = (names: string[]): Promise<void> =>
 				applyMarkupTransform<{ newNames: string[] }>(
-					'paste', 'duplicateFormControls', names, (r) => r.newNames[0]);
+					(error) => uiT('ui.commands.formDesigner.couldNotPaste', { error }),
+					'duplicateFormControls',
+					names,
+					(r) => r.newNames[0],
+				);
 
 			/** Deleting a multi-selection: every name goes in one edit. */
 			const applyRemoveMany = (names: string[]): Promise<void> =>
 				applyMarkupTransform<{ removed: string[] }>(
-					'delete', 'removeFormControls', names, () => undefined);
+					(error) => uiT('ui.commands.formDesigner.couldNotDelete', { error }),
+					'removeFormControls',
+					names,
+					() => undefined,
+				);
 
 			const applyGesture = async (message: GestureMessage): Promise<void> => {
 				const op = message.type === 'geometry'
@@ -406,7 +416,7 @@ export function registerFormPreview(
 			}
 			if (!projectPath || !moduleName) {
 				void vscode.window.showInformationMessage(
-					'XLIDE: Preview Form needs a UserForm - pick one in the explorer or focus its document.',
+					uiT('ui.commands.formDesigner.previewFormNeedsUserForm'),
 				);
 				return;
 			}
@@ -416,7 +426,12 @@ export function registerFormPreview(
 				const wanted = moduleName.toLowerCase();
 				const found = modules.find((m) => m.name.toLowerCase() === wanted);
 				if (!found?.filePath) {
-					void vscode.window.showErrorMessage(`XLIDE: ${moduleName} is not a module of ${path.basename(projectPath)}.`);
+					void vscode.window.showErrorMessage(
+						uiT('ui.commands.formDesigner.notAModuleOfProject', {
+							moduleName,
+							projectName: path.basename(projectPath),
+						}),
+					);
 					return;
 				}
 				await vscode.commands.executeCommand('vscode.openWith', vscode.Uri.file(found.filePath), VB6_FORM_DESIGNER_VIEW_TYPE);
@@ -480,7 +495,9 @@ export function registerFormPreview(
 				formModule = remembered?.moduleName;
 			}
 			if (!filePath) {
-				void vscode.window.showInformationMessage('XLIDE: F5 found no form project - focus a designer or a module document.');
+				void vscode.window.showInformationMessage(
+					uiT('ui.commands.formDesigner.f5NoFormProject'),
+				);
 				return;
 			}
 			const wbPath = filePath;
@@ -502,7 +519,7 @@ export function registerFormPreview(
 				// The provider already surfaced WHY (a markup parse error names
 				// its line); running on regardless would show a stale form.
 				void vscode.window.showErrorMessage(
-					'XLIDE: F5 did not launch - the pending changes could not be saved.',
+					uiT('ui.commands.formDesigner.f5PendingChangesNotSaved'),
 				);
 				return;
 			}
@@ -526,7 +543,11 @@ export function registerFormPreview(
 						markFileOpenedByXlide(wbPath);
 					});
 				} catch (err) {
-					void vscode.window.showErrorMessage(`XLIDE: could not show the ${accessDesign.kind}: ${errorMessage(err)}`);
+					void vscode.window.showErrorMessage(
+						accessDesign.kind === 'report'
+							? uiT('ui.commands.formDesigner.couldNotShowReport', { error: errorMessage(err) })
+							: uiT('ui.commands.formDesigner.couldNotShowForm', { error: errorMessage(err) }),
+					);
 				}
 				return;
 			}
@@ -561,20 +582,27 @@ export function registerFormPreview(
 				// it. An explicit Never still means never.
 				if (mode === 'ask' && subExists) { mode = 'once'; }
 				if (mode === 'ask') {
+					const yesButton = uiT('ui.commands.formDesigner.yesButton');
+					const alwaysButton = uiT('ui.commands.formDesigner.alwaysButton');
+					const noButton = uiT('ui.commands.formDesigner.noButton');
 					const pick = await vscode.window.showInformationMessage(
-						`Show ${formModule} on launch?`,
+						uiT('ui.commands.formDesigner.showOnLaunchTitle', { formModule }),
 						{
 							modal: true,
-							detail: `XLIDE can add a small launcher macro (${subName}, in module XlideRun) to ${path.basename(wbPath)} and run it, so F5 behaves like the VBE's. `
-								+ 'Each form gets its own sub; they stay in the project and are safe to delete. '
-								+ '"Always" remembers this in the xlide.formRun.injectShowMacro setting.',
+							detail: uiT('ui.commands.formDesigner.showOnLaunchDetail', {
+								subName,
+								fileName: path.basename(wbPath),
+								alwaysLabel: alwaysButton,
+							}),
 						},
-						'Yes', 'Always', 'No',
+						yesButton,
+						alwaysButton,
+						noButton,
 					);
-					if (pick === 'Always') {
+					if (pick === alwaysButton) {
 						await config.update('formRun.injectShowMacro', 'always', vscode.ConfigurationTarget.Global);
 						mode = 'always';
-					} else if (pick === 'Yes') {
+					} else if (pick === yesButton) {
 						mode = 'once';
 					} else {
 						mode = 'never-once';
@@ -624,7 +652,9 @@ export function registerFormPreview(
 							markFileOpenedByXlide(wbPath);
 						});
 					} catch (err) {
-						void vscode.window.showErrorMessage(`XLIDE: could not show the form: ${errorMessage(err)}`);
+						void vscode.window.showErrorMessage(
+							uiT('ui.commands.formDesigner.couldNotShowForm', { error: errorMessage(err) }),
+						);
 					}
 					return;
 				}
@@ -639,12 +669,14 @@ export function registerFormPreview(
 			if (isVb6ProjectPath(wbPath)) {
 				const association = vb6ProjectAssociation();
 				if (!association.opensDirectly && !association.unknown) {
-					const offered = association.candidates.length > 0
-						? ` Windows offers ${association.candidates.join(', ')} under Open With.`
-						: '';
+					const fileName = path.basename(wbPath);
 					void vscode.window.showInformationMessage(
-						`XLIDE: your changes are saved, but no application is registered to open ${path.basename(wbPath)}, `
-						+ `so there is nothing for F5 to launch.${offered} XLIDE does not build or run VB6 projects.`,
+						association.candidates.length > 0
+							? uiT('ui.commands.formDesigner.vb6NoAssociationWithCandidates', {
+								fileName,
+								candidates: association.candidates.join(', '),
+							})
+							: uiT('ui.commands.formDesigner.vb6NoAssociation', { fileName }),
 					);
 					return;
 				}

@@ -26,6 +26,10 @@ const BASELINE_PATH = path.join(__dirname, 'i18n-hardcoded-baseline.json');
 const DOM_PROP_SINKS = new Set(['textContent', 'innerText', 'title', 'placeholder', 'ariaLabel']);
 const DOM_ATTR_SINKS = new Set(['aria-label', 'title', 'placeholder']);
 const VSCODE_MESSAGE_SINKS = new Set(['showInformationMessage', 'showWarningMessage', 'showErrorMessage']);
+const VSCODE_OPTION_SINKS = new Set(['showInputBox', 'showQuickPick', 'withProgress']);
+const VSCODE_OPTION_PROPS = new Set(['prompt', 'placeHolder', 'title']);
+const VSCODE_DIALOG_SINKS = new Set(['showOpenDialog', 'showSaveDialog']);
+const VSCODE_DIALOG_PROPS = new Set(['title', 'openLabel', 'saveLabel']);
 
 const SRC_EXCLUDED_DIR_PREFIXES = ['analyzer/', 'test/', 'vba/', 'util/'];
 
@@ -46,7 +50,7 @@ const ZERO_HARDCODED_REQUIRED_FILES: readonly string[] = [
 
 // Technical tokens, acronyms, key chords, and symbol names that remain untranslated across locales.
 const PRESERVED_TOKEN_RE =
-    /^(?:XLIDE|VBA|VBE|Git|UTF-8|UTF-16|BOM|CRLF|LF|CR|JSON|XML|CSV|HTML|CSS|SVG|URL|URI|HTTP|HTTPS|API|CLI|UI|IDE|COM|DLL|OCX|TLB|GUID|UUID|CLSID|IID|REG|SQL|ODBC|OLEDB|Mermaid|Markdown|N\/A|NaN|True|False|Nothing|Null|Empty|Sub|Function|Property|Class|Module|UserForm|Power Query|Excel|Word|Access|PowerPoint|Outlook|Visio|Publisher|Office|Windows|Visual Studio|VS Code|Monaco|GitHub|StarfallCSS|Vim|HEAD|main|master|origin|0x[0-9A-Fa-f]+)$/i;
+    /^(?:XLIDE|VBA|VBE|Git|UTF-8|UTF-16|BOM|CRLF|LF|CR|JSON|XML|CSV|HTML|CSS|SVG|URL|URI|HTTP|HTTPS|API|CLI|UI|IDE|COM|DLL|OCX|TLB|GUID|UUID|CLSID|IID|REG|SQL|ODBC|OLEDB|SQLite|Oracle|PostgreSQL|MySQL|Mermaid|Markdown|N\/A|NaN|True|False|Nothing|Null|Empty|Sub|Function|Property|Class|Module|UserForm|Power Query|Excel|Word|Access|PowerPoint|Outlook|Visio|Publisher|Office|Windows|Visual Studio|VS Code|Monaco|GitHub|StarfallCSS|Vim|HEAD|main|master|origin|0x[0-9A-Fa-f]+)$/i;
 
 // All-caps status badges, short codes, and tag prefixes are preserved only when written in ALL CAPS
 // so normal English prose words like "command", "line", "text", or "type" are never silently skipped.
@@ -98,6 +102,9 @@ function isUserFacingEnglish(raw: string): boolean {
         return false;
     }
     if (/^(?:codicon-|xl-|ui\.[a-z0-9_.]+$)/i.test(text)) {
+        return false;
+    }
+    if (/^'?@[A-Za-z][A-Za-z0-9_-]*(?:\(|\s|$)/.test(text)) {
         return false;
     }
     if (/^\.[a-z0-9]{1,6}$/i.test(text)) {
@@ -325,7 +332,7 @@ function scanSrcTsSource(fileName: string, relPath: string, sourceText: string):
     };
 
     const visit = (node: ts.Node): void => {
-        // vscode.window.showInformationMessage / showWarningMessage / showErrorMessage
+        // 1. vscode.window.showInformationMessage / showWarningMessage / showErrorMessage
         if (ts.isCallExpression(node) && node.arguments.length >= 1) {
             const sinkName = ts.isPropertyAccessExpression(node.expression)
                 ? node.expression.name.text
@@ -335,6 +342,56 @@ function scanSrcTsSource(fileName: string, relPath: string, sourceText: string):
             if (VSCODE_MESSAGE_SINKS.has(sinkName)) {
                 record(node, `${sinkName}()`, node.arguments[0]);
             }
+
+            // 2. vscode.window.createWebviewPanel(viewType, title, ...)
+            if (sinkName === 'createWebviewPanel' && node.arguments.length >= 2) {
+                record(node, 'createWebviewPanel(title)', node.arguments[1]);
+            }
+
+            // 3. vscode.window.showInputBox / showQuickPick / withProgress option objects
+            if (VSCODE_OPTION_SINKS.has(sinkName)) {
+                for (const arg of node.arguments) {
+                    if (ts.isObjectLiteralExpression(arg)) {
+                        for (const prop of arg.properties) {
+                            if (
+                                ts.isPropertyAssignment(prop) &&
+                                ts.isIdentifier(prop.name) &&
+                                VSCODE_OPTION_PROPS.has(prop.name.text)
+                            ) {
+                                record(prop, `${sinkName}(${prop.name.text})`, prop.initializer);
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 4. vscode.window.showOpenDialog / showSaveDialog option objects (title, openLabel, saveLabel, filters)
+            if (VSCODE_DIALOG_SINKS.has(sinkName) && ts.isObjectLiteralExpression(node.arguments[0])) {
+                for (const prop of node.arguments[0].properties) {
+                    if (!ts.isPropertyAssignment(prop) || !ts.isIdentifier(prop.name)) {
+                        continue;
+                    }
+                    if (VSCODE_DIALOG_PROPS.has(prop.name.text)) {
+                        record(prop, `${sinkName}(${prop.name.text})`, prop.initializer);
+                    } else if (prop.name.text === 'filters' && ts.isObjectLiteralExpression(prop.initializer)) {
+                        for (const filterProp of prop.initializer.properties) {
+                            if (ts.isPropertyAssignment(filterProp) && ts.isStringLiteral(filterProp.name)) {
+                                record(filterProp, `${sinkName}(filters)`, filterProp.name);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 5. StatusBarItem / TreeItem .tooltip = ...
+        if (
+            ts.isBinaryExpression(node) &&
+            node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+            ts.isPropertyAccessExpression(node.left) &&
+            node.left.name.text === 'tooltip'
+        ) {
+            record(node, '.tooltip', node.right);
         }
 
         ts.forEachChild(node, visit);
@@ -551,6 +608,12 @@ describe('i18n hardcoded-string AST ratchet (#523)', () => {
             'vscode.window.showInformationMessage(uiT("ui.commands.saved"));',
             'vscode.window.showWarningMessage(uiT("ui.commands.warn", { detail: "missing file" }));',
             'vscode.window.showWarningMessage(t("ui.commands.warn"));',
+            'vscode.window.showInputBox({ prompt: "Enter table name", placeHolder: "e.g. Orders" });',
+            'vscode.window.showQuickPick(items, { placeHolder: "Choose a module" });',
+            'vscode.window.withProgress({ title: "Loading workbook" }, work);',
+            'vscode.window.createWebviewPanel("id", "Workbook Preview", 1);',
+            'vscode.window.showOpenDialog({ title: "Pick file", filters: { "All Files": ["*"] } });',
+            'item.tooltip = "Open settings panel";',
             'vscode.window.showErrorMessage(`XLIDE: ${errorMessage(err)}`);',
         ].join('\n');
 
@@ -560,6 +623,14 @@ describe('i18n hardcoded-string AST ratchet (#523)', () => {
             'showWarningMessage()|Unsaved changes remain',
             'showErrorMessage()|Could not open {...}',
             'showWarningMessage()|missing file',
+            'showInputBox(prompt)|Enter table name',
+            'showInputBox(placeHolder)|e.g. Orders',
+            'showQuickPick(placeHolder)|Choose a module',
+            'withProgress(title)|Loading workbook',
+            'createWebviewPanel(title)|Workbook Preview',
+            'showOpenDialog(title)|Pick file',
+            'showOpenDialog(filters)|All Files',
+            '.tooltip|Open settings panel',
         ]);
     });
 });

@@ -18,6 +18,8 @@ import type { GestureMessage } from './vba/oforms/designerMessages';
 import { openOrCreateEventHandler } from './vbaEventHandlerNavigation';
 import { errorMessage } from './util/errors';
 import { createFormDesignerHost, FORM_DESIGNER_EDITOR_OPTIONS } from './webview/formDesignerHost';
+import { uiT } from './uiI18n';
+import './uiI18nPolishBatch2Catalog';
 
 export const VB6_FORM_DESIGNER_VIEW_TYPE = 'xlideVb6FormDesigner';
 
@@ -192,7 +194,7 @@ export function registerVb6FormDesigner(
 				if (end === undefined) {
 					host.postMessage({
 						type: 'markupError',
-						message: 'The document no longer opens with a form header this text can replace; edit the file in the text editor.',
+						message: uiT('ui.commands.vb6Designer.headerMissingForReplace'),
 					});
 					return;
 				}
@@ -222,7 +224,11 @@ export function registerVb6FormDesigner(
 			 */
 			const openHandler = async (controlName: string, eventName: string): Promise<void> => {
 				if (!eventName) {
-					void vscode.window.showInformationMessage(`XLIDE: ${controlName || 'this control'} has no events.`);
+					void vscode.window.showInformationMessage(
+						controlName
+							? uiT('ui.commands.vb6Designer.controlHasNoEvents', { control: controlName })
+							: uiT('ui.commands.vb6Designer.unnamedControlHasNoEvents'),
+					);
 					return;
 				}
 				try {

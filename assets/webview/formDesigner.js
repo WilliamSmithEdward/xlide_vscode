@@ -861,7 +861,9 @@
             );
             const diag = document.createElement('span');
             diag.className = 'diag';
-            diag.textContent = '\u26a0 not rendered: ' + missing.join(', ');
+            const missingText = missing.join(', ');
+            diag.dataset.missing = missingText;
+            diag.textContent = ui('notRendered', '\u26a0 not rendered: {items}', { items: missingText });
             document.getElementById('toolbar')?.appendChild(diag);
         }
     }, 300);
@@ -1719,6 +1721,10 @@
             }
         }
         setLeadingLabelText(zoomPick, ui('zoomLabel', 'Zoom') + ' ');
+        const diag = document.querySelector('#toolbar .diag');
+        if (diag && diag.dataset.missing) {
+            diag.textContent = ui('notRendered', '\u26a0 not rendered: {items}', { items: diag.dataset.missing });
+        }
 
         if (gripDots) {
             gripDots.title = ui('resizeSplitTitle', 'Drag to resize the split between the designer and the markup');
