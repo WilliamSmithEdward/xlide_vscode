@@ -9,6 +9,7 @@ import {
 	auditTokenization,
 	auditZIndexStacking,
 	compileStarfall,
+	generateStrictStarfallTypes,
 	lintCascadeShadowing,
 	lintContainerOpacity,
 	lintLayoutSafety,
@@ -64,9 +65,11 @@ function listMarkupSources(dir: string, out: string[] = []): string[] {
 	return out;
 }
 
-describe('StarfallCSS 1.8.2 architecture, config, and metrics', () => {
+describe('StarfallCSS 1.8.3 architecture, config, and metrics', () => {
 	const sfFiles = listSfFiles(STARFALL_DIR);
 	const config = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')) as {
+		augmentHelper?: boolean;
+		augmentJsx?: boolean;
 		includeDefaultDarkTheme?: boolean;
 		includeHiddenReset?: boolean;
 		includeFocusReset?: boolean;
@@ -100,7 +103,7 @@ describe('StarfallCSS 1.8.2 architecture, config, and metrics', () => {
 		expect(findings).toEqual([]);
 	});
 
-	it('passes StarfallCSS 1.8.2 duplicate, cascade-shadowing, layout-safety, opacity, inline-style, token, z-index, markup-duplicate, and unused-selector audits', () => {
+	it('passes StarfallCSS 1.8.3 duplicate, cascade-shadowing, layout-safety, opacity, inline-style, token, z-index, markup-duplicate, and unused-selector audits', () => {
 		const audit = auditStarfallDuplicates(entryAst);
 		expect(audit.macroMatches).toEqual([]);
 		expect(audit.duplicateBlocks).toEqual([]);
@@ -125,6 +128,7 @@ describe('StarfallCSS 1.8.2 architecture, config, and metrics', () => {
 		expect(inlineStyleFindings).toEqual([]);
 		const zAudit = auditZIndexStacking(entryAst);
 		expect(zAudit.rawCount).toBe(0);
+		expect(zAudit.keywordCount).toBeGreaterThanOrEqual(0);
 		expect(zAudit.collisions).toEqual([]);
 		const markupAudit = auditMarkupDuplicates(
 			[
@@ -193,9 +197,19 @@ describe('StarfallCSS 1.8.2 architecture, config, and metrics', () => {
 		for (const file of sfFiles) {
 			expect(fs.readFileSync(file, 'utf8'), `${path.basename(file)} should use @container rather than @media`).not.toMatch(/@media\b/);
 		}
-		const dts = fs.readFileSync(path.join(ROOT, 'src', 'webview', 'starfall-env.d.ts'), 'utf8');
+		const dts = fs.readFileSync(path.join(ROOT, 'src', 'webview', 'starfall-env.d.ts'), 'utf8').replace(/\r\n/g, '\n');
+		expect(config.augmentJsx).toBe(false);
 		expect(dts).toContain("declare module 'starfallcss/helper'");
 		expect(dts).toContain('interface SfHelperRegistry');
+		expect(dts).not.toContain('namespace React');
+		expect(dts).not.toContain('namespace svelteHTML');
+		const regeneratedDts = generateStrictStarfallTypes(fs.readFileSync(ENTRY_FILE, 'utf8'), {
+			imports: resolveImport,
+			augmentHelper: config.augmentHelper,
+			augmentJsx: config.augmentJsx,
+		}).dts.replace(/\r\n/g, '\n');
+		expect(dts).toBe(regeneratedDts);
+		expect(primitivesSource).not.toContain('--sf-color-primary:');
 		const sfHelperSource = fs.readFileSync(path.join(ROOT, 'src', 'webview', 'sf.ts'), 'utf8');
 		expect(sfHelperSource).toContain("from 'starfallcss/helper'");
 		const vscodeignore = fs.readFileSync(path.join(ROOT, '.vscodeignore'), 'utf8');

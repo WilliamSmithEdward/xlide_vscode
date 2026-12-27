@@ -79,6 +79,39 @@
   gap: $gap;
 }
 
+@macro xlide-between-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+@macro xlide-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@macro xlide-pane-frame($display: flex) {
+  display: $display;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+@macro xlide-scroll-pane {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+@macro xlide-plain-btn($color: inherit) {
+  border: 0;
+  color: $color;
+  background: transparent;
+  text-align: start;
+  cursor: pointer;
+}
+
 @macro xlide-bar($py: $space.3, $gap: 10px 14px) {
   @include xlide-between($gap);
   padding-block: $py;

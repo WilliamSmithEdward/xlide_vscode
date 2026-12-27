@@ -202,18 +202,14 @@
   }
 
   & .selectOption {
+    @include xlide-plain-btn($color.dropdown-fg);
     width: 100%;
     min-height: 28px;
     display: block;
-    border: 0;
     border-radius: $radius.xs;
     padding: 5px 7px;
     line-height: 1.5;
-    color: $color.dropdown-fg;
-    background: transparent;
-    text-align: start;
     overflow-wrap: anywhere;
-    cursor: pointer;
   }
 
   & .ltrPath,
@@ -318,10 +314,7 @@
   }
 
   & .agentActions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: $space.2;
+    @include xlide-flex-row($space.2);
     padding: 0 12px;
   }
 

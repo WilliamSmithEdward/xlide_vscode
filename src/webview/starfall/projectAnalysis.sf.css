@@ -177,13 +177,9 @@
   }
 
   & .problemRow {
+    @include xlide-plain-btn($color.fg);
     width: 100%;
-    border: 0;
     border-bottom: 1px solid $color.border;
-    color: $color.fg;
-    background: transparent;
-    text-align: start;
-    cursor: pointer;
   }
 
   & .problemRow:hover,
@@ -252,15 +248,11 @@
   }
 
   & .contextMenu button {
+    @include xlide-plain-btn;
     width: 100%;
     display: block;
-    border: 0;
     border-radius: $radius.xs;
     padding: 6px 9px;
-    color: inherit;
-    background: transparent;
-    text-align: start;
-    cursor: pointer;
   }
 
   & .contextMenu button:hover,
@@ -368,11 +360,7 @@
   }
 
   & .settingsSectionHeader {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: $space.3.5;
+    @include xlide-between($space.3.5);
     margin-bottom: $space.2;
   }
 

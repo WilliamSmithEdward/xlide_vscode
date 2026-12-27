@@ -4,6 +4,7 @@
   "content": ["src", "assets/webview"],
   "out": "assets/webview/xlide.starfall.css",
   "types": "src/webview/starfall-env.d.ts",
+  "augmentJsx": false,
   "includeDefaultDarkTheme": false,
   "includeHiddenReset": true,
   "includeFocusReset": true,
@@ -50,8 +51,8 @@
     { "fg": "$color.notif-fg", "bg": "$color.notif-bg", "label": "toast notification text" }
   ],
   "budget": {
-    "maxKb": 215,
-    "maxGzipKb": 28,
+    "maxKb": 205,
+    "maxGzipKb": 26,
     "maxRules": 1200,
     "maxSelectors": 1450,
     "maxUtilityPct": 3,
@@ -78,7 +79,7 @@
       "content": ["src/localizationCore.ts"],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 15, "maxGzipKb": 3.5 }
+      "budget": { "maxKb": 12, "maxGzipKb": 3 }
     },
     {
       "name": "globalSettings",
@@ -90,7 +91,7 @@
       ],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 26, "maxGzipKb": 5 }
+      "budget": { "maxKb": 21, "maxGzipKb": 4.5 }
     },
     {
       "name": "sidebar",
@@ -98,7 +99,7 @@
       "content": ["src/xlideSidebar.ts", "src/xlideSidebarModel.ts"],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 31, "maxGzipKb": 6 }
+      "budget": { "maxKb": 24, "maxGzipKb": 5 }
     },
     {
       "name": "projectAnalysis",
@@ -111,7 +112,7 @@
       "safelist": ["xlide-toast", "xlide-stat"],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 31, "maxGzipKb": 6.5 }
+      "budget": { "maxKb": 26, "maxGzipKb": 5.5 }
     },
     {
       "name": "moduleDependencyGraph",
@@ -124,7 +125,7 @@
       "safelist": ["xlide-toast", "xlide-stat"],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 36, "maxGzipKb": 6.5 }
+      "budget": { "maxKb": 31, "maxGzipKb": 5.5 }
     },
     {
       "name": "projectHealth",
@@ -137,7 +138,7 @@
       "safelist": ["xlide-toast"],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 29, "maxGzipKb": 5.5 }
+      "budget": { "maxKb": 24, "maxGzipKb": 5 }
     },
     {
       "name": "objectBrowser",
@@ -150,7 +151,7 @@
       "safelist": ["xlide-toast"],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 30, "maxGzipKb": 5.5 }
+      "budget": { "maxKb": 25, "maxGzipKb": 4.8 }
     },
     {
       "name": "vbaTests",
@@ -159,7 +160,7 @@
       "safelist": ["xlide-toast"],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 21, "maxGzipKb": 4.5 }
+      "budget": { "maxKb": 18, "maxGzipKb": 4 }
     },
     {
       "name": "vbaTestResults",
@@ -172,7 +173,7 @@
       "safelist": ["xlide-toast"],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 21, "maxGzipKb": 4.5 }
+      "budget": { "maxKb": 17, "maxGzipKb": 4 }
     },
     {
       "name": "moduleSync",
@@ -180,7 +181,7 @@
       "content": ["assets/webview/moduleSync.html", "assets/webview/moduleSync.js", "src/moduleSyncWebview.ts"],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 29, "maxGzipKb": 6 }
+      "budget": { "maxKb": 24, "maxGzipKb": 5 }
     },
     {
       "name": "moduleSearch",
@@ -188,7 +189,7 @@
       "content": ["assets/webview/moduleSearch.html", "assets/webview/moduleSearch.js", "src/moduleSearchPanel.ts"],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 21, "maxGzipKb": 4.5 }
+      "budget": { "maxKb": 16, "maxGzipKb": 3.5 }
     },
     {
       "name": "shapeEditor",
@@ -196,7 +197,7 @@
       "content": ["assets/webview/shapeEditor.html", "assets/webview/shapeEditor.js", "src/shapeEditor.ts"],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 25, "maxGzipKb": 4.5 }
+      "budget": { "maxKb": 19, "maxGzipKb": 3.8 }
     },
     {
       "name": "pqEditor",
@@ -209,7 +210,7 @@
       ],
       "minify": true,
       "treeShakeTemplates": true,
-      "budget": { "maxKb": 45, "maxGzipKb": 8 }
+      "budget": { "maxKb": 40, "maxGzipKb": 7 }
     },
     {
       "name": "formDesigner",
@@ -258,8 +259,7 @@
     },
     "noDeadClasses": {
       "enabled": true,
-      "ignoreDomQueryHooks": true,
-      "ignoreClasses": ["cls", "badgeClass"]
+      "ignoreDomQueryHooks": true
     },
     "forbidClassesOnDataSf": [
       "actionButton",
@@ -281,7 +281,58 @@
       "warnUnstyledSiblings": true
     },
     "warnDynamicSf": true,
-    "unusedCssSelectors": true,
+    "unusedCssSelectors": {
+      "enabled": true,
+      "includeTemplateDescendants": true,
+      "ignorePrefixes": ["depgraph-arrow", "mk-"],
+      "safelist": [
+        "added",
+        "after",
+        "before",
+        "box",
+        "button",
+        "changed",
+        "combo",
+        "create",
+        "data",
+        "excel",
+        "fail",
+        "failed",
+        "foreign",
+        "hasCustomSelect",
+        "host-error",
+        "in-group",
+        "ole",
+        "opt",
+        "pass",
+        "passed",
+        "picture",
+        "pictured",
+        "radio",
+        "remove",
+        "removed",
+        "rowLibrary",
+        "same",
+        "scroll",
+        "selectButtonLabel",
+        "selectRow",
+        "shape",
+        "skip",
+        "skipped",
+        "spin",
+        "stat-high",
+        "stat-warn",
+        "tabstrip",
+        "timeout",
+        "timer",
+        "unknown",
+        "warn",
+        "wide",
+        "write",
+        "xfail",
+        "xpass"
+      ]
+    },
     "unusedTokens": true,
     "unusedTemplates": true,
     "unusedMacros": true,

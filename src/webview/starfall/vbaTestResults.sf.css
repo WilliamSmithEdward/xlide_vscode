@@ -116,15 +116,11 @@
   }
 
   & .testNameLink {
+    @include xlide-plain-btn($color.link);
     display: inline;
-    border: 0;
     padding: 0;
-    color: $color.link;
-    background: transparent;
     font: inherit;
     font-weight: 650;
-    text-align: start;
-    cursor: pointer;
     text-decoration: underline;
     text-underline-offset: 2px;
     min-height: 0;

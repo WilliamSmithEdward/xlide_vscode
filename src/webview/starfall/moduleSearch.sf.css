@@ -17,10 +17,7 @@
   }
 
   & .row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: $space.2;
-    align-items: center;
+    @include xlide-flex-row($space.2);
     margin: 8px 0;
   }
 

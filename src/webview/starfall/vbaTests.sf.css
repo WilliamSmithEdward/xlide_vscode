@@ -50,11 +50,7 @@
   }
 
   & .sectionHeader {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: $space.3;
+    @include xlide-between($space.3);
     padding: 13px 15px;
     border-bottom: 1px solid $color.border;
   }

@@ -65,19 +65,13 @@
   }
 
   & .workspace {
-    min-width: 0;
-    min-height: 0;
-    display: grid;
+    @include xlide-pane-frame(grid);
     grid-template-columns: minmax(240px, 0.9fr) minmax(280px, 1.35fr);
-    overflow: hidden;
   }
 
   & .pane {
-    min-width: 0;
-    min-height: 0;
-    display: grid;
+    @include xlide-pane-frame(grid);
     grid-template-rows: auto minmax(0, 1fr);
-    overflow: hidden;
   }
 
   & .typesPane {
@@ -85,9 +79,7 @@
   }
 
   & .paneHeader {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+    @include xlide-between-row;
     gap: $space.2;
     padding-block: $space.2;
     padding-inline: $space.3.5;
@@ -117,9 +109,7 @@
   }
 
   & .listBox {
-    min-width: 0;
-    min-height: 0;
-    overflow: auto;
+    @include xlide-scroll-pane;
     padding-block: $space.1;
     background: $color.bg;
   }
@@ -188,11 +178,7 @@
   }
 
   & .detailHeader {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px 14px;
+    @include xlide-between(8px 14px);
   }
 
   & .detailIdentity {
