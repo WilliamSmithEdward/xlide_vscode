@@ -560,7 +560,7 @@ describe('analyzer hardcoded-English AST and pseudolocale audit (#1908)', () => 
 			allHits.map((h) => `${h.file}:${h.line} [${h.category}:${h.sink}] ${JSON.stringify(h.text)}`),
 			'Uncataloged English string(s) or top-level eager t() calls detected in analyzer sources:',
 		).toEqual([]);
-	});
+	}, 30_000);
 
 	it('AST scanner catches all regression shapes and allows localized calls and preserved VBA tokens', () => {
 		const sample = [

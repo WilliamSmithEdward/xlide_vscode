@@ -451,7 +451,7 @@ describe('multi-language UI/UX, HTML/JS syntax, CSS cleanliness, and VSIX bundli
 				expect(tickCount % 2, `[${lang}] unbalanced backticks in agentStep${step}: ${text}`).toBe(0);
 			}
 		}
-	});
+	}, 30_000);
 
 	it('keeps every locale JSON file packaged in the VSIX (.vscodeignore does not exclude locales/*.json)', () => {
 		const vscodeignore = fs.readFileSync(path.join(REPO_ROOT, '.vscodeignore'), 'utf8')

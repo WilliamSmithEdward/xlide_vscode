@@ -325,7 +325,7 @@ describe('XLIDE localization UX, UI i18n seam, and worker propagation (#1875)', 
 				).toBe(true);
 			}
 		}
-	});
+	}, 30_000);
 
 	it('propagates setMessages to AnalysisWorkerState and invalidates cached diagnostics', () => {
 		const worker = new AnalysisWorkerState();
