@@ -16,7 +16,7 @@ import {
 	tokenName,
 	tokenText,
 } from '../walker';
-import { t } from '../../i18n';
+import { formatLocalizedIndefinite, t } from '../../i18n';
 import {
 	type NameLookup,
 	type NumericType,
@@ -187,7 +187,7 @@ function accumulateFor(
 			}
 			push(
 				'arithmeticOverflow',
-				t('vba.diag.overflow.onThePassOfTheFor', { controlVariable: node.controlVariable, c, step: step.text, name: step.name, value, type: article(RANGES[step.type].label), label: RANGES[step.type].label }),
+				t('vba.diag.overflow.onThePassOfTheFor', { controlVariable: node.controlVariable, c, step: step.text, name: step.name, value, label: formatLocalizedIndefinite(RANGES[step.type].label) }),
 				{ start: step.span.start, end: step.span.start + source.slice(step.span.start, step.span.end).trimEnd().length },
 			);
 			return;
@@ -246,7 +246,14 @@ function endlessStep(
 	// around the constant show whether any value ends the loop.
 	const probes = [range.min, range.max, limit - 1, limit, limit + 1].filter((w) => w >= range.min && w <= range.max);
 	const condText = condition.map((tok) => tok.rawText).join(' ');
-	let reason = keyword === 'while' ? `the loop runs while ${condText}, which ${article(range.label)} ${range.label} always is` : `the loop ends only when ${condText}, which ${article(range.label)} ${range.label} never is`;
+	const isAn = article(range.label) === 'an';
+	let reason = keyword === 'while'
+		? (isAn
+			? t('vba.phrase.overflowLoops.runsWhileAlwaysAn', { condition: condText, type: range.label })
+			: t('vba.phrase.overflowLoops.runsWhileAlwaysA', { condition: condText, type: range.label }))
+		: (isAn
+			? t('vba.phrase.overflowLoops.endsOnlyWhenNeverAn', { condition: condText, type: range.label })
+			: t('vba.phrase.overflowLoops.endsOnlyWhenNeverA', { condition: condText, type: range.label }));
 	if (probes.some(ends)) {
 		// From a known start the loop reaches only start, start + step, ...:
 		// `i = 0: Do Until i < 0: i = i + 1000` never ends before 33000
@@ -265,11 +272,13 @@ function endlessStep(
 		if (candidates.some((w) => ends(w) && !(footTest && w === held))) {
 			return;
 		}
-		reason = keyword === 'while' ? `from ${held}, every value it reaches keeps ${condText} true` : `from ${held}, no value it reaches makes ${condText} true`;
+		reason = keyword === 'while'
+			? t('vba.phrase.overflowLoops.fromStartKeepsTrue', { start: held, condition: condText })
+			: t('vba.phrase.overflowLoops.fromStartNeverTrue', { start: held, condition: condText });
 	}
 	push(
 		'arithmeticOverflow',
-		t('vba.diag.overflow.isAndSoRunsUntilIt', { name: step.name, arg: article(range.label), label: range.label, reason, step: step.text }),
+		t('vba.diag.overflow.isAndSoRunsUntilIt', { name: step.name, label: formatLocalizedIndefinite(range.label), reason, step: step.text }),
 		{ start: step.span.start, end: step.span.start + source.slice(step.span.start, step.span.end).trimEnd().length },
 	);
 }

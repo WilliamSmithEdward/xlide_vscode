@@ -23,6 +23,7 @@ import {
 	tokenText,
 } from '../walker';
 import { trackedLocalsNamedWhole } from '../dataflow';
+import { t } from '../../i18n';
 
 export type NumericType = 'byte' | 'integer' | 'long' | 'longlong' | 'single' | 'double' | 'currency' | 'date';
 
@@ -319,7 +320,7 @@ export function combineLongLong(left: Typed, right: Typed, op: string, span: Spa
 			return undefined;
 		}
 		const value = op === '+' ? left.value + right.value : op === '-' ? left.value - right.value : left.value * right.value;
-		return inRange(value, 'double') ? { value, type: 'double' } : { overflow: true, span, detail: `${describe(left)} ${op} ${describe(right)} is outside the Double range` };
+		return inRange(value, 'double') ? { value, type: 'double' } : { overflow: true, span, detail: t('vba.phrase.overflowNumerics.exprOutsideDoubleRange', { left: describe(left), op, right: describe(right) }) };
 	}
 	const a = exactOf(left);
 	const b = exactOf(right);
@@ -336,7 +337,7 @@ export function combineLongLong(left: Typed, right: Typed, op: string, span: Spa
 		exact = op === '+' ? a + b : op === '-' ? a - b : a * b;
 	}
 	if (!inRange(0, 'longlong', exact)) {
-		return { overflow: true, span, detail: `${describe(left)} ${op === 'mod' ? 'Mod' : op} ${describe(right)} is ${exact}, outside the LongLong range` };
+		return { overflow: true, span, detail: t('vba.phrase.overflowFolder.exprOutsideTypeRange', { left: describe(left), op: op === 'mod' ? 'Mod' : op, right: describe(right), value: String(exact), type: 'LongLong' }) };
 	}
 	return { value: Number(exact), type: 'longlong', exact };
 }
@@ -362,7 +363,7 @@ export function notOf(operand: Typed, span: Span): Folded {
 	}
 	const whole = bankersRound(operand.value);
 	if (!inRange(whole, 'long')) {
-		return { overflow: true, span, detail: `Not ${showNumber(operand.value)} rounds to ${showNumber(whole)}, outside the Long range` };
+		return { overflow: true, span, detail: t('vba.phrase.overflowNumerics.notRoundsOutsideLong', { value: showNumber(operand.value), rounded: showNumber(whole) }) };
 	}
 	return { value: -whole - 1, type: 'long', ...constant };
 }
@@ -397,8 +398,8 @@ export function describe(typed: Typed): string {
 /** A type's range as the message shows it; a LongLong's ends print exactly. */
 export function rangeText(type: NumericType): string {
 	return type === 'longlong'
-		? '-9223372036854775808 to 9223372036854775807'
-		: `${RANGES[type].min} to ${RANGES[type].max}`;
+		? t('vba.phrase.overflowNumerics.rangeMinToMax', { min: '-9223372036854775808', max: '9223372036854775807' })
+		: t('vba.phrase.overflowNumerics.rangeMinToMax', { min: RANGES[type].min, max: RANGES[type].max });
 }
 
 /** A folded value converted to a target type, rounded as VBA stores it. */
@@ -422,7 +423,9 @@ export function storedValue(folded: Typed, target: NumericType, wrapDateToByte =
 /** A value as VBA would print it: whole numbers plain, huge or fractional ones in E notation. */
 export function showNumber(value: number): string {
 	if (!Number.isFinite(value)) {
-		return value > 0 ? 'a value past the Double maximum' : 'a value past the Double minimum';
+		return value > 0
+			? t('vba.phrase.overflowNumerics.valuePastDoubleMax')
+			: t('vba.phrase.overflowNumerics.valuePastDoubleMin');
 	}
 	if (Number.isInteger(value) && Math.abs(value) < 1e15) {
 		return String(value);

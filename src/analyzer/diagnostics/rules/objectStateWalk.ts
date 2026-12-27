@@ -249,7 +249,7 @@ function walkObjectState(
 				if (over && locals.has(over) && !locals.get(over)!.letOnly && !locals.get(over)!.variant && state.get(over) === 'unset' && node.sourceExpressionSpan) {
 					report(
 						'objectVariableNotSet',
-						`Object variable '${locals.get(over)!.name}' is Nothing when For Each asks it for its elements. This will raise Run-time error '424': Object required.`,
+						t('vba.phrase.objectStateWalk.forEachObjectNothing', { name: locals.get(over)!.name }),
 						node.sourceExpressionSpan,
 					);
 				}
@@ -270,7 +270,9 @@ function walkObjectState(
 			if (receiver) {
 				report(
 					'objectVariableNotSet',
-					`${receiver.element ? `Element ${receiver.name} of '${receiver.element}'` : `Object variable '${receiver.name}'`} is Nothing before With member access. This will raise Run-time error '91': Object variable or With block variable not set.`,
+					receiver.element
+						? t('vba.phrase.objectStateWalk.elementNothingBeforeWithMember', { name: receiver.name, arrayName: receiver.element })
+						: t('vba.phrase.objectStateFacts.nothingBeforeWithMember', { name: receiver.name }),
 					receiver.span,
 				);
 			}

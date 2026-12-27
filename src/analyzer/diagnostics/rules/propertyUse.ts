@@ -16,7 +16,7 @@ import type { MemberCompletion, MemberCompletionContext } from '../../completion
 import type { VbaToken } from '../../lexer/tokenKinds';
 import type { Span } from '../../parser/nodes';
 import type { PushFn } from '../analysisContext';
-import { indefiniteArticle as article, VBA_COMPARING_HEADS } from '../vbaRuleTables';
+import { VBA_COMPARING_HEADS } from '../vbaRuleTables';
 import type { DiagnosticRuleName } from '../ruleMetadata';
 import { isKnownScalarType, normalizeType, resolveExactMemberCompletion } from '../typeInference';
 import {
@@ -27,7 +27,7 @@ import {
 	tokenText,
 	type ProcedureStatementVisitor,
 } from '../walker';
-import { t } from '../../i18n';
+import { formatLocalizedIndefinite, t } from '../../i18n';
 
 /** Heads whose `=` compares; any other statement's first top-level `=` assigns. */
 const COMPARING_HEADS: ReadonlySet<string> = new Set([...VBA_COMPARING_HEADS, 'for', 'with']);
@@ -134,7 +134,7 @@ export function checkInvalidPropertyUse(
 				continue;
 			}
 			if (member.signature === undefined && (member.letAccessor || member.setAccessor)) {
-				const setter = member.letAccessor ? 'a Property Let' : 'a Property Set';
+				const setter = member.letAccessor ? t('vba.phrase.propertyUse.aPropertyLet') : t('vba.phrase.propertyUse.aPropertySet');
 				push('invalidPropertyUse', t('vba.diag.propertyUse.hasAndNoPropertyGetSo', { label, setter }), at);
 			}
 		}
@@ -214,7 +214,7 @@ function memberMisuse(member: MemberCompletion, use: MemberUse): { rule: Diagnos
 			return { rule: 'invalidPropertyUse', message: t('vba.diag.propertyUse.hasAPropertySetAndNo') };
 		}
 		if (use.after === '.') {
-			return { rule: 'invalidPropertyUse', message: t('vba.diag.propertyUse.hasAndNoPropertyGetSo2', { arg: member.letAccessor ? 'a Property Let' : 'a Property Set' }) };
+			return { rule: 'invalidPropertyUse', message: t('vba.diag.propertyUse.hasAndNoPropertyGetSo2', { arg: member.letAccessor ? t('vba.phrase.propertyUse.aPropertyLet') : t('vba.phrase.propertyUse.aPropertySet') }) };
 		}
 		// `c.M(1) = 2` with a Let that takes only the value (issue #414,
 		// measured in Excel 16.0).
@@ -225,13 +225,13 @@ function memberMisuse(member: MemberCompletion, use: MemberUse): { rule: Diagnos
 	}
 	// A plain read of a property is argument-count's (issue #224).
 	if (params.required > 0 && !use.hasParens && !writes && !use.setTarget && !use.statementCall && (member.kind === 'method' || use.setRead || use.after === '.')) {
-		return { rule: 'argumentCount', message: t('vba.diag.propertyUse.needsAndIsReadHereWith', { arg: params.required === 1 ? 'an argument' : `${params.required} arguments` }) };
+		return { rule: 'argumentCount', message: t('vba.diag.propertyUse.needsAndIsReadHereWith', { arg: params.required === 1 ? t('vba.phrase.propertyUse.anArgument') : t('vba.phrase.propertyUse.manyArguments', { count: params.required }) }) };
 	}
 	if (scalar && !use.indexed && use.after === '.') {
-		return { rule: 'scalarMemberAccess', message: t('vba.diag.propertyUse.holdsWhichHasNoMembersThis', { type: article(type!), type2: capitalized(type!) }) };
+		return { rule: 'scalarMemberAccess', message: t('vba.diag.propertyUse.holdsWhichHasNoMembersThis', { type2: formatLocalizedIndefinite(capitalized(type!), type!) }) };
 	}
 	if (scalar && !use.indexed && use.after?.toLowerCase() === 'is') {
-		return { rule: 'isOperatorNonObject', message: t('vba.diag.propertyUse.holdsWhichIsCannotCompareWith', { type: article(type!), type2: capitalized(type!) }) };
+		return { rule: 'isOperatorNonObject', message: t('vba.diag.propertyUse.holdsWhichIsCannotCompareWith', { type2: formatLocalizedIndefinite(capitalized(type!), type!) }) };
 	}
 	const getOnly = member.kind === 'property' && member.signature !== undefined && !member.letAccessor && !member.setAccessor && !member.writable;
 	if (getOnly && scalar && use.indexed && params.total === 0) {

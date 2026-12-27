@@ -57,12 +57,12 @@ function procedureAssignment(found: readonly VbaSymbol[], name: string): string 
 	}
 	const [sym] = found;
 	if (sym.kind === 'sub' || (sym.kind === 'declare' && sym.declareKind === 'Sub')) {
-		return `'${name}' is a Sub, which has no value to assign. This is a VBE compile error: Expected Function or variable.`;
+		return t('vba.phrase.moduleMembers.subHasNoValueToAssign', { name });
 	}
 	const returns = normalizeType(sym.asType);
 	const isFunction = sym.kind === 'function' || (sym.kind === 'declare' && sym.declareKind === 'Function');
 	return isFunction && returns && returns !== 'variant' && isKnownScalarType(returns) && !sym.isArray
-		? `'${name}' is a Function returning ${sym.asType}, and a call cannot be assigned to. This is a VBE compile error: Function call on left-hand side of assignment must return Variant or Object.`
+		? t('vba.phrase.moduleMembers.functionCallNotAssignable', { name, asType: sym.asType })
 		: undefined;
 }
 
@@ -132,7 +132,11 @@ export function checkModuleMemberForms(
 				})() : toks[first + 3]?.rawText;
 				const statementCall = assignAt < 0 && afterClose !== '.' && afterClose !== '!';
 				if (statementCall && found.length === 1 && ['moduleVariable', 'constant', 'enumMember'].includes(found[0].kind)) {
-					const kind = found[0].kind === 'moduleVariable' ? 'a module variable' : found[0].kind === 'constant' ? 'a constant' : 'an Enum member';
+					const kind = found[0].kind === 'moduleVariable'
+						? t('vba.phrase.moduleMembers.kindModuleVariable')
+						: found[0].kind === 'constant'
+							? t('vba.phrase.moduleMembers.kindConstant')
+							: t('vba.phrase.moduleMembers.kindEnumMember');
 					push('nonCallableCallStatement', t('vba.diag.moduleMembers.cannotCallBecauseItResolvesTo', { label, kind }), where);
 					return;
 				}

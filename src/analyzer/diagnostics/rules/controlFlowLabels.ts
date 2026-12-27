@@ -79,7 +79,7 @@ function enclosingProcLabel(kind: ProcedureNode['procKind']): string {
 	if (kind === 'Function') {
 		return 'Function';
 	}
-	return 'Property procedure';
+	return t('vba.phrase.controlFlowLabels.propertyProcedure');
 }
 
 /** If a statement is `Exit Sub|Function|Property`, returns the word and span. */
@@ -166,12 +166,19 @@ const RESERVED_LINE_STARTS: ReadonlySet<string> = new Set([
 ]);
 
 /** The reserved words that, before a colon, are a statement the VBE refuses for another reason. */
-const RESERVED_LINE_ERRORS: Readonly<Record<string, string>> = {
-	print: 'Method not valid without suitable object',
-	scale: 'Method not valid without suitable object',
-	cdec: 'Argument not optional',
-	date: 'Invalid use of property',
-};
+function reservedLineError(word: string): string | undefined {
+	switch (word) {
+		case 'print':
+		case 'scale':
+			return t('vba.vbeError.methodNotValidWithoutSuitableObject');
+		case 'cdec':
+			return t('vba.vbeError.argumentNotOptional');
+		case 'date':
+			return t('vba.vbeError.invalidUseOfProperty');
+		default:
+			return undefined;
+	}
+}
 
 /**
  * Rule: a line label cannot be a reserved word (issue #272, measured in Excel
@@ -205,9 +212,10 @@ export function checkReservedLabels(
 				return;
 			}
 			const span = { start: line.start + label[1].length, end: line.start + label[1].length + label[2].length };
+			const lineError = reservedLineError(lower);
 			push(
 				'malformedStatement',
-				RESERVED_LINE_ERRORS[lower] ? t('vba.diag.controlFlow.isTheStatementNotALine', { arg: label[2], arg2: RESERVED_LINE_ERRORS[lower] }) : t('vba.diag.controlFlow.isAReservedWordSoCannot', { arg: label[2] }),
+				lineError ? t('vba.diag.controlFlow.isTheStatementNotALine', { arg: label[2], arg2: lineError }) : t('vba.diag.controlFlow.isAReservedWordSoCannot', { arg: label[2] }),
 				span,
 			);
 		});

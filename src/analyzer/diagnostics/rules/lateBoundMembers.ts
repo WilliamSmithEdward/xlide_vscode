@@ -76,17 +76,17 @@ const KNOWN_PROGIDS: readonly string[] = [
 function progIdProblem(progId: string): string | undefined {
 	const lower = progId.trim().toLowerCase();
 	if (lower === '') {
-		return 'an empty ProgID names no class';
+		return t('vba.phrase.lateBoundMembers.emptyProgId');
 	}
 	if (KNOWN_PROGIDS.includes(lower)) {
 		return undefined;
 	}
 	const bare = KNOWN_PROGIDS.find((known) => !lower.includes('.') && known.split('.')[1] === lower);
 	if (bare) {
-		return `"${progId}" lacks its library: the ProgID is "${bare}"`;
+		return t('vba.phrase.lateBoundMembers.progIdLacksLibrary', { progId, expected: bare });
 	}
 	const near = KNOWN_PROGIDS.find((known) => known.split('.').length === lower.split('.').length && oneLetterApart(known, lower));
-	return near ? `"${progId}" is one letter away from "${near}", and no class has that ProgID` : undefined;
+	return near ? t('vba.phrase.lateBoundMembers.progIdTypo', { progId, expected: near }) : undefined;
 }
 
 /** Whether two strings differ by one inserted, deleted or changed letter. */
@@ -114,10 +114,10 @@ function oneLetterApart(a: string, b: string): boolean {
  */
 function regExpPatternProblem(pattern: string): { error: string; text: string } | undefined {
 	switch (vbscriptPatternError(pattern)) {
-		case 5020: return { error: "'5020': Application-defined or object-defined error (VBScript: Expected ')' in regular expression)", text: 'an unclosed group' };
-		case 5019: return { error: "'5019': Application-defined or object-defined error (VBScript: Expected ']' in regular expression)", text: 'an unclosed character class' };
-		case 5018: return { error: "'5018': Application-defined or object-defined error (VBScript: Unexpected quantifier)", text: 'a quantifier with nothing to repeat' };
-		case 5017: return { error: "'5017': Application-defined or object-defined error (VBScript: Syntax error in regular expression)", text: 'a form VBScript does not read, such as a lookbehind' };
+		case 5020: return { error: t('vba.phrase.lateBoundMembers.regExpErr5020'), text: t('vba.phrase.lateBoundMembers.regExpUnclosedGroup') };
+		case 5019: return { error: t('vba.phrase.lateBoundMembers.regExpErr5019'), text: t('vba.phrase.lateBoundMembers.regExpUnclosedClass') };
+		case 5018: return { error: t('vba.phrase.lateBoundMembers.regExpErr5018'), text: t('vba.phrase.lateBoundMembers.regExpUnexpectedQuantifier') };
+		case 5017: return { error: t('vba.phrase.lateBoundMembers.regExpErr5017'), text: t('vba.phrase.lateBoundMembers.regExpSyntaxForm') };
 		default: return undefined;
 	}
 }
@@ -199,22 +199,22 @@ function argumentRefusal(toks: readonly VbaToken[], at: number, params: readonly
 		return undefined;
 	}
 	if (property) {
-		return args.length > 0 ? `its ${memberName} takes no argument. This will raise Run-time error '451': Property let procedure not defined and property get procedure did not return an object` : undefined;
+		return args.length > 0 ? t('vba.phrase.lateBoundMembers.takesNoArgument', { member: memberName }) : undefined;
 	}
 	const named = args.filter((arg) => arg.length >= 3 && arg[1].rawText === ':=');
 	for (const arg of named) {
 		if (!params.some((param) => param.name.toLowerCase() === arg[0].rawText.toLowerCase())) {
-			return `its ${memberName} has no parameter named '${arg[0].rawText}'. This will raise Run-time error '448': Named argument not found`;
+			return t('vba.phrase.lateBoundMembers.noNamedParameter', { member: memberName, param: arg[0].rawText });
 		}
 	}
 	const positional = args.length - named.length;
 	if (named.length === 0 && !params.some((param) => param.paramArray) && positional > params.length) {
-		return `its ${memberName} takes at most ${params.length} argument(s), and ${positional} are passed. This will raise Run-time error '450': Wrong number of arguments or invalid property assignment`;
+		return t('vba.phrase.lateBoundMembers.tooManyArguments', { member: memberName, max: params.length, actual: positional });
 	}
 	const given = new Set(named.map((arg) => arg[0].rawText.toLowerCase()));
 	const missing = params.find((param, k) => !param.optional && !param.paramArray && !given.has(param.name.toLowerCase())
 		&& (k >= positional || (args![k] !== undefined && args![k].length === 0)));
-	return missing ? `its ${memberName} needs '${missing.name}', which is not passed. This will raise Run-time error '449': Argument not optional` : undefined;
+	return missing ? t('vba.phrase.lateBoundMembers.missingRequiredArgument', { member: memberName, param: missing.name }) : undefined;
 }
 
 /** The parameters a member signature lists: `M(ByVal a As Long, [ByVal b As Long])`. */
@@ -501,7 +501,9 @@ function checkCollectionItems(
 			: undefined;
 		if (element && loop.sourceExpressionSpan) {
 			const bare = element.replace(/^\w+\./, '');
-			const label = `the items of '${loop.sourceExpression!.trim()}', each ${/^[AEIOU]/.test(bare) ? 'an' : 'a'} ${bare}`;
+			const label = /^[AEIOU]/.test(bare)
+				? t('vba.phrase.lateBoundMembers.itemsOfEachAn', { source: loop.sourceExpression!.trim(), type: bare })
+				: t('vba.phrase.lateBoundMembers.itemsOfEachA', { source: loop.sourceExpression!.trim(), type: bare });
 			if (queries.itemIncompatible(expected!, { type: element, label, span: loop.sourceExpressionSpan })) {
 				push('assignmentObjectTypeMismatch', t('vba.diag.lateBoundMembers.forEachSetsIntoAThis', { label, controlVariable: loop.controlVariable, expected }), loop.sourceExpressionSpan);
 				return;
@@ -735,7 +737,7 @@ function checkStatement(
 		const known = held.get(receiver.toLowerCase());
 		if (known) {
 			const lower = memberName.toLowerCase();
-			const nothing = known.mayBeNothing ? `, or '91' while '${receiver}' is Nothing` : '';
+			const nothing = known.mayBeNothing ? t('vba.phrase.lateBoundMembers.or91WhileNothing', { receiver }) : '';
 			if (!known.members.has(lower)) {
 				push('runtimeMemberNotFound', t('vba.diag.lateBoundMembers.holdsAHereWhichHasNo2', { receiver, display: known.display, memberName, nothing }), at);
 				continue;
@@ -803,8 +805,6 @@ const SCALAR_FIELD_TYPES: ReadonlySet<string> = new Set(['string', 'long', 'inte
 /** Collection's members, its hidden enumerator included. */
 const COLLECTION_SURFACE: ReadonlySet<string> = new Set([...COLLECTION_MEMBERS, '_newenum']);
 
-const MEMBER_NOT_SUPPORTED = 'This will raise Run-time error \'438\': Object doesn\'t support this property or method.';
-
 /**
  * A member no early-bound receiver of an open type has (issue #305, each
  * measured in Excel 16.0): the VBE compiles the name, since the interface is
@@ -837,7 +837,7 @@ function checkOpenTypeMembers(
 		const declared = receiver ? normalizeType(env.get(receiver.toLowerCase())) : undefined;
 		if (declared === 'collection' || declared === 'vba.collection') {
 			if (!COLLECTION_SURFACE.has(lower) && !projectTypes.some((type) => type.name.toLowerCase() === 'collection')) {
-				push('runtimeMemberNotFound', t('vba.diag.lateBoundMembers.isACollectionWhichHasOnly', { receiver, name, MEMBER_NOT_SUPPORTED }), at);
+				push('runtimeMemberNotFound', t('vba.diag.lateBoundMembers.isACollectionWhichHasOnly', { receiver, name, MEMBER_NOT_SUPPORTED: t('vba.vbeError.runtimeError438Sentence') }), at);
 			}
 			continue;
 		}
@@ -845,18 +845,18 @@ function checkOpenTypeMembers(
 			continue;
 		}
 		if ((declared === 'application' || declared === 'excel.application') && !applicationSurface.has(lower)) {
-			push('runtimeMemberNotFound', t('vba.diag.lateBoundMembers.isAnApplicationWhichHasNo', { receiver, name, MEMBER_NOT_SUPPORTED }), at);
+			push('runtimeMemberNotFound', t('vba.diag.lateBoundMembers.isAnApplicationWhichHasNo', { receiver, name, MEMBER_NOT_SUPPORTED: t('vba.vbeError.runtimeError438Sentence') }), at);
 			continue;
 		}
 		if (receiver && tokenText(toks[i - 1]) === 'activesheet' && !env.has('activesheet')) {
 			const sheetNames = queries.sheetNames();
 			if (!sheetNames.has(lower)) {
-				push('runtimeMemberNotFound', t('vba.diag.lateBoundMembers.activesheetHasNoMemberNeitherA', { name, MEMBER_NOT_SUPPORTED }), at);
+				push('runtimeMemberNotFound', t('vba.diag.lateBoundMembers.activesheetHasNoMemberNeitherA', { name, MEMBER_NOT_SUPPORTED: t('vba.vbeError.runtimeError438Sentence') }), at);
 			}
 			continue;
 		}
 		if (rangeNames && rangeNames.size > 0 && !rangeNames.has(lower) && resolveReceiverTypeAt(source, base + toks[i].end, memberCtx) === 'Excel.Range') {
-			push('runtimeMemberNotFound', t('vba.diag.lateBoundMembers.aRangeHasNoMemberThe', { name, MEMBER_NOT_SUPPORTED }), at);
+			push('runtimeMemberNotFound', t('vba.diag.lateBoundMembers.aRangeHasNoMemberThe', { name, MEMBER_NOT_SUPPORTED: t('vba.vbeError.runtimeError438Sentence') }), at);
 		}
 	}
 }

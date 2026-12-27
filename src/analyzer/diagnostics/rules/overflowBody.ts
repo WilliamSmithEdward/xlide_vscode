@@ -25,7 +25,7 @@ import {
 	tokenName,
 	tokenText,
 } from '../walker';
-import { t } from '../../i18n';
+import { formatLocalizedIndefinite, t } from '../../i18n';
 import {
 	BINARY_ON_NUMBERS,
 	CONVERSIONS,
@@ -82,7 +82,7 @@ export function checkConstDeclarations(
 			}
 			const refused = stringConstRefusal(value, decl.asType, decl.span.start);
 			if (refused) {
-				push(refused.overflow ? 'constOverflow' : 'constEvaluationError', t('vba.diag.overflow.constThisIsAVbeCompile', { name: decl.name, detail: refused.detail, type: refused.overflow ? 'Overflow' : 'Type mismatch' }), refused.span);
+				push(refused.overflow ? 'constOverflow' : 'constEvaluationError', t('vba.diag.overflow.constThisIsAVbeCompile', { name: decl.name, detail: refused.detail, type: refused.overflow ? t('vba.vbeError.overflow') : t('vba.vbeError.typeMismatch') }), refused.span);
 				continue;
 			}
 			if (isOverflow(folded)) {
@@ -94,7 +94,7 @@ export function checkConstDeclarations(
 			if (folded && declared && kept && !inRange(kept.value, declared, kept.exact)) {
 				const label = normalizeType(decl.asType) === 'longptr' ? 'LongPtr' : RANGES[declared].label;
 				const shown = folded.exact !== undefined ? String(folded.exact) : String(folded.value);
-				push('constOverflow', t('vba.diag.overflow.constIsDeclaredAsButIts', { name: decl.name, label, shown, arg: label === 'LongPtr' ? "even a LongLong's range" : 'that range' }), { start: decl.span.start + value[0].start, end: decl.span.start + value[value.length - 1].end });
+				push('constOverflow', t('vba.diag.overflow.constIsDeclaredAsButIts', { name: decl.name, label, shown, arg: label === 'LongPtr' ? t('vba.phrase.overflowBody.evenLongLongRange') : t('vba.phrase.overflowBody.thatRange') }), { start: decl.span.start + value[0].start, end: decl.span.start + value[value.length - 1].end });
 			}
 		}
 	}
@@ -122,7 +122,7 @@ function stringConstRefusal(
 		const other = text === a ? b : a;
 		const numberOrDate = other.kind === 'integerLiteral' || other.kind === 'floatLiteral' || other.kind === 'dateLiteral';
 		if (text && numberOrDate && !/\d/.test(stringLiteralValue(text.rawText))) {
-			return { detail: `${text.rawText} is no number, so ${value[1].rawText} cannot take it beside ${other.rawText}`, span: { start: base + value[0].start, end: base + value[2].end } };
+			return { detail: t('vba.phrase.overflowBody.stringNotNumberBeside', { text: text.rawText, operator: value[1].rawText, other: other.rawText }), span: { start: base + value[0].start, end: base + value[2].end } };
 		}
 	}
 	const operator = value.length === 2 && (value[0].rawText === '-' || tokenText(value[0]) === 'not') ? value[0] : undefined;
@@ -134,25 +134,31 @@ function stringConstRefusal(
 	const text = stringLiteralValue(literal.rawText);
 	const hasDigit = /\d/.test(text);
 	if (operator) {
-		return hasDigit ? undefined : { detail: `'${operator.rawText}' cannot work on ${literal.rawText}, which is no number`, span };
+		return hasDigit ? undefined : { detail: t('vba.phrase.overflowBody.operatorCannotWorkOnString', { operator: operator.rawText, literal: literal.rawText }), span };
 	}
 	const declared = normalizeType(asType);
 	if (declared === 'boolean') {
-		return hasDigit || /^\s*(true|false)\s*$/i.test(text) ? undefined : { detail: `${literal.rawText} is no Boolean`, span };
+		return hasDigit || /^\s*(true|false)\s*$/i.test(text) ? undefined : { detail: t('vba.phrase.overflowBody.notABoolean', { literal: literal.rawText }), span };
 	}
 	const numeric = numericTypeOf(asType);
 	if (!numeric || numeric === 'date') {
 		return undefined;
 	}
 	if (!hasDigit) {
-		return { detail: `${literal.rawText} is no number, so it cannot be ${article(RANGES[numeric].label)} ${RANGES[numeric].label}`, span };
+		const typeLabel = RANGES[numeric].label;
+		return {
+			detail: article(typeLabel) === 'an'
+				? t('vba.phrase.overflowBody.notNumberForTypeAn', { literal: literal.rawText, type: typeLabel })
+				: t('vba.phrase.overflowBody.notNumberForTypeA', { literal: literal.rawText, type: typeLabel }),
+			span,
+		};
 	}
 	const read = numberInString(text);
 	if (read === 'overflow') {
-		return { detail: `${literal.rawText} spells a number past the Double range`, span, overflow: true };
+		return { detail: t('vba.phrase.overflowBody.spellsPastDoubleRange', { literal: literal.rawText }), span, overflow: true };
 	}
 	if (read && WHOLE_TYPES.has(numeric) && !inRange(bankersRound(read.value), numeric)) {
-		return { detail: `${literal.rawText} is outside the ${RANGES[numeric].label} range`, span, overflow: true };
+		return { detail: t('vba.phrase.overflowBody.outsideTypeRange', { literal: literal.rawText, type: RANGES[numeric].label }), span, overflow: true };
 	}
 	return undefined;
 }
@@ -453,13 +459,17 @@ function checkStatement(
 			const kept = storedValue(folded, target);
 			if (!inRange(kept.value, target, kept.exact)) {
 				const shown = kept.exact !== undefined ? String(kept.exact) : showNumber(kept.value);
-				const rounded = kept.value !== folded.value ? ` (${showNumber(folded.value)} rounds to ${showNumber(kept.value)})` : '';
-				const label = normalizeType(declared) === 'longptr' ? 'LongPtr, which holds no more than a LongLong' : RANGES[target].label;
-				const into = bare.element ? `an element of '${bare.name}'` : `'${bare.name}'`;
+				const rounded = kept.value !== folded.value ? t('vba.phrase.overflowBody.roundsTo', { from: showNumber(folded.value), to: showNumber(kept.value) }) : '';
+				const isLongPtr = normalizeType(declared) === 'longptr';
+				const label = formatLocalizedIndefinite(
+					isLongPtr ? t('vba.phrase.overflowBody.longPtrMaxLongLong') : RANGES[target].label,
+					isLongPtr ? 'LongPtr' : RANGES[target].label,
+				);
+				const into = bare.element ? t('vba.phrase.overflowBody.elementOf', { name: bare.name }) : `'${bare.name}'`;
 				// A Variant's number past the Date range is a Type mismatch, where
 				// a typed one's is an Overflow (issue #329, measured in Excel 16.0).
 				const variantDate = target === 'date' && folded.variant === true;
-				push(variantDate ? 'assignmentTypeMismatch' : 'arithmeticOverflow', t('vba.diag.overflow.assignmentToStoresInWhoseRange', { into, shown, rounded, arg: article(label), label, arg2: rangeText(target), type: variantDate ? "'13': Type mismatch" : "'6': Overflow" }), {
+				push(variantDate ? 'assignmentTypeMismatch' : 'arithmeticOverflow', t('vba.diag.overflow.assignmentToStoresInWhoseRange', { into, shown, rounded, label, arg2: rangeText(target), type: variantDate ? t('vba.vbeError.runtimeError13Code') : t('vba.phrase.overflowBody.runtimeError6Code') }), {
 					start: span.start + value[0].start,
 					end: span.start + value[value.length - 1].end,
 				});
@@ -656,9 +666,9 @@ function checkForCounter(
 	if (type !== 'longlong') {
 		const eqAt = toks.findIndex((tok) => tok.rawText === '=');
 		const parts: Array<[string, readonly VbaToken[]]> = [
-			['start', eqAt > 0 ? toks.slice(eqAt + 1, to) : []],
-			['limit', limitToks],
-			['step', step > 0 ? toks.slice(step + 1) : []],
+			[t('vba.phrase.overflowBody.forPartStart'), eqAt > 0 ? toks.slice(eqAt + 1, to) : []],
+			[t('vba.phrase.overflowBody.forPartLimit'), limitToks],
+			[t('vba.phrase.overflowBody.forPartStep'), step > 0 ? toks.slice(step + 1) : []],
 		];
 		for (const [which, part] of parts) {
 			const value = part.filter((tok) => tok.kind !== 'comment');

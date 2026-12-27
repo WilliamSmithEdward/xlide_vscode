@@ -1,5 +1,6 @@
 // Statement-level and declaration-group checks for statementTypes rules.
 
+import { t } from '../../i18n';
 import type { VbaToken } from '../../lexer/tokenKinds';
 import type { BodyNode, Span } from '../../parser/nodes';
 import { resolveRuntimeFunction } from '../../runtime/vbaRuntime';
@@ -45,7 +46,7 @@ export function checkStatement(ctx: StatementTypesContext, procSym: VbaSymbol | 
 	if (first === 'return' && toks.length > 1 && toks[1].kind !== 'colon') {
 		ctx.push(
 			'returnWithValue',
-			'Return takes no value in VBA: it goes back from a GoSub. Assign the function name instead. This is a VBE compile error: Syntax error.',
+			t('vba.direct.statementTypesChecks.returnWithValue'),
 			{ start: span.start + toks[0].start, end: span.start + toks[toks.length - 1].end },
 		);
 		return;
@@ -67,7 +68,7 @@ export function checkStatement(ctx: StatementTypesContext, procSym: VbaSymbol | 
 		if (tokenText(toks[1]) === 'me' && toks[2]?.rawText === '=' && ctx.symbols.moduleKind !== 'standard') {
 			ctx.push(
 				'invalidAssignmentTarget',
-				`'Me' always refers to this object and cannot be Set to another. This is a VBE compile error: Invalid use of Me keyword.`,
+				t('vba.direct.statementTypesChecks.setMeTarget'),
 				at(1),
 			);
 			return;
@@ -76,7 +77,7 @@ export function checkStatement(ctx: StatementTypesContext, procSym: VbaSymbol | 
 		if (name && toks[2]?.rawText === '=') {
 			ctx.push(
 				'setRequiresObject',
-				`'${name}' is a user-defined type, not an object, so Set cannot assign it. This is a VBE compile error: Object required.`,
+				t('vba.direct.statementTypesChecks.setUdtTarget', { name }),
 				at(1),
 			);
 		}
@@ -128,9 +129,17 @@ export function checkStatement(ctx: StatementTypesContext, procSym: VbaSymbol | 
 		const kind = category(ctx, target);
 		const refused = kind === 'number' || kind === 'boolean' || kind === 'date' || (first === 'rset' && kind === 'udt');
 		if (target && refused && !target.isArray) {
+			const params = { target: toks[1].rawText, asType: target.asType, statement: toks[0].rawText };
+			const vowel = /^[aeiou]/i.test(target.asType ?? '');
 			ctx.push(
 				'lsetTypeMismatch',
-				`'${toks[1].rawText}' is ${/^[aeiou]/i.test(target.asType ?? '') ? 'an' : 'a'} ${target.asType}, which ${toks[0].rawText} cannot fill. This is a VBE compile error: ${first === 'lset' ? 'LSet allowed only on strings and user-defined types' : 'RSet allowed only on strings'}.`,
+				first === 'lset'
+					? (vowel
+						? t('vba.direct.statementTypesChecks.lsetInvalidTargetAn', params)
+						: t('vba.direct.statementTypesChecks.lsetInvalidTargetA', params))
+					: (vowel
+						? t('vba.direct.statementTypesChecks.rsetInvalidTargetAn', params)
+						: t('vba.direct.statementTypesChecks.rsetInvalidTargetA', params)),
 				{ start: span.start + toks[0].start, end: span.start + toks[1].end },
 			);
 			return;
@@ -246,7 +255,13 @@ function checkLSet(ctx: StatementTypesContext, procSym: VbaSymbol | undefined, t
 	}
 	ctx.push(
 		'lsetTypeMismatch',
-		`LSet copies '${toks[3].rawText}' (${value!.asType}) into '${toks[1].rawText}' (${target!.asType}), two different user-defined types, and the member ${held}. LSet copies between two types only when every member is of fixed size. This is a VBE compile error: Type mismatch.`,
+		t('vba.direct.statementTypesChecks.lsetDifferentUdtVariableSize', {
+			source: toks[3].rawText,
+			sourceType: value!.asType,
+			target: toks[1].rawText,
+			targetType: target!.asType,
+			member: held,
+		}),
 		{ start: span.start + toks[0].start, end: span.start + toks[3].end },
 	);
 }
@@ -266,15 +281,15 @@ function variableSizeMember(ctx: StatementTypesContext, type: string, depth: num
 	for (const field of fields.values()) {
 		const fieldType = normalizeType(field.type);
 		if (field.isArray && !isFixedArrayField(field)) {
-			result = `'${field.name}' is a dynamic array`;
+			result = t('vba.direct.statementTypesChecks.memberDynamicArray', { field: field.name });
 			break;
 		}
 		if (!fieldType || fieldType === 'variant') {
-			result = `'${field.name}' is a Variant`;
+			result = t('vba.direct.statementTypesChecks.memberVariant', { field: field.name });
 			break;
 		}
 		if (fieldType === 'string' && field.fixedLength === undefined) {
-			result = `'${field.name}' is a variable-length String`;
+			result = t('vba.direct.statementTypesChecks.memberVariableLengthString', { field: field.name });
 			break;
 		}
 		if (ctx.types.has(fieldType)) {
@@ -284,7 +299,7 @@ function variableSizeMember(ctx: StatementTypesContext, type: string, depth: num
 				break;
 			}
 		} else if (fieldType === 'object' || fieldType === 'collection') {
-			result = `'${field.name}' is an object`;
+			result = t('vba.direct.statementTypesChecks.memberObject', { field: field.name });
 			break;
 		}
 	}
@@ -418,10 +433,10 @@ export function checkDeclarationGroup(
 			ctx.push(
 				group.isConst ? 'constValueNotConstant' : 'arrayBoundNotConstant',
 				group.isConst
-					? `Const '${decl.name}' takes its value from the variable '${name}'. This is a VBE compile error: Constant expression required.`
+					? t('vba.direct.statementTypesChecks.constTakesValueFromVar', { constName: decl.name, varName: name })
 					: decl.fixedLength !== undefined
-						? `The length of the fixed-length String '${decl.name}' names the variable '${name}'; it must be a constant. This is a VBE compile error: Constant expression required.`
-						: `The bounds of '${decl.name}' name the variable '${name}'; a Dim needs constants there, and ReDim takes a variable. This is a VBE compile error: Constant expression required.`,
+						? t('vba.direct.statementTypesChecks.fixedLengthStringVarLength', { declName: decl.name, varName: name })
+						: t('vba.direct.statementTypesChecks.arrayBoundVar', { declName: decl.name, varName: name }),
 				absoluteSpan(decl.span, read[i]),
 			);
 		}
@@ -459,7 +474,7 @@ function checkTypeSuffixes(ctx: StatementTypesContext, procSym: VbaSymbol | unde
 			if (returns && returns !== suffixType) {
 				ctx.push(
 					'typeSuffixMismatch',
-					`'${name}${suffixTok.rawText}' says ${suffixType}, but the Function '${name}' returns ${returnsAs}. This is a VBE compile error: Type-declaration character does not match declared data type.`,
+					t('vba.direct.statementTypesChecks.typeSuffixMismatchFunction', { name, suffix: suffixTok.rawText, suffixType, returnType: returnsAs }),
 					{ start: span.start + nameTok.start, end: span.start + suffixTok.end },
 				);
 			}
@@ -474,7 +489,7 @@ function checkTypeSuffixes(ctx: StatementTypesContext, procSym: VbaSymbol | unde
 		}
 		ctx.push(
 			'typeSuffixMismatch',
-			`'${name}${suffixTok.rawText}' says ${suffixType}, but '${name}' is declared ${variable.asType ?? 'Variant'}. This is a VBE compile error: Type-declaration character does not match declared data type.`,
+			t('vba.direct.statementTypesChecks.typeSuffixMismatchVariable', { name, suffix: suffixTok.rawText, suffixType, declaredType: variable.asType ?? 'Variant' }),
 			{ start: span.start + nameTok.start, end: span.start + suffixTok.end },
 		);
 	}
@@ -506,7 +521,7 @@ function checkNamedArguments(ctx: StatementTypesContext, procSym: VbaSymbol | un
 			if (depth === 1 && toks[j].rawText === ':=') {
 				ctx.push(
 					'namedArgumentNotAllowed',
-					`${name} takes its arguments by position only. This is a VBE compile error: Syntax error.`,
+					t('vba.direct.statementTypesChecks.namedArgNotAllowed', { name }),
 					{ start: span.start + toks[j - 1].start, end: span.start + toks[j].end },
 				);
 				break;

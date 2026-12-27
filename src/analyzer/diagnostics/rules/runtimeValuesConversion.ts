@@ -181,8 +181,8 @@ function runtimeConversionValueHits(
 				if (invalid) {
 					hits.push({
 						displayName,
-						name: held === undefined ? slot[0].rawText : `${slot[0].rawText}, which holds ${JSON.stringify(held)} here,`,
-						target: target === 'date' ? 'Date' : target === 'boolean' ? 'Boolean' : 'a number',
+						name: held === undefined ? slot[0].rawText : t('vba.phrase.runtimeValuesConversion.variableHoldsValueHere', { name: slot[0].rawText, value: JSON.stringify(held) }),
+						target: target === 'date' ? 'Date' : target === 'boolean' ? 'Boolean' : t('vba.phrase.runtimeValuesConversion.aNumber'),
 						span: at,
 					});
 				}
@@ -194,8 +194,8 @@ function runtimeConversionValueHits(
 			if (serial !== undefined && at && (serial >= 2958466 || serial <= -657435)) {
 				hits.push({
 					displayName,
-					name: heldNumber !== undefined && signedNumericLiteral(slot) === undefined ? `${slot[0].rawText}, which holds ${serial} here,` : String(serial),
-					target: 'a Date, whose serial numbers run from -657434 (January 1, 100) to 2958465 (December 31, 9999)',
+					name: heldNumber !== undefined && signedNumericLiteral(slot) === undefined ? t('vba.phrase.runtimeValuesConversion.variableHoldsValueHere', { name: slot[0].rawText, value: serial }) : String(serial),
+					target: t('vba.phrase.runtimeValuesConversion.dateSerialRange'),
 					span: at,
 				});
 			}

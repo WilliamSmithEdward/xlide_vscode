@@ -10,6 +10,7 @@ import { standaloneEmptyParenthesizedCallStatement } from '../call/callContext';
 import type { Span } from '../parser/nodes';
 import { type VbaProcedureParam, qualifiedProcedureKey } from '../symbols/symbolModel';
 import type { MemberCompletion, MemberCompletionContext } from '../completion/memberAccess';
+import { t } from '../i18n';
 import type { PushFn } from './analysisContext';
 import {
 	emptyArgSplit,
@@ -511,7 +512,13 @@ export function validateArgumentTypesForSignature(
 		if (byRefMismatch) {
 			push(
 				'byRefArgumentTypeMismatch',
-				`ByRef argument '${param.name}' of '${sig.name}' expects ${expected}, but '${byRefMismatch.name}' is declared as ${byRefMismatch.actual}. This is a VBE compile error: ByRef argument type mismatch.`,
+				t('vba.direct.typeInferenceCalls.byRefTypeMismatch', {
+					param: param.name,
+					callee: sig.name,
+					expected,
+					actualName: byRefMismatch.name,
+					actualType: byRefMismatch.actual,
+				}),
 				byRefMismatch.span,
 			);
 			continue;
@@ -529,7 +536,12 @@ export function validateArgumentTypesForSignature(
 			&& operatorYieldsNull(nullSlot, (tok) => tokenText(tok) === 'null' || heldNull?.(tokenName(tok)?.toLowerCase() ?? '') === true)) {
 			push(
 				'argumentTypeMismatch',
-				`Argument '${param.name}' of '${sig.name}' expects ${expected}, but '${nullSlot.map((tok) => tok.rawText).join(' ').replace(/ ?([()]) ?/g, '$1')}' is Null: an operator on Null gives Null. Null cannot be coerced to this scalar type. This will raise Run-time error '94': Invalid use of Null.`,
+				t('vba.direct.typeInferenceCalls.nullOperatorArg', {
+					param: param.name,
+					callee: sig.name,
+					expected,
+					expr: nullSlot.map((tok) => tok.rawText).join(' ').replace(/ ?([()]) ?/g, '$1'),
+				}),
 				{ start: call.sliceStart + nullSlot[0].start, end: call.sliceStart + nullSlot[nullSlot.length - 1].end },
 			);
 			continue;
@@ -542,7 +554,12 @@ export function validateArgumentTypesForSignature(
 		if (stringArithmetic) {
 			push(
 				'stringArithmeticCoercion',
-				`Argument '${param.name}' of '${sig.name}' expects ${expected}, but this numeric expression contains ${stringArithmetic.label}. This will raise Run-time error '13': Type mismatch.`,
+				t('vba.direct.typeInferenceCalls.stringArithmeticArg', {
+					param: param.name,
+					callee: sig.name,
+					expected,
+					label: stringArithmetic.label,
+				}),
 				stringArithmetic.span,
 			);
 			continue;
@@ -564,7 +581,13 @@ export function validateArgumentTypesForSignature(
 		if (kindProblem) {
 			push(
 				kindProblem.rule,
-				`Argument '${param.name}' of '${sig.name}' expects ${expected}, but got ${kindProblem.what}. ${kindProblem.reason}`,
+				t('vba.direct.typeInferenceCalls.argumentExpectsButGot', {
+					param: param.name,
+					callee: sig.name,
+					expected,
+					actual: kindProblem.what,
+					reason: kindProblem.reason,
+				}),
 				{ start: call.sliceStart + kindProblem.tokens[0].start, end: call.sliceStart + kindProblem.tokens[kindProblem.tokens.length - 1].end },
 			);
 			continue;
@@ -585,7 +608,7 @@ export function validateArgumentTypesForSignature(
 			const last = valueSlot[valueSlot.length - 1];
 			const span = { start: call.sliceStart + valueSlot[0].start, end: call.sliceStart + last.end };
 			const text = valueSlot.map((tok) => tok.rawText).join('');
-			actual = { ...(actual ?? { span }), type: 'Null', label: `'${text}', which holds Null here` };
+			actual = { ...(actual ?? { span }), type: 'Null', label: t('vba.direct.typeInferenceCalls.holdsNullHere', { expr: text }) };
 		}
 		if (!actual) {
 			continue;
@@ -622,7 +645,9 @@ export function validateArgumentTypesForSignature(
 		if (param.nullRaises && normalizeType(actual.type) === 'null') {
 			push(
 				'argumentTypeMismatch',
-				`Argument '${param.name}' of '${sig.name}' cannot be Null${heldNullHere ? `, and ${actual.label}` : ''}. This will raise Run-time error '94': Invalid use of Null.`,
+				heldNullHere
+					? t('vba.direct.typeInferenceCalls.argumentCannotBeNullHeld', { param: param.name, callee: sig.name, actual: actual.label })
+					: t('vba.direct.typeInferenceCalls.argumentCannotBeNull', { param: param.name, callee: sig.name }),
 				actual.span,
 			);
 			continue;
@@ -637,7 +662,13 @@ export function validateArgumentTypesForSignature(
 				: 'argumentTypeMismatch';
 		push(
 			rule,
-			`Argument '${param.name}' of '${sig.name}' expects ${expected}, but got ${actual.label}. ${reason}`,
+			t('vba.direct.typeInferenceCalls.argumentExpectsButGot', {
+				param: param.name,
+				callee: sig.name,
+				expected,
+				actual: actual.label,
+				reason,
+			}),
 			actual.span,
 		);
 	}
@@ -749,10 +780,10 @@ function objectValueArgumentProblem(
 	if (expectedType && isKnownScalarType(expectedType)) {
 		const needsIndex = objectQueries?.needsIndex ?? ((type: string | undefined) => objectValueNeedsIndex(type, memberCtx));
 		if (toks.length === 1 && tokenText(toks[0]) === 'nothing') {
-			return { rule: 'argumentObjectTypeMismatch', what: 'Nothing', reason: 'This is a VBE compile error: Invalid use of object.', tokens: toks };
+			return { rule: 'argumentObjectTypeMismatch', what: 'Nothing', reason: t('vba.vbeError.compileErrorWithDetailSentence', { error: t('vba.vbeError.invalidUseOfObject') }), tokens: toks };
 		}
 		if (toks.length === 2 && tokenText(toks[0]) === 'new' && needsIndex(toks[1].rawText)) {
-			return { rule: 'argumentObjectTypeMismatch', what: `New ${toks[1].rawText}, whose default member Item needs an index`, reason: 'This is a VBE compile error: Argument not optional.', tokens: toks };
+			return { rule: 'argumentObjectTypeMismatch', what: t('vba.direct.typeInferenceCalls.newDefaultMemberNeedsIndex', { type: toks[1].rawText }), reason: t('vba.vbeError.compileErrorWithDetailSentence', { error: t('vba.vbeError.argumentNotOptional') }), tokens: toks };
 		}
 		// A Collection variable passed by value is read for its value, the
 		// same way (issue #647, measured in Excel 16.0). ByRef it is
@@ -760,12 +791,12 @@ function objectValueArgumentProblem(
 		const passedName = toks.length === 1 ? tokenName(toks[0])?.toLowerCase() : undefined;
 		const passedType = passedName ? env.get(passedName) : undefined;
 		if (byValue && passedType && isDeclared(toks[0].rawText) && needsIndex(passedType)) {
-			return { rule: 'argumentObjectTypeMismatch', what: `'${toks[0].rawText}', declared ${passedType}, whose default member Item needs an index`, reason: 'This is a VBE compile error: Argument not optional.', tokens: toks };
+			return { rule: 'argumentObjectTypeMismatch', what: t('vba.direct.typeInferenceCalls.varDefaultMemberNeedsIndex', { name: toks[0].rawText, type: passedType }), reason: t('vba.vbeError.compileErrorWithDetailSentence', { error: t('vba.vbeError.argumentNotOptional') }), tokens: toks };
 		}
 		const callee = tokenText(toks[0]);
 		if ((callee === 'array' || callee === 'split') && toks[1]?.rawText === '(' && matchParenFrom(toks, 1) === toks.length - 1
 			&& !runtimeCallableSourceShadowed(toks[0].rawText, sourceNames)) {
-			return { rule: 'argumentTypeMismatch', what: `${toks[0].rawText}(...), an array`, reason: "This will raise Run-time error '13': Type mismatch.", tokens: toks };
+			return { rule: 'argumentTypeMismatch', what: t('vba.direct.typeInferenceCalls.callReturnsArray', { name: toks[0].rawText }), reason: t('vba.vbeError.runtimeError13Sentence'), tokens: toks };
 		}
 		return undefined;
 	}
@@ -778,7 +809,7 @@ function objectValueArgumentProblem(
 	const scalarExpression = toks.length > 1 && !literal
 		&& ((actual !== undefined && isKnownScalarType(normalizeType(actual.type) ?? '')) || arithmeticOfScalars(toks, env));
 	if ((literal || scalarExpression) && expectedType !== 'object' && isKnownObjectAssignmentType(expected, memberCtx, objectQueries?.resolveType)) {
-		return { rule: 'argumentObjectTypeMismatch', what: actual?.label ?? toks.map((tok) => tok.rawText).join(' '), reason: 'An object parameter takes an object. This is a VBE compile error: Type mismatch.', tokens: toks };
+		return { rule: 'argumentObjectTypeMismatch', what: actual?.label ?? toks.map((tok) => tok.rawText).join(' '), reason: t('vba.direct.typeInferenceCalls.objectParamRequiresObjectCompile'), tokens: toks };
 	}
 	// An object of another class, as a Set of it would be: TakeWs(Range("A1"))
 	// and TakeWs(ThisWorkbook) into a Worksheet raise 13 when the call runs
@@ -794,38 +825,38 @@ function objectValueArgumentProblem(
 	if (declaredName && byValue && expectedType !== 'object' && isKnownObjectAssignmentType(expected, memberCtx, objectQueries?.resolveType)) {
 		const declared = normalizeType(env.get(tokenName(toks[0])!.toLowerCase()));
 		if (declared && isKnownScalarType(declared)) {
-			return { rule: 'argumentObjectTypeMismatch', what: `'${toks[0].rawText}', declared ${env.get(tokenName(toks[0])!.toLowerCase())}`, reason: 'An object parameter takes an object. This is a VBE compile error: Type mismatch.', tokens: toks };
+			return { rule: 'argumentObjectTypeMismatch', what: t('vba.direct.typeInferenceCalls.declaredAsVar', { name: toks[0].rawText, type: env.get(tokenName(toks[0])!.toLowerCase()) }), reason: t('vba.direct.typeInferenceCalls.objectParamRequiresObjectCompile'), tokens: toks };
 		}
 		if (held === VALUE_HELD) {
-			return { rule: 'argumentTypeMismatch', what: `'${toks[0].rawText}', a Variant that holds no object here`, reason: "An object parameter takes an object. This will raise Run-time error '424': Object required.", tokens: toks };
+			return { rule: 'argumentTypeMismatch', what: t('vba.direct.typeInferenceCalls.variantHoldsNoObject', { name: toks[0].rawText }), reason: t('vba.direct.typeInferenceCalls.objectParamRequiresObjectRuntime424'), tokens: toks };
 		}
 	}
 	if (held && held !== VALUE_HELD && expectedType !== 'object' && isKnownObjectAssignmentType(expected, memberCtx, objectQueries?.resolveType)) {
-		const holding = { type: held, label: `'${toks[0].rawText}', which holds a ${held} here`, span: { start: toks[0].start, end: toks[0].end } };
+		const holding = { type: held, label: t('vba.direct.typeInferenceCalls.holdsClassHere', { name: toks[0].rawText, held }), span: { start: toks[0].start, end: toks[0].end } };
 		const reason = objectAssignmentIncompatibilityReason(expected, holding, memberCtx, objectQueries?.resolveType, objectQueries?.shareInterfaces, objectQueries?.implementsType);
 		if (reason) {
-			return { rule: 'argumentTypeMismatch', what: holding.label, reason: `${reason} This will raise Run-time error '13': Type mismatch.`, tokens: toks };
+			return { rule: 'argumentTypeMismatch', what: holding.label, reason: t('vba.direct.typeInferenceCalls.reasonWithRuntime13', { reason }), tokens: toks };
 		}
 	}
 	// `TakeC(ActiveSheet)` into a Collection, as the Object holding it (issue #685).
 	if (!declaredName && toks.length === 1 && tokenText(toks[0]) === 'activesheet' && !isDeclared(toks[0].rawText)
 		&& resolveHostGlobal('ActiveSheet', memberCtx.model) !== undefined && expectedType !== 'object' && isKnownObjectAssignmentType(expected, memberCtx, objectQueries?.resolveType)) {
-		const sheet = { type: 'Worksheet or Chart', label: `'${toks[0].rawText}', a Worksheet or a Chart`, span: { start: toks[0].start, end: toks[0].end } };
+		const sheet = { type: 'Worksheet or Chart', label: t('vba.direct.typeInferenceCalls.worksheetOrChart', { name: toks[0].rawText }), span: { start: toks[0].start, end: toks[0].end } };
 		const reason = objectAssignmentIncompatibilityReason(expected, sheet, memberCtx, objectQueries?.resolveType, objectQueries?.shareInterfaces, objectQueries?.implementsType);
 		if (reason) {
-			return { rule: 'argumentTypeMismatch', what: sheet.label, reason: `${reason} This will raise Run-time error '13': Type mismatch.`, tokens: toks };
+			return { rule: 'argumentTypeMismatch', what: sheet.label, reason: t('vba.direct.typeInferenceCalls.reasonWithRuntime13', { reason }), tokens: toks };
 		}
 	}
 	// `TakeW(Worksheets)` into a parameter As Worksheets (issue #404).
 	const sheets = !declaredName && sourceNames ? sheetsFromCollectionProperty(toks, expected, sourceNames, memberCtx) : undefined;
 	if (sheets) {
-		return { rule: 'argumentTypeMismatch', what: `'${sheets.text}', which returns a Sheets object`, reason: `Excel's Worksheets and Charts properties return a Sheets object, never a ${sheets.collection} one. This will raise Run-time error '13': Type mismatch.`, tokens: toks };
+		return { rule: 'argumentTypeMismatch', what: t('vba.direct.typeInferenceCalls.returnsSheetsObject', { expr: sheets.text }), reason: t('vba.direct.typeInferenceCalls.sheetsPropertyMismatch', { collection: sheets.collection }), tokens: toks };
 	}
 	if (actual && !declaredName && expectedType !== 'object' && isKnownObjectAssignmentType(expected, memberCtx, objectQueries?.resolveType)
 		&& !isKnownScalarType(normalizeType(actual.type) ?? '')) {
 		const reason = objectAssignmentIncompatibilityReason(expected, actual, memberCtx, objectQueries?.resolveType, objectQueries?.shareInterfaces, objectQueries?.implementsType);
 		if (reason) {
-			return { rule: 'argumentTypeMismatch', what: actual.label, reason: `${reason} This will raise Run-time error '13': Type mismatch.`, tokens: toks };
+			return { rule: 'argumentTypeMismatch', what: actual.label, reason: t('vba.direct.typeInferenceCalls.reasonWithRuntime13', { reason }), tokens: toks };
 		}
 	}
 	return undefined;

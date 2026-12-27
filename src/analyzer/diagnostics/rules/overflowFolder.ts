@@ -9,6 +9,7 @@ import type { Span } from '../../parser/nodes';
 import { bankersRound } from './shared';
 import { stringLiteralValue } from '../typeInference';
 import { matchParenFrom, tokenName, tokenText } from '../walker';
+import { t } from '../../i18n';
 import {
 	ARITHMETIC_BESIDE,
 	CONVERSION_NAMES,
@@ -142,7 +143,7 @@ export class TypedFolder {
 		if (other === NULL_OPERAND || other.type === 'longlong' || inRange(bankersRound(other.value), 'long')) {
 			return undefined;
 		}
-		return { overflow: true, span: this.span(from, to), detail: `${describe(other)} is outside the Long range that ${this.toks[at].rawText} converts its operands to` };
+		return { overflow: true, span: this.span(from, to), detail: t('vba.phrase.overflowFolder.outsideLongRangeForOp', { operand: describe(other), operator: this.toks[at].rawText }) };
 	}
 
 	private logicalValue(left: Typed, right: Typed, word: string, at: number, from: number, to: number): Folded {
@@ -153,7 +154,7 @@ export class TypedFolder {
 		const operands = [left, right].map((operand) => bankersRound(operand.value));
 		const outside = [left, right].find((_, k) => !inRange(operands[k], 'long'));
 		if (outside) {
-			return { overflow: true, span, detail: `${describe(outside)} is outside the Long range that ${this.toks[at].rawText} converts its operands to` };
+			return { overflow: true, span, detail: t('vba.phrase.overflowFolder.outsideLongRangeForOp', { operand: describe(outside), operator: this.toks[at].rawText }) };
 		}
 		const [a, b] = operands;
 		const value = word === 'and' ? a & b : word === 'or' ? a | b : word === 'xor' ? a ^ b : word === 'eqv' ? ~(a ^ b) : ~a | b;
@@ -183,7 +184,7 @@ export class TypedFolder {
 		const read = numberInString(stringLiteralValue(tok.rawText));
 		const span = { start: this.base + tok.start, end: this.base + tok.end };
 		return read === 'overflow'
-			? { overflow: true, span, detail: `${tok.rawText} spells a number past the Double range` }
+			? { overflow: true, span, detail: t('vba.phrase.overflowBody.spellsPastDoubleRange', { literal: tok.rawText }) }
 			: read === undefined ? undefined : { ...read, constant: true };
 	}
 
@@ -294,7 +295,7 @@ export class TypedFolder {
 		// (issue #362, measured in Excel 16.0).
 		const type: NumericType = operand.type === 'byte' ? 'integer' : operand.type;
 		if (!inRange(value, type, exact)) {
-			return { overflow: true, span: this.span(start, this.index - 1), detail: `Negating ${exact !== undefined ? String(operand.exact) : showNumber(operand.value)} gives ${exact !== undefined ? String(exact) : showNumber(-operand.value)}, which does not fit ${RANGES[type].label}` };
+			return { overflow: true, span: this.span(start, this.index - 1), detail: t('vba.phrase.overflowFolder.negatingDoesNotFit', { value: exact !== undefined ? String(operand.exact) : showNumber(operand.value), negated: exact !== undefined ? String(exact) : showNumber(-operand.value), type: RANGES[type].label }) };
 		}
 		return { value, type, ...(exact !== undefined ? { exact } : {}), ...(operand.constant ? { constant: true } : {}) };
 	}
@@ -338,7 +339,7 @@ export class TypedFolder {
 		if (tok.kind === 'stringLiteral' && (before === '^' || after === '^')) {
 			const read = numberInString(stringLiteralValue(tok.rawText));
 			if (read === 'overflow') {
-				return { overflow: true, span: this.span(this.index, this.index), detail: `${tok.rawText} spells a number past the Double range` };
+				return { overflow: true, span: this.span(this.index, this.index), detail: t('vba.phrase.overflowBody.spellsPastDoubleRange', { literal: tok.rawText }) };
 			}
 			if (read !== undefined) {
 				this.index++;
@@ -355,12 +356,12 @@ export class TypedFolder {
 		if (tok.kind === 'stringLiteral' && this.divisionByZero && besideType) {
 			const read = numberInString(stringLiteralValue(tok.rawText));
 			if (read === 'overflow' || read === undefined) {
-				return read === undefined ? undefined : { overflow: true, span: this.span(this.index, this.index), detail: `${tok.rawText} spells a number past the Double range` };
+				return read === undefined ? undefined : { overflow: true, span: this.span(this.index, this.index), detail: t('vba.phrase.overflowBody.spellsPastDoubleRange', { literal: tok.rawText }) };
 			}
 			this.index++;
 			const type: NumericType = besideType === 'currency' ? 'currency' : 'double';
 			if (!inRange(read.value, type)) {
-				return { overflow: true, span: this.span(this.index - 1, this.index - 1), detail: `${tok.rawText} is outside the ${RANGES[type].label} range` };
+				return { overflow: true, span: this.span(this.index - 1, this.index - 1), detail: t('vba.phrase.overflowBody.outsideTypeRange', { literal: tok.rawText, type: RANGES[type].label }) };
 			}
 			const scaled = type === 'currency' ? currencyScaled(String(Math.abs(read.value))) : undefined;
 			return { value: read.value, type, constant: true, ...(scaled !== undefined ? { scaled: read.value < 0 ? -scaled : scaled } : {}) };
@@ -411,7 +412,7 @@ export class TypedFolder {
 				const text = stringLiteralValue(argument[0].rawText);
 				const read = callee === 'val' ? valOfString(text) : numberInString(text);
 				if (read === 'overflow') {
-					return { overflow: true, span: this.span(start, close), detail: `${argument[0].rawText} spells a number past the Double range` };
+					return { overflow: true, span: this.span(start, close), detail: t('vba.phrase.overflowBody.spellsPastDoubleRange', { literal: argument[0].rawText }) };
 				}
 				if (read === undefined || callee === 'val') {
 					return read;
@@ -443,7 +444,7 @@ export class TypedFolder {
 			if (inner && !isOverflow(inner) && inner.type === 'currency') {
 				const rounded = bankersRound(inner.value);
 				if (rounded < RANGES.currency.min || rounded > RANGES.currency.max) {
-					return { overflow: true, span: this.span(calleeIndex, close), detail: `Round of ${showNumber(inner.value)} gives ${showNumber(rounded)}, past the Currency range` };
+					return { overflow: true, span: this.span(calleeIndex, close), detail: t('vba.phrase.overflowFolder.roundPastCurrencyRange', { value: showNumber(inner.value), rounded: showNumber(rounded) }) };
 				}
 			}
 		}
@@ -538,7 +539,7 @@ export class TypedFolder {
 		// Range.Count is a Long, and a sheet has 17,179,869,184 cells:
 		// `Cells.Count` raises 6 (issue #278, measured in Excel 16.0).
 		if (value > 2147483647) {
-			return { overflow: true, span: this.span(start, i - 1), detail: `${this.toks.slice(start, i).map((tok) => tok.rawText).join('')} counts ${value} cells, past the Long range Range.Count returns; CountLarge counts them` };
+			return { overflow: true, span: this.span(start, i - 1), detail: t('vba.phrase.overflowFolder.rangeCountPastLong', { expr: this.toks.slice(start, i).map((tok) => tok.rawText).join(''), count: value }) };
 		}
 		return { value, type: 'long' };
 	}
@@ -667,12 +668,12 @@ export class TypedFolder {
 			const value = Math.abs(inner.value);
 			return inRange(value, inner.type)
 				? { value, type: inner.type }
-				: { overflow: true, span, detail: `Abs(${showNumber(inner.value)}) does not fit ${RANGES[inner.type].label}` };
+				: { overflow: true, span, detail: t('vba.phrase.overflowFolder.conversionDoesNotFit', { fn: 'Abs', value: showNumber(inner.value), type: RANGES[inner.type].label }) };
 		}
 		// Int and Fix of that Date are a Date still past the range, and raise 6;
 		// CDate hands it back unchanged (issue #405, measured in Excel 16.0).
 		if (inner.pastDate !== undefined && (target === 'int' || target === 'fix')) {
-			return { overflow: true, span, detail: `${target === 'int' ? 'Int' : 'Fix'} of ${inner.pastDate} is a Date outside the Date range` };
+			return { overflow: true, span, detail: t('vba.phrase.overflowFolder.intOrFixPastDate', { fn: target === 'int' ? 'Int' : 'Fix', expr: inner.pastDate }) };
 		}
 		if (inner.pastDate !== undefined && target === 'date') {
 			return inner;
@@ -686,14 +687,14 @@ export class TypedFolder {
 			const value = Math.exp(inner.value);
 			return inRange(value, 'double')
 				? { value, type: 'double' }
-				: { overflow: true, span, detail: `Exp(${showNumber(inner.value)}) exceeds the Double range` };
+				: { overflow: true, span, detail: t('vba.phrase.overflowFolder.expExceedsDouble', { value: showNumber(inner.value) }) };
 		}
 		if (target === 'decimal') {
 			// A Decimal holds up to 2^96 - 1: CDec("1E28") runs, CDec("1E30") and
 			// CDec(1E+30) overflow (issue #218). A whole one is followed exactly,
 			// as a Double too wide to tell its neighbours apart (issue #502).
 			if (!decimalFits(inner.value, shown)) {
-				return { overflow: true, span, detail: `CDec(${shown}) does not fit Decimal` };
+				return { overflow: true, span, detail: t('vba.phrase.overflowFolder.conversionDoesNotFit', { fn: 'CDec', value: shown, type: 'Decimal' }) };
 			}
 			const decimal = spelledWhole(shown) ?? (Number.isSafeInteger(inner.value) ? BigInt(inner.value) : undefined);
 			return decimal === undefined ? undefined : { value: Number(decimal), type: 'double', decimal };
@@ -704,14 +705,20 @@ export class TypedFolder {
 			// Excel 16.0); 1E+20 fits neither.
 			return inRange(inner.value, 'long') || Math.abs(bankersRound(inner.value)) < 9.2e18
 				? undefined
-				: { overflow: true, span, detail: `${callee === 'hex' ? 'Hex' : 'Oct'}(${inner.value}) takes a value outside the Long range` };
+				: { overflow: true, span, detail: t('vba.phrase.overflowFolder.hexOrOctOutsideLong', { fn: callee === 'hex' ? 'Hex' : 'Oct', value: inner.value }) };
 		}
 		if (target === 'longlong' || target === 'longptr') {
 			const value = bankersRound(inner.value);
 			const exact = inner.exact ?? spelledWhole(shown) ?? (Number.isSafeInteger(value) ? BigInt(value) : undefined);
 			return inRange(value, 'longlong', exact)
 				? { value, type: 'longlong', ...(exact !== undefined ? { exact } : {}) }
-				: { overflow: true, span, detail: `${CONVERSION_NAMES[callee]}(${shown}) does not fit ${target === 'longptr' ? 'a LongPtr, whose range is at most a LongLong\'s' : 'LongLong'}` };
+				: {
+					overflow: true,
+					span,
+					detail: target === 'longptr'
+						? t('vba.phrase.overflowFolder.conversionDoesNotFitLongPtr', { fn: CONVERSION_NAMES[callee], value: shown })
+						: t('vba.phrase.overflowFolder.conversionDoesNotFit', { fn: CONVERSION_NAMES[callee], value: shown, type: 'LongLong' }),
+				};
 		}
 		const type = target as NumericType;
 		const value = type === 'single' || type === 'double' || type === 'currency' || type === 'date' ? inner.value : storedValue(inner, type, false).value;
@@ -720,7 +727,7 @@ export class TypedFolder {
 		const constant = inner.constant && inner.type === type ? { constant: true } : {};
 		return inRange(value, type)
 			? { value, type, ...constant }
-			: { overflow: true, span, detail: `${CONVERSION_NAMES[callee]}(${shown}) does not fit ${RANGES[type].label}` };
+			: { overflow: true, span, detail: t('vba.phrase.overflowFolder.conversionDoesNotFit', { fn: CONVERSION_NAMES[callee], value: shown, type: RANGES[type].label }) };
 	}
 
 	private combine(left: Typed, right: Typed, op: string, from: number, to: number): Folded {
@@ -735,7 +742,7 @@ export class TypedFolder {
 		// Decimal past the Long range overflows first: `m Mod 0` raises 6, not
 		// 11 (issue #502, measured in Excel 16.0).
 		if ((op === '\\' || op === 'mod') && left.type !== 'longlong' && !inRange(bankersRound(left.value), 'long')) {
-			return { overflow: true, span, detail: `${describe(left)} is outside the Long range that ${op === 'mod' ? 'Mod' : op} converts its operands to` };
+			return { overflow: true, span, detail: t('vba.phrase.overflowFolder.outsideLongRangeForOp', { operand: describe(left), operator: op === 'mod' ? 'Mod' : op }) };
 		}
 		// `1 / 0`, `1 \ 0.4` and `1 Mod False` divide by zero; outside a Const
 		// that is division-by-zero's to report.
@@ -755,7 +762,7 @@ export class TypedFolder {
 			const result = op === '+' ? a + b : op === '-' ? a - b : a * b;
 			return result < DECIMAL_LIMIT && result > -DECIMAL_LIMIT
 				? { value: Number(result), type: 'double', decimal: result }
-				: { overflow: true, span, detail: `${describe(left)} ${op} ${describe(right)} is past the Decimal range` };
+				: { overflow: true, span, detail: t('vba.phrase.overflowFolder.exprPastTypeRange', { left: describe(left), op, right: describe(right), type: 'Decimal' }) };
 		}
 		if ((left.type === 'longlong' || right.type === 'longlong') && op !== '/' && op !== '^') {
 			return combineLongLong(left, right, op, span);
@@ -769,7 +776,7 @@ export class TypedFolder {
 				const sum = op === '+' ? a + b : a - b;
 				return sum >= -LONGLONG_LIMIT && sum < LONGLONG_LIMIT
 					? { value: Number(sum) / 10000, type: 'currency', scaled: sum }
-					: { overflow: true, span, detail: `${describe(left)} ${op} ${describe(right)} is past the Currency range` };
+					: { overflow: true, span, detail: t('vba.phrase.overflowFolder.exprPastTypeRange', { left: describe(left), op, right: describe(right), type: 'Currency' }) };
 			}
 		}
 		let type: NumericType;
@@ -804,7 +811,7 @@ export class TypedFolder {
 				// Excel 16.0).
 				const outside = [left, right].find((_, k) => !inRange([a, b][k], 'long'));
 				if (outside) {
-					return { overflow: true, span, detail: `${describe(outside)} is outside the Long range that ${op === 'mod' ? 'Mod' : op} converts its operands to` };
+					return { overflow: true, span, detail: t('vba.phrase.overflowFolder.outsideLongRangeForOp', { operand: describe(outside), operator: op === 'mod' ? 'Mod' : op }) };
 				}
 				value = op === 'mod' ? a % b : Math.trunc(a / b);
 				break;
@@ -828,13 +835,20 @@ export class TypedFolder {
 			return widened ? { value, type: widened, variant: true } : undefined;
 		}
 		if (!inRange(value, type)) {
-			const result = type === 'date'
-				? `falls ${value > 0 ? 'after 12/31/9999' : 'before 1/1/100'}, outside the Date range`
-				: `is ${showNumber(value)}, outside the ${RANGES[type].label} range`;
+			const displayOp = op === 'mod' ? 'Mod' : op;
+			if (type === 'date') {
+				return {
+					overflow: true,
+					span,
+					detail: value > 0
+						? t('vba.phrase.overflowFolder.exprAfterMaxDate', { left: describe(left), op: displayOp, right: describe(right) })
+						: t('vba.phrase.overflowFolder.exprBeforeMinDate', { left: describe(left), op: displayOp, right: describe(right) }),
+				};
+			}
 			return {
 				overflow: true,
 				span,
-				detail: `${describe(left)} ${op === 'mod' ? 'Mod' : op} ${describe(right)} ${result}`,
+				detail: t('vba.phrase.overflowFolder.exprOutsideTypeRange', { left: describe(left), op: displayOp, right: describe(right), value: showNumber(value), type: RANGES[type].label }),
 			};
 		}
 		return { value, type };

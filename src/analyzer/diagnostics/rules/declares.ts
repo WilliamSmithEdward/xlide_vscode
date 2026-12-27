@@ -67,7 +67,7 @@ function checkDeclareLine(source: string, declare: DeclareNode, push: PushFn): v
 		}
 		if (at < 0 || tokenText(toks[at]) !== 'lib') {
 			const nameTok = toks.filter((tok) => declare.span.start + tok.end <= nameEnd).pop();
-			refuse(toks[at] ?? nameTok ?? toks[toks.length - 1], 'Lib and the library\'s name come straight after the name', 'Expected: Lib');
+			refuse(toks[at] ?? nameTok ?? toks[toks.length - 1], t('vba.phrase.declares.libMustFollowName'), t('vba.phrase.declares.expectedLib'));
 			return;
 		}
 	}
@@ -79,7 +79,11 @@ function checkDeclareLine(source: string, declare: DeclareNode, push: PushFn): v
 		}
 		const word = tokenText(toks[i]);
 		if ((word === 'lib' || word === 'alias') && toks[i + 1] && toks[i + 1].kind !== 'stringLiteral') {
-			refuse(toks[i + 1], `${toks[i].rawText} takes a string literal, and '${toks[i + 1].rawText}' is none`, 'Expected: string constant');
+			refuse(
+				toks[i + 1],
+				t('vba.phrase.declares.clauseTakesStringLiteral', { clause: toks[i].rawText, token: toks[i + 1].rawText }),
+				t('vba.phrase.declares.expectedStringConstant'),
+			);
 			return;
 		}
 	}
@@ -89,13 +93,13 @@ function checkDeclareLine(source: string, declare: DeclareNode, push: PushFn): v
 		return;
 	}
 	if (!declare.isFunction) {
-		refuse(as, 'a Sub returns nothing, so it takes no As clause', 'Expected: end of statement');
+		refuse(as, t('vba.phrase.declares.subNoAsClause'), t('vba.vbeError.expectedEndOfStatement'));
 	} else if (declare.typeSuffix) {
-		refuse(as, `the type character '${declare.typeSuffix}' already gives the return type`, 'Expected: end of statement');
+		refuse(as, t('vba.phrase.declares.typeSuffixGivesReturnType', { suffix: declare.typeSuffix }), t('vba.vbeError.expectedEndOfStatement'));
 	} else if (tokenText(toks[close + 2]) === 'any') {
-		refuse(toks[close + 2], 'As Any is for a parameter, not a return type', 'Expected: type name');
+		refuse(toks[close + 2], t('vba.phrase.declares.asAnyNotReturnType'), t('vba.vbeError.expectedTypeName'));
 	} else if (toks[close + 3]?.rawText === '*') {
-		refuse(toks[close + 3], 'a Declare Function cannot return a fixed-length String', 'Expected: end of statement');
+		refuse(toks[close + 3], t('vba.phrase.declares.functionNoFixedLengthString'), t('vba.vbeError.expectedEndOfStatement'));
 	}
 }
 
@@ -121,18 +125,18 @@ function failure(source: string, declare: DeclareNode): string | undefined {
 		return i >= 0 && toks[i + 1]?.kind === 'stringLiteral' ? stringLiteralValue(toks[i + 1].rawText) : undefined;
 	};
 	if (toks.some((tok) => tokenText(tok) === 'cdecl')) {
-		return `is declared CDecl, which Office on Windows refuses: every call to it raises Run-time error '49': Bad DLL calling convention`;
+		return t('vba.phrase.declares.cdeclRefused');
 	}
 	const lib = valueAfter('lib');
 	if (lib !== undefined && lib.trim() === '') {
-		return `names no library, Lib "${lib}": every call to it raises Run-time error '48': File not found`;
+		return t('vba.phrase.declares.emptyLib', { lib });
 	}
 	const alias = valueAfter('alias');
 	if (alias !== undefined && alias.trim() === '') {
-		return `names no entry point, Alias "${alias}": every call to it raises Run-time error '453': Can't find DLL entry point`;
+		return t('vba.phrase.declares.emptyAlias', { alias });
 	}
 	if (alias !== undefined && /^#0+$/.test(alias)) {
-		return `names entry point ${alias}, an ordinal no library has: every call to it raises Run-time error '452': Can't find DLL entry point 0`;
+		return t('vba.phrase.declares.zeroOrdinalAlias', { alias });
 	}
 	return undefined;
 }

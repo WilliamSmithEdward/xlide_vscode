@@ -363,7 +363,7 @@ function enumOperand(
 		|| resolveStdoleEnum(key) !== undefined
 	);
 	return enums.has(key) || isLibraryEnum
-		? { span: expr.span, detail: `'${expr.name}' is declared As ${declared}, an Enum` }
+		? { span: expr.span, detail: t('vba.phrase.typeOfIs.declaredAsEnum', { name: expr.name, type: declared }) }
 		: undefined;
 }
 
@@ -564,22 +564,28 @@ function nonObjectOperand(
 		const declared = env.get(expr.callee.name.toLowerCase());
 		const element = declared?.replace(/\s*\(\s*\)\s*$/, '').trim();
 		if (element && isKnownScalarType(element.toLowerCase())) {
-			return { span: expr.span, detail: `an element of '${expr.callee.name}' is ${/^[aeiou]/i.test(element) ? 'an' : 'a'} ${element}` };
+			const detail = /^[aeiou]/i.test(element)
+				? t('vba.phrase.typeOfIs.elementOfArrayIsAn', { name: expr.callee.name, type: element })
+				: t('vba.phrase.typeOfIs.elementOfArrayIsA', { name: expr.callee.name, type: element });
+			return { span: expr.span, detail };
 		}
 	}
 	const result = callResult?.(expr);
 	if (result?.type === 'value') {
-		return { span: expr.span, detail: `VBA's '${result.display}' returns a value` };
+		return { span: expr.span, detail: t('vba.phrase.typeOfIs.vbaFunctionReturnsValue', { name: result.display }) };
 	}
 	if (result && isKnownScalarType(result.type.replace(/\s*\(\s*\)\s*$/, '').trim().toLowerCase())) {
-		return { span: expr.span, detail: `'${result.display}' returns ${result.type}` };
+		return { span: expr.span, detail: t('vba.phrase.typeOfIs.callReturnsType', { name: result.display, type: result.type }) };
 	}
 	if (expr.exprKind === 'LiteralExpr') {
-		const k = expr.literalKind;
-		if (k === 'integer' || k === 'float' || k === 'string' || k === 'date' || k === 'boolean') {
-			return { span: expr.span, detail: `'${expr.raw}' is a ${k} literal` };
+		switch (expr.literalKind) {
+			case 'integer': return { span: expr.span, detail: t('vba.phrase.typeOfIs.literalKindInteger', { raw: expr.raw }) };
+			case 'float': return { span: expr.span, detail: t('vba.phrase.typeOfIs.literalKindFloat', { raw: expr.raw }) };
+			case 'string': return { span: expr.span, detail: t('vba.phrase.typeOfIs.literalKindString', { raw: expr.raw }) };
+			case 'date': return { span: expr.span, detail: t('vba.phrase.typeOfIs.literalKindDate', { raw: expr.raw }) };
+			case 'boolean': return { span: expr.span, detail: t('vba.phrase.typeOfIs.literalKindBoolean', { raw: expr.raw }) };
+			default: return undefined; // Nothing / Null / Empty -> not provably scalar
 		}
-		return undefined; // Nothing / Null / Empty -> not provably scalar
 	}
 	if (expr.exprKind === 'IdentifierExpr') {
 		const declared = env.get(expr.name.toLowerCase());
@@ -590,7 +596,7 @@ function nonObjectOperand(
 		// Strip only a trailing array marker when recognizing built-in scalars.
 		const raw = declared.replace(/\s*\(\s*\)\s*$/, '').trim().toLowerCase();
 		if (isKnownScalarType(raw)) {
-			return { span: expr.span, detail: `'${expr.name}' is declared As ${declared}` };
+			return { span: expr.span, detail: t('vba.phrase.typeOfIs.declaredAsType', { name: expr.name, type: declared }) };
 		}
 		return undefined; // Variant / Object / class -> quiet
 	}

@@ -6,6 +6,7 @@
 // are invalid there; broad statement starts are additive.
 
 import { CLOSE_PHRASE } from '../../vbaStructuralDiagnostics';
+import { t } from '../i18n';
 import { VbaToken } from '../lexer/tokenKinds';
 import { completionLineCursorContext } from './cursorContext';
 import {
@@ -52,8 +53,8 @@ interface KeywordSpec {
 	insertText?: string;
 	filterText?: string;
 	matchText?: readonly string[];
-	detail: string;
-	documentation?: string;
+	detail: string | (() => string);
+	documentation?: string | (() => string);
 	sortText?: string;
 	kind?: KeywordCompletionKind;
 }
@@ -61,34 +62,34 @@ interface KeywordSpec {
 const I = VBA_BLOCK_INDENT_UNIT;
 
 const STATEMENT_SNIPPETS: readonly KeywordSpec[] = [
-	snippet('Option Explicit', 'Option Explicit', 'Option statement'),
-	snippet('Dim', 'Dim ${1:name} As ${2:Variant}', 'Variable declaration'),
-	snippet('Set', 'Set ${1:object} = ${2:value}', 'Object assignment statement'),
-	snippet('Let', 'Let ${1:variable} = ${2:value}', 'Explicit value assignment statement'),
-	snippet('LSet', 'LSet ${1:target} = ${2:value}', 'Left-align string assignment'),
-	snippet('RSet', 'RSet ${1:target} = ${2:value}', 'Right-align string assignment'),
-	snippet('ReDim', 'ReDim ${1:array}(${2:upperBound})', 'Dynamic array allocation'),
+	snippet('Option Explicit', 'Option Explicit', () => t('vba.completion.keyword.optionStatement')),
+	snippet('Dim', 'Dim ${1:name} As ${2:Variant}', () => t('vba.completion.keyword.variableDeclaration')),
+	snippet('Set', 'Set ${1:object} = ${2:value}', () => t('vba.completion.keyword.objectAssignment')),
+	snippet('Let', 'Let ${1:variable} = ${2:value}', () => t('vba.completion.keyword.explicitValueAssignment')),
+	snippet('LSet', 'LSet ${1:target} = ${2:value}', () => t('vba.completion.keyword.leftAlignStringAssignment')),
+	snippet('RSet', 'RSet ${1:target} = ${2:value}', () => t('vba.completion.keyword.rightAlignStringAssignment')),
+	snippet('ReDim', 'ReDim ${1:array}(${2:upperBound})', () => t('vba.completion.keyword.dynamicArrayAllocation')),
 	snippet(
 		'ReDim Preserve',
 		'ReDim Preserve ${1:array}(${2:upperBound})',
-		'Resize a dynamic array while preserving values',
+		() => t('vba.completion.keyword.resizeDynamicArrayPreserve'),
 		undefined,
 		['redimpreserve'],
 	),
-	snippet('Exit Sub', 'Exit Sub', 'Procedure exit statement'),
-	snippet('Exit Function', 'Exit Function', 'Function exit statement'),
-	snippet('Exit Property', 'Exit Property', 'Property exit statement'),
-	snippet('Exit For', 'Exit For', 'For loop exit statement'),
-	snippet('Exit Do', 'Exit Do', 'Do loop exit statement'),
-	snippet('Call', 'Call ${1:ProcedureName}($0)', 'Explicit procedure call statement'),
-	snippet('GoTo', 'GoTo ${1:label}', 'Branch to a procedure label'),
-	snippet('GoSub', 'GoSub ${1:label}', 'Branch to a procedure subroutine label'),
-	snippet('Resume', 'Resume ${1:label}', 'Resume at an error-handling label'),
-	snippet('Resume Next', 'Resume Next', 'Resume after the statement that raised an error'),
-	snippet('Erase', 'Erase ${1:array}', 'Erase array contents'),
-	keyword('Stop', 'Break execution'),
-	snippet('On Error Resume Next', 'On Error Resume Next', 'Error-handling statement'),
-	snippet('On Error GoTo 0', 'On Error GoTo 0', 'Error-handling statement'),
+	snippet('Exit Sub', 'Exit Sub', () => t('vba.completion.keyword.procedureExit')),
+	snippet('Exit Function', 'Exit Function', () => t('vba.completion.keyword.functionExit')),
+	snippet('Exit Property', 'Exit Property', () => t('vba.completion.keyword.propertyExit')),
+	snippet('Exit For', 'Exit For', () => t('vba.completion.keyword.forLoopExit')),
+	snippet('Exit Do', 'Exit Do', () => t('vba.completion.keyword.doLoopExit')),
+	snippet('Call', 'Call ${1:ProcedureName}($0)', () => t('vba.completion.keyword.explicitProcedureCall')),
+	snippet('GoTo', 'GoTo ${1:label}', () => t('vba.completion.keyword.branchToLabel')),
+	snippet('GoSub', 'GoSub ${1:label}', () => t('vba.completion.keyword.branchToSubroutineLabel')),
+	snippet('Resume', 'Resume ${1:label}', () => t('vba.completion.keyword.resumeAtLabel')),
+	snippet('Resume Next', 'Resume Next', () => t('vba.completion.keyword.resumeNext')),
+	snippet('Erase', 'Erase ${1:array}', () => t('vba.completion.keyword.eraseArray')),
+	keyword('Stop', () => t('vba.completion.keyword.breakExecution')),
+	snippet('On Error Resume Next', 'On Error Resume Next', () => t('vba.completion.keyword.errorHandlingStatement')),
+	snippet('On Error GoTo 0', 'On Error GoTo 0', () => t('vba.completion.keyword.errorHandlingStatement')),
 	snippet(
 		'On Error GoTo Handler',
 		blockText(
@@ -98,11 +99,11 @@ const STATEMENT_SNIPPETS: readonly KeywordSpec[] = [
 			'${1:ErrHandler}:',
 			I + 'MsgBox "Error " & Err.Number & ": " & Err.Description',
 		),
-		'Error handler block',
+		() => t('vba.completion.keyword.errorHandlerBlock'),
 		undefined,
 		['onerror'],
 	),
-	snippet('Debug.Print', 'Debug.Print ${1:value}$0', 'Debug.Print statement', undefined, ['dp']),
+	snippet('Debug.Print', 'Debug.Print ${1:value}$0', () => t('vba.completion.keyword.debugPrintStatement'), undefined, ['dp']),
 	snippet(
 		'errhandler',
 		blockText(
@@ -118,7 +119,7 @@ const STATEMENT_SNIPPETS: readonly KeywordSpec[] = [
 			I + 'Resume CleanExit',
 			'$0',
 		),
-		'Standard On Error GoTo ErrHandler scaffold',
+		() => t('vba.completion.keyword.errHandlerScaffold'),
 	),
 	snippet(
 		'perfguard',
@@ -139,7 +140,7 @@ const STATEMENT_SNIPPETS: readonly KeywordSpec[] = [
 			I + 'Application.ScreenUpdating = prevUpdating',
 			'$0',
 		),
-		'Application performance guard (ScreenUpdating, Calculation, EnableEvents)',
+		() => t('vba.completion.keyword.perfGuard'),
 	),
 	snippet(
 		'propgetlet',
@@ -154,7 +155,7 @@ const STATEMENT_SNIPPETS: readonly KeywordSpec[] = [
 			I + 'm${1:Name} = value',
 			'End Property$0',
 		),
-		'Value property (Private field with Property Get and Let)',
+		() => t('vba.completion.keyword.propGetLet'),
 	),
 	snippet(
 		'propgetset',
@@ -169,7 +170,7 @@ const STATEMENT_SNIPPETS: readonly KeywordSpec[] = [
 			I + 'Set m${1:Item} = value',
 			'End Property$0',
 		),
-		'Object property (Private field with Property Get and Set)',
+		() => t('vba.completion.keyword.propGetSet'),
 	),
 	snippet(
 		'dict',
@@ -181,7 +182,7 @@ const STATEMENT_SNIPPETS: readonly KeywordSpec[] = [
 			I + '${3:Debug.Print ${2:key}, ${1:dict}(${2:key})}',
 			'Next ${2:key}$0',
 		),
-		'Late-bound Scripting.Dictionary loop',
+		() => t('vba.completion.keyword.dictLoop'),
 	),
 	snippet(
 		'fso',
@@ -192,7 +193,7 @@ const STATEMENT_SNIPPETS: readonly KeywordSpec[] = [
 			I + '$0',
 			'End If',
 		),
-		'Late-bound Scripting.FileSystemObject scaffold',
+		() => t('vba.completion.keyword.fsoScaffold'),
 	),
 	snippet(
 		'adodb',
@@ -207,7 +208,7 @@ const STATEMENT_SNIPPETS: readonly KeywordSpec[] = [
 			'Loop',
 			'rs.Close: conn.Close$0',
 		),
-		'Late-bound ADODB Connection and Recordset query',
+		() => t('vba.completion.keyword.adodbQuery'),
 	),
 	snippet(
 		'lastrow',
@@ -215,44 +216,44 @@ const STATEMENT_SNIPPETS: readonly KeywordSpec[] = [
 			'Dim ${1:lastRow} As Long',
 			'${1:lastRow} = ${2:ws}.Cells(${2:ws}.Rows.Count, ${3:"A"}).End(xlUp).Row$0',
 		),
-		'Last non-empty row in a worksheet column',
+		() => t('vba.completion.keyword.lastRow'),
 	),
 	snippet(
 		'region',
 		blockText("'@Region ${1:RegionName}", '$0', "'@End Region"),
-		"Foldable code region block ('@Region ... '@End Region)",
+		() => t('vba.completion.keyword.regionBlock'),
 	),
 ];
 
 const MODIFIER_SNIPPETS: readonly KeywordSpec[] = [
-	keyword('Const', 'Constant declaration'),
-	keyword('Dim', 'Variable declaration'),
-	keyword('WithEvents', 'Object variable event declaration'),
+	keyword('Const', () => t('vba.completion.keyword.constantDeclaration')),
+	keyword('Dim', () => t('vba.completion.keyword.variableDeclaration')),
+	keyword('WithEvents', () => t('vba.completion.keyword.withEventsDeclaration')),
 	snippet(
 		'Declare PtrSafe Sub',
 		'Declare PtrSafe Sub ${1:ProcedureName} Lib "${2:library}" (ByVal ${3:argument} As ${4:LongPtr})',
-		'64-bit-safe external Sub declaration',
+		() => t('vba.completion.keyword.declarePtrSafeSub'),
 		undefined,
 		['declareptrsafesub', 'ptrsafesub'],
 	),
 	snippet(
 		'Declare PtrSafe Function',
 		'Declare PtrSafe Function ${1:ProcedureName} Lib "${2:library}" (ByVal ${3:argument} As ${4:LongPtr}) As ${5:LongPtr}',
-		'64-bit-safe external Function declaration',
+		() => t('vba.completion.keyword.declarePtrSafeFunction'),
 		undefined,
 		['declareptrsafefunction', 'ptrsafefunction'],
 	),
 	snippet(
 		'Declare Sub',
 		'Declare Sub ${1:ProcedureName} Lib "${2:library}" (ByVal ${3:argument} As ${4:Long})',
-		'External Sub declaration',
+		() => t('vba.completion.keyword.declareSub'),
 		undefined,
 		['declaresub'],
 	),
 	snippet(
 		'Declare Function',
 		'Declare Function ${1:ProcedureName} Lib "${2:library}" (ByVal ${3:argument} As ${4:Long}) As ${5:Long}',
-		'External Function declaration',
+		() => t('vba.completion.keyword.declareFunction'),
 		undefined,
 		['declarefunction'],
 	),
@@ -272,55 +273,55 @@ const OPTION_COMPARE_SNIPPETS: readonly KeywordSpec[] = [
 ];
 
 const ON_SNIPPETS: readonly KeywordSpec[] = [
-	keyword('Error', 'On Error statement'),
+	keyword('Error', () => t('vba.completion.keyword.onErrorStatement')),
 ];
 
 const ON_BRANCH_SNIPPETS: readonly KeywordSpec[] = [
-	keyword('GoTo', 'On expression GoTo label list'),
-	keyword('GoSub', 'On expression GoSub label list'),
+	keyword('GoTo', () => t('vba.completion.keyword.onExpressionGoTo')),
+	keyword('GoSub', () => t('vba.completion.keyword.onExpressionGoSub')),
 ];
 
 const ON_ERROR_SNIPPETS: readonly KeywordSpec[] = [
-	snippet('GoTo 0', 'GoTo 0', 'Disable active error handler'),
-	snippet('GoTo -1', 'GoTo -1', 'Clear current error state'),
-	snippet('GoTo label', 'GoTo ${1:label}', 'Branch to an error handler label'),
-	snippet('Resume Next', 'Resume Next', 'Continue after the statement that raised an error'),
+	snippet('GoTo 0', 'GoTo 0', () => t('vba.completion.keyword.disableErrorHandler')),
+	snippet('GoTo -1', 'GoTo -1', () => t('vba.completion.keyword.clearErrorState')),
+	snippet('GoTo label', 'GoTo ${1:label}', () => t('vba.completion.keyword.branchToErrorHandlerLabel')),
+	snippet('Resume Next', 'Resume Next', () => t('vba.completion.keyword.continueAfterError')),
 ];
 
 const AS_SNIPPETS: readonly KeywordSpec[] = [
-	keyword('As', 'Declaration type clause'),
+	keyword('As', () => t('vba.completion.keyword.declarationTypeClause')),
 ];
 
 const PARAMETER_MODIFIER_SNIPPETS: readonly KeywordSpec[] = [
-	keyword('ByVal', 'Pass parameter by value'),
-	keyword('ByRef', 'Pass parameter by reference'),
-	keyword('Optional', 'Optional parameter'),
-	keyword('ParamArray', 'Variable-length parameter list'),
+	keyword('ByVal', () => t('vba.completion.keyword.passByVal')),
+	keyword('ByRef', () => t('vba.completion.keyword.passByRef')),
+	keyword('Optional', () => t('vba.completion.keyword.optionalParameter')),
+	keyword('ParamArray', () => t('vba.completion.keyword.paramArrayList')),
 ];
 
 const PARAMETER_PASSING_SNIPPETS: readonly KeywordSpec[] = [
-	keyword('ByVal', 'Pass parameter by value'),
-	keyword('ByRef', 'Pass parameter by reference'),
+	keyword('ByVal', () => t('vba.completion.keyword.passByVal')),
+	keyword('ByRef', () => t('vba.completion.keyword.passByRef')),
 ];
 
 const THEN_SNIPPETS: readonly KeywordSpec[] = [
-	keyword('Then', 'If condition terminator'),
+	keyword('Then', () => t('vba.completion.keyword.ifConditionTerminator')),
 ];
 
 const FOR_TO_SNIPPETS: readonly KeywordSpec[] = [
-	keyword('To', 'For loop upper bound'),
+	keyword('To', () => t('vba.completion.keyword.forLoopUpperBound')),
 ];
 
 const FOR_STEP_SNIPPETS: readonly KeywordSpec[] = [
-	keyword('Step', 'For loop increment'),
+	keyword('Step', () => t('vba.completion.keyword.forLoopIncrement')),
 ];
 
 const REDIM_SNIPPETS: readonly KeywordSpec[] = [
-	keyword('Preserve', 'Preserve dynamic array values'),
+	keyword('Preserve', () => t('vba.completion.keyword.preserveDynamicArrayValues')),
 ];
 
 const SET_ASSIGNMENT_SNIPPETS: readonly KeywordSpec[] = [
-	snippet('New', 'New ${1:ClassName}', 'Object creation expression'),
+	snippet('New', 'New ${1:ClassName}', () => t('vba.completion.keyword.objectCreationExpression')),
 ];
 
 const RESUME_SNIPPETS: readonly KeywordSpec[] = [
@@ -336,13 +337,13 @@ const EXIT_SNIPPETS: readonly KeywordSpec[] = [
 ];
 
 const DO_SNIPPETS: readonly KeywordSpec[] = [
-	snippet('While', 'While ${1:condition}', 'Do While condition'),
-	snippet('Until', 'Until ${1:condition}', 'Do Until condition'),
+	snippet('While', 'While ${1:condition}', () => t('vba.completion.keyword.doWhileCondition')),
+	snippet('Until', 'Until ${1:condition}', () => t('vba.completion.keyword.doUntilCondition')),
 ];
 
 const LOOP_SNIPPETS: readonly KeywordSpec[] = [
-	snippet('While', 'While ${1:condition}', 'Loop While condition'),
-	snippet('Until', 'Until ${1:condition}', 'Loop Until condition'),
+	snippet('While', 'While ${1:condition}', () => t('vba.completion.keyword.loopWhileCondition')),
+	snippet('Until', 'Until ${1:condition}', () => t('vba.completion.keyword.loopUntilCondition')),
 ];
 
 const SELECT_SNIPPETS: readonly KeywordSpec[] = [
@@ -351,27 +352,27 @@ const SELECT_SNIPPETS: readonly KeywordSpec[] = [
 
 const CASE_SNIPPETS: readonly KeywordSpec[] = [
 	keyword('Else', 'Case Else'),
-	snippet('Is', 'Is ${1:operator} ${2:value}', 'Case Is comparison'),
+	snippet('Is', 'Is ${1:operator} ${2:value}', () => t('vba.completion.keyword.caseIsComparison')),
 ];
 
 const FOR_EACH_ITEM_SNIPPETS: readonly KeywordSpec[] = [
-	keyword('In', 'For Each item In collection'),
+	keyword('In', () => t('vba.completion.keyword.forEachInCollection')),
 ];
 
 const IF_BRANCH_SNIPPETS: readonly KeywordSpec[] = [
-	snippet('ElseIf', 'ElseIf ${1:condition} Then', 'ElseIf branch'),
-	keyword('Else', 'Else branch'),
+	snippet('ElseIf', 'ElseIf ${1:condition} Then', () => t('vba.completion.keyword.elseIfBranch')),
+	keyword('Else', () => t('vba.completion.keyword.elseBranch')),
 ];
 
 const SELECT_BRANCH_SNIPPETS: readonly KeywordSpec[] = [
-	snippet('Case', 'Case ${1:value}', 'Select Case branch'),
-	snippet('Case Is', 'Case Is ${1:operator} ${2:value}', 'Select Case comparison branch'),
-	keyword('Case Else', 'Select Case fallback branch'),
+	snippet('Case', 'Case ${1:value}', () => t('vba.completion.keyword.selectCaseBranch')),
+	snippet('Case Is', 'Case Is ${1:operator} ${2:value}', () => t('vba.completion.keyword.selectCaseComparisonBranch')),
+	keyword('Case Else', () => t('vba.completion.keyword.selectCaseFallbackBranch')),
 ];
 
 const DO_CLOSE_SNIPPETS: readonly KeywordSpec[] = [
-	snippet('Loop Until', 'Loop Until ${1:condition}', 'Close Do block with an Until condition'),
-	snippet('Loop While', 'Loop While ${1:condition}', 'Close Do block with a While condition'),
+	snippet('Loop Until', 'Loop Until ${1:condition}', () => t('vba.completion.keyword.closeDoUntil')),
+	snippet('Loop While', 'Loop While ${1:condition}', () => t('vba.completion.keyword.closeDoWhile')),
 ];
 
 const DIRECTIVE_END_SNIPPETS: readonly KeywordSpec[] = [
@@ -379,18 +380,18 @@ const DIRECTIVE_END_SNIPPETS: readonly KeywordSpec[] = [
 ];
 
 const DIRECTIVE_SNIPPETS: readonly KeywordSpec[] = [
-	snippet('#Const', '#Const ${1:name} = ${2:value}', 'Conditional compilation constant'),
+	snippet('#Const', '#Const ${1:name} = ${2:value}', () => t('vba.completion.keyword.conditionalConst')),
 	snippet(
 		'#If VBA7 Then',
 		blockText('#If VBA7 Then', I + '$0', '#End If'),
-		'VBA7 conditional compilation block',
+		() => t('vba.completion.keyword.vba7Block'),
 		undefined,
 		['vba7', 'ifvba7'],
 	),
 	snippet(
 		'#If Win64 Then',
 		blockText('#If Win64 Then', I + '$0', '#End If'),
-		'64-bit Office conditional compilation block',
+		() => t('vba.completion.keyword.win64Block'),
 		undefined,
 		['win64', 'ifwin64'],
 	),
@@ -405,7 +406,7 @@ const DIRECTIVE_SNIPPETS: readonly KeywordSpec[] = [
 			'Public Declare Sub ${1/(.*)/$1/} Lib "${2/(.*)/$1/}" (ByVal ${3/(.*)/$1/} As ${5:Long})',
 			'#End If',
 		),
-		'VBA7/VBA6-compatible external Sub declaration',
+		() => t('vba.completion.keyword.vba7DeclareSub'),
 		undefined,
 		['vba7declare', 'vba7declaresub', 'ptrsafedeclare'],
 	),
@@ -418,13 +419,13 @@ const DIRECTIVE_SNIPPETS: readonly KeywordSpec[] = [
 			'Public Declare Function ${1/(.*)/$1/} Lib "${2/(.*)/$1/}" (ByVal ${3/(.*)/$1/} As ${6:Long}) As ${7:Long}',
 			'#End If',
 		),
-		'VBA7/VBA6-compatible external Function declaration',
+		() => t('vba.completion.keyword.vba7DeclareFunction'),
 		undefined,
 		['vba7declarefunction', 'ptrsafefunctiondeclare'],
 	),
-	keyword('#ElseIf', 'Conditional compilation branch'),
-	keyword('#Else', 'Conditional compilation branch'),
-	keyword('#End If', 'End conditional compilation block'),
+	keyword('#ElseIf', () => t('vba.completion.keyword.conditionalBranch')),
+	keyword('#Else', () => t('vba.completion.keyword.conditionalBranch')),
+	keyword('#End If', () => t('vba.completion.keyword.endConditionalBlock')),
 ];
 
 export function resolveKeywordCompletions(
@@ -670,10 +671,10 @@ function complete(
 		.map((spec, index) => ({
 			label: spec.label,
 			kind: spec.kind ?? 'keyword',
-			detail: spec.detail,
+			detail: typeof spec.detail === 'function' ? spec.detail() : spec.detail,
 			insertText: spec.insertText ?? spec.label,
 			filterText: spec.filterText ?? spec.label,
-			documentation: spec.documentation,
+			documentation: typeof spec.documentation === 'function' ? spec.documentation() : spec.documentation,
 			sortText: spec.sortText ?? `${index.toString().padStart(3, '0')}:${spec.label}`,
 		}));
 	return { items, exclusive };
@@ -993,7 +994,7 @@ function branchSnippetsBefore(stack: readonly string[]): readonly KeywordSpec[] 
 
 function closingCompletion(closers: readonly string[]): KeywordSpec | undefined {
 	const closer = closers[closers.length - 1];
-	return closer ? keyword(closer, `Close ${closer}`, '000:close') : undefined;
+	return closer ? keyword(closer, () => t('vba.completion.keyword.closeBlock', { closer }), '000:close') : undefined;
 }
 
 // Editing the current partial statement does not change its enclosing blocks.
@@ -1029,7 +1030,7 @@ function isAccessModifier(wordText: string): boolean {
 	);
 }
 
-function keyword(label: string, detail: string, sortText?: string): KeywordSpec {
+function keyword(label: string, detail: string | (() => string), sortText?: string): KeywordSpec {
 	return { label, insertText: label, detail, sortText, kind: 'keyword' };
 }
 
@@ -1050,7 +1051,7 @@ function blockText(...lines: string[]): string {
 function snippet(
 	label: string,
 	insertText: string,
-	detail: string,
+	detail: string | (() => string),
 	sortText?: string,
 	matchText?: readonly string[],
 ): KeywordSpec {

@@ -269,9 +269,15 @@ function useHeldItem(ctx: ItemContext, nameAt: number, display: string, state: C
 	// Excel 16.0).
 	if (tokenText(toks[0]) === 'set' && nameAt === 1 && after === '=') {
 		if (held === 'number' || held === 'string') {
-			ctx.push('variantValueMisuse', `'${shown}' holds a ${held}, and a Collection's item cannot be replaced in place: Item has no Property Set, so the Set reaches the ${held}. This will raise Run-time error '424': Object required.`, spanOf(nameAt, close));
+			ctx.push(
+				'variantValueMisuse',
+				held === 'number'
+					? t('vba.direct.collectionStateOperations.setItemNumber', { shown })
+					: t('vba.direct.collectionStateOperations.setItemString', { shown }),
+				spanOf(nameAt, close),
+			);
 		} else {
-			ctx.push('runtimeMemberNotFound', `'${shown}' is read through Item, which a Set cannot write: a Collection's item cannot be replaced in place. This will raise Run-time error '438': Object doesn't support this property or method.`, spanOf(nameAt, close));
+			ctx.push('runtimeMemberNotFound', t('vba.direct.collectionStateOperations.setItemObject', { shown }), spanOf(nameAt, close));
 		}
 		return;
 	}
@@ -279,11 +285,29 @@ function useHeldItem(ctx: ItemContext, nameAt: number, display: string, state: C
 		// `c(1) = 5`: a Let into the item, which only an object's default
 		// member could take (issue #305, measured in Excel 16.0).
 		if (after === '=' && nameAt === ctx.first) {
-			ctx.push('variantValueMisuse', `'${shown}' holds a ${held}, and a Collection's item cannot be replaced in place: only an object item takes a value through its default member. This will raise Run-time error '424': Object required.`, spanOf(nameAt, close));
+			ctx.push(
+				'variantValueMisuse',
+				held === 'number'
+					? t('vba.direct.collectionStateOperations.letItemNumber', { shown })
+					: t('vba.direct.collectionStateOperations.letItemString', { shown }),
+				spanOf(nameAt, close),
+			);
 		} else if (after === '(') {
-			ctx.push('variantValueMisuse', `'${shown}' holds a ${held}, which takes no index. This will raise Run-time error '13': Type mismatch.`, spanOf(nameAt, matchParenFrom(toks, close + 1)));
+			ctx.push(
+				'variantValueMisuse',
+				held === 'number'
+					? t('vba.direct.collectionStateOperations.indexItemNumber', { shown })
+					: t('vba.direct.collectionStateOperations.indexItemString', { shown }),
+				spanOf(nameAt, matchParenFrom(toks, close + 1)),
+			);
 		} else if (member) {
-			ctx.push('variantValueMisuse', `'${shown}' holds a ${held}, not an object, so it has no ${toks[close + 2].rawText}. This will raise Run-time error '424': Object required.`, spanOf(nameAt, close + 2));
+			ctx.push(
+				'variantValueMisuse',
+				held === 'number'
+					? t('vba.direct.collectionStateOperations.memberOnItemNumber', { shown, member: toks[close + 2].rawText })
+					: t('vba.direct.collectionStateOperations.memberOnItemString', { shown, member: toks[close + 2].rawText }),
+				spanOf(nameAt, close + 2),
+			);
 		}
 		return;
 	}
@@ -316,7 +340,7 @@ function useHeldItem(ctx: ItemContext, nameAt: number, display: string, state: C
 	// `v = c(1)` with v a Long or a Variant.
 	const target = tokenName(toks[ctx.first])?.toLowerCase();
 	if (target && toks[ctx.first + 1]?.rawText === '=' && nameAt === ctx.first + 2 && close === toks.length - 1 && ctx.scalarLocal(target)) {
-		ctx.push('objectDefaultValue', `'${shown}' is a Collection: its default member Item needs an index, so it has no value for '${toks[ctx.first].rawText}' to take. This will raise Run-time error '450': Wrong number of arguments or invalid property assignment.`, spanOf(nameAt, close));
+		ctx.push('objectDefaultValue', t('vba.direct.collectionStateOperations.collectionItemNeedsIndexForTarget', { shown, target: toks[ctx.first].rawText }), spanOf(nameAt, close));
 	}
 }
 

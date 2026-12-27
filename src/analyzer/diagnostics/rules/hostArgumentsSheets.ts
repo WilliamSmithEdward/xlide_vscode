@@ -203,12 +203,12 @@ function overlaps(a: A1Area, b: A1Area): boolean {
 }
 
 /** What each change to a workbook's sheets raises while its structure is protected (issue #684, measured in Excel 16.0). */
-const STRUCTURE_ERRORS: Readonly<Record<string, string>> = {
-	add: "Method 'Add' of object 'Sheets' failed",
-	name: "Method 'Name' of object '_Worksheet' failed",
-	delete: "Method 'Delete' of object '_Worksheet' failed",
-	visible: "Method 'Visible' of object '_Worksheet' failed",
-	copy: 'Workbook is protected and cannot be changed',
+const STRUCTURE_ERRORS: Readonly<Record<string, () => string>> = {
+	add: () => t('vba.phrase.hostArgumentsLimits.errMethodAddSheetsFailed'),
+	name: () => t('vba.phrase.hostArgumentsSheets.errMethodWorksheetFailed', { method: 'Name' }),
+	delete: () => t('vba.phrase.hostArgumentsSheets.errMethodWorksheetFailed', { method: 'Delete' }),
+	visible: () => t('vba.phrase.hostArgumentsSheets.errMethodWorksheetFailed', { method: 'Visible' }),
+	copy: () => t('vba.phrase.hostArgumentsSheets.errWorkbookProtected'),
 };
 
 /** The Protect or Unprotect arguments at `toks[3]`: its password, '' for none, undefined when not a literal. */
@@ -293,7 +293,7 @@ export function checkProtectedSheets(source: string, proc: ProcedureNode, activi
 				if ((words[i] === 'worksheets' || words[i] === 'sheets') && words[i + 1] === '.' && words[i + 2] === 'add') {
 					const book = words[i - 1] === '.' ? (books.has(words[i - 2]) && words[i - 3] !== '.' ? words[i - 2] : undefined) : 'activeworkbook';
 					if (book && protectedBooks.has(book)) {
-						push('hostArgumentOutOfRange', t('vba.diag.hostArguments.hasItsStructureProtectedHereSo', { arg: book === 'activeworkbook' && words[i - 1] !== '.' ? 'The active workbook' : `'${toks[i - 2].rawText}'`, add: STRUCTURE_ERRORS.add }), at(words[i - 1] === '.' ? i - 2 : i, i + 2));
+						push('hostArgumentOutOfRange', t('vba.diag.hostArguments.hasItsStructureProtectedHereSo', { arg: book === 'activeworkbook' && words[i - 1] !== '.' ? t('vba.phrase.hostArgumentsSheets.theActiveWorkbook') : `'${toks[i - 2].rawText}'`, add: STRUCTURE_ERRORS.add() }), at(words[i - 1] === '.' ? i - 2 : i, i + 2));
 					}
 				}
 			}
@@ -344,7 +344,7 @@ export function checkProtectedSheets(source: string, proc: ProcedureNode, activi
 					: words[2] === 'delete' && toks.length === 3 ? 'delete'
 						: words[2] === 'copy' ? 'copy' : undefined;
 				if (change) {
-					push('hostArgumentOutOfRange', t('vba.diag.hostArguments.isASheetOfAWorkbook', { token: toks[0].rawText, arg: STRUCTURE_ERRORS[change] }), at(0, 2));
+					push('hostArgumentOutOfRange', t('vba.diag.hostArguments.isASheetOfAWorkbook', { token: toks[0].rawText, arg: STRUCTURE_ERRORS[change]() }), at(0, 2));
 					continue;
 				}
 			}
@@ -430,18 +430,18 @@ export function checkSheetNameAssignment(
 		return;
 	}
 	let problem: string | undefined;
-	let error = 'You typed an invalid name for a sheet or chart.';
+	let error = t('vba.phrase.hostArgumentsSheets.errInvalidSheetName');
 	if (name.length === 0) {
-		problem = 'a sheet name cannot be blank';
+		problem = t('vba.phrase.hostArgumentsSheets.sheetNameBlank');
 	} else if (name.length > SHEET_NAME_MAX) {
-		problem = `a sheet name has at most ${SHEET_NAME_MAX} characters, and this one has ${name.length}`;
+		problem = t('vba.phrase.hostArgumentsSheets.sheetNameTooLong', { max: SHEET_NAME_MAX, length: name.length });
 	} else if (SHEET_NAME_FORBIDDEN.test(name)) {
-		problem = 'a sheet name cannot contain any of : \\ / ? * [ ]';
+		problem = t('vba.phrase.hostArgumentsSheets.sheetNameForbiddenChars');
 	} else if (name.toLowerCase() === 'history') {
-		problem = 'Excel keeps History for itself, in any case';
-		error = 'History is a reserved name.';
+		problem = t('vba.phrase.hostArgumentsSheets.sheetNameReservedHistory');
+		error = t('vba.phrase.hostArgumentsSheets.errHistoryReserved');
 	} else if (name.startsWith("'") || name.endsWith("'")) {
-		problem = 'a sheet name cannot start or end with an apostrophe';
+		problem = t('vba.phrase.hostArgumentsSheets.sheetNameApostrophe');
 	}
 	if (problem) {
 		push('sheetNameInvalid', t('vba.diag.hostArguments.excelRefusesThisNameThisWill', { problem, error }), { start: span.start + toks[eq + 1].start, end: span.start + toks[n - 1].end });

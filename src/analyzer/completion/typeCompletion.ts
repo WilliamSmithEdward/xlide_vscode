@@ -25,10 +25,12 @@ import { resolveVbaLibraryEnum } from '../runtime/vbaRuntime';
 import { resolveScalarLibraryAlias, resolveStdoleEnum } from '../runtime/vbaScalarAliases';
 import type { VbaProjectTypeKind } from '../symbols/symbolModel';
 import {
+	docLocaleKey,
 	hasDocContent,
 	renderDocMarkdown,
 	type VbaDoc,
 } from '../docs/docModel';
+import { t } from '../i18n';
 import { tokenName } from '../lexer/tokenHelpers';
 
 /** Where a candidate type name comes from (drives the UI icon/grouping). */
@@ -96,14 +98,16 @@ const VBA_PRIMITIVE_TYPES: readonly string[] = [
 ];
 
 /** External interface types available through VBA's default OLE Automation reference. */
-const OLE_AUTOMATION_TYPES: readonly TypeCompletion[] = [
-	{
-		name: 'IUnknown',
-		kind: 'external',
-		detail: 'OLE Automation type',
-		moduleName: 'stdole',
-	},
-];
+function oleAutomationTypes(): TypeCompletion[] {
+	return [
+		{
+			name: 'IUnknown',
+			kind: 'external',
+			detail: t('vba.hover.externalType'),
+			moduleName: 'stdole',
+		},
+	];
+}
 
 function isWordToken(tok: VbaToken): boolean {
 	return (
@@ -206,29 +210,55 @@ function detectTypePosition(tokens: readonly VbaToken[], offset: number): TypePo
  * Rendered documentation for a host type, memoised because the candidate list
  * is rebuilt per keystroke and every type in the model contributes one.
  */
-const HOST_TYPE_DOCS_CACHE = new WeakMap<HostType, string>();
+const HOST_TYPE_DOCS_CACHE = new WeakMap<HostType, { localeKey: string; rendered: string }>();
 
-function hostTypeDocumentation(type: HostType): string | undefined {
+function hostTypeDocumentation(type: HostType, localeKey: string = docLocaleKey()): string | undefined {
 	if (!hasDocContent(type.doc)) {
 		return undefined;
 	}
 	const cached = HOST_TYPE_DOCS_CACHE.get(type);
-	if (cached !== undefined) {
-		return cached;
+	if (cached && cached.localeKey === localeKey) {
+		return cached.rendered;
 	}
 	const rendered = renderDocMarkdown(type.doc);
-	HOST_TYPE_DOCS_CACHE.set(type, rendered);
+	HOST_TYPE_DOCS_CACHE.set(type, { localeKey, rendered });
 	return rendered;
 }
 
+function hostTypeLocaleKey(docKey: string = docLocaleKey()): string {
+	return `${t('vba.completion.type.libraryType')}\0${docKey}`;
+}
 
-const PROJECT_KIND_DETAIL: Record<VbaProjectTypeKind, string> = {
-	class: 'Class',
-	document: 'Document module',
-	userform: 'UserForm',
-	enum: 'Enum',
-	userType: 'User type',
-};
+function hostCandidatesLocaleKey(docKey: string = docLocaleKey()): string {
+	return `${hostTypeLocaleKey(docKey)}\0${t('vba.completion.type.libraryEnum')}`;
+}
+
+function exactTypeIndexLocaleKey(): string {
+	return [
+		hostCandidatesLocaleKey(),
+		t('vba.completion.type.class'),
+		t('vba.hover.documentModule'),
+		t('vba.hover.userForm'),
+		t('vba.completion.type.userType'),
+		t('vba.completion.type.ambiguousProjectType'),
+		t('vba.hover.externalType'),
+	].join('\0');
+}
+
+function projectKindDetail(kind: VbaProjectTypeKind): string {
+	switch (kind) {
+		case 'class':
+			return t('vba.completion.type.class');
+		case 'document':
+			return t('vba.hover.documentModule');
+		case 'userform':
+			return t('vba.hover.userForm');
+		case 'enum':
+			return 'Enum';
+		case 'userType':
+			return t('vba.completion.type.userType');
+	}
+}
 
 function projectTypeCandidates(projectTypes: readonly ProjectTypeName[]): TypeCompletion[] {
 	const grouped = new Map<string, {
@@ -261,14 +291,14 @@ function projectTypeCandidates(projectTypes: readonly ProjectTypeName[]): TypeCo
 			return {
 				name: group.name,
 				kind: 'ambiguous',
-				detail: 'Ambiguous project type',
+				detail: t('vba.completion.type.ambiguousProjectType'),
 			};
 		}
 		const kind = [...group.kinds][0];
 		return {
 			name: group.name,
 			kind,
-			detail: PROJECT_KIND_DETAIL[kind],
+			detail: projectKindDetail(kind),
 			moduleName: group.moduleName,
 			documentation: group.doc ? renderDocMarkdown(group.doc) : undefined,
 		};
@@ -297,16 +327,17 @@ export function typeCompletionCandidates(
 	};
 
 	// 1. Project-defined types take precedence (can shadow a built-in name).
-	for (const t of projectTypeCandidates(ctx.projectTypes ?? [])) {
-		add(t.name, t.kind, t.detail, t.moduleName, t.documentation);
+	for (const item of projectTypeCandidates(ctx.projectTypes ?? [])) {
+		add(item.name, item.kind, item.detail, item.moduleName, item.documentation);
 	}
 	// 2. VBA built-in data types.
+	const vbaTypeDetail = t('vba.completion.type.libraryType', { library: 'VBA' });
 	for (const name of VBA_PRIMITIVE_TYPES) {
-		add(name, 'primitive', 'VBA type');
+		add(name, 'primitive', vbaTypeDetail);
 	}
 	// 3. OLE Automation interface types from the default stdole reference.
-	for (const t of OLE_AUTOMATION_TYPES) {
-		add(t.name, t.kind, t.detail, t.moduleName, t.documentation);
+	for (const item of oleAutomationTypes()) {
+		add(item.name, item.kind, item.detail, item.moduleName, item.documentation);
 	}
 	// 4/5. Immutable host types and enums are projected once per model.
 	// Project types above still win name collisions, including host enums.
@@ -319,24 +350,36 @@ export function typeCompletionCandidates(
 
 // References are replaced with a new model identity when metadata changes.
 // Cache only host data; project visibility remains specific to this request.
-const HOST_TYPE_CANDIDATES = new WeakMap<HostObjectModel, readonly TypeCompletion[]>();
+const HOST_TYPE_CANDIDATES = new WeakMap<HostObjectModel, { localeKey: string; candidates: readonly TypeCompletion[] }>();
 function hostTypeCandidates(model: HostObjectModel): readonly TypeCompletion[] {
+	const docKey = docLocaleKey();
+	const localeKey = hostCandidatesLocaleKey(docKey);
 	const cached = HOST_TYPE_CANDIDATES.get(model);
-	if (cached) { return cached; }
+	if (cached && cached.localeKey === localeKey) { return cached.candidates; }
 	const candidates: TypeCompletion[] = [];
 	// In a merged model, the host's own Range must precede another library's
 	// Range. Each type's label and documentation still belong to its library.
 	for (const [qualified, type] of hostTypesOwnHostFirst(model)) {
 		const short = qualified.split('.').pop();
 		if (short) {
-			candidates.push({name: short, kind: 'host', detail: `${hostLibraryDisplayName(qualified, model)} type`, documentation: hostTypeDocumentation(type)});
+			candidates.push({
+				name: short,
+				kind: 'host',
+				detail: t('vba.completion.type.libraryType', { library: hostLibraryDisplayName(qualified, model) }),
+				documentation: hostTypeDocumentation(type, docKey),
+			});
 		}
 	}
 	// Object types precede enums, preserving the existing duplicate priority.
 	for (const entry of getHostEnums(model)) {
-		candidates.push({name: entry.displayName, kind: 'enum', detail: `${entry.library ?? hostDisplayName(model)} enum`, documentation: hasDocContent(entry.doc) ? renderDocMarkdown(entry.doc) : undefined});
+		candidates.push({
+			name: entry.displayName,
+			kind: 'enum',
+			detail: t('vba.completion.type.libraryEnum', { library: entry.library ?? hostDisplayName(model) }),
+			documentation: hasDocContent(entry.doc) ? renderDocMarkdown(entry.doc) : undefined,
+		});
 	}
-	HOST_TYPE_CANDIDATES.set(model, candidates);
+	HOST_TYPE_CANDIDATES.set(model, { localeKey, candidates });
 	return candidates;
 }
 
@@ -378,7 +421,7 @@ function projectModuleQualifierCandidates(
 		out.push({
 			name: type.moduleName,
 			kind: 'module',
-			detail: 'Module qualifier',
+			detail: t('vba.completion.type.moduleQualifier'),
 			moduleName: type.moduleName,
 		});
 	}
@@ -389,7 +432,7 @@ function externalTypeCandidatesInModule(moduleName: string): readonly TypeComple
 	if (!/^stdole$/i.test(moduleName)) {
 		return [];
 	}
-	return OLE_AUTOMATION_TYPES;
+	return oleAutomationTypes();
 }
 
 /**
@@ -401,7 +444,7 @@ function externalTypeCandidatesInModule(moduleName: string): readonly TypeComple
 interface HostLibraryTypeEntry {
 	name: string;
 	type: HostType;
-	candidate?: TypeCompletion;
+	candidate?: { localeKey: string; value: TypeCompletion };
 }
 
 interface HostLibraryIndex {
@@ -441,15 +484,22 @@ function hostLibraryNames(model: HostObjectModel): string[] {
 }
 
 function hostLibraryCandidate(library: HostLibraryIndex, entry: HostLibraryTypeEntry): TypeCompletion {
-	entry.candidate ??= {
-		name: entry.name,
-		kind: 'host',
-		detail: library.name + ' type',
-		documentation: hostTypeDocumentation(entry.type),
-	};
+	const docKey = docLocaleKey();
+	const localeKey = hostTypeLocaleKey(docKey);
+	if (!entry.candidate || entry.candidate.localeKey !== localeKey) {
+		entry.candidate = {
+			localeKey,
+			value: {
+				name: entry.name,
+				kind: 'host',
+				detail: t('vba.completion.type.libraryType', { library: library.name }),
+				documentation: hostTypeDocumentation(entry.type, docKey),
+			},
+		};
+	}
 	// Qualified APIs previously returned fresh records. Keep callers from
 	// changing later completions or resolutions through the private index.
-	return { ...entry.candidate };
+	return { ...entry.candidate.value };
 }
 
 /** Qualified types keep model order and omit enums without library keys. */
@@ -477,10 +527,11 @@ function hostTypesOwnHostFirst(model: HostObjectModel): Array<[string, HostType]
 
 /** Each library as a qualifier, so `Dim x As Exc` can reach `Excel.`. */
 function hostLibraryQualifierCandidates(model: HostObjectModel): TypeCompletion[] {
+	const detail = t('vba.completion.type.typeLibraryQualifier');
 	return hostLibraryNames(model).map((name) => ({
 		name,
 		kind: 'module' as const,
-		detail: 'Type-library qualifier',
+		detail,
 		moduleName: name,
 	}));
 }
@@ -489,7 +540,7 @@ function externalModuleQualifierCandidates(): TypeCompletion[] {
 	return [{
 		name: 'stdole',
 		kind: 'module',
-		detail: 'External type-library qualifier',
+		detail: t('vba.completion.type.externalTypeLibraryQualifier'),
 		moduleName: 'stdole',
 	}];
 }
@@ -526,7 +577,7 @@ function resolveLibraryScalarOrEnumType(
 		return {
 			name: alias.name,
 			kind: 'primitive',
-			detail: `${alias.library} type`,
+			detail: t('vba.completion.type.libraryType', { library: alias.library }),
 			moduleName: alias.library,
 		};
 	}
@@ -537,7 +588,7 @@ function resolveLibraryScalarOrEnumType(
 			return {
 				name: vbaEnum,
 				kind: 'enum',
-				detail: 'VBA enum',
+				detail: t('vba.completion.type.libraryEnum', { library: 'VBA' }),
 				moduleName: 'VBA',
 			};
 		}
@@ -548,7 +599,7 @@ function resolveLibraryScalarOrEnumType(
 			return {
 				name: stdoleEnum,
 				kind: 'enum',
-				detail: 'OLE Automation enum',
+				detail: t('vba.completion.type.oleAutomationEnum'),
 				moduleName: 'stdole',
 			};
 		}
@@ -584,13 +635,14 @@ export function resolveTypeName(
 // parts are stable object identities for the duration of an analysis pass.
 const EXACT_TYPE_NAME_INDEXES = new WeakMap<
 	HostObjectModel,
-	{ projectTypes: readonly ProjectTypeName[] | undefined; byLower: Map<string, TypeCompletion> }
+	{ projectTypes: readonly ProjectTypeName[] | undefined; localeKey: string; byLower: Map<string, TypeCompletion> }
 >();
 
 function exactTypeNameIndex(ctx: TypeCompletionContext): Map<string, TypeCompletion> {
 	const model = ctx.model ?? getExcelObjectModel();
+	const localeKey = exactTypeIndexLocaleKey();
 	const cached = EXACT_TYPE_NAME_INDEXES.get(model);
-	if (cached && cached.projectTypes === ctx.projectTypes) {
+	if (cached && cached.projectTypes === ctx.projectTypes && cached.localeKey === localeKey) {
 		return cached.byLower;
 	}
 	const byLower = new Map<string, TypeCompletion>();
@@ -601,7 +653,7 @@ function exactTypeNameIndex(ctx: TypeCompletionContext): Map<string, TypeComplet
 			byLower.set(key, candidate);
 		}
 	}
-	EXACT_TYPE_NAME_INDEXES.set(model, { projectTypes: ctx.projectTypes, byLower });
+	EXACT_TYPE_NAME_INDEXES.set(model, { projectTypes: ctx.projectTypes, localeKey, byLower });
 	return byLower;
 }
 

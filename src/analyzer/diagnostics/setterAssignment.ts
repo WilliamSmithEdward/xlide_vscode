@@ -7,6 +7,7 @@ import {tokenName, tokensWithoutLeadingLineNumber} from '../lexer/tokenHelpers';
 import type {Span} from '../parser/nodes';
 import {statementTokensAfterLeadingLabel, topLevelOperatorIndex} from './walker';
 import {validateArity, splitArgSlots} from './callExtraction';
+import { t } from '../i18n';
 import type {PushFn} from './analysisContext';
 import {projectSetterParameters} from '../completion/projectSetterValueType';
 
@@ -111,7 +112,7 @@ export function invalidSetterAssignmentArity(assignment: NonNullable<ReturnType<
         if (placeholder && !assignment.indexed && assignment.slots.length === 0) {
             data = {...data, missingRequiredArgumentPlaceholder: {...placeholder, edit: {...placeholder.edit, newText: `(${placeholder.edit.newText.trim()})`}}};
         }
-        push(rule, assignment.slots.length === 0 && assignment.indexParams.some(param => !param.optional && !param.paramArray) ? `Argument not optional: property '${assignment.name}' requires an index.` : message, span, data);
+        push(rule, assignment.slots.length === 0 && assignment.indexParams.some(param => !param.optional && !param.paramArray) ? t('vba.direct.setterAssignment.propertyRequiresIndex', { name: assignment.name }) : message, span, data);
     });
     return invalid;
 }

@@ -113,8 +113,12 @@ export function checkExcelCallee(
 		const block = rangeChainReceiver(toks, callee.nameIndex - 1, valueOf, sourceNames);
 		const next = block ? chainStep(block, lower, callee.args, valueOf) : undefined;
 		if (block && next && offSheet(next)) {
-			const rows = next.rows === 1 ? `row ${next.row}` : `rows ${next.row} to ${next.row + next.rows - 1}`;
-			const columns = next.width === 1 ? `column ${next.column}` : `columns ${next.column} to ${next.column + next.width - 1}`;
+			const rows = next.rows === 1
+				? t('vba.phrase.hostArgumentsExcel.singleRow', { row: next.row })
+				: t('vba.phrase.hostArgumentsExcel.rowRange', { from: next.row, to: next.row + next.rows - 1 });
+			const columns = next.width === 1
+				? t('vba.phrase.hostArgumentsExcel.singleColumn', { column: next.column })
+				: t('vba.phrase.hostArgumentsExcel.columnRange', { from: next.column, to: next.column + next.width - 1 });
 			push(
 				'hostArgumentOutOfRange',
 				t('vba.diag.hostArguments.onReachesOffTheSheetThis', { name: callee.name, list: callee.args.map((arg) => (arg.length === 0 ? '' : valueOf(arg) ?? '...')).join(', '), block: block.text, rows, columns }),
@@ -130,7 +134,7 @@ export function checkExcelCallee(
 	}
 	const fromRow = origin?.row ?? 1;
 	const fromColumn = origin?.column ?? 1;
-	const from = origin ? ` from ${origin.text}` : '';
+	const from = origin ? t('vba.phrase.hostArgumentsExcel.fromOrigin', { origin: origin.text }) : '';
 	if (lower === 'cells' && callee.returns === 'Excel.Range') {
 		// A column given by its letters: "AB" and "$a" run; "XFE", "AAAA", ""
 		// and "A " raise 13; "A1" and "5" raise 1004 (issue #243).
@@ -274,20 +278,18 @@ function checkMultiCellAsScalar(
 	}
 	const start = callee.receiver === 'global' ? callee.nameIndex : receiverStart(toks, callee.nameIndex);
 	const valueSpan = { start: span.start + toks[start].start, end: span.start + toks[end].end };
-	const message = (use: string): string =>
-		`${display} read as a value is a two-dimensional array, ${use}. This will raise Run-time error '13': Type mismatch.`;
 	// `Len(Range("A1:A2"))`, `InStr(1, Range("A1:A2"), "a")`: a whole
 	// argument of a built-in that takes a single value (issue #454).
 	const wholeArgument = ['(', ','].includes(toks[start - 1]?.rawText ?? '') && [')', ','].includes(toks[end + 1]?.rawText ?? '');
 	const call = wholeArgument ? enclosingBuiltin(toks, start) : undefined;
 	if (call && SCALAR_ARGUMENT_BUILTINS.has(call.lower)) {
-		push('multiCellRangeAsScalar', message(`which ${call.display} cannot take as one value`), valueSpan);
+		push('multiCellRangeAsScalar', t('vba.phrase.hostArgumentsExcel.multiCellBuiltin', { display, builtin: call.display }), valueSpan);
 		return;
 	}
 	// `Select Case Range("A1:A2")` compares the array with each Case.
 	const head = firstExecutableTokenIndex(toks);
 	if (tokenText(toks[head]) === 'select' && tokenText(toks[head + 1]) === 'case' && start === head + 2 && end === toks.length - 1) {
-		push('multiCellRangeAsScalar', message('which Select Case cannot compare'), valueSpan);
+		push('multiCellRangeAsScalar', t('vba.phrase.hostArgumentsExcel.multiCellSelectCase', { display }), valueSpan);
 		return;
 	}
 	const bare = bareAssignmentTarget(source, span);
@@ -298,10 +300,14 @@ function checkMultiCellAsScalar(
 			if (target && SCALAR_TYPES.has(target)) {
 				// Into an array of another element type it is its Variant
 				// elements that do not fit (issue #194).
-				const holder = arrays.has(bare.name.toLowerCase())
-					? `whose Variant elements an array of ${env.get(bare.name.toLowerCase())} cannot take`
-					: `which a ${env.get(bare.name.toLowerCase())} variable cannot hold`;
-				push('multiCellRangeAsScalar', message(holder), valueSpan);
+				const declared = env.get(bare.name.toLowerCase());
+				push(
+					'multiCellRangeAsScalar',
+					arrays.has(bare.name.toLowerCase())
+						? t('vba.phrase.hostArgumentsExcel.multiCellTypedArray', { display, type: declared })
+						: t('vba.phrase.hostArgumentsExcel.multiCellScalarVar', { display, type: declared }),
+					valueSpan,
+				);
 			}
 			return;
 		}
@@ -325,7 +331,8 @@ function checkMultiCellAsScalar(
 	// True or False (issue #492, measured in Excel 16.0).
 	const opener = tokenText(toks[start - 1]);
 	if (!bare && ['if', 'elseif', 'while', 'until'].includes(opener) && (end === toks.length - 1 || tokenText(toks[end + 1]) === 'then')) {
-		push('multiCellRangeAsScalar', message(`which ${opener === 'elseif' ? 'ElseIf' : opener === 'if' ? 'If' : opener === 'while' ? 'While' : 'Until'} cannot read as True or False`), valueSpan);
+		const keyword = opener === 'elseif' ? 'ElseIf' : opener === 'if' ? 'If' : opener === 'while' ? 'While' : 'Until';
+		push('multiCellRangeAsScalar', t('vba.phrase.hostArgumentsExcel.multiCellCondition', { display, keyword }), valueSpan);
 		return;
 	}
 	// The operator on either side, never the assignment's own `=`.
@@ -334,7 +341,7 @@ function checkMultiCellAsScalar(
 	const after = toks[end + 1];
 	const operator = [after, before].find((tok) => tok && ((tok.kind === 'operator' && SCALAR_OPERATORS.has(tok.rawText)) || tokenText(tok) === 'mod'));
 	if (operator) {
-		push('multiCellRangeAsScalar', message(`which '${operator.rawText}' cannot combine with a scalar`), valueSpan);
+		push('multiCellRangeAsScalar', t('vba.phrase.hostArgumentsExcel.multiCellOperator', { display, operator: operator.rawText }), valueSpan);
 	}
 }
 
@@ -376,10 +383,10 @@ function enclosingBuiltin(toks: readonly VbaToken[], index: number): { lower: st
 /** Where a row or column past the bottom or right edge of the sheet lands, in words. */
 function pastSheetEdge(row: number | undefined, column: number | undefined): string | undefined {
 	if (row !== undefined && row > EXCEL_MAX_ROW) {
-		return `reaches row ${row}, past the last row of the sheet, ${EXCEL_MAX_ROW}`;
+		return t('vba.phrase.hostArgumentsExcel.reachesPastLastRow', { row, maxRow: EXCEL_MAX_ROW });
 	}
 	if (column !== undefined && column > EXCEL_MAX_COLUMN) {
-		return `reaches column ${column}, past the last column of the sheet, ${EXCEL_MAX_COLUMN} (XFD)`;
+		return t('vba.phrase.hostArgumentsExcel.reachesPastLastColumn', { column, maxColumn: EXCEL_MAX_COLUMN });
 	}
 	return undefined;
 }
@@ -675,7 +682,9 @@ function checkBeforeRange(
 		column = block.column + (k % block.width);
 	}
 	if ((row !== undefined && row < 1) || (column !== undefined && column < 1)) {
-		const where = row !== undefined && row < 1 ? `row ${row}, above row 1` : `column ${column}, left of column A`;
+		const where = row !== undefined && row < 1
+			? t('vba.phrase.hostArgumentsExcel.aboveRow1', { row })
+			: t('vba.phrase.hostArgumentsExcel.leftOfColumnA', { column });
 		push(
 			'hostArgumentOutOfRange',
 			t('vba.diag.hostArguments.countsFromTheTopLeftCell', { name: callee.name, list: values.map((value) => value ?? '...').join(', '), block: block.text, where }),

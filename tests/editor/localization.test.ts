@@ -247,36 +247,69 @@ describe('XLIDE localization UX, UI i18n seam, and worker propagation (#1875)', 
 			'@Folder', '@IgnoreModule', '@Ignore', '@TestModule', '@TestMethod',
 			'XLIDE', 'Excel', 'PowerPoint', 'Power Query', 'VBA', 'VB6', 'VBE', 'VS Code', 'UserForm',
 		];
+		const invariantChecks = invariantTokens.map((tok) => {
+			const escaped = tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+			const prefix = /^[A-Za-z0-9_]/.test(tok) ? '(?<![A-Za-z0-9_])' : '';
+			const suffix = /[A-Za-z0-9_]$/.test(tok) ? '(?![A-Za-z0-9_])' : '';
+			return { tok, re: new RegExp(prefix + escaped + suffix) };
+		});
 		const fileExtRe = /(?<![A-Za-z0-9])\.(bas|cls|frm|frx|vbp|xlsm|xlsb|xlsx|xls|xlam|docm|dotm|pptm|potm|accdb|mdb|pq|json)(?![A-Za-z0-9])/g;
 		const settingIdRe = /\bxlide\.[A-Za-z0-9_.]+\b/g;
 
+		interface KeyExpectations {
+			key: string;
+			backticks: string[];
+			exts: string[];
+			settingIds: string[];
+			invariants: string[];
+		}
+		const buildExpectations = (enMap: Readonly<Record<string, string>>): KeyExpectations[] => {
+			const list: KeyExpectations[] = [];
+			for (const [key, enRaw] of Object.entries(enMap)) {
+				const enWithoutFences = enRaw.replace(/```[\s\S]*?```/g, '');
+				const backticks = [...enWithoutFences.matchAll(/`([^`\n]+)`/g)].map((m) => m[1]);
+				const enNoPh = stripPh(enRaw);
+				const exts = [...new Set(enNoPh.match(fileExtRe) ?? [])].map((e) => e.toLowerCase());
+				const settingIds = [...new Set(enNoPh.match(settingIdRe) ?? [])];
+				const invariants = invariantChecks.filter(({ re }) => re.test(enNoPh)).map(({ tok }) => tok);
+				if (backticks.length > 0 || exts.length > 0 || settingIds.length > 0 || invariants.length > 0) {
+					list.push({ key, backticks, exts, settingIds, invariants });
+				}
+			}
+			return list;
+		};
+		const analyzerExpectations = buildExpectations(enAnalyzer);
+		const uiExpectations = buildExpectations(enUi);
+
 		for (const file of allFiles) {
 			const isUi = file.startsWith('ui.');
-			const enMap = isUi ? enUi : enAnalyzer;
+			const expectations = isUi ? uiExpectations : analyzerExpectations;
 			const trMap = JSON.parse(fs.readFileSync(path.join(localesDir, file), 'utf8')) as Record<string, string>;
 
-			for (const [key, enRaw] of Object.entries(enMap)) {
-				const trRaw = trMap[key];
+			for (const exp of expectations) {
+				const trRaw = trMap[exp.key];
 				if (typeof trRaw !== 'string') {
 					continue;
 				}
-				for (const m of enRaw.matchAll(/`([^`]+)`/g)) {
-					expect(trRaw.includes(m[1]), `${file} [${key}] missing backticked token "${m[1]}"`).toBe(true);
+				if (exp.backticks.length > 0) {
+					const trWithoutFences = trRaw.replace(/```[\s\S]*?```/g, '');
+					for (const bt of exp.backticks) {
+						expect(trWithoutFences.includes(bt), `${file} [${exp.key}] missing backticked token "${bt}"`).toBe(true);
+					}
 				}
-				const enNoPh = stripPh(enRaw);
-				const trNoPh = stripPh(trRaw);
-				for (const ext of new Set(enNoPh.match(fileExtRe) ?? [])) {
-					expect(trNoPh.toLowerCase().includes(ext.toLowerCase()), `${file} [${key}] missing extension ${ext}`).toBe(true);
-				}
-				for (const sid of new Set(enNoPh.match(settingIdRe) ?? [])) {
-					expect(trNoPh.includes(sid), `${file} [${key}] missing setting ID ${sid}`).toBe(true);
-				}
-				for (const tok of invariantTokens) {
-					const escaped = tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-					const prefix = /^[A-Za-z0-9_]/.test(tok) ? '(?<![A-Za-z0-9_])' : '';
-					const suffix = /[A-Za-z0-9_]$/.test(tok) ? '(?![A-Za-z0-9_])' : '';
-					if (new RegExp(prefix + escaped + suffix).test(enNoPh)) {
-						expect(trNoPh.includes(tok), `${file} [${key}] missing technical token "${tok}"`).toBe(true);
+				if (exp.exts.length > 0 || exp.settingIds.length > 0 || exp.invariants.length > 0) {
+					const trNoPh = stripPh(trRaw);
+					if (exp.exts.length > 0) {
+						const trLower = trNoPh.toLowerCase();
+						for (const ext of exp.exts) {
+							expect(trLower.includes(ext), `${file} [${exp.key}] missing extension ${ext}`).toBe(true);
+						}
+					}
+					for (const sid of exp.settingIds) {
+						expect(trNoPh.includes(sid), `${file} [${exp.key}] missing setting ID ${sid}`).toBe(true);
+					}
+					for (const tok of exp.invariants) {
+						expect(trNoPh.includes(tok), `${file} [${exp.key}] missing technical token "${tok}"`).toBe(true);
 					}
 				}
 			}

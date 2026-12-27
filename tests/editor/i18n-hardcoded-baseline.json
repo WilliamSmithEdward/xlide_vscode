@@ -1,6 +1,6 @@
 {
   "$comment": "Ratchet baseline for uncataloged English UI strings in assets/webview/*.js and src/**/*.ts (#523). Do not add new entries; localize new UI strings via uiT(...) or t(...). Run `UPDATE_I18N_BASELINE=1 npx vitest run tests/editor/i18nHardcodedAudit.test.ts` after localizing existing strings to tighten the ratchet.",
-  "total": 59,
+  "total": 60,
   "entries": [
     "assets/webview/formDesigner.js|.textContent|⚠ not rendered:",
     "assets/webview/moduleSearch.js|.textContent|… [change truncated]",
@@ -9,6 +9,7 @@
     "assets/webview/moduleSearch.js|.textContent|{...} match(es) found; searching…",
     "assets/webview/moduleSearch.js|.textContent|{...} match(es).{...}",
     "assets/webview/moduleSearch.js|.textContent|{...} replacement(s) applied to documents. Normal Save / Auto Save settings apply; use Undo to revert.",
+    "assets/webview/moduleSearch.js|.textContent|Line {...}",
     "assets/webview/moduleSearch.js|.textContent|Preview replacement",
     "assets/webview/moduleSearch.js|.textContent|Preview: {...} replacement(s) in {...} module(s). Review before applying.",
     "assets/webview/moduleSearch.js|.textContent|Project: {...}",

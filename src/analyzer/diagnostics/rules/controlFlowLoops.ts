@@ -532,7 +532,7 @@ function forEachControlVariableTypeProblem(
 	opts: AnalyzeModuleOptions,
 ): string | undefined {
 	if (shape.isArray) {
-		return 'it is an array variable';
+		return t('vba.phrase.controlFlowLoops.isArrayVariable');
 	}
 	if (!shape.asType) {
 		return undefined;
@@ -542,10 +542,10 @@ function forEachControlVariableTypeProblem(
 		model: opts.hostModel,
 	});
 	if (resolved?.kind === 'userType') {
-		return `it is declared As user-defined Type '${shape.asType}'`;
+		return t('vba.phrase.controlFlowLoops.declaredAsUdt', { asType: shape.asType });
 	}
 	if (resolved?.kind === 'enum') {
-		return `it is declared As Enum '${shape.asType}'`;
+		return t('vba.phrase.controlFlowLoops.declaredAsEnum', { asType: shape.asType });
 	}
 	if (resolved && resolved.kind !== 'primitive') {
 		return undefined;
@@ -555,7 +555,7 @@ function forEachControlVariableTypeProblem(
 		return undefined;
 	}
 	if (isKnownScalarType(normalized)) {
-		return `it is declared As ${shape.asType}`;
+		return t('vba.phrase.controlFlowLoops.declaredAsType', { asType: shape.asType });
 	}
 	return undefined;
 }
@@ -572,7 +572,7 @@ function forEachSourceTypeProblem(
 		model: opts.hostModel,
 	});
 	if (resolved?.kind === 'userType' || resolved?.kind === 'enum') {
-		return `it is declared As ${shape.asType}`;
+		return t('vba.phrase.controlFlowLoops.declaredAsType', { asType: shape.asType });
 	}
 	if (resolved && resolved.kind !== 'primitive') {
 		return undefined;
@@ -582,7 +582,7 @@ function forEachSourceTypeProblem(
 		return undefined;
 	}
 	if (isKnownScalarType(normalized)) {
-		return `it is declared As ${shape.asType}`;
+		return t('vba.phrase.controlFlowLoops.declaredAsType', { asType: shape.asType });
 	}
 	return undefined;
 }

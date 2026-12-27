@@ -116,7 +116,10 @@ export function checkDictionaryState(
 				// (issue #306, measured in Excel 16.0).
 				const item = valueRead(value, states);
 				if (item) {
-					push('variantValueMisuse', t('vba.diag.dictionaryState.holdsANotAnObjectSo', { list: value.map((tok) => tok.rawText).join(''), item }), { start: node.span.start + value[0].start, end: node.span.start + value[value.length - 1].end });
+					push('variantValueMisuse', t('vba.diag.dictionaryState.holdsANotAnObjectSo', {
+						list: value.map((tok) => tok.rawText).join(''),
+						item: item === 'number' ? t('vba.phrase.dictionaryState.itemNumber') : t('vba.phrase.dictionaryState.itemString'),
+					}), { start: node.span.start + value[0].start, end: node.span.start + value[value.length - 1].end });
 				}
 				forget(namesIn(source, node.span));
 				if (locals.has(lower) && createsDictionary(value)) {
@@ -396,7 +399,11 @@ function checkStatement(base: Span, toks: readonly VbaToken[], states: Map<strin
 			const digits = toks[i + (negative ? 7 : 6)];
 			const index = close === i + (negative ? 8 : 7) && digits?.kind === 'integerLiteral' && /^\d+$/.test(digits.rawText) ? Number(digits.rawText) * (negative ? -1 : 1) : undefined;
 			if (index !== undefined && (index < 0 || index >= read.keys.length)) {
-				const held = read.keys.length === 0 ? 'holds no keys' : `holds ${read.keys.length} key${read.keys.length === 1 ? '' : 's'}, indexed 0 to ${read.keys.length - 1}`;
+				const held = read.keys.length === 0
+					? t('vba.phrase.dictionaryState.holdsNoKeys')
+					: read.keys.length === 1
+						? t('vba.phrase.dictionaryState.holdsOneKey', { count: read.keys.length, max: read.keys.length - 1 })
+						: t('vba.phrase.dictionaryState.holdsManyKeys', { count: read.keys.length, max: read.keys.length - 1 });
 				push('collectionIndexOutOfRange', t('vba.diag.dictionaryState.dictionaryHereIsOutsideThatThis', { token: toks[i].rawText, held, index }), at(toks[i + 6], digits));
 			}
 			continue;
@@ -430,7 +437,7 @@ function checkStatement(base: Span, toks: readonly VbaToken[], states: Map<strin
 				// `d("k").Count` with no "k": the read adds it with an Empty
 				// item, which has no members (issue #349, measured).
 				if (toks[close + 1]?.rawText === '.') {
-					push('variantValueMisuse', t('vba.diag.dictionaryState.dictionaryHoldsNoKeySoThe', { token: toks[i].rawText, arg: shownKey(key), arg2: toks[close + 2]?.rawText ?? 'member' }), at(toks[i], toks[close]));
+					push('variantValueMisuse', t('vba.diag.dictionaryState.dictionaryHoldsNoKeySoThe', { token: toks[i].rawText, arg: shownKey(key), arg2: toks[close + 2]?.rawText ?? t('vba.phrase.dictionaryState.fallbackMember') }), at(toks[i], toks[close]));
 				}
 				read.keys.push(key);
 			}

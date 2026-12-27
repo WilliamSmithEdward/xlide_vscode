@@ -133,6 +133,40 @@ export function checkProcedureHeader(
 	}
 }
 
+type InvalidIdentifierKind =
+	| 'variable'
+	| 'userType'
+	| 'typeField'
+	| 'enum'
+	| 'enumMember'
+	| 'declareProcedure'
+	| 'conditionalCompilerConstant'
+	| 'procedure'
+	| 'parameter';
+
+function invalidIdentifierKindLabel(kind: InvalidIdentifierKind): string {
+	switch (kind) {
+		case 'variable':
+			return t('vba.phrase.declarationsPlacement.kindVariable');
+		case 'userType':
+			return t('vba.phrase.declarationsPlacement.kindUserDefinedType');
+		case 'typeField':
+			return t('vba.phrase.declarationsPlacement.kindTypeField');
+		case 'enum':
+			return t('vba.phrase.declarationsPlacement.kindEnum');
+		case 'enumMember':
+			return t('vba.phrase.declarationsPlacement.kindEnumMember');
+		case 'declareProcedure':
+			return t('vba.phrase.declarationsPlacement.kindDeclareProcedure');
+		case 'conditionalCompilerConstant':
+			return t('vba.phrase.declarationsPlacement.kindConditionalCompilerConstant');
+		case 'procedure':
+			return t('vba.phrase.declarationsPlacement.kindProcedure');
+		case 'parameter':
+			return t('vba.phrase.declarationsPlacement.kindParameter');
+	}
+}
+
 /** Strips the surrounding `[ ]` from a bracketed identifier, if present. */
 export function checkInvalidIdentifierStarts(
 	source: string,
@@ -140,26 +174,27 @@ export function checkInvalidIdentifierStarts(
 	activity: ConditionalActivityTracker | undefined,
 	push: PushFn,
 ): void {
-	const report = (kind: string, hit: InvalidIdentifierStartHit | undefined): void => {
+	const report = (kind: InvalidIdentifierKind, hit: InvalidIdentifierStartHit | undefined): void => {
 		if (!hit) {
 			return;
 		}
+		const kindLabel = invalidIdentifierKindLabel(kind);
 		if (hit.reason === 'digit') {
 			push(
 				'invalidIdentifierStart',
-				t('vba.diag.declarations.invalidNameIdentifiersCannotStartWith', { kind, name: hit.name }),
+				t('vba.diag.declarations.invalidNameIdentifiersCannotStartWith', { kind: kindLabel, name: hit.name }),
 				hit.span,
 			);
 		} else if (hit.reason === 'underscore') {
 			push(
 				'invalidIdentifierStart',
-				t('vba.diag.declarations.invalidNameIdentifiersCannotStartWith2', { kind, name: hit.name }),
+				t('vba.diag.declarations.invalidNameIdentifiersCannotStartWith2', { kind: kindLabel, name: hit.name }),
 				hit.span,
 			);
 		} else {
 			push(
 				'invalidIdentifierCharacter',
-				t('vba.diag.declarations.invalidNameIsNotAllowedIn', { kind, name: hit.name, arg: hit.reason === 'hyphen' ? '-' : '.' }),
+				t('vba.diag.declarations.invalidNameIsNotAllowedIn', { kind: kindLabel, name: hit.name, arg: hit.reason === 'hyphen' ? '-' : '.' }),
 				hit.span,
 			);
 		}
@@ -177,25 +212,25 @@ export function checkInvalidIdentifierStarts(
 			continue;
 		}
 		if (member.kind === 'Type') {
-			report('user-defined type', invalidTypeOrEnumIdentifierStart(source, member.span, 'type'));
+			report('userType', invalidTypeOrEnumIdentifierStart(source, member.span, 'type'));
 			for (const field of member.fields) {
-				report('type field', invalidDeclarationIdentifierStart(source, field.span));
+				report('typeField', invalidDeclarationIdentifierStart(source, field.span));
 			}
 			continue;
 		}
 		if (member.kind === 'Enum') {
 			report('enum', invalidTypeOrEnumIdentifierStart(source, member.span, 'enum'));
 			for (const enumMember of member.members) {
-				report('enum member', invalidDeclarationIdentifierStart(source, enumMember.span));
+				report('enumMember', invalidDeclarationIdentifierStart(source, enumMember.span));
 			}
 			continue;
 		}
 		if (member.kind === 'Declare') {
-			report('Declare procedure', invalidDeclareIdentifierStart(source, member.span));
+			report('declareProcedure', invalidDeclareIdentifierStart(source, member.span));
 			continue;
 		}
 		if (member.kind === 'ConditionalDirective') {
-			report('conditional compiler constant', invalidConstDirectiveIdentifierStart(source, member.span));
+			report('conditionalCompilerConstant', invalidConstDirectiveIdentifierStart(source, member.span));
 			continue;
 		}
 		if (member.kind !== 'Procedure') {
@@ -533,7 +568,7 @@ function moduleLevelStatementOutsideProcedureHit(
 		return undefined;
 	}
 	return {
-		label: `${first.canonicalText ?? first.rawText} statement`,
+		label: t('vba.phrase.declarationsPlacement.keywordStatement', { keyword: first.canonicalText ?? first.rawText }),
 		span: absoluteSpan(span, first),
 	};
 }
@@ -545,13 +580,13 @@ function moduleDeclarationAfterProcedureMessage(
 	activity: ConditionalActivityTracker | undefined,
 ): string {
 	if (!isInsideModuleConditionalCompilationBlock(mod, member.span)) {
-		return `${label} belong in the module declarations section, before procedures.`;
+		return t('vba.phrase.declarationsPlacement.declBelongBeforeProcedures', { label });
 	}
 	const branchStatus = activity?.activityForSpan(member.span);
 	if (branchStatus === 'active') {
-		return `${label} in the active conditional-compilation branch belong in the module declarations section, before procedures.`;
+		return t('vba.phrase.declarationsPlacement.declInActiveConditionalBelongBeforeProcedures', { label });
 	}
-	return `${label} in a conditional-compilation branch belong in the module declarations section, before procedures.`;
+	return t('vba.phrase.declarationsPlacement.declInConditionalBelongBeforeProcedures', { label });
 }
 
 function isInsideModuleConditionalCompilationBlock(
@@ -590,29 +625,31 @@ function moduleDeclarationAfterProcedureHit(
 	switch (member.kind) {
 		case 'Declare':
 			return {
-				label: 'Declare statements',
+				label: t('vba.phrase.declarationsPlacement.declareStatements'),
 				span: keywordSpan(source, member.span, 'declare'),
 			};
 		case 'Event':
 			return {
-				label: 'Event declarations',
+				label: t('vba.phrase.declarationsPlacement.eventDeclarations'),
 				span: keywordSpan(source, member.span, 'event'),
 			};
 		case 'VariableGroup':
 			return {
-				label: member.isConst ? 'Const declarations' : 'Module variable declarations',
+				label: member.isConst
+					? t('vba.phrase.declarationsPlacement.constDeclarations')
+					: t('vba.phrase.declarationsPlacement.moduleVariableDeclarations'),
 				span: member.isConst
 					? keywordSpan(source, member.span, 'const')
 					: firstTokenSpan(source, member.span),
 			};
 		case 'Type':
 			return {
-				label: 'Type declarations',
+				label: t('vba.phrase.declarationsPlacement.typeDeclarations'),
 				span: keywordSpan(source, member.span, 'type'),
 			};
 		case 'Enum':
 			return {
-				label: 'Enum declarations',
+				label: t('vba.phrase.declarationsPlacement.enumDeclarations'),
 				span: keywordSpan(source, member.span, 'enum'),
 			};
 		case 'Statement':
@@ -633,7 +670,7 @@ function deftypeModuleDeclarationHit(
 		return undefined;
 	}
 	return {
-		label: `${first.canonicalText ?? first.rawText} statements`,
+		label: t('vba.phrase.declarationsPlacement.deftypeStatements', { keyword: first.canonicalText ?? first.rawText }),
 		span: absoluteSpan(span, first),
 	};
 }

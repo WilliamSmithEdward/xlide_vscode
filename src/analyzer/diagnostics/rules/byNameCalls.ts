@@ -147,7 +147,7 @@ function checkCallByName(
 		return;
 	}
 	if (found.kind === 'method' && kind !== 'method') {
-		push('runtimeMemberNotFound', t('vba.diag.byNameCalls.callbynameReachesAWithWhichOnly', { name: surface.name, name2: found.name, arg: found.returns ? 'Function' : 'Sub', type: tokenText(callType[0]).startsWith('vb') ? callType[0].rawText : `call type ${callType[0].rawText}` }), spanOf(span, callType));
+		push('runtimeMemberNotFound', t('vba.diag.byNameCalls.callbynameReachesAWithWhichOnly', { name: surface.name, name2: found.name, arg: found.returns ? 'Function' : 'Sub', type: tokenText(callType[0]).startsWith('vb') ? callType[0].rawText : t('vba.phrase.byNameCalls.callType', { value: callType[0].rawText }) }), spanOf(span, callType));
 		return;
 	}
 	// `CallByName c, "P", VbLet, 5` with P a scalar Property Get alone (issue #408).
@@ -187,10 +187,14 @@ function argumentCountProblem(signature: string, given: number, shown: string): 
 		return undefined;
 	}
 	if (given > counts.max) {
-		return `passes ${given} argument${given === 1 ? '' : 's'} to ${shown}, which takes ${counts.max}. This will raise Run-time error '450': Wrong number of arguments or invalid property assignment.`;
+		return given === 1
+			? t('vba.phrase.byNameCalls.tooManyArgsOne', { given, shown, max: counts.max })
+			: t('vba.phrase.byNameCalls.tooManyArgsMany', { given, shown, max: counts.max });
 	}
 	if (given < counts.required) {
-		return `passes ${given} argument${given === 1 ? '' : 's'} to ${shown}, which needs ${counts.required}. This will raise Run-time error '449': Argument not optional.`;
+		return given === 1
+			? t('vba.phrase.byNameCalls.tooFewArgsOne', { given, shown, required: counts.required })
+			: t('vba.phrase.byNameCalls.tooFewArgsMany', { given, shown, required: counts.required });
 	}
 	return undefined;
 }
@@ -245,7 +249,7 @@ function checkApplicationRun(
 		// as the address (issue #468, measured in Excel 16.0).
 		if (moduleName === undefined && readsAsCellAddress(name)) {
 			const owner = candidates.length === 1 ? candidates[0].moduleName : undefined;
-			push('runtimeMemberNotFound', t('vba.diag.byNameCalls.applicationRunReadsAsACell', { name, name2: owner ? ` Name it with its module: "${owner}.${name}".` : '' }), spanOf(span, macro));
+			push('runtimeMemberNotFound', t('vba.diag.byNameCalls.applicationRunReadsAsACell', { name, name2: owner ? ` ${t('vba.phrase.byNameCalls.nameWithModule', { owner, name })}` : '' }), spanOf(span, macro));
 			return;
 		}
 		const problem = candidates.length === 1 && candidates[0].signature ? argumentCountProblem(candidates[0].signature, args.length - 1, name) : undefined;

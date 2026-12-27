@@ -52,7 +52,7 @@ import {
 	tokenName,
 	tokenText,
 } from '../walker';
-import { t } from '../../i18n';
+import { joinLocalizedOr, t } from '../../i18n';
 
 type FileMode = 'input' | 'output' | 'append' | 'random' | 'binary';
 
@@ -587,11 +587,11 @@ function goneFrom(states: FileStates, path: string): void {
 
 /** The errors a statement on a path the procedure deleted or made raises (issue #682). */
 const PATH_ERRORS = {
-	missing: "This will raise Run-time error '53': File not found.",
-	exists: "This will raise Run-time error '58': File already exists.",
-	access: "This will raise Run-time error '75': Path/File access error.",
-	noFolder: "This will raise Run-time error '76': Path not found.",
-} as const;
+	get missing(): string { return t('vba.phrase.fileStatements.error53Sentence'); },
+	get exists(): string { return t('vba.phrase.fileStatements.error58Sentence'); },
+	get access(): string { return t('vba.phrase.fileStatements.error75Sentence'); },
+	get noFolder(): string { return t('vba.phrase.fileStatements.error76Sentence'); },
+};
 
 /**
  * `Kill p`, `FileCopy p, q` or `Name p As q` while p is open (FileCopy: open
@@ -627,19 +627,21 @@ function checkOpenPathUse(base: Span, toks: readonly VbaToken[], states: FileSta
 	const fact = path ? states.get(path) : undefined;
 	const targetFact = target ? states.get(target) : undefined;
 	let problem: string | undefined;
+	let onTarget = false;
 	if ((head === 'kill' || head === 'filecopy' || head === 'name') && fact === 'absent') {
-		problem = `${word} finds no file at ${shown(pathToks)}, which this procedure deleted or moved above. ${PATH_ERRORS.missing}`;
+		problem = t('vba.phrase.fileStatements.findsNoFileDeletedAbove', { word, path: shown(pathToks), error: PATH_ERRORS.missing });
 	} else if (head === 'name' && (targetFact === 'file' || targetFact === 'empty')) {
-		problem = `Name finds ${shown(targetToks)} already there, a file this procedure made above. ${PATH_ERRORS.exists}`;
+		onTarget = true;
+		problem = t('vba.phrase.fileStatements.nameTargetAlreadyExists', { target: shown(targetToks), error: PATH_ERRORS.exists });
 	} else if (head === 'mkdir' && (fact === 'folder' || fact === 'filled')) {
-		problem = `MkDir finds the folder ${shown(pathToks)} already there, made by this procedure above. ${PATH_ERRORS.access}`;
+		problem = t('vba.phrase.fileStatements.mkDirFolderAlreadyExists', { path: shown(pathToks), error: PATH_ERRORS.access });
 	} else if (head === 'rmdir' && fact === 'filled') {
-		problem = `${shown(pathToks)} holds what this procedure made in it above, and RmDir removes only an empty folder. ${PATH_ERRORS.access}`;
+		problem = t('vba.phrase.fileStatements.rmDirFolderNotEmpty', { path: shown(pathToks), error: PATH_ERRORS.access });
 	} else if (head === 'rmdir' && fact === 'absent') {
-		problem = `RmDir finds no folder ${shown(pathToks)}, which this procedure removed above. ${PATH_ERRORS.noFolder}`;
+		problem = t('vba.phrase.fileStatements.rmDirFolderRemovedAbove', { path: shown(pathToks), error: PATH_ERRORS.noFolder });
 	}
 	if (problem && !open && !resumeNext) {
-		push('runtimeArgumentValue', problem, span(head === 'name' && problem.includes("'58'") ? targetToks : pathToks));
+		push('runtimeArgumentValue', problem, span(onTarget ? targetToks : pathToks));
 	}
 	// What the statement leaves, when it runs or Resume Next goes past it.
 	if (!path) {
@@ -961,7 +963,7 @@ function checkFileStatementShapes(
 	const check = (base: Span, raw: readonly VbaToken[]): void => {
 		const toks = isDecimalLineNumber(raw[0]) ? raw.slice(1) : raw;
 		const text = (part: readonly VbaToken[]): string => source.slice(base.start + part[0].start, base.start + part[part.length - 1].end);
-		const report = (first: VbaToken, last: VbaToken, what: string, error = 'Syntax error'): void => {
+		const report = (first: VbaToken, last: VbaToken, what: string, error = t('vba.vbeError.syntaxError')): void => {
 			refused.add(base.start + toks[0].start);
 			push('malformedStatement', t('vba.diag.fileStatements.thisIsAVbeCompileError', { what, error }), { start: base.start + first.start, end: base.start + last.end });
 		};
@@ -976,33 +978,33 @@ function checkFileStatementShapes(
 		} else if (head === 'width' && toks[1] && !namedUse(toks)) {
 			const parts = splitTopLevelTokenGroups(toks, 1, ',');
 			if (toks[1]?.rawText !== '#') {
-				report(toks[0], last, 'Width names its file number with #: Width #f, 80.');
+				report(toks[0], last, t('vba.phrase.fileStatements.widthNeedsHash'));
 			} else if (parts.length !== 2 || parts[0].length < 2 || parts[1].length === 0) {
-				report(toks[0], last, 'Width takes a file number and a width: Width #f, 80.');
+				report(toks[0], last, t('vba.phrase.fileStatements.widthNeedsNumberAndWidth'));
 			}
 		} else if ((head === 'print' || head === 'write') && toks[1]?.rawText === '#') {
 			const after = numberEnd(toks, 2);
 			if (after >= toks.length) {
-				report(toks[0], last, `${toks[0].rawText} #f needs a comma after the file number: ${toks[0].rawText} #f, or ${toks[0].rawText} #f, s.`);
+				report(toks[0], last, t('vba.phrase.fileStatements.printWriteNeedsComma', { head: toks[0].rawText }));
 			} else if (toks[after].rawText === ';') {
-				report(toks[0], toks[after], `${toks[0].rawText} #f takes a comma after the file number, not a semicolon.`);
+				report(toks[0], toks[after], t('vba.phrase.fileStatements.printWriteCommaNotSemicolon', { head: toks[0].rawText }));
 			}
 		} else if (head === 'input' && toks[1]?.rawText === '#') {
-			checkVariables(toks, 2, 'Input #f reads into one or more variables: Input #f, s.', undefined, report, text);
+			checkVariables(toks, 2, t('vba.phrase.fileStatements.inputNeedsVariables'), undefined, report, text);
 		} else if (head === 'line' && tokenText(toks[1]) === 'input' && toks[2]?.rawText === '#') {
-			checkVariables(toks, 3, 'Line Input #f reads into one variable: Line Input #f, s.', 1, report, text);
+			checkVariables(toks, 3, t('vba.phrase.fileStatements.lineInputNeedsOneVariable'), 1, report, text);
 		} else if (head === 'get' || head === 'put') {
 			const parts = splitTopLevelTokenGroups(toks, 1, ',');
 			if (parts.length !== 3 || parts[2].length === 0) {
-				report(toks[0], last, `${toks[0].rawText} takes a file number, a record and a ${head === 'get' ? 'variable' : 'value'}: ${toks[0].rawText} #f, , v.`);
+				report(toks[0], last, head === 'get' ? t('vba.phrase.fileStatements.getShape', { head: toks[0].rawText }) : t('vba.phrase.fileStatements.putShape', { head: toks[0].rawText }));
 			} else if (head === 'get' && !isVariableReference(parts[2])) {
 				const target = parts[2];
-				report(target[0], target[target.length - 1], `Get reads into a variable, and '${text(target)}' is none.`, "Variable required - can't assign to this expression");
+				report(target[0], target[target.length - 1], t('vba.phrase.fileStatements.getReadsIntoVariable', { target: text(target) }), t('vba.vbeError.variableRequiredCantAssign'));
 			}
 		} else if (head === 'name' && toks[1] && !namedUse(toks)) {
 			const as = toks.findIndex((tok, k) => k > 0 && tok.kind === 'keyword' && tokenText(tok) === 'as');
 			if (as < 0 || as === toks.length - 1) {
-				report(toks[0], last, 'Name renames with As: Name "old" As "new".');
+				report(toks[0], last, t('vba.phrase.fileStatements.nameRenamesWithAs'));
 			}
 		}
 	};
@@ -1064,10 +1066,10 @@ function checkOpenAccess(toks: readonly VbaToken[], report: (first: VbaToken, la
 			const access = first === 'read' && tokenText(toks[i + 2]) === 'write' ? 'read write' : first;
 			const end = toks[access === 'read write' ? i + 2 : i + 1] ?? toks[i];
 			if (access !== 'read' && access !== 'write' && access !== 'read write') {
-				report(toks[i], toks[i], 'Access takes Read, Write or Read Write.');
+				report(toks[i], toks[i], t('vba.phrase.fileStatements.accessClauseValues'));
 			} else if (OPEN_ACCESS[mode] && !OPEN_ACCESS[mode]!.includes(access)) {
-				const allowed = OPEN_ACCESS[mode]!.map((a) => a.replace(/\b\w/g, (c) => c.toUpperCase())).join(' or ');
-				report(toks[i], end, `For ${modeWord(mode)} takes Access ${allowed}.`);
+				const allowed = joinLocalizedOr(OPEN_ACCESS[mode]!.map((a) => a.replace(/\b\w/g, (c) => c.toUpperCase())));
+				report(toks[i], end, t('vba.phrase.fileStatements.forModeTakesAccess', { mode: modeWord(mode), allowed }));
 			}
 			return;
 		}
@@ -1109,7 +1111,7 @@ function checkVariables(
 	// `Me.s` has a variable's shape but is a property of the module's object.
 	const me = items.find(isMeMember);
 	if (me) {
-		report(me[0], me[me.length - 1], `'${text(me)}' is a property of Me, not a variable to read into.`, "Variable required - can't assign to this expression");
+		report(me[0], me[me.length - 1], t('vba.phrase.fileStatements.mePropertyNotVariable', { target: text(me) }), t('vba.vbeError.variableRequiredCantAssign'));
 	}
 }
 

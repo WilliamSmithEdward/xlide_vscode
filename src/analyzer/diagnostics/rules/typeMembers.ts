@@ -30,8 +30,6 @@ import { activeModuleMembers, isInactiveNode, matchParenFrom, statementTokens, s
 import { moduleOptionBase, redimTargetBounds } from './arrays';
 import { t } from '../../i18n';
 
-const NOT_SET = `This will raise Run-time error '91': Object variable or With block variable not set.`;
-
 export function checkTypeMembers(
 	source: string,
 	mod: ModuleNode,
@@ -174,7 +172,7 @@ function fieldUseMisuse(
 		return { rule: 'arrayBoundRequiresArray', message: t('vba.diag.typeMembers.takesAnArrayAndIsDeclared', { token: toks[start - 2].rawText, shown, declared }), span: at };
 	}
 	if ((word(after) === 'is' || (word(before) === 'is' && word(toks[start - 2]) !== 'typeof')) && (kind === 'scalar' || kind === 'udt' || kind === 'array')) {
-		return { rule: 'isOperatorNonObject', message: t('vba.diag.typeMembers.theIsOperatorRequiresObjectOperands', { shown, arg: kind === 'array' ? 'an array' : `declared As ${declared}` }), span: at };
+		return { rule: 'isOperatorNonObject', message: t('vba.diag.typeMembers.theIsOperatorRequiresObjectOperands', { shown, arg: kind === 'array' ? t('vba.phrase.typeMembers.anArray') : t('vba.phrase.typeMembers.declaredAs', { type: declared }) }), span: at };
 	}
 	const head = word(toks[0]);
 	const target = (start === 0 || (start === 1 && head === 'let')) && after?.rawText === '=';
@@ -209,7 +207,7 @@ function fieldUseMisuse(
 	const operatorAfter = after !== undefined && VALUE_OPERATORS.has(word(after)) && !target && end + 1 !== assignAt;
 	if (operatorBefore || operatorAfter) {
 		if ((kind === 'array' || kind === 'udt') && !uncheckedAggregateOperators(toks, start - 1, operatorBefore, end + 1, operatorAfter)) {
-			return { rule: 'nonScalarBinaryOperand', message: t('vba.diag.typeMembers.theOperatorRequiresAScalarOperand', { token: (operatorAfter ? after : before)!.rawText, shown, arg: kind === 'array' ? 'an array' : `a ${declared}` }), span: at };
+			return { rule: 'nonScalarBinaryOperand', message: t('vba.diag.typeMembers.theOperatorRequiresAScalarOperand', { token: (operatorAfter ? after : before)!.rawText, shown, arg: kind === 'array' ? t('vba.phrase.typeMembers.anArray') : t('vba.phrase.typeMembers.aType', { type: declared }) }), span: at };
 		}
 		if (kind === 'object' && normalizeType(step.field.type) === 'collection') {
 			return { rule: 'collectionOperand', message: t('vba.diag.typeMembers.isACollectionItsDefaultMember', { shown, token: (operatorAfter ? after : before)!.rawText }), span: at };
@@ -250,7 +248,7 @@ function fieldUseMisuse(
 				return { rule: 'udtVariantCoercion', message: t('vba.diag.typeMembers.isAWhichTheByvalVariant', { shown, declared, name: param.name, name2: procedure.name }), span: at };
 			}
 			if (!byValCopy && !param.byVal && paramType && paramType !== 'variant' && (kind === 'array' || ((kind === 'udt' || kind === 'variant') && paramType !== normalizeType(step.field.type)))) {
-				return { rule: 'byRefArgumentTypeMismatch', message: t('vba.diag.typeMembers.byrefArgumentOfExpectsButIs', { name: param.name, name2: procedure.name, asType: param.asType, shown, arg: kind === 'array' ? 'an array' : `declared As ${declared}` }), span: at };
+				return { rule: 'byRefArgumentTypeMismatch', message: t('vba.diag.typeMembers.byrefArgumentOfExpectsButIs', { name: param.name, name2: procedure.name, asType: param.asType, shown, arg: kind === 'array' ? t('vba.phrase.typeMembers.anArray') : t('vba.phrase.typeMembers.declaredAs', { type: declared }) }), span: at };
 			}
 		}
 	}
@@ -298,7 +296,7 @@ function heldValueMisuse(
 	const call = before?.rawText === '(' && after?.rawText === ')' ? tokenText(toks[start - 2]) : '';
 	const isOperand = tokenText(after) === 'is' || (tokenText(before) === 'is' && tokenText(toks[start - 2]) !== 'typeof');
 	if (state === 'nothing' && (operatorBefore || operatorAfter || letRead || call === 'len' || call === 'lenb')) {
-		return { rule: 'objectVariableNotSet', message: t('vba.diag.typeMembers.isAnObjectMemberThatNothing', { shown, NOT_SET }), span: at };
+		return { rule: 'objectVariableNotSet', message: t('vba.diag.typeMembers.isAnObjectMemberThatNothing', { shown, NOT_SET: t('vba.vbeError.runtimeError91Sentence') }), span: at };
 	}
 	if (state === 'empty' && (call === 'ubound' || call === 'lbound')) {
 		return { rule: 'variantValueMisuse', message: t('vba.diag.typeMembers.isAVariantThatStillHolds', { shown, token: toks[start - 2].rawText }), span: at };
@@ -315,7 +313,7 @@ function heldValueMisuse(
 	const numberAt = operatorAfter && ARITHMETIC.has(tokenText(after)) ? end + 2 : operatorBefore && ARITHMETIC.has(tokenText(before)) ? start - 2 : -1;
 	const number = toks[numberAt];
 	if (state === 'emptyString' && number && (number.kind === 'integerLiteral' || number.kind === 'floatLiteral')) {
-		const held = step.field.fixedLength === undefined ? 'holds ""' : 'holds only spaces';
+		const held = step.field.fixedLength === undefined ? t('vba.phrase.typeMembers.holdsEmptyString') : t('vba.phrase.typeMembers.holdsOnlySpaces');
 		return { rule: 'stringArithmeticCoercion', message: t('vba.diag.typeMembers.operatorCoercesWhichToANumber', { token: (numberAt > end ? after : before)!.rawText, shown, held }), span: at };
 	}
 	if (state === 'empty' && after?.rawText === '(') {
@@ -433,7 +431,7 @@ function nothingAccess(
 		if (statesAt(stmt, span.start + toks[start].start).get(step.path) === 'nothing') {
 			return {
 				rule: 'objectVariableNotSet',
-				message: t('vba.diag.typeMembers.isAnObjectMemberThatNothing3', { display: step.display, NOT_SET }),
+				message: t('vba.diag.typeMembers.isAnObjectMemberThatNothing3', { display: step.display, NOT_SET: t('vba.vbeError.runtimeError91Sentence') }),
 				span: { start: span.start + toks[start].start, end: span.start + toks[step.at].end },
 			};
 		}
@@ -460,7 +458,7 @@ function checkWithObject(
 		if (statesAt(stmt, stmt.span.start + toks[i].start).get(subject.path) === 'nothing') {
 			push(
 				'objectVariableNotSet',
-				t('vba.diag.typeMembers.theWithObjectIsAnObject', { display: subject.display, NOT_SET }),
+				t('vba.diag.typeMembers.theWithObjectIsAnObject', { display: subject.display, NOT_SET: t('vba.vbeError.runtimeError91Sentence') }),
 				{ start: stmt.span.start + toks[i].start, end: stmt.span.start + toks[i + 1].end },
 			);
 		}

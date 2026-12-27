@@ -263,7 +263,7 @@ function projectMemberFormProblem(source: string, ref: MemberAccessReference, me
 		const firstParam = open >= 0 ? member.signature.slice(open + 1).trimStart() : '';
 		const indexRequired = firstParam.length > 0 && !firstParam.startsWith(')') && !firstParam.startsWith('[') && !/^ParamArray\b/i.test(firstParam);
 		return indexRequired && next?.rawText !== '('
-			? `Argument not optional: property '${member.name}' takes an index, as in ${member.signature}. This is a VBE compile error.`
+			? t('vba.direct.undeclaredCalls.propertyTakesIndex', { name: member.name, signature: member.signature })
 			: undefined;
 	}
 	if (member.isArray) { return undefined; }
@@ -277,8 +277,8 @@ function projectMemberFormProblem(source: string, ref: MemberAccessReference, me
 	if (close !== ref.index + 2 && close > 0) {
 		const assigned = ref.toks[close + 1]?.rawText === '=' && ref.index === (ref.toks[0]?.rawText === '.' ? 1 : 2);
 		return assigned
-			? `'${member.name}' is a field of type ${member.returns}, which takes no index, so '${member.name}(...)' is no place to assign. This is a VBE compile error: Can't assign to read-only property.`
-			: `'${member.name}' is a field of type ${member.returns}, which takes no arguments. This is a VBE compile error: Wrong number of arguments or invalid property assignment.`;
+			? t('vba.direct.undeclaredCalls.scalarFieldIndexedAssign', { name: member.name, returnType: member.returns })
+			: t('vba.direct.undeclaredCalls.scalarFieldWithArgs', { name: member.name, returnType: member.returns });
 	}
 	return undefined;
 }
@@ -523,7 +523,9 @@ function controlCallMessage(
 		if (!control) {
 			return undefined;
 		}
-		const what = control.type === 'Access.Section' ? 'a section' : 'a control';
+		const what = control.type === 'Access.Section'
+			? t('vba.direct.undeclaredCalls.aSection')
+			: t('vba.direct.undeclaredCalls.aControl');
 		return asVariable
 			? { rule: 'nonCallableCallStatement', message: t('vba.diag.cannotCallControlAsVariable', { name, what }) }
 			: { rule: 'invalidPropertyUse', message: t('vba.diag.cannotCallControlAsProperty', { name, what }) };
@@ -658,21 +660,21 @@ function callTargetFeedsMemberAccess(source: string, span: Span, call: CallArgum
 function symbolKindLabel(sym: VbaSymbol): string {
 	switch (sym.kind) {
 		case 'parameter':
-			return 'a parameter';
+			return t('vba.direct.undeclaredCalls.kindParameter');
 		case 'localVariable':
-			return 'a local variable';
+			return t('vba.direct.undeclaredCalls.kindLocalVariable');
 		case 'moduleVariable':
-			return 'a module variable';
+			return t('vba.direct.undeclaredCalls.kindModuleVariable');
 		case 'constant':
-			return 'a constant';
+			return t('vba.direct.undeclaredCalls.kindConstant');
 		case 'enum':
-			return 'an enum type';
+			return t('vba.direct.undeclaredCalls.kindEnum');
 		case 'enumMember':
-			return 'an enum member';
+			return t('vba.direct.undeclaredCalls.kindEnumMember');
 		case 'type':
-			return 'a user-defined type';
+			return t('vba.direct.undeclaredCalls.kindUserDefinedType');
 		default:
-			return 'a non-callable declaration';
+			return t('vba.direct.undeclaredCalls.kindNonCallable');
 	}
 }
 

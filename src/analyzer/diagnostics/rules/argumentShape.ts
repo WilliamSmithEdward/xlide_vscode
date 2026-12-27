@@ -295,12 +295,12 @@ function arrayArgumentProblem(
 	// #556, measured in Excel 16.0).
 	const literal = toks.length === 2 && (toks[0].rawText === '-' || toks[0].rawText === '+') ? toks[1] : toks.length === 1 ? toks[0] : undefined;
 	if (literal && (['integerLiteral', 'floatLiteral', 'stringLiteral', 'dateLiteral'].includes(literal.kind) || (toks.length === 1 && ['null', 'empty'].includes(literal.rawText.toLowerCase())))) {
-		return { what: `${toks.map((t) => t.rawText).join('')} is a literal, not an array`, span: { start: sliceStart + toks[0].start, end: sliceStart + toks[toks.length - 1].end } };
+		return { what: t('vba.phrase.argumentShape.literalNotArray', { text: toks.map((tok) => tok.rawText).join('') }), span: { start: sliceStart + toks[0].start, end: sliceStart + toks[toks.length - 1].end } };
 	}
 	// `d + 0`: an expression's value is no array variable (issue #647,
 	// measured in Excel 16.0).
 	if (toks.length > 2 && topLevelOperator(toks)) {
-		return { what: `'${toks.map((t) => t.rawText).join(' ')}' is an expression, not an array`, span: { start: sliceStart + toks[0].start, end: sliceStart + toks[toks.length - 1].end } };
+		return { what: t('vba.phrase.argumentShape.expressionNotArray', { text: toks.map((tok) => tok.rawText).join(' ') }), span: { start: sliceStart + toks[0].start, end: sliceStart + toks[toks.length - 1].end } };
 	}
 	const name = toks[0] ? tokenName(toks[0]) : undefined;
 	if (!name) {
@@ -311,7 +311,7 @@ function arrayArgumentProblem(
 	if (toks.length > 1 && toks[1].rawText === '(' && toks[toks.length - 1].rawText === ')') {
 		// The result of VBA's Split or Array, which no project name shadows.
 		if (!shape.resolved && /^(split|array)$/i.test(name)) {
-			return { what: `'${name}(...)' is a function's result, not an array variable`, span };
+			return { what: t('vba.phrase.argumentShape.functionResultNotArray', { name }), span };
 		}
 		// `a(0)` of an array variable is one element; `a()` is the array
 		// (issue #223, measured in Excel 16.0).
@@ -319,7 +319,7 @@ function arrayArgumentProblem(
 		const kind = resolveType?.(name).kind;
 		const variable = kind === 'localVariable' || kind === 'moduleVariable' || kind === 'parameter';
 		if (variable && shape.resolved && shape.shape?.isArray && toks.length > 3) {
-			return { what: `'${toks.map((t) => t.rawText).join('')}' is one element of the array '${name}', not the array`, span };
+			return { what: t('vba.phrase.argumentShape.arrayElementNotArray', { text: toks.map((tok) => tok.rawText).join(''), name }), span };
 		}
 		return undefined;
 	}
@@ -329,7 +329,7 @@ function arrayArgumentProblem(
 	const element = canonicalArrayElementAliasKey(normalizeType(shape.shape.asType) ?? 'variant');
 	const expected = canonicalArrayElementAliasKey(normalizeType(param.type) ?? 'variant');
 	if (element !== expected && (isKnownScalarType(element) || element === 'variant') && (isKnownScalarType(expected) || expected === 'variant')) {
-		return { what: `'${name}' is an array of ${shape.shape.asType ?? 'Variant'}`, span };
+		return { what: t('vba.phrase.argumentShape.arrayOfType', { name, type: shape.shape.asType ?? 'Variant' }), span };
 	}
 	return undefined;
 }
@@ -415,12 +415,12 @@ function typeArgumentProblem(
 	}
 	let what: string | undefined;
 	if (variable) {
-		what = argumentType === paramType ? undefined : `'${name}' is declared As ${variable.asType ?? 'Variant'}`;
+		what = argumentType === paramType ? undefined : t('vba.phrase.argumentShape.declaredAsType', { name, type: variable.asType ?? 'Variant' });
 	} else if (toks.length === 1 && ['integerLiteral', 'floatLiteral', 'stringLiteral'].includes(toks[0].kind)) {
-		what = `${text} is a literal`;
+		what = t('vba.phrase.argumentShape.isLiteral', { text });
 	} else {
 		const member = memberType(toks);
-		what = member !== undefined && member.type !== paramType ? `'${text}' is a member declared As ${member.name}` : undefined;
+		what = member !== undefined && member.type !== paramType ? t('vba.phrase.argumentShape.memberDeclaredAsType', { text, type: member.name }) : undefined;
 	}
 	return what
 		? { code: 'byRefArgumentTypeMismatch', span, message: t('vba.diag.argumentShape.butParameterOfIsDeclaredAs', { what, name: param.name, callee, type: param.type }) }
@@ -429,12 +429,12 @@ function typeArgumentProblem(
 
 /** The problem with an argument in parentheses, given the tokens inside them. */
 function parenthesizedArgument(inner: readonly VbaToken[], sliceStart: number): { what: string; span: Span } | undefined {
-	const toks = inner.filter((t) => t.kind !== 'comment' && t.kind !== 'newline');
+	const toks = inner.filter((tok) => tok.kind !== 'comment' && tok.kind !== 'newline');
 	if (toks.length === 0) {
 		return undefined;
 	}
 	return {
-		what: `'(${toks.map((t) => t.rawText).join('')})' is in parentheses, which pass a value rather than an array variable`,
+		what: t('vba.phrase.argumentShape.parenthesizedArray', { text: toks.map((tok) => tok.rawText).join('') }),
 		span: { start: sliceStart + toks[0].start, end: sliceStart + toks[toks.length - 1].end },
 	};
 }
@@ -468,11 +468,17 @@ function isScalarOrVariant(asType: string): boolean {
 }
 
 function vbeScalarError(param: CallableParamType): string {
-	return param.byRef ? 'ByRef argument type mismatch' : 'Type mismatch';
+	return param.byRef ? t('vba.vbeError.byRefArgumentTypeMismatch') : t('vba.vbeError.typeMismatch');
 }
 
 function arrayToScalarMessage(name: string, param: CallableParamType, callee: string): string {
-	return `Argument '${name}' is declared as an array, but parameter '${param.name}' of '${callee}' expects a scalar ${param.type}. This is a VBE compile error: ${vbeScalarError(param)}.`;
+	return t('vba.phrase.argumentShape.arrayToScalar', {
+		name,
+		paramName: param.name,
+		callee,
+		paramType: param.type,
+		error: vbeScalarError(param),
+	});
 }
 
 function udtToScalarMessage(
@@ -481,9 +487,20 @@ function udtToScalarMessage(
 	param: CallableParamType,
 	callee: string,
 ): string {
-	return `Argument '${name}' is declared As ${asType} (a user-defined Type), but parameter '${param.name}' of '${callee}' expects a scalar ${param.type}. This is a VBE compile error: ${vbeScalarError(param)}.`;
+	return t('vba.phrase.argumentShape.udtToScalar', {
+		name,
+		asType,
+		paramName: param.name,
+		callee,
+		paramType: param.type,
+		error: vbeScalarError(param),
+	});
 }
 
 function scalarToArrayMessage(name: string, param: CallableParamType, callee: string): string {
-	return `Argument '${name}' is a scalar, but parameter '${param.name}' of '${callee}' is declared as an array. This is a VBE compile error: Type mismatch: array or user-defined type expected.`;
+	return t('vba.phrase.argumentShape.scalarToArray', {
+		name,
+		paramName: param.name,
+		callee,
+	});
 }

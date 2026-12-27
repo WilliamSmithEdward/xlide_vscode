@@ -142,7 +142,7 @@ export function checkUnallocatedDynamicArrayAccess(
 				if (over && node.kind === 'ForBlock' && node.sourceExpressionSpan && state.get(over) === 'unallocated') {
 					report(
 						'unallocatedDynamicArrayAccess',
-						`Dynamic array '${arrays.get(over)!.name}' is not allocated when For Each asks it for its elements. This will raise Run-time error '92': For loop not initialized.`,
+						t('vba.phrase.arraysAllocation.forEachUnallocated', { name: arrays.get(over)!.name }),
 						node.sourceExpressionSpan,
 					);
 				}

@@ -96,7 +96,7 @@ export function checkStringArithmeticOperands(
 				return undefined;
 			}
 			const span = elementSpan(spanStart, toks, element);
-			return `'${source.slice(span.start, span.end)}', which holds ${JSON.stringify(element.value)}`;
+			return t('vba.phrase.expressionsArithmetic.holdsValue', { name: source.slice(span.start, span.end), value: JSON.stringify(element.value) });
 		};
 		const stringConsts = stringConstantsInScope(symbols, member);
 		const constantOf = (tok: VbaToken): string | undefined => {
@@ -109,26 +109,28 @@ export function checkStringArithmeticOperands(
 			}
 			if (tok.kind === 'stringLiteral') {
 				const value = stringLiteralValue(tok.rawText);
-				return isProvablyNonNumericString(value) ? `string literal ${tok.rawText}` : undefined;
+				return isProvablyNonNumericString(value) ? t('vba.phrase.expressionsArithmetic.stringLiteral', { token: tok.rawText }) : undefined;
 			}
 			const name = tokenName(tok)?.toLowerCase();
 			const local = name ? known.get(name) : undefined;
 			if (local?.kind === 'string' && !local.contentMutated && isProvablyNonNumericString(local.value as string)) {
-				return `'${tok.rawText}', which holds ${JSON.stringify(local.value)}`;
+				return t('vba.phrase.expressionsArithmetic.holdsValue', { name: tok.rawText, value: JSON.stringify(local.value) });
 			}
 			const constant = constantOf(tok);
-			return constant !== undefined && isProvablyNonNumericString(constant) ? `constant '${tok.rawText}', which is ${JSON.stringify(constant)}` : undefined;
+			return constant !== undefined && isProvablyNonNumericString(constant)
+				? t('vba.phrase.expressionsArithmetic.constantIsValue', { name: tok.rawText, value: JSON.stringify(constant) })
+				: undefined;
 		};
 		// A condition converts to Boolean: "True" and numbers run, "yes"
 		// and " True " raise 13 (issue #191).
 		const nonBooleanString = (tok: VbaToken | undefined): string | undefined => {
 			if (tok?.kind === 'stringLiteral') {
-				return isInvalidBooleanString(stringLiteralValue(tok.rawText)) ? `string literal ${tok.rawText}` : undefined;
+				return isInvalidBooleanString(stringLiteralValue(tok.rawText)) ? t('vba.phrase.expressionsArithmetic.stringLiteral', { token: tok.rawText }) : undefined;
 			}
 			const name = tok ? tokenName(tok)?.toLowerCase() : undefined;
 			const local = name ? known.get(name) : undefined;
 			if (local?.kind === 'string' && !local.contentMutated && isInvalidBooleanString(local.value as string)) {
-				return `'${tok!.rawText}', which holds ${JSON.stringify(local.value)}`;
+				return t('vba.phrase.expressionsArithmetic.holdsValue', { name: tok!.rawText, value: JSON.stringify(local.value) });
 			}
 			return undefined;
 		};
@@ -180,14 +182,14 @@ export function checkStringArithmeticOperands(
 				return undefined;
 			}
 			if (tok.kind === 'stringLiteral') {
-				return { value: stringLiteralValue(tok.rawText), what: `string literal ${tok.rawText}` };
+				return { value: stringLiteralValue(tok.rawText), what: t('vba.phrase.expressionsArithmetic.stringLiteral', { token: tok.rawText }) };
 			}
 			const local = known.get(tokenName(tok)!.toLowerCase());
 			if (local?.kind === 'string' && !local.contentMutated) {
-				return { value: local.value as string, what: `'${tok.rawText}', which holds ${JSON.stringify(local.value)}` };
+				return { value: local.value as string, what: t('vba.phrase.expressionsArithmetic.holdsValue', { name: tok.rawText, value: JSON.stringify(local.value) }) };
 			}
 			const constant = constantOf(tok);
-			return constant === undefined ? undefined : { value: constant, what: `constant '${tok.rawText}', which is ${JSON.stringify(constant)}` };
+			return constant === undefined ? undefined : { value: constant, what: t('vba.phrase.expressionsArithmetic.constantIsValue', { name: tok.rawText, value: JSON.stringify(constant) }) };
 		};
 		/** A typed Date or Boolean compared with a string it cannot read: `d = "abc"`, `b = "yes"`. */
 		const unreadableAs = (typed: VbaToken | undefined, other: VbaToken | undefined): { what: string; as: string } | undefined => {
@@ -197,10 +199,12 @@ export function checkStringArithmeticOperands(
 				return undefined;
 			}
 			const invalid = type === 'date' ? isInvalidDateString(string.value) : isInvalidBooleanString(string.value);
-			return invalid ? { what: string.what, as: type === 'date' ? 'a Date' : 'a Boolean' } : undefined;
+			return invalid
+				? { what: string.what, as: type === 'date' ? t('vba.phrase.expressionsArithmetic.aDate') : t('vba.phrase.expressionsArithmetic.aBoolean') }
+				: undefined;
 		};
-		const reportConversion = (span: Span, what: string, into: string): void => {
-			push('stringArithmeticCoercion', t('vba.diag.expressions.thisWillRaiseRunTimeError', { arg: into.replace('WHAT', what) }), span);
+		const reportConversion = (span: Span, arg: string): void => {
+			push('stringArithmeticCoercion', t('vba.diag.expressions.thisWillRaiseRunTimeError', { arg }), span);
 		};
 		// A condition that is one string: `If answer Then`, `Do While "abc"`.
 		const checkCondition = (spanStart: number, toks: readonly VbaToken[], from: number, to: number, keyword: string): void => {
@@ -209,7 +213,10 @@ export function checkStringArithmeticOperands(
 			}
 			const what = nonBooleanString(toks[from]);
 			if (what) {
-				reportConversion(absoluteSpan({ start: spanStart, end: spanStart }, toks[from]), what, `'${keyword}' converts WHAT to Boolean`);
+				reportConversion(
+					absoluteSpan({ start: spanStart, end: spanStart }, toks[from]),
+					t('vba.phrase.expressionsArithmetic.keywordConvertsToBoolean', { keyword, what }),
+				);
 			}
 		};
 		const conditionEnd = (toks: readonly VbaToken[], from: number): number => {
@@ -302,11 +309,16 @@ export function checkStringArithmeticOperands(
 			const to = toks.findIndex((tok) => tokenText(tok) === 'to');
 			const step = toks.findIndex((tok) => tokenText(tok) === 'step');
 			const end = conditionEnd(toks, 0);
-			const bounds: Array<[number, number, string]> = [[eq + 1, to, 'start'], [to + 1, step > 0 ? step : end, 'end'], ...(step > 0 ? [[step + 1, end, 'step'] as [number, number, string]] : [])];
+			const bounds: Array<[number, number, 'start' | 'end' | 'step']> = [[eq + 1, to, 'start'], [to + 1, step > 0 ? step : end, 'end'], ...(step > 0 ? [[step + 1, end, 'step'] as [number, number, 'start' | 'end' | 'step']] : [])];
 			for (const [from, until, which] of bounds) {
 				const what = until - from === 1 && from > 0 ? nonnumericString(toks[from]) : undefined;
 				if (what) {
-					reportConversion(absoluteSpan({ start: spanStart, end: spanStart }, toks[from]), what, `For converts WHAT to a number for its ${which}`);
+					const detail = which === 'start'
+						? t('vba.phrase.expressionsArithmetic.forConvertsStart', { what })
+						: which === 'end'
+							? t('vba.phrase.expressionsArithmetic.forConvertsEnd', { what })
+							: t('vba.phrase.expressionsArithmetic.forConvertsStep', { what });
+					reportConversion(absoluteSpan({ start: spanStart, end: spanStart }, toks[from]), detail);
 				}
 			}
 		};
@@ -325,7 +337,10 @@ export function checkStringArithmeticOperands(
 				}
 				const unreadable = unreadableAs(selector, value);
 				if (unreadable) {
-					reportConversion(absoluteSpan(span, value), unreadable.what, `Case compares WHAT with ${unreadable.as}, which cannot read it`);
+					reportConversion(
+						absoluteSpan(span, value),
+						t('vba.phrase.expressionsArithmetic.caseComparesUnreadable', { what: unreadable.what, as: unreadable.as }),
+					);
 					return true;
 				}
 				// A Case value converts to the selector's type even from a
@@ -333,7 +348,7 @@ export function checkStringArithmeticOperands(
 				// "abc", raises 13 (measured), where `w = n` runs.
 				const what = typedNumber(selector) ? nonnumericString(value) : undefined;
 				if (what) {
-					reportConversion(absoluteSpan(span, value), what, 'Case compares WHAT with a number');
+					reportConversion(absoluteSpan(span, value), t('vba.phrase.expressionsArithmetic.caseComparesNumber', { what }));
 				}
 				return what !== undefined;
 			};

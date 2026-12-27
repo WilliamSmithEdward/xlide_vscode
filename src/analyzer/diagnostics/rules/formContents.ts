@@ -54,7 +54,7 @@ export function checkFormContents(
 							&& rhs[r + 1]?.rawText === '.' && tokenText(rhs[r + 2]) === 'listcount';
 						const value = signedLiteral(rhs);
 						if (sameCount || value !== undefined && value < -1) {
-							reportOnce('hostPropertyValueOutOfRange', 'ListIndex runs from -1 to ' + control.name + ".ListCount - 1; this value is outside it. This will raise Run-time error '380': Could not set the ListIndex property. Invalid property value.", at(toks.length - 1));
+							reportOnce('hostPropertyValueOutOfRange', t('vba.phrase.formContents.listIndexOutOfRange', { control: control.name }), at(toks.length - 1));
 						}
 					}
 					// Negative row/page indexes cannot become valid as objects are added.

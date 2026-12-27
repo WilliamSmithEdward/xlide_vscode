@@ -33,115 +33,115 @@ const ARGUMENT_LIMITS: ReadonlyArray<{
 	member: string;
 	parameter: string;
 	position: number;
-	runs: string;
+	runs: () => string;
 	refused: ReadonlyArray<{ from?: number; to?: number }>;
-	error: { number: string; text: string };
+	error: { number: string; text: () => string };
 }> = [
 	{
-		receivers: ['Excel.Sheets', 'Excel.Worksheets'], member: 'add', parameter: 'Count', position: 2, runs: '1 or more',
-		refused: [{ to: 0 }], error: { number: '1004', text: "Method 'Add' of object 'Sheets' failed" },
+		receivers: ['Excel.Sheets', 'Excel.Worksheets'], member: 'add', parameter: 'Count', position: 2, runs: () => t('vba.phrase.hostArgumentsLimits.runsOneOrMore'),
+		refused: [{ to: 0 }], error: { number: '1004', text: () => t('vba.phrase.hostArgumentsLimits.errMethodAddSheetsFailed') },
 	},
 	// Enum arguments (issue #244), swept from -100 to 999 in Excel 16.0 as
 	// hostPropertyValues.ts's enum properties were.
 	{
-		receivers: ['Excel.Range'], member: 'borders', parameter: 'Index', position: 0, runs: '1 to 12, or an xlBordersIndex constant',
-		refused: [{ from: -100, to: 0 }, { from: 13, to: 999 }], error: { number: '1004', text: 'Unable to get the Item property of the Borders class' },
+		receivers: ['Excel.Range'], member: 'borders', parameter: 'Index', position: 0, runs: () => t('vba.phrase.hostArgumentsLimits.runsRangeOrConstant', { min: 1, max: 12, constant: 'xlBordersIndex' }),
+		refused: [{ from: -100, to: 0 }, { from: 13, to: 999 }], error: { number: '1004', text: () => t('vba.phrase.hostArgumentsLimits.errUnableGetItemBorders') },
 	},
 	{
-		receivers: ['Excel.Range'], member: 'end', parameter: 'Direction', position: 0, runs: '1 to 4, or an xlDirection constant',
-		refused: [{ from: -100, to: 0 }, { from: 5, to: 999 }], error: { number: '1004', text: 'Application-defined or object-defined error' },
+		receivers: ['Excel.Range'], member: 'end', parameter: 'Direction', position: 0, runs: () => t('vba.phrase.hostArgumentsLimits.runsRangeOrConstant', { min: 1, max: 4, constant: 'xlDirection' }),
+		refused: [{ from: -100, to: 0 }, { from: 5, to: 999 }], error: { number: '1004', text: () => t('vba.vbeError.applicationDefinedOrObjectDefinedError') },
 	},
 	{
-		receivers: ['Excel.Range'], member: 'specialcells', parameter: 'Type', position: 0, runs: 'an xlCellType constant',
-		refused: [{ from: -100, to: 0 }, { from: 13, to: 13 }, { from: 17, to: 999 }], error: { number: '1004', text: 'Application-defined or object-defined error' },
+		receivers: ['Excel.Range'], member: 'specialcells', parameter: 'Type', position: 0, runs: () => t('vba.phrase.hostArgumentsLimits.runsAnConstant', { constant: 'xlCellType' }),
+		refused: [{ from: -100, to: 0 }, { from: 13, to: 13 }, { from: 17, to: 999 }], error: { number: '1004', text: () => t('vba.vbeError.applicationDefinedOrObjectDefinedError') },
 	},
 	{
-		receivers: ['Excel.Range'], member: 'sort', parameter: 'Order1', position: 1, runs: 'xlAscending (1) or xlDescending (2)',
-		refused: [{ from: -100, to: 0 }, { from: 3, to: 999 }], error: { number: '1004', text: 'Application-defined or object-defined error' },
+		receivers: ['Excel.Range'], member: 'sort', parameter: 'Order1', position: 1, runs: () => t('vba.phrase.hostArgumentsLimits.runsSortOrder'),
+		refused: [{ from: -100, to: 0 }, { from: 3, to: 999 }], error: { number: '1004', text: () => t('vba.vbeError.applicationDefinedOrObjectDefinedError') },
 	},
 	{
-		receivers: ['Excel.Range'], member: 'pastespecial', parameter: 'Paste', position: 0, runs: 'an xlPasteType constant',
-		refused: [{ from: -100, to: 0 }, { from: 9, to: 10 }, { from: 15, to: 999 }], error: { number: '1004', text: 'Application-defined or object-defined error' },
+		receivers: ['Excel.Range'], member: 'pastespecial', parameter: 'Paste', position: 0, runs: () => t('vba.phrase.hostArgumentsLimits.runsAnConstant', { constant: 'xlPasteType' }),
+		refused: [{ from: -100, to: 0 }, { from: 9, to: 10 }, { from: 15, to: 999 }], error: { number: '1004', text: () => t('vba.vbeError.applicationDefinedOrObjectDefinedError') },
 	},
 	{
-		receivers: ['Excel.Range'], member: 'insert', parameter: 'Shift', position: 0, runs: '1 to 4, or an xlInsertShiftDirection constant',
-		refused: [{ from: -100, to: 0 }, { from: 5, to: 999 }], error: { number: '1004', text: 'Application-defined or object-defined error' },
+		receivers: ['Excel.Range'], member: 'insert', parameter: 'Shift', position: 0, runs: () => t('vba.phrase.hostArgumentsLimits.runsRangeOrConstant', { min: 1, max: 4, constant: 'xlInsertShiftDirection' }),
+		refused: [{ from: -100, to: 0 }, { from: 5, to: 999 }], error: { number: '1004', text: () => t('vba.vbeError.applicationDefinedOrObjectDefinedError') },
 	},
 	{
-		receivers: ['Excel.Range'], member: 'delete', parameter: 'Shift', position: 0, runs: '1 to 4, or an xlDeleteShiftDirection constant',
-		refused: [{ from: -100, to: 0 }, { from: 5, to: 999 }], error: { number: '1004', text: 'Application-defined or object-defined error' },
+		receivers: ['Excel.Range'], member: 'delete', parameter: 'Shift', position: 0, runs: () => t('vba.phrase.hostArgumentsLimits.runsRangeOrConstant', { min: 1, max: 4, constant: 'xlDeleteShiftDirection' }),
+		refused: [{ from: -100, to: 0 }, { from: 5, to: 999 }], error: { number: '1004', text: () => t('vba.vbeError.applicationDefinedOrObjectDefinedError') },
 	},
 	{
-		receivers: ['Excel.Range'], member: 'autofill', parameter: 'Type', position: 1, runs: '0 to 12, or an xlAutoFillType constant',
-		refused: [{ from: -100, to: -1 }, { from: 13, to: 999 }], error: { number: '1004', text: 'Application-defined or object-defined error' },
+		receivers: ['Excel.Range'], member: 'autofill', parameter: 'Type', position: 1, runs: () => t('vba.phrase.hostArgumentsLimits.runsRangeOrConstant', { min: 0, max: 12, constant: 'xlAutoFillType' }),
+		refused: [{ from: -100, to: -1 }, { from: 13, to: 999 }], error: { number: '1004', text: () => t('vba.vbeError.applicationDefinedOrObjectDefinedError') },
 	},
 	// Word and PowerPoint (issue #245), swept from -100 to 999 in 16.0.
 	{
-		receivers: ['Word.Selection'], member: 'moveright', parameter: 'Unit', position: 0, runs: '1 to 3 or 16: wdCharacter, wdWord, wdSentence or wdCell',
-		refused: [{ from: -100, to: 0 }, { from: 4, to: 11 }, { from: 13, to: 15 }, { from: 17, to: 999 }], error: { number: '4120', text: 'Bad parameter' },
+		receivers: ['Word.Selection'], member: 'moveright', parameter: 'Unit', position: 0, runs: () => t('vba.phrase.hostArgumentsLimits.runsMoveRightUnit'),
+		refused: [{ from: -100, to: 0 }, { from: 4, to: 11 }, { from: 13, to: 15 }, { from: 17, to: 999 }], error: { number: '4120', text: () => t('vba.vbeError.badParameter') },
 	},
 	{
-		receivers: ['Word.Selection'], member: 'collapse', parameter: 'Direction', position: 0, runs: 'wdCollapseEnd (0) or wdCollapseStart (1)',
-		refused: [{ from: -100, to: -1 }, { from: 2, to: 999 }], error: { number: '4120', text: 'Bad parameter' },
+		receivers: ['Word.Selection'], member: 'collapse', parameter: 'Direction', position: 0, runs: () => t('vba.phrase.hostArgumentsLimits.runsCollapseDirection'),
+		refused: [{ from: -100, to: -1 }, { from: 2, to: 999 }], error: { number: '4120', text: () => t('vba.vbeError.badParameter') },
 	},
 	{
-		receivers: ['Word.Selection'], member: 'insertbreak', parameter: 'Type', position: 0, runs: '0 to 11, a wdBreakType constant',
-		refused: [{ from: -100, to: -1 }, { from: 12, to: 999 }], error: { number: '9118', text: 'Parameter value was out of acceptable range' },
+		receivers: ['Word.Selection'], member: 'insertbreak', parameter: 'Type', position: 0, runs: () => t('vba.phrase.hostArgumentsLimits.runsBreakType'),
+		refused: [{ from: -100, to: -1 }, { from: 12, to: 999 }], error: { number: '9118', text: () => t('vba.phrase.hostArgumentsLimits.errParamValueOutOfAcceptableRange') },
 	},
 	{
-		receivers: ['PowerPoint.Shapes'], member: 'addshape', parameter: 'Type', position: 0, runs: '1 to 183, an msoAutoShapeType constant',
-		refused: [{ from: -100, to: 0 }, { from: 184, to: 999 }], error: { number: '-2147024809', text: 'The specified value is out of range' },
+		receivers: ['PowerPoint.Shapes'], member: 'addshape', parameter: 'Type', position: 0, runs: () => t('vba.phrase.hostArgumentsLimits.runsRangeAnConstant', { min: 1, max: 183, constant: 'msoAutoShapeType' }),
+		refused: [{ from: -100, to: 0 }, { from: 184, to: 999 }], error: { number: '-2147024809', text: () => t('vba.vbeError.specifiedValueOutOfRange') },
 	},
 	{
-		receivers: ['PowerPoint.Slides'], member: 'add', parameter: 'Layout', position: 1, runs: 'a ppSlideLayout constant from 1',
-		refused: [{ from: -100, to: 0 }, { from: 37, to: 999 }], error: { number: '-2147024809', text: 'Invalid enumeration value' },
+		receivers: ['PowerPoint.Slides'], member: 'add', parameter: 'Layout', position: 1, runs: () => t('vba.phrase.hostArgumentsLimits.runsSlideLayout'),
+		refused: [{ from: -100, to: 0 }, { from: 37, to: 999 }], error: { number: '-2147024809', text: () => t('vba.phrase.hostArgumentsLimits.errInvalidEnumValue') },
 	},
 	{
-		receivers: ['PowerPoint.Shapes'], member: 'addtable', parameter: 'NumRows', position: 0, runs: '1 to 75',
-		refused: [{ from: -100, to: 0 }, { from: 76, to: 999 }], error: { number: '-2147188160', text: 'Integer out of range' },
+		receivers: ['PowerPoint.Shapes'], member: 'addtable', parameter: 'NumRows', position: 0, runs: () => t('vba.phrase.hostArgumentsLimits.runsMinToMax', { min: 1, max: 75 }),
+		refused: [{ from: -100, to: 0 }, { from: 76, to: 999 }], error: { number: '-2147188160', text: () => t('vba.phrase.hostArguments.integerOutOfRange') },
 	},
 	{
-		receivers: ['PowerPoint.Shapes'], member: 'addtable', parameter: 'NumColumns', position: 1, runs: '1 to 75',
-		refused: [{ from: -100, to: 0 }, { from: 76, to: 999 }], error: { number: '-2147188160', text: 'Integer out of range' },
+		receivers: ['PowerPoint.Shapes'], member: 'addtable', parameter: 'NumColumns', position: 1, runs: () => t('vba.phrase.hostArgumentsLimits.runsMinToMax', { min: 1, max: 75 }),
+		refused: [{ from: -100, to: 0 }, { from: 76, to: 999 }], error: { number: '-2147188160', text: () => t('vba.phrase.hostArguments.integerOutOfRange') },
 	},
 	{
-		receivers: ['PowerPoint.Slides'], member: 'range', parameter: 'Index', position: 0, runs: '1 or more',
-		refused: [{ from: -100, to: 0 }], error: { number: '-2147188160', text: 'Invalid request' },
+		receivers: ['PowerPoint.Slides'], member: 'range', parameter: 'Index', position: 0, runs: () => t('vba.phrase.hostArgumentsLimits.runsOneOrMore'),
+		refused: [{ from: -100, to: 0 }], error: { number: '-2147188160', text: () => t('vba.phrase.hostArgumentsLimits.errInvalidRequest') },
 	},
 	// Issue #311, measured in PowerPoint 16.0.
 	{
-		receivers: ['PowerPoint.Shapes'], member: 'addtextbox', parameter: 'Width', position: 3, runs: '0 or more',
-		refused: [{ to: -1 }], error: { number: '-2147024809', text: 'The specified value is out of range' },
+		receivers: ['PowerPoint.Shapes'], member: 'addtextbox', parameter: 'Width', position: 3, runs: () => t('vba.phrase.hostArgumentsLimits.runsZeroOrMore'),
+		refused: [{ to: -1 }], error: { number: '-2147024809', text: () => t('vba.vbeError.specifiedValueOutOfRange') },
 	},
 	{
-		receivers: ['PowerPoint.Shapes'], member: 'addtextbox', parameter: 'Height', position: 4, runs: '0 or more',
-		refused: [{ to: -1 }], error: { number: '-2147024809', text: 'The specified value is out of range' },
+		receivers: ['PowerPoint.Shapes'], member: 'addtextbox', parameter: 'Height', position: 4, runs: () => t('vba.phrase.hostArgumentsLimits.runsZeroOrMore'),
+		refused: [{ to: -1 }], error: { number: '-2147024809', text: () => t('vba.vbeError.specifiedValueOutOfRange') },
 	},
 	{
-		receivers: ['PowerPoint.Slide', 'PowerPoint.SlideRange'], member: 'moveto', parameter: 'ToPos', position: 0, runs: '1 or more',
-		refused: [{ to: 0 }], error: { number: '-2147188160', text: 'Integer out of range' },
+		receivers: ['PowerPoint.Slide', 'PowerPoint.SlideRange'], member: 'moveto', parameter: 'ToPos', position: 0, runs: () => t('vba.phrase.hostArgumentsLimits.runsOneOrMore'),
+		refused: [{ to: 0 }], error: { number: '-2147188160', text: () => t('vba.phrase.hostArguments.integerOutOfRange') },
 	},
 	// Issue #610, measured in PowerPoint 16.0: orientations 1 and 6 run, 0,
 	// -2 (mixed), 7 and 9 do not; a width or height of 0 runs.
 	{
-		receivers: ['PowerPoint.Shapes'], member: 'addtextbox', parameter: 'Orientation', position: 0, runs: '1 to 6, an msoTextOrientation constant',
-		refused: [{ to: 0 }, { from: 7 }], error: { number: '-2147024809', text: 'The specified value is out of range' },
+		receivers: ['PowerPoint.Shapes'], member: 'addtextbox', parameter: 'Orientation', position: 0, runs: () => t('vba.phrase.hostArgumentsLimits.runsRangeAnConstant', { min: 1, max: 6, constant: 'msoTextOrientation' }),
+		refused: [{ to: 0 }, { from: 7 }], error: { number: '-2147024809', text: () => t('vba.vbeError.specifiedValueOutOfRange') },
 	},
 	{
-		receivers: ['PowerPoint.Shapes'], member: 'addshape', parameter: 'Width', position: 3, runs: '0 or more',
-		refused: [{ to: -1 }], error: { number: '-2147024809', text: 'The specified value is out of range' },
+		receivers: ['PowerPoint.Shapes'], member: 'addshape', parameter: 'Width', position: 3, runs: () => t('vba.phrase.hostArgumentsLimits.runsZeroOrMore'),
+		refused: [{ to: -1 }], error: { number: '-2147024809', text: () => t('vba.vbeError.specifiedValueOutOfRange') },
 	},
 	{
-		receivers: ['PowerPoint.Shapes'], member: 'addshape', parameter: 'Height', position: 4, runs: '0 or more',
-		refused: [{ to: -1 }], error: { number: '-2147024809', text: 'The specified value is out of range' },
+		receivers: ['PowerPoint.Shapes'], member: 'addshape', parameter: 'Height', position: 4, runs: () => t('vba.phrase.hostArgumentsLimits.runsZeroOrMore'),
+		refused: [{ to: -1 }], error: { number: '-2147024809', text: () => t('vba.vbeError.specifiedValueOutOfRange') },
 	},
 	{
-		receivers: ['Word.Tables'], member: 'add', parameter: 'NumRows', position: 1, runs: '1 to 32767',
-		refused: [{ to: 0 }, { from: 32768 }], error: { number: '5148', text: 'The number must be between 1 and 32767' },
+		receivers: ['Word.Tables'], member: 'add', parameter: 'NumRows', position: 1, runs: () => t('vba.phrase.hostArgumentsLimits.runsMinToMax', { min: 1, max: 32767 }),
+		refused: [{ to: 0 }, { from: 32768 }], error: { number: '5148', text: () => t('vba.phrase.hostArgumentsLimits.errNumberMustBeBetween', { min: 1, max: 32767 }) },
 	},
 	{
-		receivers: ['Word.Tables'], member: 'add', parameter: 'NumColumns', position: 2, runs: '1 to 63',
-		refused: [{ to: 0 }, { from: 64 }], error: { number: '5148', text: 'The number must be between 1 and 63' },
+		receivers: ['Word.Tables'], member: 'add', parameter: 'NumColumns', position: 2, runs: () => t('vba.phrase.hostArgumentsLimits.runsMinToMax', { min: 1, max: 63 }),
+		refused: [{ to: 0 }, { from: 64 }], error: { number: '5148', text: () => t('vba.phrase.hostArgumentsLimits.errNumberMustBeBetween', { min: 1, max: 63 }) },
 	},
 ];
 
@@ -163,7 +163,7 @@ export function checkArgumentLimits(
 		}
 		push(
 			'hostArgumentOutOfRange',
-			t('vba.diag.hostArguments.takesIsOutsideThatThisWill', { text: callee.receiver.slice(callee.receiver.indexOf('.') + 1), name: callee.name, parameter: limit.parameter, runs: limit.runs, value, number: limit.error.number, token: limit.error.text }),
+			t('vba.diag.hostArguments.takesIsOutsideThatThisWill', { text: callee.receiver.slice(callee.receiver.indexOf('.') + 1), name: callee.name, parameter: limit.parameter, runs: limit.runs(), value, number: limit.error.number, token: limit.error.text() }),
 			argSpan(span, arg!),
 		);
 	}
@@ -192,7 +192,13 @@ export function checkWordNames(
 		return;
 	}
 	if (callee.receiver === 'Word.Bookmarks') {
-		const why = name === '' ? 'is empty' : /^\d/.test(name) ? 'starts with a digit' : /[^\p{L}\p{N}_]/u.test(name) ? 'holds a character other than a letter, a digit or _' : undefined;
+		const why = name === ''
+			? t('vba.phrase.hostArgumentsLimits.bookmarkIsEmpty')
+			: /^\d/.test(name)
+				? t('vba.phrase.hostArgumentsLimits.startsWithDigit')
+				: /[^\p{L}\p{N}_]/u.test(name)
+					? t('vba.phrase.hostArgumentsLimits.bookmarkInvalidChar')
+					: undefined;
 		if (why) {
 			push('hostArgumentOutOfRange', t('vba.diag.hostArguments.theBookmarkNameABookmarkName', { name, why }), argSpan(span, arg!));
 		}
@@ -230,7 +236,7 @@ export function checkExcelMethodArguments(
 		const holds = from && to && to.row <= from.row && to.column <= from.column && to.row + to.rows >= from.row + from.rows && to.column + to.width >= from.column + from.width;
 		const same = holds && to.rows === from.rows && to.width === from.width;
 		if (from && to && (!holds || same)) {
-			push('hostArgumentOutOfRange', t('vba.diag.hostArguments.autofillFillsFromIntoWhichThe', { from: from.text, to: to.text, arg: same ? 'is the source itself' : 'does not take it in' }), argSpan(span, destination!));
+			push('hostArgumentOutOfRange', t('vba.diag.hostArguments.autofillFillsFromIntoWhichThe', { from: from.text, to: to.text, arg: same ? t('vba.phrase.hostArgumentsLimits.isSourceItself') : t('vba.phrase.hostArgumentsLimits.doesNotTakeItIn') }), argSpan(span, destination!));
 		}
 		return;
 	}
@@ -266,17 +272,17 @@ export function checkExcelMethodArguments(
  */
 function refusedName(name: string): string | undefined {
 	if (/\s/.test(name)) {
-		return 'holds a space';
+		return t('vba.phrase.hostArgumentsLimits.holdsSpace');
 	}
 	if (/^\d/.test(name)) {
-		return 'starts with a digit';
+		return t('vba.phrase.hostArgumentsLimits.startsWithDigit');
 	}
 	const cell = /^\$?([A-Za-z]{1,3})\$?(\d+)$/.exec(name);
 	if (cell && columnNumber(cell[1]) <= EXCEL_MAX_COLUMN && Number(cell[2]) >= 1 && Number(cell[2]) <= EXCEL_MAX_ROW) {
-		return 'is the address of a cell';
+		return t('vba.phrase.hostArgumentsLimits.isCellAddress');
 	}
 	if (/^[Rr]\d+[Cc]\d+$/.test(name)) {
-		return 'is an R1C1 address';
+		return t('vba.phrase.hostArgumentsLimits.isR1C1Address');
 	}
 	return undefined;
 }
@@ -323,11 +329,11 @@ export function checkBeforeAndAfter(source: string, span: Span, toks: readonly V
  * measured in Excel and PowerPoint 16.0): 0 and below, and Count + 2 or
  * more written against the collection's own Count, are refused.
  */
-const INSERTIONS: ReadonlyArray<{ receiver: string; member: string; parameter: string; noun: string; error: { number: string; text: string } }> = [
-	{ receiver: 'PowerPoint.Slides', member: 'add', parameter: 'Index', noun: 'slide', error: { number: '-2147188160', text: 'Integer out of range' } },
-	{ receiver: 'PowerPoint.Slides', member: 'addslide', parameter: 'Index', noun: 'slide', error: { number: '-2147188160', text: 'Integer out of range' } },
-	{ receiver: 'Excel.ListRows', member: 'add', parameter: 'Position', noun: 'row', error: { number: '9', text: 'Subscript out of range' } },
-	{ receiver: 'Excel.ListColumns', member: 'add', parameter: 'Position', noun: 'column', error: { number: '9', text: 'Subscript out of range' } },
+const INSERTIONS: ReadonlyArray<{ receiver: string; member: string; parameter: string; noun: () => string; error: { number: string; text: () => string } }> = [
+	{ receiver: 'PowerPoint.Slides', member: 'add', parameter: 'Index', noun: () => t('vba.phrase.hostArgumentsLimits.nounSlide'), error: { number: '-2147188160', text: () => t('vba.phrase.hostArguments.integerOutOfRange') } },
+	{ receiver: 'PowerPoint.Slides', member: 'addslide', parameter: 'Index', noun: () => t('vba.phrase.hostArgumentsLimits.nounSlide'), error: { number: '-2147188160', text: () => t('vba.phrase.hostArguments.integerOutOfRange') } },
+	{ receiver: 'Excel.ListRows', member: 'add', parameter: 'Position', noun: () => t('vba.phrase.hostArgumentsLimits.nounRow'), error: { number: '9', text: () => t('vba.vbeError.subscriptOutOfRange') } },
+	{ receiver: 'Excel.ListColumns', member: 'add', parameter: 'Position', noun: () => t('vba.phrase.hostArgumentsLimits.nounColumn'), error: { number: '9', text: () => t('vba.vbeError.subscriptOutOfRange') } },
 ];
 
 export function checkInsertionPosition(
@@ -351,7 +357,7 @@ export function checkInsertionPosition(
 		const type = callee.receiver.slice(callee.receiver.indexOf('.') + 1);
 		push(
 			'hostArgumentOutOfRange',
-			t('vba.diag.hostArguments.putsTheNewAtFrom1', { type, name: callee.name, noun: insertion.noun, parameter: insertion.parameter, shown, number: insertion.error.number, token: insertion.error.text }),
+			t('vba.diag.hostArguments.putsTheNewAtFrom1', { type, name: callee.name, noun: insertion.noun(), parameter: insertion.parameter, shown, number: insertion.error.number, token: insertion.error.text() }),
 			argSpan(span, arg),
 		);
 	}

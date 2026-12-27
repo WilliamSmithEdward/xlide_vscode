@@ -69,7 +69,7 @@ export function checkVbaLibraryMembers(
 				continue;
 			}
 			if (!VBA_LIBRARY_NAMES.has(first.lower)) {
-				push('memberNotFound', missing(first, 'the VBA library', VBA_LIBRARY_NAMES), at(i + 2));
+				push('memberNotFound', missing(first, t('vba.phrase.vbaLibraryMembers.theVbaLibrary'), VBA_LIBRARY_NAMES), at(i + 2));
 				continue;
 			}
 			if (toks[first.next]?.rawText !== '.') {
@@ -205,9 +205,9 @@ function checkHostLibraryNames(
  */
 function missing(name: { lower: string; shown: string }, where: string, names: ReadonlySet<string>): string {
 	if (name.lower.endsWith('$') && names.has(name.lower.slice(0, -1))) {
-		return `'${name.shown}' has no String form with $ in ${where}. This is a VBE compile error: Type-declaration character does not match declared data type.`;
+		return t('vba.phrase.vbaLibraryMembers.noStringFormWithDollar', { name: name.shown, where });
 	}
-	return `'${name.shown}' is not a member of ${where}. This is a VBE compile error: Method or data member not found.`;
+	return t('vba.phrase.vbaLibraryMembers.notAMemberOf', { name: name.shown, where });
 }
 
 /** The name at `k`, lowercased, with a `$` glued to it, and the index after it. */

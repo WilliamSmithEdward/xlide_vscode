@@ -73,7 +73,7 @@ import {
 } from '../walker';
 import { nameMentions } from './shared';
 import { operatorYieldsNull } from '../nullOperators';
-import { t } from '../../i18n';
+import { formatLocalizedIndefinite, t } from '../../i18n';
 import { invalidGetterArgumentCount, readOnlyProjectDefault } from './assignmentsTargets';
 import {
 	type ArrayValue,
@@ -244,10 +244,10 @@ export function checkAssignmentTypes(
 			}
 			const shape = (shapesAt ??= knownArrayShapesAt(source, symbols, procedure, activity, optionBaseFor()))(stmt).get(lower);
 			if (shape) {
-				return { element: shape.origin === 'Split(...)' ? 'string' : 'variant', text: `'${name}', which holds an array from ${shape.origin}` };
+				return { element: shape.origin === 'Split(...)' ? 'string' : 'variant', text: t('vba.phrase.assignmentsTypes.holdsArrayFrom', { name, origin: shape.origin }) };
 			}
 			mentions ??= nameMentions(source, procedure, activity);
-			return mentions.get(lower) === 1 ? { element: 'empty', text: `'${name}', which is never assigned and so is Empty` } : undefined;
+			return mentions.get(lower) === 1 ? { element: 'empty', text: t('vba.phrase.assignmentsTypes.neverAssignedEmpty', { name }) } : undefined;
 		};
 		forEachStatement(member.body, (stmt) => {
 			for (const span of statementAndBranchSpans(stmt)) {
@@ -310,19 +310,19 @@ export function checkAssignmentTypes(
 				return undefined;
 			}
 			const valueSpan = { start: span.start + value[0].start, end: span.start + value[value.length - 1].end };
-			const label = `'${source.slice(valueSpan.start, valueSpan.end)}', which holds`;
+			const exprText = source.slice(valueSpan.start, valueSpan.end);
 			// `n = F()` with F a Function of the module returning "abc" (issue #448).
 			const called = functionResultAt(value, 0, knownFunctionResults(source, mod, activity), procedure, symbols);
 			if (called && called.end === value.length - 1) {
 				return called.result.kind === 'string'
-					? { type: 'String', label: `'${source.slice(valueSpan.start, valueSpan.end)}', which returns ${JSON.stringify(called.result.value)}`, span: valueSpan, stringValue: called.result.value }
+					? { type: 'String', label: t('vba.phrase.assignmentsTypes.exprReturnsValue', { expr: exprText, value: JSON.stringify(called.result.value) }), span: valueSpan, stringValue: called.result.value }
 					: undefined;
 			}
 			if (value.length === 1) {
 				const lower = tokenName(value[0])?.toLowerCase();
 				const known = lower ? (valuesAt ??= knownLocalLiteralValuesAt(source, procedure, symbols, activity))(stmt).get(lower) : undefined;
 				if (known?.kind === 'string' && !known.contentMutated) {
-					return { type: 'String', label: `${label} ${JSON.stringify(known.value)}`, span: valueSpan, stringValue: known.value as string };
+					return { type: 'String', label: t('vba.phrase.assignmentsTypes.exprHoldsValue', { expr: exprText, value: JSON.stringify(known.value) }), span: valueSpan, stringValue: known.value as string };
 				}
 				// A `String * 3` local named nowhere else holds three Chr(0),
 				// which convert to no number, Boolean or date (issue #451,
@@ -330,7 +330,7 @@ export function checkAssignmentTypes(
 				const local = lower ? localSymbolNamed(lower) : undefined;
 				const length = local?.kind === 'localVariable' && local.visibility !== 'Static' && !local.isArray && /^\d+$/.test(local.fixedLength ?? '') ? Number(local.fixedLength) : undefined;
 				if (length !== undefined && length >= 1 && length <= 65535 && (mentions ??= nameMentions(source, procedure, activity)).get(lower!) === 1) {
-					return { type: 'String', label: `'${value[0].rawText}', a String * ${length} never assigned, which holds ${length} Chr(0)`, span: valueSpan, stringValue: '\u0000'.repeat(length) };
+					return { type: 'String', label: t('vba.phrase.assignmentsTypes.fixedStringNeverAssigned', { name: value[0].rawText, length }), span: valueSpan, stringValue: '\u0000'.repeat(length) };
 				}
 				return undefined;
 			}
@@ -341,7 +341,16 @@ export function checkAssignmentTypes(
 			if (spelled) {
 				return spelled.standIn && normalizeType(expected) === 'date'
 					? undefined
-					: { type: 'String', label: spelled.standIn ? `${label} a Date written as text` : spelled.named !== undefined ? `${label} ${spelled.named}` : `${label} ${JSON.stringify(spelled.text)}`, span: valueSpan, stringValue: spelled.text };
+					: {
+						type: 'String',
+						label: spelled.standIn
+							? t('vba.phrase.assignmentsTypes.exprHoldsDateAsText', { expr: exprText })
+							: spelled.named !== undefined
+								? t('vba.phrase.assignmentsTypes.exprHoldsValue', { expr: exprText, value: spelled.named })
+								: t('vba.phrase.assignmentsTypes.exprHoldsValue', { expr: exprText, value: JSON.stringify(spelled.text) }),
+						span: valueSpan,
+						stringValue: spelled.text,
+					};
 			}
 			// `v = Array("1", "b")` then `n = v(1)` (issue #260).
 			written ??= elementsWrittenIn(source, procedure, activity);
@@ -351,7 +360,7 @@ export function checkAssignmentTypes(
 			const shapes = (shapesAt ??= knownArrayShapesAt(source, symbols, procedure, activity, optionBaseFor()))(stmt);
 			const element = elementOperandStartingAt(value, 0, shapes, optionBaseFor());
 			return element && element.last === value.length - 1 && typeof element.value === 'string'
-				? { type: 'String', label: `${label} ${JSON.stringify(element.value)}`, span: valueSpan, stringValue: element.value }
+				? { type: 'String', label: t('vba.phrase.assignmentsTypes.exprHoldsValue', { expr: exprText, value: JSON.stringify(element.value) }), span: valueSpan, stringValue: element.value }
 				: undefined;
 		}
 
@@ -373,7 +382,7 @@ export function checkAssignmentTypes(
 			if (expected && objectFactsFor(expected).verdict === 'argument') {
 				push(
 					'setRequired',
-					t('vba.diag.assignments.assignmentToRequiresSetTheDefault', { label: element.label, expected, arg: normalizeType(expected) === 'collection' ? 'Argument not optional' : 'Invalid use of property' }),
+					t('vba.diag.assignments.assignmentToRequiresSetTheDefault', { label: element.label, expected, arg: normalizeType(expected) === 'collection' ? t('vba.vbeError.argumentNotOptional') : t('vba.vbeError.invalidUseOfProperty') }),
 					element.span,
 				);
 			}
@@ -557,7 +566,7 @@ export function checkAssignmentTypes(
 						// A Collection says "Argument not optional"; Excel's
 						// collections, Hyperlinks and Workbooks among them, say
 						// "Invalid use of property" (issue #221, measured).
-						t('vba.diag.assignments.assignmentToRequiresSetTheDefault2', { name: assignment.name, expected, arg: normalizeType(expected) === 'collection' ? 'Argument not optional' : 'Invalid use of property' }),
+						t('vba.diag.assignments.assignmentToRequiresSetTheDefault2', { name: assignment.name, expected, arg: normalizeType(expected) === 'collection' ? t('vba.vbeError.argumentNotOptional') : t('vba.vbeError.invalidUseOfProperty') }),
 						assignment.span,
 					);
 				} else if (verdict === 'noDefault') {
@@ -570,10 +579,10 @@ export function checkAssignmentTypes(
 					const declared = procSym?.children?.find((child) => child.name.toLowerCase() === lower)
 						?? symbols.root.children?.find((child) => child.name.toLowerCase() === lower);
 					const error = state === 'unset'
-						? `It is still Nothing here, so this will raise Run-time error '91': Object variable or With block variable not set.`
+						? t('vba.phrase.assignmentsTypes.stillNothingError91')
 						: state === 'set' || declared?.isAutoInstantiated
-							? `This will raise Run-time error '438': Object doesn't support this property or method.`
-							: `This will raise Run-time error '438': Object doesn't support this property or method, or '91' while it is Nothing.`;
+							? t('vba.vbeError.runtimeError438Sentence')
+							: t('vba.phrase.assignmentsTypes.error438Or91WhileNothing');
 					push(
 						'setRequired',
 						t('vba.diag.assignments.assignmentToRequiresSetHasNo', { name: assignment.name, expected, error }),
@@ -673,7 +682,7 @@ export function checkAssignmentTypes(
 			if (nullSource && isKnownScalarType(normalizeType(expected) ?? '')) {
 				push(
 					'assignmentTypeMismatch',
-					t('vba.diag.assignments.assignmentToExpectsButNullCannot', { name: assignment.name, expected, name2: nullSource.name, arg: nullSource.returns ? 'returns Null' : 'holds Null here' }),
+					t('vba.diag.assignments.assignmentToExpectsButNullCannot', { name: assignment.name, expected, name2: nullSource.name, arg: nullSource.returns ? t('vba.phrase.assignmentsTypes.returnsNull') : t('vba.phrase.assignmentsTypes.holdsNullHere') }),
 					nullSource.span,
 				);
 				return;
@@ -693,7 +702,7 @@ export function checkAssignmentTypes(
 				if (reason) {
 					push(
 						'assignmentTypeMismatch',
-						t('vba.diag.assignments.assignmentToExpectsButHere', { name: assignment.name, expected, label: knownString.label, arg: reason.replace('This string literal', 'This string') }),
+						t('vba.diag.assignments.assignmentToExpectsButHere', { name: assignment.name, expected, label: knownString.label, arg: reason.replace(t('vba.phrase.assignmentsTypes.thisStringLiteral'), t('vba.phrase.assignmentsTypes.thisString')) }),
 						knownString.span,
 					);
 				}
@@ -711,7 +720,7 @@ export function checkAssignmentTypes(
 			const bounds = actual.numericConstantName !== undefined && actual.numericValue !== undefined ? numericLiteralBounds(normalizeType(expected) ?? '') : undefined;
 			push(
 				'assignmentTypeMismatch',
-				bounds ? t('vba.diag.assignments.assignmentToStoresWhichIsIn', { name: assignment.name, numericConstantName: actual.numericConstantName, numericValue: actual.numericValue, arg: /^[AEIOU]/.test(bounds.label) ? 'an' : 'a', label: bounds.label, min: bounds.min, max: bounds.max }) : t('vba.diag.assignments.assignmentToExpectsButGot2', { name: assignment.name, expected, label: actual.label, reason }),
+				bounds ? t('vba.diag.assignments.assignmentToStoresWhichIsIn', { name: assignment.name, numericConstantName: actual.numericConstantName, numericValue: actual.numericValue, label: formatLocalizedIndefinite(bounds.label), min: bounds.min, max: bounds.max }) : t('vba.diag.assignments.assignmentToExpectsButGot2', { name: assignment.name, expected, label: actual.label, reason }),
 				actual.span,
 			);
 		}

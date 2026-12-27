@@ -216,7 +216,7 @@ function startsDateLiteral(tokens: readonly VbaToken[], index: number): boolean 
 function dateLiteralProblem(raw: string): string | undefined {
 	const body = raw.slice(1, -1).trim();
 	if (body.length === 0) {
-		return 'is empty';
+		return t('vba.phrase.numericLiterals.dateIsEmpty');
 	}
 	// The time comes last: h:m[:s] with ':' or '.' between, or h and AM/PM.
 	// `#1.2.2000#` is such a time, and 2000 is no second.
@@ -226,13 +226,13 @@ function dateLiteralProblem(raw: string): string | undefined {
 		const minute = time[2] === undefined ? 0 : Number(time[2]);
 		const second = time[3] === undefined ? 0 : Number(time[3]);
 		if (hour > 23) {
-			return `names hour ${hour}; hours run 0 to 23`;
+			return t('vba.phrase.numericLiterals.dateInvalidHour', { hour });
 		}
 		if (minute > 59) {
-			return `names minute ${minute}; minutes run 0 to 59`;
+			return t('vba.phrase.numericLiterals.dateInvalidMinute', { minute });
 		}
 		if (second > 59) {
-			return `names second ${second}; seconds run 0 to 59`;
+			return t('vba.phrase.numericLiterals.dateInvalidSecond', { second });
 		}
 	}
 	const datePart = (time ? body.slice(0, time.index) : body).trim();
@@ -281,7 +281,7 @@ function datePartProblem(text: string): string | undefined {
 		month = Number(parts[1]);
 		day = Number(parts[2]);
 		if (month > 12) {
-			return `names month ${month}, which no calendar has`;
+			return t('vba.phrase.numericLiterals.dateInvalidMonth', { month });
 		}
 	} else {
 		month = Number(parts[0]);
@@ -293,22 +293,22 @@ function datePartProblem(text: string): string | undefined {
 			if (day <= 12) {
 				[month, day] = [day, month];
 			} else {
-				return `names month ${month}, which no calendar has`;
+				return t('vba.phrase.numericLiterals.dateInvalidMonth', { month });
 			}
 		}
 	}
 	const year = yearText === undefined ? undefined : Number(yearText);
 	if (year !== undefined && year > 9999) {
-		return 'names a year past 9999';
+		return t('vba.phrase.numericLiterals.dateYearPast9999');
 	}
 	if (month < 1) {
-		return 'names month 0';
+		return t('vba.phrase.numericLiterals.dateMonthZero');
 	}
 	// With no year, February may have 29 days.
 	const fullYear = year === undefined ? 2000 : yearText!.length <= 2 ? (year < 30 ? 2000 + year : 1900 + year) : year;
 	const daysInMonth = new Date(Date.UTC(fullYear, month, 0)).getUTCDate();
 	if (day < 1 || day > daysInMonth) {
-		return `names day ${day} in a month of ${daysInMonth} days`;
+		return t('vba.phrase.numericLiterals.dateInvalidDay', { day, daysInMonth });
 	}
 	return undefined;
 }

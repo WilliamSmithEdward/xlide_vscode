@@ -128,7 +128,7 @@ export function qualifiedModuleTracking(
 			if (key && state.get(key) === 'unset' && memberRead(toks, i)) {
 				report(
 					'objectVariableNotSet',
-					`Object variable '${objects.get(key)!.display}' is Nothing before member access. This will raise Run-time error '91': Object variable or With block variable not set.`,
+					t('vba.diag.objectState.objectVariableIsNothingBeforeMember', { name: objects.get(key)!.display }),
 					{ start: offset + toks[i].start, end: offset + toks[i + 2].end },
 				);
 			}
@@ -194,7 +194,7 @@ export function qualifiedModuleTracking(
 				if (key && state.get(key) === 'unset') {
 					report(
 						'objectVariableNotSet',
-						`Object variable '${objects.get(key)!.display}' is Nothing before With member access. This will raise Run-time error '91': Object variable or With block variable not set.`,
+						t('vba.phrase.objectStateFacts.nothingBeforeWithMember', { name: objects.get(key)!.display }),
 						{ start: node.span.start + header[1].start, end: node.span.start + header[3].end },
 					);
 				}
@@ -335,7 +335,7 @@ export function nothingResultMemberAccess(
 		out.push({
 			start: toks[i].start,
 			end: toks[end].end,
-			message: t('vba.diag.objectState.functionAndHasNoObjectTo', { name: fn.name, arg: setsNothing ? 'sets its result to Nothing' : 'never sets its result, so it returns Nothing', token: toks[end + 2].rawText }),
+			message: t('vba.diag.objectState.functionAndHasNoObjectTo', { name: fn.name, arg: setsNothing ? t('vba.phrase.objectStateFacts.setsResultToNothing') : t('vba.phrase.objectStateFacts.neverSetsResultNothing'), token: toks[end + 2].rawText }),
 		});
 	}
 	return out;

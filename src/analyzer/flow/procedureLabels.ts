@@ -20,6 +20,7 @@ import type {
 } from '../parser/nodes';
 import { isLeafStatement, procedureAtOffset } from '../parser/nodes';
 import type { ConditionalActivityTracker } from '../conditional/conditionalCompilation';
+import { t } from '../i18n';
 import { physicalLineSpanAtOffset } from '../../vbaSourceScan';
 
 export interface VbaProcedureLabel {
@@ -167,7 +168,7 @@ export function resolveProcedureLabelCompletions(
 		.map((label) => ({
 			label: label.text,
 			kind: label.kind,
-			detail: label.kind === 'line' ? 'Procedure line label' : 'Procedure label',
+			detail: label.kind === 'line' ? t('vba.label.procedureLineLabel') : t('vba.label.procedureLabel'),
 		}));
 }
 

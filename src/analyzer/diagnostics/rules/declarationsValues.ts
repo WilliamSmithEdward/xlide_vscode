@@ -281,12 +281,12 @@ function constNothingError(decl: VariableDeclNode, value: readonly VbaToken[]): 
 	}
 	const type = decl.asType?.trim().toLowerCase() ?? (decl.typeSuffix ? SUFFIX_CONST_TYPES[decl.typeSuffix] : undefined);
 	if (type === undefined) {
-		return 'Invalid data type for constant';
+		return t('vba.phrase.declarationsValues.invalidDataTypeForConstant');
 	}
 	if (type === 'variant') {
-		return 'Object variable or With block variable not set';
+		return t('vba.vbeError.objectVariableOrWithBlockNotSet');
 	}
-	return CONST_VALUE_TYPES.has(type) ? 'Invalid use of object' : undefined;
+	return CONST_VALUE_TYPES.has(type) ? t('vba.vbeError.invalidUseOfObject') : undefined;
 }
 
 /**
@@ -389,7 +389,7 @@ function argumentlessFunction(
 	for (let i = 0; i < toks.length; i++) {
 		const word = tokenText(toks[i]);
 		if (ARGUMENTLESS_FUNCTIONS.has(word) && !declared.has(word) && toks[i - 1]?.rawText !== '.') {
-			return { label: `'${toks[i].rawText}', a VBA function evaluated as the code runs,`, span: { start: base + toks[i].start, end: base + toks[i].end } };
+			return { label: t('vba.phrase.declarationsValues.runtimeVbaFunction', { name: toks[i].rawText }), span: { start: base + toks[i].start, end: base + toks[i].end } };
 		}
 	}
 	return undefined;
@@ -565,7 +565,7 @@ function nonConstantDefaultElement(
 			const closeIndex = matchParenFrom(tokens, i + 1);
 			const endTok = closeIndex >= 0 ? tokens[closeIndex] : tokens[i + 1];
 			return {
-				label: `the call '${tok.rawText}(...)'`,
+				label: t('vba.phrase.declarationsValues.theCall', { name: tok.rawText }),
 				span: { start: baseOffset + tok.start, end: baseOffset + endTok.end },
 			};
 		}
@@ -608,7 +608,7 @@ function parameterDefaultIncompatibilityReason(
 	objectType: ReturnType<typeof createObjectAssignmentTypeResolver>,
 ): string | undefined {
 	if (param.isArray && isKnownScalarDefaultType(actual.type)) {
-		return 'Optional array parameter defaults cannot be scalar values.';
+		return t('vba.phrase.declarationsValues.optionalArrayDefaultScalar');
 	}
 	const expectedRaw = param.asType;
 	if (!expectedRaw) {
@@ -625,7 +625,7 @@ function parameterDefaultIncompatibilityReason(
 	if (objectType(expectedRaw)) {
 		return undefined;
 	}
-	return 'This is a VBE compile error: Type mismatch.';
+	return t('vba.vbeError.compileErrorWithDetailSentence', { error: t('vba.vbeError.typeMismatch') });
 }
 
 function parameterDefaultExpectedLabel(param: ParameterNode): string {

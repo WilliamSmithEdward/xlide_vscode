@@ -28,6 +28,7 @@ import { splitTopLevelTokenGroups } from '../lexer/tokenHelpers';
 import type { VbaToken } from '../lexer/tokenKinds';
 import type { BodyNode, LeafStatementNode, Span } from '../parser/nodes';
 import { isLeafStatement } from '../parser/nodes';
+import { t } from '../i18n';
 import type { PushFn } from './analysisContext';
 import { stringLiteralValue } from './typeInference';
 import { VBA_WRITING_HEADS as WRITING_HEADS } from './vbaRuleTables';
@@ -655,7 +656,14 @@ export function checkEachCounterPass(
 				return;
 			}
 			seen.add(key);
-			push(rule, `On the ${pass.pass} pass of the ${counter.loop} loop, where '${counter.name}' is ${pass.value}: ${message}`, at, data);
+			push(
+				rule,
+				pass.pass === 'first'
+					? t('vba.direct.loopCounters.firstPass', { loop: counter.loop, name: counter.name, value: pass.value, message })
+					: t('vba.direct.loopCounters.lastPass', { loop: counter.loop, name: counter.name, value: pass.value, message }),
+				at,
+				data,
+			);
 		});
 	}
 }

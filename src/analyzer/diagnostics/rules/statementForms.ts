@@ -41,7 +41,7 @@ import {
 import { lateBoundReceiver, memberAssignmentTarget } from './assignments';
 import { resolveExactMemberCompletion } from '../typeInference';
 import { isParenlessArgumentStart } from './expressions';
-import { t } from '../../i18n';
+import { formatLocalizedIndefinite, t } from '../../i18n';
 
 /**
  * Whether the statement assigns to a member or an array element that takes any
@@ -418,7 +418,7 @@ export function checkStatementForms(
 						const through = argumentlessHostDefault(env.get(lower), memberCtx);
 						if (through) {
 							const typeName = env.get(lower)!;
-							push('argumentCount', t('vba.diag.statementForms.isWhoseDefaultMemberTakesNo', { name, arg: /^[aeiou]/i.test(typeName) ? 'an' : 'a', typeName, through }), at(i));
+							push('argumentCount', t('vba.diag.statementForms.isWhoseDefaultMemberTakesNo', { name, typeName: formatLocalizedIndefinite(typeName), through }), at(i));
 							continue;
 						}
 					}
@@ -428,19 +428,19 @@ export function checkStatementForms(
 						const typeName = env.get(lower)!;
 						// A Collection's is builtin-arguments' (issue #242).
 						if (valueCall && normalizeType(typeName) !== 'collection') {
-							push('collectionOperand', t('vba.diag.statementForms.isItsDefaultMemberItemNeeds', { name, arg: /^[aeiou]/i.test(typeName) ? 'an' : 'a', typeName, token: toks[i - 2].rawText }), at(i));
+							push('collectionOperand', t('vba.diag.statementForms.isItsDefaultMemberItemNeeds', { name, typeName: formatLocalizedIndefinite(typeName), token: toks[i - 2].rawText }), at(i));
 							continue;
 						}
 						const previous = i - 1 === eq ? undefined : toks[i - 1];
 						const operator = [toks[i + 1], previous].find((tok) => tok && ((tok.kind === 'operator' && SCALAR_OPERATORS.has(tok.rawText)) || tokenText(tok) === 'mod'));
 						if (operator) {
-							push('collectionOperand', t('vba.diag.statementForms.isItsDefaultMemberItemNeeds2', { name, arg: /^[aeiou]/i.test(typeName) ? 'an' : 'a', typeName, operator: operator.rawText }), at(i));
+							push('collectionOperand', t('vba.diag.statementForms.isItsDefaultMemberItemNeeds2', { name, typeName: formatLocalizedIndefinite(typeName), operator: operator.rawText }), at(i));
 							continue;
 						}
 						// `s = c` with s a String: the whole value of a Let into a
 						// typed value (issue #221).
 						if (target && i === eq + 1 && toks.length === eq + 2 && typedValue(target.name.toLowerCase())) {
-							push('collectionOperand', t('vba.diag.statementForms.isItsDefaultMemberItemNeeds3', { name, arg: /^[aeiou]/i.test(typeName) ? 'an' : 'a', typeName, name2: target.name }), at(i));
+							push('collectionOperand', t('vba.diag.statementForms.isItsDefaultMemberItemNeeds3', { name, typeName: formatLocalizedIndefinite(typeName), name2: target.name }), at(i));
 							continue;
 						}
 					}
@@ -453,11 +453,11 @@ export function checkStatementForms(
 						const operator = [toks[i + 1], previous].find((tok) => tok && ((tok.kind === 'operator' && SCALAR_OPERATORS.has(tok.rawText)) || tokenText(tok) === 'mod'));
 						const intoTyped = !operator && target && i === eq + 1 && toks.length === eq + 2 && typedValue(target.name.toLowerCase());
 						if (valueCall) {
-							push('collectionOperand', t('vba.diag.statementForms.isItsDefaultMemberHoldsAn', { name, arg: /^[aeiou]/i.test(typeName) ? 'an' : 'a', typeName, name2: holding.name, returns: holding.returns, token: toks[i - 2].rawText, type: valueCall === 'len' ? "Variable required - can't assign to this expression" : 'Type mismatch' }), at(i));
+							push('collectionOperand', t('vba.diag.statementForms.isItsDefaultMemberHoldsAn', { name, typeName: formatLocalizedIndefinite(typeName), name2: holding.name, returns: holding.returns, token: toks[i - 2].rawText, type: valueCall === 'len' ? t('vba.vbeError.variableRequiredCantAssign') : t('vba.vbeError.typeMismatch') }), at(i));
 							continue;
 						}
 						if (operator || intoTyped) {
-							push('collectionOperand', t('vba.diag.statementForms.isItsDefaultMemberHoldsAn2', { name, arg: /^[aeiou]/i.test(typeName) ? 'an' : 'a', typeName, name2: holding.name, returns: holding.returns, name3: operator ? `'${operator.rawText}' has no value to work on` : `it has no value for '${target!.name}' to take` }), at(i));
+							push('collectionOperand', t('vba.diag.statementForms.isItsDefaultMemberHoldsAn2', { name, typeName: formatLocalizedIndefinite(typeName), name2: holding.name, returns: holding.returns, name3: operator ? t('vba.direct.statementForms.operatorHasNoValue', { operator: operator.rawText }) : t('vba.direct.statementForms.noValueForTarget', { target: target!.name }) }), at(i));
 							continue;
 						}
 					}
@@ -726,7 +726,7 @@ function checkRemPlacement(
 		if (activity?.isInactive(rem)) {
 			return;
 		}
-		const error = inBody(rem.start) ? 'Syntax error' : 'Expected: end of statement';
+		const error = inBody(rem.start) ? t('vba.vbeError.syntaxError') : t('vba.vbeError.expectedEndOfStatement');
 		push('remAfterStatement', t('vba.diag.statementForms.remStartsACommentOnlyAt', { error }), remWord(rem));
 	};
 	for (const token of tokenizeCached(source)) {

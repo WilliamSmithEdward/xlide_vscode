@@ -1,5 +1,6 @@
 // Expression, member, arithmetic, and string-concatenation type inference.
 
+import { t } from '../i18n';
 import type { VbaToken } from '../lexer/tokenKinds';
 import { matchParenBackward as matchingOpenParenIndex } from '../lexer/tokenHelpers';
 import { matchParenFrom } from '../lexer/tokenHelpers';
@@ -183,7 +184,7 @@ function inferSignedNumericLiteral(
 		}
 		return {
 			type: 'Double',
-			label: `numeric literal ${sign}${literal.rawText}`,
+			label: t('vba.direct.typeInferenceExpressions.numericLiteral', { value: `${sign}${literal.rawText}` }),
 			span: { start: sliceStart + toks[0].start, end: sliceStart + literal.end },
 			numericText: `${sign}${literal.rawText}`,
 			floatValue: sign === '-' ? -magnitude : magnitude,
@@ -200,7 +201,7 @@ function inferSignedNumericLiteral(
 	const text = `${sign}${literal.rawText}`;
 	return {
 		type: 'Double',
-		label: `numeric literal ${text}`,
+		label: t('vba.direct.typeInferenceExpressions.numericLiteral', { value: text }),
 		span: { start: sliceStart + toks[0].start, end: sliceStart + literal.end },
 		numericValue: signed,
 		numericText: text,
@@ -227,7 +228,7 @@ function inferAtomicExpressionType(
 		switch (first.kind) {
 			case 'stringLiteral': {
 				const value = stringLiteralValue(first.rawText);
-				return { type: 'String', label: `String literal ${first.rawText}`, span, stringValue: value };
+				return { type: 'String', label: t('vba.direct.typeInferenceExpressions.stringLiteral', { value: first.rawText }), span, stringValue: value };
 			}
 			case 'integerLiteral':
 			case 'floatLiteral': {
@@ -240,7 +241,7 @@ function inferAtomicExpressionType(
 					: undefined;
 				return {
 					type: 'Double',
-					label: `numeric literal ${first.rawText}`,
+					label: t('vba.direct.typeInferenceExpressions.numericLiteral', { value: first.rawText }),
 					span,
 					numericValue,
 					numericText: first.rawText,
@@ -248,11 +249,11 @@ function inferAtomicExpressionType(
 				};
 			}
 			case 'dateLiteral':
-				return { type: 'Date', label: 'Date literal', span };
+				return { type: 'Date', label: t('vba.direct.typeInferenceExpressions.dateLiteral'), span };
 			case 'keyword': {
 				const word = first.rawText.toLowerCase();
 				if (word === 'true' || word === 'false') {
-					return { type: 'Boolean', label: 'Boolean literal', span };
+					return { type: 'Boolean', label: t('vba.direct.typeInferenceExpressions.booleanLiteral'), span };
 				}
 				if (word === 'nothing') {
 					return { type: 'Nothing', label: 'Nothing', span };
@@ -271,7 +272,7 @@ function inferAtomicExpressionType(
 		const declaredType = resolveExpressionType?.(name);
 		// A Const that holds a string literal converts as the literal does (issue #255).
 		if (declaredType?.resolved && declaredType.stringValue !== undefined) {
-			return { type: 'String', label: `constant '${name}' (${JSON.stringify(declaredType.stringValue)})`, span, stringValue: declaredType.stringValue };
+			return { type: 'String', label: t('vba.direct.typeInferenceExpressions.constantWithValue', { name, value: JSON.stringify(declaredType.stringValue) }), span, stringValue: declaredType.stringValue };
 		}
 		const type = declaredType?.resolved
 			? declaredType.asType
@@ -287,7 +288,7 @@ function inferAtomicExpressionType(
 		// global of the same name: `Set ws = ThisWorkbook` (issue #1494).
 		const document = documentModuleNamed(name, memberCtx);
 		if (document) {
-			return { type: document, label: `the document module ${document}`, span };
+			return { type: document, label: t('vba.direct.typeInferenceExpressions.documentModule', { name: document }), span };
 		}
 		const externalObject = inferBareExternalObjectExpressionType(
 			name,
@@ -341,7 +342,7 @@ function inferAtomicExpressionType(
 			if (first.length === 1 && tokenText(first[0]) === 'null') {
 				return {
 					type: 'Null',
-					label: `${callName.name}(Null), which is Null`,
+					label: t('vba.direct.typeInferenceExpressions.callNullIsNull', { name: callName.name }),
 					span: { start: span.start, end: sliceStart + toks[toks.length - 1].end },
 				};
 			}
@@ -510,7 +511,7 @@ function inferIntrinsicCverrErrorVariant(
 	}
 	return {
 		type: 'Error',
-		label: `${displayName}(...) Error Variant`,
+		label: t('vba.direct.typeInferenceExpressions.cverrErrorVariant', { name: displayName }),
 		span: spanForTokens(toks, sliceStart),
 	};
 }
@@ -711,7 +712,7 @@ function inferArithmeticExpressionType(
 	}
 	return {
 		type: 'Double',
-		label: 'numeric expression',
+		label: t('vba.direct.typeInferenceExpressions.numericExpression'),
 		span: spanForTokens(toks, sliceStart),
 	};
 }
@@ -782,7 +783,7 @@ function findNonnumericStringInArithmeticExpression(
 			if (isProvablyNonNumericString(value)) {
 				return {
 					type: 'String',
-					label: `nonnumeric string literal ${operand[0].rawText}`,
+					label: t('vba.direct.typeInferenceExpressions.nonnumericStringLiteral', { value: operand[0].rawText }),
 					span: { start: sliceStart + operand[0].start, end: sliceStart + operand[0].end },
 					stringValue: value,
 				};
@@ -826,7 +827,7 @@ function inferStringConcatenationExpressionType(
 	}
 	return {
 		type: 'String',
-		label: 'string concatenation expression',
+		label: t('vba.direct.typeInferenceExpressions.stringConcatenationExpression'),
 		span: spanForTokens(toks, sliceStart),
 	};
 }

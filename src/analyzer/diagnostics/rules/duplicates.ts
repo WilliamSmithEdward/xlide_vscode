@@ -25,7 +25,7 @@ import {
 	procedureSymbolFor,
 	type PushFn,
 } from '../analysisContext';
-import { t } from '../../i18n';
+import { joinLocalizedAnd, t } from '../../i18n';
 import {
 	declarationNameHit,
 	forEachUndeclaredReferenceSpan,
@@ -511,7 +511,7 @@ export function checkAmbiguousBareProcedureCalls(
 			if (call && callOwners) {
 				push(
 					'ambiguousProjectProcedure',
-					t('vba.diag.ambiguousProjectProcedureCall', { name: call.name, owners: callOwners.join(' and ') }),
+					t('vba.diag.ambiguousProjectProcedureCall', { name: call.name, owners: joinLocalizedAnd(callOwners) }),
 					call.nameSpan,
 				);
 			}
@@ -528,7 +528,7 @@ export function checkAmbiguousBareProcedureCalls(
 					}
 					push(
 						'ambiguousProjectProcedure',
-						t('vba.diag.ambiguousProjectPublicName', { name: tok.rawText, owners: owners.join(' and ') }),
+						t('vba.diag.ambiguousProjectPublicName', { name: tok.rawText, owners: joinLocalizedAnd(owners) }),
 						{ start: at, end: span.start + tok.end },
 					);
 				});

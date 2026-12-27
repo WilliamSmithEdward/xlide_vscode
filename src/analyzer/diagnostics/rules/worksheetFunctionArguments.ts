@@ -19,6 +19,7 @@ import { splitTopLevelTokenGroups } from '../../lexer/tokenHelpers';
 import type { VbaToken } from '../../lexer/tokenKinds';
 import { stringLiteralValue } from '../typeInference';
 import { matchParenFrom, tokenText } from '../walker';
+import { t } from '../../i18n';
 
 type Literal = number | string;
 
@@ -65,14 +66,16 @@ export function worksheetFunctionRefusal(name: string, args: readonly (readonly 
 	switch (name) {
 		case 'ln':
 		case 'log10':
-			return typeof a === 'number' && a <= 0 ? `${name === 'ln' ? 'Ln' : 'Log10'} has no value at ${a}: a logarithm takes a number above 0` : undefined;
+			return typeof a === 'number' && a <= 0
+				? t('vba.phrase.worksheetFunctionArguments.logarithmNonPositive', { fn: name === 'ln' ? 'Ln' : 'Log10', value: a })
+				: undefined;
 		case 'power':
 			if (typeof a === 'number' && typeof b === 'number') {
 				if (a < 0 && !Number.isInteger(b)) {
-					return `Power(${a}, ${b}) raises a negative number to a fractional power`;
+					return t('vba.phrase.worksheetFunctionArguments.powerNegativeFractional', { base: a, exponent: b });
 				}
 				if (a === 0 && b < 0) {
-					return `Power(0, ${b}) divides by zero`;
+					return t('vba.phrase.worksheetFunctionArguments.powerZeroNegative', { exponent: b });
 				}
 			}
 			return undefined;
@@ -82,21 +85,27 @@ export function worksheetFunctionRefusal(name: string, args: readonly (readonly 
 		case 'average':
 		case 'product': {
 			const text = values.find((value): value is string => typeof value === 'string' && !isNumericText(value));
-			return text !== undefined ? `${JSON.stringify(text)} is no number for the worksheet function to take` : undefined;
+			return text !== undefined ? t('vba.phrase.worksheetFunctionArguments.nonNumericString', { text: JSON.stringify(text) }) : undefined;
 		}
 		case 'dec2bin':
-			return typeof a === 'number' && Number.isInteger(a) && (a > 511 || a < -512) ? `Dec2Bin takes -512 to 511, and ${a} is outside that` : undefined;
+			return typeof a === 'number' && Number.isInteger(a) && (a > 511 || a < -512)
+				? t('vba.phrase.worksheetFunctionArguments.dec2BinOutOfRange', { value: a })
+				: undefined;
 		case 'large':
 		case 'small': {
 			const items = arrayLiteral(args[0]);
 			return items && typeof b === 'number' && Number.isInteger(b) && (b < 1 || b > items.length)
-				? `the array holds ${items.length} value${items.length === 1 ? '' : 's'}, so k = ${b} names none`
+				? (items.length === 1
+					? t('vba.phrase.worksheetFunctionArguments.kOutOfRangeSingular', { count: items.length, k: b })
+					: t('vba.phrase.worksheetFunctionArguments.kOutOfRangePlural', { count: items.length, k: b }))
 				: undefined;
 		}
 		case 'index': {
 			const items = arrayLiteral(args[0]);
 			return items && args.length === 2 && typeof b === 'number' && Number.isInteger(b) && b > items.length
-				? `the array holds ${items.length} value${items.length === 1 ? '' : 's'}, so index ${b} is past the end`
+				? (items.length === 1
+					? t('vba.phrase.worksheetFunctionArguments.indexPastEndSingular', { count: items.length, index: b })
+					: t('vba.phrase.worksheetFunctionArguments.indexPastEndPlural', { count: items.length, index: b }))
 				: undefined;
 		}
 		case 'match': {
@@ -106,7 +115,7 @@ export function worksheetFunctionRefusal(name: string, args: readonly (readonly 
 				return undefined;
 			}
 			const same = (item: Literal): boolean => (typeof a === 'string' && typeof item === 'string' ? a.toLowerCase() === item.toLowerCase() : a === item);
-			return items.some(same) ? undefined : `an exact Match finds ${JSON.stringify(a)} nowhere in the array`;
+			return items.some(same) ? undefined : t('vba.phrase.worksheetFunctionArguments.exactMatchNotFound', { value: JSON.stringify(a) });
 		}
 	}
 	return undefined;

@@ -20,6 +20,7 @@
 // that read an argument list skip a statement this module recognises, and
 // the malformed-statement rule reports the refused ones.
 
+import { t } from '../i18n';
 import type { Span } from '../parser/nodes';
 import { tokenizeCached } from '../lexer/tokenize';
 import type { VbaToken } from '../lexer/tokenKinds';
@@ -134,21 +135,31 @@ function drawingForm(all: readonly VbaToken[]): DrawingForm | undefined {
 		return undefined;
 	}
 	const at = (tok: VbaToken): Span => ({ start: tok.start, end: tok.end });
+	const methodName = toks[i].rawText;
 	// Only the qualified forms were measured refused.
-	const refused = !qualified ? undefined : shape.refused
-		?? (leadingDot && method !== 'print' ? `'.${toks[i].rawText}' after a With block's dot cannot take its special form: name the object, \`Me.${toks[i].rawText}\`. ${SYNTAX}` : undefined);
-	return {
+	const refusedFn = !qualified ? undefined : shape.refused
+		?? (leadingDot && method !== 'print'
+			? () => t('vba.direct.drawingForms.withDotSpecialForm', { method: methodName })
+			: undefined);
+	const form: DrawingForm = {
 		method,
 		name: at(toks[i]),
 		statement: { start: toks[0].start, end: toks[toks.length - 1].end },
 		formWords: shape.words.map(at),
-		...(refused ? { refused } : {}),
 	};
+	if (refusedFn) {
+		Object.defineProperty(form, 'refused', {
+			enumerable: true,
+			configurable: true,
+			get: refusedFn,
+		});
+	}
+	return form;
 }
 
 interface Shape {
 	words: VbaToken[];
-	refused?: string;
+	refused?: () => string;
 }
 
 /**
@@ -217,8 +228,6 @@ function trailingSlots(args: readonly VbaToken[], from: number): VbaToken[][] | 
 	return slots;
 }
 
-const SYNTAX = 'This is a VBE compile error: Syntax error.';
-
 function readShape(method: DrawingMethod, args: readonly VbaToken[], qualified: boolean): Shape | undefined {
 	const words: VbaToken[] = [];
 	switch (method) {
@@ -230,7 +239,7 @@ function readShape(method: DrawingMethod, args: readonly VbaToken[], qualified: 
 			}
 			const first = readPoint(args, 0, words);
 			if (first === args.length) {
-				return { words, refused: `Scale takes two points, \`(x1, y1)-(x2, y2)\`, or none to reset. ${SYNTAX}` };
+				return { words, refused: () => t('vba.direct.drawingForms.scalePoints') };
 			}
 			const second = first > 0 && args[first]?.rawText === '-' ? readPoint(args, first + 1, words) : -1;
 			return second === args.length ? { words } : undefined;
@@ -242,12 +251,13 @@ function readShape(method: DrawingMethod, args: readonly VbaToken[], qualified: 
 			}
 			const end = readPoint(args, 0, words);
 			if (end < 0) {
+				const displayMethod = method === 'circle' ? 'Circle' : 'PSet';
 				return qualified
-					? { words, refused: `${method === 'circle' ? 'Circle' : 'PSet'} takes its point in parentheses, \`(x, y)\` or \`Step(x, y)\`. ${SYNTAX}` }
+					? { words, refused: () => t('vba.direct.drawingForms.pointInParentheses', { method: displayMethod }) }
 					: undefined;
 			}
 			if (method === 'circle' && end === args.length) {
-				return { words, refused: `Circle takes a radius after its center: \`(x, y), radius\`. ${SYNTAX}` };
+				return { words, refused: () => t('vba.direct.drawingForms.circleNeedsRadius') };
 			}
 			return trailingSlots(args, end) ? { words } : undefined;
 		}
@@ -259,16 +269,16 @@ function readShape(method: DrawingMethod, args: readonly VbaToken[], qualified: 
 					return undefined;
 				}
 				if (args[at]?.rawText !== '-') {
-					return { words, refused: `Line draws to a second point: \`(x1, y1)-(x2, y2)\`, or \`-(x2, y2)\` from the last one. ${SYNTAX}` };
+					return { words, refused: () => t('vba.direct.drawingForms.lineSecondPoint') };
 				}
 			}
 			const end = readPoint(args, at + 1, words);
 			if (end < 0) {
-				return { words, refused: `Line draws to a second point in parentheses, \`-(x2, y2)\` or \`-Step(x2, y2)\`. ${SYNTAX}` };
+				return { words, refused: () => t('vba.direct.drawingForms.lineSecondPointParens') };
 			}
 			const slots = trailingSlots(args, end);
 			if (!slots || slots.length > 2) {
-				return { words, refused: `Line takes a color and the B or BF flag after its points, and nothing more. ${SYNTAX}` };
+				return { words, refused: () => t('vba.direct.drawingForms.lineTrailingArgs') };
 			}
 			const flag = slots[1];
 			if (flag && flag.length > 0) {
@@ -278,7 +288,7 @@ function readShape(method: DrawingMethod, args: readonly VbaToken[], qualified: 
 					if (flag.length === 1) {
 						words.push(flag[0]);
 					}
-					return { words, refused: `Line's last argument is the flag B, a box, or BF, a filled box. ${SYNTAX}` };
+					return { words, refused: () => t('vba.direct.drawingForms.lineFlagInvalid') };
 				}
 				words.push(flag[0]);
 			}

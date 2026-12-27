@@ -23,7 +23,7 @@ import type { buildModuleSymbols } from '../../symbols/buildModuleSymbols';
 import type { VbaProcedureSignature, VbaSymbol } from '../../symbols/symbolModel';
 import { procedureSymbolFor, type PushFn } from '../analysisContext';
 import { extractCall, extractQualifiedCall, isNamedSlot } from '../callExtraction';
-import { capitalizeWord as capitalize, indefiniteArticle as article } from '../vbaRuleTables';
+import { capitalizeWord as capitalize } from '../vbaRuleTables';
 import { VBA_WHOLE_NUMBER_TYPES as WHOLE } from '../../runtime/vbaScalarAliases';
 import { qualifiedProcedureKey } from '../../symbols/symbolModel';
 import {
@@ -112,7 +112,10 @@ export function checkLongLongNarrowing(
 				const lower = target.name.toLowerCase();
 				const type = primitiveType(lower === member.name.toLowerCase() ? member.returnType : env.get(lower));
 				if (type && NARROW.has(type) && !arrays.has(lower) && wide(target.valueTokens)) {
-					report(target.valueTokens, span.start, `'${target.name}', ${article(type)} ${capitalize(type)},`);
+					const targetWhere = type === 'integer'
+						? t('vba.phrase.longLongNarrowing.targetAnType', { name: target.name, type: capitalize(type) })
+						: t('vba.phrase.longLongNarrowing.targetAType', { name: target.name, type: capitalize(type) });
+					report(target.valueTokens, span.start, targetWhere);
 				}
 			}
 			// `a(q)` and `ReDim a(q)`: an index or a bound.
@@ -126,7 +129,13 @@ export function checkLongLongNarrowing(
 					const bounds = splitTopLevelTokenGroups(slot, 0, 'to');
 					for (const bound of bounds.length > 0 ? bounds : [slot]) {
 						if (bound.length > 0 && wide(bound)) {
-							report(bound, span.start, tokenText(toks[0]) === 'redim' ? 'an array bound' : 'an array index');
+							report(
+								bound,
+								span.start,
+								tokenText(toks[0]) === 'redim'
+									? t('vba.phrase.longLongNarrowing.arrayBound')
+									: t('vba.phrase.longLongNarrowing.arrayIndex'),
+							);
 						}
 					}
 				}
@@ -159,7 +168,13 @@ export function checkLongLongNarrowing(
 						const copied = (call.argumentsParenthesized === true && call.slots.length === 1)
 							|| (value[0]?.rawText === '(' && matchParenFrom(value, 0) === value.length - 1);
 						if (param && (!param.byRef || copied) && type && NARROW.has(type) && value.length > 0 && wide(value)) {
-							report(value, base, `the ${param.byRef ? '' : 'ByVal '}${capitalize(type)} '${param.name}' of '${signature.name}'`);
+							report(
+								value,
+								base,
+								param.byRef
+									? t('vba.phrase.longLongNarrowing.paramOfProcedure', { type: capitalize(type), paramName: param.name, signatureName: signature.name })
+									: t('vba.phrase.longLongNarrowing.byValParamOfProcedure', { type: capitalize(type), paramName: param.name, signatureName: signature.name }),
+							);
 						}
 					});
 					continue;
@@ -176,7 +191,7 @@ export function checkLongLongNarrowing(
 				const slots = close > open ? splitTopLevelTokenGroups(toks, open + 1, ',', close) : [];
 				for (const slot of wholeNumberArguments(name, slots, host)) {
 					if (wide(slot)) {
-						report(slot, span.start, `${name}'s whole-number argument`);
+						report(slot, span.start, t('vba.phrase.longLongNarrowing.wholeNumberArgument', { name }));
 					}
 				}
 			});
@@ -203,7 +218,7 @@ export function checkLongLongNarrowing(
 					for (const [from, end] of [[eq + 1, to], [to + 1, step > 0 ? step : toks.length], ...(step > 0 ? [[step + 1, toks.length]] : [])]) {
 						const part = toks.slice(from, end);
 						if (eq > 0 && to > eq && part.length > 0 && wide(part)) {
-							report(part, header.start, `the Long counter '${node.controlVariable}'`);
+							report(part, header.start, t('vba.phrase.longLongNarrowing.longCounter', { name: node.controlVariable }));
 						}
 					}
 				}

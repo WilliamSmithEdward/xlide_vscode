@@ -56,6 +56,8 @@ jobs:
         run: npm run format:check
       - name: Check dead code and unused exports
         run: npm run knip
+      - name: Check i18n catalog completeness and hardcoded English strings
+        run: npm run check:i18n
       - name: Check llms.txt index freshness
         run: npm run llms:check
 

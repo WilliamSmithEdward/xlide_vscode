@@ -46,7 +46,6 @@ import {
 	forEachVariableGroup,
 	isInactiveNode,
 	matchParenFrom,
-	pluralizeCount,
 	statementTokens,
 	statementTokensAfterLeadingLabel,
 	tokenName,
@@ -936,7 +935,7 @@ function redimPreserveDimensionMismatch(
 			if (movesLower(previous.dimensions[i], current.dimensions[i])) {
 				const lower = previous.dimensions[i].lowerValue ?? base;
 				const now = current.dimensions[i].lowerValue ?? base;
-				return `The lower bound of dimension ${i + 1} changes under Preserve, from ${lower} to ${now}: a bound written without one takes the Option Base.`;
+				return t('vba.phrase.arraysRedim.preserveLowerBoundOptionBase', { dimension: i + 1, lower, now });
 			}
 		}
 	}
@@ -945,7 +944,9 @@ function redimPreserveDimensionMismatch(
 		current.dimensions.length > 0 &&
 		previous.dimensions.length !== current.dimensions.length
 	) {
-		return `Previous ReDim has ${pluralizeCount(previous.dimensions.length, 'dimension')}, but this ReDim Preserve has ${current.dimensions.length}.`;
+		return previous.dimensions.length === 1
+			? t('vba.phrase.arraysRedim.preserveDimensionCountOne', { previousCount: previous.dimensions.length, currentCount: current.dimensions.length })
+			: t('vba.phrase.arraysRedim.preserveDimensionCountMany', { previousCount: previous.dimensions.length, currentCount: current.dimensions.length });
 	}
 	const comparableCount = Math.min(previous.dimensions.length, current.dimensions.length) - 1;
 	for (let i = 0; i < comparableCount; i++) {
@@ -953,14 +954,14 @@ function redimPreserveDimensionMismatch(
 		const currDim = current.dimensions[i];
 		if (prevDim?.upperValue !== undefined && currDim?.upperValue !== undefined) {
 			if ((prevDim.lowerValue ?? base) !== (currDim.lowerValue ?? base) || prevDim.upperValue !== currDim.upperValue) {
-				return `Dimension ${i + 1} changes before the final dimension.`;
+				return t('vba.phrase.arraysRedim.preserveBeforeFinalDimension', { dimension: i + 1 });
 			}
 			continue;
 		}
 		const before = prevDim?.key;
 		const after = currDim?.key;
 		if (before && after && before !== after) {
-			return `Dimension ${i + 1} changes before the final dimension.`;
+			return t('vba.phrase.arraysRedim.preserveBeforeFinalDimension', { dimension: i + 1 });
 		}
 	}
 	const finalIndex = Math.min(previous.dimensions.length, current.dimensions.length) - 1;
@@ -969,13 +970,13 @@ function redimPreserveDimensionMismatch(
 		const currFinal = current.dimensions[finalIndex];
 		if (prevFinal?.lowerValue !== undefined && currFinal?.lowerValue !== undefined) {
 			if (prevFinal.lowerValue !== currFinal.lowerValue) {
-				return `The lower bound of dimension ${finalIndex + 1} changes under Preserve.`;
+				return t('vba.phrase.arraysRedim.preserveFinalLowerBound', { dimension: finalIndex + 1 });
 			}
 		} else {
 			const beforeLower = prevFinal?.lowerKey;
 			const afterLower = currFinal?.lowerKey;
 			if (beforeLower && afterLower && beforeLower !== afterLower) {
-				return `The lower bound of dimension ${finalIndex + 1} changes under Preserve.`;
+				return t('vba.phrase.arraysRedim.preserveFinalLowerBound', { dimension: finalIndex + 1 });
 			}
 		}
 	}

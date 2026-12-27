@@ -83,7 +83,9 @@ export function checkVariantValueMisuse(
 		const valuesAt = knownLocalLiteralValuesAt(source, member, symbols, activity);
 		const shapesAt = knownArrayShapesAt(source, symbols, member, activity, optionBase);
 		const scalarsFor = memoByIdentity((values: ReadonlyMap<string, KnownLocalValue>) => pickedValues(values, (lower, value) => (value.origin === 'literal' && isVariant(lower)
-			? (value.kind === 'string' ? `the string "${value.value}"` : `the number ${value.value}`)
+			? (value.kind === 'string'
+				? t('vba.phrase.variantValues.theString', { value: value.value })
+				: t('vba.phrase.variantValues.theNumber', { value: value.value }))
 			: undefined)));
 		// One cell's value is no array, whatever it holds: `v = Range("A1").Value`
 		// then `v(1, 1)` or `UBound(v)` raises 13 (issue #278, measured in Excel 16.0).
@@ -93,7 +95,7 @@ export function checkVariantValueMisuse(
 			const held = (reaching ??= straightLineAssignments(source, member.body, activity)).get(stmt);
 			const get = (lower: string): string | undefined => {
 				const toks = held?.get(lower);
-				return toks && isVariant(lower) && singleCellValue(toks.filter((tok) => tok.kind !== 'comment')) ? "one cell's value, which is no array" : undefined;
+				return toks && isVariant(lower) && singleCellValue(toks.filter((tok) => tok.kind !== 'comment')) ? t('vba.phrase.variantValues.oneCellValue') : undefined;
 			};
 			return { get, has: (lower) => get(lower) !== undefined };
 		};
@@ -209,7 +211,7 @@ export function checkVariantValueMisuse(
 			if (held.length === 1 && tokenText(held[0]) === 'null') {
 				return 'Null';
 			}
-			return tokenText(held[0]) === 'cverr' && held[1]?.rawText === '(' ? 'an error value from CVErr' : undefined;
+			return tokenText(held[0]) === 'cverr' && held[1]?.rawText === '(' ? t('vba.phrase.variantValues.errorValueFromCVErr') : undefined;
 		};
 		// `For Each v In c` over a Collection leaves v Empty when it ends (issue
 		// #612, measured in Excel 16.0), until the next line that names v.
@@ -275,7 +277,7 @@ export function checkVariantValueMisuse(
 					const memberFirst = first !== undefined && statementTokens(source, first.span)[0]?.rawText === '.';
 					if (lower && isVariant(lower) && memberFirst) {
 						const scalar = scalarsFor(valuesAt(node)).get(lower) ?? cellScalarsAt(node).get(lower)
-							?? (emptyAfterEach(lower, header.start) ? 'Empty, as the For Each above left it' : undefined);
+							?? (emptyAfterEach(lower, header.start) ? t('vba.phrase.variantValues.emptyAfterForEach') : undefined);
 						const at = { start: header.start + toks[1].start, end: header.start + toks[1].end };
 						if (scalar) {
 							push('variantValueMisuse', t('vba.diag.variantValues.holdsHereNotAnObjectFor', { token: toks[1].rawText, scalar }), at);
@@ -388,11 +390,11 @@ export function checkVariantValueMisuse(
 						continue;
 					}
 					if (isOperand) {
-						push('variantValueMisuse', t('vba.diag.variantValues.holdsHereNotAnObjectFor3', { token: toks[i].rawText, arg: scalar ?? `an array from ${array}` }), at);
+						push('variantValueMisuse', t('vba.diag.variantValues.holdsHereNotAnObjectFor3', { token: toks[i].rawText, arg: scalar ?? t('vba.phrase.variantValues.anArrayFrom', { origin: array }) }), at);
 						continue;
 					}
 					if (next?.rawText === '.' && tokenName(toks[i + 2])) {
-						const holds = scalar ?? `an array from ${array}`;
+						const holds = scalar ?? t('vba.phrase.variantValues.anArrayFrom', { origin: array });
 						push('variantValueMisuse', t('vba.diag.variantValues.holdsHereWhichHasNoMembers', { token: toks[i].rawText, holds }), at);
 						continue;
 					}
@@ -442,9 +444,11 @@ export function checkVariantValueMisuse(
 			}
 			const value = valuesAt(loop).get(lower);
 			const holds = value?.kind === 'empty'
-				? 'nothing (it is never assigned, so it is Empty)'
+				? t('vba.phrase.variantValues.nothingEmpty')
 				: value?.origin === 'literal'
-					? (value.kind === 'string' ? `the string "${value.value}"` : `the number ${value.value}`)
+					? (value.kind === 'string'
+						? t('vba.phrase.variantValues.theString', { value: value.value })
+						: t('vba.phrase.variantValues.theNumber', { value: value.value }))
 					: cellScalarsAt(loop).get(lower);
 			if (holds) {
 				push('variantValueMisuse', t('vba.diag.variantValues.holdsHereWhichForEachCannot', { arg: loop.sourceExpression!.trim(), holds }), loop.sourceExpressionSpan);

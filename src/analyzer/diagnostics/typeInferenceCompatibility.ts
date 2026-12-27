@@ -1,5 +1,6 @@
 // Scalar, numeric-overflow, and object assignment compatibility and host default queries.
 
+import { t } from '../i18n';
 import type { HostMember } from '../host/excelObjectModel';
 import { HOST_DEFAULT_MEMBERS } from '../host/hostDefaultMembers';
 import { bankersRound } from '../constants/integerConstantExpression';
@@ -37,15 +38,15 @@ export function incompatibilityReason(
 	const expected = isKnownEnumType(expectedRaw, memberCtx) ? 'long' : resolveScalarPrimitiveType(rawExpected);
 	const actualType = isKnownEnumType(actual.type, memberCtx) ? 'long' : resolveScalarPrimitiveType(rawActual);
 	if (actualType === 'error' && isKnownScalarType(expected)) {
-		return "An Error Variant cannot be coerced to this scalar type. This will raise Run-time error '13': Type mismatch.";
+		return t('vba.direct.typeInferenceCompatibility.errorVariantToScalar');
 	}
 	if (actualType === 'null' && isKnownScalarType(expected)) {
-		return "Null cannot be coerced to this scalar type. This will raise Run-time error '94': Invalid use of Null.";
+		return t('vba.direct.typeInferenceCompatibility.nullToScalar');
 	}
 	if (expected === 'object') {
 		return actualType === 'nothing' || actualType === 'object' || !isKnownScalarType(actualType)
 			? undefined
-			: 'An object parameter requires an object value.';
+			: t('vba.direct.typeInferenceCompatibility.objectParamRequiresObject');
 	}
 	if (isNumericType(expected)) {
 		const overflow = numericLiteralOverflowReason(expected, actual);
@@ -61,12 +62,18 @@ export function incompatibilityReason(
 			const verdict = numericStringVerdict(actual.stringValue);
 			if (verdict.kind === 'invalid') {
 				return actual.heldBy !== undefined
-					? `'${actual.heldBy}' holds ${JSON.stringify(actual.stringValue)} here, which converts to no number. This will raise Run-time error '13': Type mismatch.`
-					: "This string literal cannot be converted to a numeric value. This will raise Run-time error '13': Type mismatch.";
+					? t('vba.direct.typeInferenceCompatibility.heldStringNotNumeric', { heldBy: actual.heldBy, value: JSON.stringify(actual.stringValue) })
+					: t('vba.direct.typeInferenceCompatibility.stringLiteralNotNumeric');
 			}
 			const bounds = verdict.value === undefined ? undefined : numericLiteralBounds(expected);
 			if (bounds && (verdict.value! < bounds.min || verdict.value! > bounds.max)) {
-				return `The string ${JSON.stringify(actual.stringValue)} converts to ${verdict.value}, outside the ${bounds.label} range ${bounds.min} to ${bounds.max}. This will raise Run-time error '6': Overflow.`;
+				return t('vba.direct.typeInferenceCompatibility.stringNumericOverflow', {
+					value: JSON.stringify(actual.stringValue),
+					numericValue: verdict.value!,
+					typeLabel: bounds.label,
+					min: bounds.min,
+					max: bounds.max,
+				});
 			}
 		}
 		return undefined;
@@ -78,13 +85,13 @@ export function incompatibilityReason(
 		// A String whose value is not known may be "True" or "5", which
 		// convert (measured in Excel 16.0).
 		if (actualType === 'string' && actual.stringValue !== undefined && isInvalidBooleanString(actual.stringValue)) {
-			return "This string literal cannot be converted to Boolean. This will raise Run-time error '13': Type mismatch.";
+			return t('vba.direct.typeInferenceCompatibility.stringLiteralNotBoolean');
 		}
 		return undefined;
 	}
 	if (expected === 'date' && actualType === 'string' && actual.stringValue !== undefined) {
 		return isInvalidDateString(actual.stringValue)
-			? "This string literal cannot be converted to a Date. This will raise Run-time error '13': Type mismatch."
+			? t('vba.direct.typeInferenceCompatibility.stringLiteralNotDate')
 			: undefined;
 	}
 	if (expected === 'string') {
@@ -110,10 +117,21 @@ function numericLiteralOverflowReason(
 	// A resolved named constant must not be described as a "numeric literal"; name
 	// the constant and show its value instead.
 	if (actual.numericConstantName !== undefined) {
-		return `The value of constant '${actual.numericConstantName}' (${actual.numericValue}) is outside the ${bounds.label} range ${bounds.min} to ${bounds.max}. This will raise Run-time error '6': Overflow.`;
+		return t('vba.direct.typeInferenceCompatibility.constantNumericOverflow', {
+			name: actual.numericConstantName,
+			value: actual.numericValue,
+			typeLabel: bounds.label,
+			min: bounds.min,
+			max: bounds.max,
+		});
 	}
 	const literal = actual.numericText ?? String(actual.numericValue);
-	return `${heldOrLiteral(actual, literal)} is outside the ${bounds.label} range ${bounds.min} to ${bounds.max}. This will raise Run-time error '6': Overflow.`;
+	return t('vba.direct.typeInferenceCompatibility.numericOverflow', {
+		subject: heldOrLiteral(actual, literal),
+		typeLabel: bounds.label,
+		min: bounds.min,
+		max: bounds.max,
+	});
 }
 
 /**
@@ -130,8 +148,10 @@ function floatLiteralOverflowReason(expected: string, actual: InferredArgumentTy
 		if (rounded < 2 ** 63 && rounded >= -(2 ** 63)) {
 			return undefined;
 		}
-		const label = expected === 'longptr' ? 'LongPtr' : 'LongLong';
-		return `${heldOrLiteral(actual, String(actual.numericText ?? actual.floatValue))} is outside the ${label} range${expected === 'longptr' ? ', at most' : ''} -9223372036854775808 to 9223372036854775807. This will raise Run-time error '6': Overflow.`;
+		const subject = heldOrLiteral(actual, String(actual.numericText ?? actual.floatValue));
+		return expected === 'longptr'
+			? t('vba.direct.typeInferenceCompatibility.longPtrOverflow', { subject })
+			: t('vba.direct.typeInferenceCompatibility.longLongOverflow', { subject });
 	}
 	if (actual.floatValue === undefined || (expected !== 'byte' && expected !== 'integer' && expected !== 'long')) {
 		return undefined;
@@ -141,13 +161,17 @@ function floatLiteralOverflowReason(expected: string, actual: InferredArgumentTy
 	if (rounded >= bounds.min && rounded <= bounds.max) {
 		return undefined;
 	}
-	const shown = rounded === actual.floatValue ? '' : `, which VBA rounds to ${rounded},`;
-	return `${heldOrLiteral(actual, String(actual.numericText ?? actual.floatValue))}${shown} is outside the ${bounds.label} range ${bounds.min} to ${bounds.max}. This will raise Run-time error '6': Overflow.`;
+	const subject = heldOrLiteral(actual, String(actual.numericText ?? actual.floatValue));
+	return rounded === actual.floatValue
+		? t('vba.direct.typeInferenceCompatibility.numericOverflow', { subject, typeLabel: bounds.label, min: bounds.min, max: bounds.max })
+		: t('vba.direct.typeInferenceCompatibility.floatRoundedOverflow', { subject, rounded, typeLabel: bounds.label, min: bounds.min, max: bounds.max });
 }
 
 /** "The numeric literal 5", or "The value 5 that 'a' holds here" for a local's known value. */
 function heldOrLiteral(actual: InferredArgumentType, text: string): string {
-	return actual.heldBy !== undefined ? `The value ${text} that '${actual.heldBy}' holds here` : `The numeric literal ${text}`;
+	return actual.heldBy !== undefined
+		? t('vba.direct.typeInferenceCompatibility.heldValueSubject', { value: text, heldBy: actual.heldBy })
+		: t('vba.direct.typeInferenceCompatibility.numericLiteralSubject', { value: text });
 }
 
 export function numericLiteralBounds(
@@ -571,21 +595,28 @@ function libraryObjectType(type: string | undefined): string | undefined {
  * index DAO checks for itself. Measured in Access 16.0 with the database
  * held (issue #464); a type not measured is undefined.
  */
-const DAO_WHOLE_VALUE_ERRORS: Readonly<Record<string, string>> = {
-	'DAO.Database': `'3001': Invalid argument`,
-	'DAO.Fields': `'3001': Invalid argument`,
-	'DAO.Properties': `'3001': Invalid argument`,
-	'DAO.QueryDefs': `'3001': Invalid argument`,
-	'DAO.Recordset': `'3001': Invalid argument`,
-	'DAO.Recordset2': `'3001': Invalid argument`,
-	'DAO.TableDef': `'450': Wrong number of arguments or invalid property assignment`,
-	'DAO.TableDefs': `'3001': Invalid argument`,
-	'DAO.Workspace': `'3001': Invalid argument`,
+const DAO_WHOLE_VALUE_ERROR_KIND: Readonly<Record<string, '3001' | '450'>> = {
+	'DAO.Database': '3001',
+	'DAO.Fields': '3001',
+	'DAO.Properties': '3001',
+	'DAO.QueryDefs': '3001',
+	'DAO.Recordset': '3001',
+	'DAO.Recordset2': '3001',
+	'DAO.TableDef': '450',
+	'DAO.TableDefs': '3001',
+	'DAO.Workspace': '3001',
 };
 
 export function daoWholeValueError(type: string | undefined): string | undefined {
 	const library = libraryObjectType(type);
-	return library ? DAO_WHOLE_VALUE_ERRORS[library] : undefined;
+	const kind = library ? DAO_WHOLE_VALUE_ERROR_KIND[library] : undefined;
+	if (kind === '3001') {
+		return t('vba.vbeError.invalidArgument3001');
+	}
+	if (kind === '450') {
+		return t('vba.vbeError.runtimeError450Code');
+	}
+	return undefined;
 }
 
 /**
@@ -771,10 +802,10 @@ export function objectAssignmentIncompatibilityReason(
 		// of the project: 13 (issue #685, measured in Excel 16.0).
 		const scripting = /^scripting\.(\w+)$/.exec(actualType);
 		if (scripting) {
-			return expected.key !== actualType && expected.key !== scripting[1] ? `This object type is not compatible with ${expected.display}.` : undefined;
+			return expected.key !== actualType && expected.key !== scripting[1] ? t('vba.direct.typeInferenceCompatibility.incompatibleObjectType', { expected: expected.display }) : undefined;
 		}
 		// ActiveSheet, a Worksheet or a Chart: anything else refuses it (issue #685).
-		return actualType === 'worksheet or chart' && !/(^|\.)(worksheet|chart)$/.test(expected.key) ? `This object type is not compatible with ${expected.display}.` : undefined;
+		return actualType === 'worksheet or chart' && !/(^|\.)(worksheet|chart)$/.test(expected.key) ? t('vba.direct.typeInferenceCompatibility.incompatibleObjectType', { expected: expected.display }) : undefined;
 	}
 	if (actualObject.kind === 'generic' && actualObject.key === 'object') {
 		return undefined;
@@ -794,7 +825,7 @@ export function objectAssignmentIncompatibilityReason(
 			? implementsType(project, { kind: 'generic', display: 'Collection', key: 'collection' })
 			: project.implements.some((name) => name.toLowerCase() === 'collection'))
 			? undefined
-			: `This object type is not compatible with ${expected.display}.`;
+			: t('vba.direct.typeInferenceCompatibility.incompatibleObjectType', { expected: expected.display });
 	}
 	if (actualObject.kind === 'host' && expected.kind === 'host' && hostValueCanBeOfType(actualObject.key, expected.key)) {
 		return undefined;
@@ -819,7 +850,7 @@ export function objectAssignmentIncompatibilityReason(
 	if (documentClass && (expected.kind === 'host' || expected.kind === 'project')) {
 		return expected.kind === 'host' && (documentClass === expected.key || HOST_VALUES_ALSO_OF_TYPE.get(documentClass) === expected.key)
 			? undefined
-			: `This object type is not compatible with ${expected.display}.`;
+			: t('vba.direct.typeInferenceCompatibility.incompatibleObjectType', { expected: expected.display });
 	}
 	// A Set between two class types is checked when it runs, by QueryInterface,
 	// so it compiles whenever the object could support the target (issue #109).
@@ -830,7 +861,7 @@ export function objectAssignmentIncompatibilityReason(
 		&& projectTypesCanShareInstance(expected, actualObject, memberCtx, shareInterfaces, implementsType)) {
 		return undefined;
 	}
-	return `This object type is not compatible with ${expected.display}.`;
+	return t('vba.direct.typeInferenceCompatibility.incompatibleObjectType', { expected: expected.display });
 }
 
 /**

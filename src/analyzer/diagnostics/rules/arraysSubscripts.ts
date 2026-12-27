@@ -44,7 +44,6 @@ import {
 	forEachStatement,
 	forEachStatementWithHeaders,
 	matchParenFrom,
-	pluralizeCount,
 	statementTokens,
 	statementTokensAfterLeadingLabel,
 	tokenName,
@@ -108,16 +107,26 @@ function subscriptDetail(value: number, dim: ArrayDimensionBound, index: number,
 	if (value >= dim.lower && value <= dim.upper) {
 		return undefined;
 	}
-	const which = dims > 1 ? ` in dimension ${index + 1}` : '';
+	const multiDim = dims > 1;
+	const dimension = index + 1;
 	if (dim.upper < dim.lower) {
-		return `has no element to reach${which}: the array is empty (UBound ${dim.upper})`;
+		return multiDim
+			? t('vba.phrase.arraysSubscripts.emptyArrayInDim', { dimension, upper: dim.upper })
+			: t('vba.phrase.arraysSubscripts.emptyArray', { upper: dim.upper });
 	}
 	if (value > dim.upper) {
-		return `is above the upper bound ${dim.upper}${which}`;
+		return multiDim
+			? t('vba.phrase.arraysSubscripts.aboveUpperBoundInDim', { upper: dim.upper, dimension })
+			: t('vba.phrase.arraysSubscripts.aboveUpperBound', { upper: dim.upper });
 	}
-	return dim.explicitLower
-		? `is below the lower bound ${dim.lower}${which}`
-		: `is below the lower bound ${dim.lower}${which} (Option Base ${dim.lower})`;
+	if (dim.explicitLower) {
+		return multiDim
+			? t('vba.phrase.arraysSubscripts.belowLowerBoundInDim', { lower: dim.lower, dimension })
+			: t('vba.phrase.arraysSubscripts.belowLowerBound', { lower: dim.lower });
+	}
+	return multiDim
+		? t('vba.phrase.arraysSubscripts.belowOptionBaseInDim', { lower: dim.lower, dimension })
+		: t('vba.phrase.arraysSubscripts.belowOptionBase', { lower: dim.lower });
 }
 
 /**
@@ -197,7 +206,14 @@ function fixedArraySubscriptViolations(
  */
 export function dimensionCountViolation(span: Span, first: VbaToken, last: VbaToken, shape: FixedArrayBound, given: number): SubscriptHit {
 	const at = { start: span.start + first.start, end: span.start + last.end };
-	const counts = `has ${pluralizeCount(shape.dims.length, 'dimension')}, and ${pluralizeCount(given, 'subscript')} ${given === 1 ? 'is' : 'are'} given here`;
+	const dimsCount = shape.dims.length;
+	const counts = dimsCount === 1
+		? (given === 1
+			? t('vba.phrase.arraysSubscripts.dimCountOneSubOne', { dimsCount, given })
+			: t('vba.phrase.arraysSubscripts.dimCountOneSubMany', { dimsCount, given }))
+		: (given === 1
+			? t('vba.phrase.arraysSubscripts.dimCountManySubOne', { dimsCount, given })
+			: t('vba.phrase.arraysSubscripts.dimCountManySubMany', { dimsCount, given }));
 	return shape.origin === 'Dim'
 		? { span: at, rule: 'wrongNumberOfDimensions', message: t('vba.diag.arrays.arrayThisIsAVbeCompile', { name: shape.name, counts }) }
 		: { span: at, message: t('vba.diag.arrays.arrayThisWillRaiseRunTime', { name: shape.name, origin: shape.origin, counts }) };
@@ -260,8 +276,10 @@ const RETURN_SHAPES = new WeakMap<ModuleNode, {
 	source: string;
 	activity: ConditionalActivityTracker | undefined;
 	optionBase: number;
-	result: ReadonlyMap<string, FixedArrayBound>;
+	result: ReadonlyMap<string, { shape: FixedArrayBound; returnedBy: string }>;
 }>();
+
+const EMPTY_RETURN_SHAPES: ReadonlyMap<string, FixedArrayBound> = new Map();
 
 /** Words that may leave a Function before its one return assignment runs. */
 const RETURN_SKIPPING_WORDS: ReadonlySet<string> = new Set(['exit', 'goto', 'gosub', 'return', 'resume', 'on', 'raise', 'error', 'stop']);
@@ -280,12 +298,26 @@ function functionReturnShapes(
 	optionBase: number,
 ): ReadonlyMap<string, FixedArrayBound> {
 	// Parse nodes survive analysis passes; facts also depend on the active branch.
+	const materialize = (raw: ReadonlyMap<string, { shape: FixedArrayBound; returnedBy: string }>): ReadonlyMap<string, FixedArrayBound> => {
+		if (raw.size === 0) {
+			return EMPTY_RETURN_SHAPES;
+		}
+		const localized = new Map<string, FixedArrayBound>();
+		for (const [lower, entry] of raw) {
+			localized.set(lower, {
+				...entry.shape,
+				name: `${entry.returnedBy}()`,
+				origin: t('vba.phrase.arraysSubscripts.returnedBy', { name: entry.returnedBy }),
+			});
+		}
+		return localized;
+	};
 	const cached = RETURN_SHAPES.get(mod);
 	if (cached && cached.source === source && cached.activity === activity && cached.optionBase === optionBase) {
 		cached.source = source;
-		return cached.result;
+		return materialize(cached.result);
 	}
-	const out = new Map<string, FixedArrayBound>();
+	const out = new Map<string, { shape: FixedArrayBound; returnedBy: string }>();
 	RETURN_SHAPES.set(mod, { source, activity, optionBase, result: out });
 	for (const member of activeModuleMembers(mod, activity)) {
 		if (member.kind !== 'Procedure' || member.procKind !== 'Function') {
@@ -310,10 +342,10 @@ function functionReturnShapes(
 			? localFixedArrayDeclarationsForBody(source, member.body, activity, optionBase).get(local)
 			: arrayValueShape(value, member.name, optionBase);
 		if (shape) {
-			out.set(lower, { ...shape, name: `${member.name}()`, origin: `returned by ${member.name}` });
+			out.set(lower, { shape, returnedBy: member.name });
 		}
 	}
-	return out;
+	return materialize(out);
 }
 
 /** `F()(5)` and `F(1)(5)`: a subscript on the array a Function returns. */
@@ -407,8 +439,12 @@ function unallocatedModuleArrayUses(
 		if (!bound && toks[i + 1]?.rawText !== '(') {
 			continue;
 		}
-		const scope = variable.visibility === 'Public' || variable.visibility === 'Global' ? 'the project' : 'this module';
-		const what = bound ? `${toks[i - 2].rawText} reads the bounds of '${toks[i].rawText}'` : `'${toks[i].rawText}' is indexed`;
+		const scope = variable.visibility === 'Public' || variable.visibility === 'Global'
+			? t('vba.phrase.arraysSubscripts.scopeProject')
+			: t('vba.phrase.arraysSubscripts.scopeModule');
+		const what = bound
+			? t('vba.phrase.arraysSubscripts.readsBoundsOf', { fn: toks[i - 2].rawText, name: toks[i].rawText })
+			: t('vba.phrase.arraysSubscripts.isIndexed', { name: toks[i].rawText });
 		out.push({
 			span: { start: span.start + toks[i].start, end: span.start + toks[i].end },
 			message: t('vba.diag.arrays.aDynamicArrayNothingInEver', { what, scope }),
@@ -447,7 +483,7 @@ export function subscriptViolation(
 	const dim = decl.dims[index];
 	const slotSpan = { start: span.start + slot[0].start, end: span.start + slot[slot.length - 1].end };
 	const from = decl.origin === 'Dim' ? '' : ` (${decl.origin})`;
-	const error = `This will raise Run-time error '9': Subscript out of range.`;
+	const error = t('vba.vbeError.runtimeError9Sentence');
 	const value = comparableArrayBoundExpressionValue(slot);
 	if (value !== undefined) {
 		const detail = subscriptDetail(value, dim, index, decl.dims.length);
@@ -482,7 +518,7 @@ export function subscriptViolation(
 		const readings = known === undefined ? wholeConversionReadings(slot) : undefined;
 		const details = readings?.map((value) => subscriptDetail(value, dim, index, decl.dims.length));
 		if (readings && details?.every((one) => one !== undefined)) {
-			const why = details[0] === details[1] ? details[0] : 'is outside its bounds';
+			const why = details[0] === details[1] ? details[0] : t('vba.phrase.arraysSubscripts.outsideBounds');
 			return { span: slotSpan, message: t('vba.diag.arrays.subscriptIsWhereIsTheDecimal', { text, arg: readings[0], arg2: readings[1], name: decl.name, from, why, error }) };
 		}
 		return undefined;
@@ -502,9 +538,9 @@ export function subscriptViolation(
 		const detail = subscriptDetail(pass.value + offset, dim, index, decl.dims.length);
 		if (detail) {
 			const reached = pass.pass === 'first'
-				? `Counter '${slot[0].rawText}' is ${pass.value} on its first pass`
-				: `Counter '${slot[0].rawText}' reaches ${pass.value} on its last pass`;
-			const subscript = offset === 0 ? '' : `, so ${slot.map((tok) => tok.rawText).join(' ')} is ${pass.value + offset}`;
+				? t('vba.phrase.arraysSubscripts.counterFirstPass', { name: slot[0].rawText, value: pass.value })
+				: t('vba.phrase.arraysSubscripts.counterLastPass', { name: slot[0].rawText, value: pass.value });
+			const subscript = offset === 0 ? '' : `, ${t('vba.phrase.arraysSubscripts.soExpressionIs', { expr: slot.map((tok) => tok.rawText).join(' '), value: pass.value + offset })}`;
 			return { span: slotSpan, message: t('vba.diag.arrays.whichForArray', { reached, subscript, name: decl.name, from, detail, error }) };
 		}
 	}
@@ -540,10 +576,12 @@ function symbolicCounterSubscript(
 				continue;
 			}
 			const past = atom.kind === 'ubound' && value.offset > 0
-				? 'above its upper bound'
-				: atom.kind === 'lbound' && value.offset < 0 ? 'below its lower bound' : undefined;
+				? t('vba.phrase.arraysSubscripts.aboveItsUpperBound')
+				: atom.kind === 'lbound' && value.offset < 0 ? t('vba.phrase.arraysSubscripts.belowItsLowerBound') : undefined;
 			if (past) {
-				const reached = pass === 'first' ? `is ${counterText(value)} on its first pass` : `reaches ${counterText(value)} on its last pass`;
+				const reached = pass === 'first'
+					? t('vba.phrase.arraysSubscripts.isOnFirstPass', { value: counterText(value) })
+					: t('vba.phrase.arraysSubscripts.reachesOnLastPass', { value: counterText(value) });
 				return {
 					span: { start: span.start + slot[0].start, end: span.start + slot[slot.length - 1].end },
 					message: t('vba.diag.arrays.counterWhichForArrayIsThis', { token: slot[0].rawText, reached, name, past }),
@@ -588,9 +626,12 @@ function boundIntrinsicDimensionViolations(
 		if (dimension === undefined || (dimension >= 1 && dimension <= decl.dims.length)) {
 			continue;
 		}
+		const count = decl.dims.length === 1
+			? t('vba.phrase.arraysSubscripts.dimensionOne', { count: decl.dims.length })
+			: t('vba.phrase.arraysSubscripts.dimensionMany', { count: decl.dims.length });
 		out.push({
 			span: { start: span.start + args[1][0].start, end: span.start + args[1][args[1].length - 1].end },
-			message: t('vba.diag.arrays.asksForDimensionOfWhichHas', { token: toks[i].rawText, dimension, name: decl.name, count: pluralizeCount(decl.dims.length, 'dimension') }),
+			message: t('vba.diag.arrays.asksForDimensionOfWhichHas', { token: toks[i].rawText, dimension, name: decl.name, count }),
 		});
 	}
 	return out;

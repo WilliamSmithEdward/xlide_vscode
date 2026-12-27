@@ -119,8 +119,8 @@ export function checkMalformedLines(
 		if (misplaced.has(tok.start)) {
 			// After a directive's colon the line is directive-trailing-statement's.
 			if (active(span) && !colonLines.has(logicalLineStart(toks, i))) {
-				const where = tok.kind === 'operator' ? 'a line number' : "a ':'";
-				const error = place(tok.start) === 'top' ? 'Expected: line number or label or statement or end of statement' : 'Syntax error';
+				const where = tok.kind === 'operator' ? t('vba.phrase.malformedLines.aLineNumber') : t('vba.phrase.malformedLines.aColon');
+				const error = place(tok.start) === 'top' ? t('vba.vbeError.expectedLineNumberOrLabel') : t('vba.vbeError.syntaxError');
 				push('malformedStatement', t('vba.diag.malformedLines.aCompilerDirectiveMustStartIts', { where, token: toks[i + 1].rawText, error }), { start: tok.start, end: toks[i + 1].end });
 			}
 			continue;
@@ -128,14 +128,14 @@ export function checkMalformedLines(
 		if (tok.kind === 'directive' && active(span)) {
 			const word = toks[i + 1] && toks[i + 1].kind !== 'newline' ? toks[i + 1] : undefined;
 			if (!word || !DIRECTIVE_WORDS.has(tokenText(word))) {
-				const error = place(tok.start) === 'top' ? 'Expected: If or Else or ElseIf or End or EndIf or Const' : 'Syntax error';
+				const error = place(tok.start) === 'top' ? t('vba.phrase.malformedLines.expectedDirectiveKeyword') : t('vba.vbeError.syntaxError');
 				const shown = word ? `#${word.rawText}` : '#';
 				push('malformedStatement', t('vba.diag.malformedLines.isNoCompilerDirectiveOnlyIf', { shown, error }), word ? { start: tok.start, end: word.end } : span);
 			} else if (!checkConstName(toks, i, push)) {
 				checkDirectiveRem(source, toks, i, push);
 			}
 		} else if (tok.kind === 'bracketedIdentifier' && !tok.rawText.endsWith(']') && active(span)) {
-			const error = inEnum(tok.start) ? 'Missing end bracket' : 'Syntax error';
+			const error = inEnum(tok.start) ? t('vba.phrase.malformedLines.missingEndBracket') : t('vba.vbeError.syntaxError');
 			push('malformedStatement', t('vba.diag.malformedLines.opensABracketedNameThatNever', { tok: tok.rawText, error }), span);
 		} else if (tok.kind === 'colon' && lineHoldsOnlyColons(toks, i) && place(tok.start) === 'after' && active(span)) {
 			push('statementOutsideProcedure', t('vba.diag.malformedLines.aAfterAProcedureSeparatesNothing'), span);
@@ -209,7 +209,7 @@ function checkStatementForms(
 	const selects: Array<{ sawElse: boolean }> = [];
 	const dos: boolean[] = [];
 	const at = (first: VbaToken, last: VbaToken): Span => ({ start: first.start, end: last.end });
-	const report = (first: VbaToken, last: VbaToken, what: string, error: string): void => {
+	const report = (first: VbaToken, last: VbaToken, what: string, error = t('vba.vbeError.syntaxError')): void => {
 		push('malformedStatement', t('vba.diag.fileStatements.thisIsAVbeCompileError', { what, error }), at(first, last));
 	};
 	let line: VbaToken[] = [];
@@ -224,7 +224,7 @@ function checkStatementForms(
 		}
 		// `Else If b Then` with nothing after Then: Else and a block If header.
 		if (tokenText(words[0]) === 'else' && tokenText(words[1]) === 'if' && tokenText(words[words.length - 1]) === 'then') {
-			report(words[0], words[words.length - 1], "'Else If ... Then' starts a block If on the Else line; write ElseIf, one word.", 'Syntax error');
+			report(words[0], words[words.length - 1], t('vba.phrase.malformedLines.elseIfThenStartsBlockIf'));
 		}
 		for (const statement of splitStatements(words)) {
 			checkStatement(statement);
@@ -234,10 +234,10 @@ function checkStatementForms(
 		const head = tokenText(words[0]);
 		for (let k = 0; k + 1 < words.length; k++) {
 			if (tokenText(words[k]) === 'exit' && tokenText(words[k + 1]) === 'while') {
-				report(words[k], words[k + 1], "'Exit While' is no statement: a While loop has no exit of its own, so use Do While ... Loop and Exit Do.", 'Syntax error');
+				report(words[k], words[k + 1], t('vba.phrase.malformedLines.exitWhileNoStatement'));
 			}
 			if (tokenText(words[k]) === 'call' && tokenText(words[k + 1]) === 'debug' && words[k + 2]?.rawText === '.' && words[k + 3] !== undefined) {
-				report(words[k], words[k + 3], `Call cannot run Debug.${words[k + 3].rawText}: write it without Call.`, 'Syntax error');
+				report(words[k], words[k + 3], t('vba.phrase.malformedLines.callCannotRunDebugMember', { member: words[k + 3].rawText }));
 			}
 		}
 		// `x += 1`: an operator glued to the assignment's `=`.
@@ -246,7 +246,7 @@ function checkStatementForms(
 			const op = words[eq - 1];
 			if (eq > 1 && op.end === words[eq].start && COMPOUND_ASSIGNMENT_OPERATORS.has(op.rawText) && words.slice(1, eq - 1).every((tok) => tok.rawText === '.' || tok.kind === 'identifier')) {
 				const target = words.slice(0, eq - 1).map((tok) => tok.rawText).join('');
-				report(op, words[eq], `'${op.rawText}=' is no VBA operator: write ${target} = ${target} ${op.rawText} ...`, 'Syntax error');
+				report(op, words[eq], t('vba.phrase.malformedLines.compoundAssignmentNotOperator', { op: op.rawText, target }));
 			}
 		}
 		if (head === 'select' && tokenText(words[1]) === 'case') {
@@ -261,7 +261,7 @@ function checkStatementForms(
 				}
 			} else {
 				if (select?.sawElse) {
-					report(words[0], words[words.length - 1], 'A Case after Case Else in the same Select Case can never run.', 'Case without Select Case');
+					report(words[0], words[words.length - 1], t('vba.phrase.malformedLines.caseAfterCaseElse'), t('vba.phrase.malformedLines.caseWithoutSelectCase'));
 				}
 				checkCaseItems(words.slice(1));
 			}
@@ -273,14 +273,14 @@ function checkStatementForms(
 			// A member named While or Until, `o.Until`, is no condition keyword.
 			const kinds = words.filter((tok, k) => k > 0 && !isMemberName(words, k) && (tokenText(tok) === 'while' || tokenText(tok) === 'until'));
 			if (kinds.length > 1) {
-				report(kinds[0], kinds[1], 'A Loop takes one condition, While or Until, not both.', 'Syntax error');
+				report(kinds[0], kinds[1], t('vba.phrase.malformedLines.loopTakesOneCondition'));
 			} else if (kinds.length === 1 && conditioned) {
-				report(words[0], kinds[0], 'A Loop with a condition closes a Do with none; this Do has its own.', 'Loop without Do');
+				report(words[0], kinds[0], t('vba.phrase.malformedLines.loopWithConditionOnConditionedDo'), t('vba.phrase.malformedLines.loopWithoutDo'));
 			} else {
 				checkCondition(words, 1);
 			}
 		} else if (head === 'while' && words.length === 1) {
-			report(words[0], words[0], 'While needs a condition: While n < 10.', 'Syntax error');
+			report(words[0], words[0], t('vba.phrase.malformedLines.whileNeedsCondition'));
 		} else if (head === 'for') {
 			checkForHeader(words);
 		}
@@ -289,7 +289,7 @@ function checkStatementForms(
 	const checkCondition = (words: readonly VbaToken[], at: number): void => {
 		const kind = tokenText(words[at]);
 		if ((kind === 'while' || kind === 'until') && words.length === at + 1) {
-			report(words[0], words[at], `${words[0].rawText} ${words[at].rawText} needs a condition.`, 'Syntax error');
+			report(words[0], words[at], t('vba.phrase.malformedLines.doOrLoopKeywordNeedsCondition', { head: words[0].rawText, kind: words[at].rawText }));
 		}
 	};
 	/** A For or For Each header without one of its parts: `For n = 1`, `For Each v`. */
@@ -312,22 +312,22 @@ function checkStatementForms(
 		if (tokenText(words[1]) === 'each') {
 			const inAt = at('in');
 			if (inAt === 2) {
-				report(words[0], words[2], 'For Each needs its loop variable before In: For Each v In c.', 'Syntax error');
+				report(words[0], words[2], t('vba.phrase.malformedLines.forEachNeedsLoopVariable'));
 			} else if (inAt < 0) {
-				report(words[0], last, 'For Each needs In and what it walks: For Each v In c.', 'Syntax error');
+				report(words[0], last, t('vba.phrase.malformedLines.forEachNeedsInClause'));
 			} else if (inAt === words.length - 1) {
-				report(words[0], last, 'For Each ... In needs the collection or array it walks.', 'Syntax error');
+				report(words[0], last, t('vba.phrase.malformedLines.forEachInNeedsSource'));
 			}
 			return;
 		}
 		const toAt = at('to');
 		const stepAt = at('step');
 		if (toAt < 0) {
-			report(words[0], last, 'A For loop needs To and its end value: For n = 1 To 10.', 'Syntax error');
+			report(words[0], last, t('vba.phrase.malformedLines.forLoopNeedsTo'));
 		} else if (toAt === words.length - 1) {
-			report(words[0], words[toAt], 'For ... To needs the loop\'s end value.', 'Syntax error');
+			report(words[0], words[toAt], t('vba.phrase.malformedLines.forToNeedsEndValue'));
 		} else if (stepAt === words.length - 1) {
-			report(words[0], words[stepAt], 'Step needs a value: Step 2.', 'Syntax error');
+			report(words[0], words[stepAt], t('vba.phrase.malformedLines.stepNeedsValue'));
 		}
 	};
 	const checkCaseItems = (items: readonly VbaToken[]): void => {
@@ -349,12 +349,12 @@ function checkStatementForms(
 				continue;
 			}
 			if (tokenText(item[1]) === 'like') {
-				report(item[0], item[1], "Case Is takes a comparison operator, and Like is none.", 'Syntax error');
+				report(item[0], item[1], t('vba.phrase.malformedLines.caseIsLikeNotComparison'));
 			} else if (item.some((t, k) => tokenText(t) === 'to' && !isMemberName(item, k))) {
 				const to = item.find((t, k) => tokenText(t) === 'to' && !isMemberName(item, k))!;
-				report(item[0], to, 'Case Is takes one value: a range with To is a Case of its own.', 'Syntax error');
+				report(item[0], to, t('vba.phrase.malformedLines.caseIsNoToRange'));
 			} else if (!CASE_IS_OPERATORS.has(item[1]?.canonicalText ?? item[1]?.rawText ?? '')) {
-				report(item[0], item[1] ?? item[0], 'Case Is takes a comparison operator before its value: Case Is > 5.', 'Syntax error');
+				report(item[0], item[1] ?? item[0], t('vba.phrase.malformedLines.caseIsNeedsComparisonOperator'));
 			}
 		}
 	};
@@ -396,7 +396,7 @@ function checkStatementForms(
 function checkStatementShapes(
 	words: readonly VbaToken[],
 	inProcedure: (first: VbaToken, last: VbaToken) => boolean,
-	report: (first: VbaToken, last: VbaToken, what: string, error: string) => void,
+	report: (first: VbaToken, last: VbaToken, what: string, error?: string) => void,
 ): void {
 	const lineStart = isDecimalLineNumber(words[0]) ? 1 : 0;
 	let inIf = false;
@@ -458,7 +458,7 @@ function checkShape(
 	words: readonly VbaToken[],
 	from: number,
 	to: number,
-	report: (first: VbaToken, last: VbaToken, what: string, error: string) => void,
+	report: (first: VbaToken, last: VbaToken, what: string, error?: string) => void,
 ): void {
 	const head = words[from];
 	if (head.kind !== 'keyword') {
@@ -470,15 +470,15 @@ function checkShape(
 			// Not even the Else of a one-line If may follow End; a colon may.
 			const next = words[from + 1]?.kind === 'colon' ? undefined : words[from + 1];
 			if (next && tokenText(next) === 'while') {
-				report(head, next, "'End While' is no statement: a While loop ends at Wend.", 'Syntax error');
+				report(head, next, t('vba.phrase.malformedLines.endWhileNoStatement'));
 			} else if (next && !END_BLOCK_WORDS.has(tokenText(next))) {
-				report(head, next, `'End' stops the program and takes nothing after it, so '${next.rawText}' cannot follow it.`, 'Syntax error');
+				report(head, next, t('vba.phrase.malformedLines.endTakesNothingAfter', { token: next.rawText }));
 			}
 			return;
 		}
 		case 'stop':
 			if (to > from + 1) {
-				report(head, last, "'Stop' takes no argument.", 'Syntax error');
+				report(head, last, t('vba.phrase.malformedLines.stopTakesNoArgument'));
 			}
 			return;
 		case 'error': {
@@ -487,9 +487,9 @@ function checkShape(
 				return;
 			}
 			if (to === from + 1) {
-				report(head, head, 'The Error statement needs an error number: Error 5.', 'Syntax error');
+				report(head, head, t('vba.phrase.malformedLines.errorNeedsNumber'));
 			} else if (topLevelCommas(words, from + 1, to).length > 0) {
-				report(head, last, 'The Error statement takes one error number.', 'Syntax error');
+				report(head, last, t('vba.phrase.malformedLines.errorTakesOneNumber'));
 			}
 			return;
 		}
@@ -506,7 +506,7 @@ function checkOnStatement(
 	words: readonly VbaToken[],
 	from: number,
 	to: number,
-	report: (first: VbaToken, last: VbaToken, what: string, error: string) => void,
+	report: (first: VbaToken, last: VbaToken, what: string, error?: string) => void,
 ): void {
 	let k = from + 1;
 	if (tokenText(words[k]) === 'local') {
@@ -528,10 +528,10 @@ function checkOnStatement(
 			const target = words.slice(k + 2, to);
 			const minusOne = target.length === 2 && target[0].rawText === '-' && target[1].kind === 'integerLiteral' && target[1].rawText === '1';
 			if (target.length !== 1 && !minusOne) {
-				report(words[from], last, 'On Error GoTo takes one line label, line number, 0 or -1, and nothing after it.', 'Syntax error');
+				report(words[from], last, t('vba.phrase.malformedLines.onErrorGoToShape'));
 			}
 		} else if (verb === 'resume' && (k + 3 !== to || tokenText(words[k + 2]) !== 'next')) {
-			report(words[from], last, 'On Error Resume takes only Next: On Error Resume Next, and nothing after it.', 'Syntax error');
+			report(words[from], last, t('vba.phrase.malformedLines.onErrorResumeShape'));
 		}
 		return;
 	}
@@ -554,7 +554,7 @@ function checkOnStatement(
 	let start = jump + 1;
 	for (const comma of [...topLevelCommas(words, jump + 1, to), to]) {
 		if (comma === start) {
-			report(words[jump], last, `${words[jump].rawText} needs a line label or line number in each place of its list.`, 'Syntax error');
+			report(words[jump], last, t('vba.phrase.malformedLines.onJumpNeedsTargetInEachSlot', { jump: words[jump].rawText }));
 			return;
 		}
 		start = comma + 1;
@@ -628,7 +628,7 @@ function checkProcedureHeader(
 	if (proc.name === '') {
 		const keyword = header.find((tok) => ['sub', 'function', 'property'].includes(tokenText(tok)));
 		if (keyword) {
-			const error = place(proc.span.start) === 'top' ? 'Expected: identifier' : 'Syntax error';
+			const error = place(proc.span.start) === 'top' ? t('vba.phrase.malformedLines.expectedIdentifier') : t('vba.vbeError.syntaxError');
 			push('malformedStatement', t('vba.diag.malformedLines.needsANameAfterItThis', { keyword: keyword.rawText, error }), { start: keyword.start, end: keyword.end });
 		}
 		return;
@@ -755,7 +755,7 @@ function checkValueKeywords(source: string, span: Span, context: 'statement' | '
 		if (prev === '.' || prev === '!' || toks[i + 1]?.rawText === ':=') {
 			continue;
 		}
-		const error = context === 'const' ? 'Expected: expression' : 'Syntax error';
+		const error = context === 'const' ? t('vba.phrase.malformedLines.expectedExpression') : t('vba.vbeError.syntaxError');
 		push('reservedKeywordInExpression', t('vba.diag.malformedLines.isAStatementKeywordAndCannot', { token: toks[i].rawText, error }), { start: span.start + toks[i].start, end: span.start + toks[i].end });
 		return;
 	}
@@ -772,28 +772,28 @@ function checkValueKeywords(source: string, span: Span, context: 'statement' | '
  * condition, `If Len Is Nothing Then` (issue #1419, measured in Excel,
  * Word, PowerPoint and Access 16.0).
  */
-export const VALUE_WORD_ERRORS: ReadonlyMap<string, string> = new Map(Object.entries({
-	tab: 'Syntax error',
-	spc: 'Syntax error',
-	print: 'Syntax error',
-	write: 'Syntax error',
-	shared: 'Syntax error',
-	input: 'Syntax error',
-	len: 'Syntax error',
-	array: 'Syntax error',
-	seek: 'Argument not optional',
-	lenb: 'Syntax error',
-	abs: 'Syntax error',
-	int: 'Syntax error',
-	fix: 'Syntax error',
-	sgn: 'Syntax error',
-	cdbl: 'Syntax error',
-	cstr: 'Syntax error',
-	clng: 'Syntax error',
-	cint: 'Syntax error',
-	cbool: 'Syntax error',
-	cvar: 'Syntax error',
-	cdate: 'Syntax error',
+export const VALUE_WORD_ERRORS: ReadonlyMap<string, 'syntax' | 'argumentNotOptional'> = new Map(Object.entries({
+	tab: 'syntax',
+	spc: 'syntax',
+	print: 'syntax',
+	write: 'syntax',
+	shared: 'syntax',
+	input: 'syntax',
+	len: 'syntax',
+	array: 'syntax',
+	seek: 'argumentNotOptional',
+	lenb: 'syntax',
+	abs: 'syntax',
+	int: 'syntax',
+	fix: 'syntax',
+	sgn: 'syntax',
+	cdbl: 'syntax',
+	cstr: 'syntax',
+	clng: 'syntax',
+	cint: 'syntax',
+	cbool: 'syntax',
+	cvar: 'syntax',
+	cdate: 'syntax',
 }));
 
 /** The words of VALUE_WORD_ERRORS that are functions, fine with their argument list. */
@@ -821,9 +821,9 @@ function checkValueWords(source: string, span: Span, push: PushFn): void {
 		if (depth === 0 && i >= valueFrom && valueFrom >= 0 && toks[i].kind === 'keyword' && word === 'else') {
 			return;
 		}
-		const error = VALUE_WORD_ERRORS.get(word);
+		const errorKind = VALUE_WORD_ERRORS.get(word);
 		const next = toks[i + 1]?.rawText;
-		if (!error || (depth === 0 && (valueFrom < 0 || i < valueFrom)) || (valueEnd >= 0 && i >= valueEnd) || ['.', '!'].includes(toks[i - 1]?.rawText ?? '') || ['.', '!', ':='].includes(next ?? '')) {
+		if (!errorKind || (depth === 0 && (valueFrom < 0 || i < valueFrom)) || (valueEnd >= 0 && i >= valueEnd) || ['.', '!'].includes(toks[i - 1]?.rawText ?? '') || ['.', '!', ':='].includes(next ?? '')) {
 			continue;
 		}
 		if ((word === 'tab' || word === 'spc') && print >= 0 && i > print) {
@@ -835,7 +835,8 @@ function checkValueWords(source: string, span: Span, push: PushFn): void {
 		if (word === 'len' && open >= 0 && open < i) {
 			continue;
 		}
-		const what = word === 'seek' ? 'is a function that needs its file number' : word === 'tab' || word === 'spc' ? 'belongs to a Print list' : 'is a reserved word';
+		const error = errorKind === 'argumentNotOptional' ? t('vba.vbeError.argumentNotOptional') : t('vba.vbeError.syntaxError');
+		const what = word === 'seek' ? t('vba.phrase.malformedLines.seekNeedsFileNumber') : word === 'tab' || word === 'spc' ? t('vba.phrase.malformedLines.belongsToPrintList') : t('vba.phrase.malformedLines.isReservedWord');
 		push(word === 'seek' ? 'argumentCount' : 'reservedKeywordInExpression', t('vba.diag.malformedLines.andCannotStandHereAsA', { token: toks[i].rawText, what, error }), { start: span.start + toks[i].start, end: span.start + toks[i].end });
 		return;
 	}
@@ -857,7 +858,7 @@ function checkKeywordQualifiers(source: string, span: Span, push: PushFn): void 
 		if (!NO_QUALIFIER_WORDS.has(word) || toks[i + 1].rawText !== '.' || prev === '.' || prev === '!' || (i === 0 && word === 'date')) {
 			continue;
 		}
-		const error = i === 0 && word === 'print' ? 'Method not valid without suitable object' : 'Syntax error';
+		const error = i === 0 && word === 'print' ? t('vba.vbeError.methodNotValidWithoutSuitableObject') : t('vba.vbeError.syntaxError');
 		push('reservedKeywordInExpression', t('vba.diag.malformedLines.isAReservedWordAndCannot', { token: toks[i].rawText, error }), { start: span.start + toks[i].start, end: span.start + toks[i].end });
 		return;
 	}
@@ -919,13 +920,20 @@ function checkEnumLines(source: string, member: EnumNode, activity: ConditionalA
 	}
 }
 
-const REM_DIRECTIVE_EFFECT: Readonly<Record<string, string>> = {
-	if: 'opens no #If block, so the #Else, #ElseIf or #End If after it has no #If',
-	elseif: 'starts no new arm: it belongs to the arm above it',
-	else: 'starts no new arm: it belongs to the arm above it',
-	end: 'closes no #If block',
-	endif: 'closes no #If block',
-};
+function remDirectiveEffect(keyword: string): string | undefined {
+	switch (keyword) {
+		case 'if':
+			return t('vba.phrase.malformedLines.remEffectIf');
+		case 'elseif':
+		case 'else':
+			return t('vba.phrase.malformedLines.remEffectElseArm');
+		case 'end':
+		case 'endif':
+			return t('vba.phrase.malformedLines.remEffectEndIf');
+		default:
+			return undefined;
+	}
+}
 
 /** `Rem` on a directive line: the VBE does not read it as a comment there (issue #1321). */
 function checkDirectiveRem(source: string, toks: readonly VbaToken[], hash: number, push: PushFn): void {
@@ -937,15 +945,15 @@ function checkDirectiveRem(source: string, toks: readonly VbaToken[], hash: numb
 	}
 	const keyword = tokenText(toks[hash + 1]);
 	const span = { start: toks[hash].start, end: rem.start + 'Rem'.length };
-	const effect = REM_DIRECTIVE_EFFECT[keyword];
+	const effect = remDirectiveEffect(keyword);
 	if (effect) {
 		push('malformedStatement', t('vba.diag.malformedLines.remDoesNotStartAComment', { effect }), span);
 		return;
 	}
 	const at = toks.indexOf(rem, hash);
 	const error = at === hash + 2
-		? 'Expected: identifier'
-		: toks[at - 1]?.rawText === '=' ? 'Expected: expression' : 'Expected: end of statement';
+		? t('vba.phrase.malformedLines.expectedIdentifier')
+		: toks[at - 1]?.rawText === '=' ? t('vba.phrase.malformedLines.expectedExpression') : t('vba.vbeError.expectedEndOfStatement');
 	push('malformedStatement', t('vba.diag.malformedLines.remDoesNotStartAComment2', { error }), span);
 }
 

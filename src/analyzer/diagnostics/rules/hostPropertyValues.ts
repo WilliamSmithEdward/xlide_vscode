@@ -21,80 +21,81 @@
 import { parseVbaIntegerLiteral } from '../../constants/integerConstantExpression';
 import type { MemberCompletion } from '../../completion/memberAccess';
 import type { VbaToken } from '../../lexer/tokenKinds';
+import { t } from '../../i18n';
 
 interface HostValueLimit {
 	/** The range that runs, as the message states it. */
-	runs: string;
+	runs: () => string;
 	/** Inclusive ranges the host refuses; an open end is unbounded. */
 	refused: ReadonlyArray<{ from?: number; to?: number }>;
 	/** Values inside a refused range that run: the host's named constants. */
 	allowed?: readonly number[];
-	error: { number: string; text: string };
+	error: { number: string; text: () => string };
 }
 
-const EXCEL_1004 = (property: string, owner: string) => ({ number: '1004', text: `Unable to set the ${property} property of the ${owner} class` });
-const SUBSCRIPT = { number: '9', text: 'Subscript out of range' };
-const TYPE_MISMATCH = { number: '13', text: 'Type mismatch' };
-const WORD_RANGE = { number: '5843', text: 'One of the values passed to this method or property is out of range' };
+const EXCEL_1004 = (property: string, owner: string) => ({ number: '1004', text: () => t('vba.phrase.hostPropertyValues.errUnableToSetProperty', { property, owner }) });
+const SUBSCRIPT = { number: '9', text: () => t('vba.vbeError.subscriptOutOfRange') };
+const TYPE_MISMATCH = { number: '13', text: () => t('vba.vbeError.typeMismatch') };
+const WORD_RANGE = { number: '5843', text: () => t('vba.phrase.hostPropertyValues.errWordValueOutOfRange') };
 
 /** By qualified owner type, then lower-cased property name. */
 const LIMITS: ReadonlyMap<string, ReadonlyMap<string, HostValueLimit>> = new Map([
 	['Excel.Font', new Map([
-		['size', { runs: '1 to 409.5', refused: [{ to: 0.5 }, { from: 409.6 }], error: EXCEL_1004('Size', 'Font') }],
-		['underline', { runs: '1 to 5, or an xlUnderlineStyle constant', refused: [{ from: -100, to: 0 }, { from: 6, to: 999 }], error: EXCEL_1004('Underline', 'Font') }],
+		['size', { runs: () => t('vba.phrase.hostArgumentsLimits.runsMinToMax', { min: 1, max: 409.5 }), refused: [{ to: 0.5 }, { from: 409.6 }], error: EXCEL_1004('Size', 'Font') }],
+		['underline', { runs: () => t('vba.phrase.hostArgumentsLimits.runsRangeOrConstant', { min: 1, max: 5, constant: 'xlUnderlineStyle' }), refused: [{ from: -100, to: 0 }, { from: 6, to: 999 }], error: EXCEL_1004('Underline', 'Font') }],
 	])],
 	['Excel.Interior', new Map([
-		['colorindex', { runs: '1 to 56, or an xlColorIndex constant', refused: [{ from: 57 }], error: SUBSCRIPT }],
-		['pattern', { runs: '-1 to 18, or an xlPattern constant', refused: [{ from: -100, to: -2 }, { from: 19, to: 999 }], error: SUBSCRIPT }],
+		['colorindex', { runs: () => t('vba.phrase.hostArgumentsLimits.runsRangeOrConstant', { min: 1, max: 56, constant: 'xlColorIndex' }), refused: [{ from: 57 }], error: SUBSCRIPT }],
+		['pattern', { runs: () => t('vba.phrase.hostArgumentsLimits.runsRangeOrConstant', { min: -1, max: 18, constant: 'xlPattern' }), refused: [{ from: -100, to: -2 }, { from: 19, to: 999 }], error: SUBSCRIPT }],
 	])],
 	['Excel.Border', new Map([
-		['linestyle', { runs: '0 to 13, or an xlLineStyle constant', refused: [{ from: -100, to: -1 }, { from: 14, to: 999 }], error: EXCEL_1004('LineStyle', 'Border') }],
-		['weight', { runs: '1 to 4, or an xlBorderWeight constant', refused: [{ from: -100, to: 0 }, { from: 5, to: 999 }], error: EXCEL_1004('Weight', 'Border') }],
+		['linestyle', { runs: () => t('vba.phrase.hostArgumentsLimits.runsRangeOrConstant', { min: 0, max: 13, constant: 'xlLineStyle' }), refused: [{ from: -100, to: -1 }, { from: 14, to: 999 }], error: EXCEL_1004('LineStyle', 'Border') }],
+		['weight', { runs: () => t('vba.phrase.hostArgumentsLimits.runsRangeOrConstant', { min: 1, max: 4, constant: 'xlBorderWeight' }), refused: [{ from: -100, to: 0 }, { from: 5, to: 999 }], error: EXCEL_1004('Weight', 'Border') }],
 	])],
 	['Excel.PageSetup', new Map([
-		['orientation', { runs: 'xlPortrait (1) or xlLandscape (2)', refused: [{ from: -100, to: 0 }, { from: 3, to: 999 }], error: EXCEL_1004('Orientation', 'PageSetup') }],
+		['orientation', { runs: () => t('vba.phrase.hostPropertyValues.runsOrientation'), refused: [{ from: -100, to: 0 }, { from: 3, to: 999 }], error: EXCEL_1004('Orientation', 'PageSetup') }],
 	])],
 	['Excel.Worksheet', new Map([
-		['visible', { runs: 'an xlSheetVisibility constant: -1, 0 or 2', refused: [{ from: -100, to: -2 }, { from: 3, to: 999 }], error: EXCEL_1004('Visible', 'Worksheet') }],
+		['visible', { runs: () => t('vba.phrase.hostPropertyValues.runsSheetVisibility'), refused: [{ from: -100, to: -2 }, { from: 3, to: 999 }], error: EXCEL_1004('Visible', 'Worksheet') }],
 	])],
 	['Excel.Tab', new Map([
-		['colorindex', { runs: '1 to 56, or xlColorIndexNone', refused: [{ from: -1, to: 0 }, { from: 57 }], error: SUBSCRIPT }],
+		['colorindex', { runs: () => t('vba.phrase.hostPropertyValues.runsTabColorIndex'), refused: [{ from: -1, to: 0 }, { from: 57 }], error: SUBSCRIPT }],
 	])],
 	['Excel.Range', new Map([
-		['rowheight', { runs: '0 to 409.5', refused: [{ to: -0.5 }, { from: 409.75 }], error: EXCEL_1004('RowHeight', 'Range') }],
-		['columnwidth', { runs: '0 to 255', refused: [{ to: -0.5 }, { from: 255.5 }], error: EXCEL_1004('ColumnWidth', 'Range') }],
+		['rowheight', { runs: () => t('vba.phrase.hostArgumentsLimits.runsMinToMax', { min: 0, max: 409.5 }), refused: [{ to: -0.5 }, { from: 409.75 }], error: EXCEL_1004('RowHeight', 'Range') }],
+		['columnwidth', { runs: () => t('vba.phrase.hostArgumentsLimits.runsMinToMax', { min: 0, max: 255 }), refused: [{ to: -0.5 }, { from: 255.5 }], error: EXCEL_1004('ColumnWidth', 'Range') }],
 		// xlHorizontal, xlVertical, xlUpward and xlDownward are the constants.
-		['orientation', { runs: '-90 to 90, or an xlOrientation constant', refused: [{ to: -91 }, { from: 91 }], allowed: [-4128, -4166, -4171, -4170], error: EXCEL_1004('Orientation', 'Range') }],
-		['indentlevel', { runs: 'up to 250', refused: [{ to: -16 }, { from: 251 }], error: EXCEL_1004('IndentLevel', 'Range') }],
-		['horizontalalignment', { runs: '1 to 8, or an xlHAlign constant', refused: [{ from: -100, to: 0 }, { from: 9, to: 999 }], error: EXCEL_1004('HorizontalAlignment', 'Range') }],
-		['verticalalignment', { runs: '1 to 5, or an xlVAlign constant', refused: [{ from: -100, to: 0 }, { from: 6, to: 999 }], error: EXCEL_1004('VerticalAlignment', 'Range') }],
+		['orientation', { runs: () => t('vba.phrase.hostArgumentsLimits.runsRangeOrConstant', { min: -90, max: 90, constant: 'xlOrientation' }), refused: [{ to: -91 }, { from: 91 }], allowed: [-4128, -4166, -4171, -4170], error: EXCEL_1004('Orientation', 'Range') }],
+		['indentlevel', { runs: () => t('vba.phrase.hostPropertyValues.runsUpTo', { max: 250 }), refused: [{ to: -16 }, { from: 251 }], error: EXCEL_1004('IndentLevel', 'Range') }],
+		['horizontalalignment', { runs: () => t('vba.phrase.hostArgumentsLimits.runsRangeOrConstant', { min: 1, max: 8, constant: 'xlHAlign' }), refused: [{ from: -100, to: 0 }, { from: 9, to: 999 }], error: EXCEL_1004('HorizontalAlignment', 'Range') }],
+		['verticalalignment', { runs: () => t('vba.phrase.hostArgumentsLimits.runsRangeOrConstant', { min: 1, max: 5, constant: 'xlVAlign' }), refused: [{ from: -100, to: 0 }, { from: 6, to: 999 }], error: EXCEL_1004('VerticalAlignment', 'Range') }],
 	])],
 	['Excel.Window', new Map([
 		// -1 is True, which fits the selection.
-		['zoom', { runs: '10 to 400, or True', refused: [{ to: 9 }, { from: 401 }], allowed: [-1], error: EXCEL_1004('Zoom', 'Window') }],
-		['windowstate', { runs: '1 to 3, or an xlWindowState constant', refused: [{ from: -100, to: 0 }, { from: 4, to: 999 }], error: EXCEL_1004('WindowState', 'Window') }],
+		['zoom', { runs: () => t('vba.phrase.hostPropertyValues.runsWindowZoom'), refused: [{ to: 9 }, { from: 401 }], allowed: [-1], error: EXCEL_1004('Zoom', 'Window') }],
+		['windowstate', { runs: () => t('vba.phrase.hostArgumentsLimits.runsRangeOrConstant', { min: 1, max: 3, constant: 'xlWindowState' }), refused: [{ from: -100, to: 0 }, { from: 4, to: 999 }], error: EXCEL_1004('WindowState', 'Window') }],
 	])],
 	['Word.Font', new Map([
-		['size', { runs: '1 to 1638', refused: [{ to: 0.5 }, { from: 1638.5 }], error: WORD_RANGE }],
+		['size', { runs: () => t('vba.phrase.hostArgumentsLimits.runsMinToMax', { min: 1, max: 1638 }), refused: [{ to: 0.5 }, { from: 1638.5 }], error: WORD_RANGE }],
 		// Swept from -100 to 999 in Word 16.0 (issue #245): the wdUnderline
 		// values are scattered, and each gap between them is refused.
 		['underline', {
-			runs: 'a wdUnderline constant: -1 to 4, 6, 7, 9 to 11, 20, 23, 25 to 27, 39, 43 or 55',
+			runs: () => t('vba.phrase.hostPropertyValues.runsWordUnderline'),
 			refused: [{ from: -100, to: -2 }, { from: 5, to: 5 }, { from: 8, to: 8 }, { from: 12, to: 19 }, { from: 21, to: 22 }, { from: 24, to: 24 },
 				{ from: 28, to: 38 }, { from: 40, to: 42 }, { from: 44, to: 54 }, { from: 56, to: 999 }],
 			error: WORD_RANGE,
 		}],
 	])],
 	['Word.Zoom', new Map([
-		['percentage', { runs: '10 to 500', refused: [{ to: 9 }, { from: 501 }], error: WORD_RANGE }],
+		['percentage', { runs: () => t('vba.phrase.hostArgumentsLimits.runsMinToMax', { min: 10, max: 500 }), refused: [{ to: 9 }, { from: 501 }], error: WORD_RANGE }],
 	])],
 	['Word.Paragraph', new Map([
-		['alignment', { runs: '0 to 9', refused: [{ from: -100, to: -1 }, { from: 10, to: 999 }], error: { number: '5148', text: 'The number must be between 0 and 9' } }],
-		['linespacingrule', { runs: '0 to 5', refused: [{ from: -100, to: -1 }, { from: 6, to: 999 }], error: { number: '5148', text: 'The number must be between 0 and 5' } }],
-		['leftindent', { runs: '-1584 to 1584 points', refused: [{ to: -1585 }, { from: 1585 }], error: { number: '5149', text: 'The measurement must be between -1584 pt and 1584 pt' } }],
+		['alignment', { runs: () => t('vba.phrase.hostArgumentsLimits.runsMinToMax', { min: 0, max: 9 }), refused: [{ from: -100, to: -1 }, { from: 10, to: 999 }], error: { number: '5148', text: () => t('vba.phrase.hostArgumentsLimits.errNumberMustBeBetween', { min: 0, max: 9 }) } }],
+		['linespacingrule', { runs: () => t('vba.phrase.hostArgumentsLimits.runsMinToMax', { min: 0, max: 5 }), refused: [{ from: -100, to: -1 }, { from: 6, to: 999 }], error: { number: '5148', text: () => t('vba.phrase.hostArgumentsLimits.errNumberMustBeBetween', { min: 0, max: 5 }) } }],
+		['leftindent', { runs: () => t('vba.phrase.hostPropertyValues.runsPointsRange', { min: -1584, max: 1584 }), refused: [{ to: -1585 }, { from: 1585 }], error: { number: '5149', text: () => t('vba.phrase.hostPropertyValues.errMeasurementBetween', { min: -1584, max: 1584 }) } }],
 	])],
 	['PowerPoint.Font', new Map([
-		['size', { runs: '1 to 4000', refused: [{ to: 0 }, { from: 4000.25 }], error: { number: '-2147024809', text: 'The specified value is out of range' } }],
+		['size', { runs: () => t('vba.phrase.hostArgumentsLimits.runsMinToMax', { min: 1, max: 4000 }), refused: [{ to: 0 }, { from: 4000.25 }], error: { number: '-2147024809', text: () => t('vba.vbeError.specifiedValueOutOfRange') } }],
 	])],
 ]);
 
@@ -121,7 +122,7 @@ function signedNumericLiteral(tokens: readonly VbaToken[]): number | undefined {
  * whether "True" and "False" convert for it. A String with a digit is not
  * judged, since "12" runs for most of them and a locale decides the rest.
  */
-const STRING_LIMITS: ReadonlyMap<string, ReadonlyMap<string, { error: { number: string; text: string }; takesBoolean: boolean }>> = new Map([
+const STRING_LIMITS: ReadonlyMap<string, ReadonlyMap<string, { error: { number: string; text: () => string }; takesBoolean: boolean }>> = new Map([
 	['Excel.Font', new Map([
 		['bold', { error: EXCEL_1004('Bold', 'Font'), takesBoolean: true }],
 		['size', { error: EXCEL_1004('Size', 'Font'), takesBoolean: false }],
@@ -157,8 +158,9 @@ function hostPropertyStringProblem(target: MemberCompletion, valueTokens: readon
 		return undefined;
 	}
 	const bare = target.owner.slice(target.owner.indexOf('.') + 1);
-	const takes = limit.takesBoolean ? `a number, True or False, and the String ${toks[0].rawText} is none of these` : `a number, and the String ${toks[0].rawText} is not one`;
-	return `${bare}.${target.name} takes ${takes}. This will raise Run-time error '${limit.error.number}': ${limit.error.text}.`;
+	return limit.takesBoolean
+		? t('vba.phrase.hostPropertyValues.takesNumberOrBoolean', { owner: bare, property: target.name, raw: toks[0].rawText, number: limit.error.number, error: limit.error.text() })
+		: t('vba.phrase.hostPropertyValues.takesNumber', { owner: bare, property: target.name, raw: toks[0].rawText, number: limit.error.number, error: limit.error.text() });
 }
 
 /** The Range properties that read a String starting "=" as a formula. */
@@ -225,20 +227,20 @@ export function formulaStringProblem(target: MemberCompletion, valueTokens: read
 		} else if (ch === '(') {
 			depth++;
 		} else if (ch === ')' && --depth < 0) {
-			why = 'closes a parenthesis it never opened';
+			why = t('vba.phrase.hostPropertyValues.formulaClosesUnopenedParen');
 		}
 	}
 	if (why === undefined && inString) {
-		why = 'opens a string it never closes';
+		why = t('vba.phrase.hostPropertyValues.formulaUnclosedString');
 	} else if (why === undefined && depth > 0) {
-		why = 'leaves a parenthesis open';
+		why = t('vba.phrase.hostPropertyValues.formulaOpenParen');
 	} else if (why === undefined && /[+\-*/^&=<>,]\s*$/.test(text)) {
-		why = 'ends with an operator';
+		why = t('vba.phrase.hostPropertyValues.formulaTrailingOperator');
 	}
 	if (why === undefined) {
 		return undefined;
 	}
-	return `The formula ${toks[0].rawText} ${why}, so Excel cannot parse it. This will raise Run-time error '1004', unless the cell is formatted as Text, which keeps the String as text.`;
+	return t('vba.phrase.hostPropertyValues.formulaCannotParse', { raw: toks[0].rawText, why });
 }
 
 /**
@@ -258,7 +260,7 @@ export function hostUnionPropertyValueProblem(owners: readonly string[], name: s
 		return undefined;
 	}
 	const error = EXCEL_1004('Visible', 'Worksheet');
-	return `Visible, on a sheet reached late-bound, takes an xlSheetVisibility constant, and the String ${toks[0].rawText} is not one. This will raise Run-time error '${error.number}': ${error.text}.`;
+	return t('vba.phrase.hostPropertyValues.lateBoundVisibleString', { raw: toks[0].rawText, number: error.number, error: error.text() });
 }
 
 /** The message for a host property Let the host refuses, or undefined. */
@@ -278,5 +280,5 @@ export function hostPropertyValueProblem(target: MemberCompletion, valueTokens: 
 		return undefined;
 	}
 	const bare = target.owner.slice(target.owner.indexOf('.') + 1);
-	return `${bare}.${target.name} takes ${limit.runs}; ${value} is outside that. This will raise Run-time error '${limit.error.number}': ${limit.error.text}.`;
+	return t('vba.phrase.hostPropertyValues.valueOutsideRange', { owner: bare, property: target.name, runs: limit.runs(), value, number: limit.error.number, error: limit.error.text() });
 }

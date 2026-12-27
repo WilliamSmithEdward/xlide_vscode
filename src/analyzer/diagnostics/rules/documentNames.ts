@@ -42,10 +42,10 @@ import { namesIn } from './shared';
 import { t } from '../../i18n';
 
 /** Word collections whose Add refuses a name already in, by lowercased member. */
-const WORD_NAMED: ReadonlyMap<string, { error: string; noun: string }> = new Map([
-	['variables', { error: "'5903': The Variable name already exists", noun: 'variable' }],
-	['styles', { error: "'5173': This style name already exists or is reserved for a built-in style", noun: 'style' }],
-	['customdocumentproperties', { error: "'-2147467259': Automation error", noun: 'custom property' }],
+const WORD_NAMED: ReadonlyMap<string, { error: () => string; noun: () => string }> = new Map([
+	['variables', { error: () => t('vba.phrase.documentNames.errVariableExists'), noun: () => t('vba.phrase.documentNames.nounVariable') }],
+	['styles', { error: () => t('vba.phrase.documentNames.errStyleExists'), noun: () => t('vba.phrase.documentNames.nounStyle') }],
+	['customdocumentproperties', { error: () => t('vba.phrase.documentNames.errAutomationError'), noun: () => t('vba.phrase.documentNames.nounCustomProperty') }],
 ]);
 
 /** The state key of a slide the procedure added; a variable name holds no `#`. */
@@ -101,7 +101,9 @@ export function checkDocumentNames(
 			const lower = name.toLowerCase();
 			const taken = holder(key, lower);
 			if (taken !== undefined) {
-				const who = taken.startsWith('#') ? 'a slide the code added' : `'${taken}', another slide the code added`;
+				const who = taken.startsWith('#')
+					? t('vba.phrase.documentNames.slideAddedByCode')
+					: t('vba.phrase.documentNames.namedSlideAddedByCode', { name: taken });
 				push('hostArgumentOutOfRange', t('vba.diag.documentNames.isTheNameOfAndSlide', { name, who }), at(nameAt));
 			}
 			state.set(key, new Set([lower]));
@@ -148,7 +150,7 @@ export function checkDocumentNames(
 					const name = add.name.toLowerCase();
 					if (held.has(name)) {
 						const kind = WORD_NAMED.get(add.key.slice(add.key.lastIndexOf('.') + 1))!;
-						push('hostArgumentOutOfRange', t('vba.diag.documentNames.theWasAlreadyAddedToAnd', { noun: kind.noun, name: add.name, chain: add.chain, error: kind.error }), at(add.nameToken));
+						push('hostArgumentOutOfRange', t('vba.diag.documentNames.theWasAlreadyAddedToAnd', { noun: kind.noun(), name: add.name, chain: add.chain, error: kind.error() }), at(add.nameToken));
 					}
 					forget([...namesIn(source, node.span)].filter((lower) => lower !== add.key.split('.')[0]));
 					held.add(name);

@@ -12,6 +12,7 @@
 // user_guides/vba-doc-comments.md for the full standard and usage paths.
 
 import { VBA_CODE_FENCE } from '../../languageIds';
+import { t } from '../i18n';
 
 /**
  * Where a {@link VbaDoc} was authored. `derived` marks text XLIDE composed from
@@ -82,6 +83,19 @@ export function hasDocContent(doc: VbaDoc | undefined): doc is VbaDoc {
 	);
 }
 
+/** Cache discriminator capturing the active localized doc-rendering templates. */
+export function docLocaleKey(): string {
+	return [
+		t('vba.doc.parameters'),
+		t('vba.doc.returns'),
+		t('vba.doc.returnsWithHints'),
+		t('vba.doc.remarks'),
+		t('vba.doc.example'),
+		t('vba.doc.hintUnit'),
+		t('vba.doc.hintValue'),
+	].join('\0');
+}
+
 /**
  * Renders a doc block to Markdown for a hover tooltip: summary, then parameter
  * notes, returns, remarks, and an example code block. Parameter notes are
@@ -94,16 +108,24 @@ export function renderDocMarkdown(doc: VbaDoc): string {
 	}
 	if (doc.params.length > 0) {
 		const lines = doc.params.map((p) => `- \`${p.name}\`${renderHintSuffix(p)}: ${p.text}`);
-		parts.push(['**Parameters:**', ...lines].join('  \n'));
+		parts.push([t('vba.doc.parameters'), ...lines].join('  \n'));
 	}
 	if (doc.returns) {
-		parts.push(`**Returns${renderReturnHintSuffix(doc)}:** ${doc.returns}`);
+		const returnHints = renderHintList({
+			type: doc.returnsType,
+			unit: doc.returnsUnit,
+			value: doc.returnsValue,
+		});
+		const heading = returnHints.length > 0
+			? t('vba.doc.returnsWithHints', { hints: returnHints.join(', ') })
+			: t('vba.doc.returns');
+		parts.push(`${heading} ${doc.returns}`);
 	}
 	if (doc.remarks) {
-		parts.push(`**Remarks:** ${doc.remarks}`);
+		parts.push(`${t('vba.doc.remarks')} ${doc.remarks}`);
 	}
 	if (doc.example) {
-		parts.push(`**Example:**\n\n${VBA_CODE_FENCE}\n${doc.example}\n\`\`\``);
+		parts.push(`${t('vba.doc.example')}\n\n${VBA_CODE_FENCE}\n${doc.example}\n\`\`\``);
 	}
 	return parts.join('\n\n');
 }
@@ -122,25 +144,16 @@ function renderHintSuffix(param: Pick<VbaDocParam, 'type' | 'unit' | 'value'>): 
 	return hints.length > 0 ? ` (${hints.join(', ')})` : '';
 }
 
-function renderReturnHintSuffix(doc: VbaDoc): string {
-	const hints = renderHintList({
-		type: doc.returnsType,
-		unit: doc.returnsUnit,
-		value: doc.returnsValue,
-	});
-	return hints.length > 0 ? ` (${hints.join(', ')})` : '';
-}
-
 function renderHintList(param: Pick<VbaDocParam, 'type' | 'unit' | 'value'>): string[] {
 	const hints: string[] = [];
 	if (param.type) {
 		hints.push(`As ${param.type}`);
 	}
 	if (param.unit) {
-		hints.push(`unit: ${param.unit}`);
+		hints.push(t('vba.doc.hintUnit', { unit: param.unit }));
 	}
 	if (param.value) {
-		hints.push(`value: ${param.value}`);
+		hints.push(t('vba.doc.hintValue', { value: param.value }));
 	}
 	return hints;
 }
@@ -156,10 +169,10 @@ export function renderSignatureDocMarkdown(doc: VbaDoc): string {
 		parts.push(doc.summary);
 	}
 	if (doc.returns) {
-		parts.push(`**Returns:** ${doc.returns}`);
+		parts.push(`${t('vba.doc.returns')} ${doc.returns}`);
 	}
 	if (doc.remarks) {
-		parts.push(`**Remarks:** ${doc.remarks}`);
+		parts.push(`${t('vba.doc.remarks')} ${doc.remarks}`);
 	}
 	return parts.join('\n\n');
 }

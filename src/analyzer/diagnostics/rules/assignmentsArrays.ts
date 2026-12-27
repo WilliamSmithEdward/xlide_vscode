@@ -96,7 +96,7 @@ export function checkArraySetterValue(
 	if (wrongElement || (arrayVariable && indexed && value.length > 3) || variantVariable
 		|| (actual && !/\(\s*\)\s*$/.test(actual.type) && isKnownScalarType(normalizeType(coercionType(actual.type)) ?? ''))
 		|| arrayProducedBy(value, sourceNames) || (actual && !typedArray && objectVerdict(actual.type) === 'noDefault')) {
-		push('argumentShapeMismatch', t('vba.diag.assignments.assignmentToPassesButTheProperty', { label, arg: actual?.label ?? 'an array element' }), span);
+		push('argumentShapeMismatch', t('vba.diag.assignments.assignmentToPassesButTheProperty', { label, arg: actual?.label ?? t('vba.phrase.assignmentsArrays.anArrayElement') }), span);
 	}
 }
 
@@ -136,26 +136,26 @@ export function nullFromChoice(
 	const result = { first: toks[0], last: toks[toks.length - 1] };
 	if (fn === 'str') {
 		return args.length === 1 && args[0].length === 1 && tokenText(args[0][0]) === 'null'
-			? { ...result, why: `${shown} gives its Null argument back` }
+			? { ...result, why: t('vba.phrase.assignmentsArrays.strReturnsNull', { shown }) }
 			: undefined;
 	}
 	if (fn === 'choose') {
 		const index = args.length > 1 ? literal(args[0]) : undefined;
 		const choices = args.length - 1;
 		return index !== undefined && (index < 1 || index > choices)
-			? { ...result, why: `${shown} names no choice: its index ${index} is not 1 to ${choices}` }
+			? { ...result, why: t('vba.phrase.assignmentsArrays.chooseIndexOutOfRange', { shown, index, choices }) }
 			: undefined;
 	}
 	if (fn === 'switch') {
 		const conditions = args.filter((_arg, i) => i % 2 === 0);
 		return args.length % 2 === 0 && conditions.every((arg) => literal(arg) === 0)
-			? { ...result, why: `${shown} has no condition that is True` }
+			? { ...result, why: t('vba.phrase.assignmentsArrays.switchNoTrueCondition', { shown }) }
 			: undefined;
 	}
 	const condition = args.length === 3 ? literal(args[0]) : undefined;
 	const chosen = condition === undefined ? undefined : args[condition === 0 ? 2 : 1];
 	return chosen?.length === 1 && tokenText(chosen[0]) === 'null'
-		? { ...result, why: `${shown} takes the branch that is Null` }
+		? { ...result, why: t('vba.phrase.assignmentsArrays.iifNullBranch', { shown }) }
 		: undefined;
 }
 
@@ -197,12 +197,12 @@ export function arrayAssignmentProblem(
 		return undefined;
 	}
 	const valueSpan = { start: baseOffset + value[0].start, end: baseOffset + value[value.length - 1].end };
-	const shown = value.length === 1 ? value[0].rawText : 'this value';
+	const shown = value.length === 1 ? value[0].rawText : t('vba.phrase.assignmentsArrays.thisValue');
 	const name = value.length === 1 ? tokenName(value[0]) : undefined;
 	const named = name ? sourceShape(name) : undefined;
 	// Only into an array: into a scalar, Empty would run.
 	const called = targetShape?.isArray && isWholeCall(value) && returnsVariantArray(value[0].rawText)
-		? { element: 'variant', text: `${value[0].rawText}(...), which returns Array(...) or Empty,` }
+		? { element: 'variant', text: t('vba.phrase.assignmentsArrays.returnsArrayOrEmpty', { name: value[0].rawText }) }
 		: undefined;
 	const produced = arrayProducedBy(value, sourceNames) ?? called ?? (name && !named?.isArray ? variantValue(name) : undefined);
 	const last = value.at(-1);
@@ -211,21 +211,21 @@ export function arrayAssignmentProblem(
 		? resolveExactMemberCompletion(source,memberName,baseOffset+last!.end,memberCtx) : undefined;
 	const targetType = arrayElementIdentity(targetShape?.asType);
 	if (targetShape?.isArray) {
-		const elements = `an array of ${(targetShape.asType ?? 'Variant').replace(/\s*\(\s*\)\s*$/, '')}`;
+		const elements = t('vba.phrase.assignmentsArrays.anArrayOf', { type: (targetShape.asType ?? 'Variant').replace(/\s*\(\s*\)\s*$/, '') });
 		const cannot = (what: string): { code: 'arrayTargetAssignment'; message: string; span: Span } => ({
 			code: 'arrayTargetAssignment',
 			message: t('vba.diag.assignments.canTAssignToArrayIs', { name: assignment.name, elements, what }),
 			span: assignment.span,
 		});
 		if (targetShape.isFixedArray) {
-			return cannot('a fixed-size array takes no assignment whole');
+			return cannot(t('vba.phrase.assignmentsArrays.fixedSizeArrayNoWholeAssign'));
 		}
 		if (named?.isArray) {
-			return arrayElementIdentity(named.asType) === targetType ? undefined : cannot(`'${name}' is an array of ${named.asType ?? 'Variant'}`);
+			return arrayElementIdentity(named.asType) === targetType ? undefined : cannot(t('vba.phrase.assignmentsArrays.namedIsArrayOf', { name, type: named.asType ?? 'Variant' }));
 		}
 		if (member?.isArray) {
 			const element = member.returns ?? member.declaredType;
-			return arrayElementIdentity(element) === targetType ? undefined : cannot(`'${member.owner}.${member.name}' is an array of ${element ?? 'Variant'}`);
+			return arrayElementIdentity(element) === targetType ? undefined : cannot(t('vba.phrase.assignmentsArrays.namedIsArrayOf', { name: `${member.owner}.${member.name}`, type: element ?? 'Variant' }));
 		}
 		// A Function declared to return a typed array is held to the same
 		// rule as an array variable: `a = StrArr()` into Long() or Variant()
@@ -233,13 +233,15 @@ export function arrayAssignmentProblem(
 		const returned = !produced ? scalarType(value) : undefined;
 		if (returned && /\(\s*\)\s*$/.test(returned.type)) {
 			const element = returned.type.replace(/\s*\(\s*\)\s*$/, '');
-			return arrayElementIdentity(element) === targetType ? undefined : cannot(`${returned.label} returns an array of ${element}`);
+			return arrayElementIdentity(element) === targetType ? undefined : cannot(t('vba.phrase.assignmentsArrays.returnsArrayOf', { label: returned.label, type: element }));
 		}
 		if (produced) {
 			if (produced.element === targetType) {
 				return undefined;
 			}
-			const what = produced.element === 'empty' ? produced.text : `${produced.text} holds ${produced.element === 'string' ? 'String' : 'Variant'} elements`;
+			const what = produced.element === 'empty'
+				? produced.text
+				: t('vba.phrase.assignmentsArrays.holdsElements', { text: produced.text, elementType: produced.element === 'string' ? 'String' : 'Variant' });
 			return {
 				code: 'assignmentTypeMismatch',
 				message: t('vba.diag.assignments.assignmentToExpectsButThisWill', { name: assignment.name, elements, what }),
@@ -254,7 +256,7 @@ export function arrayAssignmentProblem(
 		const scalar = literal || runtimeCall ? scalarType(value) : undefined;
 		const scalarKind = normalizeType(scalar?.type);
 		if (scalar && scalarKind && !/\(\s*\)\s*$/.test(scalar.type) && isKnownScalarType(scalarKind) && !(targetType === 'byte' && scalarKind === 'string')) {
-			return cannot(`${shown} is a ${scalar.type}, not an array`);
+			return cannot(t('vba.phrase.assignmentsArrays.isScalarNotArray', { shown, type: scalar.type }));
 		}
 		return undefined;
 	}
@@ -267,7 +269,7 @@ export function arrayAssignmentProblem(
 		if (named?.isArray || /\(\s*\)\s*$/.test(named?.asType ?? '') || member?.isArray
 			|| /\(\s*\)\s*$/.test(member?.returns ?? member?.declaredType ?? '') || (!produced && typedCall && /\(\s*\)\s*$/.test(typedCall.type))) {
 			return {code:arrayFailurePhase === 'compile' ? 'arrayAssignmentToScalar' : 'assignmentTypeMismatch',
-				message:t('vba.diag.assignments.typeMismatchAssignmentToExpectsBut', { name: assignment.name, asType: targetShape.asType, type: arrayFailurePhase === 'compile' ? 'This is a VBE compile error.' : "This will raise Run-time error '13': Type mismatch." }), span:valueSpan};
+				message:t('vba.diag.assignments.typeMismatchAssignmentToExpectsBut', { name: assignment.name, asType: targetShape.asType, type: arrayFailurePhase === 'compile' ? t('vba.vbeError.compileErrorSentence') : t('vba.vbeError.runtimeError13Sentence') }), span:valueSpan};
 		}
 	}
 	if (produced && produced.element !== 'empty' && targetShape && isKnownScalarType(targetType)) {

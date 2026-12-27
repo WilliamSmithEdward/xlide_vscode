@@ -12,6 +12,7 @@ import {
 	unwrapOuterParens,
 } from '../typeInference';
 import { tokenName, tokenText } from '../walker';
+import { t } from '../../i18n';
 
 /**
  * The text a String expression spells out, or undefined. `standIn` marks a
@@ -63,7 +64,11 @@ function fixedTextPart(part: readonly VbaToken[], known: (lower: string) => Know
 	const first = tokenText(part[0]);
 	if (part.length === 3 && first === 'application' && part[1].rawText === '.') {
 		const member = tokenText(part[2]);
-		return member === 'name' ? named('Microsoft Excel', 'the application name') : member === 'pathseparator' ? named('\\', 'the path separator') : undefined;
+		return member === 'name'
+			? named('Microsoft Excel', t('vba.phrase.assignmentsText.applicationName'))
+			: member === 'pathseparator'
+				? named('\\', t('vba.phrase.assignmentsText.pathSeparator'))
+				: undefined;
 	}
 	// `Range("A1").Address`, `Cells(1, 2).Address(False, False)`. The text
 	// stands in with no digit: a string with one may be a number somewhere.
@@ -72,7 +77,7 @@ function fixedTextPart(part: readonly VbaToken[], known: (lower: string) => Know
 		const tail = part.slice(close + 1);
 		const address = tail.length >= 2 && tail[0].rawText === '.' && tokenText(tail[1]) === 'address'
 			&& (tail.length === 2 || (tail[2].rawText === '(' && matchParenFrom(tail, 2) === tail.length - 1));
-		return close > 0 && address ? named('address', 'a cell address') : undefined;
+		return close > 0 && address ? named('address', t('vba.phrase.assignmentsText.cellAddress')) : undefined;
 	}
 	const open = part[1]?.rawText === '$' ? 2 : 1;
 	const fn = tokenName(part[0])?.toLowerCase();
@@ -101,16 +106,16 @@ function fixedTextPart(part: readonly VbaToken[], known: (lower: string) => Know
 	const n = whole(0);
 	switch (fn) {
 		case 'typename':
-			return args.length === 1 ? named('Integer', 'a type name') : undefined;
+			return args.length === 1 ? named('Integer', t('vba.phrase.assignmentsText.typeName')) : undefined;
 		case 'monthname':
-			return n !== undefined && n >= 1 && n <= 12 && args.length <= 2 ? named(MONTH_NAMES[n - 1], 'a month name') : undefined;
+			return n !== undefined && n >= 1 && n <= 12 && args.length <= 2 ? named(MONTH_NAMES[n - 1], t('vba.phrase.assignmentsText.monthName')) : undefined;
 		case 'weekdayname':
-			return n !== undefined && n >= 1 && n <= 7 && args.length <= 3 ? named(DAY_NAMES[n - 1], 'a day name') : undefined;
+			return n !== undefined && n >= 1 && n <= 7 && args.length <= 3 ? named(DAY_NAMES[n - 1], t('vba.phrase.assignmentsText.dayName')) : undefined;
 		case 'format': {
 			const pattern = args.length === 2 && args[1].length === 1 && args[1][0].kind === 'stringLiteral' ? stringLiteralValue(args[1][0].rawText).toLowerCase() : undefined;
 			const date = args[0]?.length === 1 && args[0][0].kind === 'dateLiteral';
-			return date && (pattern === 'mmm' || pattern === 'mmmm') ? named('January', 'a month name')
-				: date && (pattern === 'ddd' || pattern === 'dddd') ? named('Sunday', 'a day name') : undefined;
+			return date && (pattern === 'mmm' || pattern === 'mmmm') ? named('January', t('vba.phrase.assignmentsText.monthName'))
+				: date && (pattern === 'ddd' || pattern === 'dddd') ? named('Sunday', t('vba.phrase.assignmentsText.dayName')) : undefined;
 		}
 		case 'chr':
 			return args.length === 1 && n !== undefined && n >= 32 && n <= 126 ? exact(String.fromCharCode(n)) : undefined;

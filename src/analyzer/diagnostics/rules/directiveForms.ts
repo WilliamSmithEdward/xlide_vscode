@@ -31,14 +31,20 @@ import { lineEndAtOrAfter } from '../../../vbaSourceScan';
 import { t } from '../../i18n';
 
 /** What a directive line a colon follows fails to do, by its keyword (issue #1323). */
-const COLON_DIRECTIVE_EFFECT: Readonly<Record<string, string>> = {
-	if: 'opens no #If block, so the #Else, #ElseIf or #End If after it has no #If',
-	elseif: 'starts no new arm: it belongs to the arm above it',
-	else: 'starts no new arm: it belongs to the arm above it',
-	end: 'closes no #If block',
-	endif: 'closes no #If block',
-	const: 'defines no constant',
-};
+function colonDirectiveEffect(keyword: string): string {
+	switch (keyword) {
+		case 'elseif':
+		case 'else':
+			return t('vba.phrase.directiveForms.colonEffectElse');
+		case 'end':
+		case 'endif':
+			return t('vba.phrase.directiveForms.colonEffectEnd');
+		case 'const':
+			return t('vba.phrase.directiveForms.colonEffectConst');
+		default:
+			return t('vba.phrase.directiveForms.colonEffectIf');
+	}
+}
 
 export function checkDirectiveForms(
 	source: string,
@@ -101,7 +107,7 @@ export function checkDirectiveForms(
 				continue;
 			}
 			const keyword = tokenText(tokens[hash + 1]);
-			const effect = COLON_DIRECTIVE_EFFECT[keyword] ?? COLON_DIRECTIVE_EFFECT.if;
+			const effect = colonDirectiveEffect(keyword);
 			// What follows the colon, or the colon itself when nothing does.
 			const lineEnd = lineEndAtOrAfter(source, colon.start);
 			const after = tokens[tokens.indexOf(colon, hash) + 1];
@@ -128,8 +134,14 @@ export function checkDirectiveForms(
 				directive.span,
 			);
 		} else {
-			const what = directive.directiveKind === 'Const' ? '#Const value' : `#${directive.directiveKind} condition`;
-			const as = item.as === 'boolean' ? 'True or False' : `a ${item.as}`;
+			const what = directive.directiveKind === 'Const'
+				? t('vba.phrase.directiveForms.constValue')
+				: t('vba.phrase.directiveForms.directiveCondition', { directiveKind: directive.directiveKind });
+			const as = item.as === 'boolean'
+				? t('vba.phrase.directiveForms.asBoolean')
+				: item.as === 'number'
+					? t('vba.phrase.directiveForms.asNumber')
+					: t('vba.phrase.directiveForms.asDate');
 			push(
 				'directiveTypeMismatch',
 				t('vba.diag.directiveForms.thisNeedsTheStringAsAnd', { what, value: vbaStringLiteral(item.value), as }),

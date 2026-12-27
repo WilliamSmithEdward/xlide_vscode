@@ -68,7 +68,7 @@ export function checkObjectModulePublicMembers(
 		return;
 	}
 
-	const report = (kind: string, span: Span, what = `Public ${kind}`): void => {
+	const report = (kind: string, span: Span, what = t('vba.phrase.moduleKind.publicKind', { kind })): void => {
 		push(
 			'objectModulePublicMember',
 			t('vba.diag.moduleKind.areNotAllowedAsPublicMembers', { what }),
@@ -88,7 +88,8 @@ export function checkObjectModulePublicMembers(
 	for (const member of activeModuleMembers(mod, activity)) {
 		if (member.kind === 'VariableGroup' && member.modifier.toLowerCase() === 'global') {
 			for (const decl of member.declarations) {
-				report(t('vba.diag.moduleKind.variables'), declaredNameSpan(source, decl.span, decl.name), 'Global variables');
+				const variables = t('vba.diag.moduleKind.variables');
+				report(variables, declaredNameSpan(source, decl.span, decl.name), t('vba.phrase.moduleKind.globalKind', { kind: variables }));
 			}
 			continue;
 		}
@@ -293,7 +294,10 @@ export function checkWithEventsDeclarations(
 			const projectCollectionWithEvents = projectType !== undefined && projectType.members.some((member) => member.kind === 'event');
 			if (normalized === 'object' || normalized === 'variant' || normalized === undefined) {
 				report(
-					t('vba.diag.moduleKind.witheventsVariableMustBeDeclaredAs', { name: decl.name, type: decl.asType ? `'${decl.asType}'` : 'no type' }),
+					t('vba.diag.moduleKind.witheventsVariableMustBeDeclaredAs', {
+						name: decl.name,
+						type: decl.asType ? `'${decl.asType}'` : t('vba.phrase.moduleKind.noType'),
+					}),
 					nameSpan,
 				);
 			} else if ((normalized === 'collection' && !projectCollectionWithEvents) || isKnownScalarType(normalized) || (parts.length === 1 && objectModuleWithoutEvents(parts[0]))) {
@@ -825,10 +829,7 @@ export function checkEventHandlerModuleScope(
 		if (withEventsNames.has(prefix)) {
 			continue;
 		}
-		const moduleDescription =
-			moduleKind === 'document'
-				? `${describeEventDocumentType(actualDocumentType)} document module`
-				: `${moduleKind} module`;
+		const moduleDescription = describeModuleForEventHandler(moduleKind, actualDocumentType);
 		push(
 			'eventHandlerWrongModule',
 			t('vba.diag.moduleKind.matchesAEventHandlerButThis', { name: event.name, owner: event.owner, moduleDescription }),
@@ -837,22 +838,33 @@ export function checkEventHandlerModuleScope(
 	}
 }
 
-function describeEventDocumentType(
+function describeModuleForEventHandler(
+	moduleKind: ModuleSymbolKind,
 	documentType: EventHandlerDocumentType | undefined,
 ): string {
-	switch (documentType) {
-		case 'workbook':
-			return 'workbook';
-		case 'worksheet':
-			return 'worksheet';
-		case 'chart':
-			return 'chart';
-		case 'document':
-			return 'document';
+	if (moduleKind === 'document') {
+		switch (documentType) {
+			case 'workbook':
+				return t('vba.phrase.moduleKind.workbookDocumentModule');
+			case 'worksheet':
+				return t('vba.phrase.moduleKind.worksheetDocumentModule');
+			case 'chart':
+				return t('vba.phrase.moduleKind.chartDocumentModule');
+			case 'document':
+				return t('vba.phrase.moduleKind.documentDocumentModule');
+			case 'userform':
+				return t('vba.phrase.moduleKind.userFormDocumentModule');
+			default:
+				return t('vba.phrase.moduleKind.unknownDocumentModule');
+		}
+	}
+	switch (moduleKind) {
+		case 'standard':
+			return t('vba.phrase.moduleKind.standardModule');
+		case 'class':
+			return t('vba.phrase.moduleKind.classModule');
 		case 'userform':
-			return 'UserForm';
-		default:
-			return 'unknown';
+			return t('vba.phrase.moduleKind.userformModule');
 	}
 }
 

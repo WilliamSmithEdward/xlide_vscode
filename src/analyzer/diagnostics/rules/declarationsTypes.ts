@@ -121,18 +121,24 @@ export function checkUnexpectedDeclarationTokens(
 	// A declaration that is not `name [As type]` (issue #234, measured in
 	// Excel 16.0): "Syntax error" in a procedure, "Expected: end of statement"
 	// at module level.
-	const inspectGroup = (group: VariableGroupNode, error = 'Syntax error'): void => {
+	const inspectGroup = (group: VariableGroupNode, moduleLevelBeforeProcedure = false): void => {
+		const groupError = moduleLevelBeforeProcedure
+			? t('vba.vbeError.expectedEndOfStatement')
+			: t('vba.vbeError.syntaxError');
+		const exprError = moduleLevelBeforeProcedure
+			? t('vba.phrase.declarationsTypes.expectedExpression')
+			: t('vba.vbeError.syntaxError');
 		for (const decl of group.declarations) {
 			inspect(decl.span, true);
 			const junk = declarationJunk(source, decl.span, group.isConst === true);
 			if (junk) {
 				push(
 					'unexpectedDeclarationToken',
-					t('vba.diag.declarations.unexpectedAfterThisIsAVbe', { junk: junk.text, name: decl.name, why: junk.why, arg: junk.error ?? error }),
+					t('vba.diag.declarations.unexpectedAfterThisIsAVbe', { junk: junk.text, name: decl.name, why: junk.why, arg: junk.error ?? groupError }),
 					junk.span,
 				);
 			} else {
-				inspectExpressions(decl.span, error === 'Syntax error' ? error : 'Expected: expression');
+				inspectExpressions(decl.span, exprError);
 			}
 		}
 	};
@@ -152,7 +158,7 @@ export function checkUnexpectedDeclarationTokens(
 	for (const member of activeModuleMembers(mod, activity)) {
 		if (member.kind === 'VariableGroup') {
 			// After a procedure the VBE says only "Syntax error".
-			inspectGroup(member, firstProcedure && member.span.start > firstProcedure.span.start ? 'Syntax error' : 'Expected: end of statement');
+			inspectGroup(member, !(firstProcedure && member.span.start > firstProcedure.span.start));
 			continue;
 		}
 		if (member.kind === 'Type') {
@@ -164,7 +170,7 @@ export function checkUnexpectedDeclarationTokens(
 		if (member.kind === 'Procedure') {
 			for (const param of member.params) {
 				inspectParameter(source, param, inspect);
-				inspectExpressions(param.span, 'Expected: expression');
+				inspectExpressions(param.span, t('vba.phrase.declarationsTypes.expectedExpression'));
 			}
 			const fixedResult = fixedLengthStringResult(source, member);
 			if (fixedResult) {
@@ -174,7 +180,7 @@ export function checkUnexpectedDeclarationTokens(
 					fixedResult,
 				);
 			}
-			forEachVariableGroup(member.body, inspectGroup, activity);
+			forEachVariableGroup(member.body, (group) => inspectGroup(group, false), activity);
 		}
 	}
 }
@@ -403,14 +409,19 @@ function declarationJunk(
 		const type = toks[tokenText(toks[i + 1]) === 'new' ? i + 2 : i + 1];
 		// `As (Long)` is "Syntax error" (issue #236).
 		return type && !isDeclarationTypeNameToken(type)
-			? { text: type.rawText, span: absoluteSpan(span, type), why: 'As needs a type name', error: type.rawText === '(' ? 'Syntax error' : 'Expected: New or type name' }
+			? {
+				text: type.rawText,
+				span: absoluteSpan(span, type),
+				why: t('vba.phrase.declarationsTypes.asNeedsTypeName'),
+				error: type.rawText === '(' ? t('vba.vbeError.syntaxError') : t('vba.phrase.declarationsTypes.expectedNewOrTypeName'),
+			}
 			: undefined;
 	}
 	if (next.rawText === '=') {
 		const at = isConst ? juxtaposedValueIndex(toks, i + 1) : -1;
-		return at < 0 ? undefined : { text: toks[at].rawText, span: absoluteSpan(span, toks[at]), why: 'a Const takes one value', error: 'Expected: end of statement' };
+		return at < 0 ? undefined : { text: toks[at].rawText, span: absoluteSpan(span, toks[at]), why: t('vba.phrase.declarationsTypes.constTakesOneValue'), error: t('vba.vbeError.expectedEndOfStatement') };
 	}
-	return { text: next.rawText, span: absoluteSpan(span, next), why: 'a declaration takes As and a type there, or nothing' };
+	return { text: next.rawText, span: absoluteSpan(span, next), why: t('vba.phrase.declarationsTypes.declarationTakesAsOrNothing') };
 }
 
 function inspectTypeField(
@@ -1000,23 +1011,23 @@ function isNewTypeReference(kind: TypeNameReferenceKind): boolean {
 function typeKindLabelForNew(kind: TypeCompletionKind): string {
 	switch (kind) {
 		case 'primitive':
-			return 'a VBA primitive type';
+			return t('vba.phrase.declarationsTypes.newKindPrimitive');
 		case 'external':
-			return 'an external interface type';
+			return t('vba.phrase.declarationsTypes.newKindExternal');
 		case 'host':
-			return 'a host object-model type';
+			return t('vba.phrase.declarationsTypes.newKindHost');
 		case 'document':
-			return 'a document module type';
+			return t('vba.phrase.declarationsTypes.newKindDocument');
 		case 'enum':
-			return 'an Enum type';
+			return t('vba.phrase.declarationsTypes.newKindEnum');
 		case 'userType':
-			return 'a user-defined Type';
+			return t('vba.phrase.declarationsTypes.newKindUserType');
 		case 'ambiguous':
-			return 'an ambiguous project type';
+			return t('vba.phrase.declarationsTypes.newKindAmbiguous');
 		case 'module':
-			return 'a module qualifier';
+			return t('vba.phrase.declarationsTypes.newKindModule');
 		case 'class':
 		case 'userform':
-			return 'a creatable project type';
+			return t('vba.phrase.declarationsTypes.newKindCreatable');
 	}
 }

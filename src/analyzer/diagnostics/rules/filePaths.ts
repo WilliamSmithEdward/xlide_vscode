@@ -49,7 +49,14 @@ const ERRORS: Readonly<Record<string, { empty?: number; blank?: number; display:
 
 const FUNCTIONS: ReadonlySet<string> = new Set(['filelen', 'filedatetime', 'getattr', 'dir']);
 
-const ERROR_TEXT: Readonly<Record<number, string>> = { 53: 'File not found', 75: 'Path/File access error', 76: 'Path not found' };
+function errorText(error: number): string {
+	switch (error) {
+		case 53: return t('vba.phrase.filePaths.fileNotFound');
+		case 75: return t('vba.phrase.filePaths.pathFileAccessError');
+		case 76: return t('vba.phrase.filePaths.pathNotFound');
+		default: return '';
+	}
+}
 
 export function checkEmptyFilePaths(
 	source: string,
@@ -92,9 +99,11 @@ export function checkEmptyFilePaths(
 				if (!kind || error === undefined) {
 					return;
 				}
-				const given = known.held ? `'${path[0].rawText}', which holds ${JSON.stringify(known.value)} here` : kind === 'empty' ? 'an empty path' : 'a path of spaces';
+				const given = known.held
+					? t('vba.phrase.filePaths.variableHoldsValueHere', { name: path[0].rawText, value: JSON.stringify(known.value) })
+					: kind === 'empty' ? t('vba.phrase.filePaths.anEmptyPath') : t('vba.phrase.filePaths.aPathOfSpaces');
 				const span: Span = { start: spanStart + path[0].start, end: spanStart + path[0].end };
-				push('emptyFilePath', t('vba.diag.filePaths.isGivenThisWillRaiseRun', { display: errors.display, given, error, arg: ERROR_TEXT[error] }), span);
+				push('emptyFilePath', t('vba.diag.filePaths.isGivenThisWillRaiseRun', { display: errors.display, given, error, arg: errorText(error) }), span);
 			};
 			const seen = new Set<string>();
 			for (const span of statementAndBranchSpans(stmt)) {

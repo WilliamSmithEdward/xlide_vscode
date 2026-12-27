@@ -124,7 +124,10 @@ export function checkLocalDeclarationOrder(
 			if (optionExplicit && outer.scope === 'unresolved') {
 				push(
 					'undeclaredVariable',
-					t('vba.diag.localDeclarationOrder.variableNotDefinedItIsDeclared', { tok: tok.rawText, arg: declaration.isConst ? 'Const' : 'declaration' }),
+					t('vba.diag.localDeclarationOrder.variableNotDefinedItIsDeclared', {
+						tok: tok.rawText,
+						arg: declaration.isConst ? 'Const' : t('vba.phrase.localDeclarationOrder.declaration'),
+					}),
 					{ start: tok.start, end: tok.end },
 				);
 			} else if (!optionExplicit && outer.scope === 'unresolved' && inConstValue(tok.start)) {
@@ -136,7 +139,12 @@ export function checkLocalDeclarationOrder(
 			} else {
 				push(
 					'duplicateDeclaration',
-					t('vba.diag.localDeclarationOrder.isUsedAboveThisDeclarationWhere', { name: declaration.name, arg: outer.scope === 'unresolved' ? 'became an implicit variable' : 'named the module\'s declaration' }),
+					t('vba.diag.localDeclarationOrder.isUsedAboveThisDeclarationWhere', {
+						name: declaration.name,
+						arg: outer.scope === 'unresolved'
+							? t('vba.phrase.localDeclarationOrder.becameImplicitVariable')
+							: t('vba.phrase.localDeclarationOrder.namedModuleDeclaration'),
+					}),
 					declaration.nameSpan,
 				);
 			}
