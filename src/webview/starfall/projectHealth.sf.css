@@ -103,11 +103,8 @@
   }
 
   & main {
-    min-width: 0;
-    min-height: 0;
-    display: grid;
+    @include xlide-pane-frame(grid);
     grid-template-rows: auto 1fr;
-    overflow: hidden;
   }
 
   & .toolbar {
@@ -144,9 +141,7 @@
   }
 
   & .table {
-    min-width: 0;
-    min-height: 0;
-    overflow: auto;
+    @include xlide-scroll-pane;
   }
 
   & .tableHeader,
@@ -174,13 +169,9 @@
   }
 
   & .procRow {
+    @include xlide-plain-btn($color.fg);
     width: 100%;
-    border: 0;
     border-block-end: 1px solid $color.border;
-    color: $color.fg;
-    background: transparent;
-    text-align: start;
-    cursor: pointer;
   }
 
   & .procRow:hover,

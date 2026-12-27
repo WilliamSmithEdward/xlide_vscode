@@ -84,7 +84,6 @@
   @block layout {
     @parent;
     --sf-btn-radius: $radius.sm;
-    --sf-color-primary: $color.focus;
     gap: $space.1.5;
     padding-block: 5px;
     padding-inline: $space.2.5;
@@ -280,7 +279,6 @@
 
 @template xlide-input extends ui-input {
   @include xlide-input;
-  --sf-color-primary: $color.focus;
   width: auto;
   min-block-size: 28px;
   padding-block: $space.1;
@@ -296,7 +294,6 @@
 
 @template xlide-select extends ui-input {
   @include xlide-select($border: $color.dropdown-border);
-  --sf-color-primary: $color.focus;
   width: auto;
   min-block-size: 28px;
   padding-block: $space.1;
@@ -312,7 +309,6 @@
 
 @template xlide-textarea extends ui-textarea {
   @include xlide-input;
-  --sf-color-primary: $color.focus;
   width: 100%;
   min-height: 0;
   padding-block: $space.1.5;
@@ -345,9 +341,7 @@
   }
 
   @slot header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+    @include xlide-between-row;
     gap: $space.2;
     padding: 8px 10px;
     border-block-end: 1px solid $color.border;
@@ -413,9 +407,7 @@
   }
 
   @slot header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+    @include xlide-between-row;
     gap: $space.2;
     padding: $space.2.5 $space.3;
     border-block-end: 1px solid $color.border;
@@ -435,9 +427,7 @@
 }
 
 @template xlide-banner implements xlide-overlay-contract {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+  @include xlide-between-row;
   gap: $space.2;
   padding: 6px 12px;
   background: $color.error-bg;
@@ -500,15 +490,11 @@
 }
 
 @template xlide-sort-header {
-  border: 0;
+  @include xlide-plain-btn;
   display: grid;
   grid-template-columns: minmax(0, auto) 12px;
   align-items: center;
   gap: 5px;
-  color: inherit;
-  background: transparent;
-  text-align: start;
-  cursor: pointer;
   font-weight: inherit;
   min-width: 0;
 

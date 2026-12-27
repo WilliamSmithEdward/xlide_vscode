@@ -192,6 +192,7 @@ export function compileXlideStarfall({ watch = false } = {}) {
     const typegen = generateStrictStarfallTypes(source, {
         imports: resolveStarfallImport,
         augmentHelper: config.augmentHelper,
+        augmentJsx: config.augmentJsx,
     });
     const dts = `${typegen.dts.trimEnd()}\n`.replace(/\r\n/g, '\n');
     return { css: normalizedCss, dts, budget, entries };

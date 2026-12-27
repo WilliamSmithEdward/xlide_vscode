@@ -64,11 +64,6 @@
     color: $color.pq-ok-text;
   }
 
-  & .badge.warn {
-    border-color: $color.warn;
-    color: $color.warn-text;
-  }
-
   & .spinner {
     display: inline-block;
     width: 14px;
@@ -117,11 +112,7 @@
   }
 
   & .step-banner {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: $space.2;
+    @include xlide-between($space.2);
     padding: 5px 10px;
     margin-bottom: $space.1.5;
     border-radius: $radius.xs;
@@ -170,9 +161,7 @@
   }
 
   & .th-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+    @include xlide-between-row;
     gap: $space.1;
   }
 
@@ -264,12 +253,8 @@
   }
 
   & .code-toolbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: $space.1.5;
+    @include xlide-between($space.1.5);
     margin-bottom: $space.1.5;
-    flex-wrap: wrap;
   }
 
   & .code-area {
@@ -361,9 +346,7 @@
   }
 
   & .prop-row-check {
-    display: flex;
-    gap: $space.1.5;
-    align-items: center;
+    @include xlide-flex-center($space.1.5);
   }
 
   & .prop-row-check input[type="checkbox"] {
@@ -379,9 +362,7 @@
   }
 
   & .prop-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: $space.1;
+    @include xlide-flex-wrap($space.1);
     margin-bottom: $space.3;
   }
 
@@ -401,14 +382,12 @@
   }
 
   & .status-bar {
+    @include xlide-between-row;
     padding: 4px 12px;
     font-size: 11px;
     color: $color.muted;
     background: $color.surface;
     border-top: 1px solid $color.border;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
     gap: $space.3;
     flex-shrink: 0;
   }

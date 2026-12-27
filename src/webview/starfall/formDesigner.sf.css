@@ -27,13 +27,10 @@
   }
 
   & .toolbar {
+    @include xlide-flex-row($space.1);
     position: sticky;
     top: 0;
     z-index: $z.sticky;
-    display: flex;
-    flex-wrap: wrap;
-    gap: $space.1;
-    align-items: center;
     background: $color.designer-bar;
     color: $color.designer-fg;
     padding: 6px 10px;
@@ -126,14 +123,12 @@
   }
 
   & .props .props-head {
+    @include xlide-between-row;
     padding: 6px 10px;
     font-weight: bold;
     background: $color.designer-bar;
     position: sticky;
     top: 0;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
     gap: $space.1.5;
   }
 
@@ -226,9 +221,7 @@
   }
 
   & .props .colorcell {
-    display: flex;
-    gap: $space.1;
-    align-items: center;
+    @include xlide-flex-center($space.1);
     min-width: 0;
   }
 
@@ -279,17 +272,11 @@
   }
 
   & .colorpop .sys button {
-    display: flex;
-    gap: $space.1.5;
-    align-items: center;
+    @include xlide-plain-btn($color.designer-fg);
+    @include xlide-flex-center($space.1.5);
     width: 100%;
-    background: none;
-    border: none;
-    color: $color.designer-fg;
-    cursor: pointer;
     font: inherit;
     padding: 1px 2px;
-    text-align: start;
   }
 
   & .colorpop .sys button:hover {
@@ -381,9 +368,7 @@
   }
 
   & .taborder .row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: $space.1.5;
+    @include xlide-flex-wrap($space.1.5);
     margin-top: $space.2;
     justify-content: flex-end;
   }
@@ -410,9 +395,7 @@
   }
 
   & .props .fontcell {
-    display: flex;
-    gap: $space.0.5;
-    align-items: center;
+    @include xlide-flex-center($space.0.5);
     min-width: 0;
   }
 
@@ -447,14 +430,10 @@
 
   & .fontpop button {
     @include xlide-truncate;
+    @include xlide-plain-btn($color.designer-fg);
     display: block;
     width: 100%;
-    background: none;
-    border: none;
-    color: $color.designer-fg;
-    cursor: pointer;
     padding: 2px 6px;
-    text-align: start;
     font-size: 13px;
   }
 
@@ -478,9 +457,7 @@
   }
 
   & .grip-dots {
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    @include xlide-center;
     gap: 3px;
     padding: 0 18px;
     cursor: ns-resize;

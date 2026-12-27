@@ -103,11 +103,9 @@
   }
 
   & .timer {
+    @include xlide-center;
     background: #f0f0f0;
     border: 1px solid #808080;
-    display: flex;
-    align-items: center;
-    justify-content: center;
     font-size: 12pt;
   }
 
@@ -138,11 +136,9 @@
   }
 
   & .ole {
+    @include xlide-center;
     background: #fff;
     border: 1px solid #a0a0a0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
     color: $color.designer-ole-fg;
     overflow: hidden;
   }
@@ -222,9 +218,7 @@
   }
 
   & .combo {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
+    @include xlide-between-row;
   }
 
   & .combo .drop {
@@ -269,13 +263,11 @@
   }
 
   & .button {
+    @include xlide-center;
     background: linear-gradient(#f6f6f6, #e8e8e8);
     border: 1px solid #8b8b8b;
     border-radius: $radius.2xs;
     box-shadow: 0 1px 1px rgba(0, 0, 0, 0.1);
-    display: flex;
-    align-items: center;
-    justify-content: center;
   }
 
   & .button.pressed {
@@ -284,11 +276,9 @@
 
   & .image,
   & .foreign {
+    @include xlide-center;
     border: 1px solid #a0a0a0;
     background: repeating-linear-gradient(45deg, #ddd 0 6px, #eee 6px 12px);
-    display: flex;
-    align-items: center;
-    justify-content: center;
     color: #555;
     font-size: 7pt;
   }
@@ -303,12 +293,10 @@
   }
 
   & .spin span {
+    @include xlide-center;
     flex: 1;
     background: #f0f0f0;
     border: 1px solid #a0a0a0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
     font-size: 6pt;
   }
 

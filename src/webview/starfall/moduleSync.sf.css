@@ -22,13 +22,9 @@
   }
 
   & header {
+    @include xlide-between($space.3);
     padding: 12px 16px;
     border-bottom: 1px solid $color.sync-border;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: $space.3;
-    align-items: center;
   }
 
   & header > div:first-child {
@@ -124,10 +120,7 @@
   }
 
   & .actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: $space.2;
-    align-items: center;
+    @include xlide-flex-row($space.2);
   }
 
   & main {
@@ -174,9 +167,7 @@
   }
 
   & .toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: $space.2;
+    @include xlide-flex-wrap($space.2);
     padding: $space.2;
     border-bottom: 1px solid $color.sync-border;
   }
@@ -234,11 +225,9 @@
   }
 
   & .checkHit {
+    @include xlide-center;
     width: 52px;
     min-height: 44px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
     cursor: pointer;
   }
 
@@ -338,10 +327,8 @@
   }
 
   & .diff-title-wrap {
+    @include xlide-flex-center($space.2);
     min-width: 0;
-    display: flex;
-    gap: $space.2;
-    align-items: center;
     justify-content: flex-start;
     padding: $space.2;
   }
@@ -417,15 +404,11 @@
   }
 
   & footer {
+    @include xlide-between($space.3);
     min-height: 34px;
     padding: 8px 12px;
     border-top: 1px solid $color.sync-border;
     color: $color.muted;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: $space.3;
   }
 
   & .result {
