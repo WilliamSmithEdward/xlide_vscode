@@ -23,7 +23,7 @@ import { getStarfallCss } from '../../webview/starfallCss';
 import { renderWebviewTemplate } from '../../webview/templates';
 import { getActiveUiLanguage, getActiveUiTextDirection, getUiMessageSlice, uiT } from '../../uiI18n';
 import '../../uiI18nWebviewsCatalog';
-import '../../uiI18nPolishBatch2Catalog';
+import '../../uiI18nWebviewsExtraCatalog';
 
 // The Windows default palette, by GetSysColor value - what MSForms actually
 // paints with. CSS system-color KEYWORDS are useless here: modern Chromium

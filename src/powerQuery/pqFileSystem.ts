@@ -15,7 +15,7 @@ import { isProjectLockedError, reportProjectLocked } from '../xlideFileSystem';
 import { projectIdentityKey } from '../projectIdentity';
 import { POWER_QUERY_LANGUAGE_ID } from '../languageIds';
 import { uiT } from '../uiI18n';
-import '../uiI18nPolishBatch3Catalog';
+import '../uiI18nPowerQueryCatalog';
 import type { PowerQueryDetail } from '../vba/powerQuery/workbookPowerQuery';
 import { evictOldest } from '../util/boundedMap';
 

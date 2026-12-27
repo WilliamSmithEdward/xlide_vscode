@@ -13,7 +13,7 @@ import { moduleSearchChangePreview, moduleSearchPreviewer, moduleSearchReplaceme
     type ModuleSearchMatch, type ModuleSearchQuery } from './moduleSearchModel';
 import { hasActiveUiMessages, onDidChangeUiLanguage, uiT } from './uiI18n';
 import './uiI18nWebviewsCatalog';
-import './uiI18nPolishBatch1Catalog';
+import './uiI18nWebviewsExtraCatalog';
 
 const MAX_MATCHES = 5000;
 const MAX_MODULE_LENGTH = 2_000_000;

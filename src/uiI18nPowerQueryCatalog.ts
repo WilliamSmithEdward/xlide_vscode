@@ -1,9 +1,9 @@
-// Canonical English (`en`) UI messages for Power Query UI and webview i18n polish
-// (pqEditor, pqEditorMutations, pqLivePreview, pqFileSystem).
+// Canonical English (`en`) UI messages for Power Query Editor webview,
+// database connector prompts, live preview, and virtual filesystem surfaces.
 
 import { registerCanonicalUiMessages } from './uiI18n';
 
-const CANONICAL_UI_POLISH_BATCH3_MESSAGES: Readonly<Record<string, string>> = {
+const CANONICAL_UI_POWER_QUERY_MESSAGES: Readonly<Record<string, string>> = {
 	// 1. Power Query Editor HTML shell sashes and tablist labels
 	'ui.webviews.pqEditor.sashFxAria': 'Resize formula bar',
 	'ui.webviews.pqEditor.sashFxTitle': 'Drag to resize formula bar (double-click to reset)',
@@ -158,4 +158,4 @@ const CANONICAL_UI_POLISH_BATCH3_MESSAGES: Readonly<Record<string, string>> = {
 	'ui.webviews.pqEditor.fs.renameNotAllowed': 'Use the XLIDE tree or Power Query Editor to rename queries.',
 };
 
-registerCanonicalUiMessages(CANONICAL_UI_POLISH_BATCH3_MESSAGES);
+registerCanonicalUiMessages(CANONICAL_UI_POWER_QUERY_MESSAGES);

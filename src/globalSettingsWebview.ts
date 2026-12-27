@@ -31,7 +31,7 @@ import { disposeAll } from './util/disposables';
 import { xlideLanguageOptionFor, type XlideLanguage } from './localizationCore';
 import { uiT } from './uiI18n';
 import { CANONICAL_UI_WEBVIEWS_MESSAGES } from './uiI18nWebviewsCatalog';
-import './uiI18nPolishBatch1Catalog';
+import './uiI18nWebviewsExtraCatalog';
 
 interface XlideGlobalSettingsRuleOption {
     code: string;

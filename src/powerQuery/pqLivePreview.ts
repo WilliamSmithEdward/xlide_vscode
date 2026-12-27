@@ -9,7 +9,7 @@ import { osPlatform } from '../util/osPlatform';
 import { hostPlatform } from '../vba/hostPlatform';
 import { psSingleQuoted, runPowerShell, type PowerShellRun } from '../util/powershell';
 import { uiT } from '../uiI18n';
-import '../uiI18nPolishBatch3Catalog';
+import '../uiI18nPowerQueryCatalog';
 import {
 	buildLetFormula,
 	extractAppliedSteps,

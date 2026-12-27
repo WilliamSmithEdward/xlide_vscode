@@ -11,7 +11,7 @@ import { renderStarfallWebviewHtml } from './webview/templates';
 import { errorMessage } from './util/errors';
 import { uiT } from './uiI18n';
 import './uiI18nWebviewsCatalog';
-import './uiI18nPolishBatch1Catalog';
+import './uiI18nWebviewsExtraCatalog';
 
 export interface ModuleSyncApplyResult {
     summary: string;

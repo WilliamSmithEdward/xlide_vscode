@@ -19,7 +19,7 @@ import { openOrCreateEventHandler } from './vbaEventHandlerNavigation';
 import { errorMessage } from './util/errors';
 import { createFormDesignerHost, FORM_DESIGNER_EDITOR_OPTIONS } from './webview/formDesignerHost';
 import { uiT } from './uiI18n';
-import './uiI18nPolishBatch2Catalog';
+import './uiI18nWebviewsExtraCatalog';
 
 export const VB6_FORM_DESIGNER_VIEW_TYPE = 'xlideVb6FormDesigner';
 

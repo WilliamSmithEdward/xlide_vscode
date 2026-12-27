@@ -46,7 +46,7 @@ import { errorMessage } from './util/errors';
 import { disposeAll } from './util/disposables';
 import { getActiveUiLanguage, hasActiveUiMessages, uiT } from './uiI18n';
 import './uiI18nWebviewsCatalog';
-import './uiI18nPolishBatch1Catalog';
+import './uiI18nWebviewsExtraCatalog';
 
 export type ProjectAnalysisSuppressScope = 'block' | 'member' | 'module';
 

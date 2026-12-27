@@ -31,7 +31,7 @@ import type { ShapeEdit, ShapeInfo } from './vba/shapes';
 import { canRunMacro } from './vba/shapeCapabilities';
 import { onDidChangeUiLanguage, uiT } from './uiI18n';
 import './uiI18nWebviewsCatalog';
-import './uiI18nPolishBatch2Catalog';
+import './uiI18nWebviewsExtraCatalog';
 
 export interface ShapeEditorDeps {
 	bridge: ProjectEngine;
