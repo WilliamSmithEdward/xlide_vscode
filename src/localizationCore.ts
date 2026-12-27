@@ -5,6 +5,7 @@
 import { escapeAttr, escapeHtml, randomNonce } from './webview/html';
 import { webviewHeadHtml } from './webview/page';
 import { getStarfallCss } from './webview/starfallCss';
+import { sf } from './webview/sf';
 import { textDirectionForLanguage } from './uiI18n';
 
 export const XLIDE_LANGUAGE_VALUES = [
@@ -514,17 +515,17 @@ export function renderLanguagePickerHtml(
 <head>
     ${webviewHeadHtml(nonce, copy.title)}
     <style nonce="${nonce}">
-${getStarfallCss()}
+${getStarfallCss('languagePicker')}
     </style>
 </head>
-<body data-sf="xlide-picker-page">
+<body data-sf="${sf('xlide-picker-page')}">
     <h1 id="title">${escapeHtml(copy.title)}</h1>
     <div class="banner">
         <span id="bannerBefore">${escapeHtml(copy.bannerBefore)}</span><a id="bannerLink" dir="ltr" href="${escapeAttr(LOCALIZATION_README_URL)}">${escapeHtml(copy.bannerLinkText)}</a><span id="bannerAfter">${escapeHtml(copy.bannerAfter)}</span>
     </div>
     <div class="field">
         <label id="languageLabel" for="languageSelect">${escapeHtml(copy.languageLabel)}</label>
-        <select id="languageSelect" dir="ltr">${optionsHtml}</select>
+        <select id="languageSelect" dir="ltr" data-sf="${sf('xlide-select')}">${optionsHtml}</select>
     </div>
     ${showDontShowAgain ? `
     <label class="checkboxRow">
@@ -532,8 +533,8 @@ ${getStarfallCss()}
         <span id="dontShowAgainLabel">${escapeHtml(copy.dontShowAgain)}</span>
     </label>` : ''}
     <div class="actions">
-        <button id="applyBtn" class="primary" type="button">${escapeHtml(copy.applyButton)}</button>
-        <button id="closeBtn" class="secondary" type="button">${escapeHtml(copy.closeButton)}</button>
+        <button id="applyBtn" data-sf="${sf('xlide-btn', 'primary')}" type="button">${escapeHtml(copy.applyButton)}</button>
+        <button id="closeBtn" data-sf="${sf('xlide-btn', 'secondary')}" type="button">${escapeHtml(copy.closeButton)}</button>
     </div>
     <p class="disclaimer">
         <span id="disclaimerBefore">${escapeHtml(copy.disclaimerBefore)}</span><a id="disclaimerLink" dir="ltr" href="${escapeAttr(LOCALIZATION_ISSUES_URL)}">${escapeHtml(copy.disclaimerLinkText)}</a><span id="disclaimerAfter">${escapeHtml(copy.disclaimerAfter)}</span>

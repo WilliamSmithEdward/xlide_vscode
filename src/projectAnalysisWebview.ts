@@ -26,6 +26,7 @@ import { sameProjectPath } from './xlideFileSystem';
 import { moduleLocationOfDocument } from './vbaDocumentLocation';
 import { measurePerformance } from './performanceTrace';
 import { escapeAttr, escapeHtml, scriptJson } from './webview/html';
+import { sf } from './webview/sf';
 import {
     renderWebviewErrorPageHtml,
     statHtml,
@@ -35,7 +36,9 @@ import {
     bridgeWebviewMessages,
     createWebviewPanelRegistry,
     createXlideWebviewPanel,
+    pickPanelEntryForRetarget,
     registerOwnedPanel,
+    safePostWebviewMessage,
 } from './webview/panelRegistry';
 import { DebouncedRefresher } from './webview/refresh';
 import { renderStarfallWebviewHtml } from './webview/templates';
@@ -84,8 +87,10 @@ interface ProjectAnalysisMessage {
 interface OpenProjectAnalysisResultsPanelEntry {
     panel: vscode.WebviewPanel;
     options: ProjectAnalysisResultsOptions;
+    getFilePath: () => string;
     refresh: () => Promise<void>;
     setResult: (result: ProjectAnalysisResult) => void;
+    rewatchSidecar: (filePath: string) => void;
     showErrorPage: (error: string) => void;
 }
 
@@ -93,6 +98,44 @@ const PROJECT_ANALYSIS_REFRESH_DELAY_MS = 350;
 const PROJECT_ANALYSIS_TEXT_CHANGE_REFRESH_DELAY_MS = 1200;
 
 const openProjectAnalysisResultsPanels = createWebviewPanelRegistry<OpenProjectAnalysisResultsPanelEntry>();
+
+export function hasOpenProjectAnalysisPanels(): boolean {
+    return openProjectAnalysisResultsPanels.size() > 0;
+}
+
+export function setOpenProjectAnalysisRunningForRetarget(
+    nextFilePath: string,
+    running: boolean,
+): void {
+    const target = pickPanelEntryForRetarget(openProjectAnalysisResultsPanels, nextFilePath);
+    if (!target) {
+        return;
+    }
+    void safePostWebviewMessage(target.panel.webview, { type: 'analysisRunning', running });
+}
+
+export async function retargetOpenProjectAnalysis(
+    result: ProjectAnalysisResult,
+    options?: ProjectAnalysisResultsOptions,
+): Promise<boolean> {
+    const target = pickPanelEntryForRetarget(openProjectAnalysisResultsPanels, result.filePath);
+    if (!target) {
+        return false;
+    }
+    const previousFilePath = target.getFilePath();
+    if (options) {
+        target.options = options;
+    }
+    target.setResult(result);
+    target.rewatchSidecar(result.filePath);
+    openProjectAnalysisResultsPanels.rekey(previousFilePath, result.filePath, target);
+    try {
+        await target.refresh();
+    } catch (err) {
+        target.showErrorPage(errorMessage(err));
+    }
+    return true;
+}
 
 export function openProjectAnalysisResults(
     context: vscode.ExtensionContext,
@@ -172,8 +215,10 @@ export function openProjectAnalysisResults(
     const entry: OpenProjectAnalysisResultsPanelEntry = {
         panel,
         options,
+        getFilePath: () => currentResult.filePath,
         refresh: refreshView,
         setResult: updateResult,
+        rewatchSidecar: () => { /* assigned below */ },
         showErrorPage,
     };
     openProjectAnalysisResultsPanels.set(result.filePath, entry);
@@ -415,30 +460,46 @@ export function openProjectAnalysisResults(
             scheduleRefresh();
         }
     });
-    const sidecarPath = settingsPathForProject(currentResult.filePath);
-    const sidecarWatcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(
-        path.dirname(sidecarPath),
-        path.basename(sidecarPath),
-    ));
+    let sidecarDisposables: vscode.Disposable[] = [];
+    const bindSidecarWatcher = (filePath: string): void => {
+        disposeAll(sidecarDisposables);
+        sidecarDisposables = [];
+        if (disposed) {
+            return;
+        }
+        const sidecarPath = settingsPathForProject(filePath);
+        const sidecarWatcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(
+            path.dirname(sidecarPath),
+            path.basename(sidecarPath),
+        ));
+        sidecarDisposables = [
+            sidecarWatcher,
+            sidecarWatcher.onDidCreate(scheduleSidecarRefresh),
+            sidecarWatcher.onDidChange(scheduleSidecarRefresh),
+            sidecarWatcher.onDidDelete(scheduleSidecarRefresh),
+        ];
+    };
+    entry.rewatchSidecar = bindSidecarWatcher;
+    bindSidecarWatcher(currentResult.filePath);
     const panelDisposables = [
         messageSub,
         configSub,
         languageSub,
         textChangeSub,
         saveSub,
-        sidecarWatcher,
-        sidecarWatcher.onDidCreate(scheduleSidecarRefresh),
-        sidecarWatcher.onDidChange(scheduleSidecarRefresh),
-        sidecarWatcher.onDidDelete(scheduleSidecarRefresh),
     ];
     registerOwnedPanel(context.subscriptions, panel, () => {
         disposed = true;
-        openProjectAnalysisResultsPanels.delete(result.filePath);
+        if (openProjectAnalysisResultsPanels.get(currentResult.filePath) === entry) {
+            openProjectAnalysisResultsPanels.delete(currentResult.filePath);
+        }
         refresher.dispose();
         if (ignoreOwnSettingsRefreshTimer) {
             clearTimeout(ignoreOwnSettingsRefreshTimer);
             ignoreOwnSettingsRefreshTimer = undefined;
         }
+        disposeAll(sidecarDisposables);
+        sidecarDisposables = [];
         disposeAll(panelDisposables);
     });
 
@@ -886,7 +947,7 @@ function projectUntrackedRulesSettingsHtml(
                             <td class="settingsTableCode">${escapeHtml(rule.code)}</td>
                             <td>${escapeHtml(rule.title)}</td>
                             <td class="settingsTableAction">
-                                <button class="secondaryButton" type="button" data-settings-track-rule-code="${escapeAttr(rule.code)}">${escapeHtml(uiT('ui.webviews.projectAnalysis.track'))}</button>
+                                <button data-sf="${sf('xlide-btn', 'secondary', 'compact')}" type="button" data-settings-track-rule-code="${escapeAttr(rule.code)}">${escapeHtml(uiT('ui.webviews.projectAnalysis.track'))}</button>
                             </td>
                         </tr>
                     `).join('')}

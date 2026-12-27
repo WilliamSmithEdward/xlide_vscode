@@ -100,6 +100,14 @@ function buildXlideSidebarModel(input: XlideSidebarModelInput): XlideSidebarNode
                 uiT('ui.views.sidebar.projectHealthTooltip'),
                 projectArg,
             ),
+            actionNode(
+                'projectActions.objectBrowser',
+                uiT('ui.views.sidebar.objectBrowser'),
+                undefined,
+                'xlide.openObjectBrowser',
+                uiT('ui.views.sidebar.objectBrowserTooltip'),
+                projectArg ? [projectArg] : [],
+            ),
             projectActionNode(
                 'projectActions.exportModules',
                 uiT('ui.views.sidebar.exportModules'),

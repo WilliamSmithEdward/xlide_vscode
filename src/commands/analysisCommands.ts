@@ -13,7 +13,11 @@ import {
     type ProjectAnalysisResult,
 } from '../vbaProjectWideAnalysis';
 import {
+    hasOpenProjectAnalysisPanels,
     openProjectAnalysisResults,
+    retargetOpenProjectAnalysis,
+    setOpenProjectAnalysisRunningForRetarget,
+    type ProjectAnalysisResultsOptions,
     type ProjectAnalysisSuppressScope,
 } from '../projectAnalysisWebview';
 import { analyzeVbaModuleSource } from '../vbaModuleAnalysis';
@@ -51,13 +55,30 @@ import {
     type ReferenceMapFormat,
 } from '../projectReferenceMap';
 import { buildModuleDependencyGraph, formatDependencyGraphMermaid } from '../vbaCallGraph';
-import { openModuleDependencyGraph } from '../moduleDependencyGraphWebview';
+import {
+    hasOpenModuleDependencyGraphPanels,
+    openModuleDependencyGraph,
+    retargetOpenModuleDependencyGraph,
+    type ModuleDependencyGraphOptions,
+} from '../moduleDependencyGraphWebview';
 import {
     analyzeProjectComplexity,
     findModulesMissingOptionExplicit,
 } from '../vbaProjectComplexity';
 import { ensureOptionExplicit } from '../vbaCodeGenerators';
-import { openProjectHealthInspector } from '../projectHealthWebview';
+import {
+    hasOpenProjectHealthPanels,
+    openProjectHealthInspector,
+    retargetOpenProjectHealth,
+    type ProjectHealthInspectorOptions,
+} from '../projectHealthWebview';
+import { buildObjectBrowserModel } from '../vbaObjectBrowserCore';
+import {
+    hasOpenObjectBrowserWebview,
+    openObjectBrowserWebview,
+    refreshOpenObjectBrowserWebview,
+} from '../vbaObjectBrowserWebview';
+import { onDidChangeSelectedTargetProject } from '../projectTarget';
 import { refreshProjectState, writeProjectModule } from '../projectModuleOperations';
 import { moduleLocationOfDocument } from '../vbaDocumentLocation';
 import { moduleIdentityKey, sameProjectPath } from '../projectIdentity';
@@ -309,12 +330,11 @@ export function registerAnalysisCommands(deps: CommandDeps): vscode.Disposable[]
         return true;
     }
 
-    function showProjectAnalysisResults(
-        result: ProjectAnalysisResult,
+    function projectAnalysisOptionsForProject(
+        filePath: string,
         onRefreshResult?: () => Promise<ProjectAnalysisResult>,
-    ): void {
-        const filePath = result.filePath;
-        openProjectAnalysisResults(context, result, {
+    ): ProjectAnalysisResultsOptions {
+        return {
             onOpenProblem: (problem, analysisPanelColumn) =>
                 openProjectAnalysisProblem(filePath, problem, analysisPanelColumn),
             onQuickFixProblem: (problem, analysisPanelColumn, fixIndex) =>
@@ -324,8 +344,277 @@ export function registerAnalysisCommands(deps: CommandDeps): vscode.Disposable[]
             onAskCopilot: (problem, analysisPanelColumn) =>
                 askCopilotAboutProjectAnalysisProblem(filePath, problem, analysisPanelColumn),
             onRefreshResult,
+        };
+    }
+
+    function showProjectAnalysisResults(
+        result: ProjectAnalysisResult,
+        onRefreshResult?: () => Promise<ProjectAnalysisResult>,
+    ): void {
+        openProjectAnalysisResults(
+            context,
+            result,
+            projectAnalysisOptionsForProject(result.filePath, onRefreshResult),
+        );
+    }
+
+    async function loadDependencyGraphForProject(filePath: string) {
+        const projectName = path.basename(filePath);
+        const modules = applyOpenDocumentSources(
+            await vbaIndex.getAllModules(filePath),
+            filePath,
+        );
+        const graph = buildModuleDependencyGraph(
+            modules.map((m) => ({
+                project: projectName,
+                module: m.moduleName,
+                source: m.source,
+            })),
+        );
+        return { projectName, graph, mermaid: formatDependencyGraphMermaid(graph) };
+    }
+
+    function dependencyGraphOptionsForProject(filePath: string): ModuleDependencyGraphOptions {
+        return {
+            onOpenModule: async (moduleName) => {
+                const doc = await openModuleDocument(filePath, moduleName);
+                await showAnalysisSourceDocument(doc);
+            },
+            onRefresh: async () => {
+                const { graph, mermaid } = await loadDependencyGraphForProject(filePath);
+                return { graph, mermaid };
+            },
+        };
+    }
+
+    async function loadProjectHealthForProject(filePath: string) {
+        const projectName = path.basename(filePath);
+        const modules = applyOpenDocumentSources(
+            await vbaIndex.getAllModules(filePath),
+            filePath,
+        );
+        const inputs = modules.map((m) => ({
+            project: projectName,
+            module: m.moduleName,
+            source: m.source,
+        }));
+        return {
+            projectName,
+            procedures: analyzeProjectComplexity(inputs),
+            missingOptionExplicit: findModulesMissingOptionExplicit(inputs),
+        };
+    }
+
+    function projectHealthOptionsForProject(filePath: string): ProjectHealthInspectorOptions {
+        return {
+            onOpenProcedure: async (moduleName, line) => {
+                const doc = await openModuleDocument(filePath, moduleName);
+                const editor = await showAnalysisSourceDocument(doc);
+                const zeroLine = Math.max(0, Math.min(doc.lineCount - 1, line - 1));
+                const pos = new vscode.Position(zeroLine, 0);
+                editor.selection = new vscode.Selection(pos, pos);
+                editor.revealRange(new vscode.Range(pos, pos), vscode.TextEditorRevealType.InCenter);
+            },
+            onFixOptionExplicit: async (moduleNames) => {
+                const targets = new Set(moduleNames.map((n) => moduleIdentityKey(n)));
+                const modules = applyOpenDocumentSources(
+                    await vbaIndex.getAllModules(filePath),
+                    filePath,
+                );
+                let fixed = 0;
+                let failed = 0;
+                let wroteDisk = false;
+                for (const mod of modules) {
+                    if (targets.size > 0 && !targets.has(moduleIdentityKey(mod.moduleName))) {
+                        continue;
+                    }
+                    const updated = ensureOptionExplicit(mod.source);
+                    if (!updated.changed) {
+                        continue;
+                    }
+                    try {
+                        const openDoc = vscode.workspace.textDocuments.find((doc) => {
+                            if (doc.isClosed) { return false; }
+                            const loc = moduleLocationOfDocument(doc);
+                            return loc !== undefined
+                                && sameProjectPath(loc.projectPath, filePath)
+                                && moduleIdentityKey(loc.moduleName) === moduleIdentityKey(mod.moduleName);
+                        });
+                        if (openDoc?.isDirty) {
+                            const docText = openDoc.getText();
+                            const docUpdated = ensureOptionExplicit(docText);
+                            if (docUpdated.changed) {
+                                const edit = new vscode.WorkspaceEdit();
+                                edit.replace(
+                                    openDoc.uri,
+                                    new vscode.Range(
+                                        openDoc.positionAt(0),
+                                        openDoc.positionAt(docText.length),
+                                    ),
+                                    docUpdated.source,
+                                );
+                                if (!(await vscode.workspace.applyEdit(edit))) {
+                                    throw new Error('editor edit declined');
+                                }
+                            }
+                            fixed++;
+                            continue;
+                        }
+                        await writeProjectModule(
+                            deps,
+                            { filePath, moduleName: mod.moduleName, source: updated.source },
+                            { refreshProjectState: false },
+                        );
+                        wroteDisk = true;
+                        fixed++;
+                    } catch (err) {
+                        failed++;
+                        log(`[projectHealth] Option Explicit fix failed for ${mod.moduleName}: ${errorMessage(err)}`);
+                    }
+                }
+                if (wroteDisk) {
+                    refreshProjectState(deps, filePath);
+                }
+                return { fixed, failed };
+            },
+            onRefresh: async () => {
+                const { procedures, missingOptionExplicit } = await loadProjectHealthForProject(filePath);
+                return { procedures, missingOptionExplicit };
+            },
+        };
+    }
+
+    async function loadObjectBrowserForProject(filePath: string | undefined) {
+        if (!filePath) {
+            return buildObjectBrowserModel({});
+        }
+        const modules = applyOpenDocumentSources(
+            await vbaIndex.getAllModules(filePath),
+            filePath,
+        );
+        return buildObjectBrowserModel({
+            projectLabel: path.basename(filePath),
+            projectHost: hostTokenForFileName(filePath),
+            modules: modules.map((m) => ({
+                name: m.moduleName,
+                kind: moduleKindFromType(m.type),
+                source: m.source,
+            })),
         });
     }
+
+    function objectBrowserCallbacksForProject(filePath: string | undefined) {
+        return {
+            onRefresh: () => loadObjectBrowserForProject(filePath),
+            onGoToSymbol: filePath
+                ? async (moduleName: string, line: number) => {
+                    const doc = await openModuleDocument(filePath, moduleName);
+                    const editor = await showAnalysisSourceDocument(doc);
+                    const zeroLine = Math.max(0, Math.min(doc.lineCount - 1, line));
+                    const pos = new vscode.Position(zeroLine, 0);
+                    editor.selection = new vscode.Selection(pos, pos);
+                    editor.revealRange(new vscode.Range(pos, pos), vscode.TextEditorRevealType.InCenter);
+                }
+                : undefined,
+        };
+    }
+
+    let targetSwitchSeq = 0;
+    let retargetAnalysisCts: vscode.CancellationTokenSource | undefined;
+
+    const targetProjectSub = onDidChangeSelectedTargetProject((nextFilePath) => {
+        const seq = ++targetSwitchSeq;
+        retargetAnalysisCts?.cancel();
+        retargetAnalysisCts?.dispose();
+        retargetAnalysisCts = undefined;
+
+        if (!nextFilePath) {
+            return;
+        }
+
+        if (hasOpenModuleDependencyGraphPanels()) {
+            void loadDependencyGraphForProject(nextFilePath)
+                .then(async (loaded) => {
+                    if (seq !== targetSwitchSeq) { return; }
+                    await retargetOpenModuleDependencyGraph(
+                        {
+                            filePath: nextFilePath,
+                            projectName: loaded.projectName,
+                            graph: loaded.graph,
+                            mermaid: loaded.mermaid,
+                        },
+                        dependencyGraphOptionsForProject(nextFilePath),
+                    );
+                })
+                .catch((err) => {
+                    log(`[targetSwitch] Dependency Graph refresh skipped: ${errorMessage(err)}`);
+                });
+        }
+
+        if (hasOpenProjectHealthPanels()) {
+            void loadProjectHealthForProject(nextFilePath)
+                .then(async (loaded) => {
+                    if (seq !== targetSwitchSeq) { return; }
+                    await retargetOpenProjectHealth(
+                        {
+                            filePath: nextFilePath,
+                            projectName: loaded.projectName,
+                            procedures: loaded.procedures,
+                            missingOptionExplicit: loaded.missingOptionExplicit,
+                        },
+                        projectHealthOptionsForProject(nextFilePath),
+                    );
+                })
+                .catch((err) => {
+                    log(`[targetSwitch] Project Health refresh skipped: ${errorMessage(err)}`);
+                });
+        }
+
+        if (hasOpenObjectBrowserWebview()) {
+            void loadObjectBrowserForProject(nextFilePath)
+                .then(async (model) => {
+                    if (seq !== targetSwitchSeq) { return; }
+                    await refreshOpenObjectBrowserWebview(
+                        model,
+                        objectBrowserCallbacksForProject(nextFilePath),
+                    );
+                })
+                .catch((err) => {
+                    log(`[targetSwitch] Object Browser refresh skipped: ${errorMessage(err)}`);
+                });
+        }
+
+        if (hasOpenProjectAnalysisPanels()) {
+            const cts = new vscode.CancellationTokenSource();
+            retargetAnalysisCts = cts;
+            setOpenProjectAnalysisRunningForRetarget(nextFilePath, true);
+            void analyzeProject(bridge, nextFilePath, { token: cts.token })
+                .then(async (result) => {
+                    if (cts.token.isCancellationRequested || seq !== targetSwitchSeq) { return; }
+                    await retargetOpenProjectAnalysis(
+                        result,
+                        projectAnalysisOptionsForProject(
+                            nextFilePath,
+                            () => analyzeProject(bridge, nextFilePath),
+                        ),
+                    );
+                })
+                .catch((err) => {
+                    if (!(err instanceof vscode.CancellationError)) {
+                        log(`[targetSwitch] Project Analysis refresh skipped: ${errorMessage(err)}`);
+                    }
+                })
+                .finally(() => {
+                    if (retargetAnalysisCts === cts) {
+                        retargetAnalysisCts = undefined;
+                    }
+                    cts.dispose();
+                    if (seq === targetSwitchSeq) {
+                        setOpenProjectAnalysisRunningForRetarget(nextFilePath, false);
+                    }
+                });
+        }
+    });
 
     async function queueAnalysisSourceOpen(operation: () => Promise<void>): Promise<void> {
         const sequence = ++analysisSourceOpenSequence;
@@ -556,32 +845,16 @@ export function registerAnalysisCommands(deps: CommandDeps): vscode.Disposable[]
                 vscode.window.showWarningMessage(uiT('ui.commands.analysis.noFileForDependencyGraph'));
                 return;
             }
-            const projectName = path.basename(filePath);
-            const loadGraph = async () => {
-                const modules = applyOpenDocumentSources(
-                    await vbaIndex.getAllModules(filePath),
-                    filePath,
-                );
-                const graph = buildModuleDependencyGraph(
-                    modules.map((m) => ({
-                        project: projectName,
-                        module: m.moduleName,
-                        source: m.source,
-                    })),
-                );
-                return { graph, mermaid: formatDependencyGraphMermaid(graph) };
-            };
-            const initial = await loadGraph();
+            const initial = await loadDependencyGraphForProject(filePath);
             openModuleDependencyGraph(
                 context,
-                { filePath, projectName, graph: initial.graph, mermaid: initial.mermaid },
                 {
-                    onOpenModule: async (moduleName) => {
-                        const doc = await openModuleDocument(filePath, moduleName);
-                        await showAnalysisSourceDocument(doc);
-                    },
-                    onRefresh: loadGraph,
+                    filePath,
+                    projectName: initial.projectName,
+                    graph: initial.graph,
+                    mermaid: initial.mermaid,
                 },
+                dependencyGraphOptionsForProject(filePath),
             );
         }, {
             get errorPrefix() { return uiT('ui.commands.analysis.dependencyGraphErrorPrefix'); },
@@ -596,109 +869,43 @@ export function registerAnalysisCommands(deps: CommandDeps): vscode.Disposable[]
                 vscode.window.showWarningMessage(uiT('ui.commands.analysis.noFileForProjectHealth'));
                 return;
             }
-            const projectName = path.basename(filePath);
-            const loadHealth = async () => {
-                const modules = applyOpenDocumentSources(
-                    await vbaIndex.getAllModules(filePath),
-                    filePath,
-                );
-                const inputs = modules.map((m) => ({
-                    project: projectName,
-                    module: m.moduleName,
-                    source: m.source,
-                }));
-                return {
-                    procedures: analyzeProjectComplexity(inputs),
-                    missingOptionExplicit: findModulesMissingOptionExplicit(inputs),
-                };
-            };
-            const initial = await loadHealth();
+            const initial = await loadProjectHealthForProject(filePath);
             openProjectHealthInspector(
                 context,
                 {
                     filePath,
-                    projectName,
+                    projectName: initial.projectName,
                     procedures: initial.procedures,
                     missingOptionExplicit: initial.missingOptionExplicit,
                 },
-                {
-                    onOpenProcedure: async (moduleName, line) => {
-                        const doc = await openModuleDocument(filePath, moduleName);
-                        const editor = await showAnalysisSourceDocument(doc);
-                        const zeroLine = Math.max(0, Math.min(doc.lineCount - 1, line - 1));
-                        const pos = new vscode.Position(zeroLine, 0);
-                        editor.selection = new vscode.Selection(pos, pos);
-                        editor.revealRange(new vscode.Range(pos, pos), vscode.TextEditorRevealType.InCenter);
-                    },
-                    onFixOptionExplicit: async (moduleNames) => {
-                        const targets = new Set(moduleNames.map((n) => moduleIdentityKey(n)));
-                        const modules = applyOpenDocumentSources(
-                            await vbaIndex.getAllModules(filePath),
-                            filePath,
-                        );
-                        let fixed = 0;
-                        let failed = 0;
-                        let wroteDisk = false;
-                        for (const mod of modules) {
-                            if (targets.size > 0 && !targets.has(moduleIdentityKey(mod.moduleName))) {
-                                continue;
-                            }
-                            const updated = ensureOptionExplicit(mod.source);
-                            if (!updated.changed) {
-                                continue;
-                            }
-                            try {
-                                const openDoc = vscode.workspace.textDocuments.find((doc) => {
-                                    if (doc.isClosed) { return false; }
-                                    const loc = moduleLocationOfDocument(doc);
-                                    return loc !== undefined
-                                        && sameProjectPath(loc.projectPath, filePath)
-                                        && moduleIdentityKey(loc.moduleName) === moduleIdentityKey(mod.moduleName);
-                                });
-                                if (openDoc?.isDirty) {
-                                    const docText = openDoc.getText();
-                                    const docUpdated = ensureOptionExplicit(docText);
-                                    if (docUpdated.changed) {
-                                        const edit = new vscode.WorkspaceEdit();
-                                        edit.replace(
-                                            openDoc.uri,
-                                            new vscode.Range(
-                                                openDoc.positionAt(0),
-                                                openDoc.positionAt(docText.length),
-                                            ),
-                                            docUpdated.source,
-                                        );
-                                        if (!(await vscode.workspace.applyEdit(edit))) {
-                                            throw new Error('editor edit declined');
-                                        }
-                                    }
-                                    fixed++;
-                                    continue;
-                                }
-                                await writeProjectModule(
-                                    deps,
-                                    { filePath, moduleName: mod.moduleName, source: updated.source },
-                                    { refreshProjectState: false },
-                                );
-                                wroteDisk = true;
-                                fixed++;
-                            } catch (err) {
-                                failed++;
-                                log(`[projectHealth] Option Explicit fix failed for ${mod.moduleName}: ${errorMessage(err)}`);
-                            }
-                        }
-                        if (wroteDisk) {
-                            refreshProjectState(deps, filePath);
-                        }
-                        return { fixed, failed };
-                    },
-                    onRefresh: loadHealth,
-                },
+                projectHealthOptionsForProject(filePath),
             );
         }, {
             get errorPrefix() { return uiT('ui.commands.analysis.projectHealthErrorPrefix'); },
             logTag: 'openProjectHealth',
             log,
+        }),
+
+        // Interactive VBA Object Browser (active project + VBA runtime + Office/VB6/Scripting libraries).
+        registerXlideCommand('xlide.openObjectBrowser', async (node?: XlideNode) => {
+            const filePath = resolveProjectPath(node);
+            const initial = await loadObjectBrowserForProject(filePath);
+            await openObjectBrowserWebview({
+                context,
+                model: initial,
+                ...objectBrowserCallbacksForProject(filePath),
+            });
+        }, {
+            get errorPrefix() { return uiT('ui.commands.analysis.objectBrowserErrorPrefix'); },
+            logTag: 'openObjectBrowser',
+            log,
+        }),
+
+        new vscode.Disposable(() => {
+            targetProjectSub.dispose();
+            retargetAnalysisCts?.cancel();
+            retargetAnalysisCts?.dispose();
+            retargetAnalysisCts = undefined;
         }),
     ];
 }

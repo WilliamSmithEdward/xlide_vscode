@@ -1,35 +1,27 @@
 /* XLIDE Module Search webview styles (StarfallCSS). */
 
-@template xlide-search-page {
-  @use xlide-page;
-  @use xlide-focus;
-  margin: 16px;
+@template xlide-search-page extends xlide-webview-page {
+  margin: $space.4;
 
   & header {
     position: sticky;
     top: 0;
-    background: var(--sf-color-bg);
-    padding-bottom: 12px;
+    background: $color.bg;
+    padding-bottom: $space.3;
     z-index: $z.sticky;
   }
 
   & h1 {
-    font-size: 20px;
+    font-size: $text.xl;
     font-weight: 500;
   }
 
   & .row {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: $space.2;
     align-items: center;
     margin: 8px 0;
-  }
-
-  & input[type="text"],
-  & select {
-    @include xlide-input($radius: var(--sf-radius-xs));
-    padding: 6px;
   }
 
   & select {
@@ -46,41 +38,26 @@
     min-width: 150px;
   }
 
-  & button {
-    @include xlide-btn-base($border: 0, $radius: var(--sf-radius-xs));
-    @include xlide-btn-primary;
-    padding: 6px 10px;
-  }
-
-  & button:disabled {
-    opacity: 0.45;
-    cursor: default;
-  }
-
-  & button:hover:enabled {
-    color: var(--sf-color-btn-fg);
-    background: var(--sf-color-btn-hover);
-  }
-
   & button.link {
     background: none;
-    color: var(--sf-color-link);
-    padding: 2px;
+    color: $color.link;
+    padding: $space.0.5;
     text-align: start;
+    cursor: pointer;
   }
 
   & .match {
-    border-bottom: 1px solid var(--sf-color-border);
+    border-bottom: 1px solid $color.border;
     padding: 7px 0;
   }
 
   & .snippet,
   & .replacement {
     @include xlide-ltr-isolate;
-    font-family: var(--sf-font-mono);
+    font-family: $font.mono;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
-    margin-block: 4px;
+    margin-block: $space.1;
     margin-inline: 24px 0;
     text-align: start;
   }
@@ -88,7 +65,7 @@
   & .diff-line {
     @include xlide-ltr-isolate;
     display: flex;
-    gap: 12px;
+    gap: $space.3;
     padding: 6px 8px;
     border-inline-start: 3px solid;
     text-align: start;
@@ -98,7 +75,7 @@
     flex: 0 0 auto;
     min-width: 84px;
     white-space: nowrap;
-    font-family: var(--sf-font-ui);
+    font-family: $font.ui;
     font-weight: 600;
     user-select: none;
     unicode-bidi: isolate;
@@ -114,22 +91,22 @@
   }
 
   & .before {
-    background: var(--sf-color-diff-del-bg);
-    border-color: var(--sf-color-git-deleted);
+    background: $color.diff-del-bg;
+    border-color: $color.git-deleted;
   }
 
   & .after {
-    background: var(--sf-color-diff-add-bg);
-    border-color: var(--sf-color-git-added);
+    background: $color.diff-add-bg;
+    border-color: $color.git-added;
   }
 
   & del {
-    background: var(--sf-color-diff-del-text);
+    background: $color.diff-del-text;
     text-decoration: line-through;
   }
 
   & ins {
-    background: var(--sf-color-diff-add-text);
+    background: $color.diff-add-text;
     text-decoration: none;
   }
 
@@ -144,17 +121,17 @@
   }
 
   & .muted {
-    color: var(--sf-color-muted);
-    font-size: 12px;
+    color: $color.muted;
+    font-size: $text.xs;
   }
 
   & details details {
-    margin-inline-start: 16px;
+    margin-inline-start: $space.4;
   }
 
   & mark {
     color: inherit;
-    background: var(--sf-color-find-match);
+    background: $color.find-match;
   }
 
   & #status {
@@ -162,7 +139,7 @@
   }
 
   & #errors {
-    color: var(--sf-color-error-fg);
+    color: $color.error-fg;
     white-space: pre-wrap;
   }
 }

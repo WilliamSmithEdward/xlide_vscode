@@ -1,5 +1,5 @@
 /* XLIDE shared StarfallCSS templates and UI primitives.
- * Consumed by all 13 webviews via data-sf attributes.
+ * Consumed across XLIDE webviews via data-sf attributes.
  */
 
 @keyframes xlideSpin {
@@ -8,11 +8,24 @@
   }
 }
 
-@template xlide-focus {
-  & :focus-visible {
-    outline: 2px solid var(--sf-color-focus);
-    outline-offset: 1px;
-  }
+@interface xlide-stat-contract {
+  @slot value;
+  @slot label;
+  @require min-width: 0 on @slot label;
+}
+
+@interface xlide-overlay-contract {
+  @state open;
+}
+
+@interface xlide-interactive-contract {
+  @state pressed;
+}
+
+@interface xlide-dialog-contract {
+  @slot header;
+  @slot body;
+  @require min-width: 0 on @slot body;
 }
 
 @macro xlide-truncate {
@@ -51,40 +64,36 @@
   unicode-bidi: isolate;
 }
 
-@macro xlide-surface($bg: var(--sf-color-surface), $border: var(--sf-color-border)) {
+@macro xlide-surface($bg: $color.surface, $border: $color.border) {
   background: $bg;
   border: 1px solid $border;
-  border-radius: var(--sf-radius-md);
+  border-radius: $radius.md;
 }
 
-@template xlide-surface {
-  @include xlide-surface;
-}
-
-@macro xlide-menu($bg: var(--sf-color-menu-bg), $border: var(--sf-color-menu-border), $radius: var(--sf-radius-md), $shadow: var(--sf-shadow-lg)) {
+@macro xlide-menu($bg: $color.menu-bg, $border: $color.menu-border, $radius: $radius.md, $shadow: $shadow.lg) {
   background: $bg;
-  color: var(--sf-color-menu-fg);
+  color: $color.menu-fg;
   border: 1px solid $border;
   border-radius: $radius;
   box-shadow: $shadow;
-  z-index: var(--sf-z-menu);
+  z-index: $z.menu;
 }
 
 @macro xlide-dialog-backdrop {
   position: fixed;
   inset: 0;
-  background: var(--sf-color-backdrop);
-  z-index: var(--sf-z-dialog);
+  background: $color.backdrop;
+  z-index: $z.dialog;
 }
 
-@macro xlide-dialog-card($bg: var(--sf-color-surface-elevated), $border: var(--sf-color-widget-border)) {
+@macro xlide-dialog-card($bg: $color.surface-elevated, $border: $color.widget-border) {
   background: $bg;
   border: 1px solid $border;
-  border-radius: var(--sf-radius-md);
-  box-shadow: var(--sf-shadow-lg);
+  border-radius: $radius.md;
+  box-shadow: $shadow.lg;
 }
 
-@macro xlide-badge($radius: var(--sf-radius-pill), $size: 11px, $weight: 600, $lh: 1.45) {
+@macro xlide-badge($radius: $radius.pill, $size: 11px, $weight: 600, $lh: 1.45) {
   display: inline-flex;
   align-items: center;
   border-radius: $radius;
@@ -93,66 +102,83 @@
   line-height: $lh;
 }
 
-@macro xlide-input($border: var(--sf-color-input-border), $radius: var(--sf-radius-sm)) {
-  background: var(--sf-color-input-bg);
-  color: var(--sf-color-input-fg);
+@macro xlide-input($border: $color.input-border, $radius: $radius.sm) {
+  background: $color.input-bg;
+  color: $color.input-fg;
   border: 1px solid $border;
   border-radius: $radius;
 }
 
-@macro xlide-select($border: var(--sf-color-dropdown-border), $radius: var(--sf-radius-sm)) {
-  background: var(--sf-color-dropdown-bg);
-  color: var(--sf-color-dropdown-fg);
+@macro xlide-select($border: $color.dropdown-border, $radius: $radius.sm) {
+  background: $color.dropdown-bg;
+  color: $color.dropdown-fg;
   border: 1px solid $border;
   border-radius: $radius;
 }
 
-@macro xlide-btn-base($border: 1px solid var(--sf-color-btn-border), $radius: var(--sf-radius-sm)) {
+@macro xlide-btn-base($border: 1px solid $color.btn-border, $radius: $radius.sm) {
   border: $border;
   border-radius: $radius;
   cursor: pointer;
 }
 
-@macro xlide-btn-primary($fg: var(--sf-color-btn-fg)) {
+@macro xlide-btn-primary($fg: $color.btn-fg) {
   color: $fg;
-  background: var(--sf-color-btn-bg);
+  background: $color.btn-bg;
 }
 
 @macro xlide-btn-secondary {
-  color: var(--sf-color-btn-secondary-fg);
-  background: var(--sf-color-btn-secondary-bg);
+  color: $color.btn-secondary-fg;
+  background: $color.btn-secondary-bg;
+}
+
+@macro xlide-btn-secondary-hover {
+  color: $color.btn-secondary-fg;
+  background: $color.btn-secondary-hover;
+}
+
+@macro xlide-btn-pressed {
+  color: $color.surface-active-fg;
+  border-color: $color.focus;
+  background: $color.surface-active;
+}
+
+@macro xlide-disabled-btn {
+  color: $color.muted;
+  background: $color.surface;
+  border-color: $color.border;
+  cursor: not-allowed;
 }
 
 @macro xlide-empty($padding: 10px) {
-  color: var(--sf-color-muted);
+  color: $color.muted;
   padding: $padding;
 }
 
-@macro xlide-th($color: var(--sf-color-muted)) {
+@macro xlide-th($color: $color.muted) {
   color: $color;
   font-weight: 600;
   text-align: start;
-  border-bottom: 1px solid var(--sf-color-border);
+  border-bottom: 1px solid $color.border;
 }
 
-@template xlide-accent-buttons {
+@abstract template xlide-accent-buttons {
   & button {
     @include xlide-btn-base;
     min-height: 32px;
     padding: 5px 12px;
-    color: var(--sf-color-btn-fg);
-    background: var(--sf-color-accent-bg);
+    color: $color.btn-fg;
+    background: $color.accent-bg;
     font-weight: 600;
   }
 
   & button:hover:not(:disabled) {
-    color: var(--sf-color-btn-fg);
-    background: var(--sf-color-accent-hover);
+    color: $color.btn-fg;
+    background: $color.accent-hover;
   }
 
   & button:disabled {
-    cursor: not-allowed;
-    opacity: 0.55;
+    @include xlide-disabled-btn;
   }
 
   & button.secondary {
@@ -160,19 +186,22 @@
   }
 
   & button.secondary:hover:not(:disabled) {
-    color: var(--sf-color-btn-secondary-fg);
-    background: var(--sf-color-btn-secondary-hover);
+    @include xlide-btn-secondary-hover;
   }
 }
 
-@template xlide-page {
+@abstract template xlide-webview-page {
+  container-type: inline-size;
   margin: 0;
-  color: var(--sf-color-fg);
-  background: var(--sf-color-bg);
-  font-family: var(--sf-font-ui);
-  font-size: var(--sf-font-size-ui);
+  color: $color.fg;
+  background: $color.bg;
+  font-family: $font.ui;
+  font-size: $font.size-ui;
   line-height: 1.45;
   box-sizing: border-box;
+}
+
+@template xlide-page extends xlide-webview-page {
 }
 
 @template xlide-main {
@@ -183,58 +212,59 @@
 
 @template xlide-heading {
   margin: 0 0 6px;
-  font-size: 18px;
+  font-size: $text.lg;
   font-weight: 600;
-  color: var(--sf-color-fg);
+  color: $color.fg;
 }
 
 @template xlide-subtle {
-  color: var(--sf-color-muted);
+  color: $color.muted;
   margin-block-end: 16px;
 }
 
-@template xlide-stat {
-  @use xlide-surface;
+@template xlide-stat implements xlide-stat-contract {
+  @include xlide-surface;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: $space.0.5;
   padding: 10px 12px;
 
   @slot value {
-    font-size: 18px;
+    font-size: $text.lg;
     font-weight: 700;
-    color: var(--sf-color-fg);
+    color: $color.fg;
   }
 
   @slot label {
+    min-width: 0;
     font-size: 11px;
-    color: var(--sf-color-muted);
+    color: $color.muted;
   }
 }
 
 @template xlide-error-box {
-  border: 1px solid var(--sf-color-error-border);
+  border: 1px solid $color.error-border;
   background: $color.error-bg | alpha(40%);
-  padding: 12px;
-  border-radius: var(--sf-radius-sm);
+  padding: $space.3;
+  border-radius: $radius.sm;
   line-height: 1.45;
   white-space: pre-wrap;
 }
 
-@template xlide-toast {
+@template xlide-toast implements xlide-overlay-contract {
   position: fixed;
   inset-inline-end: 18px;
   bottom: 18px;
   max-width: 360px;
-  border: 1px solid var(--sf-color-border);
-  border-radius: var(--sf-radius-md);
+  border: 1px solid $color.border;
+  border-radius: $radius.md;
   padding: 10px 12px;
-  color: var(--sf-color-notif-fg);
-  background: var(--sf-color-notif-bg);
-  box-shadow: var(--sf-shadow-md);
+  color: $color.notif-fg;
+  background: $color.notif-bg;
+  box-shadow: $shadow.md;
   opacity: 0;
   transform: translateY(8px);
-  transition: opacity var(--sf-duration-base) ease, transform var(--sf-duration-base) ease;
+  transition: opacity $duration.base ease, transform $duration.base ease;
   pointer-events: none;
 
   @state open {
@@ -245,5 +275,216 @@
   @motion-reduce {
     transition: none;
     transform: none;
+  }
+}
+
+@template xlide-btn implements xlide-interactive-contract {
+  @block layout {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: $space.1.5;
+    padding-block: 5px;
+    padding-inline: $space.2.5;
+    border-radius: $radius.sm;
+    white-space: nowrap;
+    cursor: pointer;
+    font: inherit;
+    flex-shrink: 0;
+  }
+
+  @block surface {
+    @include xlide-btn-secondary;
+    border: 1px solid $color.btn-panel-border;
+  }
+
+  &:hover:not(:disabled) {
+    @include xlide-btn-secondary-hover;
+  }
+
+  &:disabled {
+    @include xlide-disabled-btn;
+  }
+
+  @state pressed {
+    @include xlide-btn-pressed;
+    font-weight: 600;
+
+    &:hover:not(:disabled) {
+      color: $color.btn-fg;
+      background: $color.accent-hover;
+    }
+  }
+
+  @variant primary {
+    border-color: $color.btn-border;
+    color: $color.btn-fg;
+    background: $color.btn-bg;
+    font-weight: 600;
+    padding-inline: $space.3;
+
+    &:hover:not(:disabled) {
+      color: $color.btn-fg;
+      background: $color.btn-hover;
+    }
+
+    &:is([aria-pressed="true"], [data-pressed="true"]) {
+      @include xlide-btn-pressed;
+    }
+  }
+
+  @variant secondary {
+    @include xlide-btn-secondary;
+
+    &:hover:not(:disabled) {
+      @include xlide-btn-secondary-hover;
+    }
+
+    &:is([aria-pressed="true"], [data-pressed="true"]) {
+      @include xlide-btn-pressed;
+    }
+  }
+
+  @variant compact {
+    padding-block: 3px;
+    padding-inline: $space.2;
+    font-size: $text.xs;
+  }
+
+  @variant pill {
+    border-radius: $radius.pill;
+    padding-block: $space.1;
+    padding-inline: 11px;
+  }
+}
+
+@template xlide-badge {
+  @include xlide-badge($radius: $radius.xs, $size: 10px, $weight: 700, $lh: 1.3);
+  @include xlide-ltr-isolate;
+  justify-content: center;
+  padding-block: 1px;
+  padding-inline: $space.1.5;
+  border: 1px solid transparent;
+  color: $color.fg;
+  background: $color.surface-hover;
+  flex-shrink: 0;
+  white-space: nowrap;
+
+  @variant mono {
+    min-inline-size: 40px;
+    padding-inline: 5px;
+    font-family: $font.mono;
+  }
+
+  @variant pill {
+    border-radius: $radius.pill;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.45;
+    padding-block: $space.0.5;
+    padding-inline: 9px;
+  }
+
+  @variant info {
+    color: $color.info-text;
+    background: $color.info | alpha(14%);
+  }
+
+  @variant success {
+    color: $color.success-text;
+    background: $color.success | alpha(16%);
+  }
+
+  @variant warn {
+    color: $color.warn-text;
+    background: $color.warn | alpha(16%);
+  }
+
+  @variant error {
+    color: $color.error-text;
+    background: $color.fail | alpha(14%);
+  }
+
+  @variant neutral {
+    color: $color.fg;
+    background: $color.surface-hover;
+  }
+
+  @variant inverted {
+    color: $color.surface-active-fg;
+    background: $color.surface-active;
+    border-color: $color.surface-active-fg;
+  }
+}
+
+@template xlide-input {
+  @include xlide-input;
+  min-block-size: 28px;
+  padding-block: $space.1;
+  padding-inline: 9px;
+  font: inherit;
+}
+
+@template xlide-select {
+  @include xlide-select($border: $color.dropdown-border);
+  min-block-size: 28px;
+  padding-block: $space.1;
+  padding-inline: $space.2;
+  font: inherit;
+}
+
+@template xlide-empty {
+  @include xlide-empty(24px 16px);
+  text-align: center;
+
+  @variant compact {
+    padding: 12px 14px;
+  }
+}
+
+@template xlide-menu {
+  @include xlide-menu($bg: $color.menu-bg, $border: $color.menu-border, $radius: $radius.sm);
+  overflow-y: auto;
+
+  @variant floating {
+    position: fixed;
+    inset-inline-start: var(--menu-inline, 0px);
+    inset-block-start: var(--menu-block, 0px);
+    min-width: 190px;
+    max-width: calc(100vw - 16px);
+    max-height: calc(100vh - 16px);
+  }
+}
+
+@template xlide-dialog-backdrop {
+  @include xlide-dialog-backdrop;
+}
+
+@template xlide-dialog implements xlide-dialog-contract {
+  @include xlide-dialog-card($bg: $color.surface-sidebar-elevated);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  color: $color.fg;
+  overflow: hidden;
+
+  @slot header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: $space.2;
+    padding: $space.2.5 $space.3;
+    border-block-end: 1px solid $color.border;
+  }
+
+  @slot body {
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+
+  @variant editor {
+    background: $color.bg;
+    border-color: $color.border;
   }
 }

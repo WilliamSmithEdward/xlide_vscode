@@ -501,7 +501,6 @@ function buildDiffRow(line) {
     rightNo.className = 'ln';
     rightNo.textContent = line.rightNumber || '';
     const right = document.createElement('pre');
-    right.className = 'right';
     right.textContent = line.right;
     row.append(leftNo, left, rightNo, right);
     return row;

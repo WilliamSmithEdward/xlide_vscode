@@ -1,4 +1,5 @@
 import { escapeAttr, escapeHtml, randomNonce } from './html';
+import { sf, sfSlot } from './sf';
 import { getStarfallCss } from './starfallCss';
 import { getActiveUiLanguage, getActiveUiTextDirection } from '../uiI18n';
 
@@ -44,26 +45,26 @@ export interface WebviewMessagePageOptions {
 /** Script-free status/message page shared by feature panels, styled with StarfallCSS. */
 export function renderWebviewMessagePageHtml(options: WebviewMessagePageOptions): string {
     const nonce = randomNonce();
-    const lines = [`<h1 data-sf="xlide-heading">${escapeHtml(options.heading)}</h1>`];
+    const lines = [`<h1 data-sf="${sf('xlide-heading')}">${escapeHtml(options.heading)}</h1>`];
     if (options.subtitle !== undefined) {
-        lines.push(`<div class="subtle" data-sf="xlide-subtle">${escapeHtml(options.subtitle)}</div>`);
+        lines.push(`<div class="subtle" data-sf="${sf('xlide-subtle')}">${escapeHtml(options.subtitle)}</div>`);
     }
     if (options.bodyHtml) {
         lines.push(options.bodyHtml);
     }
     if (options.help) {
-        lines.push(`<div class="help" data-sf="xlide-subtle mt:3">${escapeHtml(options.help)}</div>`);
+        lines.push(`<div class="help" data-sf="${sf('xlide-subtle')} mt:3">${escapeHtml(options.help)}</div>`);
     }
     return /* html */ `<!DOCTYPE html>
 <html lang="${escapeAttr(getActiveUiLanguage())}" dir="${getActiveUiTextDirection()}">
 <head>
     ${webviewHeadHtml(nonce, options.title, { allowScripts: false })}
     <style nonce="${nonce}">
-${getStarfallCss()}
+${getStarfallCss('core')}
     </style>
 </head>
-<body data-sf="xlide-page">
-    <main data-sf="xlide-main">
+<body data-sf="${sf('xlide-page')}">
+    <main data-sf="${sf('xlide-main')}">
         ${lines.join('\n        ')}
     </main>
 </body>
@@ -82,17 +83,16 @@ export function renderWebviewErrorPageHtml(options: {
         title: options.title,
         heading: options.heading,
         subtitle: options.subtitle,
-        bodyHtml: `<div class="error" data-sf="xlide-error-box">${escapeHtml(options.error)}</div>`,
+        bodyHtml: `<div class="error" data-sf="${sf('xlide-error-box')}">${escapeHtml(options.error)}</div>`,
         help: options.help,
     });
 }
 
 export function statHtml(value: string | number, label: string): string {
-    return `<div class="stat" data-sf="xlide-stat"><strong data-sf="@value">${escapeHtml(String(value))}</strong><span data-sf="@label">${escapeHtml(label)}</span></div>`;
+    return `<div class="stat" data-sf="${sf('xlide-stat')}"><strong data-sf="${sfSlot<'xlide-stat'>('@value')}">${escapeHtml(String(value))}</strong><span data-sf="${sfSlot<'xlide-stat'>('@label')}">${escapeHtml(label)}</span></div>`;
 }
 
-export const WEBVIEW_TOAST_HTML =
-    '<div class="toast" id="toast" data-sf="xlide-toast" role="status" aria-live="polite"></div>';
+export const WEBVIEW_TOAST_HTML = `<div class="toast" id="toast" data-sf="${sf('xlide-toast')}" role="status" aria-live="polite"></div>`;
 
 /** In-webview toast helper; supports both legacy .visible and Starfall data-state="open". */
 export const WEBVIEW_TOAST_SCRIPT = `const toast = document.getElementById('toast');

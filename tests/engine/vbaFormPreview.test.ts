@@ -116,6 +116,6 @@ describe('the toolbox drag', () => {
 		const { html } = readFormPreview(FIXTURE, 'EntryForm');
 		expect(html).toContain('toolDrag');
 		expect(html).toContain("className = 'ghost'");
-		expect(html).toContain('.ghost {');
+		expect(html).toMatch(/\.ghost\s*\{/);
 	});
 });

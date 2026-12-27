@@ -104,13 +104,17 @@
             return { left: 0, top: 0, width: 0, height: 0 };
         }
         const margin = typeof pad === 'number' && Number.isFinite(pad) ? pad : 6;
-        menu.style.left = '0px';
-        menu.style.top = '0px';
+        menu.style.setProperty('--menu-inline', '0px');
+        menu.style.setProperty('--menu-block', '0px');
         const rect = menu.getBoundingClientRect();
         const left = Math.max(margin, Math.min(x, window.innerWidth - rect.width - margin));
         const top = Math.max(margin, Math.min(y, window.innerHeight - rect.height - margin));
-        menu.style.left = left + 'px';
-        menu.style.top = top + 'px';
+        const isRtl =
+            document.documentElement.dir === 'rtl' ||
+            (typeof getComputedStyle === 'function' && getComputedStyle(document.documentElement).direction === 'rtl');
+        const inlineStart = isRtl ? Math.max(margin, window.innerWidth - left - rect.width) : left;
+        menu.style.setProperty('--menu-inline', inlineStart + 'px');
+        menu.style.setProperty('--menu-block', top + 'px');
         return { left, top, width: rect.width, height: rect.height };
     }
 

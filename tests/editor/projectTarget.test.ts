@@ -25,8 +25,10 @@ vi.mock('../../src/xlideFileSystem', () => ({
 import {
     forgetLastOpenedProject,
     noteProjectOpened,
+    onDidChangeSelectedTargetProject,
     resolveProjectTarget,
     SELECTED_PROJECT_STATE_KEY,
+    storeSelectedProject,
 } from '../../src/projectTarget';
 
 // The ladder that decides which file a command with no argument acts on.
@@ -122,5 +124,26 @@ describe('which project a command with no argument acts on', () => {
         expect(await resolveProjectTarget({ projects: [uri(OTHER)] as never }))
             .toEqual({ filePath: OTHER, source: 'singleProject' });
         expect(discovery.findMacroContainerFiles).not.toHaveBeenCalled();
+    });
+
+    it('fires onDidChangeSelectedTargetProject only when the selected Target File actually changes', async () => {
+        const stored = new Map<string, unknown>();
+        const workspaceState = {
+            get: <T>(key: string): T | undefined => stored.get(key) as T | undefined,
+            update: vi.fn(async (key: string, value: unknown) => {
+                stored.set(key, value);
+            }),
+        };
+        const events: Array<string | undefined> = [];
+        const sub = onDidChangeSelectedTargetProject((filePath) => events.push(filePath));
+        try {
+            await storeSelectedProject(workspaceState as never, BOOK);
+            await storeSelectedProject(workspaceState as never, BOOK);
+            await storeSelectedProject(workspaceState as never, OTHER);
+            await storeSelectedProject(workspaceState as never, undefined);
+            expect(events).toEqual([BOOK, OTHER, undefined]);
+        } finally {
+            sub.dispose();
+        }
     });
 });

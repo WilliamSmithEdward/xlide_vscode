@@ -18,10 +18,12 @@
     });
 
     const SVG_NS = 'http://www.w3.org/2000/svg';
-    const NODE_W = 140;
+    const NODE_W = 156;
     const NODE_H = 32;
     const MIN_ZOOM = 0.35;
     const MAX_ZOOM = 2.5;
+    const DBLCLICK_WAIT_MS = 220;
+    const VIEWPORT_FIT_INSET = 40;
     const WIDE_CHAR_RE =
         /[\u1100-\u115F\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE10-\uFE6F\uFF00-\uFF60\uFFE0-\uFFE6\p{Extended_Pictographic}]/u;
 
@@ -62,6 +64,8 @@
     let currentSvgW = 680;
     let currentSvgH = 340;
     let currentSvgEl = null;
+    let pendingNodeClickTimer = null;
+    let hoveredModule = null;
 
     const savedState = store.get();
     if (savedState && typeof savedState === 'object') {
@@ -145,7 +149,7 @@
     }
 
     function truncateGraphLabel(label, maxUnits) {
-        const limit = typeof maxUnits === 'number' ? maxUnits : 17;
+        const limit = typeof maxUnits === 'number' ? maxUnits : 19;
         const graphemes = graphemeSegmenter
             ? Array.from(graphemeSegmenter.segment(label), (entry) => entry.segment)
             : Array.from(label);
@@ -520,37 +524,52 @@
             });
             g.setAttribute('aria-label', tooltipText);
 
+            g.addEventListener('pointerenter', () => {
+                applyHoverEdgeHighlight(node.module);
+            });
+            g.addEventListener('pointerleave', () => {
+                if (hoveredModule === node.module) {
+                    applyHoverEdgeHighlight(null);
+                }
+            });
             g.addEventListener('click', (event) => {
                 event.stopPropagation();
-                focusedModule = focusedModule === node.module ? null : node.module;
-                if (focusedModule && inspectorCollapsed) {
-                    inspectorCollapsed = false;
-                    syncInspectorVisibility();
+                clearPendingNodeClick();
+                if (event.detail >= 2) {
+                    return;
                 }
-                applyFocusState();
-                persistState();
+                pendingNodeClickTimer = setTimeout(() => {
+                    pendingNodeClickTimer = null;
+                    toggleFocusedModule(node.module);
+                }, DBLCLICK_WAIT_MS);
             });
             g.addEventListener('dblclick', (event) => {
                 event.stopPropagation();
+                clearPendingNodeClick();
                 openModuleInEditor(node.module);
             });
             g.addEventListener('keydown', (event) => {
                 if (event.key === 'Enter') {
                     event.preventDefault();
+                    clearPendingNodeClick();
                     openModuleInEditor(node.module);
                 } else if (event.key === ' ') {
                     event.preventDefault();
-                    focusedModule = focusedModule === node.module ? null : node.module;
-                    if (focusedModule && inspectorCollapsed) {
-                        inspectorCollapsed = false;
-                        syncInspectorVisibility();
-                    }
-                    applyFocusState();
-                    persistState();
+                    clearPendingNodeClick();
+                    toggleFocusedModule(node.module);
                 }
             });
 
+            const backdrop = document.createElementNS(SVG_NS, 'rect');
+            backdrop.setAttribute('class', 'depgraph-node-backdrop');
+            backdrop.setAttribute('x', String(-NODE_W / 2));
+            backdrop.setAttribute('y', String(-NODE_H / 2));
+            backdrop.setAttribute('width', String(NODE_W));
+            backdrop.setAttribute('height', String(NODE_H));
+            backdrop.setAttribute('rx', '6');
+
             const rect = document.createElementNS(SVG_NS, 'rect');
+            rect.setAttribute('class', 'depgraph-node-box');
             rect.setAttribute('x', String(-NODE_W / 2));
             rect.setAttribute('y', String(-NODE_H / 2));
             rect.setAttribute('width', String(NODE_W));
@@ -565,7 +584,7 @@
             const tip = document.createElementNS(SVG_NS, 'title');
             tip.textContent = tooltipText;
 
-            g.append(rect, label, tip);
+            g.append(backdrop, rect, label, tip);
             svg.appendChild(g);
         }
 
@@ -577,6 +596,47 @@
             return;
         }
         vscode.postMessage({ type: 'openModule', moduleName });
+    }
+
+    function clearPendingNodeClick() {
+        if (pendingNodeClickTimer !== null) {
+            clearTimeout(pendingNodeClickTimer);
+            pendingNodeClickTimer = null;
+        }
+    }
+
+    function toggleFocusedModule(moduleName) {
+        focusedModule = focusedModule === moduleName ? null : moduleName;
+        if (focusedModule && inspectorCollapsed) {
+            inspectorCollapsed = false;
+            syncInspectorVisibility();
+        }
+        applyFocusState();
+        persistState();
+    }
+
+    function applyHoverEdgeHighlight(moduleName) {
+        hoveredModule = moduleName;
+        if (!currentSvgEl) {
+            return;
+        }
+        const edgeEls = Array.from(currentSvgEl.querySelectorAll('path.depgraph-edge'));
+        for (const edgeEl of edgeEls) {
+            const from = edgeEl.getAttribute('data-from') ?? '';
+            const to = edgeEl.getAttribute('data-to') ?? '';
+            const inCycle = edgeEl.getAttribute('data-cycle') === '1';
+            const isHoveredEdge = Boolean(hoveredModule && (from === hoveredModule || to === hoveredModule));
+            edgeEl.classList.toggle('depgraph-edge-hovered', isHoveredEdge);
+            const isFocusedEdge = edgeEl.classList.contains('depgraph-edge-focused');
+            edgeEl.setAttribute(
+                'marker-end',
+                inCycle
+                    ? 'url(#dg-arrow-cycle)'
+                    : isFocusedEdge || isHoveredEdge
+                      ? 'url(#dg-arrow-focused)'
+                      : 'url(#dg-arrow)',
+            );
+        }
     }
 
     function focusModuleByName(moduleName) {
@@ -630,8 +690,8 @@
             applyZoom();
             return;
         }
-        const availW = Math.max(280, stageEl.clientWidth - 24);
-        const availH = Math.max(200, stageEl.clientHeight - 24);
+        const availW = Math.max(240, stageEl.clientWidth - VIEWPORT_FIT_INSET);
+        const availH = Math.max(180, stageEl.clientHeight - VIEWPORT_FIT_INSET);
         zoom = clampZoom(Math.min(1.2, Math.min(availW / currentSvgW, availH / currentSvgH)));
         applyZoom();
     }
@@ -766,7 +826,7 @@
         const node = findNode(model.graph, focusedModule);
         if (!node) {
             const empty = document.createElement('div');
-            empty.className = 'inspectorEmpty';
+            empty.setAttribute('data-sf', 'xlide-empty compact');
             empty.textContent = t('inspectorEmpty');
             inspectorBody.appendChild(empty);
             return;
@@ -782,7 +842,7 @@
 
         const openBtn = document.createElement('button');
         openBtn.type = 'button';
-        openBtn.className = 'primaryButton';
+        openBtn.setAttribute('data-sf', 'xlide-btn primary');
         openBtn.id = 'inspectorOpenModule';
         openBtn.textContent = t('openModule');
         openBtn.title = t('openModuleWithName', { module: node.module });
@@ -794,22 +854,28 @@
 
         const badges = [];
         if (node.inCycle) {
-            badges.push({ cls: 'badge badgeCycle', text: t('inspectorCycleBadge') });
+            const el = document.createElement('span');
+            el.setAttribute('data-sf', 'xlide-badge pill error');
+            el.textContent = t('inspectorCycleBadge');
+            badges.push(el);
         }
         if (node.isHub) {
-            badges.push({ cls: 'badge badgeHub', text: t('inspectorHubBadge') });
+            const el = document.createElement('span');
+            el.setAttribute('data-sf', 'xlide-badge pill info');
+            el.textContent = t('inspectorHubBadge');
+            badges.push(el);
         }
         if (node.isIsolated) {
-            badges.push({ cls: 'badge badgeIsolated', text: t('inspectorIsolatedBadge') });
+            const el = document.createElement('span');
+            el.setAttribute('data-sf', 'xlide-badge pill neutral');
+            el.textContent = t('inspectorIsolatedBadge');
+            badges.push(el);
         }
         if (badges.length > 0) {
             const badgeRow = document.createElement('div');
             badgeRow.className = 'inspectorBadges';
-            for (const b of badges) {
-                const el = document.createElement('span');
-                el.className = b.cls;
-                el.textContent = b.text;
-                badgeRow.appendChild(el);
+            for (const badgeEl of badges) {
+                badgeRow.appendChild(badgeEl);
             }
             inspectorBody.appendChild(badgeRow);
         }
@@ -951,7 +1017,7 @@
         if (allNodes.length === 0) {
             currentSvgEl = null;
             const empty = document.createElement('div');
-            empty.className = 'emptyState';
+            empty.setAttribute('data-sf', 'xlide-empty');
             empty.textContent = t('emptyGraph');
             stageEl.replaceChildren(empty);
             focusedModule = null;
@@ -971,7 +1037,7 @@
         if (built.visibleCount === 0) {
             currentSvgEl = null;
             const empty = document.createElement('div');
-            empty.className = 'emptyState';
+            empty.setAttribute('data-sf', 'xlide-empty');
             empty.textContent = t('emptyFiltered');
             stageEl.replaceChildren(empty);
             renderInspector();
@@ -986,18 +1052,41 @@
     }
 
     function applyModel(next) {
+        const previousProject = model.projectName;
+        const switchedProject = Boolean(next && next.projectName && next.projectName !== previousProject);
+        clearPendingNodeClick();
+        hoveredModule = null;
         model = next;
         collator = createCollator(model.activeLanguage);
         if (projectSubtitle) {
             projectSubtitle.textContent = model.projectName ?? '';
         }
-        if (focusedModule && !findNode(model.graph, focusedModule)) {
+        if (switchedProject) {
+            focusedModule = null;
+            searchQuery = '';
+            cyclesOnly = false;
+            layoutMode = defaultLayoutForGraph(model.graph);
+            hideIsolated = defaultHideIsolatedForGraph(model.graph);
+            zoom = 1;
+        } else if (focusedModule && !findNode(model.graph, focusedModule)) {
             focusedModule = null;
         }
         syncControls();
         renderStats();
         renderCycleBanner();
         renderGraph();
+        if (switchedProject && typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame(() => {
+                if (currentSvgEl) {
+                    const availW = stageEl.clientWidth - VIEWPORT_FIT_INSET;
+                    const availH = stageEl.clientHeight - VIEWPORT_FIT_INSET;
+                    if (availW > 200 && availH > 160 && (currentSvgW > availW || currentSvgH > availH)) {
+                        zoom = clampZoom(Math.min(1, Math.min(availW / currentSvgW, availH / currentSvgH)));
+                        applyZoom();
+                    }
+                }
+            });
+        }
         persistState();
     }
 
@@ -1210,8 +1299,8 @@
             if (!currentSvgEl) {
                 return;
             }
-            const availW = stageEl.clientWidth - 24;
-            const availH = stageEl.clientHeight - 24;
+            const availW = stageEl.clientWidth - VIEWPORT_FIT_INSET;
+            const availH = stageEl.clientHeight - VIEWPORT_FIT_INSET;
             if (availW > 200 && availH > 160 && (currentSvgW > availW || currentSvgH > availH)) {
                 zoom = clampZoom(Math.min(1, Math.min(availW / currentSvgW, availH / currentSvgH)));
                 applyZoom();

@@ -1,11 +1,9 @@
 /* XLIDE VBA Test Results webview styles (StarfallCSS). */
 
-@template xlide-test-results-page {
-  @use xlide-page;
-  @use xlide-focus;
+@template xlide-test-results-page extends xlide-webview-page {
   @use xlide-accent-buttons;
-  padding: 24px;
-  font: 13px/1.45 var(--sf-font-ui);
+  padding: $space.6;
+  font: 13px/1.45 $font.ui;
 
   & .shell {
     max-width: 1120px;
@@ -16,14 +14,14 @@
     display: flex;
     align-items: flex-end;
     justify-content: space-between;
-    gap: 16px;
+    gap: $space.4;
     padding-bottom: 18px;
-    border-bottom: 1px solid var(--sf-color-border);
+    border-bottom: 1px solid $color.border;
   }
 
   & .headerRight {
     display: grid;
-    gap: 12px;
+    gap: $space.3;
     justify-items: end;
   }
 
@@ -35,12 +33,12 @@
   & .meta,
   & .contract,
   & .empty {
-    color: var(--sf-color-muted);
+    color: $color.muted;
   }
 
   & .runTiming {
     display: grid;
-    gap: 4px;
+    gap: $space.1;
     min-width: min(260px, 100%);
     text-align: end;
   }
@@ -48,12 +46,12 @@
   & .runTimingRow {
     display: grid;
     grid-template-columns: max-content 1fr;
-    gap: 10px;
+    gap: $space.2.5;
     align-items: baseline;
   }
 
   & .runTimingLabel {
-    color: var(--sf-color-muted);
+    color: $color.muted;
   }
 
   & .runTimingValue {
@@ -68,25 +66,25 @@
   & .stats {
     display: grid;
     grid-template-columns: repeat(4, minmax(110px, 1fr));
-    gap: 10px;
+    gap: $space.2.5;
     margin: 20px 0;
   }
 
   & .stat {
-    @include xlide-surface($bg: var(--sf-color-surface-sidebar-elevated));
+    @include xlide-surface($bg: $color.surface-sidebar-elevated);
     min-width: 0;
     overflow-wrap: break-word;
-    padding: 12px;
+    padding: $space.3;
   }
 
   & .stat strong {
     display: block;
-    font-size: 20px;
+    font-size: $text.xl;
     line-height: 1.25;
   }
 
   & .stat span {
-    color: var(--sf-color-muted);
+    color: $color.muted;
   }
 
   & .tableWrap {
@@ -97,21 +95,21 @@
   & table {
     width: 100%;
     border-collapse: collapse;
-    border: 1px solid var(--sf-color-border);
+    border: 1px solid $color.border;
     table-layout: fixed;
   }
 
   & th,
   & td {
     padding: 10px 12px;
-    border-bottom: 1px solid var(--sf-color-border);
+    border-bottom: 1px solid $color.border;
     text-align: start;
     vertical-align: top;
   }
 
   & th {
     @include xlide-th;
-    background: var(--sf-color-surface-sidebar-elevated);
+    background: $color.surface-sidebar-elevated;
   }
 
   & tr:last-child td {
@@ -122,7 +120,7 @@
     display: inline;
     border: 0;
     padding: 0;
-    color: var(--sf-color-link);
+    color: $color.link;
     background: transparent;
     font: inherit;
     font-weight: 650;
@@ -135,7 +133,7 @@
 
   & .testNameLink:hover,
   & .testNameLink:focus-visible {
-    color: var(--sf-color-link-hover);
+    color: $color.link-hover;
     background: transparent;
   }
 
@@ -144,7 +142,7 @@
   }
 
   & .testNameLink:focus-visible {
-    outline: 1px solid var(--sf-color-focus);
+    outline: 1px solid $color.focus;
     outline-offset: 2px;
   }
 
@@ -186,8 +184,8 @@
   }
 
   & .testOutput {
-    margin-top: 8px;
-    color: var(--sf-color-muted);
+    margin-top: $space.2;
+    color: $color.muted;
   }
 
   & .detailsCell > .testOutput:first-child {
@@ -195,9 +193,9 @@
   }
 
   & .outputLabel {
-    margin-bottom: 2px;
+    margin-bottom: $space.0.5;
     font-weight: 650;
-    color: var(--sf-color-fg);
+    color: $color.fg;
   }
 
   & .meta,
@@ -208,8 +206,8 @@
   }
 
   & .outputLine {
-    padding-inline-start: 10px;
-    border-inline-start: 2px solid var(--sf-color-border);
+    padding-inline-start: $space.2.5;
+    border-inline-start: 2px solid $color.border;
     text-align: start;
   }
 
@@ -223,29 +221,29 @@
   }
 
   & .passed .status {
-    color: var(--sf-color-success);
+    color: $color.success-text;
     background: $color.success | alpha(16%);
   }
 
   & .failed .status {
-    color: $color.fail | mix($color.fg, 42%);
+    color: $color.error-text;
     background: $color.fail | alpha(14%);
   }
 
   & .timeout .status,
   & .host-error .status {
-    color: var(--sf-color-error-fg);
+    color: $color.error-text;
     background: $color.error-fg | alpha(16%);
   }
 
   & .skipped .status,
   & .xfail .status {
-    color: var(--sf-color-skipped);
+    color: $color.warn-text;
     background: $color.skipped | alpha(16%);
   }
 
   & .xpass .status {
-    color: var(--sf-color-warn-queued);
+    color: $color.warn-text;
     background: $color.warn-queued | alpha(16%);
   }
 
@@ -258,27 +256,29 @@
 
   & .tag {
     @include xlide-badge($size: inherit);
-    border: 1px solid var(--sf-color-border);
+    border: 1px solid $color.border;
     padding: 1px 8px;
-    color: var(--sf-color-muted);
+    color: $color.fg;
     background: $color.accent-blue | alpha(14%);
   }
 
   & .contract {
-    margin-top: 16px;
+    margin-top: $space.4;
   }
 
   @media (max-width: 720px) {
     & {
-      padding: 16px;
+      padding: $space.4;
     }
+  }
 
+  @container (max-width: 720px) {
     & .header {
       display: block;
     }
 
     & .runTiming {
-      margin-top: 12px;
+      margin-top: $space.3;
       text-align: start;
     }
 

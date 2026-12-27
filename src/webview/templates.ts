@@ -2,7 +2,7 @@ import { readExtensionTextAsset } from '../extensionAssets';
 import { getActiveUiLanguage, getActiveUiTextDirection, hasActiveUiMessages } from '../uiI18n';
 import { escapeAttr, randomNonce } from './html';
 import { WEBVIEW_TOAST_HTML, WEBVIEW_TOAST_SCRIPT, webviewHeadHtml, type WebviewHeadOptions } from './page';
-import { getStarfallCss } from './starfallCss';
+import { getStarfallCss, starfallCssEntryForHtmlAsset, type XlideStarfallCssEntry } from './starfallCss';
 
 /**
  * Fills a webview template/asset (assets/webview/*) loaded from disk at
@@ -99,6 +99,8 @@ export interface StarfallWebviewHtmlOptions {
     htmlAssetPath: string;
     /** Document title inserted into the shared CSP head block. */
     title: string;
+    /** Optional split StarfallCSS entry name; inferred automatically from `htmlAssetPath` when omitted. */
+    cssEntry?: XlideStarfallCssEntry;
     /** Optional CSP head overrides (e.g. workerSrc, imgSrc, allowScripts). */
     headOptions?: WebviewHeadOptions;
     /** Optional caller-supplied CSP nonce; defaults to randomNonce(). */
@@ -139,7 +141,7 @@ export function renderStarfallWebviewHtml(options: StarfallWebviewHtmlOptions): 
               ? renderWebviewTemplate(options.jsAssetPath, options.jsSubstitutions ?? {})
               : undefined;
     const head = webviewHeadHtml(nonce, options.title, options.headOptions);
-    const css = getStarfallCss();
+    const css = getStarfallCss(options.cssEntry ?? starfallCssEntryForHtmlAsset(options.htmlAssetPath));
     const callerSlots = options.slots ?? {};
     const htmlTemplate = readExtensionTextAsset(options.htmlAssetPath);
     const hasCallerSlot = (name: string): boolean => Object.prototype.hasOwnProperty.call(callerSlots, name);

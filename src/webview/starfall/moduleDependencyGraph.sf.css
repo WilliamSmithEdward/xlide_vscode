@@ -1,9 +1,6 @@
 /* XLIDE Module Dependency Graph webview styles (StarfallCSS). */
 
-@template xlide-dep-graph-page {
-  @use xlide-page;
-  @use xlide-focus;
-
+@template xlide-dep-graph-page extends xlide-webview-page {
   & button,
   & input {
     font: inherit;
@@ -21,10 +18,10 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 16px;
-    padding-block: 14px;
+    gap: $space.4;
+    padding-block: $space.3.5;
     padding-inline: 18px;
-    border-block-end: 1px solid var(--sf-color-border);
+    border-block-end: 1px solid $color.border;
   }
 
   & .headerIdentity {
@@ -33,7 +30,7 @@
 
   & h1 {
     margin: 0;
-    font-size: 16px;
+    font-size: $text.base;
     font-weight: 600;
     line-height: 1.35;
   }
@@ -41,7 +38,7 @@
   & .subtle {
     @include xlide-ltr-isolate;
     @include xlide-truncate;
-    color: var(--sf-color-muted);
+    color: $color.muted;
     margin-block-start: 2px;
   }
 
@@ -51,50 +48,29 @@
     flex-shrink: 0;
   }
 
-  & .actionButton,
-  & .toolButton,
   & .segmentBtn {
-    @include xlide-btn-base($border: 1px solid var(--sf-color-btn-panel-border));
+    @include xlide-btn-base($border: 1px solid $color.btn-panel-border);
     @include xlide-btn-secondary;
     padding-block: 5px;
-    padding-inline: 10px;
+    padding-inline: $space.2.5;
   }
 
-  & .actionButton:hover:not(:disabled),
-  & .toolButton:hover:not(:disabled),
   & .segmentBtn:hover:not(:disabled) {
-    background: var(--sf-color-btn-secondary-hover);
+    @include xlide-btn-secondary-hover;
   }
 
-  & .actionButton:disabled,
-  & .toolButton:disabled,
   & .segmentBtn:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
-
-  & .primaryButton {
-    @include xlide-btn-base;
-    @include xlide-btn-primary;
-    padding-block: 6px;
-    padding-inline: 12px;
-    font-weight: 600;
-    white-space: nowrap;
-  }
-
-  & .primaryButton:hover:not(:disabled) {
-    color: var(--sf-color-btn-fg);
-    background: var(--sf-color-btn-hover);
+    @include xlide-disabled-btn;
   }
 
   & .stats {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
-    gap: 10px;
-    padding-block: 10px;
+    gap: $space.2.5;
+    padding-block: $space.2.5;
     padding-inline: 18px;
-    background: var(--sf-color-bg);
-    border-block-end: 1px solid var(--sf-color-border);
+    background: $color.bg;
+    border-block-end: 1px solid $color.border;
   }
 
   & .stat {
@@ -102,21 +78,21 @@
   }
 
   & .stat.statAlert {
-    border-color: var(--sf-color-error-border);
-    background: color-mix(in srgb, var(--sf-color-error-bg) 32%, var(--sf-color-surface));
+    border-color: $color.error-border;
+    background: $color.surface | mix($color.error-bg, 32%);
   }
 
   & .stat.statAlert strong {
-    color: var(--sf-color-error-fg);
+    color: $color.error-fg;
   }
 
   & .cycleBanner {
     display: grid;
-    gap: 6px;
-    padding-block: 10px;
+    gap: $space.1.5;
+    padding-block: $space.2.5;
     padding-inline: 18px;
-    background: color-mix(in srgb, var(--sf-color-error-bg) 36%, var(--sf-color-surface));
-    border-block-end: 1px solid var(--sf-color-error-border);
+    background: $color.surface | mix($color.error-bg, 36%);
+    border-block-end: 1px solid $color.error-border;
   }
 
   & .cycleBanner[hidden] {
@@ -124,9 +100,9 @@
   }
 
   & .cycleBannerTitle {
-    color: var(--sf-color-error-fg);
+    color: $color.error-fg;
     font-weight: 600;
-    font-size: 12px;
+    font-size: $text.xs;
   }
 
   & .cycleChains {
@@ -138,32 +114,32 @@
     @include xlide-ltr-isolate;
     flex-wrap: wrap;
     padding-block: 3px;
-    padding-inline: 8px;
-    border-radius: var(--sf-radius-sm);
-    background: var(--sf-color-bg);
-    border: 1px solid var(--sf-color-error-border);
+    padding-inline: $space.2;
+    border-radius: $radius.sm;
+    background: $color.bg;
+    border: 1px solid $color.error-border;
   }
 
   & .cycleModuleBtn {
     border: 0;
     padding-block: 1px;
-    padding-inline: 4px;
-    border-radius: var(--sf-radius-xs);
+    padding-inline: $space.1;
+    border-radius: $radius.xs;
     background: transparent;
-    color: var(--sf-color-fg);
-    font-family: var(--sf-font-mono);
-    font-size: 12px;
+    color: $color.fg;
+    font-family: $font.mono;
+    font-size: $text.xs;
     cursor: pointer;
   }
 
   & .cycleModuleBtn:hover {
-    background: var(--sf-color-surface-hover);
-    color: var(--sf-color-link);
+    background: $color.surface-hover;
+    color: $color.link;
   }
 
   & .cycleArrow {
-    color: var(--sf-color-error-fg);
-    font-family: var(--sf-font-mono);
+    color: $color.error-fg;
+    font-family: $font.mono;
     font-size: 11px;
   }
 
@@ -173,10 +149,10 @@
     align-items: center;
     justify-content: space-between;
     gap: 10px 14px;
-    padding-block: 10px;
+    padding-block: $space.2.5;
     padding-inline: 18px;
-    background: var(--sf-color-surface);
-    border-block-end: 1px solid var(--sf-color-border);
+    background: $color.surface;
+    border-block-end: 1px solid $color.border;
   }
 
   & .controlGroup {
@@ -193,7 +169,7 @@
 
   & .segmented {
     display: inline-flex;
-    border-radius: var(--sf-radius-sm);
+    border-radius: $radius.sm;
     overflow: hidden;
   }
 
@@ -202,53 +178,49 @@
   }
 
   & .segmentBtn:first-child {
-    border-start-start-radius: var(--sf-radius-sm);
-    border-end-start-radius: var(--sf-radius-sm);
+    border-start-start-radius: $radius.sm;
+    border-end-start-radius: $radius.sm;
   }
 
   & .segmentBtn:last-child {
-    border-start-end-radius: var(--sf-radius-sm);
-    border-end-end-radius: var(--sf-radius-sm);
+    border-start-end-radius: $radius.sm;
+    border-end-end-radius: $radius.sm;
     border-inline-start: 0;
   }
 
   & .segmentBtn.active {
-    color: var(--sf-color-btn-fg);
-    border-color: var(--sf-color-accent-border);
-    background: var(--sf-color-accent-bg);
+    color: $color.btn-fg;
+    border-color: $color.accent-border;
+    background: $color.accent-bg;
     font-weight: 600;
   }
 
   & .segmentBtn.active:hover {
-    color: var(--sf-color-btn-fg);
-    background: var(--sf-color-accent-hover);
+    color: $color.btn-fg;
+    background: $color.accent-hover;
   }
 
   & .controlCheck {
     @include xlide-flex-center(6px);
-    color: var(--sf-color-fg);
+    color: $color.fg;
     cursor: pointer;
     user-select: none;
     white-space: nowrap;
   }
 
   & .controlCheck:has(input:disabled) {
-    color: var(--sf-color-muted);
-    opacity: 0.65;
+    color: $color.muted;
     cursor: default;
   }
 
   & .searchInput {
-    @include xlide-input;
     min-width: 170px;
-    padding-block: 4px;
-    padding-inline: 9px;
   }
 
   & .legend {
     @include xlide-flex-center(10px);
-    color: var(--sf-color-muted);
-    font-size: 12px;
+    color: $color.muted;
+    font-size: $text.xs;
   }
 
   & .legendItem {
@@ -259,23 +231,23 @@
   & .legendSwatch {
     width: 10px;
     height: 10px;
-    border-radius: var(--sf-radius-2xs);
+    border-radius: $radius.2xs;
     display: inline-block;
   }
 
   & .legendCycle {
-    background: color-mix(in srgb, var(--sf-color-error) 24%, var(--sf-color-surface-elevated));
-    border: 1.5px solid var(--sf-color-error);
+    background: $color.surface-elevated | mix($color.error, 24%);
+    border: 1.5px solid $color.error;
   }
 
   & .legendHub {
-    background: color-mix(in srgb, var(--sf-color-info) 22%, var(--sf-color-surface-elevated));
-    border: 1.5px solid var(--sf-color-info);
+    background: $color.surface-elevated | mix($color.info, 22%);
+    border: 1.5px solid $color.info;
   }
 
   & .legendIsolated {
-    background: var(--sf-color-surface-elevated);
-    border: 1.5px dashed var(--sf-color-muted);
+    background: $color.surface-elevated;
+    border: 1.5px dashed $color.muted;
   }
 
   & .zoomControls {
@@ -285,15 +257,18 @@
   & .zoomPercent {
     min-inline-size: 42px;
     text-align: center;
-    font-family: var(--sf-font-mono);
-    font-size: 12px;
-    color: var(--sf-color-muted);
+    font-family: $font.mono;
+    font-size: $text.xs;
+    color: $color.muted;
   }
 
   & .workspace {
     min-height: 0;
     display: grid;
     grid-template-columns: 1fr minmax(260px, 320px);
+    gap: $space.3;
+    padding: $space.3;
+    background: $color.bg;
   }
 
   & .workspace.inspectorCollapsed {
@@ -305,7 +280,7 @@
     min-height: 0;
     display: grid;
     overflow: hidden;
-    background: var(--sf-color-bg);
+    background: $color.bg;
   }
 
   & .graphStage {
@@ -314,18 +289,13 @@
     overflow: auto;
     display: grid;
     place-items: safe center;
-    padding: 16px;
+    padding: $space.4;
     cursor: grab;
   }
 
   & .graphStage.panning {
     cursor: grabbing;
     user-select: none;
-  }
-
-  & .emptyState {
-    @include xlide-empty(32px 16px);
-    text-align: center;
   }
 
   & .depgraph-svg {
@@ -335,105 +305,138 @@
 
   & .depgraph-edge {
     fill: none;
-    stroke: var(--sf-color-muted);
+    stroke: $color.muted;
     stroke-width: 1.5;
-    opacity: 0.72;
-    transition: opacity var(--sf-duration-fast) ease, stroke-width var(--sf-duration-fast) ease;
+    stroke-opacity: 0.52;
+    transition: stroke-opacity $duration.fast ease, stroke-width $duration.fast ease;
   }
 
   & .depgraph-edge-cycle {
-    stroke: var(--sf-color-error);
+    stroke: $color.error;
     stroke-dasharray: 5 3;
     stroke-width: 2;
-    opacity: 0.92;
+    stroke-opacity: 0.92;
   }
 
-  & .depgraph-edge-focused {
-    stroke: var(--sf-color-link);
+  & .depgraph-edge-focused,
+  & .depgraph-edge-hovered {
+    stroke: $color.link;
     stroke-width: 2.25;
-    opacity: 1;
+    stroke-opacity: 1;
   }
 
-  & .depgraph-edge-cycle.depgraph-edge-focused {
-    stroke: var(--sf-color-error);
+  & .depgraph-edge-cycle.depgraph-edge-focused,
+  & .depgraph-edge-cycle.depgraph-edge-hovered {
+    stroke: $color.error;
     stroke-width: 2.5;
-    opacity: 1;
+    stroke-opacity: 1;
   }
 
   & .depgraph-arrow {
-    fill: var(--sf-color-muted);
+    fill: $color.muted;
   }
 
   & .depgraph-arrow-cycle {
-    fill: var(--sf-color-error);
+    fill: $color.error;
   }
 
   & .depgraph-arrow-focused {
-    fill: var(--sf-color-link);
+    fill: $color.link;
   }
 
   & .depgraph-node {
     cursor: pointer;
-    transition: opacity var(--sf-duration-fast) ease;
+    transition: fill-opacity $duration.fast ease, stroke-opacity $duration.fast ease;
   }
 
-  & .depgraph-node rect {
-    fill: var(--sf-color-surface-elevated);
-    stroke: var(--sf-color-border);
+  & .depgraph-node .depgraph-node-backdrop {
+    fill: $color.bg;
+    fill-opacity: 1;
+    stroke: none;
+  }
+
+  & .depgraph-node .depgraph-node-box {
+    fill: $color.surface-elevated;
+    stroke: $color.border;
     stroke-width: 1.25;
   }
 
-  & .depgraph-node:hover rect {
-    fill: var(--sf-color-surface-hover);
-    stroke: var(--sf-color-focus);
+  & .depgraph-node:hover .depgraph-node-box {
+    fill: $color.surface-elevated | mix($color.focus, 20%);
+    stroke: $color.focus;
+    stroke-width: 1.75;
   }
 
   & .depgraph-node:focus-visible {
     outline: none;
   }
 
-  & .depgraph-node:focus-visible rect {
-    stroke: var(--sf-color-focus);
+  & .depgraph-node:focus-visible .depgraph-node-box {
+    stroke: $color.focus;
     stroke-width: 2.25;
   }
 
-  & .depgraph-node-hub rect {
-    fill: color-mix(in srgb, var(--sf-color-info) 16%, var(--sf-color-surface-elevated));
-    stroke: var(--sf-color-info);
+  & .depgraph-node-hub .depgraph-node-box {
+    fill: $color.surface-elevated | mix($color.info, 16%);
+    stroke: $color.info;
     stroke-width: 1.6;
   }
 
-  & .depgraph-node-cycle rect {
-    fill: color-mix(in srgb, var(--sf-color-error) 18%, var(--sf-color-surface-elevated));
-    stroke: var(--sf-color-error);
+  & .depgraph-node-hub:hover .depgraph-node-box {
+    fill: $color.surface-elevated | mix($color.info, 28%);
+    stroke: $color.focus;
+    stroke-width: 1.85;
+  }
+
+  & .depgraph-node-cycle .depgraph-node-box {
+    fill: $color.surface-elevated | mix($color.error, 18%);
+    stroke: $color.error;
     stroke-width: 1.8;
   }
 
-  & .depgraph-node-isolated rect {
-    stroke-dasharray: 4 3;
-    opacity: 0.85;
+  & .depgraph-node-cycle:hover .depgraph-node-box {
+    fill: $color.surface-elevated | mix($color.error, 30%);
+    stroke: $color.error;
+    stroke-width: 2.1;
   }
 
-  & .depgraph-node-focused rect {
-    fill: var(--sf-color-surface-active);
-    stroke: var(--sf-color-focus);
+  & .depgraph-node-isolated .depgraph-node-box {
+    fill: $color.surface;
+    stroke-dasharray: 4 3;
+  }
+
+  & .depgraph-node-isolated:hover .depgraph-node-box {
+    fill: $color.surface-elevated | mix($color.focus, 16%);
+    stroke: $color.focus;
+  }
+
+  & .depgraph-node-focused .depgraph-node-box,
+  & .depgraph-node-focused:hover .depgraph-node-box {
+    fill: $color.surface-active;
+    stroke: $color.focus;
     stroke-width: 2.25;
   }
 
   & .depgraph-node text {
-    fill: var(--sf-color-fg);
-    font-size: 12px;
-    font-family: var(--sf-font-ui);
+    fill: $color.fg;
+    font-size: $text.xs;
+    font-family: $font.ui;
     pointer-events: none;
   }
 
   & .depgraph-node-focused text {
-    fill: var(--sf-color-surface-active-fg);
+    fill: $color.surface-active-fg;
     font-weight: 600;
   }
 
-  & .depgraph-dimmed {
-    opacity: 0.2;
+  & .depgraph-edge.depgraph-dimmed {
+    stroke-opacity: 0.18;
+  }
+
+  & .depgraph-node.depgraph-dimmed .depgraph-node-box,
+  & .depgraph-node.depgraph-dimmed text {
+    fill-opacity: 0.45;
+    stroke-opacity: 0.48;
   }
 
   & .inspector {
@@ -441,8 +444,18 @@
     min-height: 0;
     display: grid;
     grid-template-rows: auto 1fr;
-    border-inline-start: 1px solid var(--sf-color-border);
-    background: var(--sf-color-surface);
+    border: 1px solid $color.border;
+    border-radius: $radius.md;
+    overflow: hidden;
+    background: $color.surface;
+  }
+
+  & .inspector.collapsed {
+    align-self: start;
+  }
+
+  & .inspector.collapsed .inspectorHeader {
+    border-block-end: 0;
   }
 
   & .inspector.collapsed .inspectorBody {
@@ -457,39 +470,34 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
-    padding-block: 10px;
-    padding-inline: 14px;
-    border-block-end: 1px solid var(--sf-color-border);
+    gap: $space.2.5;
+    padding-block: $space.2.5;
+    padding-inline: $space.3.5;
+    border-block-end: 1px solid $color.border;
   }
 
   & .inspectorHeader h2 {
     margin: 0;
     font-size: 13px;
     font-weight: 600;
-    color: var(--sf-color-sidebar-title);
+    color: $color.sidebar-title;
   }
 
   & .inspectorBody {
     min-width: 0;
     min-height: 0;
     overflow: auto;
-    padding: 14px;
+    padding: $space.3.5;
     display: flex;
     flex-direction: column;
-    gap: 14px;
-  }
-
-  & .inspectorEmpty {
-    color: var(--sf-color-muted);
-    line-height: 1.5;
+    gap: $space.3.5;
   }
 
   & .inspectorModuleHeader {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
+    gap: $space.2.5;
   }
 
   & .inspectorModuleName {
@@ -498,45 +506,21 @@
     min-width: 0;
     font-size: 15px;
     font-weight: 600;
-    color: var(--sf-color-fg);
+    color: $color.fg;
   }
 
   & .inspectorBadges {
     @include xlide-flex-wrap(6px);
   }
 
-  & .badge {
-    @include xlide-badge;
-    padding-block: 2px;
-    padding-inline: 8px;
-  }
-
-  & .badgeCycle {
-    color: var(--sf-color-error-fg);
-    background: $color.error-bg | alpha(50%);
-    border: 1px solid var(--sf-color-error-border);
-  }
-
-  & .badgeHub {
-    color: $color.info | mix($color.fg, 40%);
-    background: $color.info | alpha(14%);
-    border: 1px solid var(--sf-color-info);
-  }
-
-  & .badgeIsolated {
-    color: var(--sf-color-muted);
-    background: var(--sf-color-bg);
-    border: 1px solid var(--sf-color-border);
-  }
-
   & .inspectorCycleWarning {
-    padding-block: 8px;
-    padding-inline: 10px;
-    border-radius: var(--sf-radius-sm);
-    border: 1px solid var(--sf-color-error-border);
+    padding-block: $space.2;
+    padding-inline: $space.2.5;
+    border-radius: $radius.sm;
+    border: 1px solid $color.error-border;
     background: $color.error-bg | alpha(42%);
-    color: var(--sf-color-error-fg);
-    font-size: 12px;
+    color: $color.error-text;
+    font-size: $text.xs;
     line-height: 1.45;
     overflow-wrap: anywhere;
   }
@@ -544,78 +528,78 @@
   & .inspectorMeta {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+    gap: $space.2;
   }
 
   & .inspectorMetaItem {
-    @include xlide-surface($bg: var(--sf-color-bg));
+    @include xlide-surface($bg: $color.bg);
     min-width: 0;
-    padding-block: 8px;
-    padding-inline: 10px;
+    padding-block: $space.2;
+    padding-inline: $space.2.5;
     display: grid;
-    gap: 2px;
+    gap: $space.0.5;
   }
 
   & .inspectorMetaLabel {
     @include xlide-truncate;
-    color: var(--sf-color-muted);
+    color: $color.muted;
     font-size: 11px;
   }
 
   & .inspectorMetaValue {
     font-size: 15px;
     font-weight: 600;
-    color: var(--sf-color-fg);
+    color: $color.fg;
   }
 
   & .inspectorSection {
     display: grid;
-    gap: 8px;
+    gap: $space.2;
   }
 
   & .inspectorSection h3 {
     margin: 0;
-    font-size: 12px;
+    font-size: $text.xs;
     font-weight: 600;
-    color: var(--sf-color-muted);
+    color: $color.muted;
   }
 
   & .inspectorMuted {
-    color: var(--sf-color-muted);
-    font-size: 12px;
+    color: $color.muted;
+    font-size: $text.xs;
   }
 
   & .inspectorList {
     display: grid;
-    gap: 6px;
+    gap: $space.1.5;
   }
 
   & .inspectorPeerBtn {
-    @include xlide-surface($bg: var(--sf-color-bg));
+    @include xlide-surface($bg: $color.bg);
     width: 100%;
     padding-block: 7px;
-    padding-inline: 10px;
+    padding-inline: $space.2.5;
     display: grid;
     gap: 3px;
     text-align: start;
-    color: var(--sf-color-fg);
+    color: $color.fg;
     cursor: pointer;
   }
 
   & .inspectorPeerBtn:hover {
-    background: var(--sf-color-surface-hover);
-    border-color: var(--sf-color-focus);
+    background: $color.surface-hover;
+    border-color: $color.focus;
   }
 
   & .inspectorPeerBtn.isCycle {
-    border-color: var(--sf-color-error-border);
+    border-color: $color.error-border;
   }
 
   & .inspectorPeerTop {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    gap: $space.2;
     min-width: 0;
   }
 
@@ -627,7 +611,7 @@
   }
 
   & .inspectorPeerCount {
-    color: var(--sf-color-muted);
+    color: $color.muted;
     font-size: 11px;
     white-space: nowrap;
   }
@@ -635,8 +619,8 @@
   & .inspectorPeerCalls {
     @include xlide-ltr-isolate;
     @include xlide-truncate;
-    color: var(--sf-color-muted);
-    font-family: var(--sf-font-mono);
+    color: $color.muted;
+    font-family: $font.mono;
     font-size: 11px;
   }
 
@@ -647,7 +631,7 @@
     }
   }
 
-  @media (max-width: 860px) {
+  @container (max-width: 860px) {
     & .shell {
       height: auto;
       overflow: visible;
@@ -660,11 +644,6 @@
 
     & .graphStage {
       min-height: 320px;
-    }
-
-    & .inspector {
-      border-inline-start: 0;
-      border-block-start: 1px solid var(--sf-color-border);
     }
   }
 }

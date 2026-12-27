@@ -525,14 +525,29 @@ describe('the web platform features', () => {
 			readExtensionTextAsset(relativePath: string): string;
 		};
 
-		// Every webview template the repo ships, compared with the file the
-		// desktop build reads at runtime.
+		// Every webview template and split CSS bundle the repo ships, compared with
+		// the files the desktop build reads at runtime (excluding the unminified
+		// combined reference stylesheet xlide.starfall.css).
 		const dir = path.join(ROOT, 'assets', 'webview');
-		const names = fs.readdirSync(dir).filter((name) => fs.statSync(path.join(dir, name)).isFile());
+		const names = fs
+			.readdirSync(dir)
+			.filter(
+				(name) =>
+					name !== 'xlide.starfall.css' && fs.statSync(path.join(dir, name)).isFile(),
+			);
 		expect(names.length).toBeGreaterThan(5);
 		for (const name of names) {
 			const onDisk = fs.readFileSync(path.join(dir, name), 'utf8').replace(/\r\n/g, '\n');
 			expect(api.readExtensionTextAsset(`assets/webview/${name}`), name).toBe(onDisk);
+		}
+		const cssDir = path.join(dir, 'css');
+		const cssNames = fs
+			.readdirSync(cssDir)
+			.filter((name) => name.endsWith('.css') && fs.statSync(path.join(cssDir, name)).isFile());
+		expect(cssNames.length).toBeGreaterThanOrEqual(15);
+		for (const name of cssNames) {
+			const onDisk = fs.readFileSync(path.join(cssDir, name), 'utf8').replace(/\r\n/g, '\n');
+			expect(api.readExtensionTextAsset(`assets/webview/css/${name}`), `css/${name}`).toBe(onDisk);
 		}
 	}, 60000);
 

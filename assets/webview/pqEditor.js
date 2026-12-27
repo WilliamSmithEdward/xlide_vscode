@@ -398,8 +398,13 @@ function renderDiagnosticsPanel() {
         const row = document.createElement('div');
         row.className = 'diag-row';
         const sevSpan = document.createElement('span');
-        const sev = d.severity === 'error' ? 'error' : d.severity === 'warning' ? 'warning' : 'info';
-        sevSpan.className = 'diag-sev-' + sev;
+        if (d.severity === 'error') {
+            sevSpan.className = 'diag-sev-error';
+        } else if (d.severity === 'warning') {
+            sevSpan.className = 'diag-sev-warning';
+        } else {
+            sevSpan.className = 'diag-sev-info';
+        }
         sevSpan.textContent = String(d.severity || '').toUpperCase();
         const locSpan = document.createElement('span');
         locSpan.className = 'q-meta';
@@ -1595,7 +1600,11 @@ function bindSash(sashEl, axis, onDelta, onReset) {
         dragging = true;
         startPos = axis === 'x' ? ev.clientX : ev.clientY;
         sashEl.classList.add('dragging');
-        document.body.classList.add(axis === 'x' ? 'resizing-col' : 'resizing-row');
+        if (axis === 'x') {
+            document.body.classList.add('resizing-col');
+        } else {
+            document.body.classList.add('resizing-row');
+        }
         if (sashEl.setPointerCapture) sashEl.setPointerCapture(ev.pointerId);
     });
     sashEl.addEventListener('pointermove', (ev) => {

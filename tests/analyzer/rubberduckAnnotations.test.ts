@@ -172,7 +172,26 @@ describe('Rubberduck annotations — fallback docs, hover, quick fixes, tests, a
 		expect(labels).toContain('@xlide-analysis-disable-next-line');
 
 		const filtered = resolveCommentAnnotationCompletions("'@En", 4);
-		expect(filtered.map((c) => c.label)).toEqual(['@EntryPoint', '@Enumerator']);
+		expect(filtered.map((c) => c.label)).toEqual(['@EntryPoint', '@Enumerator', '@End Region']);
+
+		const regionCompletions = resolveCommentAnnotationCompletions("'@Reg", 5);
+		expect(regionCompletions.map((c) => c.label)).toEqual(['@Region']);
+
+		const hashCompletions = resolveCommentAnnotationCompletions("'#", 2);
+		expect(hashCompletions.map((c) => c.label)).toEqual(['#region', '#endregion']);
+
+		const regionSrc = [
+			"'@Region Helpers",
+			"'#region Nested",
+			'Rem @EndRegion',
+			"'#end region",
+			"'@End Region",
+		].join('\n');
+		expect(resolveHover(regionSrc, regionSrc.indexOf('@Region') + 2)?.signature).toBe("'@Region");
+		expect(resolveHover(regionSrc, regionSrc.indexOf('#region') + 2)?.signature).toBe("'#region");
+		expect(resolveHover(regionSrc, regionSrc.indexOf('@EndRegion') + 3)?.signature).toBe('Rem @End Region');
+		expect(resolveHover(regionSrc, regionSrc.indexOf('#end region') + 5)?.signature).toBe("'#endregion");
+		expect(resolveHover(regionSrc, regionSrc.indexOf('@End Region') + 6)?.signature).toBe("'@End Region");
 
 		const ignoreNames = resolveCommentAnnotationCompletions("'@Ignore ", 9);
 		expect(ignoreNames.map((c) => c.label)).toContain('ProcedureNotUsed');

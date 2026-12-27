@@ -1,19 +1,18 @@
 /* XLIDE Sidebar webview view styles (StarfallCSS). */
 
-@template xlide-sidebar-page {
-  @use xlide-page;
-  padding: 12px;
-  background: var(--sf-color-surface);
+@template xlide-sidebar-page extends xlide-webview-page {
+  padding: $space.3;
+  background: $color.surface;
 
   & .shell {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: $space.3;
     min-width: 0;
   }
 
   & .section {
-    @include xlide-surface($border: var(--sf-color-sidebar-header-border));
+    @include xlide-surface($border: $color.sidebar-header-border);
     overflow: hidden;
   }
 
@@ -25,14 +24,14 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    gap: $space.2;
     padding: 8px 10px;
     min-width: 0;
     overflow-wrap: break-word;
     font-weight: 700;
-    color: var(--sf-color-sidebar-title);
-    background: var(--sf-color-sidebar-header-bg);
-    border-bottom: 1px solid var(--sf-color-sidebar-header-border);
+    color: $color.sidebar-title;
+    background: $color.sidebar-header-bg;
+    border-bottom: 1px solid $color.sidebar-header-border;
   }
 
   & .sectionBody {
@@ -43,7 +42,7 @@
   & .row {
     display: grid;
     grid-template-columns: 14px minmax(0, 1fr) auto;
-    gap: 8px;
+    gap: $space.2;
     align-items: center;
     padding: 9px 10px;
     min-width: 0;
@@ -62,7 +61,7 @@
   }
 
   & .row + .row {
-    border-top: 1px solid var(--sf-color-border);
+    border-top: 1px solid $color.border;
   }
 
   & .dot {
@@ -70,28 +69,28 @@
     height: 9px;
     border-radius: 50%;
     color: transparent;
-    background: var(--sf-color-muted);
+    background: $color.muted;
     box-shadow: 0 0 0 2px ($color.fg | alpha(10%));
   }
 
   & .pass {
     color: transparent;
-    background: var(--sf-color-success);
+    background: $color.success;
   }
 
   & .warn {
     color: transparent;
-    background: var(--sf-color-warn-queued);
+    background: $color.warn-queued;
   }
 
   & .fail {
     color: transparent;
-    background: var(--sf-color-fail);
+    background: $color.fail;
   }
 
   & .unknown {
     color: transparent;
-    background: var(--sf-color-muted);
+    background: $color.muted;
   }
 
   & .rowText {
@@ -100,52 +99,23 @@
 
   & .label {
     font-weight: 600;
-    color: var(--sf-color-fg);
+    color: $color.fg;
     overflow-wrap: break-word;
     white-space: normal;
   }
 
   & .description {
     margin-top: 1px;
-    color: var(--sf-color-muted);
+    color: $color.muted;
     overflow-wrap: break-word;
     white-space: normal;
-  }
-
-  & button {
-    @include xlide-btn-base;
-    @include xlide-btn-primary;
-    padding: 4px 8px;
-    min-height: 24px;
-  }
-
-  & button:hover {
-    color: var(--sf-color-btn-fg);
-    background: var(--sf-color-btn-hover);
-  }
-
-  & button:disabled {
-    opacity: 0.55;
-    cursor: default;
-  }
-
-  & button:disabled:hover {
-    background: var(--sf-color-btn-secondary-bg);
-  }
-
-  & button.secondary {
-    @include xlide-btn-secondary;
-  }
-
-  & button.secondary:hover {
-    background: var(--sf-color-btn-secondary-hover);
   }
 
   & .actionGrid {
     display: grid;
     grid-template-columns: 1fr;
-    gap: 8px;
-    padding: 10px;
+    gap: $space.2;
+    padding: $space.2.5;
   }
 
   & .actionGrid > .row {
@@ -154,9 +124,10 @@
 
   & .actionCard {
     width: 100%;
+    display: block;
     text-align: start;
     padding: 8px 9px;
-    border-color: var(--sf-color-btn-secondary-bg);
+    border-color: $color.btn-secondary-bg;
   }
 
   & .actionCard .label {
@@ -164,7 +135,9 @@
   }
 
   & .actionCard .description {
-    color: color-mix(in srgb, currentColor 74%, transparent);
+    color: inherit;
+    font-size: $text.xs;
+    font-weight: 400;
   }
 
   & .selectRow {
@@ -181,23 +154,23 @@
   }
 
   & .selectButton {
-    @include xlide-select($border: var(--sf-color-sidebar-accent-border));
+    @include xlide-select($border: $color.sidebar-accent-border);
     width: 100%;
     min-height: 30px;
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    gap: 8px;
+    gap: $space.2;
     align-items: center;
     text-align: start;
   }
 
   & .selectButton:hover,
   & .selectButton[aria-expanded="true"] {
-    background: color-mix(in srgb, var(--sf-color-accent-blue) 18%, var(--sf-color-dropdown-bg));
+    background: $color.dropdown-bg | mix($color.accent-blue, 18%);
   }
 
   & .selectButton:focus {
-    outline: 1px solid var(--sf-color-sidebar-accent-border);
+    outline: 1px solid $color.sidebar-accent-border;
     outline-offset: 1px;
   }
 
@@ -208,23 +181,23 @@
   }
 
   & .selectChevron {
-    color: var(--sf-color-muted);
-    font-size: 12px;
+    color: $color.muted;
+    font-size: $text.xs;
   }
 
   & .selectMenu {
     @include xlide-menu(
-        $bg: var(--sf-color-dropdown-bg),
-        $border: var(--sf-color-sidebar-accent-border),
-        $radius: var(--sf-radius-sm),
-        $shadow: var(--sf-shadow-md)
+        $bg: $color.dropdown-bg,
+        $border: $color.sidebar-accent-border,
+        $radius: $radius.sm,
+        $shadow: $shadow.md
       );
     position: absolute;
     inset-inline: 0;
     top: calc(100% + 3px);
     max-height: 320px;
     overflow: auto;
-    padding: 2px;
+    padding: $space.0.5;
   }
 
   & .selectMenu.flipUp {
@@ -239,13 +212,14 @@
     min-height: 28px;
     display: block;
     border: 0;
-    border-radius: var(--sf-radius-xs);
+    border-radius: $radius.xs;
     padding: 5px 7px;
     line-height: 1.5;
-    color: var(--sf-color-dropdown-fg);
+    color: $color.dropdown-fg;
     background: transparent;
     text-align: start;
     overflow-wrap: anywhere;
+    cursor: pointer;
   }
 
   & .ltrPath,
@@ -257,26 +231,21 @@
   & .selectOption:hover,
   & .selectOption:focus {
     outline: none;
-    background: var(--sf-color-surface-hover);
+    background: $color.surface-hover;
   }
 
   & .selectOption[aria-selected="true"] {
-    color: var(--sf-color-btn-fg);
-    background: var(--sf-color-sidebar-accent-bg);
+    color: $color.btn-fg;
+    background: $color.sidebar-accent-bg;
   }
 
   & .selectOption[aria-selected="true"]:hover,
   & .selectOption[aria-selected="true"]:focus {
-    color: var(--sf-color-btn-fg);
-    background: var(--sf-color-sidebar-accent-hover);
-  }
-
-  & .empty {
-    @include xlide-empty;
+    color: $color.btn-fg;
+    background: $color.sidebar-accent-hover;
   }
 
   & .dialogBackdrop {
-    @include xlide-dialog-backdrop;
     display: flex;
     align-items: flex-start;
     justify-content: center;
@@ -284,24 +253,19 @@
   }
 
   & .dialogCard {
-    @include xlide-dialog-card($bg: var(--sf-color-surface-sidebar-elevated));
     width: 100%;
     max-height: 100%;
-    overflow: auto;
-    padding-bottom: 4px;
   }
 
   & .dialogHead {
-    position: sticky;
-    top: 0;
-    z-index: $z.sticky;
+    background: $color.surface-sidebar-elevated;
+  }
+
+  & .dialogBody {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 10px 12px 8px;
-    background: var(--sf-color-surface-sidebar-elevated);
-    border-bottom: 1px solid var(--sf-color-border);
+    flex-direction: column;
+    gap: $space.2.5;
+    padding-block: $space.2.5 $space.3;
   }
 
   & .dialogTitle {
@@ -318,23 +282,17 @@
     min-height: 0;
     padding: 0;
     border: 0;
+    border-radius: $radius.sm;
     background: transparent;
-    color: inherit;
-    font-size: 16px;
+    color: $color.muted;
+    font-size: $text.base;
     line-height: 1;
-    opacity: 0.75;
+    cursor: pointer;
   }
 
   & .dialogClose:hover {
-    opacity: 1;
-    background: var(--sf-color-toolbar-hover);
-  }
-
-  & .agentCard {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    padding-bottom: 12px;
+    color: $color.fg;
+    background: $color.toolbar-hover;
   }
 
   & .agentSteps {
@@ -346,12 +304,12 @@
   }
 
   & .agentSteps li + li {
-    margin-top: 4px;
+    margin-top: $space.1;
   }
 
   & .agentSteps code {
     @include xlide-ltr-isolate;
-    font-family: var(--sf-font-mono);
+    font-family: $font.mono;
     font-size: 0.95em;
     overflow-wrap: anywhere;
   }
@@ -363,7 +321,6 @@
 
   & .agentText {
     @include xlide-ltr-isolate;
-    @include xlide-input;
     display: block;
     width: calc(100% - 24px);
     margin: -6px 12px 0;
@@ -371,14 +328,14 @@
     height: 45vh;
     resize: vertical;
     padding: 6px 8px;
-    font-family: var(--sf-font-mono);
-    font-size: 12px;
+    font-family: $font.mono;
+    font-size: $text.xs;
     line-height: 1.45;
     text-align: start;
   }
 
   & .agentText:focus {
-    outline: 1px solid var(--sf-color-focus);
+    outline: 1px solid $color.focus;
     outline-offset: -1px;
   }
 
@@ -386,7 +343,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: $space.2;
     padding: 0 12px;
   }
 
@@ -400,20 +357,20 @@
     flex: 1 1 100%;
     min-width: 0;
     overflow-wrap: anywhere;
-    color: var(--sf-color-muted);
+    color: $color.muted;
   }
 
   & .agentMirror {
     margin: 0 12px;
     padding: 8px 10px;
-    border: 1px solid var(--sf-color-widget-border);
-    border-radius: var(--sf-radius-sm);
+    border: 1px solid $color.widget-border;
+    border-radius: $radius.sm;
   }
 
   & .agentMirrorToggle {
     display: flex;
     align-items: flex-start;
-    gap: 8px;
+    gap: $space.2;
     font-weight: 600;
     cursor: pointer;
   }
@@ -429,7 +386,7 @@
     margin-block: 4px 0;
     margin-inline: 24px 0;
     line-height: 1.45;
-    color: var(--sf-color-muted);
+    color: $color.muted;
   }
 
   & .agentMirror .agentStatus:not(:empty) {

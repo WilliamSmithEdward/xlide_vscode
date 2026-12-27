@@ -2,7 +2,7 @@
   "name": "xlide",
   "displayName": "%displayName%",
   "description": "%description%",
-  "version": "14.0.1",
+  "version": "14.1.0",
   "publisher": "WilliamSmithE",
   "license": "MIT",
   "icon": "assets/images/extension_logo.png",
@@ -166,6 +166,12 @@
           "scope": "machine",
           "default": true,
           "description": "%config.xlide.agent.mirrorMcpEdits.description%"
+        },
+        "xlide.codeLens.enabled": {
+          "type": "boolean",
+          "scope": "machine",
+          "default": true,
+          "description": "%config.xlide.codeLens.enabled.description%"
         },
         "xlide.diagnostics.enabled": {
           "type": "boolean",
@@ -709,6 +715,12 @@
         "icon": "$(beaker)"
       },
       {
+        "command": "xlide.runSingleVbaTest",
+        "title": "%command.xlide.runSingleVbaTest.title%",
+        "category": "XLIDE",
+        "icon": "$(play)"
+      },
+      {
         "command": "xlide.validateProject",
         "title": "%command.xlide.validateProject.title%",
         "category": "XLIDE",
@@ -737,6 +749,19 @@
         "title": "%command.xlide.openProjectHealth.title%",
         "category": "XLIDE",
         "icon": "$(pulse)"
+      },
+      {
+        "command": "xlide.openObjectBrowser",
+        "title": "%command.xlide.openObjectBrowser.title%",
+        "category": "XLIDE",
+        "icon": "$(library)"
+      },
+      {
+        "command": "xlide.toggleGitBlame",
+        "title": "%command.xlide.toggleGitBlame.title%",
+        "category": "XLIDE",
+        "icon": "$(git-commit)",
+        "toggled": "xlide.gitBlameActive"
       },
       {
         "command": "xlide.generateDocComment",
@@ -860,6 +885,89 @@
       {
         "command": "xlide.outline.revealSymbol",
         "title": "%command.xlide.outline.revealSymbol.title%",
+        "category": "XLIDE"
+      },
+      {
+        "command": "xlide.regions.revealRegion",
+        "title": "%command.xlide.regions.revealRegion.title%",
+        "category": "XLIDE"
+      },
+      {
+        "command": "xlide.regions.toggleScope",
+        "title": "%command.xlide.regions.toggleScope.title%",
+        "category": "XLIDE",
+        "icon": "$(files)"
+      },
+      {
+        "command": "xlide.regions.toggleFold",
+        "title": "%command.xlide.regions.toggleFold.title%",
+        "category": "XLIDE",
+        "icon": "$(fold)"
+      },
+      {
+        "command": "xlide.regions.copyLocation",
+        "title": "%command.xlide.regions.copyLocation.title%",
+        "category": "XLIDE"
+      },
+      {
+        "command": "xlide.regions.copyName",
+        "title": "%command.xlide.regions.copyName.title%",
+        "category": "XLIDE"
+      },
+      {
+        "command": "xlide.foldAllRegions",
+        "title": "%command.xlide.foldAllRegions.title%",
+        "category": "XLIDE",
+        "icon": "$(collapse-all)"
+      },
+      {
+        "command": "xlide.unfoldAllRegions",
+        "title": "%command.xlide.unfoldAllRegions.title%",
+        "category": "XLIDE",
+        "icon": "$(expand-all)"
+      },
+      {
+        "command": "xlide.goToRegion",
+        "title": "%command.xlide.goToRegion.title%",
+        "category": "XLIDE",
+        "icon": "$(fold)"
+      },
+      {
+        "command": "xlide.surroundWithRegion",
+        "title": "%command.xlide.surroundWithRegion.title%",
+        "category": "XLIDE"
+      },
+      {
+        "command": "xlide.tags.revealTag",
+        "title": "%command.xlide.tags.revealTag.title%",
+        "category": "XLIDE"
+      },
+      {
+        "command": "xlide.tags.cycleGroupMode",
+        "title": "%command.xlide.tags.cycleGroupMode.title%",
+        "category": "XLIDE",
+        "icon": "$(list-tree)"
+      },
+      {
+        "command": "xlide.tags.toggleScope",
+        "title": "%command.xlide.tags.toggleScope.title%",
+        "category": "XLIDE",
+        "icon": "$(files)"
+      },
+      {
+        "command": "xlide.tags.refresh",
+        "title": "%command.xlide.tags.refresh.title%",
+        "category": "XLIDE",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "xlide.tags.copyLocation",
+        "title": "%command.xlide.tags.copyLocation.title%",
+        "category": "XLIDE"
+      },
+      {
+        "command": "xlide.tags.copyText",
+        "title": "%command.xlide.tags.copyText.title%",
         "category": "XLIDE"
       },
       {
@@ -1025,6 +1133,18 @@
           "name": "%view.xlide.outline.name%",
           "contextualTitle": "%view.xlide.outline.contextualTitle%",
           "icon": "$(symbol-class)"
+        },
+        {
+          "id": "xlide.regions",
+          "name": "%view.xlide.regions.name%",
+          "contextualTitle": "%view.xlide.regions.contextualTitle%",
+          "icon": "$(fold)"
+        },
+        {
+          "id": "xlide.tags",
+          "name": "%view.xlide.tags.name%",
+          "contextualTitle": "%view.xlide.tags.contextualTitle%",
+          "icon": "$(tag)"
         }
       ]
     },
@@ -1090,9 +1210,69 @@
           "command": "xlide.outline.toggleAutoExpandCollapse",
           "when": "view == xlide.outline",
           "group": "1_options@1"
+        },
+        {
+          "command": "xlide.foldAllRegions",
+          "when": "view == xlide.regions",
+          "group": "navigation@0"
+        },
+        {
+          "command": "xlide.unfoldAllRegions",
+          "when": "view == xlide.regions",
+          "group": "navigation@1"
+        },
+        {
+          "command": "xlide.regions.toggleScope",
+          "when": "view == xlide.regions",
+          "group": "navigation@2"
+        },
+        {
+          "command": "xlide.tags.cycleGroupMode",
+          "when": "view == xlide.tags",
+          "group": "navigation@0"
+        },
+        {
+          "command": "xlide.tags.toggleScope",
+          "when": "view == xlide.tags",
+          "group": "navigation@1"
+        },
+        {
+          "command": "xlide.tags.refresh",
+          "when": "view == xlide.tags",
+          "group": "navigation@2"
         }
       ],
       "view/item/context": [
+        {
+          "command": "xlide.regions.toggleFold",
+          "when": "view == xlide.regions && viewItem == region-item-active",
+          "group": "inline@0"
+        },
+        {
+          "command": "xlide.regions.toggleFold",
+          "when": "view == xlide.regions && viewItem == region-item-active",
+          "group": "1_fold@0"
+        },
+        {
+          "command": "xlide.regions.copyLocation",
+          "when": "view == xlide.regions && viewItem =~ /^region-item/",
+          "group": "2_copy@0"
+        },
+        {
+          "command": "xlide.regions.copyName",
+          "when": "view == xlide.regions && viewItem =~ /^region-item/",
+          "group": "2_copy@1"
+        },
+        {
+          "command": "xlide.tags.copyLocation",
+          "when": "view == xlide.tags && viewItem == tag-item",
+          "group": "2_copy@0"
+        },
+        {
+          "command": "xlide.tags.copyText",
+          "when": "view == xlide.tags && viewItem == tag-item",
+          "group": "2_copy@1"
+        },
         {
           "command": "xlide.findInTree",
           "when": "view == xlide.explorer && viewItem =~ /^(xlsm|macroDocument|accessDatabase|vb6Project|module-|sub$)/",
@@ -1304,6 +1484,11 @@
           "group": "4_analyze@4"
         },
         {
+          "command": "xlide.openObjectBrowser",
+          "when": "view == xlide.explorer && viewItem =~ /^(xlsm|macroDocument|accessDatabase|vb6Project)$/",
+          "group": "4_analyze@5"
+        },
+        {
           "command": "xlide.runVbaTests",
           "when": "view == xlide.explorer && viewItem =~ /^(xlsm|macroDocument|accessDatabase)$/ && !xlide.isWeb",
           "group": "4_analyze@2"
@@ -1399,6 +1584,11 @@
           "command": "xlide.toggleAutoImportOnSave",
           "when": "resourceScheme == file && (resourceExtname == .bas || resourceExtname == .cls || resourceExtname == .frm) && !xlide.isWeb",
           "group": "xlide@3"
+        },
+        {
+          "command": "xlide.toggleGitBlame",
+          "when": "(editorLangId == vba || editorLangId == xlide-vba) && !xlide.isWeb",
+          "group": "xlide@4"
         },
         {
           "command": "xlide.refactor.extractMethod",
@@ -1514,11 +1704,79 @@
           "when": "editorLangId == vba || editorLangId == xlide-vba"
         },
         {
+          "command": "xlide.foldAllRegions",
+          "when": "editorLangId == vba || editorLangId == xlide-vba"
+        },
+        {
+          "command": "xlide.unfoldAllRegions",
+          "when": "editorLangId == vba || editorLangId == xlide-vba"
+        },
+        {
+          "command": "xlide.goToRegion",
+          "when": "editorLangId == vba || editorLangId == xlide-vba"
+        },
+        {
+          "command": "xlide.surroundWithRegion",
+          "when": "editorLangId == vba || editorLangId == xlide-vba"
+        },
+        {
+          "command": "xlide.toggleGitBlame",
+          "when": "(editorLangId == vba || editorLangId == xlide-vba) && !xlide.isWeb"
+        },
+        {
+          "command": "xlide.runSingleVbaTest",
+          "when": "false"
+        },
+        {
+          "command": "xlide.tags.revealTag",
+          "when": "false"
+        },
+        {
+          "command": "xlide.tags.cycleGroupMode",
+          "when": "false"
+        },
+        {
+          "command": "xlide.tags.toggleScope",
+          "when": "false"
+        },
+        {
+          "command": "xlide.tags.refresh",
+          "when": "false"
+        },
+        {
+          "command": "xlide.tags.copyLocation",
+          "when": "false"
+        },
+        {
+          "command": "xlide.tags.copyText",
+          "when": "false"
+        },
+        {
           "command": "xlide.openModule",
           "when": "false"
         },
         {
           "command": "xlide.outline.revealSymbol",
+          "when": "false"
+        },
+        {
+          "command": "xlide.regions.revealRegion",
+          "when": "false"
+        },
+        {
+          "command": "xlide.regions.toggleScope",
+          "when": "false"
+        },
+        {
+          "command": "xlide.regions.toggleFold",
+          "when": "false"
+        },
+        {
+          "command": "xlide.regions.copyLocation",
+          "when": "false"
+        },
+        {
+          "command": "xlide.regions.copyName",
           "when": "false"
         },
         {
@@ -1664,6 +1922,11 @@
           "command": "xlide.pq.previewQuery",
           "when": "resourceScheme == xlide-pq",
           "group": "navigation@2"
+        },
+        {
+          "command": "xlide.toggleGitBlame",
+          "when": "(editorLangId == vba || editorLangId == xlide-vba) && !xlide.isWeb",
+          "group": "navigation@3"
         }
       ]
     },
@@ -1870,16 +2133,6 @@
         "language": "powerquery",
         "scopeName": "source.powerquery",
         "path": "./syntaxes/powerquery.tmLanguage.json"
-      }
-    ],
-    "snippets": [
-      {
-        "language": "vba",
-        "path": "./snippets/vba.json"
-      },
-      {
-        "language": "xlide-vba",
-        "path": "./snippets/vba.json"
       }
     ],
     "languageModelTools": [
@@ -3096,7 +3349,7 @@
     "watch:esbuild": "node esbuild.js --watch",
     "watch:tsc": "tsc --noEmit --watch --project tsconfig.json",
     "build:starfall": "node scripts/build-starfall.mjs",
-    "check:starfall": "node scripts/build-starfall.mjs --check && npx --no-install starfall check --strict && npx --no-install starfall audit --duplicates",
+    "check:starfall": "node scripts/build-starfall.mjs --check && npx --no-install starfall check --strict && npx --no-install starfall audit --duplicates --unused-selectors --markup-duplicates --z-index --budget",
     "format:sf": "npx --no-install starfall format src/webview/starfall",
     "format:sf:check": "npx --no-install starfall format src/webview/starfall --check",
     "audit:ui": "node scripts/audit-starfall-ui.mjs",
@@ -3143,7 +3396,7 @@
     "mocha": "12.0.3",
     "ovsx": "1.5.0",
     "prettier": "3.10.3",
-    "starfallcss": "1.6.0",
+    "starfallcss": "1.7.0",
     "stylelint": "18.3.0",
     "stylelint-config-standard": "41.1.0",
     "typescript": "6.0.3",

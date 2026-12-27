@@ -330,13 +330,56 @@ const COMMENT_ANNOTATION_SPECS: readonly CommentAnnotationSpec[] = [
 		documentation:
 			'Marks the following XLIDE test as expected to fail (`xfail`).',
 	},
+
+	// ---- Custom foldable region directives ----
+	{
+		name: '@Region',
+		snippet: '@Region ${1:Name}',
+		detail: 'Starts a custom foldable region (paired with \'@End Region)',
+		origin: 'XLIDE directive',
+		scope: 'statement',
+		documentation:
+			'Opens a custom foldable code region that groups declarations, procedures, or statements in folding, the XLIDE Outline, and the XLIDE Regions view.\n\n```vba\n\'@Region Helper Functions\nPublic Sub DoWork()\nEnd Sub\n\'@End Region\n```\n\nSupports nesting, optional `:` delimiter (`\'@Region: Name`), `#region` / `#endregion` aliases, and `Rem` comment equivalents. Use `Ctrl+K Ctrl+8` / `Ctrl+K Ctrl+9` (or XLIDE Fold/Unfold All Regions) to toggle all regions.',
+	},
+	{
+		name: '@End Region',
+		snippet: '@End Region',
+		detail: 'Ends the nearest open \'@Region foldable block',
+		origin: 'XLIDE directive',
+		scope: 'statement',
+		documentation:
+			'Closes the nearest enclosing `\'@Region` block. Also accepts `\'@EndRegion` and `Rem @End Region`.',
+	},
+];
+
+const HASH_REGION_SPECS: readonly CommentAnnotationSpec[] = [
+	{
+		name: '#region',
+		snippet: '#region ${1:Name}',
+		detail: 'Starts a custom foldable region (paired with \'#endregion)',
+		origin: 'XLIDE directive',
+		scope: 'statement',
+		documentation:
+			'Opens a custom foldable code region (alias of `\'@Region`), grouped in folding, the XLIDE Outline, and the XLIDE Regions view.\n\n```vba\n\'#region Helpers\nPublic Sub DoWork()\nEnd Sub\n\'#endregion\n```',
+	},
+	{
+		name: '#endregion',
+		snippet: '#endregion',
+		detail: 'Ends the nearest open \'#region foldable block',
+		origin: 'XLIDE directive',
+		scope: 'statement',
+		documentation:
+			'Closes the nearest enclosing `\'#region` block. Also accepts `\'#end region` and `Rem #endregion`.',
+	},
 ];
 
 const SPEC_BY_LOWER = new Map<string, CommentAnnotationSpec>(
-	COMMENT_ANNOTATION_SPECS.map((spec) => [spec.name.toLowerCase(), spec]),
+	[...COMMENT_ANNOTATION_SPECS, ...HASH_REGION_SPECS].map((spec) => [spec.name.toLowerCase(), spec]),
 );
 
 const COMMENT_ANNOTATION_LINE_RE = /^(\s*'(?!'')[ \t]*)(@[A-Za-z][A-Za-z0-9-]*)(?=$|\s|\()/;
+const REGION_DIRECTIVE_LINE_RE =
+	/^([ \t]*(?:'(?!'')|Rem(?=[ \t]))[ \t]*)(@End[ \t]*Region|@Region|#end[ \t]*region|#region)(?=$|[^A-Za-z0-9_])/i;
 
 /**
  * Extracts an unquoted description argument from a Rubberduck
@@ -369,7 +412,7 @@ export function commentAnnotationMayHoverAt(source: string, offset: number): boo
 	return resolveCommentAnnotationAt(source, offset) !== undefined;
 }
 
-/** Resolves a hover card when `offset` sits on a recognized `'@Annotation`. */
+/** Resolves a hover card when `offset` sits on a recognized `'@Annotation` or region directive. */
 export function resolveCommentAnnotationHover(
 	source: string,
 	offset: number,
@@ -378,25 +421,51 @@ export function resolveCommentAnnotationHover(
 	if (!hit) {
 		return undefined;
 	}
-	const { spec, span } = hit;
+	const { spec, span, signature } = hit;
 	return {
-		signature: `'${spec.name}`,
+		signature,
 		details: [`${spec.origin} (${spec.scope})`],
 		span,
 		documentation: spec.documentation,
 	};
 }
 
+function canonicalRegionSpecKey(rawDirective: string): string {
+	const lower = rawDirective.toLowerCase().replace(/[ \t]+/g, ' ');
+	if (lower === '@region') { return '@region'; }
+	if (lower === '@end region' || lower === '@endregion') { return '@end region'; }
+	if (lower === '#region') { return '#region'; }
+	return '#endregion';
+}
+
 function resolveCommentAnnotationAt(
 	source: string,
 	offset: number,
-): { spec: CommentAnnotationSpec; span: { start: number; end: number } } | undefined {
+): { spec: CommentAnnotationSpec; span: { start: number; end: number }; signature: string } | undefined {
 	if (offset < 0 || offset > source.length) {
 		return undefined;
 	}
 	const lineStart = lineStartAtAnyBreak(source, offset);
 	const lineEnd = lineEndAtOrAfter(source, lineStart);
 	const line = source.slice(lineStart, lineEnd);
+
+	const regionMatch = REGION_DIRECTIVE_LINE_RE.exec(line);
+	if (regionMatch) {
+		const start = lineStart + regionMatch[1].length;
+		const end = start + regionMatch[2].length;
+		if (offset >= start && offset <= end) {
+			const spec = SPEC_BY_LOWER.get(canonicalRegionSpecKey(regionMatch[2]));
+			if (spec) {
+				const isRem = /^[ \t]*Rem\b/i.test(regionMatch[1]);
+				return {
+					spec,
+					span: { start, end },
+					signature: isRem ? `Rem ${spec.name}` : `'${spec.name}`,
+				};
+			}
+		}
+	}
+
 	const match = COMMENT_ANNOTATION_LINE_RE.exec(line);
 	if (!match) {
 		return undefined;
@@ -410,7 +479,7 @@ function resolveCommentAnnotationAt(
 	if (!spec) {
 		return undefined;
 	}
-	return { spec, span: { start, end } };
+	return { spec, span: { start, end }, signature: `'${spec.name}` };
 }
 
 export interface CommentAnnotationCompletion {
@@ -476,11 +545,31 @@ export function resolveCommentAnnotationCompletions(
 			}));
 	}
 
-	// 2. At the start of a comment with `@`: complete annotation / directive names.
-	if (!/^@[A-Za-z0-9-]*$/.test(commentBefore)) {
+	// 2. At the start of a comment with `#`: complete `#region` / `#endregion`.
+	if (/^#[A-Za-z0-9-]*$/.test(commentBefore)) {
+		const prefix = commentBefore.toLowerCase();
+		let end = cursor;
+		while (end < line.length && /[A-Za-z0-9-]/.test(line[end])) {
+			end += 1;
+		}
+		return HASH_REGION_SPECS
+			.filter((spec) => spec.name.toLowerCase().startsWith(prefix))
+			.map((spec, index) => ({
+				label: spec.name,
+				insertText: spec.snippet,
+				detail: spec.detail,
+				documentation: spec.documentation,
+				sortText: `3:${String(index).padStart(2, '0')}:${spec.name}`,
+				range: { start: commentStart, end },
+				exclusive: true,
+			}));
+	}
+
+	// 3. At the start of a comment with `@`: complete annotation / directive names.
+	if (!/^@[A-Za-z0-9-]*$/.test(commentBefore) && !/^@end[ \t]+[A-Za-z]*$/i.test(commentBefore)) {
 		return [];
 	}
-	const prefix = commentBefore.toLowerCase();
+	const prefix = commentBefore.toLowerCase().replace(/[ \t]+/g, ' ');
 	let end = cursor;
 	while (end < line.length && /[A-Za-z0-9-]/.test(line[end])) {
 		end += 1;

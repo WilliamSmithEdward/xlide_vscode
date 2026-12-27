@@ -1,9 +1,6 @@
 /* XLIDE Project Health & Complexity Inspector webview styles (StarfallCSS). */
 
-@template xlide-health-page {
-  @use xlide-page;
-  @use xlide-focus;
-
+@template xlide-health-page extends xlide-webview-page {
   & button {
     font: inherit;
   }
@@ -20,9 +17,9 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px 16px;
-    padding-block: 14px;
+    padding-block: $space.3.5;
     padding-inline: 18px;
-    border-block-end: 1px solid var(--sf-color-border);
+    border-block-end: 1px solid $color.border;
   }
 
   & .headerTitle {
@@ -38,7 +35,7 @@
 
   & .subtle {
     @include xlide-ltr-isolate;
-    color: var(--sf-color-muted);
+    color: $color.muted;
     margin-block-start: 2px;
   }
 
@@ -48,75 +45,18 @@
     min-width: 0;
   }
 
-  & .actionButton,
-  & .moduleBadge {
-    @include xlide-btn-base($border: 1px solid var(--sf-color-btn-panel-border));
-    @include xlide-btn-secondary;
-    padding-block: 5px;
-    padding-inline: 10px;
-  }
-
-  & .ratingFilter {
-    @include xlide-btn-base($border: 1px solid var(--sf-color-btn-panel-border), $radius: var(--sf-radius-pill));
-    @include xlide-btn-secondary;
-    @include xlide-flex-center(6px);
-    padding-block: 4px;
-    padding-inline: 11px;
-  }
-
-  & .actionButton:hover:not(:disabled),
-  & .ratingFilter:hover:not(:disabled),
-  & .moduleBadge:hover:not(:disabled) {
-    background: var(--sf-color-btn-secondary-hover);
-  }
-
-  & .actionButton:disabled,
-  & .primaryButton:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
-
-  & .primaryButton {
-    @include xlide-btn-base($border: 1px solid var(--sf-color-btn-border));
-    @include xlide-btn-primary;
-    padding-block: 6px;
-    padding-inline: 12px;
-    font-weight: 600;
-    flex-shrink: 0;
-    white-space: nowrap;
-  }
-
-  & .primaryButton:hover:not(:disabled) {
-    color: var(--sf-color-btn-fg);
-    background: var(--sf-color-btn-hover);
-  }
-
-  & .ratingFilter.active {
-    color: var(--sf-color-btn-fg);
-    border-color: var(--sf-color-accent-border);
-    background: var(--sf-color-accent-bg);
-    box-shadow: inset 0 0 0 1px var(--sf-color-accent-border);
-    font-weight: 600;
-  }
-
-  & .ratingFilter.active:hover {
-    color: var(--sf-color-btn-fg);
-    background: var(--sf-color-accent-hover);
-  }
-
   & .filterCount {
     @include xlide-ltr-isolate;
-    opacity: 0.85;
     font-variant-numeric: tabular-nums;
   }
 
   & .stats {
     display: grid;
     grid-template-columns: repeat(5, minmax(112px, 1fr));
-    gap: 10px;
-    padding-block: 12px;
+    gap: $space.2.5;
+    padding-block: $space.3;
     padding-inline: 18px;
-    border-block-end: 1px solid var(--sf-color-border);
+    border-block-end: 1px solid $color.border;
   }
 
   & .stat {
@@ -133,23 +73,23 @@
   }
 
   & .stat.stat-high strong {
-    color: var(--sf-color-fail);
+    color: $color.fail;
   }
 
   & .stat.stat-warn strong {
-    color: var(--sf-color-warn);
+    color: $color.warn-text;
   }
 
   & .missingBanner {
     margin-block: 12px 0;
     margin-inline: 18px;
-    padding-block: 12px;
-    padding-inline: 14px;
-    border: 1px solid color-mix(in srgb, var(--sf-color-warn) 48%, var(--sf-color-border));
-    border-radius: var(--sf-radius-md);
-    background: color-mix(in srgb, var(--sf-color-warn) 10%, var(--sf-color-surface));
+    padding-block: $space.3;
+    padding-inline: $space.3.5;
+    border: 1px solid $color.border | mix($color.warn, 48%);
+    border-radius: $radius.md;
+    background: $color.surface | mix($color.warn, 10%);
     display: grid;
-    gap: 10px;
+    gap: $space.2.5;
   }
 
   & .missingBanner[hidden] {
@@ -173,14 +113,14 @@
     margin: 0;
     font-size: 13px;
     font-weight: 600;
-    color: var(--sf-color-warn);
+    color: $color.warn-text;
   }
 
   & .missingDesc {
     margin-block: 4px 0;
     margin-inline: 0;
-    color: var(--sf-color-muted);
-    font-size: 12px;
+    color: $color.muted;
+    font-size: $text.xs;
     line-height: 1.45;
   }
 
@@ -190,8 +130,8 @@
 
   & .moduleBadge {
     @include xlide-ltr-isolate;
-    font-family: var(--sf-font-mono);
-    font-size: var(--sf-font-size-mono);
+    font-family: $font.mono;
+    font-size: $font.size-mono;
     padding-block: 3px;
     padding-inline: 9px;
   }
@@ -210,9 +150,9 @@
     align-items: center;
     justify-content: space-between;
     gap: 10px 14px;
-    padding-block: 12px;
+    padding-block: $space.3;
     padding-inline: 18px;
-    border-block-end: 1px solid var(--sf-color-border);
+    border-block-end: 1px solid $color.border;
   }
 
   & .toolbarControls {
@@ -228,29 +168,19 @@
   }
 
   & .moduleSelect {
-    @include xlide-select;
     min-width: 150px;
     max-width: 240px;
-    min-height: 28px;
-    padding-block: 4px;
-    padding-inline: 8px;
-    font: inherit;
   }
 
   & .searchInput {
-    @include xlide-input;
     min-width: 180px;
     flex: 1 1 200px;
     max-width: 320px;
-    min-height: 28px;
-    padding-block: 4px;
-    padding-inline: 9px;
-    font: inherit;
   }
 
   & .visibleCount {
-    color: var(--sf-color-muted);
-    font-size: 12px;
+    color: $color.muted;
+    font-size: $text.xs;
     white-space: nowrap;
     margin-inline-start: auto;
   }
@@ -281,8 +211,8 @@
     @include xlide-th;
     position: sticky;
     inset-block-start: 0;
-    z-index: var(--sf-z-sticky);
-    background: var(--sf-color-bg);
+    z-index: $z.sticky;
+    background: $color.bg;
   }
 
   & .sortHeader {
@@ -306,12 +236,12 @@
 
   & .sortHeader:hover,
   & .sortHeader:focus-visible {
-    background: var(--sf-color-surface-hover);
+    background: $color.surface-hover;
   }
 
   & .sortHeader[aria-sort="ascending"],
   & .sortHeader[aria-sort="descending"] {
-    color: var(--sf-color-fg);
+    color: $color.fg;
   }
 
   & .sortHeaderText {
@@ -348,8 +278,8 @@
   & .procRow {
     width: 100%;
     border: 0;
-    border-block-end: 1px solid var(--sf-color-border);
-    color: var(--sf-color-fg);
+    border-block-end: 1px solid $color.border;
+    color: $color.fg;
     background: transparent;
     text-align: start;
     cursor: pointer;
@@ -361,26 +291,26 @@
 
   & .procRow:hover,
   & .procRow:focus-visible {
-    background: var(--sf-color-surface-hover);
+    background: $color.surface-hover;
   }
 
   & .cell {
     @include xlide-truncate;
     min-width: 0;
-    padding-block: 8px;
-    padding-inline: 10px;
+    padding-block: $space.2;
+    padding-inline: $space.2.5;
     line-height: 1.5;
   }
 
   & .cell.moduleCell,
   & .cell.procCell {
     @include xlide-ltr-isolate;
-    font-family: var(--sf-font-mono);
-    font-size: var(--sf-font-size-mono);
+    font-family: $font.mono;
+    font-size: $font.size-mono;
   }
 
   & .cell.moduleCell {
-    color: var(--sf-color-muted);
+    color: $color.muted;
   }
 
   & .cell.numCell {
@@ -397,38 +327,11 @@
     overflow: visible;
   }
 
-  & .ratingBadge {
-    @include xlide-badge($radius: var(--sf-radius-pill), $size: 11px, $weight: 600, $lh: 1.45);
-    padding-block: 2px;
-    padding-inline: 9px;
-    white-space: nowrap;
-  }
-
-  & .rating-high {
-    color: $color.fail | mix($color.fg, 42%);
-    background: $color.fail | alpha(14%);
-  }
-
-  & .rating-warn {
-    color: var(--sf-color-warn);
-    background: $color.warn | alpha(16%);
-  }
-
-  & .rating-ok {
-    color: var(--sf-color-success);
-    background: $color.success | alpha(16%);
-  }
-
-  & .empty {
-    @include xlide-empty(32px 18px);
-    text-align: center;
-  }
-
   & .empty[hidden] {
     display: none;
   }
 
-  @media (max-width: 860px) {
+  @container (max-width: 860px) {
     & .stats {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }

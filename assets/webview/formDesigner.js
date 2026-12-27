@@ -739,10 +739,10 @@
         }
         if (m.type === 'markupError') {
             markupError.textContent = m.message;
-            markupError.style.display = 'block';
+            markupError.hidden = false;
         }
         if (m.type === 'markupOk') {
-            markupError.style.display = 'none';
+            markupError.hidden = true;
             resetMarkupCaretSync();
         }
     });
@@ -1900,7 +1900,11 @@
             deselectForm();
         }
         if (drag) {
-            client.classList.add(drag.kind === 'move' ? 'gesture-move' : 'gesture-resize');
+            if (drag.kind === 'move') {
+                client.classList.add('gesture-move');
+            } else {
+                client.classList.add('gesture-resize');
+            }
             if (drag.kind === 'resize') {
                 client.style.cursor = drag.dir + '-resize';
             }

@@ -1,6 +1,5 @@
-import * as fs from 'node:fs';
-import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { resolveKeywordCompletions } from '../../src/analyzer/completion/keywordCompletion';
 import { extractLeadingDoc } from '../../src/analyzer/docs/docComment';
 import {
     alignAsClauses,
@@ -333,18 +332,8 @@ describe('vbaModuleTemplates', () => {
     });
 });
 
-describe('snippets/vba.json', () => {
-    it('is valid VS Code snippet JSON with all curated prefixes and clean tab indentation', () => {
-        const snippetPath = path.resolve(__dirname, '../../snippets/vba.json');
-        const raw = fs.readFileSync(snippetPath, 'utf8');
-        expect(raw).not.toContain('\u2014');
-
-        const parsed = JSON.parse(raw) as Record<
-            string,
-            { prefix: string; body: string[]; description: string }
-        >;
-        const byPrefix = new Map(Object.values(parsed).map((entry) => [entry.prefix, entry]));
-
+describe('curated VBA statement snippets', () => {
+    it('offers all curated snippet prefixes at statement start with clean tab indentation and stays silent after completed types', () => {
         const expectedPrefixes = [
             'errhandler',
             'perfguard',
@@ -357,19 +346,49 @@ describe('snippets/vba.json', () => {
             'region',
         ];
         for (const prefix of expectedPrefixes) {
-            const entry = byPrefix.get(prefix);
-            expect(entry, `missing snippet ${prefix}`).toBeDefined();
-            expect(Array.isArray(entry!.body)).toBe(true);
-            expect(entry!.description.trim().length).toBeGreaterThan(0);
-            for (const line of entry!.body) {
-                // Indentation uses tab stops so VS Code preserves spaces or tabs cleanly; no trailing spaces on blank lines.
+            const source = `Sub Demo()\n    ${prefix}`;
+            const result = resolveKeywordCompletions(source, source.length);
+            const item = result.items.find((entry) => entry.label === prefix);
+            expect(item, `missing snippet ${prefix}`).toBeDefined();
+            expect(item!.kind).toBe('snippet');
+            expect(item!.detail.trim().length).toBeGreaterThan(0);
+            expect(item!.insertText).not.toContain('\u2014');
+            for (const line of item!.insertText.split('\n')) {
                 expect(line).not.toMatch(/^ {2,}/);
                 expect(line).not.toMatch(/^[ \t]+$/);
             }
         }
 
-        expect(byPrefix.get('fso')!.body).toContain('\t$0');
-        expect(byPrefix.get('region')!.body[0]).toContain("'@Region");
-        expect(byPrefix.get('region')!.body[2]).toBe("'@End Region");
+        const fsoItem = resolveKeywordCompletions('Sub Demo()\n    fso', 18).items.find((e) => e.label === 'fso');
+        expect(fsoItem!.insertText.split('\n')).toContain('\t$0');
+
+        const regionItem = resolveKeywordCompletions('Sub Demo()\n    region', 21).items.find((e) => e.label === 'region');
+        expect(regionItem!.insertText.split('\n')[0]).toContain("'@Region");
+        expect(regionItem!.insertText.split('\n')[2]).toBe("'@End Region");
+
+        // Must never leak after a completed bracketed type (VS Code integration invariant).
+        for (const line of ['Dim t As [Long] ', 'Dim r As Excel.[Range] ', 'Set c = New [Collection] ']) {
+            const src = `Sub Demo()\n${line}`;
+            expect(resolveKeywordCompletions(src, src.length).items).toEqual([]);
+        }
+    });
+
+    it('generates host-appropriate Application state guards for Excel, Word, PowerPoint, and Access', () => {
+        const src = ['Public Sub RunBatch()', '    Debug.Print 1', 'End Sub'].join('\n');
+        const word = wrapProcedureInErrorHandler(src, 2, { stateGuardHost: 'word' });
+        expect(word.changed).toBe(true);
+        expect(word.source).toContain('Application.ScreenUpdating = False');
+        expect(word.source).toContain('Application.ScreenUpdating = prevScreenUpdating');
+        expect(word.source).not.toContain('XlCalculation');
+
+        const ppt = wrapProcedureInErrorHandler(src, 2, { stateGuardHost: 'powerpoint' });
+        expect(ppt.changed).toBe(true);
+        expect(ppt.source).toContain('Application.DisplayAlerts = ppAlertsNone');
+        expect(ppt.source).toContain('Application.DisplayAlerts = prevDisplayAlerts');
+
+        const access = wrapProcedureInErrorHandler(src, 2, { stateGuardHost: 'access' });
+        expect(access.changed).toBe(true);
+        expect(access.source).toContain('Application.Echo False');
+        expect(access.source).toContain('Application.Echo True');
     });
 });

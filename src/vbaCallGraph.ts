@@ -860,7 +860,7 @@ export function buildModuleDependencyGraph(
                 inDegree: iDeg,
                 outDegree: oDeg,
                 inCycle: cycleNodes.has(mod),
-                isHub: iDeg + oDeg >= 3,
+                isHub: iDeg >= 2 && iDeg + oDeg >= 3,
                 isIsolated: iDeg === 0 && oDeg === 0,
             };
         })

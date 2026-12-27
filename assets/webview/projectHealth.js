@@ -177,6 +177,7 @@ function renderMissingOptionExplicit() {
     for (const item of missing) {
         const modName = typeof item === 'string' ? item : item.module;
         const badge = el('button', 'moduleBadge', modName);
+        badge.setAttribute('data-sf', 'xlide-btn compact');
         badge.type = 'button';
         badge.dataset.openModule = modName;
         badge.dataset.openLine = '1';
@@ -198,7 +199,8 @@ function renderRatingFilters() {
     ];
     ratingFiltersEl.textContent = '';
     for (const [id, label, count] of defs) {
-        const btn = el('button', activeRating === id ? 'ratingFilter active' : 'ratingFilter');
+        const btn = el('button');
+        btn.setAttribute('data-sf', 'xlide-btn pill');
         btn.type = 'button';
         btn.dataset.ratingFilter = id;
         btn.setAttribute('aria-pressed', activeRating === id ? 'true' : 'false');
@@ -258,7 +260,15 @@ function buildProcedureRow(proc) {
     paramsCell.setAttribute('role', 'cell');
     const ratingCell = el('span', 'cell ratingCell');
     ratingCell.setAttribute('role', 'cell');
-    ratingCell.appendChild(el('span', `ratingBadge rating-${proc.rating}`, ratingLabel(proc.rating)));
+    const ratingBadge = el('span', undefined, ratingLabel(proc.rating));
+    if (proc.rating === 'high') {
+        ratingBadge.setAttribute('data-sf', 'xlide-badge pill error');
+    } else if (proc.rating === 'warn') {
+        ratingBadge.setAttribute('data-sf', 'xlide-badge pill warn');
+    } else {
+        ratingBadge.setAttribute('data-sf', 'xlide-badge pill success');
+    }
+    ratingCell.appendChild(ratingBadge);
 
     btn.appendChild(moduleCell);
     btn.appendChild(procCell);
@@ -284,7 +294,9 @@ function renderRows() {
     const procedures = Array.isArray(model.procedures) ? model.procedures : [];
     rows = procedures.map(buildProcedureRow);
     if (rows.length === 0) {
-        tableEl.appendChild(el('div', 'empty noDataEmpty', t('emptyNoProcedures')));
+        const empty = el('div', 'empty noDataEmpty', t('emptyNoProcedures'));
+        empty.setAttribute('data-sf', 'xlide-empty');
+        tableEl.appendChild(empty);
         return;
     }
     const frag = document.createDocumentFragment();
@@ -387,7 +399,6 @@ function syncSortHeaders() {
 function syncRatingFilterButtons() {
     for (const btn of document.querySelectorAll('[data-rating-filter]')) {
         const active = btn.dataset.ratingFilter === activeRating;
-        btn.classList.toggle('active', active);
         btn.setAttribute('aria-pressed', active ? 'true' : 'false');
     }
 }
@@ -421,6 +432,7 @@ function updateVisibleRows() {
         if (allFilteredOut) {
             if (!filterEmpty) {
                 filterEmpty = el('div', 'empty filterEmpty', t('emptyFiltered'));
+                filterEmpty.setAttribute('data-sf', 'xlide-empty');
                 tableEl.appendChild(filterEmpty);
             }
             filterEmpty.hidden = false;
@@ -431,8 +443,17 @@ function updateVisibleRows() {
 }
 
 function applyModel(next) {
+    const switchedProject = Boolean(next && next.projectName && next.projectName !== model.projectName);
     model = next;
     textCollator = createCollator(model.activeLanguage);
+    if (switchedProject) {
+        activeRating = 'all';
+        activeModule = 'all';
+        searchQuery = '';
+        if (searchInputEl) {
+            searchInputEl.value = '';
+        }
+    }
     if (projectNameEl) {
         projectNameEl.textContent = model.projectName ?? '';
     }

@@ -8,7 +8,11 @@ export interface WebviewPanelRegistry<TEntry> {
     get(filePath: string): TEntry | undefined;
     /** Stores the entry; the panel's dispose handler must call delete(filePath). */
     set(filePath: string, entry: TEntry): void;
+    /** Moves an existing entry from oldFilePath to newFilePath when retargeted. */
+    rekey(oldFilePath: string, newFilePath: string, entry: TEntry): void;
     delete(filePath: string): void;
+    /** Number of open entries currently tracked. */
+    size(): number;
     /** Iterates all currently open entries in the registry. */
     values(): IterableIterator<TEntry>;
 }
@@ -21,11 +25,40 @@ export function createWebviewPanelRegistry<TEntry>(): WebviewPanelRegistry<TEntr
         set: (filePath, entry) => {
             open.set(projectIdentityKey(filePath), entry);
         },
+        rekey: (oldFilePath, newFilePath, entry) => {
+            const oldKey = projectIdentityKey(oldFilePath);
+            const newKey = projectIdentityKey(newFilePath);
+            if (oldKey !== newKey && open.get(oldKey) === entry) {
+                open.delete(oldKey);
+            }
+            open.set(newKey, entry);
+        },
         delete: (filePath) => {
             open.delete(projectIdentityKey(filePath));
         },
+        size: () => open.size,
         values: () => open.values(),
     };
+}
+
+/**
+ * Picks which open panel entry to update when the sidebar Target File switches:
+ * if a panel is already open for `nextFilePath`, refreshes that one; otherwise
+ * retargets the currently visible panel (or the first open panel).
+ */
+export function pickPanelEntryForRetarget<TEntry extends { panel: vscode.WebviewPanel }>(
+    registry: WebviewPanelRegistry<TEntry>,
+    nextFilePath: string,
+): TEntry | undefined {
+    const exact = registry.get(nextFilePath);
+    if (exact) {
+        return exact;
+    }
+    const entries = [...registry.values()];
+    if (entries.length === 0) {
+        return undefined;
+    }
+    return entries.find((entry) => entry.panel.visible) ?? entries[0];
 }
 
 /**

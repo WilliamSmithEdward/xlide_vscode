@@ -20,9 +20,10 @@ const CANONICAL_UI_COMMANDS_MESSAGES: Readonly<Record<string, string>> = {
     'ui.commands.codeAction.moveToModule': 'Move to Module',
     'ui.commands.codeAction.generateDocComment': 'Generate Procedure Doc Comment',
     'ui.commands.codeAction.wrapInErrorHandler': 'Wrap Procedure in Error Handler',
-    'ui.commands.codeAction.wrapInExcelStateGuard': 'Wrap Procedure in Excel State Guard',
+    'ui.commands.codeAction.wrapInExcelStateGuard': 'Wrap Procedure in Application State Guard',
     'ui.commands.codeAction.generateClassProperties': 'Generate Property Get/Let/Set from Class Fields',
     'ui.commands.codeAction.alignAsClauses': "Align 'As' Clauses",
+    'ui.commands.codeAction.surroundWithRegion': 'Surround Selection with Region',
 
     // 2. officeWriteCoordinator.ts
     'ui.commands.coordinator.unsavedChangesInApp':
@@ -585,6 +586,24 @@ const CANONICAL_UI_COMMANDS_MESSAGES: Readonly<Record<string, string>> = {
     'ui.commands.analysis.dependencyGraphErrorPrefix': 'XLIDE: Could not open module dependency graph',
     'ui.commands.analysis.noFileForProjectHealth': 'XLIDE: No file selected for Project Health.',
     'ui.commands.analysis.projectHealthErrorPrefix': 'XLIDE: Could not open Project Health',
+    'ui.commands.analysis.objectBrowserErrorPrefix': 'XLIDE: Could not open Object Browser',
+
+    // 23b. vbaCodeTagsView.ts & vbaGitBlame.ts
+    'ui.commands.tags.copiedLocation': 'Copied tag location: {location}',
+    'ui.commands.tags.copiedText': 'Copied tag text ({badge})',
+    'ui.commands.gitBlame.openVbaModule': 'XLIDE: Open a VBA module to toggle inline Git blame.',
+    'ui.commands.gitBlame.loading': 'XLIDE: Loading Git blame...',
+    'ui.commands.gitBlame.enabled': 'XLIDE: Inline Git blame enabled',
+    'ui.commands.gitBlame.disabled': 'XLIDE: Inline Git blame disabled',
+    'ui.commands.gitBlame.notInRepo': 'XLIDE: This file is not inside a Git repository.',
+    'ui.commands.gitBlame.untracked': 'XLIDE: This file has not been committed to Git yet.',
+    'ui.commands.gitBlame.unavailable': 'XLIDE: Git blame unavailable: {detail}',
+    'ui.commands.gitBlame.uncommitted': 'Not committed yet',
+    'ui.commands.gitBlame.uncommittedHover': 'Not committed yet (working copy or unsaved buffer change).',
+    'ui.commands.gitBlame.commitLabel': 'Commit',
+    'ui.commands.gitBlame.authorLabel': 'Author',
+    'ui.commands.gitBlame.dateLabel': 'Date',
+    'ui.commands.gitBlame.truncatedHistoryNote': 'Binary module history limited to the most recent {limit} commits.',
 
     // 24. commands/productivityCommands.ts
     'ui.commands.productivity.openModuleFirst': 'XLIDE: Open a VBA module first.',
@@ -603,7 +622,7 @@ const CANONICAL_UI_COMMANDS_MESSAGES: Readonly<Record<string, string>> = {
         'XLIDE: This procedure already contains an On Error GoTo handler.',
     'ui.commands.productivity.errorHandler.wrappedStatus': 'XLIDE: Wrapped procedure in error handler',
     'ui.commands.productivity.errorHandler.wrappedExcelStateStatus':
-        'XLIDE: Wrapped procedure in error handler with Excel state guard',
+        'XLIDE: Wrapped procedure in error handler with application state guard',
     'ui.commands.productivity.classProperties.noFields':
         'XLIDE: Select one or more Private or Dim class fields (such as mName or _count) without existing properties.',
     'ui.commands.productivity.classProperties.generatedStatus': 'XLIDE: Generated Property accessors',

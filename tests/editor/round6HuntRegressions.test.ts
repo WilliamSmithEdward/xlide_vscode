@@ -68,6 +68,74 @@ describe('round 6 hunt regressions', () => {
 
 			expect(actions).toEqual([]);
 		});
+
+		it('suppresses non-contextual lightbulb actions on Automatic caret moves on plain body lines', () => {
+			const lines = [
+				'Sub Foo()',
+				'    Dim x As Long',
+				'    Dim longName As String',
+				'    If x > 0 Then',
+				'        x = 1',
+				'    Else',
+				'        x = 2',
+				'    End If',
+				'End Sub',
+			];
+			const text = lines.join('\n') + '\n';
+			const offsets: number[] = [];
+			let acc = 0;
+			for (const line of lines) {
+				offsets.push(acc);
+				acc += line.length + 1;
+			}
+			const bodyDoc = {
+				languageId: 'vba',
+				uri: vscode.Uri.parse('xlide-vba:/book.xlsm/Module1.bas'),
+				lineCount: lines.length,
+				lineAt: (i: number) => ({ text: lines[i] ?? '' }),
+				getText: () => text,
+				offsetAt: (pos: vscode.Position) => (offsets[pos.line] ?? 0) + pos.character,
+				positionAt: (offset: number) => {
+					for (let i = lines.length - 1; i >= 0; i--) {
+						if (offset >= offsets[i]) { return new vscode.Position(i, offset - offsets[i]); }
+					}
+					return new vscode.Position(0, 0);
+				},
+			} as unknown as vscode.TextDocument;
+
+			const provider = new VbaCodeActionProvider();
+
+			// Automatic caret poll on `    Else` with no diagnostic and no selection -> no lightbulb
+			const onElseAuto = provider.provideCodeActions(
+				bodyDoc,
+				new vscode.Range(5, 4, 5, 4),
+				{ diagnostics: [], only: undefined, triggerKind: 2 },
+				{ isCancellationRequested: false } as vscode.CancellationToken,
+			) as vscode.CodeAction[];
+			expect(onElseAuto).toEqual([]);
+
+			// Automatic caret poll on `Sub Foo()` header -> procedure generators offered
+			const onHeaderAuto = provider.provideCodeActions(
+				bodyDoc,
+				new vscode.Range(0, 4, 0, 4),
+				{ diagnostics: [], only: undefined, triggerKind: 2 },
+				{ isCancellationRequested: false } as vscode.CancellationToken,
+			) as vscode.CodeAction[];
+			expect(onHeaderAuto.some((a) => a.command?.command === 'xlide.generateDocComment')).toBe(true);
+			expect(onHeaderAuto.some((a) => a.command?.command === 'xlide.analyzeCurrentModule')).toBe(false);
+			expect(onHeaderAuto.some((a) => a.command?.command === 'xlide.refactor.moveToModule')).toBe(false);
+
+			// Explicit Invoke (Ctrl+.) on `    Else` -> full source & refactor menu still available
+			const onElseInvoke = provider.provideCodeActions(
+				bodyDoc,
+				new vscode.Range(5, 4, 5, 4),
+				{ diagnostics: [], only: undefined, triggerKind: 1 },
+				{ isCancellationRequested: false } as vscode.CancellationToken,
+			) as vscode.CodeAction[];
+			expect(onElseInvoke.some((a) => a.command?.command === 'xlide.analyzeCurrentModule')).toBe(true);
+			expect(onElseInvoke.some((a) => a.command?.command === 'xlide.refactor.moveToModule')).toBe(true);
+			expect(onElseInvoke.some((a) => a.command?.command === 'xlide.alignAsClauses')).toBe(true);
+		});
 	});
 
 	describe('shiftWithAutoDot Enter at column 0', () => {

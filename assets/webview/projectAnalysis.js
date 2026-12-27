@@ -97,8 +97,12 @@ function syncAnalysisRunState() {
 }
 
 function applyModel(next) {
+    const switchedProject = Boolean(next && next.projectName && next.projectName !== model.projectName);
     model = next;
     textCollator = model.activeLanguage ? new Intl.Collator(model.activeLanguage) : new Intl.Collator();
+    if (switchedProject) {
+        activeModule = 'all';
+    }
     syncAnalysisRunState();
     if (next.analysisSettingsKey !== analysisSettingsKey) {
         analysisSettingsKey = next.analysisSettingsKey;
@@ -262,7 +266,8 @@ function renderProjectUntrackedRules() {
         ruleRow.appendChild(element('td', 'settingsTableCode', rule.code));
         ruleRow.appendChild(element('td', undefined, rule.title));
         const action = element('td', 'settingsTableAction');
-        const track = element('button', 'secondaryButton', t('track', 'Track'));
+        const track = element('button', undefined, t('track', 'Track'));
+        track.setAttribute('data-sf', 'xlide-btn secondary compact');
         track.type = 'button';
         track.dataset.settingsTrackRuleCode = rule.code;
         action.appendChild(track);

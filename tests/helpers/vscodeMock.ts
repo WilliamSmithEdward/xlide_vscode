@@ -82,10 +82,35 @@ export class Position {
 }
 
 export class Range {
+	public start: Position;
+	public end: Position;
 	constructor(
-		public start: Position,
-		public end: Position,
+		startOrLine: Position | number,
+		endOrChar: Position | number,
+		endLine?: number,
+		endChar?: number,
+	) {
+		if (typeof startOrLine === 'number' && typeof endOrChar === 'number') {
+			this.start = new Position(startOrLine, endOrChar);
+			this.end = new Position(endLine ?? startOrLine, endChar ?? endOrChar);
+		} else {
+			this.start = startOrLine as Position;
+			this.end = endOrChar as Position;
+		}
+	}
+	get isEmpty(): boolean {
+		return this.start.line === this.end.line && this.start.character === this.end.character;
+	}
+}
+
+export class CodeLens {
+	constructor(
+		public range: Range,
+		public command?: { title: string; command: string; tooltip?: string; arguments?: unknown[] },
 	) {}
+	get isResolved(): boolean {
+		return this.command !== undefined;
+	}
 }
 
 export class Location {
@@ -171,6 +196,7 @@ export function vscodeMock(overrides: Record<string, unknown> = {}): Record<stri
 		languages: {
 			setTextDocumentLanguage: vi.fn(async (document: unknown) => document),
 			registerCallHierarchyProvider: vi.fn(() => new Disposable()),
+			registerCodeLensProvider: vi.fn(() => new Disposable()),
 		},
 		lm: {
 			registerTool: vi.fn(() => new Disposable()),
@@ -210,6 +236,7 @@ export function vscodeMock(overrides: Record<string, unknown> = {}): Record<stri
 	const merged: Record<string, unknown> = {
 		CancellationError,
 		CancellationTokenSource,
+		CodeLens,
 		Disposable,
 		EventEmitter,
 		LanguageModelTextPart,
@@ -228,6 +255,7 @@ export function vscodeMock(overrides: Record<string, unknown> = {}): Record<stri
 		TreeItem,
 		FileChangeType: { Changed: 1, Created: 2, Deleted: 3 },
 		FileType: { Unknown: 0, File: 1, Directory: 2 },
+		CodeActionTriggerKind: { Invoke: 1, Automatic: 2 },
 		FoldingRangeKind: { Comment: 1, Imports: 2, Region: 3 },
 		TreeItemCollapsibleState: { None: 0, Collapsed: 1, Expanded: 2 },
 		ViewColumn: { Active: -1, Beside: -2, One: 1, Two: 2 },

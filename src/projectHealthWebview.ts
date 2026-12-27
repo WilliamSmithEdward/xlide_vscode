@@ -5,11 +5,13 @@ import {
     type ProcedureComplexity,
 } from './vbaProjectComplexity';
 import { escapeAttr, escapeHtml, scriptJson } from './webview/html';
+import { sf, sfSlot } from './webview/sf';
 import {
     bindWebviewLanguageRefresh,
     bridgeWebviewMessages,
     createWebviewPanelRegistry,
     createXlideWebviewPanel,
+    pickPanelEntryForRetarget,
     registerOwnedPanel,
     safePostWebviewMessage,
 } from './webview/panelRegistry';
@@ -157,11 +159,34 @@ interface ProjectHealthMessage {
 interface OpenProjectHealthPanelEntry {
     panel: vscode.WebviewPanel;
     options: ProjectHealthInspectorOptions;
+    getFilePath: () => string;
     setData: (data: ProjectHealthInspectorData) => void;
     postModel: () => Promise<void>;
 }
 
 const openProjectHealthPanels = createWebviewPanelRegistry<OpenProjectHealthPanelEntry>();
+
+export function hasOpenProjectHealthPanels(): boolean {
+    return openProjectHealthPanels.size() > 0;
+}
+
+export async function retargetOpenProjectHealth(
+    data: ProjectHealthInspectorData,
+    options?: ProjectHealthInspectorOptions,
+): Promise<boolean> {
+    const target = pickPanelEntryForRetarget(openProjectHealthPanels, data.filePath);
+    if (!target) {
+        return false;
+    }
+    const previousFilePath = target.getFilePath();
+    if (options) {
+        target.options = options;
+    }
+    target.setData(data);
+    openProjectHealthPanels.rekey(previousFilePath, data.filePath, target);
+    await target.postModel();
+    return true;
+}
 
 export function computeProjectHealthStats(
     data: Pick<ProjectHealthInspectorData, 'procedures' | 'missingOptionExplicit'>,
@@ -278,7 +303,17 @@ function ratingLabel(rating: ProcedureComplexity['rating']): string {
 
 function healthStatHtml(value: string | number, label: string, extraClass = ''): string {
     const classAttr = extraClass ? `stat ${extraClass}` : 'stat';
-    return `<div class="${classAttr}" data-sf="xlide-stat"><strong data-sf="@value">${escapeHtml(String(value))}</strong><span data-sf="@label">${escapeHtml(label)}</span></div>`;
+    return `<div class="${classAttr}" data-sf="${sf('xlide-stat')}"><strong data-sf="${sfSlot<'xlide-stat'>('@value')}">${escapeHtml(String(value))}</strong><span data-sf="${sfSlot<'xlide-stat'>('@label')}">${escapeHtml(label)}</span></div>`;
+}
+
+function ratingBadgeTone(rating: ProcedureComplexity['rating']): 'error' | 'warn' | 'success' {
+    if (rating === 'high') {
+        return 'error';
+    }
+    if (rating === 'warn') {
+        return 'warn';
+    }
+    return 'success';
 }
 
 function sortHeaderHtml(
@@ -330,7 +365,7 @@ export function renderProjectHealthHtml(
     const missingModulesHtml = clientModel.missingOptionExplicit
         .map(
             (item) =>
-                `<button class="moduleBadge" type="button" data-open-module="${escapeAttr(item.module)}" data-open-line="1" title="${escapeAttr(uiT('ui.webviews.projectHealth.missingBanner.openModuleTitle', { module: item.module }))}">${escapeHtml(item.module)}</button>`,
+                `<button class="moduleBadge" data-sf="${sf('xlide-btn', 'compact')}" type="button" data-open-module="${escapeAttr(item.module)}" data-open-line="1" title="${escapeAttr(uiT('ui.webviews.projectHealth.missingBanner.openModuleTitle', { module: item.module }))}">${escapeHtml(item.module)}</button>`,
         )
         .join('');
 
@@ -343,7 +378,7 @@ export function renderProjectHealthHtml(
     const ratingFilterButtons = ratingDefs
         .map(([id, label, count]) => {
             const active = id === 'all';
-            return `<button class="ratingFilter${active ? ' active' : ''}" type="button" data-rating-filter="${id}" aria-pressed="${active ? 'true' : 'false'}"><span>${escapeHtml(label)}</span><span class="filterCount">${count}</span></button>`;
+            return `<button data-sf="${sf('xlide-btn', 'pill')}" type="button" data-rating-filter="${id}" aria-pressed="${active ? 'true' : 'false'}"><span>${escapeHtml(label)}</span><span class="filterCount">${count}</span></button>`;
         })
         .join('');
 
@@ -370,7 +405,7 @@ export function renderProjectHealthHtml(
 
     const rows =
         clientModel.procedures.length === 0
-            ? `<div class="empty noDataEmpty">${escapeHtml(uiT('ui.webviews.projectHealth.emptyNoProcedures'))}</div>`
+            ? `<div class="empty noDataEmpty" data-sf="${sf('xlide-empty')}">${escapeHtml(uiT('ui.webviews.projectHealth.emptyNoProcedures'))}</div>`
             : clientModel.procedures
                   .map(
                       (proc) =>
@@ -382,7 +417,7 @@ export function renderProjectHealthHtml(
                           `<span class="cell numCell" role="cell">${proc.maxNesting}</span>` +
                           `<span class="cell numCell" role="cell">${proc.loc}</span>` +
                           `<span class="cell numCell" role="cell">${proc.params}</span>` +
-                          `<span class="cell ratingCell" role="cell"><span class="ratingBadge rating-${escapeAttr(proc.rating)}">${escapeHtml(ratingLabel(proc.rating))}</span></span>` +
+                          `<span class="cell ratingCell" role="cell"><span data-sf="${sf('xlide-badge', 'pill', ratingBadgeTone(proc.rating))}">${escapeHtml(ratingLabel(proc.rating))}</span></span>` +
                           `</button>`,
                   )
                   .join('');
@@ -523,6 +558,7 @@ export function openProjectHealthInspector(
     const entry: OpenProjectHealthPanelEntry = {
         panel,
         options,
+        getFilePath: () => currentData.filePath,
         setData,
         postModel,
     };
@@ -670,7 +706,9 @@ export function openProjectHealthInspector(
 
     registerOwnedPanel(context.subscriptions, panel, () => {
         disposed = true;
-        openProjectHealthPanels.delete(data.filePath);
+        if (openProjectHealthPanels.get(currentData.filePath) === entry) {
+            openProjectHealthPanels.delete(currentData.filePath);
+        }
         disposeAll([messageSub, languageSub]);
     });
 

@@ -17,9 +17,13 @@ export interface RefactorTextResult {
     reason?: string;
 }
 
+type StateGuardHost = 'excel' | 'word' | 'powerpoint' | 'access';
+
 export interface WrapErrorHandlerOptions {
     /** Save and restore Excel ScreenUpdating, EnableEvents, and Calculation state. */
     guardExcelState?: boolean;
+    /** Save and restore Application state appropriate for the given Office host. */
+    stateGuardHost?: StateGuardHost;
     /** Indentation unit used for generated statements (default 4 spaces). */
     indent?: string;
 }
@@ -152,8 +156,10 @@ export function wrapProcedureInErrorHandler(
     const rewrittenBody = bodyLines.map((raw) => rewriteExitStatements(raw, exitStmtRe));
 
     const indent = options.indent ?? '    ';
+    const guardHost: StateGuardHost | undefined =
+        options.stateGuardHost ?? (options.guardExcelState ? 'excel' : undefined);
     const prologue: string[] = [];
-    if (options.guardExcelState) {
+    if (guardHost === 'excel') {
         prologue.push(
             `${indent}Dim prevScreenUpdating As Boolean: prevScreenUpdating = Application.ScreenUpdating`,
             `${indent}Dim prevEnableEvents As Boolean: prevEnableEvents = Application.EnableEvents`,
@@ -163,17 +169,40 @@ export function wrapProcedureInErrorHandler(
             `${indent}Application.EnableEvents = False`,
             `${indent}Application.Calculation = xlCalculationManual`,
         );
+    } else if (guardHost === 'word') {
+        prologue.push(
+            `${indent}Dim prevScreenUpdating As Boolean: prevScreenUpdating = Application.ScreenUpdating`,
+            `${indent}On Error GoTo ErrHandler`,
+            `${indent}Application.ScreenUpdating = False`,
+        );
+    } else if (guardHost === 'powerpoint') {
+        prologue.push(
+            `${indent}Dim prevDisplayAlerts As PpAlertLevel: prevDisplayAlerts = Application.DisplayAlerts`,
+            `${indent}On Error GoTo ErrHandler`,
+            `${indent}Application.DisplayAlerts = ppAlertsNone`,
+        );
+    } else if (guardHost === 'access') {
+        prologue.push(
+            `${indent}On Error GoTo ErrHandler`,
+            `${indent}Application.Echo False`,
+        );
     } else {
         prologue.push(`${indent}On Error GoTo ErrHandler`);
     }
 
     const epilogue: string[] = ['', 'CleanExit:'];
-    if (options.guardExcelState) {
+    if (guardHost === 'excel') {
         epilogue.push(
             `${indent}Application.Calculation = prevCalc`,
             `${indent}Application.EnableEvents = prevEnableEvents`,
             `${indent}Application.ScreenUpdating = prevScreenUpdating`,
         );
+    } else if (guardHost === 'word') {
+        epilogue.push(`${indent}Application.ScreenUpdating = prevScreenUpdating`);
+    } else if (guardHost === 'powerpoint') {
+        epilogue.push(`${indent}Application.DisplayAlerts = prevDisplayAlerts`);
+    } else if (guardHost === 'access') {
+        epilogue.push(`${indent}Application.Echo True`);
     }
     epilogue.push(
         `${indent}Exit ${proc.kind}`,

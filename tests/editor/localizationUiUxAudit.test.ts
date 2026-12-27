@@ -34,6 +34,8 @@ import { renderPowerQueryEditorShellHtmlForTest } from '../../src/powerQuery/pqE
 import { renderModuleDependencyGraphHtml } from '../../src/moduleDependencyGraphWebview';
 import { buildModuleDependencyGraph, formatDependencyGraphMermaid } from '../../src/vbaCallGraph';
 import { renderProjectHealthHtml } from '../../src/projectHealthWebview';
+import { buildObjectBrowserModel } from '../../src/vbaObjectBrowserCore';
+import { renderObjectBrowserHtml } from '../../src/vbaObjectBrowserWebview';
 import { renderFormSceneHtml } from '../../src/vba/oforms/preview';
 import { parseFrmHeader } from '../../src/vba/vb6/frmHeader';
 import { sceneOfFrmHeader } from '../../src/vba/vb6/frmScene';
@@ -86,7 +88,7 @@ afterEach(() => {
 });
 
 describe('multi-language UI/UX, HTML/JS syntax, CSS cleanliness, and VSIX bundling audit', () => {
-	it('renders all 13 webview surfaces across all 24 languages with valid <html lang dir>, aligned dropdowns, valid <script> syntax, clean <style>, and zero double-escaping', () => {
+	it('renders all 14 webview surfaces across all 24 languages with valid <html lang dir>, aligned dropdowns, valid <script> syntax, clean <style>, and zero double-escaping', () => {
 		const sampleDepGraph = buildModuleDependencyGraph([
 			{
 				module: 'ModMain',
@@ -190,6 +192,27 @@ describe('multi-language UI/UX, HTML/JS syntax, CSS cleanliness, and VSIX bundli
 			],
 		};
 
+		const sampleObjectBrowserModel = buildObjectBrowserModel({
+			projectLabel: 'Book.xlsm',
+			projectHost: 'excel',
+			modules: [
+				{
+					name: 'ModBilling',
+					kind: 'standard',
+					source: [
+						'Option Explicit',
+						'Public Enum InvoiceStatus',
+						'    StatusDraft = 0',
+						'    StatusSent = 1',
+						'End Enum',
+						'Public Function CalcTotal(ByVal qty As Long) As Double',
+						'    CalcTotal = qty * 1.5',
+						'End Function',
+					].join('\n'),
+				},
+			],
+		});
+
 		const sampleScene = sceneOfFrmHeader(parseFrmHeader([
 			'VERSION 5.00',
 			'Begin VB.Form OrderForm',
@@ -292,7 +315,7 @@ describe('multi-language UI/UX, HTML/JS syntax, CSS cleanliness, and VSIX bundli
 
 			const shapeModel = shapeEditorModel(
 				{ host: 'excel', fileName: 'Book.xlsm', surface: 'Sheet1' },
-				[{ qualifiedName: 'Module1.RunNow', label: 'RunNow' }],
+				[{ macro: 'Module1.RunNow', proc: 'RunNow', module: 'Module1' }],
 			);
 
 			const surfaces: ReadonlyArray<readonly [string, string]> = [
@@ -374,6 +397,7 @@ describe('multi-language UI/UX, HTML/JS syntax, CSS cleanliness, and VSIX bundli
 				['pqEditor', renderPowerQueryEditorShellHtmlForTest('C:/work/Book.xlsm')],
 				['moduleDependencyGraph', renderModuleDependencyGraphHtml(sampleDepGraphData)],
 				['projectHealth', renderProjectHealthHtml(sampleProjectHealthData)],
+				['objectBrowser', renderObjectBrowserHtml(sampleObjectBrowserModel, { canRefresh: true })],
 				['formDesigner', renderFormSceneHtml(sampleScene, { editable: true, formName: 'OrderForm' })],
 			];
 

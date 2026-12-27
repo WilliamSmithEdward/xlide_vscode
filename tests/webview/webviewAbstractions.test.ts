@@ -56,7 +56,7 @@ describe('shared webview abstractions', () => {
 		});
 		expect(html).toContain('data-sf="xlide-page"');
 		expect(html).toContain('data-sf="xlide-error-box"');
-		expect(html).toContain('@layer sf.reset, sf.tokens');
+		expect(html).toMatch(/@layer sf\.reset,\s*sf\.tokens/);
 		expect(html).toContain('Something went wrong');
 		expect(html).toContain('Try again');
 	});
@@ -107,7 +107,7 @@ describe('shared webview abstractions', () => {
 		});
 		expect(html).toContain(`script-src 'nonce-fixednonce123';`);
 		expect(html).toContain('<title>Power Query Test</title>');
-		expect(html).toContain('@layer sf.reset, sf.tokens');
+		expect(html).toMatch(/@layer sf\.reset,\s*sf\.tokens/);
 		expect(html).toContain('<script nonce="fixednonce123">');
 	});
 

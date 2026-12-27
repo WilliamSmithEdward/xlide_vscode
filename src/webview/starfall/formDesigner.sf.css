@@ -1,11 +1,18 @@
 /* XLIDE UserForm & VB6 Form Designer webview styles (StarfallCSS). */
 
+@macro xlide-designer-disabled-btn {
+  color: $color.designer-muted;
+  background: $color.designer-surface;
+  border-color: $color.designer-muted-border;
+  cursor: default;
+}
+
 @template xlide-form-designer-page {
   @use xlide-form-canvas;
   margin: 0;
   padding: 0;
   height: 100vh;
-  background: var(--sf-color-designer-editor);
+  background: $color.designer-editor;
   user-select: none;
   display: flex;
   flex-direction: column;
@@ -16,47 +23,47 @@
     min-height: 0;
     overflow: auto;
     position: relative;
-    background: var(--sf-color-designer-canvas);
+    background: $color.designer-canvas;
   }
 
   & .toolbar {
     position: sticky;
     top: 0;
-    z-index: var(--sf-z-sticky);
+    z-index: $z.sticky;
     display: flex;
     flex-wrap: wrap;
-    gap: 4px;
+    gap: $space.1;
     align-items: center;
-    background: var(--sf-color-designer-bar);
-    color: var(--sf-color-designer-fg);
+    background: $color.designer-bar;
+    color: $color.designer-fg;
     padding: 6px 10px;
-    font: 12px var(--sf-font-ui);
+    font: 12px $font.ui;
   }
 
   & .toolbar .tool,
   & .toolbar .cmd {
-    @include xlide-btn-base($border: 1px solid var(--sf-color-designer-border), $radius: var(--sf-radius-xs));
+    @include xlide-btn-base($border: 1px solid $color.designer-border, $radius: $radius.xs);
     display: inline-flex;
     align-items: center;
     height: 24px;
-    background: var(--sf-color-designer-input);
-    color: var(--sf-color-designer-control-fg);
+    background: $color.designer-input;
+    color: $color.designer-control-fg;
     padding: 0 8px;
     white-space: nowrap;
   }
 
   & .toolbar .tool:hover,
   & .toolbar .cmd:hover:not(:disabled) {
-    background: var(--sf-color-btn-bg);
-    color: var(--sf-color-designer-fg-strong);
-    border-color: var(--sf-color-btn-hover);
+    background: $color.btn-bg;
+    color: $color.designer-fg-strong;
+    border-color: $color.btn-hover;
   }
 
   & .toolbar label {
     display: flex;
-    gap: 4px;
+    gap: $space.1;
     align-items: center;
-    margin-inline-start: 8px;
+    margin-inline-start: $space.2;
     white-space: nowrap;
   }
 
@@ -67,10 +74,10 @@
   & .toolbar select {
     height: 24px;
     padding: 0 6px;
-    background: var(--sf-color-designer-input);
-    color: var(--sf-color-designer-control-fg);
-    border: 1px solid var(--sf-color-designer-border);
-    border-radius: var(--sf-radius-xs);
+    background: $color.designer-input;
+    color: $color.designer-control-fg;
+    border: 1px solid $color.designer-border;
+    border-radius: $radius.xs;
     font: inherit;
   }
 
@@ -85,7 +92,7 @@
   }
 
   & .stage {
-    padding: 24px;
+    padding: $space.6;
     flex: 1;
     min-width: 0;
   }
@@ -99,19 +106,19 @@
     max-height: calc(100vh - var(--toolbar-h, 40px) - 8px);
     overflow-y: auto;
     background: transparent;
-    color: var(--sf-color-designer-fg);
-    font: 12px var(--sf-font-ui);
-    padding: 10px;
+    color: $color.designer-fg;
+    font: 12px $font.ui;
+    padding: $space.2.5;
   }
 
   & #propsBody {
     @include xlide-ltr-isolate;
-    background: var(--sf-color-designer-surface);
-    border: 1px solid var(--sf-color-designer-input);
-    border-radius: var(--sf-radius-sm);
-    box-shadow: var(--sf-shadow-sm);
+    background: $color.designer-surface;
+    border: 1px solid $color.designer-input;
+    border-radius: $radius.sm;
+    box-shadow: $shadow.sm;
     overflow: hidden;
-    padding-bottom: 6px;
+    padding-bottom: $space.1.5;
   }
 
   & #propsBody:empty {
@@ -121,13 +128,13 @@
   & .props .props-head {
     padding: 6px 10px;
     font-weight: bold;
-    background: var(--sf-color-designer-bar);
+    background: $color.designer-bar;
     position: sticky;
     top: 0;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 6px;
+    gap: $space.1.5;
   }
 
   & .props .props-head span {
@@ -147,13 +154,13 @@
   }
 
   & .props .props-sash:hover {
-    background: var(--sf-color-designer-sash-hover);
+    background: $color.designer-sash-hover;
   }
 
   & .props-collapse {
     background: none;
     border: none;
-    color: var(--sf-color-designer-fg);
+    color: $color.designer-fg;
     cursor: pointer;
     font: inherit;
     padding: 0 2px;
@@ -161,7 +168,7 @@
   }
 
   & .props-collapse:hover {
-    color: var(--sf-color-designer-fg-strong);
+    color: $color.designer-fg-strong;
   }
 
   & .props.collapsed {
@@ -180,7 +187,7 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.22fr);
     align-items: center;
     padding: 1px 8px 1px 10px;
-    column-gap: 4px;
+    column-gap: $space.1;
   }
 
   & .props .row > * {
@@ -188,7 +195,7 @@
   }
 
   & .props .row:hover {
-    background: var(--sf-color-surface-hover);
+    background: $color.surface-hover;
   }
 
   & .props label {
@@ -201,8 +208,8 @@
     width: 100%;
     min-width: 0;
     box-sizing: border-box;
-    background: var(--sf-color-designer-input);
-    color: var(--sf-color-designer-control-fg);
+    background: $color.designer-input;
+    color: $color.designer-control-fg;
     border: 1px solid transparent;
     padding: 2px 4px;
     font: inherit;
@@ -210,17 +217,17 @@
 
   & .props input:focus,
   & .props select:focus {
-    border-color: var(--sf-color-btn-bg);
+    border-color: $color.btn-bg;
     outline: none;
   }
 
   & .props input:disabled {
-    color: var(--sf-color-designer-muted);
+    color: $color.designer-muted;
   }
 
   & .props .colorcell {
     display: flex;
-    gap: 4px;
+    gap: $space.1;
     align-items: center;
     min-width: 0;
   }
@@ -229,7 +236,7 @@
     width: 16px;
     height: 16px;
     flex: none;
-    border: 1px solid var(--sf-color-designer-border);
+    border: 1px solid $color.designer-border;
     cursor: pointer;
     background: transparent;
     padding: 0;
@@ -237,12 +244,12 @@
 
   & .colorpop {
     position: fixed;
-    z-index: var(--sf-z-menu);
-    background: var(--sf-color-designer-bar);
-    border: 1px solid var(--sf-color-designer-border);
-    border-radius: var(--sf-radius-sm);
-    box-shadow: var(--sf-shadow-sm);
-    padding: 8px;
+    z-index: $z.menu;
+    background: $color.designer-bar;
+    border: 1px solid $color.designer-border;
+    border-radius: $radius.sm;
+    box-shadow: $shadow.sm;
+    padding: $space.2;
     width: 208px;
   }
 
@@ -255,29 +262,29 @@
   & .colorpop .grid button {
     width: 20px;
     height: 16px;
-    border: 1px solid var(--sf-color-designer-border);
+    border: 1px solid $color.designer-border;
     cursor: pointer;
     padding: 0;
   }
 
   & .colorpop .grid button:hover {
-    outline: 2px solid var(--sf-color-btn-bg);
+    outline: 2px solid $color.btn-bg;
   }
 
   & .colorpop .sys {
-    margin-top: 6px;
+    margin-top: $space.1.5;
     max-height: 120px;
     overflow-y: auto;
   }
 
   & .colorpop .sys button {
     display: flex;
-    gap: 6px;
+    gap: $space.1.5;
     align-items: center;
     width: 100%;
     background: none;
     border: none;
-    color: var(--sf-color-designer-fg);
+    color: $color.designer-fg;
     cursor: pointer;
     font: inherit;
     padding: 1px 2px;
@@ -285,49 +292,48 @@
   }
 
   & .colorpop .sys button:hover {
-    background: var(--sf-color-designer-input);
+    background: $color.designer-input;
   }
 
   & .colorpop .sys i {
     width: 12px;
     height: 12px;
     flex: none;
-    border: 1px solid var(--sf-color-designer-border);
+    border: 1px solid $color.designer-border;
     display: inline-block;
   }
 
   & .toolbar .cmd:disabled {
-    opacity: 0.45;
-    cursor: default;
+    @include xlide-designer-disabled-btn;
   }
 
   & .toolbar .sep {
     width: 1px;
     align-self: stretch;
-    background: var(--sf-color-designer-border);
+    background: $color.designer-border;
     margin: 0 4px;
   }
 
   & .taborder {
     position: fixed;
-    z-index: var(--sf-z-menu);
+    z-index: $z.menu;
     inset-inline: 0;
     margin-inline: auto;
     top: 20%;
-    background: var(--sf-color-designer-surface);
-    color: var(--sf-color-designer-fg);
-    border: 1px solid var(--sf-color-designer-border);
-    border-radius: var(--sf-radius-sm);
-    box-shadow: var(--sf-shadow-lg);
-    padding: 10px;
+    background: $color.designer-surface;
+    color: $color.designer-fg;
+    border: 1px solid $color.designer-border;
+    border-radius: $radius.sm;
+    box-shadow: $shadow.lg;
+    padding: $space.2.5;
     width: min(380px, calc(100vw - 24px));
     box-sizing: border-box;
-    font: 12px var(--sf-font-ui);
+    font: 12px $font.ui;
   }
 
   & .taborder h3 {
     margin: 0 0 8px;
-    font-size: 12px;
+    font-size: $text.xs;
     font-weight: bold;
     overflow-wrap: break-word;
   }
@@ -338,8 +344,8 @@
     padding: 0;
     max-height: 240px;
     overflow-y: auto;
-    border: 1px solid var(--sf-color-designer-input);
-    background: var(--sf-color-designer-editor);
+    border: 1px solid $color.designer-input;
+    background: $color.designer-editor;
   }
 
   & .taborder li {
@@ -348,7 +354,7 @@
     cursor: pointer;
     display: flex;
     justify-content: space-between;
-    gap: 8px;
+    gap: $space.2;
   }
 
   & .taborder li > span:first-child {
@@ -359,53 +365,52 @@
   }
 
   & .taborder li.picked {
-    background: var(--sf-color-btn-bg);
-    color: var(--sf-color-designer-fg-strong);
+    background: $color.btn-bg;
+    color: $color.designer-fg-strong;
   }
 
   & .taborder li span.at {
     @include xlide-ltr-isolate;
-    color: var(--sf-color-designer-muted);
+    color: $color.designer-muted;
     flex-shrink: 0;
   }
 
   & .taborder li.picked span.at {
-    color: var(--sf-color-designer-picked-at);
+    color: $color.designer-picked-at;
   }
 
   & .taborder .row {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
-    margin-top: 8px;
+    gap: $space.1.5;
+    margin-top: $space.2;
     justify-content: flex-end;
   }
 
   & .taborder button {
-    @include xlide-btn-base($border: 1px solid var(--sf-color-designer-border), $radius: var(--sf-radius-xs));
-    background: var(--sf-color-designer-input);
-    color: var(--sf-color-designer-control-fg);
+    @include xlide-btn-base($border: 1px solid $color.designer-border, $radius: $radius.xs);
+    background: $color.designer-input;
+    color: $color.designer-control-fg;
     padding: 3px 10px;
     white-space: nowrap;
   }
 
   & .taborder button:hover:not(:disabled) {
-    background: var(--sf-color-designer-muted-border);
+    background: $color.designer-muted-border;
   }
 
   & .taborder button:disabled {
-    opacity: 0.45;
-    cursor: default;
+    @include xlide-designer-disabled-btn;
   }
 
   & .taborder .primary {
-    @include xlide-btn-primary($fg: var(--sf-color-designer-fg-strong));
-    border-color: var(--sf-color-btn-hover);
+    @include xlide-btn-primary($fg: $color.designer-fg-strong);
+    border-color: $color.btn-hover;
   }
 
   & .props .fontcell {
     display: flex;
-    gap: 2px;
+    gap: $space.0.5;
     align-items: center;
     min-width: 0;
   }
@@ -416,24 +421,24 @@
     align-self: stretch;
     background: none;
     border: 1px solid transparent;
-    color: var(--sf-color-designer-fg);
+    color: $color.designer-fg;
     cursor: pointer;
     padding: 0;
     font-size: 9px;
   }
 
   & .props .fontdrop:hover {
-    border-color: var(--sf-color-designer-border);
+    border-color: $color.designer-border;
   }
 
   & .fontpop {
     position: fixed;
-    z-index: var(--sf-z-menu);
-    background: var(--sf-color-designer-bar);
-    border: 1px solid var(--sf-color-designer-border);
-    border-radius: var(--sf-radius-sm);
-    box-shadow: var(--sf-shadow-sm);
-    padding: 4px;
+    z-index: $z.menu;
+    background: $color.designer-bar;
+    border: 1px solid $color.designer-border;
+    border-radius: $radius.sm;
+    box-shadow: $shadow.sm;
+    padding: $space.1;
     width: 208px;
     max-height: 240px;
     overflow-y: auto;
@@ -445,7 +450,7 @@
     width: 100%;
     background: none;
     border: none;
-    color: var(--sf-color-designer-fg);
+    color: $color.designer-fg;
     cursor: pointer;
     padding: 2px 6px;
     text-align: start;
@@ -453,19 +458,19 @@
   }
 
   & .fontpop button:hover {
-    background: var(--sf-color-designer-input);
+    background: $color.designer-input;
   }
 
   & .fontpop button.current {
-    color: var(--sf-color-designer-fg-strong);
-    background: var(--sf-color-btn-bg);
+    color: $color.designer-fg-strong;
+    background: $color.btn-bg;
   }
 
   & .split-grip {
     flex: none;
     height: 14px;
-    background: var(--sf-color-designer-bar);
-    border-top: 1px solid var(--sf-color-designer-input);
+    background: $color.designer-bar;
+    border-top: 1px solid $color.designer-input;
     display: flex;
     align-items: stretch;
     justify-content: center;
@@ -484,24 +489,24 @@
     width: 3px;
     height: 3px;
     border-radius: 50%;
-    background: var(--sf-color-disabled-fg);
+    background: $color.disabled-fg;
   }
 
   & .grip-dots:hover span {
-    background: var(--sf-color-designer-fg);
+    background: $color.designer-fg;
   }
 
   & .grip-btn {
     background: none;
     border: none;
-    color: var(--sf-color-disabled-fg);
+    color: $color.designer-muted;
     cursor: pointer;
     font-size: 8px;
     padding: 0 8px;
   }
 
   & .grip-btn:hover {
-    color: var(--sf-color-designer-fg-strong);
+    color: $color.designer-fg-strong;
   }
 
   & .markup-pane {
@@ -509,7 +514,7 @@
     display: flex;
     flex-direction: column;
     min-height: 0;
-    background: var(--sf-color-designer-editor);
+    background: $color.designer-editor;
   }
 
   & .markup-pane.fill {
@@ -517,11 +522,10 @@
   }
 
   & .markup-error {
-    display: none;
-    background: var(--sf-color-error-bg);
-    color: var(--sf-color-error-fg);
+    background: $color.error-bg;
+    color: $color.error-text;
     padding: 2px 10px;
-    font: 12px var(--sf-font-ui);
+    font: 12px $font.ui;
     white-space: pre-wrap;
   }
 
@@ -557,41 +561,51 @@
     height: 100%;
     background: transparent;
     color: transparent;
-    caret-color: var(--sf-color-designer-code-fg);
+    caret-color: $color.designer-code-fg;
     overflow: auto;
     user-select: text;
     z-index: $z.layer-2;
   }
 
   & #markupText::selection {
-    background: var(--sf-color-designer-selection-bg);
+    background: $color.designer-selection-bg;
     color: transparent;
   }
 
   & #markupColor {
     overflow: hidden;
-    color: var(--sf-color-designer-code-fg);
+    color: $color.designer-code-fg;
     pointer-events: none;
     z-index: $z.layer-1;
   }
 
   & #markupColor .mk-t {
-    color: var(--sf-color-designer-mk-tag);
+    color: $color.designer-mk-tag;
   }
 
   & #markupColor .mk-a {
-    color: var(--sf-color-designer-mk-attr);
+    color: $color.designer-mk-attr;
   }
 
   & #markupColor .mk-s {
-    color: var(--sf-color-designer-mk-str);
+    color: $color.designer-mk-str;
   }
 
   & #markupColor .mk-p {
-    color: var(--sf-color-designer-mk-punct);
+    color: $color.designer-mk-punct;
   }
 
   & #markupColor .mk-c {
-    color: var(--sf-color-designer-mk-comment);
+    color: $color.designer-mk-comment;
+  }
+
+  & .client.gesture-move,
+  & .client.gesture-move * {
+    cursor: move;
+  }
+
+  &.placing,
+  &.placing .ctl {
+    cursor: crosshair;
   }
 }

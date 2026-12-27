@@ -10,6 +10,23 @@ import { errorMessage } from './util/errors';
 import { debounce } from './util/debounce';
 import { ProjectExplorer } from './projectExplorer';
 import { VbaOutlineProvider, revealOutlineSymbolInEditor } from './vbaOutlineView';
+import {
+    VbaRegionsProvider,
+    revealRegionInEditor,
+    runCopyRegionLocation,
+    runCopyRegionName,
+    runFoldAllVbaRegions,
+    runGoToVbaRegion,
+    runSurroundWithVbaRegion,
+    runToggleFoldRegion,
+    runUnfoldAllVbaRegions,
+} from './vbaRegionsView';
+import {
+    VbaCodeTagsProvider,
+    copyCodeTagLocation,
+    copyCodeTagText,
+    revealCodeTagInEditor,
+} from './vbaCodeTagsView';
 import { XLIDE_PQ_SCHEME, XlidePowerQueryFileSystemProvider } from './powerQuery/pqFileSystem';
 import { registerPowerQueryLanguageProviders } from './powerQuery/mLanguageProviders';
 import { registerPowerQueryCommands } from './powerQuery/pqEditorWebview';
@@ -171,6 +188,20 @@ export function activate(context: vscode.ExtensionContext): void {
         showCollapseAll: true,
     });
     outlineProvider.attachTreeView(outlineView);
+
+    const regionsProvider = new VbaRegionsProvider();
+    const regionsView = vscode.window.createTreeView('xlide.regions', {
+        treeDataProvider: regionsProvider,
+        showCollapseAll: true,
+    });
+    regionsProvider.attachTreeView(regionsView);
+
+    const tagsProvider = new VbaCodeTagsProvider();
+    const tagsView = vscode.window.createTreeView('xlide.tags', {
+        treeDataProvider: tagsProvider,
+        showCollapseAll: true,
+    });
+    tagsProvider.attachTreeView(tagsView);
     // What the tree shows, for the integration suite: nothing in the API says
     // which rows are expanded. Never registered in an installed extension.
     if (context.extensionMode !== vscode.ExtensionMode.Production) {
@@ -314,6 +345,8 @@ export function activate(context: vscode.ExtensionContext): void {
             refreshDiagnostics();
             explorer.refresh();
             outlineProvider.refresh();
+            regionsProvider.refresh();
+            tagsProvider.refresh();
             sidebar.refresh();
             statusBar.refresh();
             openTargetStatusBar?.refresh();
@@ -373,7 +406,34 @@ export function activate(context: vscode.ExtensionContext): void {
         explorer,
         outlineView,
         outlineProvider,
+        regionsView,
+        regionsProvider,
+        tagsView,
+        tagsProvider,
         registerXlideCommand('xlide.outline.revealSymbol', revealOutlineSymbolInEditor),
+        registerXlideCommand('xlide.regions.revealRegion', revealRegionInEditor),
+        registerXlideCommand('xlide.regions.toggleScope', () => {
+            regionsProvider.toggleScope();
+        }),
+        registerXlideCommand('xlide.regions.toggleFold', runToggleFoldRegion),
+        registerXlideCommand('xlide.regions.copyLocation', runCopyRegionLocation),
+        registerXlideCommand('xlide.regions.copyName', runCopyRegionName),
+        registerXlideCommand('xlide.foldAllRegions', runFoldAllVbaRegions),
+        registerXlideCommand('xlide.unfoldAllRegions', runUnfoldAllVbaRegions),
+        registerXlideCommand('xlide.goToRegion', runGoToVbaRegion),
+        registerXlideCommand('xlide.surroundWithRegion', runSurroundWithVbaRegion),
+        registerXlideCommand('xlide.tags.revealTag', revealCodeTagInEditor),
+        registerXlideCommand('xlide.tags.cycleGroupMode', () => {
+            tagsProvider.cycleGroupMode();
+        }),
+        registerXlideCommand('xlide.tags.toggleScope', () => {
+            tagsProvider.toggleScope();
+        }),
+        registerXlideCommand('xlide.tags.refresh', () => {
+            tagsProvider.refresh();
+        }),
+        registerXlideCommand('xlide.tags.copyLocation', copyCodeTagLocation),
+        registerXlideCommand('xlide.tags.copyText', copyCodeTagText),
 
         // The tree follows the editor: the module being edited open, the
         // others folded, and the caret's procedure selected. Every input

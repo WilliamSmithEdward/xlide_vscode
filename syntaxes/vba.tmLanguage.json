@@ -69,6 +69,13 @@
           "end": "(?=\\n)",
           "patterns": [
             {
+              "comment": "Custom foldable region directives ('@Region, '@End Region, '@EndRegion, '#region, '#endregion, '#end region)",
+              "match": "(?i)\\G(?!'')[ \\t]*(@End[ \\t]*Region|@Region|#end[ \\t]*region|#region)(?=$|[^A-Za-z0-9_])",
+              "captures": {
+                "1": { "name": "storage.type.annotation.vba" }
+              }
+            },
+            {
               "comment": "Rubberduck annotations ('@EntryPoint, '@Folder, etc.) and XLIDE directives (' @xlide-*)",
               "match": "\\G(?!'')[ \\t]*(@[A-Za-z][A-Za-z0-9-]*)(?=$|[\\s(])",
               "captures": {
@@ -90,7 +97,16 @@
           "name": "comment.line.rem.vba",
           "begin": "(?i)(?<![.!])\\bRem\\b",
           "end": "(?=\\n)",
-          "patterns": [{ "include": "#comment-continuation" }]
+          "patterns": [
+            {
+              "comment": "Custom foldable region directives in Rem comments (Rem @Region, Rem @End Region, Rem #region, Rem #endregion)",
+              "match": "(?i)\\G[ \\t]+(@End[ \\t]*Region|@Region|#end[ \\t]*region|#region)(?=$|[^A-Za-z0-9_])",
+              "captures": {
+                "1": { "name": "storage.type.annotation.vba" }
+              }
+            },
+            { "include": "#comment-continuation" }
+          ]
         }
       ]
     },

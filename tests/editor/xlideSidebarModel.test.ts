@@ -32,6 +32,7 @@ describe('xlideSidebarModel', () => {
             'Analyze Project',
             'Dependency Graph',
             'Project Health',
+            'Object Browser',
             'Export Modules',
             'Import Modules',
             'Open in Office Application',

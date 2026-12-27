@@ -14,8 +14,8 @@
                 <div class="subtle" id="projectSubtitle">{{projectName}}</div>
             </div>
             <div class="headerActions">
-                <button class="actionButton" id="refreshGraph" type="button"{{refreshDisabled}}>{{refreshLabel}}</button>
-                <button class="actionButton" id="copyMermaid" type="button">{{copyMermaidLabel}}</button>
+                <button data-sf="xlide-btn" id="refreshGraph" type="button"{{refreshDisabled}}>{{refreshLabel}}</button>
+                <button data-sf="xlide-btn" id="copyMermaid" type="button">{{copyMermaidLabel}}</button>
             </div>
         </header>
         <section class="stats" id="statsSection" aria-label="{{summaryAria}}">
@@ -38,19 +38,19 @@
                     <input type="checkbox" id="cyclesOnly"{{cyclesOnlyDisabled}}>
                     <span>{{cyclesOnlyLabel}}</span>
                 </label>
-                <input class="searchInput" id="moduleSearch" type="search" placeholder="{{searchPlaceholder}}" aria-label="{{searchAria}}">
+                <input class="searchInput" data-sf="xlide-input" id="moduleSearch" type="search" placeholder="{{searchPlaceholder}}" aria-label="{{searchAria}}">
             </div>
             <div class="toolbarEnd">
-                <div class="legend" aria-hidden="true">
-                    <span class="legendItem"><span class="legendSwatch legendCycle"></span>{{legendCycleLabel}}</span>
-                    <span class="legendItem"><span class="legendSwatch legendHub"></span>{{legendHubLabel}}</span>
-                    <span class="legendItem"><span class="legendSwatch legendIsolated"></span>{{legendIsolatedLabel}}</span>
+                <div class="legend">
+                    <span class="legendItem" title="{{legendCycleTitle}}"><span class="legendSwatch legendCycle" aria-hidden="true"></span>{{legendCycleLabel}}</span>
+                    <span class="legendItem" title="{{legendHubTitle}}"><span class="legendSwatch legendHub" aria-hidden="true"></span>{{legendHubLabel}}</span>
+                    <span class="legendItem" title="{{legendIsolatedTitle}}"><span class="legendSwatch legendIsolated" aria-hidden="true"></span>{{legendIsolatedLabel}}</span>
                 </div>
                 <div class="zoomControls">
-                    <button class="toolButton" id="zoomOut" type="button" title="{{zoomOutLabel}}" aria-label="{{zoomOutLabel}}">-</button>
+                    <button data-sf="xlide-btn compact" id="zoomOut" type="button" title="{{zoomOutLabel}}" aria-label="{{zoomOutLabel}}">-</button>
                     <span class="zoomPercent" id="zoomPercent" aria-label="{{zoomLevelAria}}">100%</span>
-                    <button class="toolButton" id="zoomIn" type="button" title="{{zoomInLabel}}" aria-label="{{zoomInLabel}}">+</button>
-                    <button class="toolButton" id="zoomFit" type="button">{{zoomFitLabel}}</button>
+                    <button data-sf="xlide-btn compact" id="zoomIn" type="button" title="{{zoomInLabel}}" aria-label="{{zoomInLabel}}">+</button>
+                    <button data-sf="xlide-btn compact" id="zoomFit" type="button">{{zoomFitLabel}}</button>
                 </div>
             </div>
         </div>
@@ -61,10 +61,10 @@
             <aside class="inspector" id="inspector" aria-label="{{inspectorAria}}">
                 <div class="inspectorHeader">
                     <h2 id="inspectorHeading">{{inspectorHeading}}</h2>
-                    <button class="toolButton" id="toggleInspector" type="button" aria-expanded="true" aria-controls="inspectorBody">{{inspectorToggleLabel}}</button>
+                    <button data-sf="xlide-btn compact" id="toggleInspector" type="button" aria-expanded="true" aria-controls="inspectorBody">{{inspectorToggleLabel}}</button>
                 </div>
                 <div class="inspectorBody" id="inspectorBody">
-                    <div class="inspectorEmpty">{{inspectorEmpty}}</div>
+                    <div data-sf="xlide-empty compact">{{inspectorEmpty}}</div>
                 </div>
             </aside>
         </div>

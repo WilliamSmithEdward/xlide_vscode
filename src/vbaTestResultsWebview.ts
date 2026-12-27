@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import type { VbaTestCase, VbaTestRunItem, VbaTestRunReport, VbaTestRunSummary } from './vbaTestRunner';
 import { describeVbaTestSelection, summarizeVbaTestRun } from './vbaTestRunner';
 import { escapeAttr, escapeHtml, scriptJson } from './webview/html';
+import { sf } from './webview/sf';
 import {
     statHtml,
 } from './webview/page';
@@ -150,7 +151,7 @@ export function renderVbaTestResultsHtml(
                 >${escapeHtml(result.test.qualifiedName)}</button>
                 <div class="meta">${escapeHtml(`${result.test.moduleName}:${result.test.line}:${result.test.column}`)}</div>
             </td>
-            <td class="tagCell">${testMetadataHtml(result.test.metadata)}</td>
+            <td>${testMetadataHtml(result.test.metadata)}</td>
             <td>${escapeHtml(uiT('ui.webviews.vbaTestResults.durationMs', { durationMs: result.durationMs }))}</td>
             <td class="detailsCell">${resultDetailsHtml(result)}</td>
         </tr>
@@ -193,7 +194,7 @@ export function renderVbaTestResultsHtml(
             </thead>
             <tbody>${rows}</tbody>
         </table></div>`
-                : `<div class="empty">${escapeHtml(emptyResultsMessage(report, selectionDescription))}</div>`,
+                : `<div data-sf="${sf('xlide-empty')}">${escapeHtml(emptyResultsMessage(report, selectionDescription))}</div>`,
             contract: escapeHtml(report.discovery.contract),
             i18nJson: scriptJson({
                 actionFailed: uiT('ui.webviews.vbaTests.actionFailed'),

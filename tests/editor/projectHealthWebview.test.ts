@@ -205,9 +205,9 @@ describe('project health & complexity webview', () => {
         expect(html).toContain('data-sort="rating"');
 
         // Colored rating badges
-        expect(html).toContain('class="ratingBadge rating-high">High</span>');
-        expect(html).toContain('class="ratingBadge rating-warn">Warning</span>');
-        expect(html).toContain('class="ratingBadge rating-ok">OK</span>');
+        expect(html).toContain('data-sf="xlide-badge pill error">High</span>');
+        expect(html).toContain('data-sf="xlide-badge pill warn">Warning</span>');
+        expect(html).toContain('data-sf="xlide-badge pill success">OK</span>');
 
         // Zero inline event handlers and zero double-escaped HTML entities in markup
         const markup = html

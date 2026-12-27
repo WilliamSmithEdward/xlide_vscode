@@ -98,6 +98,7 @@ export {
 } from './completion/identifierCompletion';
 export {
 	KeywordCompletion,
+	indentSnippetBlankLines,
 	materializeKeywordSnippet,
 	resolveKeywordCompletions,
 } from './completion/keywordCompletion';
@@ -287,6 +288,14 @@ export {
 	scanAnalysisSuppressions,
 	ScanAnalysisSuppressionsContext,
 } from './diagnostics/analysisSuppressions';
+export {
+	vbaFoldingRanges,
+	extractVbaRegions,
+	isVbaRegionStart,
+	isVbaRegionEnd,
+	type VbaFoldingRange,
+	type VbaRegion,
+} from './folding/foldingRanges';
 export {
 	t,
 	setAnalyzerMessages,

@@ -1,6 +1,7 @@
 import './uiI18nViewsCatalog';
 import { uiT } from './uiI18n';
 import {
+	extractVbaRegions,
 	ProjectIndex,
 	type ModuleSymbolKind,
 	type Span,
@@ -9,10 +10,13 @@ import {
 	type VbaSymbolKind,
 } from './analyzer';
 import { editorModuleSymbols } from './analyzer/symbols/editorModuleSymbols';
+import { lineIndexOf, lineStartOffsets } from './vbaSourceScan';
+
+export type VbaPresentedSymbolKind = VbaSymbolKind | 'region';
 
 export interface VbaPresentedSymbol {
 	name: string;
-	kind: VbaSymbolKind;
+	kind: VbaPresentedSymbolKind;
 	detail: string;
 	visibility?: 'Public' | 'Private' | 'Friend';
 	declareKind?: 'Sub' | 'Function';
@@ -193,7 +197,130 @@ export function documentOutlineSymbolsForSource(
 	source: string,
 ): VbaPresentedSymbol[] {
 	const mod = editorModuleSymbols(moduleName, moduleKind, source);
-	return (mod.root.children ?? []).map(presentDocumentSymbol);
+	const presented = (mod.root.children ?? []).map(presentDocumentSymbol);
+	return nestPresentedSymbolsInRegions(presented, source, moduleName);
+}
+
+/**
+ * Groups presented outline symbols recursively into any closed custom VBA regions
+ * (`'@Region` / `'@End Region`, `'#region` / `'#endregion`, or `Rem` aliases).
+ *
+ * - Module-level regions wrap declarations, procedures, and nested sub-regions.
+ * - Procedure-internal regions nest inside their enclosing procedure and absorb
+ *   any locals or nested sub-regions inside them.
+ * - Modules without closed regions pass through unchanged.
+ */
+export function nestPresentedSymbolsInRegions(
+	symbols: readonly VbaPresentedSymbol[],
+	source: string,
+	moduleName: string,
+	untitledLabel: string = uiT('ui.views.regions.untitled'),
+): VbaPresentedSymbol[] {
+	const regions = extractVbaRegions(source);
+	if (regions.length === 0) {
+		return [...symbols];
+	}
+
+	const starts = lineStartOffsets(source);
+	const lineOf = (offset: number): number =>
+		lineIndexOf(starts, Math.max(0, Math.min(offset, source.length)));
+
+	interface TreeSlot {
+		symbol: VbaPresentedSymbol;
+		startLine: number;
+		endLine: number;
+		children: TreeSlot[];
+	}
+
+	const cloneSlot = (sym: VbaPresentedSymbol): TreeSlot => ({
+		symbol: { ...sym, children: [] },
+		startLine: lineOf(sym.fullSpan.start),
+		endLine: lineOf(Math.max(sym.fullSpan.start, sym.fullSpan.end - 1)),
+		children: sym.children.map(cloneSlot),
+	});
+
+	const roots: TreeSlot[] = [];
+
+	const insertInto = (container: TreeSlot[], slot: TreeSlot): void => {
+		let bestParent: TreeSlot | undefined;
+		let bestSpan = Number.POSITIVE_INFINITY;
+		for (const candidate of container) {
+			if (
+				candidate.startLine < slot.startLine &&
+				slot.endLine <= candidate.endLine &&
+				!(candidate.startLine === slot.startLine && candidate.endLine === slot.endLine)
+			) {
+				const span = candidate.endLine - candidate.startLine;
+				if (span < bestSpan) {
+					bestSpan = span;
+					bestParent = candidate;
+				}
+			}
+		}
+
+		if (bestParent) {
+			insertInto(bestParent.children, slot);
+			return;
+		}
+
+		const remaining: TreeSlot[] = [];
+		for (const existing of container) {
+			if (
+				slot.startLine < existing.startLine &&
+				existing.endLine <= slot.endLine &&
+				!(slot.startLine === existing.startLine && slot.endLine === existing.endLine)
+			) {
+				insertInto(slot.children, existing);
+			} else {
+				remaining.push(existing);
+			}
+		}
+		container.length = 0;
+		container.push(...remaining, slot);
+	};
+
+	const regionSlots: TreeSlot[] = regions.map((region) => ({
+		symbol: {
+			name: region.label.length > 0 ? region.label : untitledLabel,
+			kind: 'region',
+			detail: uiT('ui.views.regions.lineSpan', {
+				start: region.startLine + 1,
+				end: region.endLine + 1,
+			}),
+			moduleName,
+			nameSpan: { start: region.startOffset, end: region.headerEndOffset },
+			fullSpan: { start: region.startOffset, end: region.endOffset },
+			children: [],
+		},
+		startLine: region.startLine,
+		endLine: region.endLine,
+		children: [],
+	}));
+
+	const combined: TreeSlot[] = [...regionSlots, ...symbols.map(cloneSlot)];
+	combined.sort(
+		(a, b) =>
+			(b.endLine - b.startLine) - (a.endLine - a.startLine) ||
+			a.startLine - b.startLine,
+	);
+
+	for (const slot of combined) {
+		insertInto(roots, slot);
+	}
+
+	const finalize = (slots: TreeSlot[]): VbaPresentedSymbol[] => {
+		slots.sort(
+			(a, b) =>
+				a.startLine - b.startLine ||
+				(a.symbol.kind === 'region' ? -1 : b.symbol.kind === 'region' ? 1 : 0),
+		);
+		return slots.map((slot) => ({
+			...slot.symbol,
+			children: finalize(slot.children),
+		}));
+	};
+
+	return finalize(roots);
 }
 
 export function workspaceSymbols(

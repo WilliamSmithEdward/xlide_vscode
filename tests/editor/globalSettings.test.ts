@@ -142,6 +142,7 @@ describe('globalSettings', () => {
             'xlide.analysis.ruleSeverityOverrides',
             'xlide.analysis.untrackedRules',
             'xlide.analysis.visibleSeverities',
+            'xlide.codeLens.enabled',
             'xlide.diagnostics.enabled',
             'xlide.docs.enabled',
             'xlide.docs.metadataGlob',

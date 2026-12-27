@@ -200,7 +200,7 @@ const PRODUCTIVITY_UI_CATALOG: Readonly<Record<string, string>> = {
         'XLIDE: This procedure already contains an On Error GoTo handler.',
     'ui.commands.productivity.errorHandler.wrappedStatus': 'XLIDE: Wrapped procedure in error handler',
     'ui.commands.productivity.errorHandler.wrappedExcelStateStatus':
-        'XLIDE: Wrapped procedure in error handler with Excel state guard',
+        'XLIDE: Wrapped procedure in error handler with application state guard',
     'ui.commands.productivity.classProperties.noFields':
         'XLIDE: Select one or more Private or Dim class fields (such as mName or _count) without existing properties.',
     'ui.commands.productivity.classProperties.generatedStatus': 'XLIDE: Generated Property accessors',
@@ -920,7 +920,7 @@ describe('registerProductivityCommands', () => {
             expect(updated).toContain('Application.Calculation = xlCalculationManual');
             expect(updated).toContain('Application.ScreenUpdating = prevScreenUpdating');
             expect(mocks.setStatusBarMessage).toHaveBeenCalledWith(
-                'XLIDE: Wrapped procedure in error handler with Excel state guard',
+                'XLIDE: Wrapped procedure in error handler with application state guard',
                 6000,
             );
         });

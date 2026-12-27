@@ -220,7 +220,7 @@ async function runGenerateDocComment(): Promise<void> {
     );
 }
 
-async function runWrapErrorHandler(guardExcelState: boolean): Promise<void> {
+async function runWrapErrorHandler(guardApplicationState: boolean): Promise<void> {
     const editor = vbaEditor();
     if (!editor) {
         return;
@@ -229,8 +229,10 @@ async function runWrapErrorHandler(guardExcelState: boolean): Promise<void> {
     const source = editor.document.getText();
     const line1Based = editor.selection.active.line + 1;
     const indent = vbaIndentUnit(editor.options ?? {});
+    const projectPath = moduleLocationOfDocument(editor.document)?.projectPath;
+    const detectedHost = projectPath ? officeHostForPath(projectPath) : undefined;
     const result = wrapProcedureInErrorHandler(source, line1Based, {
-        guardExcelState,
+        ...(guardApplicationState ? { stateGuardHost: detectedHost ?? 'excel' } : {}),
         indent,
     });
 
@@ -249,7 +251,7 @@ async function runWrapErrorHandler(guardExcelState: boolean): Promise<void> {
     }
 
     statusMessage(
-        guardExcelState
+        guardApplicationState
             ? uiT('ui.commands.productivity.errorHandler.wrappedExcelStateStatus')
             : uiT('ui.commands.productivity.errorHandler.wrappedStatus'),
     );

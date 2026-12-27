@@ -7,8 +7,10 @@ import {
 } from '../../src/vbaCallGraph';
 import {
     computeModuleDependencyGraphStats,
+    hasOpenModuleDependencyGraphPanels,
     openModuleDependencyGraph,
     renderModuleDependencyGraphHtml,
+    retargetOpenModuleDependencyGraph,
     type ModuleDependencyGraphData,
 } from '../../src/moduleDependencyGraphWebview';
 import { notifyUiLanguageChanged, resetUiMessages, setUiMessages, uiT } from '../../src/uiI18n';
@@ -112,7 +114,7 @@ describe('module dependency graph webview', () => {
             edgeCount: 8,
             callCount: 8,
             cycleCount: 1,
-            hubCount: 4,
+            hubCount: 2,
             isolatedCount: 1,
         });
 
@@ -156,7 +158,7 @@ describe('module dependency graph webview', () => {
         const data = dataFixture(emptyGraph(), { mermaid: 'flowchart LR' });
         const html = renderModuleDependencyGraphHtml(data);
 
-        expect(html).toContain('class="emptyState"');
+        expect(html).toContain('data-sf="xlide-empty"');
         expect(html).toContain(uiT('ui.webviews.depGraph.emptyGraph'));
         expect(html).toMatch(/id="cycleBanner"[^>]*hidden/);
         expect(html).toContain('"moduleCount":0');
@@ -337,6 +339,53 @@ describe('module dependency graph webview', () => {
         expect(panel.webview.html).toContain('<h1>مخطط الوحدات</h1>');
 
         panel.disposePanel();
+    });
+
+    it('retargets an open panel in place on Target File switch without stealing focus', async () => {
+        let messageHandler: ((msg: unknown) => Promise<void> | void) | undefined;
+        const panel = fakeWebviewPanel();
+        vi.mocked(panel.webview.onDidReceiveMessage).mockImplementation((cb) => {
+            messageHandler = cb;
+            return { dispose: vi.fn() };
+        });
+        vi.mocked(vscode.window.createWebviewPanel).mockReturnValue(panel);
+        const context = { subscriptions: [] } as unknown as vscode.ExtensionContext;
+        const openA = vi.fn(async () => undefined);
+        const openB = vi.fn(async () => undefined);
+
+        openModuleDependencyGraph(
+            context,
+            dataFixture(acyclicGraph(), { filePath: 'C:/work/BookA.xlsm', projectName: 'BookA.xlsm' }),
+            { onOpenModule: openA },
+        );
+        expect(hasOpenModuleDependencyGraphPanels()).toBe(true);
+        expect(panel.title).toBe('XLIDE Dependency Graph: BookA.xlsm');
+
+        const retargeted = await retargetOpenModuleDependencyGraph(
+            dataFixture(sampleGraphWithCycle(), { filePath: 'C:/work/BookB.xlsm', projectName: 'BookB.xlsm' }),
+            { onOpenModule: openB },
+        );
+        expect(retargeted).toBe(true);
+        expect(panel.title).toBe('XLIDE Dependency Graph: BookB.xlsm');
+        expect(panel.reveal).not.toHaveBeenCalled();
+        expect(panel.webview.postMessage).toHaveBeenCalledWith(
+            expect.objectContaining({
+                type: 'model',
+                model: expect.objectContaining({ projectName: 'BookB.xlsm' }),
+            }),
+        );
+
+        await messageHandler?.({ type: 'openModule', moduleName: 'ModHub' });
+        expect(openB).toHaveBeenCalledWith('ModHub');
+        expect(openA).not.toHaveBeenCalled();
+
+        // Leaf driver ModMain (inDegree 0, outDegree 3) is not classified as a Hub
+        const byMod = new Map(sampleGraphWithCycle().nodes.map((n) => [n.module, n]));
+        expect(byMod.get('ModMain')?.isHub).toBe(false);
+        expect(byMod.get('ModHub')?.isHub).toBe(true);
+
+        panel.disposePanel();
+        expect(hasOpenModuleDependencyGraphPanels()).toBe(false);
     });
 });
 

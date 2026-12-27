@@ -1,18 +1,21 @@
 #!/usr/bin/env node
-// Compiles src/webview/starfall/index.sf.css and all markup data-sf tokens into
-// assets/webview/xlide.starfall.css (loaded by desktop via readExtensionTextAsset
-// and bundled into out/web/extension.js by webBuild.js).
+// Compiles src/webview/starfall/index.sf.css into:
+//   - assets/webview/xlide.starfall.css (master reference stylesheet)
+//   - assets/webview/css/<entry>.css (minified, tree-shaken per-webview bundles
+//     configured via starfall.config.json `entries`, loaded on Desktop from disk
+//     and on VS Code Web from webBuild.js's inlined asset map)
+//   - src/webview/starfall-env.d.ts (strict exported TypeScript definitions)
 //
 // Usage:
-//   node scripts/build-starfall.mjs          # build CSS + types
-//   node scripts/build-starfall.mjs --check  # verify committed CSS is up to date
+//   node scripts/build-starfall.mjs          # build master + split CSS + types
+//   node scripts/build-starfall.mjs --check  # verify committed CSS & types are up to date
 //   node scripts/build-starfall.mjs --watch  # watch .sf.css and webview sources
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
-import { analyzeCssBudget, compileStarfall, generateStarfallTypes } from 'starfallcss';
+import { analyzeCssBudget, compileStarfall, generateStrictStarfallTypes } from 'starfallcss';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const STARFALL_DIR = path.join(ROOT, 'src', 'webview', 'starfall');
@@ -31,7 +34,7 @@ function collectContentFiles(dir, out = []) {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
         const full = path.join(dir, entry.name);
         if (entry.isDirectory()) {
-            if (entry.name === 'starfall' || entry.name === 'node_modules') {
+            if (entry.name === 'starfall' || entry.name === 'node_modules' || entry.name === 'css') {
                 continue;
             }
             collectContentFiles(full, out);
@@ -42,10 +45,19 @@ function collectContentFiles(dir, out = []) {
     return out;
 }
 
-function readContentSources() {
+function readContentSources(paths = SCAN_DIRS) {
     const files = [];
-    for (const dir of SCAN_DIRS) {
-        collectContentFiles(dir, files);
+    for (const item of paths) {
+        const resolved = path.isAbsolute(item) ? item : path.resolve(ROOT, item);
+        if (!fs.existsSync(resolved)) {
+            continue;
+        }
+        const stat = fs.statSync(resolved);
+        if (stat.isDirectory()) {
+            collectContentFiles(resolved, files);
+        } else if (stat.isFile()) {
+            files.push(resolved);
+        }
     }
     files.sort((a, b) => a.localeCompare(b));
     return files.map((file) => fs.readFileSync(file, 'utf8'));
@@ -59,19 +71,6 @@ function resolveStarfallImport(specifier) {
     return fs.readFileSync(resolved, 'utf8');
 }
 
-// Form-designer drag-cursor overrides outside Starfall's template AST.
-// [hidden], multi-script :lang(...) line-height guards, and @keyframes xlideSpin
-// are emitted natively by StarfallCSS 1.6.0.
-const DRAG_CURSOR_OVERRIDES_CSS = [
-    '@layer sf.overrides {',
-    '  body.resizing-col, body.resizing-col * { cursor: col-resize; user-select: none; }',
-    '  body.resizing-row, body.resizing-row * { cursor: row-resize; user-select: none; }',
-    '  .client.gesture-move, .client.gesture-move * { cursor: move; }',
-    '  .placing, .placing .ctl { cursor: crosshair; }',
-    '}',
-    '',
-].join('\n');
-
 function readStarfallConfig() {
     if (!fs.existsSync(CONFIG_FILE)) {
         return {};
@@ -79,26 +78,63 @@ function readStarfallConfig() {
     return JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'));
 }
 
-export function compileXlideStarfall() {
-    const source = fs.readFileSync(ENTRY_FILE, 'utf8');
-    const content = readContentSources();
-    const config = readStarfallConfig();
-    const result = compileStarfall(source, {
-        file: path.relative(ROOT, ENTRY_FILE),
-        content,
-        imports: resolveStarfallImport,
-        includeDefaultDarkTheme: config.includeDefaultDarkTheme ?? false,
-        includeHiddenReset: config.includeHiddenReset ?? true,
-        includeScriptLineHeight: config.includeScriptLineHeight ?? true,
-        autoMotionReduce: config.autoMotionReduce ?? true,
-        rtlSelector: config.rtlSelector ?? 'attr',
-    });
+function readContrastThemes(config) {
+    let themes = {};
+    if (typeof config.contrastThemesFile === 'string' && config.contrastThemesFile.trim()) {
+        const themesPath = path.resolve(ROOT, config.contrastThemesFile);
+        if (fs.existsSync(themesPath)) {
+            themes = JSON.parse(fs.readFileSync(themesPath, 'utf8'));
+        }
+    }
+    if (config.contrastThemes && typeof config.contrastThemes === 'object') {
+        themes = { ...themes, ...config.contrastThemes };
+    }
+    return Object.keys(themes).length > 0 ? themes : undefined;
+}
+
+function assertCleanCompile(label, result) {
     const errors = (result.diagnostics ?? []).filter((d) => d.level === 'error');
     if (errors.length > 0) {
         const details = errors.map((d) => `${d.code ?? 'error'}: ${d.message}`).join('\n');
-        throw new Error(`StarfallCSS compilation failed:\n${details}`);
+        throw new Error(`StarfallCSS compilation failed (${label}):\n${details}`);
     }
-    const css = `/* Generated by scripts/build-starfall.mjs from src/webview/starfall/*.sf.css. Do not edit by hand. */\n${result.css.trimEnd()}\n${DRAG_CURSOR_OVERRIDES_CSS}`;
+    const contrastWarnings = (result.diagnostics ?? []).filter(
+        (d) => d.code === 'SF_TEMPLATE_CONTRAST' || d.code === 'SF_CONTRAST_FAILURE',
+    );
+    if (contrastWarnings.length > 0) {
+        const details = contrastWarnings.map((d) => `${d.code}: ${d.message}`).join('\n');
+        throw new Error(`StarfallCSS contrast audit failed (${label}):\n${details}`);
+    }
+}
+
+export function compileXlideStarfall({ watch = false } = {}) {
+    const source = fs.readFileSync(ENTRY_FILE, 'utf8');
+    const content = readContentSources();
+    const config = readStarfallConfig();
+    const contrastThemes = readContrastThemes(config);
+
+    const sharedOptions = {
+        file: path.relative(ROOT, ENTRY_FILE),
+        imports: resolveStarfallImport,
+        includeDefaultDarkTheme: config.includeDefaultDarkTheme ?? false,
+        includeHiddenReset: config.includeHiddenReset ?? true,
+        includeFocusReset: config.includeFocusReset ?? true,
+        includeScriptLineHeight: config.includeScriptLineHeight ?? true,
+        includeInterpolateSize: config.includeInterpolateSize ?? true,
+        autoMotionReduce: config.autoMotionReduce ?? true,
+        rtlSelector: config.rtlSelector ?? 'attr',
+        ...(watch ? { sourceMap: 'inline' } : {}),
+    };
+
+    const masterResult = compileStarfall(source, {
+        ...sharedOptions,
+        content,
+        contrastThemes,
+        contrastPairs: config.contrastPairs,
+    });
+    assertCleanCompile('master', masterResult);
+
+    const css = `/* Generated by scripts/build-starfall.mjs from src/webview/starfall/*.sf.css. Do not edit by hand. */\n${masterResult.css.trimEnd()}\n`;
     const normalizedCss = css.replace(/\r\n/g, '\n');
     const gzipBytes = zlib.gzipSync(normalizedCss).length;
     const budget = analyzeCssBudget(normalizedCss, {
@@ -108,52 +144,140 @@ export function compileXlideStarfall() {
     });
     if (!budget.ok) {
         const details = budget.violations.map((v) => v.message).join('\n');
-        throw new Error(`StarfallCSS budget exceeded:\n${details}`);
+        throw new Error(`StarfallCSS budget exceeded (master):\n${details}`);
     }
-    const typegen = generateStarfallTypes(source, {
+
+    const entries = [];
+    for (const entry of config.entries ?? []) {
+        const entryContent = readContentSources(entry.content ?? SCAN_DIRS);
+        const entryResult = compileStarfall(source, {
+            ...sharedOptions,
+            content: entryContent,
+            minify: entry.minify ?? false,
+            treeShakeTemplates: entry.treeShakeTemplates ?? false,
+            safelist: entry.safelist,
+        });
+        assertCleanCompile(`entry:${entry.name ?? entry.out}`, entryResult);
+
+        const outPath = path.resolve(ROOT, entry.out);
+        const header = entry.minify
+            ? ''
+            : `/* Generated by scripts/build-starfall.mjs (${entry.name ?? entry.out}). Do not edit by hand. */\n`;
+        const entryCss = `${header}${entryResult.css.trimEnd()}\n`.replace(/\r\n/g, '\n');
+        const entryGzip = zlib.gzipSync(entryCss).length;
+        const entryBudget = analyzeCssBudget(entryCss, {
+            limits: entry.budget,
+            gzipBytes: entryGzip,
+            file: entry.out,
+        });
+        if (!entryBudget.ok) {
+            const details = entryBudget.violations.map((v) => v.message).join('\n');
+            throw new Error(`StarfallCSS budget exceeded (${entry.name ?? entry.out}):\n${details}`);
+        }
+        entries.push({
+            name: entry.name ?? path.basename(entry.out, '.css'),
+            outRel: entry.out,
+            outPath,
+            css: entryCss,
+            budget: entryBudget,
+        });
+    }
+
+    const typegen = generateStrictStarfallTypes(source, {
         imports: resolveStarfallImport,
     });
-    return { css: normalizedCss, dts: typegen.dts, diagnostics: result.diagnostics ?? [], budget };
+    const dts = `${typegen.dts.trimEnd()}\n`.replace(/\r\n/g, '\n');
+    return { css: normalizedCss, dts, budget, entries };
 }
 
-function runOnce({ checkOnly = false } = {}) {
-    const { css, dts, budget } = compileXlideStarfall();
-    const normalizedCss = css.replace(/\r\n/g, '\n');
-    if (checkOnly) {
-        const current = fs.existsSync(OUT_CSS) ? fs.readFileSync(OUT_CSS, 'utf8').replace(/\r\n/g, '\n') : '';
-        if (current !== normalizedCss) {
-            console.error('assets/webview/xlide.starfall.css is out of date. Run: npm run build:starfall');
+function writeIfChanged(filePath, content) {
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
+    const existing = fs.existsSync(filePath) ? fs.readFileSync(filePath, 'utf8').replace(/\r\n/g, '\n') : null;
+    if (existing === content) {
+        return false;
+    }
+    fs.writeFileSync(filePath, content, 'utf8');
+    return true;
+}
+
+function isUpToDate(filePath, content) {
+    if (!fs.existsSync(filePath)) {
+        return false;
+    }
+    return fs.readFileSync(filePath, 'utf8').replace(/\r\n/g, '\n') === content;
+}
+
+function runBuild({ check = false, watch = false } = {}) {
+    const { css, dts, budget, entries } = compileXlideStarfall({ watch });
+    if (check) {
+        const stale = [];
+        if (!isUpToDate(OUT_CSS, css)) {
+            stale.push('assets/webview/xlide.starfall.css');
+        }
+        if (!isUpToDate(OUT_TYPES, dts)) {
+            stale.push('src/webview/starfall-env.d.ts');
+        }
+        for (const entry of entries) {
+            if (!isUpToDate(entry.outPath, entry.css)) {
+                stale.push(entry.outRel);
+            }
+        }
+        if (stale.length > 0) {
+            console.error(`StarfallCSS outputs are out of date (${stale.join(', ')}). Run: npm run build:starfall`);
             process.exit(1);
         }
-        console.log('assets/webview/xlide.starfall.css is up to date.');
+        console.log(
+            `StarfallCSS outputs are up to date (master + ${entries.length} minified split entries + strict types).`,
+        );
         return;
     }
-    fs.mkdirSync(path.dirname(OUT_CSS), { recursive: true });
-    fs.writeFileSync(OUT_CSS, normalizedCss, 'utf8');
-    fs.writeFileSync(OUT_TYPES, dts.replace(/\r\n/g, '\n'), 'utf8');
+    writeIfChanged(OUT_CSS, css);
+    writeIfChanged(OUT_TYPES, dts);
+    for (const entry of entries) {
+        writeIfChanged(entry.outPath, entry.css);
+    }
+    const maxEntryKb = entries.reduce((max, e) => Math.max(max, e.budget.rawKb), 0);
+    const minEntryKb = entries.reduce((min, e) => Math.min(min, e.budget.rawKb), Infinity);
     console.log(
-        `Built ${path.relative(ROOT, OUT_CSS)} (${budget.rawBytes} bytes / ${budget.rawKb} KB raw, ${budget.gzipKb} KB gzip)`,
+        `Built ${path.relative(ROOT, OUT_CSS)} (${budget.rawKb} KB raw, ${budget.gzipKb} KB gzip, templates ${budget.layerSummary.templateAndSlotPct}% / utilities ${budget.layerSummary.utilityPct}%) + ${entries.length} split entries (${minEntryKb}..${maxEntryKb} KB minified)`,
     );
 }
 
-const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
-if (isMain) {
-    const checkOnly = process.argv.includes('--check');
-    const watch = process.argv.includes('--watch');
-    runOnce({ checkOnly });
-    if (watch && !checkOnly) {
-        let timer;
-        const rebuild = () => {
-            clearTimeout(timer);
-            timer = setTimeout(() => {
-                try {
-                    runOnce();
-                } catch (err) {
-                    console.error(err instanceof Error ? err.message : String(err));
-                }
-            }, 60);
-        };
-        fs.watch(STARFALL_DIR, { recursive: true }, rebuild);
-        console.log(`Watching ${path.relative(ROOT, STARFALL_DIR)} for StarfallCSS changes...`);
+function runWatch() {
+    runBuild({ watch: true });
+    let timer;
+    const trigger = () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+            try {
+                runBuild({ watch: true });
+            } catch (err) {
+                console.error(err instanceof Error ? err.message : String(err));
+            }
+        }, 120);
+    };
+    const watchers = [
+        fs.watch(STARFALL_DIR, { recursive: true }, trigger),
+        fs.watch(path.join(ROOT, 'assets', 'webview'), { recursive: false }, (_event, name) => {
+            if (name && name !== 'xlide.starfall.css' && /\.(html|js)$/i.test(name)) {
+                trigger();
+            }
+        }),
+    ];
+    console.log('[starfall] watching src/webview/starfall and assets/webview...');
+    process.on('SIGINT', () => {
+        for (const watcher of watchers) {
+            watcher.close();
+        }
+        process.exit(0);
+    });
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+    const args = new Set(process.argv.slice(2));
+    if (args.has('--watch')) {
+        runWatch();
+    } else {
+        runBuild({ check: args.has('--check') });
     }
 }

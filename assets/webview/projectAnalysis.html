@@ -15,12 +15,12 @@
                 <div class="subtle" aria-live="polite">Last analysis: <time id="lastAnalyzedAt" datetime="{{lastAnalyzedAt}}">{{lastAnalysisLabel}}</time></div>
             </div>
             <div class="headerActions">
-                <button class="actionButton" id="runAnalysis" type="button" {{runAnalysisDisabled}}>Run Analysis</button>
-                <button class="actionButton" id="analysisSettings" type="button">Analysis Settings</button>
-                <button class="actionButton" id="copyReport" type="button">Copy Report</button>
-                <button class="actionButton" id="copyJson" type="button">Copy JSON</button>
-                <button class="actionButton" id="exportReport" type="button">Export Report</button>
-                <button class="actionButton" id="exportJson" type="button">Export JSON</button>
+                <button data-sf="xlide-btn" id="runAnalysis" type="button" {{runAnalysisDisabled}}>Run Analysis</button>
+                <button data-sf="xlide-btn" id="analysisSettings" type="button">Analysis Settings</button>
+                <button data-sf="xlide-btn" id="copyReport" type="button">Copy Report</button>
+                <button data-sf="xlide-btn" id="copyJson" type="button">Copy JSON</button>
+                <button data-sf="xlide-btn" id="exportReport" type="button">Export Report</button>
+                <button data-sf="xlide-btn" id="exportJson" type="button">Export JSON</button>
             </div>
         </header>
         <section class="stats" aria-label="Analysis summary">
@@ -48,14 +48,14 @@
             </main>
         </div>
     </div>
-    <div class="contextMenu" id="rowContextMenu" hidden>
+    <div class="contextMenu" data-sf="xlide-menu floating" id="rowContextMenu" hidden>
         <button type="button" data-context-action="askCopilot">Ask Copilot</button>
         <div class="contextItemWithSubmenu" id="quickFixMenuItem">
             <button type="button" data-context-action="quickFix">
                 <span>Quick Fix</span>
                 <span class="submenuChevron" aria-hidden="true">&gt;</span>
             </button>
-            <div class="contextSubmenu" id="quickFixSubmenu" hidden></div>
+            <div class="contextSubmenu" data-sf="xlide-menu" id="quickFixSubmenu" hidden></div>
         </div>
         <div class="contextDivider" id="suppressionDivider"></div>
         <button type="button" data-context-action="suppressBlock" data-suppress-scope="block">Ignore Block</button>
@@ -65,20 +65,20 @@
         <button type="button" data-context-action="setRuleTrackingProject" id="trackingProjectAction">Untrack In Project</button>
         <button type="button" data-context-action="setRuleTrackingGlobal" id="trackingGlobalAction">Untrack Globally</button>
     </div>
-    <div class="settingsBackdrop" id="analysisSettingsDialog" hidden>
-        <section class="settingsDialog" role="dialog" aria-modal="true" aria-labelledby="analysisSettingsTitle">
-            <div class="settingsHeader">
+    <div class="settingsBackdrop" data-sf="xlide-dialog-backdrop" id="analysisSettingsDialog" hidden>
+        <section class="settingsDialog" data-sf="xlide-dialog editor" role="dialog" aria-modal="true" aria-labelledby="analysisSettingsTitle">
+            <div class="settingsHeader" data-sf="@header">
                 <h2 id="analysisSettingsTitle">Analysis Settings</h2>
-                <button class="secondaryButton" id="closeAnalysisSettings" type="button">Close</button>
+                <button data-sf="xlide-btn secondary" id="closeAnalysisSettings" type="button">Close</button>
             </div>
-            <div class="settingsBody">
+            <div class="settingsBody" data-sf="@body">
                 <section class="settingsSection">
                     <div class="settingsSectionHeader">
                         <div>
                             <h3>Project Untracked Rules</h3>
                             <div class="settingsSource">Source: {{rulesSourceLabel}}</div>
                         </div>
-                        <button class="secondaryButton settingsResetButton" type="button" data-reset-analysis="rules" {{rulesResetDisabled}}>Track All</button>
+                        <button class="settingsResetButton" data-sf="xlide-btn secondary" type="button" data-reset-analysis="rules" {{rulesResetDisabled}}>Track All</button>
                     </div>
                     <div id="projectUntrackedRules">{{projectUntrackedRules}}</div>
                 </section>

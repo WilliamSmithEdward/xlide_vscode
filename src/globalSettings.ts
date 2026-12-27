@@ -62,6 +62,7 @@ interface XlideGlobalSettingValues {
     'formRun.injectShowMacro': FormRunInjectShowMacro;
     'agent.showWriteDiffs': boolean;
     'agent.mirrorMcpEdits': boolean;
+    'codeLens.enabled': boolean;
     'diagnostics.enabled': boolean;
     'editor.blockLayout': VbaSmartBlockLayout;
     'editor.declareVariablePosition': DeclareVariablePosition;
@@ -286,6 +287,18 @@ const XLIDE_GLOBAL_SETTINGS: {
             section: 'editor',
             label: 'Mirror MCP Server Edits',
             description: 'Show the edits the xlide-mcp server makes to a file this window shows the way XLIDE shows its own agent tools\' writes: the modules reload, and with Review Agent Writes on, each module the server wrote gets a before/after diff and Keep / Revert in the XLIDE tree. The server writes in its own process, so without this its edits show no diff and no Revert. The window listens on a local port, behind a random token kept in a file only you can read. Turn off to close the port.',
+            control: { kind: 'boolean' },
+        },
+    },
+    'codeLens.enabled': {
+        defaultValue: () => true,
+        normalize: normalizeBoolean(true),
+        validate: expectBoolean,
+        manifest: { type: 'boolean' },
+        webviewCard: {
+            section: 'editor',
+            label: 'CodeLens Enabled',
+            description: 'Show inline reference counts and Run test CodeLens annotations above VBA procedures. Turn off to hide all VBA CodeLenses.',
             control: { kind: 'boolean' },
         },
     },
@@ -684,6 +697,10 @@ function xlideOfficeReopenModeFromConfig(config: vscode.WorkspaceConfiguration) 
 
 function xlideOfficeReopenReadOnlyAfterSaveFromConfig(config: vscode.WorkspaceConfiguration) {
     return xlideGlobalSettingFromConfig(config, 'officeIntegration.reopenReadOnlyAfterSave');
+}
+
+function xlideCodeLensEnabledFromConfig(config: vscode.WorkspaceConfiguration) {
+    return xlideGlobalSettingFromConfig(config, 'codeLens.enabled');
 }
 
 function xlideDiagnosticsEnabledFromConfig(config: vscode.WorkspaceConfiguration) {
@@ -1095,6 +1112,7 @@ export {
     xlideOfficeReopenModeFromConfig,
     xlideOfficeReopenReadOnlyAfterSaveFromConfig,
     xlideAnalysisIgnoreFilesOutsideTreeFromConfig,
+    xlideCodeLensEnabledFromConfig,
     xlideDiagnosticsEnabledFromConfig,
     xlideDocsEnabledFromConfig,
     xlideDocsMetadataGlobFromConfig,

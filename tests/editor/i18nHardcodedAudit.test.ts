@@ -32,8 +32,14 @@ const SRC_EXCLUDED_DIR_PREFIXES = ['analyzer/', 'test/', 'vba/', 'util/'];
 const ZERO_HARDCODED_REQUIRED_FILES: readonly string[] = [
     'assets/webview/moduleDependencyGraph.js',
     'assets/webview/projectHealth.js',
+    'assets/webview/objectBrowser.js',
     'src/moduleDependencyGraphWebview.ts',
     'src/projectHealthWebview.ts',
+    'src/vbaObjectBrowserWebview.ts',
+    'src/vbaCodeLensProvider.ts',
+    'src/vbaCodeTagsView.ts',
+    'src/vbaGitBlame.ts',
+    'src/vbaRegionsView.ts',
     'src/commands/productivityCommands.ts',
     'src/vbaCallHierarchy.ts',
 ];

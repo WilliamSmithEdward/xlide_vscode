@@ -1072,10 +1072,10 @@ describe('formDesigner.js markup-caret-to-canvas selection sync (#543)', () => {
 
         // Verify markupError / markupOk messages show and hide the error banner.
         rerendered.sendHostMessage({ type: 'markupError', message: 'Parse error' });
-        expect(rerendered.markupError.style.display).toBe('block');
+        expect(rerendered.markupError.hidden).toBe(false);
         expect(rerendered.markupError.textContent).toBe('Parse error');
         rerendered.sendHostMessage({ type: 'markupOk' });
-        expect(rerendered.markupError.style.display).toBe('none');
+        expect(rerendered.markupError.hidden).toBe(true);
     });
 
     it('syncs VB6 header blocks including control arrays and ignores nested BeginProperty Index', () => {

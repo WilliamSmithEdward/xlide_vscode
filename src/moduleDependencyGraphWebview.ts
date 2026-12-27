@@ -4,12 +4,14 @@ import {
     type ModuleDependencyGraph,
 } from './vbaCallGraph';
 import { escapeAttr, escapeHtml, scriptJson } from './webview/html';
+import { sf } from './webview/sf';
 import { renderWebviewErrorPageHtml, statHtml } from './webview/page';
 import {
     bindWebviewLanguageRefresh,
     bridgeWebviewMessages,
     createWebviewPanelRegistry,
     createXlideWebviewPanel,
+    pickPanelEntryForRetarget,
     registerOwnedPanel,
     safePostWebviewMessage,
 } from './webview/panelRegistry';
@@ -60,6 +62,7 @@ interface ModuleDependencyGraphMessage {
 interface OpenModuleDependencyGraphPanelEntry {
     panel: vscode.WebviewPanel;
     options: ModuleDependencyGraphOptions;
+    getFilePath: () => string;
     setData: (data: ModuleDependencyGraphData) => void;
     postModel: () => Promise<void>;
     showErrorPage: (error: string) => void;
@@ -67,6 +70,32 @@ interface OpenModuleDependencyGraphPanelEntry {
 
 const openModuleDependencyGraphPanels =
     createWebviewPanelRegistry<OpenModuleDependencyGraphPanelEntry>();
+
+export function hasOpenModuleDependencyGraphPanels(): boolean {
+    return openModuleDependencyGraphPanels.size() > 0;
+}
+
+export async function retargetOpenModuleDependencyGraph(
+    data: ModuleDependencyGraphData,
+    options?: ModuleDependencyGraphOptions,
+): Promise<boolean> {
+    const target = pickPanelEntryForRetarget(openModuleDependencyGraphPanels, data.filePath);
+    if (!target) {
+        return false;
+    }
+    const previousFilePath = target.getFilePath();
+    if (options) {
+        target.options = options;
+    }
+    target.setData(data);
+    openModuleDependencyGraphPanels.rekey(previousFilePath, data.filePath, target);
+    try {
+        await target.postModel();
+    } catch (err) {
+        target.showErrorPage(errorMessage(err));
+    }
+    return true;
+}
 
 export function computeModuleDependencyGraphStats(
     graph: ModuleDependencyGraph,
@@ -210,7 +239,7 @@ export function renderModuleDependencyGraphHtml(
     const hasCycles = data.graph.cycles.length > 0;
     const initialStageContent =
         data.graph.nodes.length === 0
-            ? `<div class="emptyState">${escapeHtml(uiT('ui.webviews.depGraph.emptyGraph'))}</div>`
+            ? `<div data-sf="${sf('xlide-empty')}">${escapeHtml(uiT('ui.webviews.depGraph.emptyGraph'))}</div>`
             : '';
 
     return renderStarfallWebviewHtml({
@@ -245,8 +274,11 @@ export function renderModuleDependencyGraphHtml(
             zoomFitLabel: escapeHtml(uiT('ui.webviews.depGraph.zoomFit')),
             zoomLevelAria: escapeAttr(uiT('ui.webviews.depGraph.zoomLevelAria')),
             legendCycleLabel: escapeHtml(uiT('ui.webviews.depGraph.legendCycle')),
+            legendCycleTitle: escapeAttr(uiT('ui.webviews.depGraph.legendCycleTitle')),
             legendHubLabel: escapeHtml(uiT('ui.webviews.depGraph.legendHub')),
+            legendHubTitle: escapeAttr(uiT('ui.webviews.depGraph.legendHubTitle')),
             legendIsolatedLabel: escapeHtml(uiT('ui.webviews.depGraph.legendIsolated')),
+            legendIsolatedTitle: escapeAttr(uiT('ui.webviews.depGraph.legendIsolatedTitle')),
             graphAria: escapeAttr(uiT('ui.webviews.depGraph.graphAria')),
             initialStageContent,
             inspectorAria: escapeAttr(uiT('ui.webviews.depGraph.inspectorAria')),
@@ -333,6 +365,7 @@ export function openModuleDependencyGraph(
     const entry: OpenModuleDependencyGraphPanelEntry = {
         panel,
         options,
+        getFilePath: () => currentData.filePath,
         setData: (nextData) => {
             currentData = {
                 ...nextData,
@@ -423,7 +456,9 @@ export function openModuleDependencyGraph(
     const panelDisposables = [messageSub, languageSub];
     registerOwnedPanel(context.subscriptions, panel, () => {
         disposed = true;
-        openModuleDependencyGraphPanels.delete(data.filePath);
+        if (openModuleDependencyGraphPanels.get(currentData.filePath) === entry) {
+            openModuleDependencyGraphPanels.delete(currentData.filePath);
+        }
         disposeAll(panelDisposables);
     });
 

@@ -32,6 +32,7 @@ import {
 import { measurePerformance, startPerformanceTrace } from './performanceTrace';
 import { escapeAttr, escapeHtml, randomNonce, scriptJson } from './webview/html';
 import { webviewHeadHtml } from './webview/page';
+import { sf, sfSlot } from './webview/sf';
 import { getStarfallCss } from './webview/starfallCss';
 import { errorMessage } from './util/errors';
 import { fileExists } from './util/fs';
@@ -439,7 +440,7 @@ function renderXlideSidebarHtml(sections: readonly XlideSidebarNode[], page: Xli
 <head>
     ${webviewHeadHtml(nonce, 'XLIDE')}
     <style nonce="${nonce}">
-${getStarfallCss()}
+${getStarfallCss('sidebar')}
     </style>
 </head>
 <body data-sf="xlide-sidebar-page">
@@ -791,7 +792,7 @@ function renderSection(section: XlideSidebarNode, page: XlideSidebarPageOptions)
         ? children.map((node) => isActionSection && node.kind === 'action'
             ? renderActionNode(node)
             : renderSidebarNode(node)).join('')
-        : `<div class="empty">${escapeHtml(uiT('ui.views.sidebar.noItems'))}</div>`}
+        : `<div data-sf="${sf('xlide-empty')}">${escapeHtml(uiT('ui.views.sidebar.noItems'))}</div>`}
         </div>
     </section>${dialogs}`;
 }
@@ -826,19 +827,21 @@ function renderAgentInstructionsDialog(mcpEditMirror: boolean | undefined): stri
                 <span class="agentStatus" id="agent-mcp-mirror-status" role="status"></span>
             </div>`;
     const closeLabel = uiT('ui.views.sidebar.dialogClose');
-    return `<div class="dialogBackdrop" id="agent-instructions-dialog" data-dialog hidden>
-        <div class="dialogCard agentCard" role="dialog" aria-modal="true" aria-labelledby="agent-instructions-title" aria-describedby="agent-instructions-steps">
-            <div class="dialogHead">
+    return `<div class="dialogBackdrop" data-sf="${sf('xlide-dialog-backdrop')}" id="agent-instructions-dialog" data-dialog hidden>
+        <div class="dialogCard" data-sf="${sf('xlide-dialog')}" role="dialog" aria-modal="true" aria-labelledby="agent-instructions-title" aria-describedby="agent-instructions-steps">
+            <div class="dialogHead" data-sf="${sfSlot<'xlide-dialog'>('@header')}">
                 <div class="dialogTitle" id="agent-instructions-title">${escapeHtml(uiT('ui.views.sidebar.agentDialogTitle'))}</div>
                 <button class="dialogClose" type="button" data-dialog-close aria-label="${escapeAttr(closeLabel)}" title="${escapeAttr(uiT('ui.views.sidebar.dialogCloseEsc'))}">&times;</button>
             </div>
-            <ol class="agentSteps" id="agent-instructions-steps">${steps}</ol>${mirror}
-            <label class="agentTextLabel" for="agent-instructions-text">${escapeHtml(uiT('ui.views.sidebar.agentInstructionsForAgent'))}</label>
-            <textarea class="agentText" id="agent-instructions-text" readonly spellcheck="false">${escapeHtml(AGENT_INSTRUCTIONS)}</textarea>
-            <div class="agentActions">
-                <button type="button" data-agent-copy data-dialog-focus>${escapeHtml(uiT('ui.views.sidebar.dialogCopy'))}</button>
-                <button class="secondary" type="button" data-dialog-close>${escapeHtml(closeLabel)}</button>
-                <span class="agentStatus" id="agent-instructions-status" role="status"></span>
+            <div class="dialogBody" data-sf="${sfSlot<'xlide-dialog'>('@body')}">
+                <ol class="agentSteps" id="agent-instructions-steps">${steps}</ol>${mirror}
+                <label class="agentTextLabel" for="agent-instructions-text">${escapeHtml(uiT('ui.views.sidebar.agentInstructionsForAgent'))}</label>
+                <textarea class="agentText" data-sf="${sf('xlide-input')}" id="agent-instructions-text" readonly spellcheck="false">${escapeHtml(AGENT_INSTRUCTIONS)}</textarea>
+                <div class="agentActions">
+                    <button data-sf="${sf('xlide-btn', 'primary')}" type="button" data-agent-copy data-dialog-focus>${escapeHtml(uiT('ui.views.sidebar.dialogCopy'))}</button>
+                    <button data-sf="${sf('xlide-btn', 'secondary')}" type="button" data-dialog-close>${escapeHtml(closeLabel)}</button>
+                    <span class="agentStatus" id="agent-instructions-status" role="status"></span>
+                </div>
             </div>
         </div>
     </div>`;
@@ -856,7 +859,7 @@ function renderSidebarNode(node: XlideSidebarNode): string {
 
 function renderActionNode(node: XlideSidebarNode): string {
     if (node.dialog) {
-        return `<button class="actionCard secondary" type="button" data-dialog-open="${escapeAttr(dialogId(node.dialog))}" aria-haspopup="dialog" title="${escapeAttr(node.tooltip ?? node.label)}">
+        return `<button class="actionCard" data-sf="${sf('xlide-btn', 'secondary')}" type="button" data-dialog-open="${escapeAttr(dialogId(node.dialog))}" aria-haspopup="dialog" title="${escapeAttr(node.tooltip ?? node.label)}">
         <div class="label">${escapeHtml(node.label)}</div>
     </button>`;
     }
@@ -866,7 +869,7 @@ function renderActionNode(node: XlideSidebarNode): string {
     const command = node.command && !node.disabled
         ? ` data-command="${commandAttr(node.command)}"`
         : ' disabled';
-    return `<button class="actionCard secondary"${command} title="${escapeAttr(node.tooltip ?? node.label)}">
+    return `<button class="actionCard" data-sf="${sf('xlide-btn', 'secondary')}"${command} title="${escapeAttr(node.tooltip ?? node.label)}">
         <div class="label">${escapeHtml(node.label)}</div>
         ${node.description ? `<div class="description">${escapeHtml(node.description)}</div>` : ''}
     </button>`;
@@ -887,7 +890,7 @@ function renderButtonOnlyRow(node: XlideSidebarNode): string {
         ? ` data-command="${commandAttr(node.command)}"`
         : ' disabled';
     return `<div class="row noDotRow buttonOnlyRow" title="${escapeAttr(node.tooltip ?? node.label)}">
-        <button class="secondary"${command}>${escapeHtml(node.label)}</button>
+        <button data-sf="${sf('xlide-btn', 'secondary')}"${command}>${escapeHtml(node.label)}</button>
     </div>`;
 }
 
@@ -897,7 +900,7 @@ function renderRowNode(node: XlideSidebarNode): string {
     const rowClass = showDot ? 'row' : 'row noDotRow';
     const commandTitle = node.command?.tooltip ?? node.command?.title ?? node.label;
     const command = node.command
-        ? `<button class="secondary"${node.disabled ? ' disabled' : ` data-command="${commandAttr(node.command)}"`}${commandButtonStateAttrs(node.command, commandTitle)}>${escapeHtml(node.command.title)}</button>`
+        ? `<button data-sf="${sf('xlide-btn', 'secondary')}"${node.disabled ? ' disabled' : ` data-command="${commandAttr(node.command)}"`}${commandButtonStateAttrs(node.command, commandTitle)}>${escapeHtml(node.command.title)}</button>`
         : '';
     const isProjectPathDesc = node.id === 'project.targetProject' && node.status === 'pass';
     return `<div class="${rowClass}" title="${escapeAttr(node.tooltip ?? node.label)}">

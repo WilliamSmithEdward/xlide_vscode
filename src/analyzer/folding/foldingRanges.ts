@@ -18,6 +18,24 @@ export interface VbaFoldingRange {
 	kind?: 'region';
 }
 
+/** A closed custom foldable VBA region (`'@Region` / `'@End Region`, `'#region` / `'#endregion`, or `Rem` aliases). */
+export interface VbaRegion {
+	/** Display label written after `'@Region` / `'#region` (optional leading `:` stripped), or `''` when unnamed. */
+	label: string;
+	/** 0-based inclusive start line. */
+	startLine: number;
+	/** 0-based inclusive end line. */
+	endLine: number;
+	/** 0-based character offset of the opening directive marker on `startLine`. */
+	startOffset: number;
+	/** 0-based character offset of the end of `startLine` (before any line break). */
+	headerEndOffset: number;
+	/** 0-based character offset of the end of `endLine` (before any line break). */
+	endOffset: number;
+	/** 0-based nesting depth strictly against closed enclosing regions. */
+	depth: number;
+}
+
 /** Which range stays where two cross: explicit regions over blocks, blocks over #If arms, arms over indentation. */
 const Rank = { Indentation: 0, Directive: 1, Block: 2, Region: 3 } as const;
 type Rank = (typeof Rank)[keyof typeof Rank];
@@ -30,10 +48,102 @@ interface Candidate extends VbaFoldingRange {
 /** Spaces a tab advances to, for reading indentation: VS Code's default tab size. */
 const TAB_SIZE = 4;
 const CASE_ARM = /^Case\b/i;
-const AT_REGION_OPEN = /^\s*'[ \t]*@Region(?:\s+.*|\s*)$/i;
-const AT_REGION_CLOSE = /^\s*'[ \t]*@End[ \t]+Region(?:\s+.*|\s*)$/i;
-const HASH_REGION_OPEN = /^\s*'[ \t]*#region(?:\s+.*|\s*)$/i;
-const HASH_REGION_CLOSE = /^\s*'[ \t]*#endregion(?:\s+.*|\s*)$/i;
+const POSSIBLE_REGION_LINE = /^[ \t]*(?:'(?!'')|Rem[ \t])/i;
+const AT_REGION_OPEN = /^[ \t]*(?:'(?!'')|Rem(?=[ \t]))[ \t]*@Region(?=$|[^A-Za-z0-9_])(.*)$/i;
+const AT_REGION_CLOSE = /^[ \t]*(?:'(?!'')|Rem(?=[ \t]))[ \t]*@End[ \t]*Region(?=$|[^A-Za-z0-9_])/i;
+const HASH_REGION_OPEN = /^[ \t]*(?:'(?!'')|Rem(?=[ \t]))[ \t]*#region(?=$|[^A-Za-z0-9_])(.*)$/i;
+const HASH_REGION_CLOSE = /^[ \t]*(?:'(?!'')|Rem(?=[ \t]))[ \t]*#end[ \t]*region(?=$|[^A-Za-z0-9_])/i;
+
+/** True when `line` opens a custom foldable VBA region (`'@Region`, `'#region`, or `Rem` equivalents). */
+export function isVbaRegionStart(line: string): boolean {
+	if (!POSSIBLE_REGION_LINE.test(line)) { return false; }
+	return AT_REGION_OPEN.test(line) || HASH_REGION_OPEN.test(line);
+}
+
+/** True when `line` closes a custom foldable VBA region (`'@End Region`, `'@EndRegion`, `'#endregion`, `'#end region`, or `Rem` equivalents). */
+export function isVbaRegionEnd(line: string): boolean {
+	if (!POSSIBLE_REGION_LINE.test(line)) { return false; }
+	return AT_REGION_CLOSE.test(line) || HASH_REGION_CLOSE.test(line);
+}
+
+function cleanRegionLabel(rawRest: string | undefined): string {
+	const trimmed = (rawRest ?? '').trim();
+	return trimmed.startsWith(':') ? trimmed.slice(1).trim() : trimmed;
+}
+
+function lineTextEndOffset(source: string, lineStarts: readonly number[], lineIndex: number): number {
+	const nextStart = lineIndex + 1 < lineStarts.length ? lineStarts[lineIndex + 1] : source.length;
+	let end = nextStart;
+	if (end > lineStarts[lineIndex] && source.charCodeAt(end - 1) === 10) { end--; }
+	if (end > lineStarts[lineIndex] && source.charCodeAt(end - 1) === 13) { end--; }
+	return end;
+}
+
+/**
+ * Extracts all closed custom VBA regions in source order with their label, 0-based line/offset
+ * spans, and 0-based nesting depth. Unclosed regions are ignored and never inflate the depth of
+ * closed inner regions. Uses the same style-matched pairing as `vbaFoldingRanges`.
+ */
+export function extractVbaRegions(source: string): VbaRegion[] {
+	const lineStarts = lineStartOffsets(source);
+	const lines = source.split(/\r\n|\r|\n/);
+	const open: Array<{ line: number; style: RegionStyle; label: string }> = [];
+	const completed: VbaRegion[] = [];
+
+	const close = (style: RegionStyle, endLine: number): void => {
+		for (let i = open.length - 1; i >= 0; i--) {
+			if (open[i].style === style) {
+				const entry = open[i];
+				open.length = i;
+				if (endLine > entry.line) {
+					const rawLine = lines[entry.line] ?? '';
+					const leading = /^[ \t]*/.exec(rawLine)?.[0].length ?? 0;
+					completed.push({
+						label: entry.label,
+						startLine: entry.line,
+						endLine,
+						startOffset: lineStarts[entry.line] + leading,
+						headerEndOffset: lineTextEndOffset(source, lineStarts, entry.line),
+						endOffset: lineTextEndOffset(source, lineStarts, endLine),
+						depth: 0,
+					});
+				}
+				return;
+			}
+		}
+	};
+
+	for (let index = 0; index < lines.length; index++) {
+		const line = lines[index];
+		if (!POSSIBLE_REGION_LINE.test(line)) { continue; }
+		const atOpen = AT_REGION_OPEN.exec(line);
+		if (atOpen) {
+			open.push({ line: index, style: 'at', label: cleanRegionLabel(atOpen[1]) });
+			continue;
+		}
+		const hashOpen = HASH_REGION_OPEN.exec(line);
+		if (hashOpen) {
+			open.push({ line: index, style: 'hash', label: cleanRegionLabel(hashOpen[1]) });
+			continue;
+		}
+		if (AT_REGION_CLOSE.test(line)) {
+			close('at', index);
+		} else if (HASH_REGION_CLOSE.test(line)) {
+			close('hash', index);
+		}
+	}
+
+	completed.sort((a, b) => a.startLine - b.startLine || b.endLine - a.endLine);
+	const ancestors: VbaRegion[] = [];
+	for (const region of completed) {
+		while (ancestors.length > 0 && ancestors[ancestors.length - 1].endLine < region.startLine) {
+			ancestors.pop();
+		}
+		region.depth = ancestors.length;
+		ancestors.push(region);
+	}
+	return completed;
+}
 
 /**
  * The fold ranges of a module, nested and sorted by first line.
@@ -188,13 +298,13 @@ function addDirectiveRanges(
 
 type RegionStyle = 'at' | 'hash';
 
-/** Explicit comment region markers (`'@Region` / `'@End Region` and `'#region` / `'#endregion`). */
+/** Explicit comment region markers (`'@Region` / `'@End Region`, `'@EndRegion`, `'#region` / `'#endregion`, `'#end region`, and `Rem` equivalents). */
 function regionRanges(lines: readonly string[]): Candidate[] {
 	const ranges: Candidate[] = [];
 	const open: Array<{ line: number; style: RegionStyle }> = [];
 	for (let index = 0; index < lines.length; index++) {
 		const line = lines[index];
-		if (!line.includes("'")) { continue; }
+		if (!POSSIBLE_REGION_LINE.test(line)) { continue; }
 		if (AT_REGION_OPEN.test(line)) {
 			open.push({ line: index, style: 'at' });
 		} else if (HASH_REGION_OPEN.test(line)) {

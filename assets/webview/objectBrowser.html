@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    {{head}}
+    <style nonce="{{nonce}}">
+{{css}}
+    </style>
+</head>
+<body data-sf="xlide-object-browser-page">
+    <div class="shell">
+        <header class="header">
+            <div class="headerIdentity">
+                <h1 data-i18n="title">{{headingTitle}}</h1>
+                <div class="subtle" id="subtitle">{{subtitle}}</div>
+            </div>
+            <div class="headerActions">
+                <button data-sf="xlide-btn" id="refreshBtn" type="button" data-i18n="refresh"{{refreshDisabled}}>{{refreshLabel}}</button>
+            </div>
+        </header>
+        <div class="toolbar" role="toolbar" aria-label="{{toolbarAria}}">
+            <div class="toolbarControls">
+                <select class="librarySelect" data-sf="xlide-select" id="librarySelect" aria-label="{{librarySelectAria}}">
+                    {{libraryOptions}}
+                </select>
+                <input class="searchInput" data-sf="xlide-input" id="searchInput" type="search" placeholder="{{searchPlaceholder}}" aria-label="{{searchAria}}">
+                <div class="kindFilters" id="kindFilters" role="group" aria-label="{{kindFiltersAria}}">
+                    {{kindFilterButtons}}
+                </div>
+            </div>
+            <div class="countSummary" id="countSummary" aria-live="polite">{{countSummary}}</div>
+        </div>
+        <main class="workspace">
+            <section class="pane typesPane" aria-label="{{typesPaneAria}}">
+                <div class="paneHeader">
+                    <h2 class="paneTitle" id="typesPaneTitle" data-i18n="paneTypesTitle">{{typesPaneTitle}}</h2>
+                    <span class="paneBadge" id="typesCountBadge">{{typesCount}}</span>
+                </div>
+                <div class="listBox" id="typesList" role="listbox" tabindex="0" aria-label="{{typesPaneAria}}">
+                    {{initialTypesHtml}}
+                </div>
+            </section>
+            <section class="pane" aria-label="{{membersPaneAria}}">
+                <div class="paneHeader">
+                    <h2 class="paneTitle" id="membersPaneTitle">{{membersPaneTitle}}</h2>
+                    <span class="paneBadge" id="membersCountBadge">{{membersCount}}</span>
+                </div>
+                <div class="listBox" id="membersList" role="listbox" tabindex="0" aria-label="{{membersPaneAria}}">
+                    {{initialMembersHtml}}
+                </div>
+            </section>
+        </main>
+        <section class="detailStrip" id="detailStrip" aria-label="{{detailAria}}">
+            <div class="detailHeader">
+                <div class="detailIdentity">
+                    <div class="detailBreadcrumb" id="detailBreadcrumb">{{detailBreadcrumb}}</div>
+                    <div class="detailMeta" id="detailMeta">{{detailMetaHtml}}</div>
+                </div>
+                <div class="detailActions">
+                    <button data-sf="xlide-btn" id="copySignatureBtn" type="button" data-i18n="copySignature"{{copyDisabled}}>{{copySignatureLabel}}</button>
+                    <button data-sf="xlide-btn primary" id="goToDefinitionBtn" type="button" data-i18n="goToDefinition"{{goToDefDisabled}}>{{goToDefinitionLabel}}</button>
+                </div>
+            </div>
+            <pre class="detailSignature"><code id="detailSignature">{{detailSignature}}</code></pre>
+            <p class="detailDescription" id="detailDescription">{{detailDescription}}</p>
+        </section>
+    </div>
+    {{toastHtml}}
+    <script type="application/json" id="xlide-data">{{dataJson}}</script>
+    <script type="application/json" id="xlide-i18n">{{i18nJson}}</script>
+    <script nonce="{{nonce}}">{{commonScript}}</script>
+    <script nonce="{{nonce}}">{{toastScript}}</script>
+    <script nonce="{{nonce}}">
+{{js}}
+    </script>
+</body>
+</html>

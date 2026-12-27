@@ -52,6 +52,7 @@ export const SELECTED_PROJECT_STATE_KEY = 'xlide.sidebar.selectedProjectPath';
 let lastOpenedProjectPath: string | undefined;
 
 const targetInputsEmitter = new vscode.EventEmitter<void>();
+const selectedTargetProjectEmitter = new vscode.EventEmitter<string | undefined>();
 
 /**
  * Fires when a rung of the ladder the window itself keeps may have changed:
@@ -59,6 +60,13 @@ const targetInputsEmitter = new vscode.EventEmitter<void>();
  * the workspace's list of projects have events of their own.
  */
 export const onDidChangeProjectTargetInputs = targetInputsEmitter.event;
+
+/**
+ * Fires when the user explicitly changes (or clears) the sidebar Target File.
+ * Open project-scoped dashboard/inspector webviews subscribe here to retarget
+ * in place without reacting to normal text-editor tab switches.
+ */
+export const onDidChangeSelectedTargetProject = selectedTargetProjectEmitter.event;
 
 /** Records a project as the one most recently worked in. */
 export function noteProjectOpened(projectPath: string): void {
@@ -81,8 +89,15 @@ export async function storeSelectedProject(
     workspaceState: vscode.Memento | undefined,
     filePath: string | undefined,
 ): Promise<void> {
+    const previous = workspaceState?.get<string>(SELECTED_PROJECT_STATE_KEY);
     await workspaceState?.update(SELECTED_PROJECT_STATE_KEY, filePath);
     targetInputsEmitter.fire();
+    const unchanged =
+        previous === filePath
+        || (typeof previous === 'string' && typeof filePath === 'string' && sameProjectPath(previous, filePath));
+    if (!unchanged) {
+        selectedTargetProjectEmitter.fire(filePath);
+    }
 }
 
 /** The project of an XLIDE module or Power Query document, or undefined for anything else. */
