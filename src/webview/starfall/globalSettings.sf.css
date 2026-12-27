@@ -8,12 +8,7 @@
   }
 
   & .pageHeader {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: $space.4;
-    padding-bottom: 18px;
-    border-bottom: 1px solid $color.border;
+    @include xlide-page-header;
   }
 
   & h1,

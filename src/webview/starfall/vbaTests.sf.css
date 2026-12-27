@@ -7,12 +7,7 @@
   }
 
   & header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: $space.4;
-    border-bottom: 1px solid $color.border;
-    padding-bottom: $space.4;
+    @include xlide-page-header(flex-start, $space.4);
   }
 
   & h1 {
