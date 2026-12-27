@@ -43,6 +43,18 @@
     font-size: 11px;
     color: $color.muted;
   }
+
+  @variant danger {
+    @slot value {
+      color: $color.error-text;
+    }
+  }
+
+  @variant warn {
+    @slot value {
+      color: $color.warn-text;
+    }
+  }
 }
 
 @template xlide-error-box {

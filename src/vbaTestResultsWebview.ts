@@ -140,7 +140,7 @@ export function renderVbaTestResultsHtml(
     const isRunning = Boolean(options.isRunning);
     const rerunRunningAttrs = isRunning ? ' data-initial-running="true" disabled' : '';
     const rows = report.results.map((result, index) => `
-        <tr class="${escapeAttr(result.status)}">
+        <tr data-status="${escapeAttr(result.status)}">
             <td><span class="status">${escapeHtml(statusLabel(result.status))}</span></td>
             <td>
                 <button

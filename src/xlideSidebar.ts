@@ -780,12 +780,12 @@ function renderSection(section: XlideSidebarNode, page: XlideSidebarPageOptions)
         section.id === 'projectActions' ||
         section.id === 'settings' ||
         section.id === 'support';
-    const sectionClass = children.some((child) => child.kind === 'select') ? 'section hasCustomSelect' : 'section';
+    const hasCustomSelect = children.some((child) => child.kind === 'select');
     // A dialog sits beside its section, not inside it, so nothing clips it.
     const dialogs = children.some((node) => node.dialog === 'agentInstructions')
         ? renderAgentInstructionsDialog(page.mcpEditMirror)
         : '';
-    return `<section class="${sectionClass}" data-sf="${sf('xlide-card')}" aria-label="${escapeAttr(section.label)}">
+    return `<section class="section${hasCustomSelect ? ' hasCustomSelect' : ''}" data-sf="${sf('xlide-card')}" aria-label="${escapeAttr(section.label)}">
         <div class="sectionHeader" data-sf="${sfSlot<'xlide-card'>('@header')}">${escapeHtml(section.label)}</div>
         <div class="${isActionSection ? 'actionGrid' : 'sectionBody'}" data-sf="${sfSlot<'xlide-card'>('@body')}">
             ${children.length > 0
@@ -904,7 +904,7 @@ function renderRowNode(node: XlideSidebarNode): string {
         : '';
     const isProjectPathDesc = node.id === 'project.targetProject' && node.status === 'pass';
     return `<div class="${rowClass}" title="${escapeAttr(node.tooltip ?? node.label)}">
-        ${showDot ? `<span class="dot ${escapeAttr(status)}" aria-hidden="true"></span>` : ''}
+        ${showDot ? `<span class="dot" data-status="${escapeAttr(status)}" aria-hidden="true"></span>` : ''}
         <div class="rowText">
             <div class="label">${escapeHtml(node.label)}</div>
             ${node.description ? `<div class="description${isProjectPathDesc ? ' ltrPath' : ''}">${escapeHtml(node.description)}</div>` : ''}
@@ -926,7 +926,6 @@ function renderSelectNode(node: XlideSidebarNode): string {
     const status = node.status ?? 'unknown';
     const options = node.options ?? [];
     const showDot = false;
-    const rowClass = showDot ? 'row selectRow' : 'row selectRow noDotRow';
     const selectedValue = node.value ?? '';
     const selectedOption = options.find((option) => option.value === selectedValue);
     const selectedLabel = selectedOption?.label ?? node.description ?? node.label;
@@ -940,8 +939,8 @@ function renderSelectNode(node: XlideSidebarNode): string {
     const langAttrs = isLanguageSelect
         ? ` lang="${escapeAttr(langCode)}"`
         : '';
-    return `<div class="${rowClass}" title="${escapeAttr(node.tooltip ?? node.label)}">
-        ${showDot ? `<span class="dot ${escapeAttr(status)}" aria-hidden="true"></span>` : ''}
+    return `<div class="row selectRow${showDot ? '' : ' noDotRow'}" title="${escapeAttr(node.tooltip ?? node.label)}">
+        ${showDot ? `<span class="dot" data-status="${escapeAttr(status)}" aria-hidden="true"></span>` : ''}
         <div class="rowText">
             <div class="label">${escapeHtml(node.label)}</div>
             ${node.description ? `<div class="description${isTargetProjectPath ? ' ltrPath' : ''}"${langAttrs}>${escapeHtml(node.description)}</div>` : ''}

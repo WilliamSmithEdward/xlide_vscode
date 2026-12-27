@@ -59,7 +59,7 @@
     color: $color.editor-fg;
   }
 
-  & .badge.excel {
+  & .badge[data-source="excel-com"] {
     border-color: $color.pq-accent;
     color: $color.pq-ok-text;
   }

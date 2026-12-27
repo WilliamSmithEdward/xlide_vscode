@@ -189,9 +189,7 @@ function renderQueries() {
         const tip = q.name + ' (' + badge + ')' + (q.description ? '\n' + q.description : '');
         const depthAttr = ' data-depth="' + Math.min(depth, 8) + '"';
         return (
-            '<div class="q-item' +
-            (depth > 0 ? ' in-group' : '') +
-            '" data-sf="xlide-list-row" role="option" tabindex="0" aria-selected="' +
+            '<div class="q-item" data-sf="xlide-list-row" role="option" tabindex="0" aria-selected="' +
             (sel ? 'true' : 'false') +
             '" data-q="' +
             esc(q.name) +
@@ -543,7 +541,7 @@ function renderCenter() {
             p.source === 'excel-com'
                 ? i18n('sourceExcelCom', 'Excel COM')
                 : i18n('sourceOfflineLiteral', 'Offline literal');
-        const badgeClass = p.source === 'excel-com' ? 'badge excel' : 'badge';
+        const sourceAttr = p.source === 'excel-com' ? ' data-source="excel-com"' : '';
         const timingInfo =
             typeof p.elapsedMs === 'number'
                 ? ' | ' +
@@ -745,9 +743,9 @@ function renderCenter() {
             '<span id="previewCountText">' +
             esc(countSummary(displayRows)) +
             '</span>' +
-            '<span class="' +
-            badgeClass +
-            '">' +
+            '<span class="badge"' +
+            sourceAttr +
+            '>' +
             esc(sourceLabel) +
             '</span>' +
             '</div><table class="grid' +

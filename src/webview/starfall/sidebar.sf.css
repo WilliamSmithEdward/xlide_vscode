@@ -67,22 +67,22 @@
     box-shadow: 0 0 0 2px ($color.fg | alpha(10%));
   }
 
-  & .pass {
+  & .dot[data-status="pass"] {
     color: transparent;
     background: $color.success;
   }
 
-  & .warn {
+  & .dot[data-status="warn"] {
     color: transparent;
     background: $color.warn-queued;
   }
 
-  & .fail {
+  & .dot[data-status="fail"] {
     color: transparent;
     background: $color.fail;
   }
 
-  & .unknown {
+  & .dot[data-status="unknown"] {
     color: transparent;
     background: $color.muted;
   }

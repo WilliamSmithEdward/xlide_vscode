@@ -291,12 +291,12 @@
     min-width: 0;
   }
 
-  & .q-item.in-group {
+  & .q-item:not([data-depth="0"]) {
     padding-inline-start: $space.5;
     position: relative;
   }
 
-  & .q-item.in-group::before {
+  & .q-item:not([data-depth="0"])::before {
     content: "";
     position: absolute;
     inset-inline-start: 10px;
@@ -317,7 +317,7 @@
     unicode-bidi: isolate;
   }
 
-  & .q-item[aria-selected="true"].in-group::before {
+  & .q-item[aria-selected="true"]:not([data-depth="0"])::before {
     color: transparent;
     background: $color.surface-active-fg | alpha(45%);
   }

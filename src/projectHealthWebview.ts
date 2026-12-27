@@ -301,9 +301,9 @@ function ratingLabel(rating: ProcedureComplexity['rating']): string {
     return uiT('ui.webviews.projectHealth.rating.ok');
 }
 
-function healthStatHtml(value: string | number, label: string, extraClass = ''): string {
-    const classAttr = extraClass ? `stat ${extraClass}` : 'stat';
-    return `<div class="${classAttr}" data-sf="${sf('xlide-stat')}"><strong data-sf="${sfSlot<'xlide-stat'>('@value')}">${escapeHtml(String(value))}</strong><span data-sf="${sfSlot<'xlide-stat'>('@label')}">${escapeHtml(label)}</span></div>`;
+function healthStatHtml(value: string | number, label: string, variant?: 'danger' | 'warn'): string {
+    const statSf = variant ? sf('xlide-stat', variant) : sf('xlide-stat');
+    return `<div class="stat" data-sf="${statSf}"><strong data-sf="${sfSlot<'xlide-stat'>('@value')}">${escapeHtml(String(value))}</strong><span data-sf="${sfSlot<'xlide-stat'>('@label')}">${escapeHtml(label)}</span></div>`;
 }
 
 function ratingBadgeTone(rating: ProcedureComplexity['rating']): 'error' | 'warn' | 'success' {
@@ -344,17 +344,17 @@ export function renderProjectHealthHtml(
         healthStatHtml(
             stats.highRiskCount,
             uiT('ui.webviews.projectHealth.stat.highRisk'),
-            stats.highRiskCount > 0 ? 'stat-high' : '',
+            stats.highRiskCount > 0 ? 'danger' : undefined,
         ),
         healthStatHtml(
             stats.warningCount,
             uiT('ui.webviews.projectHealth.stat.warnings'),
-            stats.warningCount > 0 ? 'stat-warn' : '',
+            stats.warningCount > 0 ? 'warn' : undefined,
         ),
         healthStatHtml(
             stats.missingOptionExplicitCount,
             uiT('ui.webviews.projectHealth.stat.missingOptionExplicit'),
-            stats.missingOptionExplicitCount > 0 ? 'stat-warn' : '',
+            stats.missingOptionExplicitCount > 0 ? 'warn' : undefined,
         ),
         healthStatHtml(
             stats.averageComplexityLabel,
