@@ -387,14 +387,14 @@ function renderDiagnosticsPanel() {
     const warns = lastDiagnostics.filter((d) => d.severity === 'warning').length;
     if (lastDiagnostics.length === 0) {
         badge.textContent = i18n('zeroIssues', '0 issues');
-        list.classList.add('hidden');
-        if (sash) sash.classList.add('hidden');
+        list.hidden = true;
+        if (sash) sash.hidden = true;
         list.innerHTML = '';
         return;
     }
     badge.textContent = errs + ' err, ' + warns + ' warn (' + lastDiagnostics.length + ' total)';
-    list.classList.remove('hidden');
-    if (sash) sash.classList.remove('hidden');
+    list.hidden = false;
+    if (sash) sash.hidden = false;
     list.textContent = '';
     const diagFrag = document.createDocumentFragment();
     for (const d of lastDiagnostics) {
@@ -1092,8 +1092,8 @@ function renderCenter() {
         '<textarea id="codeEditor" data-sf="xlide-textarea" dir="ltr" class="code-area" aria-label="Power Query M formula" spellcheck="false">' +
         esc(draftFormula) +
         '</textarea>' +
-        '<div id="sashDiag" class="sash sash-h diag-sash hidden" role="separator" aria-orientation="horizontal" aria-label="Resize diagnostics panel" tabindex="0" title="Drag to resize diagnostics panel (double-click to reset)"><span class="sash-grip" aria-hidden="true"><svg width="20" height="6" viewBox="0 0 20 6" fill="currentColor"><circle cx="4" cy="3" r="1.1"/><circle cx="10" cy="3" r="1.1"/><circle cx="16" cy="3" r="1.1"/></svg></span></div>' +
-        '<div id="diagList" class="diag-list hidden"></div>';
+        '<div id="sashDiag" class="sash sash-h diag-sash" role="separator" aria-orientation="horizontal" aria-label="Resize diagnostics panel" tabindex="0" title="Drag to resize diagnostics panel (double-click to reset)" hidden><span class="sash-grip" aria-hidden="true"><svg width="20" height="6" viewBox="0 0 20 6" fill="currentColor"><circle cx="4" cy="3" r="1.1"/><circle cx="10" cy="3" r="1.1"/><circle cx="16" cy="3" r="1.1"/></svg></span></div>' +
+        '<div id="diagList" class="diag-list" hidden></div>';
     wireDiagSash();
     const ta = $('codeEditor');
     ta.addEventListener('input', () => {

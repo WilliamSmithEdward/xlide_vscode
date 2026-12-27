@@ -86,8 +86,7 @@
       "content": [
         "assets/webview/globalSettings.html",
         "assets/webview/globalSettings.js",
-        "src/globalSettingsWebview.ts",
-        "src/webview/page.ts"
+        "src/globalSettingsWebview.ts"
       ],
       "minify": true,
       "treeShakeTemplates": true,
@@ -107,9 +106,9 @@
       "content": [
         "assets/webview/projectAnalysis.html",
         "assets/webview/projectAnalysis.js",
-        "src/projectAnalysisWebview.ts",
-        "src/webview/page.ts"
+        "src/projectAnalysisWebview.ts"
       ],
+      "safelist": ["xlide-toast", "xlide-stat"],
       "minify": true,
       "treeShakeTemplates": true,
       "budget": { "maxKb": 31, "maxGzipKb": 6.5 }
@@ -120,9 +119,9 @@
       "content": [
         "assets/webview/moduleDependencyGraph.html",
         "assets/webview/moduleDependencyGraph.js",
-        "src/moduleDependencyGraphWebview.ts",
-        "src/webview/page.ts"
+        "src/moduleDependencyGraphWebview.ts"
       ],
+      "safelist": ["xlide-toast", "xlide-stat"],
       "minify": true,
       "treeShakeTemplates": true,
       "budget": { "maxKb": 36, "maxGzipKb": 6.5 }
@@ -133,9 +132,9 @@
       "content": [
         "assets/webview/projectHealth.html",
         "assets/webview/projectHealth.js",
-        "src/projectHealthWebview.ts",
-        "src/webview/page.ts"
+        "src/projectHealthWebview.ts"
       ],
+      "safelist": ["xlide-toast"],
       "minify": true,
       "treeShakeTemplates": true,
       "budget": { "maxKb": 29, "maxGzipKb": 5.5 }
@@ -146,9 +145,9 @@
       "content": [
         "assets/webview/objectBrowser.html",
         "assets/webview/objectBrowser.js",
-        "src/vbaObjectBrowserWebview.ts",
-        "src/webview/page.ts"
+        "src/vbaObjectBrowserWebview.ts"
       ],
+      "safelist": ["xlide-toast"],
       "minify": true,
       "treeShakeTemplates": true,
       "budget": { "maxKb": 30, "maxGzipKb": 5.5 }
@@ -156,12 +155,8 @@
     {
       "name": "vbaTests",
       "out": "assets/webview/css/vbaTests.css",
-      "content": [
-        "assets/webview/vbaTests.html",
-        "assets/webview/vbaTests.js",
-        "src/vbaTestsWebview.ts",
-        "src/webview/page.ts"
-      ],
+      "content": ["assets/webview/vbaTests.html", "assets/webview/vbaTests.js", "src/vbaTestsWebview.ts"],
+      "safelist": ["xlide-toast"],
       "minify": true,
       "treeShakeTemplates": true,
       "budget": { "maxKb": 21, "maxGzipKb": 4.5 }
@@ -172,9 +167,9 @@
       "content": [
         "assets/webview/vbaTestResults.html",
         "assets/webview/vbaTestResults.js",
-        "src/vbaTestResultsWebview.ts",
-        "src/webview/page.ts"
+        "src/vbaTestResultsWebview.ts"
       ],
+      "safelist": ["xlide-toast"],
       "minify": true,
       "treeShakeTemplates": true,
       "budget": { "maxKb": 21, "maxGzipKb": 4.5 }
@@ -182,12 +177,7 @@
     {
       "name": "moduleSync",
       "out": "assets/webview/css/moduleSync.css",
-      "content": [
-        "assets/webview/moduleSync.html",
-        "assets/webview/moduleSync.js",
-        "src/moduleSyncWebview.ts",
-        "src/webview/page.ts"
-      ],
+      "content": ["assets/webview/moduleSync.html", "assets/webview/moduleSync.js", "src/moduleSyncWebview.ts"],
       "minify": true,
       "treeShakeTemplates": true,
       "budget": { "maxKb": 29, "maxGzipKb": 6 }
@@ -195,12 +185,7 @@
     {
       "name": "moduleSearch",
       "out": "assets/webview/css/moduleSearch.css",
-      "content": [
-        "assets/webview/moduleSearch.html",
-        "assets/webview/moduleSearch.js",
-        "src/moduleSearchPanel.ts",
-        "src/webview/page.ts"
-      ],
+      "content": ["assets/webview/moduleSearch.html", "assets/webview/moduleSearch.js", "src/moduleSearchPanel.ts"],
       "minify": true,
       "treeShakeTemplates": true,
       "budget": { "maxKb": 21, "maxGzipKb": 4.5 }
@@ -208,12 +193,7 @@
     {
       "name": "shapeEditor",
       "out": "assets/webview/css/shapeEditor.css",
-      "content": [
-        "assets/webview/shapeEditor.html",
-        "assets/webview/shapeEditor.js",
-        "src/shapeEditor.ts",
-        "src/webview/page.ts"
-      ],
+      "content": ["assets/webview/shapeEditor.html", "assets/webview/shapeEditor.js", "src/shapeEditor.ts"],
       "minify": true,
       "treeShakeTemplates": true,
       "budget": { "maxKb": 25, "maxGzipKb": 4.5 }
@@ -225,8 +205,7 @@
         "assets/webview/pqEditor.html",
         "assets/webview/pqEditor.js",
         "src/powerQuery/pqEditorHtml.ts",
-        "src/powerQuery/pqEditorWebview.ts",
-        "src/webview/page.ts"
+        "src/powerQuery/pqEditorWebview.ts"
       ],
       "minify": true,
       "treeShakeTemplates": true,

@@ -480,8 +480,4 @@
   & .code-toolbar-actions {
     @include xlide-flex-wrap(6px);
   }
-
-  & .hidden {
-    display: none;
-  }
 }

@@ -5402,10 +5402,6 @@
     gap: 6px;
   }
 
-  [data-sf~="xlide-pq-page"] .hidden {
-    display: none;
-  }
-
   [data-sf~="xlide-pq-page"] .ribbon {
     display: flex;
     flex-wrap: wrap;
