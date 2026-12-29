@@ -1,5 +1,5 @@
 import { describe, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { formatVbaModule } from '../../src/analyzer/format/formatModule';
 import { tokenize } from '../../src/analyzer/lexer/tokenize';
 import { parseModule } from '../../src/analyzer/parser/parseModule';
@@ -41,8 +41,8 @@ const vbaSource = fc
 	.map((lines) => lines.map(([line, eol]) => line + eol).join(''));
 
 describe('VBA lexer', () => {
-	it('reproduces the source exactly from its tokens', () => {
-		fc.assert(fc.property(vbaSource, (source) => {
+	it('reproduces the source exactly from its tokens', async () => {
+		await fc.assert(fc.property(vbaSource, (source) => {
 			const tokens = tokenize(source);
 			// Input that is trivia alone (whitespace, a bare ` _`) has no token to
 			// carry it, and the lexer returns none (tokenize.ts, at end of input).
@@ -67,8 +67,8 @@ describe('VBA lexer', () => {
 });
 
 describe('VBA parser', () => {
-	it('parses any module without throwing', () => {
-		fc.assert(fc.property(vbaSource, (source) => {
+	it('parses any module without throwing', async () => {
+		await fc.assert(fc.property(vbaSource, (source) => {
 			parseModule(source);
 		}), propertySettings());
 	});
@@ -77,8 +77,8 @@ describe('VBA parser', () => {
 describe('VBA formatter', () => {
 	const options = fc.record({ tabSize: fc.integer({ min: 0, max: 8 }), insertSpaces: fc.boolean() });
 
-	it('formats formatted text to itself', () => {
-		fc.assert(fc.property(vbaSource, options, (source, chosen) => {
+	it('formats formatted text to itself', async () => {
+		await fc.assert(fc.property(vbaSource, options, (source, chosen) => {
 			const once = formatVbaModule(source, chosen).text;
 			if (once === undefined) {
 				return;
@@ -134,8 +134,8 @@ describe('VB6 form header', () => {
 		return damageable ? text.slice(0, cut) + junk + text.slice(cut + 1) : text;
 	});
 
-	it('reads a header back exactly as it was written, or refuses it', () => {
-		fc.assert(fc.property(frm, (text) => {
+	it('reads a header back exactly as it was written, or refuses it', async () => {
+		await fc.assert(fc.property(frm, (text) => {
 			let header;
 			try {
 				header = parseFrmHeader(text);
@@ -169,8 +169,8 @@ describe('VB6 project manifest', () => {
 	const manifest = fc.tuple(fc.array(line, { maxLength: 15 }), fc.constantFrom('\r\n', '\n'), fc.boolean())
 		.map(([lines, eol, trailing]) => lines.join(eol) + (trailing ? eol : ''));
 
-	it('prints a manifest back byte for byte, or refuses it', () => {
-		fc.assert(fc.property(manifest, (text) => {
+	it('prints a manifest back byte for byte, or refuses it', async () => {
+		await fc.assert(fc.property(manifest, (text) => {
 			let parsed;
 			try {
 				parsed = parseVbpManifest(text);

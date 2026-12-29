@@ -1,4 +1,4 @@
-import type fc from 'fast-check';
+import type * as fc from 'fast-check';
 
 // How hard the property tests in this folder push. `npm test` runs each
 // property a hundred times. The Fuzz workflow sets XLIDE_PROPERTY_RUNS to run
