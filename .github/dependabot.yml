@@ -36,6 +36,11 @@ updates:
         update-types: [version-update:semver-major]
       - dependency-name: '@vitest/*'
         update-types: [version-update:semver-major]
+      # typescript-eslint 8.x declares peer typescript ">=4.8.4 <6.1.0", and
+      # TypeScript 7 (typescript-go) replaces the synchronous JS compiler API
+      # used by typescript-eslint and tests/*/i18nHardcodedAudit.test.ts.
+      - dependency-name: 'typescript'
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions
     directory: /
