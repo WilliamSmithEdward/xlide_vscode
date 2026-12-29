@@ -1906,7 +1906,7 @@
   "vba.phrase.hostArgumentsLimits.runsBreakType": "0 hadi 11, thamani thabiti ya wdBreakType",
   "vba.phrase.hostArgumentsLimits.runsCollapseDirection": "wdCollapseEnd (0) au wdCollapseStart (1)",
   "vba.phrase.hostArgumentsLimits.runsMinToMax": "{min} hadi {max}",
-  "vba.phrase.hostArgumentsLimits.runsMoveRightUnit": "1 hadi 3 au 16: wdCharacter, wdWord, wdSentence au wdCell",
+  "vba.phrase.hostArgumentsLimits.runsMoveRightUnit": "1 hadi 3, 12 au 16: wdCharacter, wdWord, wdSentence, wdCell au wdItem",
   "vba.phrase.hostArgumentsLimits.runsOneOrMore": "1 au zaidi",
   "vba.phrase.hostArgumentsLimits.runsRangeAnConstant": "{min} hadi {max}, thamani thabiti ya {constant}",
   "vba.phrase.hostArgumentsLimits.runsRangeOrConstant": "{min} hadi {max}, au thamani thabiti ya {constant}",

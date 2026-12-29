@@ -1906,7 +1906,7 @@
   "vba.phrase.hostArgumentsLimits.runsBreakType": "0~11 범위의 wdBreakType 상수",
   "vba.phrase.hostArgumentsLimits.runsCollapseDirection": "wdCollapseEnd (0) 또는 wdCollapseStart (1)",
   "vba.phrase.hostArgumentsLimits.runsMinToMax": "{min}~{max}",
-  "vba.phrase.hostArgumentsLimits.runsMoveRightUnit": "1~3 또는 16: wdCharacter, wdWord, wdSentence 또는 wdCell",
+  "vba.phrase.hostArgumentsLimits.runsMoveRightUnit": "1~3, 12 또는 16: wdCharacter, wdWord, wdSentence, wdCell 또는 wdItem",
   "vba.phrase.hostArgumentsLimits.runsOneOrMore": "1 이상",
   "vba.phrase.hostArgumentsLimits.runsRangeAnConstant": "{min}~{max}({constant} 상수)",
   "vba.phrase.hostArgumentsLimits.runsRangeOrConstant": "{min}~{max} 또는 {constant} 상수",

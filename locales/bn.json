@@ -1906,7 +1906,7 @@
   "vba.phrase.hostArgumentsLimits.runsBreakType": "0 থেকে 11, একটি wdBreakType কনস্ট্যান্ট",
   "vba.phrase.hostArgumentsLimits.runsCollapseDirection": "wdCollapseEnd (0) বা wdCollapseStart (1)",
   "vba.phrase.hostArgumentsLimits.runsMinToMax": "{min} থেকে {max}",
-  "vba.phrase.hostArgumentsLimits.runsMoveRightUnit": "1 থেকে 3 বা 16: wdCharacter, wdWord, wdSentence বা wdCell",
+  "vba.phrase.hostArgumentsLimits.runsMoveRightUnit": "1 থেকে 3, 12 বা 16: wdCharacter, wdWord, wdSentence, wdCell বা wdItem",
   "vba.phrase.hostArgumentsLimits.runsOneOrMore": "1 বা তার বেশি",
   "vba.phrase.hostArgumentsLimits.runsRangeAnConstant": "{min} থেকে {max}, একটি {constant} কনস্ট্যান্ট",
   "vba.phrase.hostArgumentsLimits.runsRangeOrConstant": "{min} থেকে {max}, অথবা একটি {constant} কনস্ট্যান্ট",

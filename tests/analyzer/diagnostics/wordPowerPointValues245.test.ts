@@ -36,6 +36,7 @@ describe('Word', () => {
 			'ActiveDocument.Paragraphs(1).Alignment = 9',
 			'ActiveDocument.Content.Font.Underline = 55',
 			'ActiveDocument.Content.Font.Underline = -1',
+			'Selection.MoveRight Unit:=12',
 			'Selection.MoveRight Unit:=16',
 			'Selection.Collapse Direction:=0',
 			'Selection.InsertBreak Type:=11',
@@ -43,6 +44,16 @@ describe('Word', () => {
 		]) {
 			expect(errors('word', statement), statement).toHaveLength(0);
 		}
+	});
+
+	it('lists all permitted WdUnits values and constants for Selection.MoveRight Unit (#1927)', () => {
+		const src = wrap('Selection.MoveRight Unit:=99');
+		const diags = byCode(analyzeModule(src, { host: 'word' }), 'host-argument-out-of-range');
+		expectDiagnostic(src, diags, 'host-argument-out-of-range', {
+			span: '99',
+			message: '1 to 3, 12 or 16: wdCharacter, wdWord, wdSentence, wdCell or wdItem',
+		});
+		expect(diags[0]?.message).toContain("'4120'");
 	});
 });
 

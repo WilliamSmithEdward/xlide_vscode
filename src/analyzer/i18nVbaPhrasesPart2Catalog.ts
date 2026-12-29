@@ -32,7 +32,7 @@ export const CANONICAL_VBA_PHRASES_PART2_MESSAGES: Readonly<Record<string, strin
 	'vba.phrase.hostArgumentsLimits.runsRangeAnConstant': '{min} to {max}, an {constant} constant',
 	'vba.phrase.hostArgumentsLimits.runsAnConstant': 'an {constant} constant',
 	'vba.phrase.hostArgumentsLimits.runsSortOrder': 'xlAscending (1) or xlDescending (2)',
-	'vba.phrase.hostArgumentsLimits.runsMoveRightUnit': '1 to 3 or 16: wdCharacter, wdWord, wdSentence or wdCell',
+	'vba.phrase.hostArgumentsLimits.runsMoveRightUnit': '1 to 3, 12 or 16: wdCharacter, wdWord, wdSentence, wdCell or wdItem',
 	'vba.phrase.hostArgumentsLimits.runsCollapseDirection': 'wdCollapseEnd (0) or wdCollapseStart (1)',
 	'vba.phrase.hostArgumentsLimits.runsBreakType': '0 to 11, a wdBreakType constant',
 	'vba.phrase.hostArgumentsLimits.runsSlideLayout': 'a ppSlideLayout constant from 1',

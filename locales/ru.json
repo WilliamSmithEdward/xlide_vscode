@@ -1906,7 +1906,7 @@
   "vba.phrase.hostArgumentsLimits.runsBreakType": "от 0 до 11, константа wdBreakType",
   "vba.phrase.hostArgumentsLimits.runsCollapseDirection": "wdCollapseEnd (0) или wdCollapseStart (1)",
   "vba.phrase.hostArgumentsLimits.runsMinToMax": "от {min} до {max}",
-  "vba.phrase.hostArgumentsLimits.runsMoveRightUnit": "от 1 до 3 или 16: wdCharacter, wdWord, wdSentence или wdCell",
+  "vba.phrase.hostArgumentsLimits.runsMoveRightUnit": "от 1 до 3, 12 или 16: wdCharacter, wdWord, wdSentence, wdCell или wdItem",
   "vba.phrase.hostArgumentsLimits.runsOneOrMore": "1 или больше",
   "vba.phrase.hostArgumentsLimits.runsRangeAnConstant": "от {min} до {max}, константа {constant}",
   "vba.phrase.hostArgumentsLimits.runsRangeOrConstant": "от {min} до {max} или константа {constant}",

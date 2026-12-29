@@ -1906,7 +1906,7 @@
   "vba.phrase.hostArgumentsLimits.runsBreakType": "0 zuwa 11, ƙimar dindindin ta wdBreakType",
   "vba.phrase.hostArgumentsLimits.runsCollapseDirection": "wdCollapseEnd (0) ko wdCollapseStart (1)",
   "vba.phrase.hostArgumentsLimits.runsMinToMax": "{min} zuwa {max}",
-  "vba.phrase.hostArgumentsLimits.runsMoveRightUnit": "1 zuwa 3 ko 16: wdCharacter, wdWord, wdSentence ko wdCell",
+  "vba.phrase.hostArgumentsLimits.runsMoveRightUnit": "1 zuwa 3, 12 ko 16: wdCharacter, wdWord, wdSentence, wdCell ko wdItem",
   "vba.phrase.hostArgumentsLimits.runsOneOrMore": "1 ko fiye",
   "vba.phrase.hostArgumentsLimits.runsRangeAnConstant": "{min} zuwa {max}, ƙimar dindindin ta {constant}",
   "vba.phrase.hostArgumentsLimits.runsRangeOrConstant": "{min} zuwa {max}, ko ƙimar dindindin ta {constant}",
