@@ -2,6 +2,14 @@
 
 All notable changes to **XLIDE: VBA for VS Code** are documented here.
 
+## [14.1.4] - 2026-12-28
+
+Fixes the Word `Selection.MoveRight` `Unit` diagnostic message across English and all 23 non-English locale packs so its listed `WdUnits` values and constant names match the rule's permitted range.
+
+- **Word `Selection.MoveRight` `WdUnits` diagnostic message fix (#1927, #1929):**
+  - Updated `vba.phrase.hostArgumentsLimits.runsMoveRightUnit` in canonical English (`src/analyzer/i18nVbaPhrasesPart2Catalog.ts`) and all remaining non-English locale packs (`locales/*.json`) to list `1 to 3, 12 or 16: wdCharacter, wdWord, wdSentence, wdCell or wdItem`, matching the values permitted by `hostArgumentsLimits.ts` and Word's `WdUnits` enumeration (reported by `@oe-jp`).
+  - Added regression checks in `tests/analyzer/diagnostics/wordPowerPointValues245.test.ts` verifying that `Selection.MoveRight Unit:=12` stays quiet and `Selection.MoveRight Unit:=99` reports `12`, `16`, `wdCell`, and `wdItem` alongside error `'4120'`.
+
 ## [14.1.3] - 2026-12-28
 
 Refines Japanese analyzer localization across `1,078` shared VBA, VBE, DAO, Access, and Power Query diagnostic strings to match Japanese Office 16 terminology.
