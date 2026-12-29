@@ -2,6 +2,19 @@
 
 All notable changes to **XLIDE: VBA for VS Code** are documented here.
 
+## [14.1.5] - 2026-12-29
+
+Shows localized diagnostic rule titles alongside stable rule codes in suppression Quick Fixes and closes the remaining localization gaps across hover/completion metadata, singular/plural diagnostics, Power Query stdlib docs, analysis and test progress notifications, Object Browser descriptions, and Power Query Outline categories across all 24 languages.
+
+- **Localized rule titles in suppression Quick Fixes and `@Ignore` completions (#1931, #1932):**
+  - Exported `formatDiagnosticRuleLabel(code)` (`<localized title> (<code>)` with graceful fallback to `code`) and wired it into shared analyzer suppression Quick Fixes (`suppressFileAction`, `suppressNextLineAction`), `@Ignore` comment-annotation completions (`vba.annotation.ignore.mapsToRule`), and VS Code analysis ignore status/error messages (reported by `@oe-jp`).
+- **Remaining analyzer and UI localization coverage across all 23 non-English packs (#1931, #1932):**
+  - Localized hover and identifier-completion member kind/access labels (`method`, `property`, `event`, `function`, `statement`, `read-only`, `read/write`, `write-only`) via `localizedMemberKind` and `localizedMemberAccess`.
+  - Replaced all 6 English `'s'` plural-suffix diagnostic templates across collection, dictionary, RegExp `SubMatches`, and `RaiseEvent` rules with clean singular (`*Single`) and plural keys, eliminating suffix/parenthetical artifacts across all 23 non-English packs while preserving existing Office/VBE error wording.
+  - Converted generated Power Query stdlib documentation strings in `mStdLib.ts` to lazy `t('pq.doc.*')` getters for live language hot-reload.
+  - Localized project-wide analysis and VBA test execution progress notifications (`vbaProjectWideAnalysis.ts`, `vbaTestExecution.ts`), Object Browser library/project descriptions and `Statement` detail (`vbaObjectBrowserCore.ts`, language-keyed cache), Power Query Outline/Breadcrumb step categories (`vbaOutlineCore.ts`, `vbaOutlineView.ts`, `mLanguageProviders.ts`), analysis ignore scopes (`analysisCommands.ts`), and module sync export/import/layout labels (`moduleSyncCommands.ts`, `agentToolsWrite.ts`).
+  - Synced all 23 non-English analyzer (`2,400` keys each) and UI (`1,996` keys each) catalogs and hardened `tests/analyzer/i18nHardcodedAudit.test.ts` and `tests/editor/i18nHardcodedAudit.test.ts` to guard against English plural-suffix ternaries, unlocalized hover/completion metadata literals, `progress.report` strings, and Object Browser `description` strings.
+
 ## [14.1.4] - 2026-12-28
 
 Fixes the Word `Selection.MoveRight` `Unit` diagnostic message across English and all 23 non-English locale packs so its listed `WdUnits` values and constant names match the rule's permitted range.
