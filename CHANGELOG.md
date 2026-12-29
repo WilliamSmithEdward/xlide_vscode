@@ -2,6 +2,13 @@
 
 All notable changes to **XLIDE: VBA for VS Code** are documented here.
 
+## [14.1.3] - 2026-12-28
+
+Refines Japanese analyzer localization across `1,078` shared VBA, VBE, DAO, Access, and Power Query diagnostic strings to match Japanese Office 16 terminology.
+
+- **Japanese analyzer localization improvements (#1924, #1925):**
+  - Updated `1,078` of `2,381` entries in `locales/ja.json` (contributed by `@oe-jp`), aligning VBA runtime errors, VBE compile errors, and ACE/DAO/Access error messages with Japanese Office 16 (`VBE7INTL.DLL`, `ACEINTL.DLL`, and `Access.Application.AccessError()`) wording and improving Japanese clarity across diagnostics, rule titles, hover labels, completions, annotations, and refactorings.
+
 ## [14.1.2] - 2026-12-27
 
 Eliminates remaining hardcoded English strings across the VBA and Power Query analyzer, VS Code UI, Power Query Editor, and extension manifest with zero-baseline CI localization audits across all 24 languages; upgrades to **StarfallCSS 1.8.4** with smaller minified webview CSS bundles and stricter CI parity checks; and fixes Dark+ and Light+ WCAG AA contrast issues on Module Sync badges and Project Health stat cards.
