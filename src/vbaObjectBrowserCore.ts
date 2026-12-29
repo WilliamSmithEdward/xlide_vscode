@@ -2,7 +2,9 @@
 // Zero `vscode` and zero Node-builtin dependencies so it runs identically on
 // Desktop, VS Code Web, and Vitest unit tests.
 
+import './uiI18nWebviewsCatalog';
 import type { VbaDoc } from './analyzer/docs/docModel';
+import { getActiveUiLanguage, uiT } from './uiI18n';
 import { getAccessObjectModel } from './analyzer/host/accessObjectModel';
 import {
     getExcelObjectModel,
@@ -332,9 +334,9 @@ function formatHostMemberDetail(
     }
     if (member.kind === 'property') {
         if (member.access === 'read-only') {
-            parts.push('Read-only');
+            parts.push(uiT('ui.webviews.objectBrowser.detail.readOnly'));
         } else if (member.access === 'write-only') {
-            parts.push('Write-only');
+            parts.push(uiT('ui.webviews.objectBrowser.detail.writeOnly'));
         }
     }
     return parts.length > 0 ? parts.join(' | ') : undefined;
@@ -396,7 +398,8 @@ function constantToBrowserMember(
 }
 
 function buildVbaRuntimeLibrary(): ObjectBrowserLibrary {
-    const cached = STATIC_LIBRARY_CACHE.get('vba');
+    const cacheKey = `${getActiveUiLanguage()}:vba`;
+    const cached = STATIC_LIBRARY_CACHE.get(cacheKey);
     if (cached) {
         return cached;
     }
@@ -413,7 +416,7 @@ function buildVbaRuntimeLibrary(): ObjectBrowserLibrary {
         const detail = fn.returns
             ? `As ${fn.returns}`
             : fn.kind === 'statement'
-              ? 'Statement'
+              ? uiT('ui.webviews.objectBrowser.detail.statement')
               : undefined;
         globalMembers.push({
             name: fn.name,
@@ -431,7 +434,7 @@ function buildVbaRuntimeLibrary(): ObjectBrowserLibrary {
             kind: 'property',
             signature: `Property ${obj.name} As ${returnType}`,
             returnType,
-            detail: `As ${returnType} | Read-only`,
+            detail: `As ${returnType} | ${uiT('ui.webviews.objectBrowser.detail.readOnly')}`,
             access: 'read-only',
         });
     }
@@ -441,7 +444,7 @@ function buildVbaRuntimeLibrary(): ObjectBrowserLibrary {
         name: 'Globals',
         qualifiedName: 'VBA.Globals',
         kind: 'module',
-        description: 'Built-in VBA runtime functions, statements, and global objects.',
+        description: uiT('ui.webviews.objectBrowser.vbaGlobalsDesc'),
         members: globalMembers,
     });
 
@@ -480,7 +483,7 @@ function buildVbaRuntimeLibrary(): ObjectBrowserLibrary {
             name: obj.name,
             qualifiedName: obj.type,
             kind: 'class',
-            description: `Built-in VBA runtime object (${obj.type}).`,
+            description: uiT('ui.webviews.objectBrowser.vbaRuntimeObjectDesc', { type: obj.type }),
             members,
         });
     }
@@ -514,7 +517,7 @@ function buildVbaRuntimeLibrary(): ObjectBrowserLibrary {
             name: moduleName,
             qualifiedName: `VBA.${moduleName}`,
             kind: 'module',
-            description: `Built-in VBA ${moduleName} constants.`,
+            description: uiT('ui.webviews.objectBrowser.vbaConstantsDesc', { moduleName }),
             members,
         });
     }
@@ -528,7 +531,7 @@ function buildVbaRuntimeLibrary(): ObjectBrowserLibrary {
             name: enumName,
             qualifiedName: `VBA.${enumName}`,
             kind: 'enum',
-            description: `Built-in VBA ${enumName} enumeration.`,
+            description: uiT('ui.webviews.objectBrowser.vbaEnumDesc', { enumName }),
             members,
         });
     }
@@ -537,10 +540,10 @@ function buildVbaRuntimeLibrary(): ObjectBrowserLibrary {
     const library: ObjectBrowserLibrary = {
         id: 'vba',
         name: 'VBA',
-        description: 'Visual Basic for Applications runtime functions, objects, and constants.',
+        description: uiT('ui.webviews.objectBrowser.vbaLibraryDesc'),
         types,
     };
-    STATIC_LIBRARY_CACHE.set('vba', library);
+    STATIC_LIBRARY_CACHE.set(cacheKey, library);
     return library;
 }
 
@@ -570,7 +573,7 @@ function buildHostGlobalsType(
             kind: 'property',
             signature: `Property ${globalName} As ${returnType}`,
             returnType,
-            detail: `As ${returnType} | Read-only`,
+            detail: `As ${returnType} | ${uiT('ui.webviews.objectBrowser.detail.readOnly')}`,
             access: 'read-only',
         });
     }
@@ -598,13 +601,14 @@ function buildHostGlobalsType(
         name: 'Globals',
         qualifiedName: `${descriptor.name}.Globals`,
         kind: 'module',
-        description: `Global properties and methods available unqualified in ${descriptor.name}.`,
+        description: uiT('ui.webviews.objectBrowser.hostGlobalsDesc', { host: descriptor.name }),
         members: [...byLower.values()].sort(compareMembers),
     };
 }
 
 function buildHostLibrary(descriptor: HostLibraryDescriptor): ObjectBrowserLibrary {
-    const cached = STATIC_LIBRARY_CACHE.get(descriptor.id);
+    const cacheKey = `${getActiveUiLanguage()}:${descriptor.id}`;
+    const cached = STATIC_LIBRARY_CACHE.get(cacheKey);
     if (cached) {
         return cached;
     }
@@ -688,7 +692,7 @@ function buildHostLibrary(descriptor: HostLibraryDescriptor): ObjectBrowserLibra
         description: cleanDescription(model.source),
         types,
     };
-    STATIC_LIBRARY_CACHE.set(descriptor.id, library);
+    STATIC_LIBRARY_CACHE.set(cacheKey, library);
     return library;
 }
 
@@ -1055,11 +1059,13 @@ function buildProjectLibrary(
     }
 
     types.sort(compareTypes);
-    const name = projectLabel?.trim() || 'Active Project';
+    const name = projectLabel?.trim() || uiT('ui.webviews.objectBrowser.activeProjectName');
     return {
         id: 'project',
         name,
-        description: `Active VBA project (${modules.length} module${modules.length === 1 ? '' : 's'}).`,
+        description: modules.length === 1
+            ? uiT('ui.webviews.objectBrowser.activeProjectDescOne')
+            : uiT('ui.webviews.objectBrowser.activeProjectDescMany', { count: modules.length }),
         isProject: true,
         types,
     };

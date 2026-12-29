@@ -21,6 +21,7 @@ import {
     type ProjectAnalysisSuppressScope,
 } from '../projectAnalysisWebview';
 import { analyzeVbaModuleSource } from '../vbaModuleAnalysis';
+import { formatDiagnosticRuleLabel } from '../analyzer';
 import { hostObjectModelForTokens, hostTokenForFileName } from '../analyzer/host/hostRegistry';
 import { hostTokensForProject } from '../analyzer/host/hostLibraries';
 import { containerAppNameForPath } from '../macroContainerUi';
@@ -230,11 +231,18 @@ export function registerAnalysisCommands(deps: CommandDeps): vscode.Disposable[]
             0,
             (starts[Math.max(0, problem.line - 1)] ?? 0) + Math.max(0, problem.column - 1),
         );
+        const localizedScope = scope === 'block'
+            ? uiT('ui.commands.analysis.scope.block')
+            : scope === 'member'
+                ? uiT('ui.commands.analysis.scope.member')
+                : uiT('ui.commands.analysis.scope.module');
         if (!problem.suppressionScopes.includes(scope)) {
             throw new Error(
                 uiT('ui.commands.analysis.ignoreScopeInvalid', {
-                    scope,
-                    finding: problem.code ?? uiT('ui.commands.analysis.thisFindingFallback'),
+                    scope: localizedScope,
+                    finding: problem.code
+                        ? formatDiagnosticRuleLabel(problem.code)
+                        : uiT('ui.commands.analysis.thisFindingFallback'),
                 }),
             );
         }
@@ -261,7 +269,12 @@ export function registerAnalysisCommands(deps: CommandDeps): vscode.Disposable[]
         editor.selection = new vscode.Selection(position, position);
         editor.revealRange(new vscode.Range(position, position), vscode.TextEditorRevealType.InCenterIfOutsideViewport);
         // The directive is visible in the editor at the revealed cursor position.
-        statusMessage(uiT('ui.commands.analysis.addedIgnoreDirectiveStatus', { scope, code }));
+        statusMessage(
+            uiT('ui.commands.analysis.addedIgnoreDirectiveStatus', {
+                scope: localizedScope,
+                code: problem.code ? formatDiagnosticRuleLabel(problem.code) : code,
+            }),
+        );
     }
 
     async function askCopilotAboutProjectAnalysisProblem(

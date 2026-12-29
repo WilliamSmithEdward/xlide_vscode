@@ -40,6 +40,8 @@ const ZERO_HARDCODED_REQUIRED_FILES: readonly string[] = [
     'src/moduleDependencyGraphWebview.ts',
     'src/projectHealthWebview.ts',
     'src/vbaObjectBrowserWebview.ts',
+    'src/vbaObjectBrowserCore.ts',
+    'src/vbaProjectWideAnalysis.ts',
     'src/vbaCodeLensProvider.ts',
     'src/vbaCodeTagsView.ts',
     'src/vbaGitBlame.ts',
@@ -173,6 +175,36 @@ function isErrorMessageCall(node: ts.Expression): boolean {
     return ts.isIdentifier(node.expression) && node.expression.text === 'errorMessage';
 }
 
+function unwrapTsExpression(expr: ts.Expression): ts.Expression {
+    let cur = expr;
+    while (
+        ts.isParenthesizedExpression(cur) ||
+        ts.isAsExpression(cur) ||
+        ts.isNonNullExpression(cur) ||
+        ts.isSatisfiesExpression(cur)
+    ) {
+        cur = cur.expression;
+    }
+    return cur;
+}
+
+function isEnglishPluralSuffixTernary(expr: ts.Expression): boolean {
+    const unwrapped = unwrapTsExpression(expr);
+    if (!ts.isConditionalExpression(unwrapped)) {
+        return false;
+    }
+    const left = unwrapTsExpression(unwrapped.whenTrue);
+    const right = unwrapTsExpression(unwrapped.whenFalse);
+    if (
+        !(ts.isStringLiteral(left) || ts.isNoSubstitutionTemplateLiteral(left)) ||
+        !(ts.isStringLiteral(right) || ts.isNoSubstitutionTemplateLiteral(right))
+    ) {
+        return false;
+    }
+    const pair = [left.text, right.text].sort();
+    return pair[0] === '' && (pair[1] === 's' || pair[1] === 'es');
+}
+
 function collectHardcodedStrings(expr: ts.Expression | undefined, out: string[]): void {
     if (!expr) {
         return;
@@ -180,9 +212,14 @@ function collectHardcodedStrings(expr: ts.Expression | undefined, out: string[])
     if (isErrorMessageCall(expr)) {
         return;
     }
+    if (isEnglishPluralSuffixTernary(expr)) {
+        out.push('plural suffix (? "" : "s")');
+        return;
+    }
     if (isLocalizedCall(expr) && ts.isCallExpression(expr)) {
         // Still inspect object-literal placeholder params passed into uiT/t(key, { ... })
-        // so hardcoded English phrases interpolated into localized templates are caught (#1908).
+        // so hardcoded English phrases or English plural suffixes interpolated into
+        // localized templates are caught (#1908).
         for (let i = 1; i < expr.arguments.length; i++) {
             const arg = expr.arguments[i];
             if (ts.isObjectLiteralExpression(arg)) {
@@ -383,6 +420,28 @@ function scanSrcTsSource(fileName: string, relPath: string, sourceText: string):
                 record(node, 'setStatusBarMessage()', node.arguments[0]);
             }
 
+            // 1c. progress.report(...) notification text
+            if (
+                sinkName === 'report' &&
+                ts.isPropertyAccessExpression(node.expression) &&
+                /progress/i.test(node.expression.expression.getText(sf))
+            ) {
+                const firstArg = node.arguments[0];
+                if (ts.isObjectLiteralExpression(firstArg)) {
+                    for (const prop of firstArg.properties) {
+                        if (
+                            ts.isPropertyAssignment(prop) &&
+                            ts.isIdentifier(prop.name) &&
+                            prop.name.text === 'message'
+                        ) {
+                            record(prop, 'progress.report(message)', prop.initializer);
+                        }
+                    }
+                } else {
+                    record(node, 'progress.report()', firstArg);
+                }
+            }
+
             // 2. vscode.window.createWebviewPanel(viewType, title, ...)
             if (sinkName === 'createWebviewPanel' && node.arguments.length >= 2) {
                 record(node, 'createWebviewPanel(title)', node.arguments[1]);
@@ -447,6 +506,16 @@ function scanSrcTsSource(fileName: string, relPath: string, sourceText: string):
             if (ctorName === 'CodeAction' || ctorName === 'TreeItem') {
                 record(node, `new ${ctorName}()`, node.arguments[0]);
             }
+        }
+
+        // 7. Object Browser static library/type descriptions must go through uiT(...)
+        if (
+            relPath === 'src/vbaObjectBrowserCore.ts' &&
+            ts.isPropertyAssignment(node) &&
+            ts.isIdentifier(node.name) &&
+            node.name.text === 'description'
+        ) {
+            record(node, 'objectBrowser.description', node.initializer);
         }
 
         ts.forEachChild(node, visit);
@@ -678,6 +747,9 @@ describe('i18n hardcoded-string AST ratchet (#523)', () => {
             'new vscode.TreeItem("No modules found");',
             'statusBarItem.text = "Ready to analyze";',
             'item.tooltip = "Open settings panel";',
+            'progress.report("Analyzing workbook...");',
+            'progress.report({ message: "Reading modules..." });',
+            'vscode.window.showInformationMessage(uiT("ui.commands.saved", { suffix: count === 1 ? "" : "s" }));',
             'vscode.window.showErrorMessage(`XLIDE: ${errorMessage(err)}`);',
         ].join('\n');
 
@@ -701,6 +773,9 @@ describe('i18n hardcoded-string AST ratchet (#523)', () => {
             'new TreeItem()|No modules found',
             'statusBar.text|Ready to analyze',
             '.tooltip|Open settings panel',
+            'progress.report()|Analyzing workbook...',
+            'progress.report(message)|Reading modules...',
+            'showInformationMessage()|plural suffix (? "" : "s")',
         ]);
     });
 });

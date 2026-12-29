@@ -485,7 +485,12 @@ function matchIndexFault(
 		const group = literalIndexAt(toks, after + 2);
 		const groups = matches[index.value].length - 1;
 		if (group && group.value >= groups) {
-			return { at: after + 3, message: t('vba.diag.lateBoundObjects.thePatternHasGroupSoSubmatches', { groups, arg: groups === 1 ? '' : 's', value: group.value }) };
+			return {
+				at: after + 3,
+				message: groups === 1
+					? t('vba.diag.lateBoundObjects.thePatternHasGroupSoSubmatchesSingle', { value: group.value })
+					: t('vba.diag.lateBoundObjects.thePatternHasGroupSoSubmatches', { groups, value: group.value }),
+			};
 		}
 	}
 	return undefined;

@@ -436,7 +436,13 @@ function reportIndex(name: string, state: CollectionContents, index: number, spa
 		return;
 	}
 	if (index < 1 || index > state.items.length) {
-		push('collectionIndexOutOfRange', t('vba.diag.collectionState.holdsElementHereIndexed1To', { name, count: state.items.length, count2: state.items.length === 1 ? '' : 's', index }), span);
+		push(
+			'collectionIndexOutOfRange',
+			state.items.length === 1
+				? t('vba.diag.collectionState.holdsElementHereIndexed1ToSingle', { name, index })
+				: t('vba.diag.collectionState.holdsElementHereIndexed1To', { name, count: state.items.length, index }),
+			span,
+		);
 	}
 }
 
@@ -516,7 +522,13 @@ function addRefusal(name: string, state: CollectionContents, byName: ReadonlyMap
 	}
 	const index = indexOf(position);
 	if (index !== undefined && (index < 1 || index > state.items.length)) {
-		return { rule: 'collectionIndexOutOfRange', message: t('vba.diag.collectionState.holdsElementHereIndexed1To2', { name, count: state.items.length, count2: state.items.length === 1 ? '' : 's', arg: before ? 'Before' : 'After', index }), span: spanOf(position) };
+		return {
+			rule: 'collectionIndexOutOfRange',
+			message: state.items.length === 1
+				? t('vba.diag.collectionState.holdsElementHereIndexed1To2Single', { name, arg: before ? 'Before' : 'After', index })
+				: t('vba.diag.collectionState.holdsElementHereIndexed1To2', { name, count: state.items.length, arg: before ? 'Before' : 'After', index }),
+			span: spanOf(position),
+		};
 	}
 	return undefined;
 }

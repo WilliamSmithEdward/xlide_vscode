@@ -8,6 +8,7 @@
 import './uiI18nViewsCatalog';
 import { uiT } from './uiI18n';
 import { lineStartOffsets } from './vbaSourceScan';
+import type { PowerQueryStepCategory } from './vba/powerQuery/sectionParser';
 import type { VbaPresentedSymbol, VbaPresentedSymbolKind } from './vbaSymbolPresentation';
 
 export type OutlineSortOrder = 'code' | 'name' | 'kind' | 'visibility';
@@ -357,4 +358,30 @@ export function outlineNodeTooltip(node: VbaOutlineNode): string {
         name: node.symbol.name,
         line,
     });
+}
+
+/** Localizes a Power Query applied-step category for Outline and Breadcrumbs. */
+export function localizedPqStepCategory(category: PowerQueryStepCategory): string {
+    switch (category) {
+        case 'source':
+            return uiT('ui.views.outline.pqCategory.source');
+        case 'filter':
+            return uiT('ui.views.outline.pqCategory.filter');
+        case 'transform':
+            return uiT('ui.views.outline.pqCategory.transform');
+        case 'join':
+            return uiT('ui.views.outline.pqCategory.join');
+        case 'group':
+            return uiT('ui.views.outline.pqCategory.group');
+        case 'sort':
+            return uiT('ui.views.outline.pqCategory.sort');
+        case 'type':
+            return uiT('ui.views.outline.pqCategory.type');
+        case 'column':
+            return uiT('ui.views.outline.pqCategory.column');
+        case 'pivot':
+            return uiT('ui.views.outline.pqCategory.pivot');
+        case 'other':
+            return uiT('ui.views.outline.pqCategory.other');
+    }
 }

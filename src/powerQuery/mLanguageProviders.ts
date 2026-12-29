@@ -13,6 +13,7 @@
 
 import '../uiI18nViewsCatalog';
 import { uiT } from '../uiI18n';
+import { localizedPqStepCategory } from '../vbaOutlineCore';
 import * as vscode from 'vscode';
 import { ProjectEngine } from '../projectEngine';
 import {
@@ -906,11 +907,12 @@ export function registerPowerQueryLanguageProviders(
 					const start = document.positionAt(step.startOffset);
 					const end = document.positionAt(step.endOffset);
 					const selEnd = document.positionAt(step.startOffset + step.rawName.length);
+					const categoryLabel = localizedPqStepCategory(step.category);
 					return new vscode.DocumentSymbol(
 						step.name || step.rawName || uiT('ui.views.pq.unnamedStep'),
 						step.isResult
-							? uiT('ui.views.outline.pqResultDetail', { category: step.category })
-							: step.category,
+							? uiT('ui.views.outline.pqResultDetail', { category: categoryLabel })
+							: categoryLabel,
 						step.isResult ? vscode.SymbolKind.Interface : vscode.SymbolKind.Variable,
 						new vscode.Range(start, end),
 						new vscode.Range(start, selEnd),

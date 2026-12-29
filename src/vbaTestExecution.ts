@@ -20,6 +20,7 @@ import {
 } from './vbaTestRunner';
 import { vbaTestFailureMessage } from './vbaTestFailureMessages';
 import { measurePerformance } from './performanceTrace';
+import { uiT } from './uiI18n';
 
 export type { OwnedReadOnlyHostTestResult } from './vbaTestHostSession';
 
@@ -55,7 +56,7 @@ export async function runProjectVbaTests(
         selection: options.selection,
         failFast: options.failFast,
     };
-    options.progress?.report({ message: 'Discovering tests...' });
+    options.progress?.report({ message: uiT('ui.commands.vbaTest.progress.discovering') });
     const discovery = await discoverProjectVbaTests(bridge, filePath, runOptions.selection);
     const results: VbaTestRunItem[] = [];
 
@@ -97,7 +98,12 @@ export async function runProjectVbaTests(
     log('[runVbaTests] attachToRunning=false (owned read-only test host)');
     log(`[runVbaTests] selection=${describeVbaTestSelection(runOptions.selection) || 'all tests'} failFast=${Boolean(runOptions.failFast)}`);
     const executableTests = discovery.tests.filter((test) => !test.metadata.skipReason);
-    options.progress?.report({ message: `Running ${executableTests.length} test(s) in owned ${containerAppNameForPath(filePath)}...` });
+    const hostName = containerAppNameForPath(filePath);
+    options.progress?.report({
+        message: executableTests.length === 1
+            ? uiT('ui.commands.vbaTest.progress.runningOne', { host: hostName })
+            : uiT('ui.commands.vbaTest.progress.runningMany', { count: executableTests.length, host: hostName }),
+    });
     const hostRun: OwnedReadOnlyHostRunResult = executableTests.length > 0
         ? await runOwnedReadOnlyTestHost(bridge, filePath, executableTests, runOptions, log)
         : {

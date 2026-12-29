@@ -35,6 +35,11 @@ export const CANONICAL_PQ_MESSAGES: Readonly<Record<string, string>> = {
 	'pq.diag.duplicateRenameTargetColumn': "Duplicate target column name '{target}' in Table.RenameColumns.",
 	'pq.diag.expensiveCallInEach': "Calling '{fullName}' inside an 'each' row expression can cause O(N^2) evaluation. Precompute counts in a prior step when possible.",
 	'pq.diag.argumentCountMismatch': "'{name}' expects {expected} argument(s), but got {actual}.",
+	'pq.doc.categoryFunction': 'Excel Power Query {category} function.',
+	'pq.doc.stdlibFunction': 'Excel Power Query standard library function.',
+	'pq.doc.type': 'Excel Power Query {name} type.',
+	'pq.doc.constantWithValue': 'Excel Power Query {type} constant ({value}).',
+	'pq.doc.constant': 'Excel Power Query {type} constant.',
 };
 
 export const CANONICAL_VBA_FIX_MESSAGES: Readonly<Record<string, string>> = {
@@ -97,6 +102,14 @@ export const CANONICAL_VBA_HOVER_MESSAGES: Readonly<Record<string, string>> = {
 	'vba.hover.fieldOfType': 'Field of Type {container}',
 	'vba.hover.parameterIn': 'Parameter in {container}',
 	'vba.hover.localIn': 'Local in {container}',
+	'vba.hover.kind.method': 'method',
+	'vba.hover.kind.property': 'property',
+	'vba.hover.kind.event': 'event',
+	'vba.hover.kind.function': 'function',
+	'vba.hover.kind.statement': 'statement',
+	'vba.hover.access.readOnly': 'read-only',
+	'vba.hover.access.readWrite': 'read/write',
+	'vba.hover.access.writeOnly': 'write-only',
 };
 
 export const CANONICAL_VBA_REFACTOR_MESSAGES: Readonly<Record<string, string>> = {
