@@ -1,5 +1,5 @@
 import { describe, it } from 'vitest';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as zlib from 'zlib';
@@ -138,8 +138,8 @@ const repetitive = fc
 	.map((runs) => Buffer.concat(runs.map(([run, times]) => Buffer.concat(Array(times).fill(run)))));
 
 describe('MS-OVBA compression', () => {
-	it('decompresses what it compresses', () => {
-		fc.assert(fc.property(fc.oneof(bytes(20000), repetitive), (data) => {
+	it('decompresses what it compresses', async () => {
+		await fc.assert(fc.property(fc.oneof(bytes(20000), repetitive), (data) => {
 			const back = decompress(compress(data));
 			if (!back.equals(data)) {
 				throw new Error(`${data.length} bytes came back as ${back.length}`);
@@ -147,16 +147,16 @@ describe('MS-OVBA compression', () => {
 		}), propertySettings());
 	});
 
-	it('reads or refuses any stream', () => {
-		fc.assert(fc.property(bytes(8000), fc.option(fc.integer({ min: 0, max: 20000 }), { nil: undefined }), (data, maxBytes) => {
+	it('reads or refuses any stream', async () => {
+		await fc.assert(fc.property(bytes(8000), fc.option(fc.integer({ min: 0, max: 20000 }), { nil: undefined }), (data, maxBytes) => {
 			readsOrRefuses(() => decompress(Buffer.concat([Buffer.from([1]), data]), 'fuzz', maxBytes));
 		}), propertySettings());
 	});
 });
 
 describe('inflate', () => {
-	it('matches zlib on whatever zlib deflates', () => {
-		fc.assert(fc.property(fc.oneof(bytes(20000), repetitive), fc.integer({ min: 0, max: 9 }), (data, level) => {
+	it('matches zlib on whatever zlib deflates', async () => {
+		await fc.assert(fc.property(fc.oneof(bytes(20000), repetitive), fc.integer({ min: 0, max: 9 }), (data, level) => {
 			if (!inflateRaw(zlib.deflateRawSync(data, { level })).equals(data)) {
 				throw new Error('raw deflate came back different');
 			}
@@ -166,8 +166,8 @@ describe('inflate', () => {
 		}), propertySettings());
 	});
 
-	it('reads or refuses any stream, whatever size it is told to expect', () => {
-		fc.assert(fc.property(
+	it('reads or refuses any stream, whatever size it is told to expect', async () => {
+		await fc.assert(fc.property(
 			bytes(4000),
 			fc.option(fc.oneof(fc.nat(100000), fc.constantFrom(0x7fffffff, 0xffffffff)), { nil: undefined }),
 			fc.boolean(),
@@ -182,8 +182,8 @@ describe('inflate', () => {
 describe('ZIP', () => {
 	const entryName = fc.stringMatching(/^[A-Za-z0-9_][A-Za-z0-9_./-]{0,40}$/);
 
-	it('reads back what it writes', () => {
-		fc.assert(fc.property(fc.uniqueArray(fc.tuple(entryName, fc.oneof(bytes(5000), repetitive)), {
+	it('reads back what it writes', async () => {
+		await fc.assert(fc.property(fc.uniqueArray(fc.tuple(entryName, fc.oneof(bytes(5000), repetitive)), {
 			maxLength: 8,
 			selector: ([name]) => name,
 		}), (files) => {
@@ -206,9 +206,9 @@ describe('ZIP', () => {
 		}), propertySettings());
 	});
 
-	it('reads or refuses a changed workbook package', () => {
+	it('reads or refuses a changed workbook package', async () => {
 		const seed = fixture('FormFixture.xlsm');
-		fc.assert(fc.property(mutated(seed), (data) => {
+		await fc.assert(fc.property(mutated(seed), (data) => {
 			readsOrRefuses(() => {
 				const zip = ZipArchive.read(data);
 				for (const name of zip.names()) {
@@ -222,8 +222,8 @@ describe('ZIP', () => {
 describe('compound file', () => {
 	const streamName = fc.stringMatching(/^[A-Za-z0-9_ ]{1,31}$/);
 
-	it('reads back the streams it writes, small and large', () => {
-		fc.assert(fc.property(fc.uniqueArray(fc.tuple(streamName, fc.oneof(bytes(6000), repetitive)), {
+	it('reads back the streams it writes, small and large', async () => {
+		await fc.assert(fc.property(fc.uniqueArray(fc.tuple(streamName, fc.oneof(bytes(6000), repetitive)), {
 			maxLength: 6,
 			selector: ([name]) => name.toLowerCase(),
 		}), (streams) => {
@@ -240,9 +240,9 @@ describe('compound file', () => {
 		}), propertySettings());
 	});
 
-	it('reads or refuses a changed VBA project', () => {
+	it('reads or refuses a changed VBA project', async () => {
 		const seed = ZipArchive.read(fixture('FormFixture.xlsm')).read('xl/vbaProject.bin');
-		fc.assert(fc.property(mutated(seed), (data) => {
+		await fc.assert(fc.property(mutated(seed), (data) => {
 			readsOrRefuses(() => readVbaProject(data));
 		}), propertySettings());
 	});
@@ -263,10 +263,10 @@ describe('macro containers', () => {
 	];
 
 	for (const name of SEEDS) {
-		it(`reads or refuses a changed ${name}`, () => {
+		it(`reads or refuses a changed ${name}`, async () => {
 			const seed = fixture(name);
 			readEveryModule(seed);
-			fc.assert(fc.property(mutated(seed), (data) => {
+			await fc.assert(fc.property(mutated(seed), (data) => {
 				readsOrRefuses(() => readEveryModule(data));
 			}), propertySettings(Math.max(1, Math.round(PROPERTY_RUNS / 4))));
 		});
