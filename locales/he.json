@@ -1906,7 +1906,7 @@
   "vba.phrase.hostArgumentsLimits.runsBreakType": "0 עד 11, קבוע wdBreakType",
   "vba.phrase.hostArgumentsLimits.runsCollapseDirection": "wdCollapseEnd (0) או wdCollapseStart (1)",
   "vba.phrase.hostArgumentsLimits.runsMinToMax": "{min} עד {max}",
-  "vba.phrase.hostArgumentsLimits.runsMoveRightUnit": "1 עד 3 או 16: wdCharacter, wdWord, wdSentence או wdCell",
+  "vba.phrase.hostArgumentsLimits.runsMoveRightUnit": "1 עד 3, 12 או 16: wdCharacter, wdWord, wdSentence, wdCell או wdItem",
   "vba.phrase.hostArgumentsLimits.runsOneOrMore": "1 ומעלה",
   "vba.phrase.hostArgumentsLimits.runsRangeAnConstant": "{min} עד {max}, קבוע {constant}",
   "vba.phrase.hostArgumentsLimits.runsRangeOrConstant": "{min} עד {max}, או קבוע {constant}",

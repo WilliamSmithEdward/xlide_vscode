@@ -1906,7 +1906,7 @@
   "vba.phrase.hostArgumentsLimits.runsBreakType": "0 到 11 的 wdBreakType 常量",
   "vba.phrase.hostArgumentsLimits.runsCollapseDirection": "wdCollapseEnd (0) 或 wdCollapseStart (1)",
   "vba.phrase.hostArgumentsLimits.runsMinToMax": "{min} 到 {max}",
-  "vba.phrase.hostArgumentsLimits.runsMoveRightUnit": "1 到 3 或 16: wdCharacter、wdWord、wdSentence 或 wdCell",
+  "vba.phrase.hostArgumentsLimits.runsMoveRightUnit": "1 到 3、12 或 16: wdCharacter、wdWord、wdSentence、wdCell 或 wdItem",
   "vba.phrase.hostArgumentsLimits.runsOneOrMore": "1 或更大",
   "vba.phrase.hostArgumentsLimits.runsRangeAnConstant": "{min} 到 {max} ({constant} 常量)",
   "vba.phrase.hostArgumentsLimits.runsRangeOrConstant": "{min} 到 {max}，或 {constant} 常量",

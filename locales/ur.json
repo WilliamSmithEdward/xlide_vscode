@@ -1906,7 +1906,7 @@
   "vba.phrase.hostArgumentsLimits.runsBreakType": "0 سے 11 تک، ایک wdBreakType کانسٹنٹ",
   "vba.phrase.hostArgumentsLimits.runsCollapseDirection": "wdCollapseEnd (0) یا wdCollapseStart (1)",
   "vba.phrase.hostArgumentsLimits.runsMinToMax": "{min} سے {max} تک",
-  "vba.phrase.hostArgumentsLimits.runsMoveRightUnit": "1 سے 3 یا 16: wdCharacter، wdWord، wdSentence یا wdCell",
+  "vba.phrase.hostArgumentsLimits.runsMoveRightUnit": "1 سے 3، 12 یا 16: wdCharacter، wdWord، wdSentence، wdCell یا wdItem",
   "vba.phrase.hostArgumentsLimits.runsOneOrMore": "1 یا اس سے زیادہ",
   "vba.phrase.hostArgumentsLimits.runsRangeAnConstant": "{min} سے {max} تک، ایک {constant} کانسٹنٹ",
   "vba.phrase.hostArgumentsLimits.runsRangeOrConstant": "{min} سے {max} تک، یا ایک {constant} کانسٹنٹ",

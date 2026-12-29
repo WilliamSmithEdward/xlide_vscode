@@ -1906,7 +1906,7 @@
   "vba.phrase.hostArgumentsLimits.runsBreakType": "0 ते 11, एक wdBreakType स्थिरांक",
   "vba.phrase.hostArgumentsLimits.runsCollapseDirection": "wdCollapseEnd (0) किंवा wdCollapseStart (1)",
   "vba.phrase.hostArgumentsLimits.runsMinToMax": "{min} ते {max}",
-  "vba.phrase.hostArgumentsLimits.runsMoveRightUnit": "1 ते 3 किंवा 16: wdCharacter, wdWord, wdSentence किंवा wdCell",
+  "vba.phrase.hostArgumentsLimits.runsMoveRightUnit": "1 ते 3, 12 किंवा 16: wdCharacter, wdWord, wdSentence, wdCell किंवा wdItem",
   "vba.phrase.hostArgumentsLimits.runsOneOrMore": "1 किंवा अधिक",
   "vba.phrase.hostArgumentsLimits.runsRangeAnConstant": "{min} ते {max}, एक {constant} स्थिरांक",
   "vba.phrase.hostArgumentsLimits.runsRangeOrConstant": "{min} ते {max}, किंवा {constant} स्थिरांक",

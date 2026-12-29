@@ -1906,7 +1906,7 @@
   "vba.phrase.hostArgumentsLimits.runsBreakType": "từ 0 đến 11, tức một hằng wdBreakType",
   "vba.phrase.hostArgumentsLimits.runsCollapseDirection": "wdCollapseEnd (0) hoặc wdCollapseStart (1)",
   "vba.phrase.hostArgumentsLimits.runsMinToMax": "từ {min} đến {max}",
-  "vba.phrase.hostArgumentsLimits.runsMoveRightUnit": "từ 1 đến 3 hoặc 16: wdCharacter, wdWord, wdSentence hoặc wdCell",
+  "vba.phrase.hostArgumentsLimits.runsMoveRightUnit": "từ 1 đến 3, 12 hoặc 16: wdCharacter, wdWord, wdSentence, wdCell hoặc wdItem",
   "vba.phrase.hostArgumentsLimits.runsOneOrMore": "từ 1 trở lên",
   "vba.phrase.hostArgumentsLimits.runsRangeAnConstant": "từ {min} đến {max}, tức một hằng {constant}",
   "vba.phrase.hostArgumentsLimits.runsRangeOrConstant": "từ {min} đến {max}, hoặc một hằng {constant}",
