@@ -65,7 +65,7 @@ describe('a module-scoped rule gets the file directive', () => {
 
 	it('offers the file action, not the next-line one', () => {
 		expect(suppress(SOURCE, 'option-explicit-missing').title)
-			.toBe("Suppress 'option-explicit-missing' in this file");
+			.toBe("Suppress 'Option Explicit is not specified (option-explicit-missing)' in this file");
 	});
 
 	it('writes a directive that actually suppresses the finding', () => {
@@ -126,7 +126,7 @@ describe('a positional rule keeps the next-line directive', () => {
 	it('suppresses a finding on its own line', () => {
 		const source = ['Option Explicit', 'Public Sub P()', '    nope = 1', 'End Sub', ''].join(NL);
 		const { title, text } = suppress(source, 'undeclared-variable');
-		expect(title).toBe("Suppress 'undeclared-variable' on next line");
+		expect(title).toBe("Suppress 'Variable not defined (undeclared-variable)' on next line");
 		expect(text.split(NL)[2]).toBe("    ' @xlide-analysis-disable-next-line undeclared-variable");
 		expect(counts(text, 'undeclared-variable')).toEqual({ live: 0, suppressed: 1 });
 	});

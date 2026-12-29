@@ -8,6 +8,7 @@ import {
 	diagnosticMetadataForCode,
 	encapsulateField,
 	extractPlaceholders,
+	formatDiagnosticRuleLabel,
 	getAnalyzerMessages,
 	getCanonicalAnalyzerMessages,
 	resetAnalyzerMessages,
@@ -122,6 +123,7 @@ describe('analyzer host-agnostic i18n seam (#1875)', () => {
 
 	it('localizes VBA quick-fix titles and structural hover labels at runtime', () => {
 		setAnalyzerMessages({
+			'rule.option-explicit-missing.title': 'Option Explicit がありません',
 			'vba.fix.addOptionExplicit': 'Option Explicit を追加',
 			'vba.fix.suppressInFile': "このファイルで '{code}' を抑制",
 			'vba.hover.declaredInModule': '宣言モジュール: {moduleName}',
@@ -135,7 +137,9 @@ describe('analyzer host-agnostic i18n seam (#1875)', () => {
 			includeSuppressionAction: true,
 		});
 		expect(actions.some((a) => a.title === 'Option Explicit を追加')).toBe(true);
-		expect(actions.some((a) => a.title === "このファイルで 'option-explicit-missing' を抑制")).toBe(true);
+		expect(actions.some((a) => a.title === "このファイルで 'Option Explicit がありません (option-explicit-missing)' を抑制")).toBe(true);
+		expect(formatDiagnosticRuleLabel('option-explicit-missing')).toBe('Option Explicit がありません (option-explicit-missing)');
+		expect(formatDiagnosticRuleLabel('unknown-custom-rule')).toBe('unknown-custom-rule');
 
 		const src = 'Public Sub Demo()\r\n    Dim total As Long\r\n    total = 1\r\nEnd Sub\r\n';
 		const procHover = resolveHover(src, src.indexOf('Demo') + 1, { moduleName: 'Module1' });
@@ -273,6 +277,15 @@ describe('analyzer host-agnostic i18n seam (#1875)', () => {
 				const diags = analyzeModule('Sub Demo()\r\n    Dim s As String\r\n    s = ""\r\nEnd Sub\r\n');
 				const emptyStr = diags.find((d) => d.code === 'empty-string-literal');
 				expect(emptyStr?.message).toBe(catalog['vba.diag.emptyStringLiteral']);
+				const unusedSrc = 'Option Explicit\r\nSub Demo()\r\n    Dim x As Long\r\nEnd Sub\r\n';
+				const unusedDiag = analyzeModule(unusedSrc).find((d) => d.code === 'unused-variable');
+				expect(unusedDiag).toBeDefined();
+				const suppressActions = resolveDiagnosticCodeActions(unusedSrc, {
+					code: 'unused-variable',
+					span: unusedDiag!.span,
+					includeSuppressionAction: true,
+				});
+				expect(suppressActions.some((a) => a.title === `次の行で '${catalog['rule.unused-variable.title']} (unused-variable)' を無効化`)).toBe(true);
 			}
 		}
 	});
