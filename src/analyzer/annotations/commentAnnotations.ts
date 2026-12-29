@@ -6,6 +6,7 @@
  */
 
 import type { HoverInfo } from '../hover/resolveHover';
+import { formatDiagnosticRuleLabel } from '../diagnostics/ruleMetadata';
 import { t } from '../i18n';
 import { lineEndAtOrAfter, lineStartAtAnyBreak } from '../../vbaSourceScan';
 
@@ -528,7 +529,7 @@ export function resolveCommentAnnotationCompletions(
 				label: item.rubberduckName,
 				insertText: item.rubberduckName,
 				detail: `${item.xlideCode}: ${item.detail()}`,
-				documentation: t('vba.annotation.ignore.mapsToRule', { code: item.xlideCode }),
+				documentation: t('vba.annotation.ignore.mapsToRule', { code: formatDiagnosticRuleLabel(item.xlideCode) }),
 				sortText: `0:${index}:${item.rubberduckName}`,
 				range: { start: Math.max(commentStart, start), end },
 				exclusive: true,

@@ -307,7 +307,9 @@ export function registerModuleSyncCommands(deps: CommandDeps): vscode.Disposable
         statusMessage(
             uiT('ui.commands.moduleSync.exportCurrentStatus', {
                 summary: summaryText,
-                exportMode: result.exportMode,
+                exportMode: result.exportMode === 'trueUp'
+                    ? uiT('ui.webviews.moduleSync.exportTrueUpOpt')
+                    : uiT('ui.webviews.moduleSync.exportAllOpt'),
             }),
         );
     }

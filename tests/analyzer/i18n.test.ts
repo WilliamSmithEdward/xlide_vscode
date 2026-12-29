@@ -8,6 +8,7 @@ import {
 	diagnosticMetadataForCode,
 	encapsulateField,
 	extractPlaceholders,
+	formatDiagnosticRuleLabel,
 	getAnalyzerMessages,
 	getCanonicalAnalyzerMessages,
 	resetAnalyzerMessages,
@@ -17,7 +18,9 @@ import {
 	t,
 	validateLocaleCatalog,
 } from '../../src/analyzer';
+import { resolveCommentAnnotationCompletions } from '../../src/analyzer/annotations/commentAnnotations';
 import { analyzeMFormula } from '../../src/powerQuery/mLanguage';
+import { M_STDLIB_ENTRIES } from '../../src/powerQuery/mStdLib';
 
 const SRC_ROOT = path.resolve(__dirname, '../../src');
 
@@ -122,6 +125,7 @@ describe('analyzer host-agnostic i18n seam (#1875)', () => {
 
 	it('localizes VBA quick-fix titles and structural hover labels at runtime', () => {
 		setAnalyzerMessages({
+			'rule.option-explicit-missing.title': 'Option Explicit がありません',
 			'vba.fix.addOptionExplicit': 'Option Explicit を追加',
 			'vba.fix.suppressInFile': "このファイルで '{code}' を抑制",
 			'vba.hover.declaredInModule': '宣言モジュール: {moduleName}',
@@ -135,7 +139,9 @@ describe('analyzer host-agnostic i18n seam (#1875)', () => {
 			includeSuppressionAction: true,
 		});
 		expect(actions.some((a) => a.title === 'Option Explicit を追加')).toBe(true);
-		expect(actions.some((a) => a.title === "このファイルで 'option-explicit-missing' を抑制")).toBe(true);
+		expect(actions.some((a) => a.title === "このファイルで 'Option Explicit がありません (option-explicit-missing)' を抑制")).toBe(true);
+		expect(formatDiagnosticRuleLabel('option-explicit-missing')).toBe('Option Explicit がありません (option-explicit-missing)');
+		expect(formatDiagnosticRuleLabel('unknown-custom-rule')).toBe('unknown-custom-rule');
 
 		const src = 'Public Sub Demo()\r\n    Dim total As Long\r\n    total = 1\r\nEnd Sub\r\n';
 		const procHover = resolveHover(src, src.indexOf('Demo') + 1, { moduleName: 'Module1' });
@@ -273,6 +279,48 @@ describe('analyzer host-agnostic i18n seam (#1875)', () => {
 				const diags = analyzeModule('Sub Demo()\r\n    Dim s As String\r\n    s = ""\r\nEnd Sub\r\n');
 				const emptyStr = diags.find((d) => d.code === 'empty-string-literal');
 				expect(emptyStr?.message).toBe(catalog['vba.diag.emptyStringLiteral']);
+				const unusedSrc = 'Option Explicit\r\nSub Demo()\r\n    Dim x As Long\r\nEnd Sub\r\n';
+				const unusedDiag = analyzeModule(unusedSrc).find((d) => d.code === 'unused-variable');
+				expect(unusedDiag).toBeDefined();
+				const suppressActions = resolveDiagnosticCodeActions(unusedSrc, {
+					code: 'unused-variable',
+					span: unusedDiag!.span,
+					includeSuppressionAction: true,
+				});
+				expect(suppressActions.some((a) => a.title === `次の行で '${catalog['rule.unused-variable.title']} (unused-variable)' を無効化`)).toBe(true);
+
+				// Hover member kind and access labels localize cleanly in Japanese.
+				const hoverSrc = 'Public Sub Demo()\r\n    Dim n As Long\r\n    n = Len("abc")\r\n    Dim r As Range\r\n    Debug.Print r.Value\r\nEnd Sub\r\n';
+				const lenHover = resolveHover(hoverSrc, hoverSrc.indexOf('Len') + 1, { moduleName: 'Module1' });
+				expect(lenHover?.details).toContain(`VBA ランタイム ${catalog['vba.hover.kind.function']}`);
+				const valHover = resolveHover(hoverSrc, hoverSrc.indexOf('Value') + 1, { moduleName: 'Module1' });
+				expect(valHover?.details.some((d) => d.includes(catalog['vba.hover.kind.property']) && d.includes(catalog['vba.hover.access.readWrite']))).toBe(true);
+
+				// @Ignore completion maps to localized rule title alongside stable rule code.
+				const ignoreItems = resolveCommentAnnotationCompletions("'@Ignore ", 9);
+				const unusedItem = ignoreItems.find((item) => item.label === 'VariableNotUsed');
+				expect(unusedItem?.documentation).toContain(`${catalog['rule.unused-variable.title']} (unused-variable)`);
+
+				// Singular and plural collection diagnostics emit clean Japanese without English suffix hacks.
+				const colSingleSrc = 'Option Explicit\r\nSub Demo()\r\n    Dim c As New Collection\r\n    c.Add 1\r\n    Debug.Print c(2)\r\nEnd Sub\r\n';
+				const colSingleMsg = analyzeModule(colSingleSrc).find((d) => d.code === 'collection-index-out-of-range')?.message ?? '';
+				expect(colSingleMsg).toContain('1 個');
+				expect(colSingleMsg).not.toContain('element');
+				const colPluralSrc = 'Option Explicit\r\nSub Demo()\r\n    Dim c As New Collection\r\n    c.Add 1\r\n    c.Add 2\r\n    Debug.Print c(5)\r\nEnd Sub\r\n';
+				const colPluralMsg = analyzeModule(colPluralSrc).find((d) => d.code === 'collection-index-out-of-range')?.message ?? '';
+				expect(colPluralMsg).toContain('2 個');
+				expect(colPluralMsg).not.toContain('element');
+
+				// Power Query stdlib lazy documentation getters localize dynamically at runtime.
+				const rawPqEntry = M_STDLIB_ENTRIES.find(
+					(e) => e.kind === 'function' && Boolean(Object.getOwnPropertyDescriptor(e, 'documentation')?.get),
+				);
+				expect(rawPqEntry).toBeDefined();
+				if (rawPqEntry) {
+					const jaDoc = rawPqEntry.documentation;
+					expect(jaDoc).toContain('Power Query');
+					expect(jaDoc).not.toMatch(/function\.$/);
+				}
 			}
 		}
 	});

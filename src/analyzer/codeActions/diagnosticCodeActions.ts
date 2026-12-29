@@ -9,7 +9,7 @@ import {
 import { resolveTypeName } from '../completion/typeCompletion';
 import { detectEol, leadingWhitespace } from '../../vbaSourceScan';
 import { ANALYSIS_SUPPRESSION_DIRECTIVE_CODE, statementLineStart } from '../diagnostics/analysisSuppressions';
-import { diagnosticSuppressionScopesForCode } from '../diagnostics/ruleMetadata';
+import { diagnosticSuppressionScopesForCode, formatDiagnosticRuleLabel } from '../diagnostics/ruleMetadata';
 import type { VbaDiagnosticData } from '../diagnostics/analyzeModule';
 import { t } from '../i18n';
 import {
@@ -372,7 +372,7 @@ function suppressFileAction(source: string, code: string): VbaDiagnosticCodeActi
 	const insertAt = optionExplicitInsertOffset(source);
 	const eol = detectEol(source);
 	return {
-		title: t('vba.fix.suppressInFile', { code }),
+		title: t('vba.fix.suppressInFile', { code: formatDiagnosticRuleLabel(code) }),
 		kind: 'quickfix',
 		isPreferred: false,
 		edits: [{
@@ -395,7 +395,7 @@ function suppressNextLineAction(
 	const indent = leadingWhitespace(source.slice(line.start, line.end));
 	const eol = detectEol(source);
 	return {
-		title: t('vba.fix.suppressOnNextLine', { code: diagnostic.code }),
+		title: t('vba.fix.suppressOnNextLine', { code: formatDiagnosticRuleLabel(diagnostic.code) }),
 		kind: 'quickfix',
 		isPreferred: false,
 		edits: [{

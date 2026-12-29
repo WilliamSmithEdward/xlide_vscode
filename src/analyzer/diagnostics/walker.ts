@@ -453,7 +453,3 @@ export function firstTokenSpan(source: string, span: Span): Span {
 	const tok = statementTokens(source, span)[0];
 	return tok ? absoluteSpan(span, tok) : span;
 }
-
-export function pluralizeCount(count: number, singular: string): string {
-	return `${count} ${singular}${count === 1 ? '' : 's'}`;
-}

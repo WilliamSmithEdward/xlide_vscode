@@ -134,6 +134,19 @@ export function diagnosticMetadataForCode(
 	return DIAGNOSTIC_METADATA_BY_CODE.get(normalized);
 }
 
+/**
+ * Formats a diagnostic rule for user-facing action labels as
+ * "<localized title> (<code>)", falling back to `code` when no metadata entry
+ * exists or the title already matches the code.
+ */
+export function formatDiagnosticRuleLabel(code: string): string {
+	const title = diagnosticMetadataForCode(code)?.title?.trim();
+	if (!title || title.toLowerCase() === code.trim().toLowerCase()) {
+		return code;
+	}
+	return `${title} (${code})`;
+}
+
 /** Metadata for every active diagnostic rule, sorted by stable diagnostic code. */
 export function allDiagnosticRuleMetadata(): DiagnosticRuleMetadata[] {
 	return Array.from(DIAGNOSTIC_METADATA_BY_CODE.values())

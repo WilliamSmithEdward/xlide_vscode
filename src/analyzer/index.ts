@@ -268,6 +268,7 @@ export {
 	DIAGNOSTIC_RULES,
 	STRUCTURAL_DIAGNOSTIC_RULES,
 	diagnosticMetadataForCode,
+	formatDiagnosticRuleLabel,
 	diagnosticSuppressionScopesForCode,
 	diagnosticSourceForCode,
 	allowedDiagnosticSeverityOverridesForCode,

@@ -5,6 +5,7 @@
 // member detection with suggestions and argument count checks) across the
 // full Excel Power Query surface.
 
+import { t } from '../analyzer/i18n';
 import {
 	RAW_M_CONSTANTS,
 	RAW_M_FUNCTIONS,
@@ -715,9 +716,11 @@ function entryFromRawFunction(raw: RawMFunction): MLibraryEntry {
 		minArgs,
 		maxArgs: parameters.length,
 		returnType,
-		documentation: category
-			? `Excel Power Query ${category} function.`
-			: 'Excel Power Query standard library function.',
+		get documentation(): string {
+			return category
+				? t('pq.doc.categoryFunction', { category })
+				: t('pq.doc.stdlibFunction');
+		},
 	};
 }
 
@@ -738,11 +741,13 @@ function entryFromRawConstant(raw: RawMConstant): MLibraryEntry {
 		minArgs: 0,
 		maxArgs: 0,
 		returnType: displayType,
-		documentation: kind === 'type'
-			? `Excel Power Query ${name} type.`
-			: value
-				? `Excel Power Query ${displayType} constant (${value}).`
-				: `Excel Power Query ${displayType} constant.`,
+		get documentation(): string {
+			return kind === 'type'
+				? t('pq.doc.type', { name })
+				: value
+					? t('pq.doc.constantWithValue', { type: displayType, value })
+					: t('pq.doc.constant', { type: displayType });
+		},
 	};
 }
 

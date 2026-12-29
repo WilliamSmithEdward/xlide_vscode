@@ -10,7 +10,9 @@ import { isAnalysisWorkerTimeoutError } from './analysisWorkerErrors';
 // This module owns no `vscode` UI surface beyond reading configuration, so the
 // pure analysis stays reusable and testable.
 
+import './uiI18nCommandsCatalog';
 import * as vscode from 'vscode';
+import { uiT } from './uiI18n';
 import type { ProjectEngine } from './projectEngine';
 import type { WorkerAnalyzeRequest, WorkerAnalyzeResult } from './analysisWorkerClient';
 import {
@@ -417,7 +419,7 @@ async function loadProjectModules(
     sheets: readonly WorkbookSheetInfo[] | undefined;
     conditionalConstants: string | undefined;
 }> {
-    progress.report('Reading VBA modules...', { force: true });
+    progress.report(uiT('ui.commands.analysis.progress.readingModules'), { force: true });
     const modules = await measurePerformance(
         'analyzeProject.readModules',
         undefined,
@@ -547,7 +549,7 @@ async function runProjectAnalysis(
             procedures: ReturnType<typeof projectProcedureSignatures>;
         }> | undefined;
         const ensureHostContext = () => hostContext ??= (async () => {
-            progress.report('Building project context...', { force: true });
+            progress.report(uiT('ui.commands.analysis.progress.buildingContext'), { force: true });
             const project = await measurePerformance('analyzeProject.buildProjectContext', undefined, () =>
                 buildVbaProjectIndexAsync(modules.map((mod) => ({
                     moduleName: mod.name,
@@ -581,7 +583,7 @@ async function runProjectAnalysis(
         const resultCacheKey = projectIdentityKey(filePath);
         const cached = lastProjectAnalysisResults.get(resultCacheKey);
         if (cached && cached.fingerprint === contentFingerprint && cached.settingsKey === settingsKey) {
-            progress.report('Analysis up to date (no changes since the last run).', { force: true });
+            progress.report(uiT('ui.commands.analysis.progress.upToDate'), { force: true });
             totalTrace.end('ok');
             return cached.result;
         }
@@ -616,17 +618,25 @@ async function runProjectAnalysis(
             completedModules++;
             pendingModules.delete(name);
             const remaining = [...pendingModules];
+            const remainingNames = `${remaining.slice(0, 3).join(', ')}${remaining.length > 3 ? ', ...' : ''}`;
             const pendingLabel = remaining.length > 0
-                ? `; remaining: ${remaining.slice(0, 3).join(', ')}${remaining.length > 3 ? ', ...' : ''}`
+                ? uiT('ui.commands.analysis.progress.remaining', { names: remainingNames })
                 : '';
             progress.report(
-                `Analyzed ${name} (${completedModules}/${modules.length})${pendingLabel}`,
+                uiT('ui.commands.analysis.progress.analyzedModule', {
+                    name,
+                    completed: completedModules,
+                    total: modules.length,
+                    remaining: pendingLabel,
+                }),
                 { force: true },
             );
         };
         if (modules.length > 0) {
             progress.report(
-                `Analyzing ${modules.length} module${modules.length === 1 ? '' : 's'}...`,
+                modules.length === 1
+                    ? uiT('ui.commands.analysis.progress.analyzingModulesOne')
+                    : uiT('ui.commands.analysis.progress.analyzingModulesMany', { count: modules.length }),
                 { force: true },
             );
         }
@@ -638,7 +648,13 @@ async function runProjectAnalysis(
             async (mod, index) => {
                 const moduleLabel = (name: string): string => `${filePath.split(/[\\/]/).pop()}/${name}`;
                 throwIfAnalysisCancelled(options.token);
-                progress.report(`Analyzing ${mod.name} (${index + 1}/${modules.length})...`);
+                progress.report(
+                    uiT('ui.commands.analysis.progress.analyzingModule', {
+                        name: mod.name,
+                        current: index + 1,
+                        total: modules.length,
+                    }),
+                );
                 await yieldToExtensionHost();
                 throwIfAnalysisCancelled(options.token);
                 if (workerAvailable && worker) {
@@ -745,7 +761,7 @@ async function runProjectAnalysis(
         const problems = analysisResults.flatMap((result) => result.problems);
         const suppressedProblems = analysisResults.flatMap((result) => result.suppressedProblems);
 
-        progress.report('Preparing results...', { force: true });
+        progress.report(uiT('ui.commands.analysis.progress.preparingResults'), { force: true });
         sortProjectProblems(problems);
         sortProjectProblems(suppressedProblems);
 

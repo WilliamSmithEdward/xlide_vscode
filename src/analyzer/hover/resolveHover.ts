@@ -54,7 +54,7 @@ import { VbaDoc, hasDocContent, renderDocMarkdown } from '../docs/docModel';
 import type { VbaProjectClassMembers } from '../symbols/symbolModel';
 import { macroNameStringAt, macroNameStringMayResolveAt, macroNameTarget } from '../completion/macroNames';
 import { commentAnnotationMayHoverAt, resolveCommentAnnotationHover } from '../annotations/commentAnnotations';
-import { t } from '../i18n';
+import { localizedMemberAccess, localizedMemberKind, t } from '../i18n';
 
 /** A resolved hover description for the identifier under the cursor. */
 export interface HoverInfo {
@@ -261,7 +261,7 @@ export function resolveHover(
 	if (runtime) {
 		return {
 			signature: runtime.signature,
-			details: [t('vba.hover.runtimeSymbol', { kind: runtime.kind })],
+			details: [t('vba.hover.runtimeSymbol', { kind: localizedMemberKind(runtime.kind) })],
 			span,
 			// A developer-supplied description still overrides the reference
 			// summary, the way it does for every other documented symbol.
@@ -277,7 +277,7 @@ export function resolveHover(
 	if (globalMember) {
 		return {
 			signature: hostGlobalMemberSignature(globalMember),
-			details: [t('vba.hover.hostMember', { host: hostDisplayName(ctx.model), kind: globalMember.kind })],
+			details: [t('vba.hover.hostMember', { host: hostDisplayName(ctx.model), kind: localizedMemberKind(globalMember.kind) })],
 			span,
 			documentation: externalDocMarkdown(ctx, name)
 				?? (hasDocContent(globalMember.doc) ? renderDocMarkdown(globalMember.doc) : undefined),
@@ -292,7 +292,7 @@ function runtimeReferenceMarkdown(name: string, kind: string): string | undefine
 	const description = vbaRuntimeDescription(name);
 	return description === undefined
 		? undefined
-		: `**${t('vba.hover.runtimeSymbol', { kind })}**
+		: `**${t('vba.hover.runtimeSymbol', { kind: localizedMemberKind(kind) })}**
 
 ${description}`;
 }
@@ -417,12 +417,13 @@ function buildMemberHover(
 			documentation,
 		};
 	}
+	const memberKind = localizedMemberKind(member.kind);
 	const origin = runtimeType
-		? t('vba.hover.runtimeSymbol', { kind: member.kind })
+		? t('vba.hover.runtimeSymbol', { kind: memberKind })
 		: hostType
-			? t('vba.hover.hostMember', { host: hostLibraryDisplayName(member.owner, ctx.model), kind: member.kind })
-			: t('vba.hover.ownerMember', { owner: ownerName, kind: member.kind });
-	const details = [member.access ? t('vba.hover.memberWithAccess', { origin, access: member.access }) : origin];
+			? t('vba.hover.hostMember', { host: hostLibraryDisplayName(member.owner, ctx.model), kind: memberKind })
+			: t('vba.hover.ownerMember', { owner: ownerName, kind: memberKind });
+	const details = [member.access ? t('vba.hover.memberWithAccess', { origin, access: localizedMemberAccess(member.access) }) : origin];
 	// A composed description must never read as a transcribed one.
 	if (member.doc?.source === 'derived' && documentation === member.documentation) {
 		details.push(t('vba.hover.derivedFromTypeLibrary'));

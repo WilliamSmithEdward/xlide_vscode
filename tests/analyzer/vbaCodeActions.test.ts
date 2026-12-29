@@ -561,7 +561,7 @@ describe('resolveDiagnosticCodeActions', () => {
 		});
 
 		expect(actions.map((action) => action.title)).toContain(
-			"Suppress 'undeclared-variable' on next line",
+			"Suppress 'Variable not defined (undeclared-variable)' on next line",
 		);
 		const suppress = actions.find((action) => action.title.includes('Suppress'));
 		expect(applyEdits(source, suppress!.edits)).toBe(

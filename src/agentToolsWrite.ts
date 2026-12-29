@@ -819,12 +819,20 @@ export function registerWriteAgentTools(ctx: AgentToolsContext): vscode.Disposab
             },
             async prepareInvocation(options, _token) {
                 const { filePath, exportFolder, exportMode, folderLayout } = options.input;
-                const layoutPart = folderLayout
-                    ? uiT('ui.commands.agent.exportModulesLayoutPart', { folderLayout })
+                const layoutLabel = folderLayout === 'flat'
+                    ? uiT('ui.webviews.moduleSync.layoutFlat')
+                    : folderLayout === 'folders'
+                        ? uiT('ui.webviews.moduleSync.layoutFolders')
+                        : folderLayout;
+                const layoutPart = layoutLabel
+                    ? uiT('ui.commands.agent.exportModulesLayoutPart', { folderLayout: layoutLabel })
                     : '';
                 const folderPart = exportFolder
                     ? uiT('ui.commands.agent.exportModulesToFolderPart', { exportFolder })
                     : uiT('ui.commands.agent.exportModulesConfiguredFolderPart');
+                const exportModeLabel = exportMode === 'trueUp'
+                    ? uiT('ui.webviews.moduleSync.exportTrueUpOpt')
+                    : uiT('ui.webviews.moduleSync.exportAllOpt');
                 return {
                     invocationMessage: uiT('ui.commands.agent.exportModulesInvocation', { filePath }),
                     confirmationMessages: {
@@ -832,7 +840,7 @@ export function registerWriteAgentTools(ctx: AgentToolsContext): vscode.Disposab
                         message: new vscode.MarkdownString(
                             uiT('ui.commands.agent.exportModulesMessage', {
                                 filePath,
-                                exportMode: exportMode ?? 'exportAll',
+                                exportMode: exportModeLabel,
                                 layoutPart,
                                 folderPart,
                             }),
@@ -913,9 +921,12 @@ export function registerWriteAgentTools(ctx: AgentToolsContext): vscode.Disposab
                         const createCount = count('will-create');
                         const deleteCount = count('will-remove');
                         const acted = updateCount + createCount + deleteCount;
+                        const importModeLabel = planned.plan.importMode === 'trueUpStandardClass'
+                            ? uiT('ui.webviews.moduleSync.importTrueUpOpt')
+                            : uiT('ui.webviews.moduleSync.importUpdateOpt');
                         const summary = uiT('ui.commands.agent.importModulesPlanSummary', {
                             folderPath: planned.plan.folderPath,
-                            importMode: planned.plan.importMode,
+                            importMode: importModeLabel,
                             updateCount,
                             createCount,
                             deleteCount,

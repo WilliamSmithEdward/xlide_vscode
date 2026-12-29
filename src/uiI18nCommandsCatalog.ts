@@ -298,10 +298,22 @@ const CANONICAL_UI_COMMANDS_MESSAGES: Readonly<Record<string, string>> = {
     'ui.commands.analysis.moduleChangedWarning':
         'XLIDE: The module changed since it was analyzed, so this action could land on the wrong location. Re-run analysis, then try again.',
     'ui.commands.analysis.thisFindingFallback': 'this analysis finding',
+    'ui.commands.analysis.scope.block': 'block',
+    'ui.commands.analysis.scope.member': 'member',
+    'ui.commands.analysis.scope.module': 'module',
     'ui.commands.analysis.ignoreScopeInvalid': 'Ignore {scope} is not valid for \'{finding}\'.',
     'ui.commands.analysis.ignoreEditRejected': 'VS Code rejected the analysis ignore edit.',
     'ui.commands.analysis.addedIgnoreDirectiveStatus':
         'XLIDE: Added {scope} analysis ignore directive for \'{code}\'.',
+    'ui.commands.analysis.progress.readingModules': 'Reading VBA modules...',
+    'ui.commands.analysis.progress.buildingContext': 'Building project context...',
+    'ui.commands.analysis.progress.upToDate': 'Analysis up to date (no changes since the last run).',
+    'ui.commands.analysis.progress.remaining': '; remaining: {names}',
+    'ui.commands.analysis.progress.analyzedModule': 'Analyzed {name} ({completed}/{total}){remaining}',
+    'ui.commands.analysis.progress.analyzingModulesOne': 'Analyzing 1 module...',
+    'ui.commands.analysis.progress.analyzingModulesMany': 'Analyzing {count} modules...',
+    'ui.commands.analysis.progress.analyzingModule': 'Analyzing {name} ({current}/{total})...',
+    'ui.commands.analysis.progress.preparingResults': 'Preparing results...',
     'ui.commands.analysis.chatUnavailableCopiedPrompt':
         'XLIDE: Could not open VS Code Chat. The Copilot prompt was copied to the clipboard.',
     'ui.commands.analysis.openModuleToAnalyzeCurrent':
@@ -548,6 +560,9 @@ const CANONICAL_UI_COMMANDS_MESSAGES: Readonly<Record<string, string>> = {
     'ui.commands.vbaTest.noFailedToRerun': 'XLIDE: No failed VBA tests to rerun for "{name}".',
     'ui.commands.vbaTest.runningProgress': 'XLIDE: Running VBA tests for "{name}"...',
     'ui.commands.vbaTest.runningWithScopeProgress': 'XLIDE: Running VBA tests ({scope}) for "{name}"...',
+    'ui.commands.vbaTest.progress.discovering': 'Discovering tests...',
+    'ui.commands.vbaTest.progress.runningOne': 'Running 1 test in owned {host}...',
+    'ui.commands.vbaTest.progress.runningMany': 'Running {count} tests in owned {host}...',
     'ui.commands.vbaTest.installSupportFirst':
         'XLIDE: Install XlideAssert.bas from the Unit Tests GUI before running tests for "{name}".',
     'ui.commands.vbaTest.comBlockedWarning': 'XLIDE: {description}',

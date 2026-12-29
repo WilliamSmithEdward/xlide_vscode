@@ -516,7 +516,13 @@ export function checkRaiseEventTargets(
 						if (expected !== undefined && hit.argumentCount !== undefined && hit.argumentCount !== expected) {
 							push(
 								'raiseEventArgumentCount',
-								hit.argumentCount > expected ? t('vba.diag.moduleKind.eventTakesArgumentAndRaiseeventPasses', { name: hit.name, expected, arg: expected === 1 ? '' : 's', argumentCount: hit.argumentCount }) : t('vba.diag.moduleKind.eventTakesArgumentAndRaiseeventPasses2', { name: hit.name, expected, arg: expected === 1 ? '' : 's', argumentCount: hit.argumentCount }),
+								hit.argumentCount > expected
+									? (expected === 1
+										? t('vba.diag.moduleKind.eventTakesArgumentAndRaiseeventPassesSingle', { name: hit.name, argumentCount: hit.argumentCount })
+										: t('vba.diag.moduleKind.eventTakesArgumentAndRaiseeventPasses', { name: hit.name, expected, argumentCount: hit.argumentCount }))
+									: (expected === 1
+										? t('vba.diag.moduleKind.eventTakesArgumentAndRaiseeventPasses2Single', { name: hit.name, argumentCount: hit.argumentCount })
+										: t('vba.diag.moduleKind.eventTakesArgumentAndRaiseeventPasses2', { name: hit.name, expected, argumentCount: hit.argumentCount })),
 								hit.span,
 							);
 						}

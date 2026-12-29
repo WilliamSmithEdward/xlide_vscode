@@ -22,7 +22,7 @@ export interface PowerQueryStep {
 	isResult: boolean;
 }
 
-type PowerQueryStepCategory =
+export type PowerQueryStepCategory =
 	| 'source'
 	| 'filter'
 	| 'transform'

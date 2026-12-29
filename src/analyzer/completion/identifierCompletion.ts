@@ -47,7 +47,7 @@ import {
 	isProcedureKind,
 } from '../symbols/symbolModel';
 import { hasDocContent, renderDocMarkdown } from '../docs/docModel';
-import { t } from '../i18n';
+import { localizedMemberKind, t } from '../i18n';
 import { vbaRuntimeDescription } from '../runtime/vbaRuntimeDocs';
 import {
 	isExplicitCallTargetCompletionContext,
@@ -660,7 +660,7 @@ function detailWithType(base: string, asType?: string, isArray?: boolean, arrayB
 function runtimeDocumentation(fn: VbaRuntimeFunction): string {
 	const description = vbaRuntimeDescription(fn.name);
 	const lines = [
-		`**${t('vba.hover.runtimeSymbol', { kind: fn.kind })}**`,
+		`**${t('vba.hover.runtimeSymbol', { kind: localizedMemberKind(fn.kind) })}**`,
 		'',
 		VBA_CODE_FENCE,
 		fn.signature,
@@ -719,13 +719,13 @@ function hostGlobalMemberDetail(
 	host: string,
 ): string {
 	if (member.kind === 'method') {
-		return member.signature ?? t('vba.hover.hostMember', { host, kind: 'method' });
+		return member.signature ?? t('vba.hover.hostMember', { host, kind: localizedMemberKind('method') });
 	}
 	if (member.returns) {
 		return t('vba.completion.objectOfType', { type: bareTypeName(member.returns) });
 	}
 	// A property that chains nowhere still declares a type worth showing.
-	return member.declaredType ? `As ${member.declaredType}` : t('vba.hover.hostMember', { host, kind: 'property' });
+	return member.declaredType ? `As ${member.declaredType}` : t('vba.hover.hostMember', { host, kind: localizedMemberKind('property') });
 }
 
 /**

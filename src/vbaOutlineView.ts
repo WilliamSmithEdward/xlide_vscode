@@ -25,6 +25,7 @@ import { documentOutlineSymbolsForSource } from './vbaSymbolPresentation';
 import {
     buildOutlineTree,
     findActiveOutlineNodeByLine,
+    localizedPqStepCategory,
     outlineNodeTooltip,
     outlineSymbolIcon,
     type OutlineSortOrder,
@@ -441,13 +442,14 @@ export class VbaOutlineProvider implements vscode.TreeDataProvider<VbaOutlineNod
                 const startPos = document.positionAt(step.startOffset);
                 const endPos = document.positionAt(step.endOffset);
                 const nameEndPos = document.positionAt(step.startOffset + step.rawName.length);
+                const categoryLabel = localizedPqStepCategory(step.category);
                 return {
                     id: `pq-step::${step.name}::${idx}`,
                     symbol: {
                         name: step.name,
                         detail: step.isResult
-                            ? uiT('ui.views.outline.pqResultDetail', { category: step.category })
-                            : step.category,
+                            ? uiT('ui.views.outline.pqResultDetail', { category: categoryLabel })
+                            : categoryLabel,
                         kind: step.isResult ? 'function' : 'localVariable',
                         moduleName: queryLabel,
                         nameSpan: { start: step.startOffset, end: step.startOffset + step.rawName.length },

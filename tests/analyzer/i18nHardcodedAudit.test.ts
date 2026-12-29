@@ -43,6 +43,7 @@ import {
 import { resolveEventHandlerCompletions } from '../../src/analyzer/completion/eventHandlers';
 import { derivedConstantDoc, derivedMemberDoc } from '../../src/analyzer/host/hostMemberDocs';
 import { analyzeMFormula } from '../../src/powerQuery/mLanguage';
+import { M_STDLIB_ENTRIES } from '../../src/powerQuery/mStdLib';
 
 const REPO_ROOT = path.resolve(__dirname, '../..');
 const ANALYZER_DIR = path.join(REPO_ROOT, 'src', 'analyzer');
@@ -92,9 +93,75 @@ const PRESERVED_WORD_RE =
 export interface AnalyzerAuditHit {
 	file: string;
 	line: number;
-	category: 't-param' | 'direct-sink' | 'join-conjunction' | 'top-level-t';
+	category: 't-param' | 'direct-sink' | 'join-conjunction' | 'top-level-t' | 'plural-suffix';
 	sink: string;
 	text: string;
+}
+
+const UNLOCALIZED_T_PARAM_LITERALS = new Set([
+	'method',
+	'property',
+	'event',
+	'function',
+	'statement',
+	'read-only',
+	'read/write',
+	'write-only',
+]);
+
+function unwrapExpression(expr: ts.Expression): ts.Expression {
+	let cur = expr;
+	while (
+		ts.isParenthesizedExpression(cur) ||
+		ts.isAsExpression(cur) ||
+		ts.isNonNullExpression(cur) ||
+		ts.isSatisfiesExpression(cur)
+	) {
+		cur = cur.expression;
+	}
+	return cur;
+}
+
+function isEnglishPluralSuffixTernary(expr: ts.Expression): boolean {
+	const unwrapped = unwrapExpression(expr);
+	if (!ts.isConditionalExpression(unwrapped)) {
+		return false;
+	}
+	const left = unwrapExpression(unwrapped.whenTrue);
+	const right = unwrapExpression(unwrapped.whenFalse);
+	if (
+		!(ts.isStringLiteral(left) || ts.isNoSubstitutionTemplateLiteral(left)) ||
+		!(ts.isStringLiteral(right) || ts.isNoSubstitutionTemplateLiteral(right))
+	) {
+		return false;
+	}
+	const pair = [left.text, right.text].sort();
+	return pair[0] === '' && (pair[1] === 's' || pair[1] === 'es');
+}
+
+function collectUnlocalizedMetadataLiterals(expr: ts.Expression | undefined, out: string[]): void {
+	if (!expr || isLocalizedCall(expr)) {
+		return;
+	}
+	const unwrapped = unwrapExpression(expr);
+	if (ts.isStringLiteral(unwrapped) || ts.isNoSubstitutionTemplateLiteral(unwrapped)) {
+		if (UNLOCALIZED_T_PARAM_LITERALS.has(unwrapped.text)) {
+			out.push(unwrapped.text);
+		}
+		return;
+	}
+	if (ts.isConditionalExpression(unwrapped)) {
+		collectUnlocalizedMetadataLiterals(unwrapped.whenTrue, out);
+		collectUnlocalizedMetadataLiterals(unwrapped.whenFalse, out);
+		return;
+	}
+	if (ts.isBinaryExpression(unwrapped)) {
+		const op = unwrapped.operatorToken.kind;
+		if (op === ts.SyntaxKind.BarBarToken || op === ts.SyntaxKind.QuestionQuestionToken) {
+			collectUnlocalizedMetadataLiterals(unwrapped.left, out);
+			collectUnlocalizedMetadataLiterals(unwrapped.right, out);
+		}
+	}
 }
 
 function walkTsFiles(dir: string, out: string[] = []): string[] {
@@ -354,8 +421,18 @@ export function scanAnalyzerSource(fileName: string, relPath: string, sourceText
 					if (!propVal) {
 						continue;
 					}
+					if (isEnglishPluralSuffixTernary(propVal)) {
+						hits.push({
+							file: relPath,
+							line: lineOf(prop),
+							category: 'plural-suffix',
+							sink: `t(${keyStr}).${propName}`,
+							text: propVal.getText(sf).replace(/\s+/g, ' ').trim(),
+						});
+					}
 					const direct: string[] = [];
 					collectHardcodedProse(propVal, direct);
+					collectUnlocalizedMetadataLiterals(propVal, direct);
 					for (const text of direct) {
 						hits.push({
 							file: relPath,
@@ -568,11 +645,13 @@ describe('analyzer hardcoded-English AST and pseudolocale audit (#1908)', () => 
 			'const BAD_TOP = t("vba.diag.example");',
 			'const badLocal = "has no elements allocated";',
 			'function badHelper(): string { return "expects an array argument"; }',
-			'function demo(push: any, items: string[]) {',
+			'function demo(push: any, items: string[], count: number) {',
 			'  push("rule-a", t("vba.diag.a", { problem: "takes at most 2 arguments" }));',
 			'  push("rule-b", t("vba.diag.b", { problem: badLocal }));',
 			'  push("rule-c", t("vba.diag.c", { problem: badHelper() }));',
 			'  push("rule-d", "Cannot call this procedure here.");',
+			'  push("rule-e", t("vba.diag.e", { count, suffix: count === 1 ? "" : "s" }));',
+			'  push("rule-f", t("vba.hover.hostMember", { host: "Excel", kind: "property", access: "read-only" }));',
 			'  const obj = { message: "Value is out of range.", detail: "Missing field" };',
 			'  const joined = items.join(" and ");',
 			'  const okJoined = joinLocalizedAnd(items);',
@@ -588,6 +667,9 @@ describe('analyzer hardcoded-English AST and pseudolocale audit (#1908)', () => 
 			't-param|t(vba.diag.b).problem<-badLocal|has no elements allocated',
 			't-param|t(vba.diag.c).problem<-badHelper()|expects an array argument',
 			'direct-sink|push()|Cannot call this procedure here.',
+			'plural-suffix|t(vba.diag.e).suffix|count === 1 ? "" : "s"',
+			't-param|t(vba.hover.hostMember).kind|property',
+			't-param|t(vba.hover.hostMember).access|read-only',
 			'direct-sink|.message|Value is out of range.',
 			'direct-sink|.detail|Missing field',
 			'join-conjunction|.join()| and ',
@@ -763,7 +845,7 @@ describe('analyzer hardcoded-English AST and pseudolocale audit (#1908)', () => 
 			checkText('attributeAnnotations', p.message);
 		}
 
-		// 4. Comment annotations hover & completions.
+		// 4. Comment annotations hover & completions (including @Ignore rule mapping).
 		const annotSrc = "'@EntryPoint\r\nPrivate Sub Demo()\r\nEnd Sub\r\n";
 		const annotHover = resolveCommentAnnotationHover(annotSrc, 5);
 		expect(annotHover).toBeDefined();
@@ -773,6 +855,12 @@ describe('analyzer hardcoded-English AST and pseudolocale audit (#1908)', () => 
 				checkText('annotHover.detail', detail);
 			}
 			checkText('annotHover.doc', annotHover.documentation);
+		}
+		const ignoreCompletions = resolveCommentAnnotationCompletions("'@Ignore ", 9);
+		expect(ignoreCompletions.length).toBeGreaterThan(5);
+		for (const item of ignoreCompletions) {
+			checkText(`ignoreCompletion:${item.label}.detail`, item.detail);
+			checkText(`ignoreCompletion:${item.label}.doc`, item.documentation);
 		}
 		const annotCompletions = resolveCommentAnnotationCompletions("'@", 2);
 		expect(annotCompletions.length).toBeGreaterThan(10);
@@ -811,12 +899,39 @@ describe('analyzer hardcoded-English AST and pseudolocale audit (#1908)', () => 
 			checkText(`typeCompletion:${item.label}.detail`, item.detail);
 		}
 
-		// 6. Hover, signature help, derived host docs, quick fixes, and refactors.
-		const hoverSrc = 'Public Sub Demo()\r\n    Dim total As Long\r\n    total = 1\r\nEnd Sub\r\n';
-		const hoverInfo = resolveHover(hoverSrc, hoverSrc.indexOf('Demo') + 1, { moduleName: 'Module1' });
-		expect(hoverInfo).toBeDefined();
-		for (const detail of hoverInfo?.details ?? []) {
-			checkText('resolveHover.detail', detail);
+		// 6. Hover (local, runtime, and host member), signature help, derived host docs, quick fixes, and refactors.
+		const hoverSrc = [
+			'Public Sub Demo()',
+			'    Dim total As Long',
+			'    total = Len("abc")',
+			'    Dim rng As Range',
+			'    Debug.Print rng.Value',
+			'End Sub',
+		].join('\r\n') + '\r\n';
+		for (const needle of ['Demo', 'Len', 'Value']) {
+			const hoverInfo = resolveHover(hoverSrc, hoverSrc.indexOf(needle) + 1, { moduleName: 'Module1' });
+			expect(hoverInfo, `expected hover for ${needle}`).toBeDefined();
+			for (const detail of hoverInfo?.details ?? []) {
+				checkText(`resolveHover(${needle}).detail`, detail);
+			}
+		}
+
+		// Generated Power Query stdlib lazy documentation getters.
+		const rawPqFn = M_STDLIB_ENTRIES.find(
+			(e) => e.kind === 'function' && Boolean(Object.getOwnPropertyDescriptor(e, 'documentation')?.get),
+		);
+		const rawPqConst = M_STDLIB_ENTRIES.find(
+			(e) => (e.kind === 'constant' || e.kind === 'type') && Boolean(Object.getOwnPropertyDescriptor(e, 'documentation')?.get),
+		);
+		expect(rawPqFn).toBeDefined();
+		expect(rawPqConst).toBeDefined();
+		if (rawPqFn) {
+			const doc = rawPqFn.documentation;
+			expect(doc).toMatch(/^⟪pq\.doc\.(?:categoryFunction|stdlibFunction)⟫/);
+		}
+		if (rawPqConst) {
+			const doc = rawPqConst.documentation;
+			expect(doc).toMatch(/^⟪pq\.doc\.(?:type|constant|constantWithValue)⟫/);
 		}
 
 		const sigSrc = 'Declare PtrSafe Sub Foo Lib "kernel32" (ByVal x As Long)\r\nSub Demo()\r\n    Foo(\r\nEnd Sub\r\n';

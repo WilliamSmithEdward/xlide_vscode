@@ -303,7 +303,13 @@ function checkStatement(base: Span, toks: readonly VbaToken[], states: Map<strin
 		// The mode it already has is no change, and runs (issue #556).
 		const changes = (text && !state.textCompare) || (binary && state.textCompare === true);
 		if (state.keys.length > 0 && changes) {
-			push('collectionAddArgument', t('vba.diag.dictionaryState.dictionaryAlreadyHoldsKeySoIts', { token: toks[0].rawText, count: state.keys.length, count2: state.keys.length === 1 ? '' : 's' }), at(toks[2], toks[toks.length - 1]));
+			push(
+				'collectionAddArgument',
+				state.keys.length === 1
+					? t('vba.diag.dictionaryState.dictionaryAlreadyHoldsKeySoItsSingle', { token: toks[0].rawText })
+					: t('vba.diag.dictionaryState.dictionaryAlreadyHoldsKeySoIts', { token: toks[0].rawText, count: state.keys.length }),
+				at(toks[2], toks[toks.length - 1]),
+			);
 			return;
 		}
 		if (text || binary) {

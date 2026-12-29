@@ -151,6 +151,38 @@ export function formatLocalizedIndefinite(name: string, soundHint = name): strin
 		: t('vba.common.indefiniteA', { name });
 }
 
+/** Localizes a host or runtime member kind (`method`, `property`, `event`, `function`, `statement`). */
+export function localizedMemberKind(kind: string): string {
+	switch (kind) {
+		case 'method':
+			return t('vba.hover.kind.method');
+		case 'property':
+			return t('vba.hover.kind.property');
+		case 'event':
+			return t('vba.hover.kind.event');
+		case 'function':
+			return t('vba.hover.kind.function');
+		case 'statement':
+			return t('vba.hover.kind.statement');
+		default:
+			return kind;
+	}
+}
+
+/** Localizes a property read/write access contract (`read-only`, `read/write`, `write-only`). */
+export function localizedMemberAccess(access: string): string {
+	switch (access) {
+		case 'read-only':
+			return t('vba.hover.access.readOnly');
+		case 'read/write':
+			return t('vba.hover.access.readWrite');
+		case 'write-only':
+			return t('vba.hover.access.writeOnly');
+		default:
+			return access;
+	}
+}
+
 /**
  * Validates an external locale catalog against the canonical `en` catalog:
  * flags unknown keys, empty templates, and any key whose `{placeholder}` set
