@@ -835,3 +835,268 @@ describe('analyzeModule - unused-label', () => {
 		expect(hits(src, 'unused-label', { severityOverrides: { 'unused-label': 'off' } })).toHaveLength(0);
 	});
 });
+
+describe('analyzeModule - unused-parameter', () => {
+	it('flags an unreferenced parameter in Function, Sub, Optional, and ParamArray procedures as information', () => {
+		const src = [
+			'Option Explicit',
+			'Public Function Test(p1 As Long, p2 As Long) As Variant',
+			'    Test = DoSomething(p1)',
+			'End Function',
+			'Private Sub Work(ByVal usedArg As String, Optional ByVal spare As Long = 0, ParamArray rest() As Variant)',
+			'    Debug.Print usedArg',
+			'End Sub',
+		].join('\n');
+		expectDiagnostics(src, analyzeModule(src), 'unused-parameter', [
+			{ span: 'p2', severity: 'information', message: "Parameter 'p2' is declared but never used." },
+			{ span: 'spare', severity: 'information', message: "Parameter 'spare' is declared but never used." },
+			{ span: 'rest', severity: 'information', message: "Parameter 'rest' is declared but never used." },
+		]);
+	});
+
+	it('does not count member access or named argument labels as parameter uses', () => {
+		const src = [
+			'Option Explicit',
+			'Sub Demo(Name As String, Target As Object)',
+			'    Debug.Print Target.Name',
+			'    Helper Name:="ok"',
+			'End Sub',
+		].join('\n');
+		expectDiagnostics(src, analyzeModule(src), 'unused-parameter', [{ span: 'Name' }]);
+	});
+
+	it('counts ByRef writes, reads, array indexing, and inactive #If arm references as uses', () => {
+		const src = [
+			'Option Explicit',
+			'Sub Fill(ByRef outVal As Long, ByRef outObj As Object, arr() As Long, ByVal macOnly As Long)',
+			'    outVal = 42',
+			'    Set outObj = Nothing',
+			'    arr(0) = 1',
+			'#If False Then',
+			'    Debug.Print macOnly',
+			'#End If',
+			'End Sub',
+		].join('\n');
+		expect(hits(src, 'unused-parameter')).toHaveLength(0);
+	});
+
+	it('does not treat a restated #If alternative procedure header as a body use', () => {
+		const unusedInAlt = [
+			'Option Explicit',
+			'#If VBA7 Then',
+			'Public Sub ApiWrap(ByVal ptr As LongPtr, ByVal unusedFlag As Long)',
+			'#Else',
+			'Public Sub ApiWrap(ByVal ptr As Long, ByVal unusedFlag As Long)',
+			'#End If',
+			'    Debug.Print ptr',
+			'End Sub',
+		].join('\n');
+		expectDiagnostics(unusedInAlt, analyzeModule(unusedInAlt), 'unused-parameter', [
+			{ span: 'unusedFlag' },
+		]);
+	});
+
+	it('skips Declare statements, empty procedures, comment-only stubs, and Err.Raise-only stubs', () => {
+		const src = [
+			'Option Explicit',
+			'Declare PtrSafe Sub Sleep Lib "kernel32" (ByVal dwMilliseconds As Long)',
+			'Public Sub EmptyStub(ByVal x As Long)',
+			'End Sub',
+			'Public Sub CommentOnlyStub(ByVal y As Long)',
+			"    ' TODO: implement",
+			'End Sub',
+			'Public Sub RaiseStub(ByVal z As Long)',
+			'    Err.Raise 445, , "Not implemented"',
+			'End Sub',
+		].join('\n');
+		expect(hits(src, 'unused-parameter')).toHaveLength(0);
+	});
+
+	it('skips interface modules, Implements members, WithEvents handlers, and host or form control events', () => {
+		const ifaceSrc = [
+			'Option Explicit',
+			'Public Sub Execute(ByVal payload As String)',
+			'    Debug.Print "contract default"',
+			'End Sub',
+		].join('\n');
+		expect(
+			hits(ifaceSrc, 'unused-parameter', {
+				moduleName: 'ICommand',
+				moduleKind: 'class',
+				implementedInterfaces: new Set(['icommand']),
+			}),
+		).toHaveLength(0);
+
+		const classSrc = [
+			'Option Explicit',
+			'Implements ICommand',
+			'Private WithEvents mApp As Application',
+			'Private Sub ICommand_Execute(ByVal payload As String)',
+			'    Debug.Print "handled"',
+			'End Sub',
+			'Private Sub mApp_SheetActivate(ByVal Sh As Object)',
+			'    Debug.Print "activated"',
+			'End Sub',
+			'Private Sub Process_Order(ByVal orderId As Long, ByVal unusedTag As String)',
+			'    Debug.Print orderId',
+			'End Sub',
+		].join('\n');
+		expectDiagnostics(classSrc, analyzeModule(classSrc, { moduleKind: 'class' }), 'unused-parameter', [
+			{ span: 'unusedTag' },
+		]);
+
+		const docAndFormSrc = [
+			'Option Explicit',
+			'Private Sub Worksheet_Change(ByVal Target As Range)',
+			'    Debug.Print "changed"',
+			'End Sub',
+			'Private Sub CommandButton1_KeyDown(ByVal KeyCode As MSForms.ReturnInteger, ByVal Shift As Integer)',
+			'    Debug.Print KeyCode',
+			'End Sub',
+		].join('\n');
+		expect(hits(docAndFormSrc, 'unused-parameter', { moduleKind: 'userform' })).toHaveLength(0);
+		expect(hits(docAndFormSrc, 'unused-parameter', { moduleKind: 'document' })).toHaveLength(0);
+
+		// Access Forms, Access Reports, and VB6 designer forms/controls (often class-typed)
+		const accessFormSrc = [
+			'Option Explicit',
+			'Private Sub Form_Open(Cancel As Integer)',
+			'    Debug.Print "open"',
+			'End Sub',
+			'Private Sub Report_NoData(Cancel As Integer)',
+			'    Debug.Print "nodata"',
+			'End Sub',
+			'Private Sub Detail_Format(Cancel As Integer, FormatCount As Integer)',
+			'    Debug.Print "format"',
+			'End Sub',
+			'Private Sub txtCustomer_BeforeUpdate(Cancel As Integer)',
+			'    Debug.Print "before update"',
+			'End Sub',
+		].join('\n');
+		expect(
+			hits(accessFormSrc, 'unused-parameter', {
+				moduleName: 'Form_Customers',
+				moduleKind: 'class',
+				designerClass: 'Access.Form',
+				implicitMembers: [{ name: 'txtCustomer', type: 'Access.TextBox' }],
+			}),
+		).toHaveLength(0);
+		// Even without designerClass, Form_/Report_/Detail_ handlers and explicit implicitMembers stay quiet.
+		expect(
+			hits(accessFormSrc, 'unused-parameter', {
+				moduleKind: 'class',
+				implicitMembers: [{ name: 'txtCustomer', type: 'Access.TextBox' }],
+			}),
+		).toHaveLength(0);
+	});
+
+	it('flags dead assignments to ByVal parameters as variable-never-read, while leaving ByRef writes quiet', () => {
+		const src = [
+			'Option Explicit',
+			'Public Sub Mutate(ByVal deadVal As Long, ByVal readAfter As Long, ByVal readInRhs As Long, ByRef outRef As Long, implicitRef As Long)',
+			'    deadVal = 1',
+			'    readAfter = 2',
+			'    Debug.Print readAfter',
+			'    readInRhs = readInRhs + 1',
+			'    outRef = 3',
+			'    implicitRef = 4',
+			'End Sub',
+		].join('\n');
+		expectDiagnostics(src, analyzeModule(src), 'variable-never-read', [
+			{
+				span: 'deadVal',
+				severity: 'information',
+				message: "ByVal parameter 'deadVal' is assigned but its value is never read.",
+			},
+		]);
+		expect(hits(src, 'unused-parameter')).toHaveLength(0);
+	});
+
+	it('skips AddressOf callbacks, @EntryPoint procedures, and Office RibbonX callbacks', () => {
+		const src = [
+			'Option Explicit',
+			'Public Sub StartEnum()',
+			'    EnumWindows AddressOf EnumWindowsProc, 0',
+			'End Sub',
+			'Public Function EnumWindowsProc(ByVal hwnd As LongPtr, ByVal lParam As LongPtr) As Long',
+			'    Debug.Print hwnd',
+			'    EnumWindowsProc = 1',
+			'End Function',
+			"'@EntryPoint",
+			'Public Sub ExternalCallback(ByVal arg1 As Variant)',
+			'    Debug.Print "invoked"',
+			'End Sub',
+			'Public Sub OnRibbonClick(ByVal control As IRibbonControl)',
+			'    Debug.Print "clicked"',
+			'End Sub',
+			'Public Sub OnRibbonLoad(ByVal ribbon As Office.IRibbonUI)',
+			'    Debug.Print "loaded"',
+			'End Sub',
+		].join('\n');
+		expect(hits(src, 'unused-parameter')).toHaveLength(0);
+	});
+
+	it('skips paired Property index parameters used by a sibling accessor, while flagging unused value or universally unused index parameters', () => {
+		const src = [
+			'Option Explicit',
+			'Private m_grid(1 To 10, 1 To 10) As Variant',
+			'Private m_lastRow As Long',
+			'Public Property Get Cell(ByVal row As Long, ByVal col As Long) As Variant',
+			'    Cell = m_grid(row, col)',
+			'End Property',
+			'Public Property Let Cell(ByVal row As Long, ByVal col As Long, ByVal rhs As Variant)',
+			'    m_lastRow = row',
+			'    m_grid(row, 1) = rhs',
+			'End Property',
+			'Public Property Get Orphan(ByVal idx As Long, ByVal neverUsed As Long) As Long',
+			'    Orphan = idx',
+			'End Property',
+			'Public Property Let Orphan(ByVal idx As Long, ByVal neverUsed As Long, ByVal val As Long)',
+			'    m_lastRow = idx',
+			'End Property',
+		].join('\n');
+		expectDiagnostics(src, analyzeModule(src, { moduleKind: 'class' }), 'unused-parameter', [
+			{ span: 'neverUsed' },
+			{ span: 'neverUsed' },
+			{ span: 'val' },
+		]);
+	});
+
+	it('honors Rubberduck ParameterNotUsed, XLIDE directives on multi-line headers, and severity override off', () => {
+		const src = [
+			'Option Explicit',
+			"'@Ignore ParameterNotUsed",
+			'Public Sub IgnoredSingle(ByVal a As Long)',
+			'    Debug.Print 1',
+			'End Sub',
+			"'@Ignore ParameterNotUsed",
+			'Public Sub IgnoredMulti( _',
+			'    ByVal a As Long, _',
+			'    ByVal b As Long)',
+			'    Debug.Print a',
+			'End Sub',
+			"' @xlide-analysis-disable-next-line unused-parameter",
+			'Public Sub IgnoredDirective(ByVal c As Long)',
+			'    Debug.Print 1',
+			'End Sub',
+			'Public Sub Reported(ByVal d As Long)',
+			'    Debug.Print 1',
+			'End Sub',
+		].join('\n');
+		const filtered = filterDiagnosticsWithSuppressions(src, analyzeModule(src));
+		expect(filtered.directiveDiagnostics).toHaveLength(0);
+		expectDiagnostics(src, filtered.diagnostics, 'unused-parameter', [{ span: 'd' }]);
+
+		const modIgnored = [
+			"'@IgnoreModule ParameterNotUsed",
+			'Option Explicit',
+			'Public Sub Reported(ByVal d As Long)',
+			'    Debug.Print 1',
+			'End Sub',
+		].join('\n');
+		const modFiltered = filterDiagnosticsWithSuppressions(modIgnored, analyzeModule(modIgnored));
+		expect(byCode(modFiltered.diagnostics, 'unused-parameter')).toHaveLength(0);
+
+		expect(hits(src, 'unused-parameter', { severityOverrides: { 'unused-parameter': 'off' } })).toHaveLength(0);
+	});
+});

@@ -664,6 +664,18 @@ export const DIAGNOSTIC_RULES_LANGUAGE = {
 		tag: 'unnecessary',
 		confidence: 'high',
 	},
+	unusedParameter: {
+		code: 'unused-parameter',
+		title: 'Parameter is never used',
+		defaultSeverity: 'information',
+		category: 'style',
+		vbeCompileEquivalent: false,
+		diagnosticKind: 'style-policy',
+		source: 'XLIDE',
+		specReference: 'MS-VBAL 5.3.1.4 (parameter list) plus XLIDE dead-code policy',
+		tag: 'unnecessary',
+		confidence: 'high',
+	},
 	variableNeverRead: {
 		code: 'variable-never-read',
 		title: 'Variable is assigned but never read',

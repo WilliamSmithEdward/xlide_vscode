@@ -15,14 +15,14 @@ suite('Dead code diagnostics', () => {
 		await closeAllEditors();
 	});
 
-	test('reports an unused variable, an uncalled Private Sub, unreachable code and an unused label as faded information', async () => {
+	test('reports an unused variable, an unused parameter, an uncalled Private Sub, unreachable code and an unused label as faded information', async () => {
 		const uri = await writeModule('DeadProbe', [
 			'Option Explicit',
 			'',
 			'Private Sub Helper()',
 			'End Sub',
 			'',
-			'Public Sub Main()',
+			'Public Sub Main(ByVal unusedParam As Long)',
 			'    Dim unused As Long',
 			'    Exit Sub',
 			'    Debug.Print 1',
@@ -34,9 +34,9 @@ suite('Dead code diagnostics', () => {
 
 		const diagnostics = await until(() => {
 			const found = vscode.languages.getDiagnostics(document.uri)
-				.filter((d) => typeof d.code === 'string' && ['unused-variable', 'unused-procedure', 'unreachable-code', 'unused-label'].includes(d.code));
-			return found.length === 4 ? found : undefined;
-		}, 'the four dead-code findings should be published');
+				.filter((d) => typeof d.code === 'string' && ['unused-variable', 'unused-parameter', 'unused-procedure', 'unreachable-code', 'unused-label'].includes(d.code));
+			return found.length === 5 ? found : undefined;
+		}, 'the five dead-code findings should be published');
 
 		for (const diagnostic of diagnostics) {
 			assert.equal(diagnostic.severity, vscode.DiagnosticSeverity.Information, String(diagnostic.code));
@@ -44,6 +44,7 @@ suite('Dead code diagnostics', () => {
 		}
 		const byCode = new Map(diagnostics.map((d) => [d.code as string, d]));
 		assert.equal(document.getText(byCode.get('unused-variable')!.range), 'unused');
+		assert.equal(document.getText(byCode.get('unused-parameter')!.range), 'unusedParam');
 		assert.equal(document.getText(byCode.get('unused-procedure')!.range), 'Helper');
 		assert.equal(document.getText(byCode.get('unreachable-code')!.range), 'Debug.Print 1');
 		assert.equal(document.getText(byCode.get('unused-label')!.range), 'Done:');

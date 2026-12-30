@@ -99,6 +99,7 @@ import {
 	checkUnusedLabels,
 	checkUnusedPrivateProcedures,
 } from './rules/deadCode';
+import { checkUnusedParameters } from './rules/unusedParameters';
 import { checkDocComments } from './rules/docComments';
 import { checkEmptyStringLiterals } from './rules/emptyStringLiteral';
 
@@ -635,6 +636,22 @@ export const REGISTRY_SEMANTIC_RULES: readonly DiagnosticRuleEntry[] = [
 		name: 'unusedDeclarations',
 		incrementalProcedureBodies: true,
 		run: (ctx, push) => checkUnusedDeclarations(ctx.source, ctx.mod, ctx.symbols, ctx.activity, push, ctx.opts.walkProcedureFilter),
+	},
+	{
+		name: 'unusedParameters',
+		incrementalProcedureBodies: true,
+		run: (ctx, push) => checkUnusedParameters(
+			ctx.source,
+			ctx.mod,
+			ctx.opts.moduleName,
+			ctx.moduleKind,
+			ctx.activity,
+			ctx.opts.implementedInterfaces,
+			ctx.opts.designerClass,
+			ctx.opts.implicitMembers,
+			push,
+			ctx.opts.walkProcedureFilter,
+		),
 	},
 	{
 		// A Private procedure is reachable from its own module only, so the

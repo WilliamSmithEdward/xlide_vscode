@@ -71,7 +71,7 @@ interface TrackedDeclaration {
 	scope: 'local' | 'module';
 }
 
-interface Reference {
+export interface DeadCodeReference {
 	offset: number;
 	/**
 	 * Read by construction: a `For`/`For Each` control variable is read by
@@ -220,7 +220,7 @@ function isModulePrivate(group: VariableGroupNode): boolean {
 function report(
 	source: string,
 	decl: TrackedDeclaration,
-	references: Reference[],
+	references: DeadCodeReference[],
 	kinds: ReadonlyMap<number, 'read' | 'write' | 'readwrite'>,
 	push: PushFn,
 ): void {
@@ -263,8 +263,8 @@ function collectReferences(
 	to: number,
 	declared: ReadonlySet<number>,
 	names: ReadonlySet<string>,
-): Map<string, Reference[]> {
-	const out = new Map<string, Reference[]>();
+): Map<string, DeadCodeReference[]> {
+	const out = new Map<string, DeadCodeReference[]>();
 	const first = firstTokenAtOrAfter(tokens, from);
 	let prev: VbaToken | undefined = tokens[first - 1];
 	let prev2: VbaToken | undefined = tokens[first - 2];
@@ -299,12 +299,12 @@ function collectReferences(
 	return out;
 }
 
-function isMemberName(prev: VbaToken | undefined): boolean {
+export function isMemberName(prev: VbaToken | undefined): boolean {
 	return !!prev && ((prev.kind === 'punctuation' && prev.rawText === '.')
 		|| (prev.kind === 'operator' && prev.rawText === '!'));
 }
 
-function isNamedArgument(next: VbaToken | undefined): boolean {
+export function isNamedArgument(next: VbaToken | undefined): boolean {
 	return !!next && next.kind === 'operator' && next.rawText === ':=';
 }
 
@@ -469,7 +469,7 @@ function isHostCalled(name: string, moduleKind: ModuleSymbolKind): boolean {
  * so stacked annotations like `'@Description` or doc comments between the
  * annotation and the procedure still attach).
  */
-function hasEntryPointAnnotation(source: string, procStart: number): boolean {
+export function hasEntryPointAnnotation(source: string, procStart: number): boolean {
 	let lineStart = lineStartAt(source, procStart);
 	while (lineStart > 0) {
 		const prevEnd = lineStart - 1;

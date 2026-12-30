@@ -289,6 +289,17 @@ describe('analyzer host-agnostic i18n seam (#1875)', () => {
 				});
 				expect(suppressActions.some((a) => a.title === `次の行で '${catalog['rule.unused-variable.title']} (unused-variable)' を無効化`)).toBe(true);
 
+				// unused-parameter localizes both its diagnostic message and suppression Quick Fix title.
+				const unusedParamSrc = 'Option Explicit\r\nPublic Function Test(p1 As Long, p2 As Long) As Long\r\n    Test = p1\r\nEnd Function\r\n';
+				const unusedParamDiag = analyzeModule(unusedParamSrc).find((d) => d.code === 'unused-parameter');
+				expect(unusedParamDiag?.message).toBe(catalog['vba.diag.unusedParameter'].replace('{name}', 'p2'));
+				const unusedParamActions = resolveDiagnosticCodeActions(unusedParamSrc, {
+					code: 'unused-parameter',
+					span: unusedParamDiag!.span,
+					includeSuppressionAction: true,
+				});
+				expect(unusedParamActions.some((a) => a.title === `次の行で '${catalog['rule.unused-parameter.title']} (unused-parameter)' を無効化`)).toBe(true);
+
 				// Hover member kind and access labels localize cleanly in Japanese.
 				const hoverSrc = 'Public Sub Demo()\r\n    Dim n As Long\r\n    n = Len("abc")\r\n    Dim r As Range\r\n    Debug.Print r.Value\r\nEnd Sub\r\n';
 				const lenHover = resolveHover(hoverSrc, hoverSrc.indexOf('Len') + 1, { moduleName: 'Module1' });

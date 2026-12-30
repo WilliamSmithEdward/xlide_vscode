@@ -301,6 +301,7 @@ function isApostropheDirectiveCandidate(rawText: string): boolean {
 
 const RUBBERDUCK_IGNORE_TO_XLIDE: Readonly<Record<string, string>> = {
 	procedurenotused: 'unused-procedure',
+	parameternotused: 'unused-parameter',
 	variablenotused: 'unused-variable',
 	constantnotused: 'unused-variable',
 	linelabelnotused: 'unused-label',

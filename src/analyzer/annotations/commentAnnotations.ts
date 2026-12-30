@@ -61,6 +61,11 @@ const RUBBERDUCK_IGNORE_MAPPINGS: readonly RubberduckIgnoreMapping[] = [
 		detail: () => t('vba.annotation.ignore.procedureNotUsed'),
 	},
 	{
+		rubberduckName: 'ParameterNotUsed',
+		xlideCode: 'unused-parameter',
+		detail: () => t('vba.annotation.ignore.parameterNotUsed'),
+	},
+	{
 		rubberduckName: 'VariableNotUsed',
 		xlideCode: 'unused-variable',
 		detail: () => t('vba.annotation.ignore.variableNotUsed'),
