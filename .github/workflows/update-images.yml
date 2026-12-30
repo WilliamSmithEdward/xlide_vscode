@@ -1,11 +1,11 @@
 name: Update images
 
 # The same in every repository; the canonical copy lives in
-# WilliamSmithEdward/repo-standards (templates/images). Each Monday, and on
-# demand, proposes the newest Docker Hub images .github/security/image_update.py
-# allows, one pull request per image, which CI, Security and Malware scan check
-# before it merges. Dependabot cannot move these pins: GitHub refuses its
-# image updates in these repositories.
+# WilliamSmithEdward/repo-standards (templates/images). On the first Tuesday of
+# each month, and on demand, proposes the newest Docker Hub images
+# .github/security/image_update.py allows, one pull request per image, which
+# CI, Security and Malware scan check before it merges. Dependabot cannot move
+# these pins: GitHub refuses its image updates in these repositories.
 #
 # Two jobs, as for the YARA updater: `prepare` reads Docker Hub with no write
 # access, and `propose` checks each proposal against the Dockerfile on main and
@@ -15,7 +15,7 @@ name: Update images
 
 on:
   schedule:
-    - cron: "47 6 * * 1"
+    - cron: "47 6 * * 2"
   workflow_dispatch:
 
 permissions:
@@ -36,20 +36,33 @@ jobs:
     outputs:
       changed: ${{ steps.prepare.outputs.changed }}
     steps:
+      - name: Check first Tuesday of the month
+        id: schedule
+        if: github.event_name == 'schedule'
+        run: |
+          if [ "$(date -u +%-d)" -le 7 ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name != 'schedule' || steps.schedule.outputs.run == 'true'
         with:
           persist-credentials: false
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: github.event_name != 'schedule' || steps.schedule.outputs.run == 'true'
         with:
           python-version: "3.12.14"
 
       - name: Work out the moves
         id: prepare
+        if: github.event_name != 'schedule' || steps.schedule.outputs.run == 'true'
         run: python .github/security/image_update.py prepare --out "$RUNNER_TEMP/proposal"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: steps.prepare.outputs.changed == 'true'
+        if: (github.event_name != 'schedule' || steps.schedule.outputs.run == 'true') && steps.prepare.outputs.changed == 'true'
         with:
           name: image-proposals
           path: ${{ runner.temp }}/proposal/
