@@ -12,7 +12,7 @@ updates:
     schedule:
       interval: monthly
       day: monday
-    open-pull-requests-limit: 10
+    open-pull-requests-limit: 0
     # A version published less than a week ago is not proposed: a
     # compromised release is usually caught and pulled within days. Security
     # updates are not held back by this.
@@ -46,6 +46,7 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    open-pull-requests-limit: 0
       day: monday
     cooldown:
       default-days: 7
@@ -61,6 +62,7 @@ updates:
     directory: /.github/requirements
     schedule:
       interval: daily
+    open-pull-requests-limit: 0
     cooldown:
       default-days: 7
       exclude: [pyopenvba, pyofficeeditor, pyprettyvba, vba-reference, pyvbaanalysis, pyvbaharness, xlide-mcp]
