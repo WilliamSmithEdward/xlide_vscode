@@ -18,11 +18,12 @@ import { completionLineCursorContext } from './cursorContext';
 import { isTypeOfOperand } from './specialValues';
 import {
 	getExcelObjectModel,
+	type HostEnum,
 	type HostObjectModel,
 	type HostType,
 } from '../host/excelObjectModel';
 import { getHostEnums, hostDisplayName, hostLibraryDisplayName } from '../host/hostModel';
-import { resolveVbaLibraryEnum } from '../runtime/vbaRuntime';
+import { VBA_LIBRARY_ENUMS, resolveVbaLibraryEnum } from '../runtime/vbaRuntime';
 import { resolveScalarLibraryAlias, resolveStdoleEnum } from '../runtime/vbaScalarAliases';
 import type { VbaProjectTypeKind } from '../symbols/symbolModel';
 import {
@@ -97,6 +98,32 @@ const VBA_PRIMITIVE_TYPES: readonly string[] = [
 	'String',
 	'Variant',
 ];
+
+/** Built-in VBA library class types available in every VBA project. */
+const VBA_CLASS_TYPES: readonly string[] = [
+	'Collection',
+	'ErrObject',
+];
+
+function vbaClassTypes(): TypeCompletion[] {
+	const detail = t('vba.completion.type.libraryType', { library: 'VBA' });
+	return VBA_CLASS_TYPES.map((name) => ({
+		name,
+		kind: 'host' as const,
+		detail,
+		moduleName: 'VBA',
+	}));
+}
+
+function vbaEnumTypes(): TypeCompletion[] {
+	const detail = t('vba.completion.type.libraryEnum', { library: 'VBA' });
+	return VBA_LIBRARY_ENUMS.map((name) => ({
+		name,
+		kind: 'enum' as const,
+		detail,
+		moduleName: 'VBA',
+	}));
+}
 
 /** External interface types available through VBA's default OLE Automation reference. */
 function oleAutomationTypes(): TypeCompletion[] {
@@ -340,10 +367,16 @@ export function typeCompletionCandidates(
 	for (const item of projectTypeCandidates(ctx.projectTypes ?? [])) {
 		add(item.name, item.kind, item.detail, item.moduleName, item.documentation);
 	}
-	// 2. VBA built-in data types.
+	// 2. VBA built-in data types, runtime classes (Collection, ErrObject), and enums.
 	const vbaTypeDetail = t('vba.completion.type.libraryType', { library: 'VBA' });
 	for (const name of VBA_PRIMITIVE_TYPES) {
 		add(name, 'primitive', vbaTypeDetail);
+	}
+	for (const item of vbaClassTypes()) {
+		add(item.name, item.kind, item.detail, item.moduleName, item.documentation);
+	}
+	for (const item of vbaEnumTypes()) {
+		add(item.name, item.kind, item.detail, item.moduleName, item.documentation);
 	}
 	// 3. OLE Automation interface types from the default stdole reference.
 	for (const item of oleAutomationTypes()) {
@@ -439,6 +472,19 @@ function projectModuleQualifierCandidates(
 }
 
 function externalTypeCandidatesInModule(moduleName: string): readonly TypeCompletion[] {
+	if (/^vba$/i.test(moduleName)) {
+		const vbaTypeDetail = t('vba.completion.type.libraryType', { library: 'VBA' });
+		return [
+			...VBA_PRIMITIVE_TYPES.map((name) => ({
+				name,
+				kind: 'primitive' as const,
+				detail: vbaTypeDetail,
+				moduleName: 'VBA',
+			})),
+			...vbaClassTypes(),
+			...vbaEnumTypes(),
+		];
+	}
 	if (!/^stdole$/i.test(moduleName)) {
 		return [];
 	}
@@ -453,7 +499,8 @@ function externalTypeCandidatesInModule(moduleName: string): readonly TypeComple
  */
 interface HostLibraryTypeEntry {
 	name: string;
-	type: HostType;
+	type?: HostType;
+	enumEntry?: HostEnum;
 	candidate?: { localeKey: string; value: TypeCompletion };
 }
 
@@ -470,20 +517,30 @@ function hostLibraryIndex(model: HostObjectModel): Map<string, HostLibraryIndex>
 	const cached = HOST_LIBRARY_INDEXES.get(model);
 	if (cached) { return cached; }
 	const libraries = new Map<string, HostLibraryIndex>();
-	for (const [qualified, type] of Object.entries(model.types)) {
-		const dot = qualified.indexOf('.');
-		if (dot <= 0) { continue; }
-		const name = qualified.slice(0, dot);
+	const ensureLibrary = (name: string): HostLibraryIndex => {
 		const key = name.toLowerCase();
 		let library = libraries.get(key);
 		if (!library) {
 			library = { name, byLower: new Map() };
 			libraries.set(key, library);
 		}
+		return library;
+	};
+	for (const [qualified, type] of Object.entries(model.types)) {
+		const dot = qualified.indexOf('.');
+		if (dot <= 0) { continue; }
+		const library = ensureLibrary(qualified.slice(0, dot));
 		const short = qualified.slice(dot + 1);
 		const lower = short.toLowerCase();
 		if (short.length === 0 || short.includes('.') || library.byLower.has(lower)) { continue; }
 		library.byLower.set(lower, { name: short, type });
+	}
+	const defaultHost = hostDisplayName(model);
+	for (const enumEntry of getHostEnums(model)) {
+		const library = ensureLibrary(enumEntry.library ?? defaultHost);
+		const lower = enumEntry.displayName.toLowerCase();
+		if (library.byLower.has(lower)) { continue; }
+		library.byLower.set(lower, { name: enumEntry.displayName, enumEntry });
 	}
 	HOST_LIBRARY_INDEXES.set(model, libraries);
 	return libraries;
@@ -495,16 +552,23 @@ export function hostLibraryNames(model: HostObjectModel): string[] {
 
 function hostLibraryCandidate(library: HostLibraryIndex, entry: HostLibraryTypeEntry): TypeCompletion {
 	const docKey = docLocaleKey();
-	const localeKey = hostTypeLocaleKey(docKey);
+	const localeKey = hostCandidatesLocaleKey(docKey);
 	if (!entry.candidate || entry.candidate.localeKey !== localeKey) {
 		entry.candidate = {
 			localeKey,
-			value: {
-				name: entry.name,
-				kind: 'host',
-				detail: t('vba.completion.type.libraryType', { library: library.name }),
-				documentation: hostTypeDocumentation(entry.type, docKey),
-			},
+			value: entry.enumEntry
+				? {
+					name: entry.name,
+					kind: 'enum',
+					detail: t('vba.completion.type.libraryEnum', { library: library.name }),
+					documentation: hasDocContent(entry.enumEntry.doc) ? renderDocMarkdown(entry.enumEntry.doc) : undefined,
+				}
+				: {
+					name: entry.name,
+					kind: 'host',
+					detail: t('vba.completion.type.libraryType', { library: library.name }),
+					documentation: entry.type ? hostTypeDocumentation(entry.type, docKey) : undefined,
+				},
 		};
 	}
 	// Qualified APIs previously returned fresh records. Keep callers from
@@ -512,7 +576,7 @@ function hostLibraryCandidate(library: HostLibraryIndex, entry: HostLibraryTypeE
 	return { ...entry.candidate.value };
 }
 
-/** Qualified types keep model order and omit enums without library keys. */
+/** Qualified types and enums keep model order within each library. */
 function hostLibraryTypeCandidatesIn(
 	model: HostObjectModel,
 	qualifier: string,
@@ -547,12 +611,20 @@ function hostLibraryQualifierCandidates(model: HostObjectModel): TypeCompletion[
 }
 
 function externalModuleQualifierCandidates(): TypeCompletion[] {
-	return [{
-		name: 'stdole',
-		kind: 'module',
-		detail: t('vba.completion.type.externalTypeLibraryQualifier'),
-		moduleName: 'stdole',
-	}];
+	return [
+		{
+			name: 'VBA',
+			kind: 'module',
+			detail: t('vba.completion.type.typeLibraryQualifier'),
+			moduleName: 'VBA',
+		},
+		{
+			name: 'stdole',
+			kind: 'module',
+			detail: t('vba.completion.type.externalTypeLibraryQualifier'),
+			moduleName: 'stdole',
+		},
+	];
 }
 
 export function isCreatableTypeCompletion(candidate: TypeCompletion): boolean {
@@ -560,6 +632,9 @@ export function isCreatableTypeCompletion(candidate: TypeCompletion): boolean {
 }
 
 function isNewExpressionCompletionCandidate(candidate: TypeCompletion): boolean {
+	if (candidate.moduleName === 'VBA' && candidate.name.toLowerCase() === 'errobject') {
+		return false;
+	}
 	return isCreatableTypeCompletion(candidate) ||
 		candidate.kind === 'host' ||
 		candidate.kind === 'external';
@@ -581,6 +656,9 @@ function isAllowedForTypePosition(
 			(candidate.kind === 'primitive' && candidate.name.toLowerCase() === 'object');
 	}
 	if (mode === 'implements') {
+		if (candidate.moduleName === 'VBA' && candidate.name.toLowerCase() === 'errobject') {
+			return false;
+		}
 		return candidate.kind === 'class' ||
 			candidate.kind === 'host' ||
 			candidate.kind === 'external';

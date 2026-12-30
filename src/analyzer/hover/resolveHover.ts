@@ -37,6 +37,7 @@ import {
 	resolveHostGlobalMember,
 } from '../host/hostModel';
 import {
+	resolveRuntimeClassType,
 	resolveRuntimeConstant,
 	resolveRuntimeFunction,
 	resolveRuntimeObject,
@@ -158,6 +159,11 @@ export function resolveHover(
 	const token = tokens[idx];
 	const span: Span = { start: token.start, end: token.end };
 	const name = token.rawText;
+	const dollarToken = tokens[idx + 1]?.rawText === '$' && tokens[idx + 1].start === token.end
+		? tokens[idx + 1]
+		: undefined;
+	const suffixedName = dollarToken ? `${name}$` : undefined;
+	const suffixedSpan: Span | undefined = dollarToken ? { start: token.start, end: dollarToken.end } : undefined;
 
 	// Type names in declarations and `New` expressions: primitives, host types,
 	// and project-defined classes/enums/UDTs share the type resolver. This must
@@ -173,9 +179,12 @@ export function resolveHover(
 
 	// Member access: `receiver.member` - describe the host or project member.
 	if (idx > 0 && tokens[idx - 1].rawText === '.') {
-		const member = resolveMemberCompletionNamed(source, token.end, name, ctx);
+		const member = (suffixedName && dollarToken
+			? resolveMemberCompletionNamed(source, dollarToken.end, suffixedName, ctx)
+			: undefined)
+			?? resolveMemberCompletionNamed(source, token.end, name, ctx);
 		if (member) {
-			return buildMemberHover(member, ctx, span);
+			return buildMemberHover(member, ctx, member.name.endsWith('$') && suffixedSpan ? suffixedSpan : span);
 		}
 		// Unknown member - do not guess.
 		return undefined;
@@ -285,16 +294,18 @@ export function resolveHover(
 		};
 	}
 
-	// Built-in VBA runtime function/statement (MsgBox, Left, CLng, RGB, ...).
-	const runtime = resolveRuntimeFunction(name);
+	// Built-in VBA runtime function/statement (MsgBox, Left, Left$, CLng, RGB, ...).
+	const runtime = (suffixedName ? resolveRuntimeFunction(suffixedName) : undefined)
+		?? resolveRuntimeFunction(name);
 	if (runtime) {
 		return {
 			signature: runtime.signature,
 			details: [t('vba.hover.runtimeSymbol', { kind: localizedMemberKind(runtime.kind) })],
-			span,
+			span: runtime.name.endsWith('$') && suffixedSpan ? suffixedSpan : span,
 			// A developer-supplied description still overrides the reference
 			// summary, the way it does for every other documented symbol.
-			documentation: externalDocMarkdown(ctx, name)
+			documentation: externalDocMarkdown(ctx, runtime.name)
+				?? externalDocMarkdown(ctx, name)
 				?? runtimeReferenceMarkdown(runtime.name, runtime.kind),
 		};
 	}
@@ -494,6 +505,9 @@ function typeDetail(typeRef: ResolvedTypeReference, model?: HostObjectModel): st
 		case 'primitive':
 			return t('vba.hover.primitiveType');
 		case 'host':
+			if (typeRef.moduleName?.toLowerCase() === 'vba') {
+				return typeRef.detail;
+			}
 			// The type's own library, not the project's host: `Word.Document`
 			// in an Excel workbook is a Word type (issue #77). The source's
 			// own qualifier is the answer where it has one - `Word.Range`
@@ -544,6 +558,7 @@ function buildMemberHover(
 	const ret = declared ? ` As ${bareTypeName(declared)}` : '';
 	const call = member.kind === 'method' || member.isArray ? '()' : '';
 	const runtimeType = !!resolveRuntimeObject(member.owner)
+		|| Boolean(resolveRuntimeClassType(member.owner))
 		|| member.owner === 'VBA'
 		|| Boolean(resolveVbaLibraryQualifier(member.owner));
 	const signature = member.signature
@@ -598,13 +613,20 @@ function findIdentTokenIndex(tokens: VbaToken[], offset: number): number {
 	let fallback = -1;
 	for (let i = lo; i < tokens.length && tokens[i].start <= offset; i += 1) {
 		const t = tokens[i];
-		if (offset >= t.start && offset <= t.end && isIdentLike(t)) {
-			// Prefer a token that strictly contains the offset over one that only
-			// touches it at a boundary (cursor sitting between two tokens).
-			if (offset > t.start && offset < t.end) {
-				return i;
+		if (offset >= t.start && offset <= t.end) {
+			if (isIdentLike(t)) {
+				// Prefer a token that strictly contains the offset over one that only
+				// touches it at a boundary (cursor sitting between two tokens).
+				if (offset > t.start && offset < t.end) {
+					return i;
+				}
+				fallback = i;
+			} else if (t.rawText === '$' && i > 0 && isIdentLike(tokens[i - 1]) && tokens[i - 1].end === t.start) {
+				if (offset > t.start && offset <= t.end) {
+					return i - 1;
+				}
+				fallback = i - 1;
 			}
-			fallback = i;
 		}
 	}
 	return fallback;

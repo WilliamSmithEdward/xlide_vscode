@@ -22,6 +22,7 @@ import { derivedConstantDoc, derivedMemberDoc } from '../host/hostMemberDocs';
 import { hostTypeResolvesWhenCompiling } from '../host/typeExtensibility';
 import { HOST_DEFAULT_MEMBERS } from '../host/hostDefaultMembers';
 import {
+	resolveRuntimeClassType,
 	resolveRuntimeObjectType,
 	resolveVbaLibraryQualifier,
 	resolveRuntimeFunction,
@@ -668,6 +669,12 @@ export function resolveDeclaredObjectType(
 	if (key) {
 		const codeNameHost = ctx.codeNames?.[key];
 		return codeNameHost ? combinedTypeKey(key, codeNameHost) : projectTypeKey(key);
+	}
+	if (ctx.includeLibraryQualifierSurfaces !== false && ctx.allowSetAssignmentRefinement !== false) {
+		const runtimeClass = resolveRuntimeClassType(declaredType);
+		if (runtimeClass) {
+			return runtimeClass;
+		}
 	}
 	return resolveHostAlias(declaredType, model) ?? resolveMsFormsTypeName(declaredType) ?? referencedClassOfDeclaredType(declaredType, ctx);
 }

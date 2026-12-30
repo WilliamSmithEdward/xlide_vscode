@@ -69,12 +69,12 @@ interface VbaRuntimeObjectMember {
 	writeType?: string;
 }
 
-/** A built-in global VBA runtime object, such as `Err`. */
+/** A built-in global VBA runtime object or class, such as `Err` or `Collection`. */
 export interface VbaRuntimeObject {
 	name: string;
 	type: string;
 	source: 'verified';
-	exhaustive: true;
+	exhaustive: boolean;
 	members: readonly VbaRuntimeObjectMember[];
 }
 
@@ -821,6 +821,22 @@ export const VBA_RUNTIME_OBJECTS: VbaRuntimeObject[] = [
 	},
 ];
 
+/** Built-in VBA runtime classes usable as declared types (not bare global receivers). */
+const VBA_RUNTIME_CLASSES: readonly VbaRuntimeObject[] = [
+	{
+		name: 'Collection',
+		type: 'VBA.Collection',
+		source: 'verified',
+		exhaustive: false,
+		members: [
+			method('Add', 'Add(Item, [Key], [Before], [After])'),
+			prop('Count', 'Long', { writable: false }),
+			method('Item', 'Item(Index) As Variant'),
+			method('Remove', 'Remove(Index)'),
+		],
+	},
+];
+
 const BY_LOWER = new Map<string, VbaRuntimeFunction>(
 	VBA_RUNTIME_FUNCTIONS.map((f) => [f.name.toLowerCase(), f]),
 );
@@ -830,9 +846,16 @@ const CONSTANTS_BY_LOWER = new Map<string, VbaRuntimeConstant>(
 const OBJECTS_BY_LOWER = new Map<string, VbaRuntimeObject>(
 	VBA_RUNTIME_OBJECTS.map((object) => [object.name.toLowerCase(), object]),
 );
-const OBJECTS_BY_TYPE_LOWER = new Map<string, VbaRuntimeObject>(
-	VBA_RUNTIME_OBJECTS.map((object) => [object.type.toLowerCase(), object]),
-);
+const OBJECTS_BY_TYPE_LOWER = new Map<string, VbaRuntimeObject>([
+	...VBA_RUNTIME_OBJECTS.map((object): [string, VbaRuntimeObject] => [object.type.toLowerCase(), object]),
+	...VBA_RUNTIME_CLASSES.map((object): [string, VbaRuntimeObject] => [object.type.toLowerCase(), object]),
+]);
+const RUNTIME_CLASS_BY_DECLARED = new Map<string, string>([
+	['collection', 'VBA.Collection'],
+	['vba.collection', 'VBA.Collection'],
+	['errobject', 'VBA.ErrObject'],
+	['vba.errobject', 'VBA.ErrObject'],
+]);
 
 /** Resolves a built-in VBA runtime function/statement by name (case-insensitive). */
 export function resolveRuntimeFunction(
@@ -912,9 +935,16 @@ export function resolveRuntimeObject(
 	return OBJECTS_BY_LOWER.get(name.toLowerCase());
 }
 
-/** Resolves a built-in VBA runtime object type, such as `VBA.ErrObject`. */
+/** Resolves a built-in VBA runtime object type, such as `VBA.ErrObject` or `VBA.Collection`. */
 export function resolveRuntimeObjectType(
 	typeName: string,
 ): VbaRuntimeObject | undefined {
 	return OBJECTS_BY_TYPE_LOWER.get(typeName.toLowerCase());
+}
+
+/** Resolves a declared VBA runtime class name (`Collection`, `VBA.Collection`, `ErrObject`, `VBA.ErrObject`). */
+export function resolveRuntimeClassType(
+	declaredType: string,
+): string | undefined {
+	return RUNTIME_CLASS_BY_DECLARED.get(declaredType.trim().toLowerCase());
 }

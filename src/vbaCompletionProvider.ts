@@ -499,21 +499,25 @@ export class VbaMemberCompletionProvider implements vscode.CompletionItemProvide
 				projectProcedures: projectCtx.projectProcedures,
 			},
 		);
-		if (!argumentValues && (context?.triggerCharacter === '=' ||
-			(context?.triggerCharacter === ' ' && assignmentTargetAt(source, offset)))) { return list([]); }
-		// A typed space after a word (`Call `, `If `) opens no general list;
-		// Ctrl+Space still offers it there. After an object-comparison `Is `,
-		// offer `Nothing` directly without dumping the full identifier list.
 		const lastToken = cursor.significantTokens.at(-1);
 		const afterWord = lastToken && !cursor.partialToken
 			&& (isIdentLike(lastToken) || isTypeSuffixOf(lastToken, cursor.significantTokens.at(-2)));
 		const statementPrefix = statementPrefixBeforeCursor(cursor.significantTokens, typeStmtIndex, cursor.statementStart);
-		const prioritizeNothing = isSetAssignmentValueContext(statementPrefix) || isObjectIsComparisonContext(statementPrefix);
-		const idents = context?.triggerCharacter === ' ' && afterWord
-			? (isObjectIsComparisonContext(statementPrefix)
-				? resolveIdentifierCompletions(source, offset, identCtx).filter((id) => id.name === 'Nothing')
-				: [])
-			: resolveIdentifierCompletions(source, offset, identCtx);
+		const isSetValuePos = isSetAssignmentValueContext(statementPrefix);
+		const prioritizeNothing = isSetValuePos || isObjectIsComparisonContext(statementPrefix);
+		if (!argumentValues && (context?.triggerCharacter === '=' ||
+			(context?.triggerCharacter === ' ' && assignmentTargetAt(source, offset) && !isSetValuePos))) { return list([]); }
+		// A typed space after a word (`Call `, `If `) opens no general list;
+		// Ctrl+Space still offers it there. After an object-comparison `Is ` or
+		// `Set <target> = `, offer `Nothing` (alongside `New` for `Set`) directly
+		// without dumping the full identifier list.
+		const idents = context?.triggerCharacter === ' ' && isSetValuePos
+			? resolveIdentifierCompletions(source, offset, identCtx).filter((id) => id.name === 'Nothing')
+			: context?.triggerCharacter === ' ' && afterWord
+				? (isObjectIsComparisonContext(statementPrefix)
+					? resolveIdentifierCompletions(source, offset, identCtx).filter((id) => id.name === 'Nothing')
+					: [])
+				: resolveIdentifierCompletions(source, offset, identCtx);
 		if (argumentValues?.enumName === 'ColorConstants') {
 		const identifiersByName = new Map(idents.map(id => [id.name.toLowerCase(), id]));
 		const prioritizedNames = new Set(argumentValues.constants.map(c => c.name.toLowerCase()));

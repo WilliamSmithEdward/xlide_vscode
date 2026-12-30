@@ -4,6 +4,9 @@ import {
 	type ProjectTypeName,
 	type TypeCompletionContext,
 } from '../../src/analyzer';
+import { getAccessObjectModel } from '../../src/analyzer/host/accessObjectModel';
+import { getExcelObjectModel } from '../../src/analyzer/host/excelObjectModel';
+import { getPowerPointObjectModel } from '../../src/analyzer/host/powerpointObjectModel';
 import { getWordObjectModel } from '../../src/analyzer/host/wordObjectModel';
 
 /** Offset just past the end of the first occurrence of `marker`. */
@@ -378,5 +381,57 @@ describe('TypeOf ... Is and Implements type positions (#1944)', () => {
 		expect(got).not.toContain('Long');
 		expect(got).not.toContain('Status');
 		expect(got).not.toContain('Point');
+	});
+
+	it('offers VBA.Collection, VBA.ErrObject, VBA enums, and the VBA qualifier in type positions', () => {
+		const asTypes = resolveTypeCompletions('Dim x As ', endOf('Dim x As ', 'As '));
+		const byName = new Map(asTypes.map((item) => [item.name, item]));
+		expect(byName.get('Collection')).toMatchObject({ kind: 'host', detail: 'VBA type', moduleName: 'VBA' });
+		expect(byName.get('ErrObject')).toMatchObject({ kind: 'host', detail: 'VBA type', moduleName: 'VBA' });
+		expect(byName.get('VbMsgBoxResult')).toMatchObject({ kind: 'enum', detail: 'VBA enum', moduleName: 'VBA' });
+		expect(byName.get('VBA')).toMatchObject({ kind: 'module', detail: 'Type-library qualifier', moduleName: 'VBA' });
+
+		// PowerPoint also has a Collection type, but VBA precedes it in reference order.
+		const pptCollection = resolveTypeCompletions('Dim c As Coll', endOf('Dim c As Coll', 'Coll'), {
+			model: getPowerPointObjectModel(),
+		}).find((item) => item.name === 'Collection');
+		expect(pptCollection).toMatchObject({ kind: 'host', detail: 'VBA type', moduleName: 'VBA' });
+
+		const vbaQualified = names('Dim x As VBA.', 'VBA.');
+		expect(vbaQualified).toEqual(expect.arrayContaining(['Long', 'String', 'Collection', 'ErrObject', 'VbMsgBoxResult']));
+
+		const newExpr = names('Sub T()\n    Set c = New Coll\nEnd Sub\n', 'New Coll');
+		expect(newExpr).toContain('Collection');
+		const newVba = names('Sub T()\n    Set c = New VBA.\nEnd Sub\n', 'New VBA.');
+		expect(newVba).toEqual(['Collection']);
+		expect(names('Sub T()\n    Set e = New ErrObj\nEnd Sub\n', 'New ErrObj')).not.toContain('ErrObject');
+
+		const typeOfVba = names('Sub T(ByVal x As Object)\n    If TypeOf x Is VBA.\nEnd Sub\n', 'VBA.');
+		expect(typeOfVba).toEqual(expect.arrayContaining(['Object', 'Collection', 'ErrObject']));
+		expect(typeOfVba).not.toContain('VbMsgBoxResult');
+	});
+
+	it.each([
+		['excel', getExcelObjectModel(), 'Excel', 'XlHAlign', 'Excel enum'],
+		['word', getWordObjectModel(), 'Word', 'WdColor', 'Word enum'],
+		['powerpoint', getPowerPointObjectModel(), 'PowerPoint', 'PpSlideLayout', 'PowerPoint enum'],
+		['access', getAccessObjectModel(), 'Access', 'AcObjectType', 'Access enum'],
+	] as const)('offers qualified host and Office enums in As declarations on %s and excludes them from New', (_host, model, lib, enumName, expectedDetail) => {
+		const src = `Dim a As ${lib}.${enumName.slice(0, 4)}`;
+		const items = resolveTypeCompletions(src, src.length, { model });
+		expect(items.find((item) => item.name === enumName)).toMatchObject({
+			kind: 'enum',
+			detail: expectedDetail,
+		});
+
+		const officeSrc = 'Dim t As Office.MsoTri';
+		const officeItems = resolveTypeCompletions(officeSrc, officeSrc.length, { model });
+		expect(officeItems.find((item) => item.name === 'MsoTriState')).toMatchObject({
+			kind: 'enum',
+			detail: 'Office enum',
+		});
+
+		const newSrc = `Sub T()\n    Set a = New ${lib}.${enumName.slice(0, 4)}\nEnd Sub\n`;
+		expect(names(newSrc, `${lib}.${enumName.slice(0, 4)}`, { model })).not.toContain(enumName);
 	});
 });

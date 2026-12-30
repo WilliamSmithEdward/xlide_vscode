@@ -432,3 +432,29 @@ describe('signature help - default parameter (ByVal omitted)', () => {
 		expect(info?.parameters[0].label).toBe('A As Long');
 	});
 });
+
+describe('signature help - library-qualified dollar functions and VBA.Collection (#1944)', () => {
+	it('resolves dotted VBA string functions with trailing $ suffixes', () => {
+		const vbaLeft = help('Sub T()\n    s = VBA.Left$("abc", |\nEnd Sub');
+		expect(vbaLeft?.label).toBe('Left$(String As String, Length As Long) As String');
+		expect(vbaLeft?.activeParameter).toBe(1);
+
+		const stringsTrim = help('Sub T()\n    s = Strings.Trim$(|\nEnd Sub');
+		expect(stringsTrim?.label).toBe('Trim$(String As String) As String');
+		expect(stringsTrim?.activeParameter).toBe(0);
+
+		const vbaStringsMid = help('Sub T()\n    s = VBA.Strings.Mid$("abc", 1, |\nEnd Sub');
+		expect(vbaStringsMid?.label).toBe('Mid$(String As String, Start As Long, [Length As Long]) As String');
+		expect(vbaStringsMid?.activeParameter).toBe(2);
+	});
+
+	it('resolves Collection.Add signature help for Collection and VBA.Collection variables', () => {
+		const bare = help('Sub T()\n    Dim c As Collection\n    c.Add item, |\nEnd Sub');
+		expect(bare?.label).toBe('Add(Item, [Key], [Before], [After])');
+		expect(bare?.activeParameter).toBe(1);
+
+		const qualified = help('Sub T()\n    Dim c As VBA.Collection\n    c.Add(|\nEnd Sub');
+		expect(qualified?.label).toBe('Add(Item, [Key], [Before], [After])');
+		expect(qualified?.activeParameter).toBe(0);
+	});
+});

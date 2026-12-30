@@ -189,4 +189,39 @@ describe('a VBA enum or module as a qualifier', () => {
 			expect(diags.filter((d) => d.code === 'member-not-found'), host).toHaveLength(1);
 		}
 	});
+
+	it('offers VBA.Collection and VBA.ErrObject members across all four Office hosts while respecting shadows', () => {
+		for (const model of [getExcelObjectModel(), getWordObjectModel(), getPowerPointObjectModel(), getAccessObjectModel()]) {
+			const colSrc = 'Sub T()\n    Dim c As Collection\n    c.\nEnd Sub\n';
+			const colMembers = resolveMemberCompletions(colSrc, colSrc.indexOf('c.') + 2, { model }).map((m) => m.name);
+			expect(colMembers).toEqual(['Add', 'Count', 'Item', 'Remove']);
+
+			const vbaColSrc = 'Sub T()\n    Dim c As VBA.Collection\n    c.\nEnd Sub\n';
+			const vbaColMembers = resolveMemberCompletions(vbaColSrc, vbaColSrc.indexOf('c.') + 2, { model }).map((m) => m.name);
+			expect(vbaColMembers).toEqual(['Add', 'Count', 'Item', 'Remove']);
+
+			const errSrc = 'Sub T()\n    Dim e As VBA.ErrObject\n    e.\nEnd Sub\n';
+			const errMembers = resolveMemberCompletions(errSrc, errSrc.indexOf('e.') + 2, { model }).map((m) => m.name);
+			expect(errMembers).toEqual(expect.arrayContaining(['Clear', 'Description', 'Number', 'Raise', 'Source']));
+		}
+
+		// Bare `Collection.` is not a global singleton receiver.
+		const bareCol = 'Sub T()\n    Collection.\nEnd Sub\n';
+		expect(resolveMemberCompletions(bareCol, bareCol.indexOf('Collection.') + 11, {})).toEqual([]);
+
+		// A project class named Collection still shadows VBA.Collection.
+		const shadowed = 'Sub T()\n    Dim c As Collection\n    c.\nEnd Sub\n';
+		const custom = resolveMemberCompletions(shadowed, shadowed.indexOf('c.') + 2, {
+			projectClassMembers: [{
+				name: 'Collection',
+				kind: 'class',
+				members: [{ name: 'CustomPush', kind: 'method' }],
+			}],
+		}).map((m) => m.name);
+		expect(custom).toEqual(['CustomPush']);
+
+		// Dollar-suffixed VBA string functions resolve after library dots.
+		const dollarSrc = 'Sub T()\n    s = VBA.Left$\nEnd Sub\n';
+		expect(resolveMemberCompletions(dollarSrc, dollarSrc.indexOf('Left$') + 5, {}).map((m) => m.name)).toEqual(['Left$']);
+	});
 });

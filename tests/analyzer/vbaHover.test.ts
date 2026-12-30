@@ -761,4 +761,58 @@ describe('hover - special literals, Me, and compiler constants (#1944)', () => {
 		});
 		expect(resolveHover(src, src.indexOf('Strings = 1') + 2, {})?.signature).toBe('Strings As Long');
 	});
+
+	it('describes VBA.Collection, qualified host enums, and dollar-suffixed runtime functions', () => {
+		const src = [
+			'Sub Demo()',
+			'    Dim c As Collection',
+			'    Dim a As Excel.XlHAlign',
+			'    Dim t As Office.MsoTriState',
+			'    c.Add "x"',
+			'    Debug.Print c.Count',
+			'    Debug.Print Left$("abc", 1)',
+			'    Debug.Print VBA.Left$("abc", 1)',
+			'    Debug.Print Strings.Trim$(" a ")',
+			'End Sub',
+			'Sub Shadowed()',
+			'    Dim Left$ As String',
+			'    Left$ = "ok"',
+			'End Sub',
+		].join('\n');
+
+		expect(resolveHover(src, src.indexOf('As Collection') + 5, {})).toMatchObject({
+			signature: 'Collection',
+			details: ['VBA type'],
+		});
+		expect(resolveHover(src, src.indexOf('Excel.XlHAlign') + 8, {})).toMatchObject({
+			signature: 'Enum XlHAlign',
+			details: ['Excel enum'],
+		});
+		expect(resolveHover(src, src.indexOf('Office.MsoTriState') + 9, {})).toMatchObject({
+			signature: 'Enum MsoTriState',
+			details: ['Office enum'],
+		});
+		const cAdd = resolveHover(src, src.indexOf('c.Add') + 3, {});
+		expect(cAdd?.signature).toBe('Collection.Add(Item, [Key], [Before], [After])');
+		expect(cAdd?.details).toContain('VBA runtime method');
+		const cCount = resolveHover(src, src.indexOf('c.Count') + 3, {});
+		expect(cCount?.signature).toBe('Collection.Count As Long');
+		expect(cCount?.details).toContain('VBA runtime property');
+
+		// Hovering both the name and the trailing `$` resolves the String `$` overload.
+		const bareLeftIdx = src.indexOf('Left$("abc", 1)');
+		expect(resolveHover(src, bareLeftIdx + 2, {})?.signature).toBe('Left$(String As String, Length As Long) As String');
+		expect(resolveHover(src, bareLeftIdx + 5, {})?.signature).toBe('Left$(String As String, Length As Long) As String');
+
+		const vbaLeftIdx = src.indexOf('VBA.Left$("abc", 1)');
+		expect(resolveHover(src, vbaLeftIdx + 6, {})?.signature).toBe('VBA.Left$(String As String, Length As Long) As String');
+		expect(resolveHover(src, vbaLeftIdx + 9, {})?.signature).toBe('VBA.Left$(String As String, Length As Long) As String');
+
+		const stringsTrimIdx = src.indexOf('Strings.Trim$(" a ")');
+		expect(resolveHover(src, stringsTrimIdx + 10, {})?.signature).toBe('Strings.Trim$(String As String) As String');
+
+		// User variable with `$` still shadows bare runtime function.
+		const shadowIdx = src.indexOf('Left$ = "ok"');
+		expect(resolveHover(src, shadowIdx + 2, {})?.signature).toBe('Left As String');
+	});
 });

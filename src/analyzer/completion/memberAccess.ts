@@ -230,20 +230,13 @@ function memberSurfaceAtDot(
 		return undefined;
 	}
 
-	// Identify the typed member prefix (text after the dot) and the dot itself.
-	let i = tokens.length - 1;
-	let typedPrefix = '';
-	const memberPrefix = completionMemberPrefix(tokens[i]);
-	if (memberPrefix !== undefined && i > 0 && tokens[i - 1].rawText === '.') {
-		if (prefixAtCaret && tokens[i].end !== offset) {
-			return undefined;
-		}
-		typedPrefix = memberPrefix;
-		i -= 1;
-	}
-	if (i < 0 || tokens[i].rawText !== '.') {
+	// Identify the typed member prefix (text after the dot) and the dot itself,
+	// including glued string-function `$` suffixes such as `VBA.Left$` / `Strings.Trim$`.
+	const peeled = peelMemberDotPosition(tokens, offset, prefixAtCaret);
+	if (!peeled) {
 		return undefined;
 	}
+	const { dotIndex: i, typedPrefix } = peeled;
 	// tokens[i] is the member-access dot; the receiver chain ends at i-1.
 	const currentType = receiverTypeFromTokens(tokens, i, source, offset, ctx);
 	if (!currentType) {
@@ -254,6 +247,43 @@ function memberSurfaceAtDot(
 		return undefined;
 	}
 	return { currentType, surface, typedPrefix };
+}
+
+function peelMemberDotPosition(
+	tokens: readonly VbaToken[],
+	offset: number,
+	prefixAtCaret: boolean,
+): { dotIndex: number; typedPrefix: string } | undefined {
+	let i = tokens.length - 1;
+	let typedPrefix = '';
+	if (
+		tokens[i].rawText === '$'
+		&& i > 1
+		&& tokens[i - 1].end === tokens[i].start
+		&& tokens[i - 2].rawText === '.'
+	) {
+		const basePrefix = completionMemberPrefix(tokens[i - 1]);
+		if (basePrefix !== undefined) {
+			if (prefixAtCaret && tokens[i].end !== offset) {
+				return undefined;
+			}
+			typedPrefix = `${basePrefix}$`;
+			i -= 2;
+		}
+	} else {
+		const memberPrefix = completionMemberPrefix(tokens[i]);
+		if (memberPrefix !== undefined && i > 0 && tokens[i - 1].rawText === '.') {
+			if (prefixAtCaret && tokens[i].end !== offset) {
+				return undefined;
+			}
+			typedPrefix = memberPrefix;
+			i -= 1;
+		}
+	}
+	if (i < 0 || tokens[i].rawText !== '.') {
+		return undefined;
+	}
+	return { dotIndex: i, typedPrefix };
 }
 
 /**
@@ -409,12 +439,9 @@ export function resolveReceiverTypeAt(
 	if (tokens.length === 0) {
 		return undefined;
 	}
-	let i = tokens.length - 1;
-	if (completionMemberPrefix(tokens[i]) !== undefined && i > 0 && tokens[i - 1].rawText === '.') {
-		i -= 1;
-	}
-	if (i < 0 || tokens[i].rawText !== '.') {
+	const peeled = peelMemberDotPosition(tokens, offset, false);
+	if (!peeled) {
 		return undefined;
 	}
-	return receiverTypeFromTokens(tokens, i, source, offset, ctx);
+	return receiverTypeFromTokens(tokens, peeled.dotIndex, source, offset, ctx);
 }

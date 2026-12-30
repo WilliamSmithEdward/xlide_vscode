@@ -545,6 +545,13 @@ describe('special VBA literal and Me completions (#1944)', () => {
 
         const typedSet = await request('Set obj = No', {}, undefined, 'Sub Demo()\nDim obj As Object\n');
         expect(typedSet.items.find((item) => item.label === 'Nothing')?.sortText).toBe('0:Nothing');
+
+        const spaceSet = await prepareRequest('Set obj = ', {}, undefined, 'Sub Demo()\nDim obj As Object\n').run(' ');
+        expect(spaceSet.items.map((item) => item.label)).toEqual(['Nothing', 'New']);
+        expect(spaceSet.items[0]?.sortText).toBe('0:Nothing');
+
+        const singleLineSpaceSet = await prepareRequest('If ok Then Set obj = ', {}, undefined, 'Sub Demo()\nDim obj As Object\n').run(' ');
+        expect(singleLineSpaceSet.items.map((item) => item.label)).toEqual(['Nothing', 'New']);
     });
 
     it.each([
