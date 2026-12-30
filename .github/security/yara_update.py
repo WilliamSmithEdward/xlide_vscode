@@ -185,7 +185,7 @@ def body(moved: list[str], new: dict[str, Any]) -> str:
 def prepare(root: Path, out: Path, base_sha: str, api: Api = gh_api,
             now: dt.datetime | None = None) -> bool:
     pins = json.loads((root / PIN_PATH).read_text(encoding="utf-8"))
-    new, moved = new_pins(pins, api, now or dt.datetime.now(dt.timezone.utc))
+    new, moved = new_pins(pins, api, now or dt.datetime.now(dt.UTC))
     print("\n".join(moved) or "The YARA pins are current.")
     if not moved:
         return False
