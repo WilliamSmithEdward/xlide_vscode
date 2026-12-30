@@ -701,4 +701,64 @@ describe('hover - special literals, Me, and compiler constants (#1944)', () => {
 		const macVar = resolveHover(src, src.indexOf('Mac = "ok"') + 1, {});
 		expect(macVar?.signature).toBe('Mac As String');
 	});
+
+	it('describes bare and dotted library qualifiers and lets locals shadow them', () => {
+		const src = [
+			'Sub Demo()',
+			'    Dim s As String',
+			'    s = VBA.Left("abc", 1)',
+			'    s = VBA.Strings.Trim(" a ")',
+			'    s = Strings.Trim(" a ")',
+			'    Debug.Print Excel.XlHAlign.xlCenter',
+			'    Debug.Print Office.MsoTriState.msoTrue',
+			'    Debug.Print VbMsgBoxResult.vbYes',
+			'End Sub',
+			'Sub Shadowed()',
+			'    Dim Strings As Long',
+			'    Strings = 1',
+			'End Sub',
+		].join('\n');
+
+		expect(resolveHover(src, src.indexOf('VBA.Left') + 1, {})).toMatchObject({
+			signature: 'VBA',
+			details: ['Type-library qualifier'],
+		});
+		const vbaLeft = resolveHover(src, src.indexOf('VBA.Left') + 5, {});
+		expect(vbaLeft?.signature).toContain('VBA.Left(');
+		expect(vbaLeft?.details).toContain('VBA runtime method');
+
+		expect(resolveHover(src, src.indexOf('VBA.Strings.Trim') + 6, {})).toMatchObject({
+			signature: 'VBA.Strings',
+			details: ['VBA library module'],
+		});
+		const vbaStringsTrim = resolveHover(src, src.indexOf('VBA.Strings.Trim') + 13, {});
+		expect(vbaStringsTrim?.signature).toContain('Strings.Trim(');
+		expect(vbaStringsTrim?.details).toContain('VBA runtime method');
+
+		expect(resolveHover(src, src.indexOf('s = Strings.Trim(" a ")') + 6, {})).toMatchObject({
+			signature: 'Strings',
+			details: ['VBA library module'],
+		});
+		expect(resolveHover(src, src.indexOf('Excel.XlHAlign') + 2, {})).toMatchObject({
+			signature: 'Excel',
+			details: ['Type-library qualifier'],
+		});
+		expect(resolveHover(src, src.indexOf('Excel.XlHAlign') + 8, {})).toMatchObject({
+			signature: 'Excel.XlHAlign',
+			details: ['Excel enum'],
+		});
+		expect(resolveHover(src, src.indexOf('Office.MsoTriState') + 2, {})).toMatchObject({
+			signature: 'Office',
+			details: ['Type-library qualifier'],
+		});
+		expect(resolveHover(src, src.indexOf('Office.MsoTriState') + 9, {})).toMatchObject({
+			signature: 'Office.MsoTriState',
+			details: ['Office enum'],
+		});
+		expect(resolveHover(src, src.indexOf('VbMsgBoxResult.vbYes') + 2, {})).toMatchObject({
+			signature: 'VbMsgBoxResult',
+			details: ['VBA enum'],
+		});
+		expect(resolveHover(src, src.indexOf('Strings = 1') + 2, {})?.signature).toBe('Strings As Long');
+	});
 });

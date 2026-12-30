@@ -854,7 +854,7 @@ export function resolveRuntimeConstant(
 }
 
 /** The enumerations of the VBA library, as its type library names them. */
-const VBA_LIBRARY_ENUMS = [
+export const VBA_LIBRARY_ENUMS = [
 	'VbVarType', 'VbMsgBoxStyle', 'VbMsgBoxResult', 'VbFileAttribute', 'VbStrConv', 'VbDayOfWeek',
 	'VbFirstWeekOfYear', 'VbIMEStatus', 'VbAppWinStyle', 'VbCompareMethod', 'VbCalendar',
 	'VbDateTimeFormat', 'VbTriState', 'VbCallType', 'VbQueryClose', 'FormShowConstants',
@@ -870,8 +870,8 @@ export function resolveVbaLibraryEnum(name: string): string | undefined {
 }
 
 /** The VBA library's modules of constants, and those of functions. */
-const VBA_LIBRARY_CONSTANT_MODULES = ['Constants', 'KeyCodeConstants', 'ColorConstants', 'SystemColorConstants'];
-const VBA_LIBRARY_FUNCTION_MODULES = [
+export const VBA_LIBRARY_CONSTANT_MODULES = ['Constants', 'KeyCodeConstants', 'ColorConstants', 'SystemColorConstants'];
+export const VBA_LIBRARY_FUNCTION_MODULES = [
 	'Strings', 'Conversion', 'FileSystem', 'DateTime', 'Information', 'Interaction', 'Math', 'Financial',
 ];
 

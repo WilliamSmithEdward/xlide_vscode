@@ -516,6 +516,14 @@ export function asNewDeclarationDetail(): string {
 	return t('vba.completion.keyword.asNewDeclaration');
 }
 
+export function rgbColorLabel(): string {
+	return t('vba.completion.rgbColorLabel');
+}
+
+export function rgbColorDetail(): string {
+	return t('vba.completion.rgbColorDetail');
+}
+
 const EXPRESSION_INFIX_HEADS = new Set([
 	'if',
 	'elseif',

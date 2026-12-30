@@ -233,6 +233,33 @@ const STATEMENT_SNIPPETS: readonly KeywordSpec[] = [
 	),
 ];
 
+const SINGLE_LINE_STATEMENT_LABELS: ReadonlySet<string> = new Set([
+	'Set',
+	'Let',
+	'LSet',
+	'RSet',
+	'ReDim',
+	'ReDim Preserve',
+	'Exit Sub',
+	'Exit Function',
+	'Exit Property',
+	'Exit For',
+	'Exit Do',
+	'Call',
+	'GoTo',
+	'GoSub',
+	'Resume',
+	'Resume Next',
+	'Erase',
+	'Stop',
+	'On Error Resume Next',
+	'On Error GoTo 0',
+	'Debug.Print',
+]);
+
+const SINGLE_LINE_STATEMENT_SNIPPETS: readonly KeywordSpec[] =
+	STATEMENT_SNIPPETS.filter((spec) => SINGLE_LINE_STATEMENT_LABELS.has(spec.label));
+
 const MODIFIER_SNIPPETS: readonly KeywordSpec[] = [
 	keyword('Const', () => t('vba.completion.keyword.constantDeclaration')),
 	keyword('Dim', () => t('vba.completion.keyword.variableDeclaration')),
@@ -479,28 +506,32 @@ export function resolveKeywordCompletions(
 
 	const first = word(ctx.prefix[0]);
 	const second = word(ctx.prefix[1]);
-	if (first === 'option') {
+	const statementPrefix = statementPrefixBeforeCursor(ctx.prefix, ctx.prefix.length - 1, ctx.statementStart);
+	const inSingleLineIfBranch = first === 'if' && statementPrefix.length < ctx.prefix.length;
+	const activePrefix = inSingleLineIfBranch ? statementPrefix : ctx.prefix;
+	const activeFirst = word(activePrefix[0]);
+	const activeSecond = word(activePrefix[1]);
+	if (!inSingleLineIfBranch && first === 'option') {
 		if (second === 'compare') {
 			return complete(OPTION_COMPARE_SNIPPETS, ctx.partial, true);
 		}
 		return complete(OPTION_SNIPPETS, ctx.partial, true);
 	}
-	if (first === 'end') {
+	if (!inSingleLineIfBranch && first === 'end') {
 		return complete(endCompletions(source, ctx.statementStart), ctx.partial, true);
 	}
-	if (first === 'on') {
-		if (second === 'error') {
+	if (activeFirst === 'on') {
+		if (activeSecond === 'error') {
 			return complete(ON_ERROR_SNIPPETS, ctx.partial, true);
 		}
-		if (ctx.prefix.length === 1) {
+		if (activePrefix.length === 1) {
 			return complete(ON_SNIPPETS, ctx.partial, true);
 		}
-		if (isOnExpressionBranchContext(ctx)) {
+		if (isOnExpressionBranchContext(activePrefix)) {
 			return completeNarrow(ON_BRANCH_SNIPPETS, ctx.partial);
 		}
 		return { items: [], exclusive: false };
 	}
-	const statementPrefix = statementPrefixBeforeCursor(ctx.prefix, ctx.prefix.length - 1, ctx.statementStart);
 	if (isTypeOfNeedsIsContext(statementPrefix, canEndExpression)) {
 		const isResult = completeNarrow(TYPEOF_IS_SNIPPETS, ctx.partial);
 		if (isResult.items.length > 0) {
@@ -513,28 +544,28 @@ export function resolveKeywordCompletions(
 			return thenResult;
 		}
 	}
-	if (first === 'resume' && ctx.prefix.length === 1) {
+	if (activeFirst === 'resume' && activePrefix.length === 1) {
 		return complete(RESUME_SNIPPETS, ctx.partial, false);
 	}
-	if (first === 'exit' && ctx.prefix.length === 1) {
+	if (activeFirst === 'exit' && activePrefix.length === 1) {
 		return complete(EXIT_SNIPPETS, ctx.partial, true);
 	}
-	if (first === 'do' && ctx.prefix.length === 1) {
+	if (!inSingleLineIfBranch && first === 'do' && ctx.prefix.length === 1) {
 		return complete(DO_SNIPPETS, ctx.partial, true);
 	}
-	if (first === 'loop' && ctx.prefix.length === 1) {
+	if (!inSingleLineIfBranch && first === 'loop' && ctx.prefix.length === 1) {
 		return complete(LOOP_SNIPPETS, ctx.partial, true);
 	}
-	if (first === 'select' && ctx.prefix.length === 1) {
+	if (!inSingleLineIfBranch && first === 'select' && ctx.prefix.length === 1) {
 		return complete(SELECT_SNIPPETS, ctx.partial, true);
 	}
-	if (first === 'case' && ctx.prefix.length === 1) {
+	if (!inSingleLineIfBranch && first === 'case' && ctx.prefix.length === 1) {
 		return complete(CASE_SNIPPETS, ctx.partial, false);
 	}
-	if (first === 'for' && second === 'each' && ctx.prefix.length === 3) {
+	if (!inSingleLineIfBranch && first === 'for' && second === 'each' && ctx.prefix.length === 3) {
 		return complete(FOR_EACH_ITEM_SNIPPETS, ctx.partial, true);
 	}
-	const forCountingCompletion = forCountingCompletionKind(ctx);
+	const forCountingCompletion = !inSingleLineIfBranch ? forCountingCompletionKind(ctx) : undefined;
 	if (forCountingCompletion === 'to') {
 		const toResult = completeNarrow(FOR_TO_SNIPPETS, ctx.partial);
 		if (toResult.items.length > 0) {
@@ -547,7 +578,7 @@ export function resolveKeywordCompletions(
 			return stepResult;
 		}
 	}
-	if (first === 'redim' && ctx.prefix.length === 1) {
+	if (activeFirst === 'redim' && activePrefix.length === 1) {
 		return complete(REDIM_SNIPPETS, ctx.partial, false);
 	}
 	const parameterModifierSnippets = parameterModifierSnippetsForContext(ctx);
@@ -559,6 +590,9 @@ export function resolveKeywordCompletions(
 	}
 	if (isSetAssignmentValueContext(statementPrefix)) {
 		return complete(SET_ASSIGNMENT_SNIPPETS, ctx.partial, false);
+	}
+	if (inSingleLineIfBranch && statementPrefix.length === 0 && ctx.partial.length > 0) {
+		return complete(SINGLE_LINE_STATEMENT_SNIPPETS, ctx.partial, false);
 	}
 	if (first === '#') {
 		if (second === 'end') {
@@ -802,14 +836,14 @@ function isThenContext(ctx: CompletionContext): boolean {
 	return false;
 }
 
-function isOnExpressionBranchContext(ctx: CompletionContext): boolean {
-	if (word(ctx.prefix[0]) !== 'on') {
+function isOnExpressionBranchContext(prefix: readonly VbaToken[]): boolean {
+	if (word(prefix[0]) !== 'on') {
 		return false;
 	}
-	if (containsWord(ctx.prefix, 'goto') || containsWord(ctx.prefix, 'gosub')) {
+	if (containsWord(prefix, 'goto') || containsWord(prefix, 'gosub')) {
 		return false;
 	}
-	return ctx.prefix.length > 1 && canEndExpression(ctx.prefix[ctx.prefix.length - 1]);
+	return prefix.length > 1 && canEndExpression(prefix[prefix.length - 1]);
 }
 
 function forCountingCompletionKind(ctx: CompletionContext): 'to' | 'step' | undefined {

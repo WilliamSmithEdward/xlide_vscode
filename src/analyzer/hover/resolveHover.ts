@@ -36,13 +36,20 @@ import {
 	resolveHostGlobal,
 	resolveHostGlobalMember,
 } from '../host/hostModel';
-import { resolveRuntimeConstant, resolveRuntimeFunction, resolveRuntimeObject } from '../runtime/vbaRuntime';
+import {
+	resolveRuntimeConstant,
+	resolveRuntimeFunction,
+	resolveRuntimeObject,
+	resolveVbaLibraryEnum,
+	resolveVbaLibraryQualifier,
+} from '../runtime/vbaRuntime';
 import { vbaRuntimeDescription } from '../runtime/vbaRuntimeDocs';
 import { derivedConstantDoc } from '../host/hostMemberDocs';
 import {
 	MemberCompletion,
 	resolveMemberCompletionNamed,
 } from '../completion/memberAccess';
+import { resolveHostLibraryName } from '../completion/libraryMemberSurfaces';
 import {
 	collectModuleConditionalConstants,
 	isConditionalDirectiveLine,
@@ -306,6 +313,41 @@ export function resolveHover(
 		};
 	}
 
+	// Built-in library and module qualifiers (`VBA`, `Excel`, `Word`, `Office`,
+	// `Strings`, `Constants`, `VbMsgBoxResult`, ...). Placed last so declared
+	// variables, project modules, globals, and runtime symbols win first.
+	if (name.toLowerCase() === 'vba') {
+		return {
+			signature: 'VBA',
+			details: [t('vba.completion.type.typeLibraryQualifier')],
+			span,
+		};
+	}
+	const hostLibrary = resolveHostLibraryName(name, ctx.model);
+	if (hostLibrary) {
+		return {
+			signature: hostLibrary,
+			details: [t('vba.completion.type.typeLibraryQualifier')],
+			span,
+		};
+	}
+	const vbaEnum = resolveVbaLibraryEnum(name);
+	if (vbaEnum) {
+		return {
+			signature: vbaEnum,
+			details: [t('vba.completion.type.libraryEnum', { library: 'VBA' })],
+			span,
+		};
+	}
+	const vbaQualifier = resolveVbaLibraryQualifier(name);
+	if (vbaQualifier) {
+		return {
+			signature: vbaQualifier.name,
+			details: [t('vba.completion.vbaLibraryModule')],
+			span,
+		};
+	}
+
 	return undefined;
 }
 
@@ -475,20 +517,38 @@ function buildMemberHover(
 	span: Span,
 ): HoverInfo {
 	const ownerName = bareTypeName(member.owner);
+	const hostType = !!getHostType(member.owner, ctx.model);
+	const externalDoc = externalDocMarkdown(ctx, member.name, ownerName);
+	const documentation = hostType
+		? externalDoc ?? member.documentation
+		: member.documentation ?? externalDoc;
+	if (member.symbolKind === 'enum') {
+		return {
+			signature: `${ownerName}.${member.name}`,
+			details: [t('vba.completion.type.libraryEnum', { library: ownerName })],
+			span,
+			documentation,
+		};
+	}
+	if (member.symbolKind === 'module') {
+		return {
+			signature: `${ownerName}.${member.name}`,
+			details: [t('vba.completion.vbaLibraryModule')],
+			span,
+			documentation,
+		};
+	}
 	// The declared type is what the reader wants to see, chainable or not:
 	// `Value As Variant` beats a bare `Value`.
 	const declared = member.declaredType ?? member.returns;
 	const ret = declared ? ` As ${bareTypeName(declared)}` : '';
 	const call = member.kind === 'method' || member.isArray ? '()' : '';
-	const hostType = !!getHostType(member.owner, ctx.model);
-	const runtimeType = !!resolveRuntimeObject(member.owner);
+	const runtimeType = !!resolveRuntimeObject(member.owner)
+		|| member.owner === 'VBA'
+		|| Boolean(resolveVbaLibraryQualifier(member.owner));
 	const signature = member.signature
 		? `${ownerName}.${member.signature}`
 		: `${ownerName}.${member.name}${call}${ret}`;
-	const externalDoc = externalDocMarkdown(ctx, member.name, ownerName);
-	const documentation = hostType
-		? externalDoc ?? member.documentation
-		: member.documentation ?? externalDoc;
 	// The read/write contract belongs on the origin line, not in the signature:
 	// `Row As Long` is the VBA declaration, "read-only" is a fact about it.
 	// A constant reached through its enumeration is an enum member, not a

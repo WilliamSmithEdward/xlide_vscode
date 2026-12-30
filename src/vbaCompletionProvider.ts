@@ -19,6 +19,8 @@ import {
 	isAsNewDeclarationContext,
 	isObjectIsComparisonContext,
 	isSetAssignmentValueContext,
+	rgbColorDetail,
+	rgbColorLabel,
 	statementPrefixBeforeCursor,
 } from './analyzer/completion/specialValues';
 import { assignmentTargetAt, resolveAssignmentValueCompletion } from './analyzer/completion/assignmentValueCompletion';
@@ -554,9 +556,13 @@ export class VbaMemberCompletionProvider implements vscode.CompletionItemProvide
 			return Boolean(binding && binding.kind !== 'library' && !(argumentValues?.origin === 'source' && (binding.kind === 'module'
 				|| binding.kind === 'enum' && binding.enumOwner?.toLowerCase() === argumentValues.qualifiedEnumName?.toLowerCase())));
 		};
-		const matchesEnum = (id: IdentifierCompletion) => argumentValues?.origin !== 'host' && argumentValues?.origin !== 'runtime' && id.detail === `${argumentValues?.enumName} member`
-			&& id.enumOwner?.toLowerCase() === argumentValues?.qualifiedEnumName?.toLowerCase()
-			|| (id.kind === 'constant' && /^(VBA|.+\/Office) constant As /.test(id.detail) && id.detail.endsWith(` As ${argumentValues?.enumName}`))
+		const matchesEnum = (id: IdentifierCompletion) =>
+			(argumentValues?.origin === 'source'
+				&& id.kind === 'enumMember'
+				&& id.enumOwner?.toLowerCase() === argumentValues.qualifiedEnumName?.toLowerCase())
+			|| ((argumentValues?.origin === 'runtime' || argumentValues?.origin === 'host')
+				&& id.kind === 'constant'
+				&& id.enumOwner?.toLowerCase() === argumentValues.qualifiedEnumName?.toLowerCase())
 			|| (id.kind === 'value' && argumentValues?.enumName === 'Boolean');
 		return list([
 			...directiveItems,
@@ -588,9 +594,9 @@ export class VbaMemberCompletionProvider implements vscode.CompletionItemProvide
 	}
 
 	private _toRgbItem(range: vscode.Range, insertText: string): vscode.CompletionItem {
-		const item = new vscode.CompletionItem(insertText === 'RGB(0, 0, 0)' ? 'RGB' : 'RGB color', vscode.CompletionItemKind.Color);
+		const item = new vscode.CompletionItem(insertText === 'RGB(0, 0, 0)' ? 'RGB' : rgbColorLabel(), vscode.CompletionItemKind.Color);
 		item.filterText = 'RGB';
-		item.detail = 'Insert a color; hover the swatch to open the color picker';
+		item.detail = rgbColorDetail();
 		item.insertText = insertText;
 		item.range = range;
 		item.sortText = '0:RGB';
@@ -639,14 +645,18 @@ export class VbaMemberCompletionProvider implements vscode.CompletionItemProvide
 	): vscode.CompletionItem {
 		const item = new vscode.CompletionItem(mem.name, this._memberItemKind(mem));
 		const ownerName = getHostType(mem.owner)?.displayName ?? mem.owner;
-		const kindLabel = mem.kind;
+		const kindLabel = mem.symbolKind === 'module'
+			? 'module'
+			: mem.symbolKind === 'enum'
+				? 'enum'
+				: mem.kind;
 		if (mem.signature) {
 			item.detail = `${ownerName}.${mem.signature}`;
 		} else {
 			item.detail = `${ownerName} ${kindLabel}`;
 		}
-		if (!mem.signature && mem.returns) {
-			const returnName = getHostType(mem.returns)?.displayName ?? mem.returns;
+		if (!mem.signature && mem.returns && mem.symbolKind !== 'enum' && mem.symbolKind !== 'module') {
+			const returnName = getHostType(mem.returns)?.displayName ?? mem.declaredType ?? mem.returns;
 			item.detail += ` -> ${returnName}`;
 		}
 		if (mem.documentation) {
@@ -673,6 +683,9 @@ export class VbaMemberCompletionProvider implements vscode.CompletionItemProvide
 		}
 		if (mem.symbolKind === 'enumMember') {
 			return vscode.CompletionItemKind.EnumMember;
+		}
+		if (mem.symbolKind === 'module') {
+			return vscode.CompletionItemKind.Module;
 		}
 		switch (mem.kind) {
 			case 'method':

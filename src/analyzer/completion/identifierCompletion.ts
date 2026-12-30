@@ -37,6 +37,7 @@ import {
 	getHostGlobals,
 	getHostType,
 	hostDisplayName,
+	resolveHostEnum,
 } from '../host/hostModel';
 import {
 	VBA_RUNTIME_CONSTANTS,
@@ -377,18 +378,26 @@ function identifierCompletionsAt(
 					'constant',
 					() => constantDetail(t('vba.completion.vbaConstant'), constant.type),
 					() => runtimeConstantDocumentation(constant),
+					undefined,
+					constant.type ? `VBA.${constant.type}` : undefined,
 				);
 			}
 			const constantHost = hostDisplayName(ctx.model);
 			for (const constant of getHostConstants(ctx.model)) {
-				if (constant.hidden) {
+				if (constant.hidden || !constant.name.toLowerCase().startsWith(lowerPartial)) {
 					continue;
 				}
+				const constantEnum = constant.type ? resolveHostEnum(constant.type, ctx.model) : undefined;
+				const constantEnumOwner = constant.type
+					? `${constantEnum?.library ?? constantHost}.${constantEnum?.displayName ?? constant.type}`
+					: undefined;
 				add(
 					constant.name,
 					'constant',
 					() => constantDetail(t('vba.hover.hostConstant', { host: constantHost }), constant.type),
 					() => hostConstantDocumentation(constantHost, constant),
+					undefined,
+					constantEnumOwner,
 				);
 			}
 		}

@@ -568,4 +568,101 @@ describe('special VBA literal and Me completions (#1944)', () => {
         const result = await request('#If Win', {}, undefined, '');
         expect(result.items.map((item) => item.label)).toEqual(['Win64', 'Win32', 'Win16']);
     });
+
+    it('deduplicates source, VBA runtime, and host enum members and localizes RGB picker under non-English locales', async () => {
+        const jaCatalog = JSON.parse(
+            fs.readFileSync(path.resolve(__dirname, '../../locales/ja.json'), 'utf8'),
+        ) as Record<string, string>;
+        setAnalyzerMessages(jaCatalog);
+        try {
+            const sourceEnum = await request(
+                'm = Mode',
+                { moduleName: 'Module1', moduleKind: 'standard' },
+                undefined,
+                'Enum RunMode\n    ModeFast = 1\n    ModeSafe = 2\nEnd Enum\nSub Demo()\nDim m As RunMode\n',
+            );
+            const fastItems = sourceEnum.items.filter((item) => item.label === 'ModeFast');
+            expect(fastItems).toHaveLength(1);
+            expect(fastItems[0]?.insertText).toBeUndefined();
+
+            const shadowedEnum = await request(
+                'm = Mode',
+                { moduleName: 'Module1', moduleKind: 'standard' },
+                undefined,
+                'Enum RunMode\n    ModeFast = 1\nEnd Enum\nSub Demo()\nDim ModeFast As Long\nDim m As RunMode\n',
+            );
+            const qualifiedFast = shadowedEnum.items.find((item) => item.label === 'ModeFast' && item.insertText === 'Module1.RunMode.ModeFast');
+            expect(qualifiedFast).toBeDefined();
+
+            const runtimeEnum = await request('MsgBox "hi", vbOK');
+            const okOnly = runtimeEnum.items.filter((item) => item.label === 'vbOKOnly');
+            expect(okOnly).toHaveLength(1);
+            expect(okOnly[0]?.insertText).toBeUndefined();
+
+            const hostEnum = await request(
+                'sh.Visible = msoT',
+                { host: 'excel', hostModel: getExcelObjectModel() },
+                undefined,
+                'Sub Demo(ByVal sh As Shape)\n',
+            );
+            const msoTrue = hostEnum.items.filter((item) => item.label === 'msoTrue');
+            expect(msoTrue).toHaveLength(1);
+            expect(msoTrue[0]?.insertText).toBeUndefined();
+
+            const excelEnum = await request(
+                'Application.Calculation = xlCalculationM',
+                { host: 'excel', hostModel: getExcelObjectModel() },
+            );
+            const xlManual = excelEnum.items.filter((item) => item.label === 'xlCalculationManual');
+            expect(xlManual).toHaveLength(1);
+            expect(xlManual[0]?.insertText).toBeUndefined();
+
+            const rgbResult = await prepareRequest(
+                'ActiveCell.Interior.Color = ',
+                { host: 'excel', hostModel: getExcelObjectModel() },
+            ).run(' ');
+            const rgbItem = rgbResult.items.find((item) => item.label === 'RGB');
+            expect(rgbItem).toBeDefined();
+            expect(rgbItem?.detail).toBe(jaCatalog['vba.completion.rgbColorDetail']);
+
+            const shadowedRgbResult = await prepareRequest(
+                'ActiveCell.Interior.Color = ',
+                { host: 'excel', hostModel: getExcelObjectModel() },
+                undefined,
+                'Sub Demo()\nDim RGB As Long\n',
+            ).run(' ');
+            const shadowedRgbItem = shadowedRgbResult.items.find((item) => item.label === jaCatalog['vba.completion.rgbColorLabel']);
+            expect(shadowedRgbItem).toBeDefined();
+            expect(shadowedRgbItem?.detail).toBe(jaCatalog['vba.completion.rgbColorDetail']);
+        } finally {
+            setAnalyzerMessages(null);
+        }
+    });
+
+    it('offers library-dot member completions without leaking internal key prefixes', async () => {
+        const vbaDot = await request('x = VBA.Le');
+        const left = vbaDot.items.find((item) => item.label === 'Left');
+        expect(left?.detail).toContain('VBA.Left(');
+
+        const vbaMod = await request('x = VBA.Str');
+        const stringsMod = vbaMod.items.find((item) => item.label === 'Strings');
+        expect(stringsMod).toBeDefined();
+        expect(stringsMod?.detail).toBe('VBA module');
+
+        const vbaStringsDot = await request('x = VBA.Strings.Tr');
+        expect(vbaStringsDot.items.some((item) => item.label === 'Trim')).toBe(true);
+
+        const vbaErrDot = await request('x = VBA.Err.Nu');
+        expect(vbaErrDot.items.some((item) => item.label === 'Number')).toBe(true);
+
+        const excelDot = await request('x = Excel.XlHAl', { host: 'excel', hostModel: getExcelObjectModel() });
+        const xlHAlign = excelDot.items.find((item) => item.label === 'XlHAlign');
+        expect(xlHAlign).toBeDefined();
+        expect(xlHAlign?.detail).toBe('Excel enum');
+
+        const officeDot = await request('x = Office.MsoTri', { host: 'excel', hostModel: getExcelObjectModel() });
+        const msoTri = officeDot.items.find((item) => item.label === 'MsoTriState');
+        expect(msoTri).toBeDefined();
+        expect(msoTri?.detail).toBe('Office enum');
+    });
 });

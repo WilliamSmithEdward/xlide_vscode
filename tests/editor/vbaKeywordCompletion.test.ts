@@ -607,4 +607,38 @@ describe('keyword completion - TypeOf Is, single-line Set, and expression operat
 		expect(labels('#If VBA7 I', 'VBA7 I')).not.toContain('Is');
 		expect(labels('Sub T()\n    SomeMethod An', 'SomeMethod An')).not.toContain('And');
 	});
+
+	it('offers single-line If ... Then and Else statement keywords while keeping empty-partial quiet', () => {
+		expect(resolveKeywordCompletions('Sub T()\n    If a = Empty Then ', at('Sub T()\n    If a = Empty Then ', 'Then ')).items).toEqual([]);
+		expect(resolveKeywordCompletions('Sub T()\n    If a = Empty Then x = 1 Else ', at('Sub T()\n    If a = Empty Then x = 1 Else ', 'Else ')).items).toEqual([]);
+
+		const thenEx = resolveKeywordCompletions('Sub T()\n    If a = Empty Then Ex', at('Sub T()\n    If a = Empty Then Ex', 'Then Ex'));
+		expect(thenEx.exclusive).toBe(false);
+		expect(thenEx.items.map((item) => item.label)).toEqual(expect.arrayContaining(['Exit Sub', 'Exit Function', 'Exit Property', 'Exit For', 'Exit Do']));
+
+		const thenExit = resolveKeywordCompletions('Sub T()\n    If a = Empty Then Exit ', at('Sub T()\n    If a = Empty Then Exit ', 'Exit '));
+		expect(thenExit.exclusive).toBe(true);
+		expect(thenExit.items.map((item) => item.label)).toEqual(['Sub', 'Function', 'Property', 'For', 'Do']);
+
+		const thenGo = resolveKeywordCompletions('Sub T()\n    If a = Empty Then Go', at('Sub T()\n    If a = Empty Then Go', 'Then Go'));
+		expect(thenGo.items.map((item) => item.label)).toEqual(['GoTo', 'GoSub']);
+
+		const thenResume = resolveKeywordCompletions('Sub T()\n    If a = Empty Then Resume ', at('Sub T()\n    If a = Empty Then Resume ', 'Resume '));
+		expect(thenResume.items.map((item) => item.label)).toEqual(['Next']);
+
+		const thenReDim = resolveKeywordCompletions('Sub T()\n    If a = Empty Then ReDim ', at('Sub T()\n    If a = Empty Then ReDim ', 'ReDim '));
+		expect(thenReDim.items.map((item) => item.label)).toEqual(['Preserve']);
+
+		const thenOnError = resolveKeywordCompletions('Sub T()\n    If a = Empty Then On Error ', at('Sub T()\n    If a = Empty Then On Error ', 'On Error '));
+		expect(thenOnError.exclusive).toBe(true);
+		expect(thenOnError.items.map((item) => item.label)).toEqual(expect.arrayContaining(['Resume Next', 'GoTo 0']));
+
+		const elseEx = resolveKeywordCompletions('Sub T()\n    If a = Empty Then x = 1 Else Ex', at('Sub T()\n    If a = Empty Then x = 1 Else Ex', 'Else Ex'));
+		expect(elseEx.exclusive).toBe(false);
+		expect(elseEx.items.map((item) => item.label)).toContain('Exit Sub');
+
+		const elseExit = resolveKeywordCompletions('Sub T()\n    If a = Empty Then x = 1 Else Exit ', at('Sub T()\n    If a = Empty Then x = 1 Else Exit ', 'Exit '));
+		expect(elseExit.exclusive).toBe(true);
+		expect(elseExit.items.map((item) => item.label)).toEqual(['Sub', 'Function', 'Property', 'For', 'Do']);
+	});
 });

@@ -16,6 +16,11 @@ import {
 	VBA_RUNTIME_CONSTANTS,
 } from '../../src/analyzer/runtime/vbaRuntime';
 import { analyzeModule, resolveMemberCompletions } from '../../src/analyzer';
+import { hostObjectModelForToken } from '../../src/analyzer/host/hostRegistry';
+import { getAccessObjectModel } from '../../src/analyzer/host/accessObjectModel';
+import { getExcelObjectModel } from '../../src/analyzer/host/excelObjectModel';
+import { getPowerPointObjectModel } from '../../src/analyzer/host/powerpointObjectModel';
+import { getWordObjectModel } from '../../src/analyzer/host/wordObjectModel';
 
 interface TypeLibrary {
 	enums: Record<string, Record<string, number>>;
@@ -118,5 +123,70 @@ describe('a VBA enum or module as a qualifier', () => {
 		const members = resolveMemberCompletions(source, source.indexOf('VbMsgBoxResult.') + 15, {} as never)
 			.map((item) => item.name);
 		expect(members.sort()).toEqual(['vbAbort', 'vbCancel', 'vbIgnore', 'vbNo', 'vbOK', 'vbRetry', 'vbYes']);
+	});
+
+	it('offers member completion and chaining after VBA. and VBA function modules', () => {
+		const dotNames = (expr: string): string[] => {
+			const source = `Sub T()\n    v = ${expr}\nEnd Sub\n`;
+			return resolveMemberCompletions(source, source.indexOf(expr) + expr.length, {}).map((item) => item.name);
+		};
+
+		const vbaRoot = dotNames('VBA.');
+		expect(vbaRoot).toEqual(expect.arrayContaining(['Left', 'MsgBox', 'Strings', 'DateTime', 'Constants', 'VbMsgBoxResult', 'Err', 'Debug', 'vbCrLf']));
+		expect(dotNames('VBA.Strings.')).toEqual(expect.arrayContaining(['Left', 'Trim', 'Replace', 'Split']));
+		expect(dotNames('Strings.')).toEqual(expect.arrayContaining(['Left', 'Trim', 'Replace', 'Split']));
+		expect(dotNames('DateTime.')).toEqual(expect.arrayContaining(['Now', 'DateAdd', 'DateDiff']));
+		expect(dotNames('Math.')).toEqual(expect.arrayContaining(['Abs', 'Sqr', 'Round']));
+		expect(dotNames('VBA.Err.')).toEqual(expect.arrayContaining(['Number', 'Description', 'Raise', 'Clear']));
+		expect(dotNames('VBA.Debug.')).toEqual(expect.arrayContaining(['Print', 'Assert']));
+		expect(dotNames('VBA.VbMsgBoxResult.')).toEqual(expect.arrayContaining(['vbYes', 'vbNo', 'vbOK']));
+	});
+
+	it.each([
+		['excel', getExcelObjectModel(), 'Excel.', ['Application', 'ActiveSheet', 'XlHAlign', 'xlHAlignCenter'], 'Excel.XlHAlign.', 'xlHAlignCenter'],
+		['word', getWordObjectModel(), 'Word.', ['Application', 'ActiveDocument', 'WdColor'], 'Word.WdColor.', 'wdColorRed'],
+		['powerpoint', getPowerPointObjectModel(), 'PowerPoint.', ['Application', 'ActivePresentation', 'PpSlideLayout'], 'PowerPoint.PpSlideLayout.', 'ppLayoutBlank'],
+		['access', getAccessObjectModel(), 'Access.', ['Application', 'DoCmd', 'AcObjectType'], 'Access.AcObjectType.', 'acTable'],
+	] as const)('offers host and Office library member completion and enum chaining on %s', (_host, model, rootExpr, expectedRoot, enumExpr, expectedConst) => {
+		const namesAt = (expr: string): string[] => {
+			const source = `Sub T()\n    v = ${expr}\nEnd Sub\n`;
+			return resolveMemberCompletions(source, source.indexOf(expr) + expr.length, { model }).map((item) => item.name);
+		};
+		expect(namesAt(rootExpr)).toEqual(expect.arrayContaining([...expectedRoot]));
+		expect(namesAt(enumExpr)).toContain(expectedConst);
+		expect(namesAt('Office.')).toEqual(expect.arrayContaining(['MsoTriState', 'msoTrue']));
+		expect(namesAt('Office.MsoTriState.')).toEqual(expect.arrayContaining(['msoTrue', 'msoFalse']));
+	});
+
+	it('lets local variables and project modules shadow library qualifier surfaces', () => {
+		const shadowedVar = 'Sub T()\n    Dim Strings As Workbook\n    v = Strings.\nEnd Sub\n';
+		const varMembers = resolveMemberCompletions(shadowedVar, shadowedVar.indexOf('Strings.') + 8, {}).map((item) => item.name);
+		expect(varMembers).toEqual(expect.arrayContaining(['Worksheets', 'Sheets', 'Save', 'Close']));
+		expect(varMembers).not.toContain('Trim');
+
+		const shadowedModule = 'Sub T()\n    v = Excel.\nEnd Sub\n';
+		const modMembers = resolveMemberCompletions(shadowedModule, shadowedModule.indexOf('Excel.') + 6, {
+			projectClassMembers: [{
+				name: 'Excel',
+				kind: 'standardModule',
+				members: [{ name: 'CustomHelper', kind: 'method' }],
+			}],
+		}).map((item) => item.name);
+		expect(modMembers).toEqual(['CustomHelper']);
+	});
+
+	it('keeps library-qualifier diagnostics single-reported without member-not-found duplicates', () => {
+		expect(analyze(['v = VBA.Nosuch'])).toHaveLength(1);
+		expect(analyze(['v = VBA.Strings.Nosuch'])).toHaveLength(1);
+		expect(analyze(['v = VBA.VbMsgBoxResult.vbBogus'])).toHaveLength(1);
+		expect(analyze(['VBA.Err.LastDllError = 5'])).toHaveLength(1);
+		for (const host of ['excel', 'word', 'powerpoint', 'access'] as const) {
+			const qualifier = host === 'powerpoint' ? 'PowerPoint' : host[0].toUpperCase() + host.slice(1);
+			const diags = analyzeModule(
+				`Option Explicit\nSub T()\n    Dim v As Variant\n    v = ${qualifier}.Nosuch\n    Debug.Print v\nEnd Sub\n`,
+				{ host, hostModel: hostObjectModelForToken(host), knownIdentifiers: new Set<string>() },
+			);
+			expect(diags.filter((d) => d.code === 'member-not-found'), host).toHaveLength(1);
+		}
 	});
 });
