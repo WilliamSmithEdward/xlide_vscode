@@ -647,6 +647,8 @@ export const REGISTRY_SEMANTIC_RULES: readonly DiagnosticRuleEntry[] = [
 			ctx.moduleKind,
 			ctx.activity,
 			ctx.opts.implementedInterfaces,
+			ctx.opts.designerClass,
+			ctx.opts.implicitMembers,
 			push,
 			ctx.opts.walkProcedureFilter,
 		),

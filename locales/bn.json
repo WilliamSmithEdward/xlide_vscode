@@ -1104,6 +1104,7 @@
   "vba.diag.paramArrayUse.paramarrayIsDeclaredWithNoParentheses": "ParamArray '{name}' কোনো বন্ধনী (parentheses) ছাড়াই ঘোষিত হয়েছে; একটি ParamArray হলো Variant-এর অ্যারে, {name}()। এটি একটি VBE কম্পাইল ত্রুটি।",
   "vba.diag.paramArrayUse.paramarrayIsPassedWholeToOf": "ParamArray '{token}' সম্পূর্ণভাবে '{name2}'-এর '{name}'-এ পাঠানো হয়েছে, যা এটিকে ByRef হিসেবে নেয়। এটি একটি VBE কম্পাইল ত্রুটি: ParamArray-এর অবৈধ ব্যবহার।",
   "vba.diag.paramArrayUse.paramarrayIsPassedWholeToThis": "ParamArray '{token}' সম্পূর্ণভাবে {what}-এ পাঠানো হয়েছে। এটি একটি VBE কম্পাইল ত্রুটি: ParamArray-এর অবৈধ ব্যবহার।",
+  "vba.diag.parameterNeverRead": "ByVal প্যারামিটার '{name}'-এ মান অ্যাসাইন করা হয়েছে কিন্তু এর মান কখনো পড়া হয়নি।",
   "vba.diag.parentheses.aMemberCannotBeReadFrom": "বন্ধনীর ভেতরে থাকা কোনো মান থেকে মেম্বার পড়া যায় না: Print-এর পরে এটি একটি With মেম্বার হিসেবে পঠিত হয়",
   "vba.diag.parentheses.aMemberCannotBeReadFrom2": "বন্ধনীর ভেতরে থাকা কোনো মান থেকে মেম্বার পড়া যায় না",
   "vba.diag.parentheses.aNamedArgumentCannotStandInside": "একটি নামযুক্ত আর্গুমেন্ট (named argument) বন্ধনীর ভেতরে থাকতে পারে না",

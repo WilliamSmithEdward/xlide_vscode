@@ -1104,6 +1104,7 @@
   "vba.diag.paramArrayUse.paramarrayIsDeclaredWithNoParentheses": "ParamArray '{name}' מוצהר ללא סוגריים; ParamArray הוא מערך מסוג Variant, כלומר {name}(). זוהי שגיאת הידור של VBE.",
   "vba.diag.paramArrayUse.paramarrayIsPassedWholeToOf": "ParamArray '{token}' מועבר בשלמותו אל '{name}' של '{name2}', שמקבל אותו כ-ByRef. זוהי שגיאת הידור של VBE: Invalid ParamArray use.",
   "vba.diag.paramArrayUse.paramarrayIsPassedWholeToThis": "ParamArray '{token}' מועבר בשלמותו אל {what}. זוהי שגיאת הידור של VBE: Invalid ParamArray use.",
+  "vba.diag.parameterNeverRead": "בוצעה השמה לפרמטר ByVal '{name}', אך ערכו לעולם אינו נקרא.",
   "vba.diag.parentheses.aMemberCannotBeReadFrom": "לא ניתן לקרוא איבר מערך הנתון בסוגריים: לאחר Print ביטוי זה נקרא כאיבר של With",
   "vba.diag.parentheses.aMemberCannotBeReadFrom2": "לא ניתן לקרוא איבר מערך הנתון בסוגריים",
   "vba.diag.parentheses.aNamedArgumentCannotStandInside": "ארגומנט בעל שם אינו יכול להופיע בתוך סוגריים",

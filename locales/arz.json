@@ -1104,6 +1104,7 @@
   "vba.diag.paramArrayUse.paramarrayIsDeclaredWithNoParentheses": "ParamArray '{name}' متعرّف من غير أقواس؛ الـ ParamArray عبارة عن array من نوع Variant، يعني {name}(). ده خطأ compile في VBE.",
   "vba.diag.paramArrayUse.paramarrayIsPassedWholeToOf": "ParamArray '{token}' مبعوت على بعضه لـ '{name}' بتاع '{name2}'، اللي بياخده ByRef. ده خطأ compile في VBE: استخدام غير صالح لـ ParamArray.",
   "vba.diag.paramArrayUse.paramarrayIsPassedWholeToThis": "ParamArray '{token}' مبعوت على بعضه لـ {what}. ده خطأ compile في VBE: استخدام غير صالح لـ ParamArray.",
+  "vba.diag.parameterNeverRead": "معامل ByVal '{name}' اتعمله إسناد بس قيمته عمرها ما اتقرت.",
   "vba.diag.parentheses.aMemberCannotBeReadFrom": "مينفعش تقرا member من قيمة جوه أقواس: بعد Print ده بيتقري كـ With member",
   "vba.diag.parentheses.aMemberCannotBeReadFrom2": "مينفعش تقرا member من قيمة جوه أقواس",
   "vba.diag.parentheses.aNamedArgumentCannotStandInside": "الـ named argument مينفعش يتحط جوه أقواس",

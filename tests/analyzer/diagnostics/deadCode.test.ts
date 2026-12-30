@@ -956,6 +956,60 @@ describe('analyzeModule - unused-parameter', () => {
 		].join('\n');
 		expect(hits(docAndFormSrc, 'unused-parameter', { moduleKind: 'userform' })).toHaveLength(0);
 		expect(hits(docAndFormSrc, 'unused-parameter', { moduleKind: 'document' })).toHaveLength(0);
+
+		// Access Forms, Access Reports, and VB6 designer forms/controls (often class-typed)
+		const accessFormSrc = [
+			'Option Explicit',
+			'Private Sub Form_Open(Cancel As Integer)',
+			'    Debug.Print "open"',
+			'End Sub',
+			'Private Sub Report_NoData(Cancel As Integer)',
+			'    Debug.Print "nodata"',
+			'End Sub',
+			'Private Sub Detail_Format(Cancel As Integer, FormatCount As Integer)',
+			'    Debug.Print "format"',
+			'End Sub',
+			'Private Sub txtCustomer_BeforeUpdate(Cancel As Integer)',
+			'    Debug.Print "before update"',
+			'End Sub',
+		].join('\n');
+		expect(
+			hits(accessFormSrc, 'unused-parameter', {
+				moduleName: 'Form_Customers',
+				moduleKind: 'class',
+				designerClass: 'Access.Form',
+				implicitMembers: [{ name: 'txtCustomer', type: 'Access.TextBox' }],
+			}),
+		).toHaveLength(0);
+		// Even without designerClass, Form_/Report_/Detail_ handlers and explicit implicitMembers stay quiet.
+		expect(
+			hits(accessFormSrc, 'unused-parameter', {
+				moduleKind: 'class',
+				implicitMembers: [{ name: 'txtCustomer', type: 'Access.TextBox' }],
+			}),
+		).toHaveLength(0);
+	});
+
+	it('flags dead assignments to ByVal parameters as variable-never-read, while leaving ByRef writes quiet', () => {
+		const src = [
+			'Option Explicit',
+			'Public Sub Mutate(ByVal deadVal As Long, ByVal readAfter As Long, ByVal readInRhs As Long, ByRef outRef As Long, implicitRef As Long)',
+			'    deadVal = 1',
+			'    readAfter = 2',
+			'    Debug.Print readAfter',
+			'    readInRhs = readInRhs + 1',
+			'    outRef = 3',
+			'    implicitRef = 4',
+			'End Sub',
+		].join('\n');
+		expectDiagnostics(src, analyzeModule(src), 'variable-never-read', [
+			{
+				span: 'deadVal',
+				severity: 'information',
+				message: "ByVal parameter 'deadVal' is assigned but its value is never read.",
+			},
+		]);
+		expect(hits(src, 'unused-parameter')).toHaveLength(0);
 	});
 
 	it('skips AddressOf callbacks, @EntryPoint procedures, and Office RibbonX callbacks', () => {

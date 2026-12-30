@@ -122,13 +122,14 @@ It names nothing from the library, which is the whole point of it.
 
 ## Dead Code
 
-Five rules point at code the module does not need. They report as
+Six rules point at code the module does not need. They report as
 Information, and the editor fades the range instead of underlining it.
 
 | Code | Reports | Never reports |
 |---|---|---|
 | `unused-variable` | A local, or a module-level `Private`/`Dim` variable or constant, that nothing in its scope names. | `Public` and `WithEvents` declarations, and variables with attributes. |
-| `variable-never-read` | A variable whose every mention assigns to it. | A `For` counter, an array written by element, a `ReDim Preserve`, a `Mid` target, or a variable passed to a procedure. Those count as reads. |
+| `unused-parameter` | A procedure parameter that nothing in the procedure body names (also honors Rubberduck `'@Ignore ParameterNotUsed`). | `Declare` statements, empty or `Err.Raise`-only stubs, interface modules, `Implements` members, `WithEvents` and host/form/Access/VB6/ActiveX event handlers, `AddressOf` callbacks, `'@EntryPoint` and RibbonX callbacks (`IRibbonControl`/`IRibbonUI`), paired `Property` index parameters used by a sibling accessor, and mentions inside inactive `#If` arms. |
+| `variable-never-read` | A variable or `ByVal` parameter whose every mention assigns to it. | `ByRef` (including implicit `ByRef`) parameters, a `For` counter, an array written by element, a `ReDim Preserve`, a `Mid` target, or a variable passed to a procedure. Those count as reads or observable caller outputs. |
 | `unused-procedure` | A `Private` Sub, Function or Property that nothing in its module calls and no string in the project names. | `Public` procedures, event handlers, interface members, `Auto_Open` and friends, and procedures with attributes. |
 | `unreachable-code` | Statements after `Exit Sub`, `Exit Do`, `GoTo`, `Resume`, `End` or `Return` in the same block. | Anything after a label, a line number, a `Case` arm or a `#If`, which give control somewhere to land. |
 | `unused-label` | A named line label (`Done:`) that no `GoTo`, `GoSub`, `Resume`, `On Error GoTo`, `On ... GoTo`, or `On ... GoSub` in the same procedure targets. | Numeric line numbers (used for `Erl` or implicit `If ... Then/Else <line>` jumps), labels referenced in inactive `#If` arms, and labels declared in inactive `#If` arms. |

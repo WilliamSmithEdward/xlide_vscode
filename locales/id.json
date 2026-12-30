@@ -1104,6 +1104,7 @@
   "vba.diag.paramArrayUse.paramarrayIsDeclaredWithNoParentheses": "ParamArray '{name}' dideklarasikan tanpa tanda kurung; ParamArray adalah array bertipe Variant, {name}(). Ini adalah galat kompilasi VBE.",
   "vba.diag.paramArrayUse.paramarrayIsPassedWholeToOf": "ParamArray '{token}' diteruskan secara utuh ke '{name}' milik '{name2}', yang menerimanya secara ByRef. Ini adalah galat kompilasi VBE: Penggunaan ParamArray tidak valid.",
   "vba.diag.paramArrayUse.paramarrayIsPassedWholeToThis": "ParamArray '{token}' diteruskan secara utuh ke {what}. Ini adalah galat kompilasi VBE: Penggunaan ParamArray tidak valid.",
+  "vba.diag.parameterNeverRead": "Parameter ByVal '{name}' diberi nilai tetapi nilainya tidak pernah dibaca.",
   "vba.diag.parentheses.aMemberCannotBeReadFrom": "Anggota tidak dapat dibaca dari nilai di dalam tanda kurung: setelah Print ini terbaca sebagai anggota With",
   "vba.diag.parentheses.aMemberCannotBeReadFrom2": "Anggota tidak dapat dibaca dari nilai di dalam tanda kurung",
   "vba.diag.parentheses.aNamedArgumentCannotStandInside": "Argumen bernama tidak dapat berada di dalam tanda kurung",

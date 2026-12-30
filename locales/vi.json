@@ -1104,6 +1104,7 @@
   "vba.diag.paramArrayUse.paramarrayIsDeclaredWithNoParentheses": "ParamArray '{name}' được khai báo không có dấu ngoặc đơn; một ParamArray là một mảng Variant, {name}(). Đây là lỗi biên dịch VBE.",
   "vba.diag.paramArrayUse.paramarrayIsPassedWholeToOf": "ParamArray '{token}' được truyền nguyên mảng cho '{name}' của '{name2}', vốn nhận tham số theo kiểu ByRef. Đây là lỗi biên dịch VBE: Invalid ParamArray use.",
   "vba.diag.paramArrayUse.paramarrayIsPassedWholeToThis": "ParamArray '{token}' được truyền nguyên mảng cho {what}. Đây là lỗi biên dịch VBE: Invalid ParamArray use.",
+  "vba.diag.parameterNeverRead": "Tham số ByVal '{name}' được gán giá trị nhưng giá trị đó không bao giờ được đọc.",
   "vba.diag.parentheses.aMemberCannotBeReadFrom": "Không thể đọc thành viên từ một giá trị nằm trong dấu ngoặc đơn: sau Print, biểu thức này được hiểu là một thành viên With",
   "vba.diag.parentheses.aMemberCannotBeReadFrom2": "Không thể đọc thành viên từ một giá trị nằm trong dấu ngoặc đơn",
   "vba.diag.parentheses.aNamedArgumentCannotStandInside": "Không thể đặt đối số có tên bên trong dấu ngoặc đơn",

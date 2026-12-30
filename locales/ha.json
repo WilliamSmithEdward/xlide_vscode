@@ -1104,6 +1104,7 @@
   "vba.diag.paramArrayUse.paramarrayIsDeclaredWithNoParentheses": "An bayyana ParamArray '{name}' ba tare da baka ba; ParamArray tsarin jeri ne na Variant, {name}(). Wannan kuskuren tattarawa na VBE ne.",
   "vba.diag.paramArrayUse.paramarrayIsPassedWholeToOf": "An aika ParamArray '{token}' gaba ɗaya zuwa '{name}' na '{name2}', wanda ke karɓarsa ByRef. Wannan kuskuren tattarawa na VBE ne: Amfani da ParamArray ba daidai ba ne.",
   "vba.diag.paramArrayUse.paramarrayIsPassedWholeToThis": "An aika ParamArray '{token}' gaba ɗaya zuwa {what}. Wannan kuskuren tattarawa na VBE ne: Amfani da ParamArray ba daidai ba ne.",
+  "vba.diag.parameterNeverRead": "An sanya wa ma'aunin shigarwa na ByVal '{name}' ƙima amma ba a taɓa karanta ƙimar tasa ba.",
   "vba.diag.parentheses.aMemberCannotBeReadFrom": "Ba za a iya karanta memba daga daraja da ke cikin baka ba: bayan Print ana karanta wannan a matsayin memban With",
   "vba.diag.parentheses.aMemberCannotBeReadFrom2": "Ba za a iya karanta memba daga daraja da ke cikin baka ba",
   "vba.diag.parentheses.aNamedArgumentCannotStandInside": "Hujja mai suna ba za ta iya zama cikin baka ba",

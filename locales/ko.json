@@ -1104,6 +1104,7 @@
   "vba.diag.paramArrayUse.paramarrayIsDeclaredWithNoParentheses": "ParamArray '{name}'이(가) 괄호 없이 선언되었습니다. ParamArray는 Variant 배열인 {name}()이어야 합니다. VBE 컴파일 오류입니다.",
   "vba.diag.paramArrayUse.paramarrayIsPassedWholeToOf": "ParamArray '{token}'이(가) ByRef로 받는 '{name2}'의 '{name}'에 통째로 전달되었습니다. VBE 컴파일 오류입니다: Invalid ParamArray use.",
   "vba.diag.paramArrayUse.paramarrayIsPassedWholeToThis": "ParamArray '{token}'이(가) {what}에 통째로 전달되었습니다. VBE 컴파일 오류입니다: Invalid ParamArray use.",
+  "vba.diag.parameterNeverRead": "ByVal 매개 변수 '{name}'에 값이 할당되었지만 해당 값이 읽히지 않습니다.",
   "vba.diag.parentheses.aMemberCannotBeReadFrom": "괄호로 묶인 값에서는 멤버를 읽을 수 없습니다: Print 뒤에서는 With 멤버로 해석됩니다",
   "vba.diag.parentheses.aMemberCannotBeReadFrom2": "괄호로 묶인 값에서는 멤버를 읽을 수 없습니다",
   "vba.diag.parentheses.aNamedArgumentCannotStandInside": "명명된 인수는 괄호 안에 올 수 없습니다",

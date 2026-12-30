@@ -1104,6 +1104,7 @@
   "vba.diag.paramArrayUse.paramarrayIsDeclaredWithNoParentheses": "ParamArray '{name}' కుండలీకరణాలు లేకుండా డిక్లేర్ చేయబడింది; ParamArray అనేది Variant అర్రే, {name}(). ఇది VBE కంపైల్ లోపం.",
   "vba.diag.paramArrayUse.paramarrayIsPassedWholeToOf": "ParamArray '{token}' మొత్తంగా '{name2}' యొక్క '{name}' కు పంపబడింది, అది దీనిని ByRef గా తీసుకుంటుంది. ఇది VBE కంపైల్ లోపం: చెల్లని ParamArray వినియోగం.",
   "vba.diag.paramArrayUse.paramarrayIsPassedWholeToThis": "ParamArray '{token}' మొత్తంగా {what} కు పంపబడింది. ఇది VBE కంపైల్ లోపం: చెల్లని ParamArray వినియోగం.",
+  "vba.diag.parameterNeverRead": "ByVal పారామీటర్ '{name}' కు విలువ కేటాయించబడింది కానీ దాని విలువ ఎక్కడా చదవబడలేదు.",
   "vba.diag.parentheses.aMemberCannotBeReadFrom": "కుండలీకరణాలలో ఉన్న విలువ నుండి మెంబర్‌ను చదవలేము: Print తర్వాత ఇది With మెంబర్‌గా చదవబడుతుంది",
   "vba.diag.parentheses.aMemberCannotBeReadFrom2": "కుండలీకరణాలలో ఉన్న విలువ నుండి మెంబర్‌ను చదవలేము",
   "vba.diag.parentheses.aNamedArgumentCannotStandInside": "పేరున్న ఆర్గ్యుమెంట్ కుండలీకరణాల లోపల ఉండకూడదు",

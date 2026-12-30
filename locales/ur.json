@@ -1104,6 +1104,7 @@
   "vba.diag.paramArrayUse.paramarrayIsDeclaredWithNoParentheses": "ParamArray '{name}' کو قوسین (parentheses) کے بغیر ڈیکلیئر کیا گیا ہے؛ ParamArray، Variant کی ایک ارے (array) ہوتی ہے، {name}()۔ یہ ایک VBE کمپائل ایرر ہے۔",
   "vba.diag.paramArrayUse.paramarrayIsPassedWholeToOf": "ParamArray '{token}' کو مکمل طور پر '{name2}' کے '{name}' کو بھیجا گیا ہے، جو اسے ByRef لیتا ہے۔ یہ ایک VBE کمپائل ایرر ہے: ParamArray کا استعمال درست نہیں ہے۔",
   "vba.diag.paramArrayUse.paramarrayIsPassedWholeToThis": "ParamArray '{token}' کو مکمل طور پر {what} کو بھیجا گیا ہے۔ یہ ایک VBE کمپائل ایرر ہے: ParamArray کا استعمال درست نہیں ہے۔",
+  "vba.diag.parameterNeverRead": "ByVal پیرامیٹر '{name}' کو قدر assign کی گئی ہے لیکن اس کی قدر کبھی پڑھی نہیں گئی۔",
   "vba.diag.parentheses.aMemberCannotBeReadFrom": "قوسین (parentheses) میں موجود قدر سے کوئی ممبر نہیں پڑھا جا سکتا: Print کے بعد اسے With ممبر کے طور پر پڑھا جاتا ہے",
   "vba.diag.parentheses.aMemberCannotBeReadFrom2": "قوسین (parentheses) میں موجود قدر سے کوئی ممبر نہیں پڑھا جا سکتا",
   "vba.diag.parentheses.aNamedArgumentCannotStandInside": "نامزد آرگومنٹ (named argument) قوسین (parentheses) کے اندر نہیں آ سکتا",

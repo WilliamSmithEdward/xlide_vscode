@@ -1104,6 +1104,7 @@
   "vba.diag.paramArrayUse.paramarrayIsDeclaredWithNoParentheses": "ParamArray '{name}' को बिना कोष्ठक के घोषित किया गया है; एक ParamArray Variant का ऐरे होता है, {name}()। यह एक VBE संकलन त्रुटि है।",
   "vba.diag.paramArrayUse.paramarrayIsPassedWholeToOf": "ParamArray '{token}' को पूरा का पूरा '{name2}' के '{name}' में पास किया गया है, जो इसे ByRef रूप में लेता है। यह एक VBE संकलन त्रुटि है: ParamArray का अमान्य उपयोग।",
   "vba.diag.paramArrayUse.paramarrayIsPassedWholeToThis": "ParamArray '{token}' को पूरा का पूरा {what} में पास किया गया है। यह एक VBE संकलन त्रुटि है: ParamArray का अमान्य उपयोग।",
+  "vba.diag.parameterNeverRead": "ByVal पैरामीटर '{name}' को मान असाइन किया गया है लेकिन इसका मान कभी पढ़ा नहीं गया।",
   "vba.diag.parentheses.aMemberCannotBeReadFrom": "कोष्ठक में बंद किसी मान से मेंबर नहीं पढ़ा जा सकता: Print के बाद यह एक With मेंबर के रूप में पढ़ा जाता है",
   "vba.diag.parentheses.aMemberCannotBeReadFrom2": "कोष्ठक में बंद किसी मान से मेंबर नहीं पढ़ा जा सकता",
   "vba.diag.parentheses.aNamedArgumentCannotStandInside": "नामित आर्ग्युमेंट कोष्ठक के अंदर नहीं रह सकता",

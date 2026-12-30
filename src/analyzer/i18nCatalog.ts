@@ -221,6 +221,7 @@ export const CANONICAL_VBA_CORE_DIAG_MESSAGES: Readonly<Record<string, string>> 
 	'vba.diag.unusedLocalVariable': "Local variable '{name}' is declared but never used.",
 	'vba.diag.unusedParameter': "Parameter '{name}' is declared but never used.",
 	'vba.diag.variableNeverRead': "Variable '{name}' is assigned but its value is never read.",
+	'vba.diag.parameterNeverRead': "ByVal parameter '{name}' is assigned but its value is never read.",
 	'vba.diag.unusedPrivateProperty': "Private Property '{name}' is never used.",
 	'vba.diag.unusedPrivateProcedure': "Private {kind} '{name}' is never called.",
 	'vba.diag.unreachableCode': "Unreachable code after '{terminator}'.",

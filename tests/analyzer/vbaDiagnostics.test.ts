@@ -834,9 +834,12 @@ describe('diagnostic message wording', () => {
 	});
 
 	it('pins the message for variable-never-read', () => {
-		const src = 'Sub T()\n    Dim x As Long\n    x = 1\nEnd Sub\n';
+		const src = 'Sub T(ByVal p As Long)\n    Dim x As Long\n    x = 1\n    p = 2\nEnd Sub\n';
 		const hits = byCode(analyzeModule(src), 'variable-never-read');
-		expect(hits[0].message).toBe("Variable 'x' is assigned but its value is never read.");
+		expect(hits.map((hit) => hit.message)).toEqual([
+			"Variable 'x' is assigned but its value is never read.",
+			"ByVal parameter 'p' is assigned but its value is never read.",
+		]);
 	});
 
 	it('pins the message for unused-parameter', () => {

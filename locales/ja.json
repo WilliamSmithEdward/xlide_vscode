@@ -1104,6 +1104,7 @@
   "vba.diag.paramArrayUse.paramarrayIsDeclaredWithNoParentheses": "ParamArray '{name}' に括弧がありません。Variant 配列として {name}() の形で宣言してください。「VBE コンパイル エラー」が発生します。",
   "vba.diag.paramArrayUse.paramarrayIsPassedWholeToOf": "ParamArray '{token}' を ByRef の引数 '{name2}.{name}' へそのまま渡すことはできません。「VBE コンパイル エラー: ParamArray の使い方が適切ではありません。」が発生します。",
   "vba.diag.paramArrayUse.paramarrayIsPassedWholeToThis": "ParamArray '{token}' を {what} へそのまま渡すことはできません。「VBE コンパイル エラー: ParamArray の使い方が適切ではありません。」が発生します。",
+  "vba.diag.parameterNeverRead": "ByVal パラメーター '{name}' には値が代入されていますが、その値は一度も読み取られていません。",
   "vba.diag.parentheses.aMemberCannotBeReadFrom": "括弧で囲んだ値からメンバーは読み取れません。Print の後ろでは With メンバーとして解釈されます。",
   "vba.diag.parentheses.aMemberCannotBeReadFrom2": "括弧で囲んだ値からメンバーは読み取れません。",
   "vba.diag.parentheses.aNamedArgumentCannotStandInside": "名前付き引数は括弧の中には書けません。",

@@ -1104,6 +1104,7 @@
   "vba.diag.paramArrayUse.paramarrayIsDeclaredWithNoParentheses": "ParamArray '{name}' объявлен без скобок; ParamArray является массивом Variant, {name}(). Это ошибка компиляции VBE.",
   "vba.diag.paramArrayUse.paramarrayIsPassedWholeToOf": "ParamArray '{token}' целиком передаётся в '{name}' процедуры '{name2}', которая принимает его по ссылке (ByRef). Это ошибка компиляции VBE: недопустимое использование ParamArray.",
   "vba.diag.paramArrayUse.paramarrayIsPassedWholeToThis": "ParamArray '{token}' целиком передаётся в {what}. Это ошибка компиляции VBE: недопустимое использование ParamArray.",
+  "vba.diag.parameterNeverRead": "Параметру ByVal '{name}' присваивается значение, но оно нигде не читается.",
   "vba.diag.parentheses.aMemberCannotBeReadFrom": "Нельзя прочитать член у значения в скобках: после Print это воспринимается как член блока With",
   "vba.diag.parentheses.aMemberCannotBeReadFrom2": "Нельзя прочитать член у значения в скобках",
   "vba.diag.parentheses.aNamedArgumentCannotStandInside": "Именованный аргумент не может находиться внутри скобок",

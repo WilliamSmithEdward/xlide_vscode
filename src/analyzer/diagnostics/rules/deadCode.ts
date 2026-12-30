@@ -43,6 +43,7 @@ import type {
 import { isLeafStatement } from '../../parser/nodes';
 import { classifyReferenceKinds } from '../../references/referenceKinds';
 import type { ModuleSymbolKind } from '../../symbols/symbolModel';
+import type { FormControlInfo } from '../../symbols/projectIndex';
 import type { ConditionalActivityTracker } from '../../conditional/conditionalCompilation';
 import type { buildModuleSymbols } from '../../symbols/buildModuleSymbols';
 import { eventHandlerProcedureForName } from '../../completion/eventHandlers';
@@ -354,6 +355,7 @@ function removeDeclarationData(
 // ------------------------------------------------------ unused parameters
 
 const RIBBON_CALLBACK_TYPE = /^(?:office\.)?iribbon(?:control|ui)$/i;
+const ACCESS_OR_VB6_EVENT_PREFIX = /^(?:form|report|detail|pageheadersection|pagefootersection|formheader|formfooter|reportheader|reportfooter)_/i;
 
 function stripIdentifierBrackets(name: string): string {
 	return name.startsWith('[') && name.endsWith(']') ? name.slice(1, -1) : name;
@@ -436,19 +438,19 @@ function collectAddressOfTargets(
 	return targets;
 }
 
-function collectBodyReferencedParamNames(
+function collectBodyParameterReferences(
 	tokens: readonly VbaToken[],
 	proc: ProcedureNode,
 	paramNames: ReadonlySet<string>,
-): Set<string> {
-	const used = new Set<string>();
+): Map<string, Reference[]> {
+	const out = new Map<string, Reference[]>();
 	if (paramNames.size === 0) {
-		return used;
+		return out;
 	}
 	const bodyStart = proc.bodySpan?.start ?? proc.span.end;
 	const bodyEnd = proc.bodySpan?.end ?? proc.span.end;
 	if (bodyStart >= bodyEnd) {
-		return used;
+		return out;
 	}
 	const altHeaderSpans = proc.alternativeHeaders?.map((header) => header.span);
 	const localDeclSites = new Set<number>();
@@ -461,6 +463,7 @@ function collectBodyReferencedParamNames(
 	});
 	const first = firstTokenAtOrAfter(tokens, bodyStart);
 	let prev: VbaToken | undefined = tokens[first - 1];
+	let prev2: VbaToken | undefined = tokens[first - 2];
 	for (let i = first; i < tokens.length; i++) {
 		const token = tokens[i];
 		if (token.start >= bodyEnd) {
@@ -468,6 +471,7 @@ function collectBodyReferencedParamNames(
 		}
 		if (altHeaderSpans?.some((span) => token.start >= span.start && token.start < span.end)) {
 			if (token.kind !== 'comment') {
+				prev2 = prev;
 				prev = token;
 			}
 			continue;
@@ -476,25 +480,30 @@ function collectBodyReferencedParamNames(
 		if (isName && !localDeclSites.has(token.start) && !isMemberName(prev) && !isNamedArgument(tokens[i + 1])) {
 			const lower = stripIdentifierBrackets(token.rawText).toLowerCase();
 			if (paramNames.has(lower)) {
-				used.add(lower);
-				if (used.size === paramNames.size) {
-					break;
-				}
+				const next = tokens[i + 1];
+				const readByForm = tokenText(prev) === 'for'
+					|| (tokenText(prev) === 'each' && tokenText(prev2) === 'for')
+					|| (!!next && next.kind === 'punctuation' && next.rawText === '(');
+				const list = out.get(lower) ?? [];
+				list.push({ offset: token.start, readByForm });
+				out.set(lower, list);
 			}
 		}
 		if (token.kind !== 'comment') {
+			prev2 = prev;
 			prev = token;
 		}
 	}
-	return used;
+	return out;
 }
 
 /**
- * Procedure parameters nothing in the procedure body names (#1934).
+ * Procedure parameters nothing in the procedure body names (#1934), and
+ * `ByVal` parameters whose every mention in the body is a plain assignment.
  *
  * Skips signatures constrained by VBA, COM, or Office hosts: interface
- * modules, `Implements` members, `WithEvents` and host/form/ActiveX event
- * handlers, `AddressOf` callbacks, `'@EntryPoint` and RibbonX callbacks,
+ * modules, `Implements` members, `WithEvents` and host/form/Access/VB6/ActiveX
+ * event handlers, `AddressOf` callbacks, `'@EntryPoint` and RibbonX callbacks,
  * empty or `Err.Raise`-only stubs, and paired `Property` index parameters
  * referenced by a sibling accessor of the same property.
  */
@@ -505,6 +514,8 @@ export function checkUnusedParameters(
 	moduleKind: ModuleSymbolKind,
 	activity: ConditionalActivityTracker | undefined,
 	implementedInterfaces: ReadonlySet<string> | undefined,
+	designerClass: string | undefined,
+	implicitMembers: readonly FormControlInfo[] | undefined,
 	push: PushFn,
 	procedureFilter?: (member: ProcedureNode) => boolean,
 ): void {
@@ -518,6 +529,13 @@ export function checkUnusedParameters(
 	}
 
 	const excludedPrefixes: string[] = [];
+	if (implicitMembers) {
+		for (const control of implicitMembers) {
+			if (control.name) {
+				excludedPrefixes.push(`${stripIdentifierBrackets(control.name).toLowerCase()}_`);
+			}
+		}
+	}
 	const propertyGroups = new Map<string, ProcedureNode[]>();
 	for (const member of members) {
 		if (member.kind === 'Statement') {
@@ -549,20 +567,24 @@ export function checkUnusedParameters(
 	const addressOfTargets = moduleKind === 'standard'
 		? collectAddressOfTargets(source, tokens)
 		: new Set<string>();
-	const usedNamesCache = new Map<ProcedureNode, Set<string>>();
+	const refsCache = new Map<ProcedureNode, Map<string, Reference[]>>();
 
-	const usedNamesFor = (proc: ProcedureNode, params: readonly ParameterNode[]): Set<string> => {
-		let cached = usedNamesCache.get(proc);
+	const refsFor = (proc: ProcedureNode, params: readonly ParameterNode[]): Map<string, Reference[]> => {
+		let cached = refsCache.get(proc);
 		if (!cached) {
 			const names = new Set(params.map((param) => stripIdentifierBrackets(param.name).toLowerCase()));
-			cached = collectBodyReferencedParamNames(tokens, proc, names);
-			usedNamesCache.set(proc, cached);
+			cached = collectBodyParameterReferences(tokens, proc, names);
+			refsCache.set(proc, cached);
 		}
 		return cached;
 	};
 
 	const propertyIndexLimit = (proc: ProcedureNode, params: readonly ParameterNode[]): number =>
 		proc.procKind === 'PropertyGet' ? params.length : Math.max(0, params.length - 1);
+
+	const hasDesignerControls = Boolean(designerClass) || moduleKind === 'userform' || moduleKind === 'document';
+	const byValChecks: Array<{ param: ParameterNode; nameSpan: Span; refs: Reference[] }> = [];
+	const byValOffsets: number[] = [];
 
 	for (const proc of procedures) {
 		if (procedureFilter && !procedureFilter(proc)) {
@@ -579,7 +601,8 @@ export function checkUnusedParameters(
 		if (
 			eventHandlerProcedureForName(proc.name)
 			|| excludedPrefixes.some((prefix) => lowerName.startsWith(prefix))
-			|| ((moduleKind === 'userform' || moduleKind === 'document') && proc.procKind === 'Sub' && proc.name.includes('_'))
+			|| (hasDesignerControls && proc.procKind === 'Sub' && proc.name.includes('_'))
+			|| (moduleKind !== 'standard' && proc.procKind === 'Sub' && ACCESS_OR_VB6_EVENT_PREFIX.test(proc.name))
 			|| addressOfTargets.has(lowerName)
 			|| hasEntryPointAnnotation(source, proc.span.start)
 			|| params.some((param) => param.asType !== undefined && RIBBON_CALLBACK_TYPE.test(param.asType.trim()))
@@ -588,7 +611,7 @@ export function checkUnusedParameters(
 			continue;
 		}
 
-		const used = usedNamesFor(proc, params);
+		const refsByName = refsFor(proc, params);
 		const siblings = (proc.procKind === 'PropertyGet' || proc.procKind === 'PropertyLet' || proc.procKind === 'PropertySet')
 			? propertyGroups.get(lowerName)
 			: undefined;
@@ -605,7 +628,17 @@ export function checkUnusedParameters(
 				continue;
 			}
 			seen.add(lower);
-			if (used.has(lower)) {
+			const refs = refsByName.get(lower);
+			if (refs && refs.length > 0) {
+				// Assigning to a ByVal parameter modifies only a local copy;
+				// if it is never read, the assignment is dead (ByRef writes
+				// flow back to the caller and stay quiet).
+				if (param.byVal) {
+					byValChecks.push({ param, nameSpan: param.nameSpan, refs });
+					for (const ref of refs) {
+						byValOffsets.push(ref.offset);
+					}
+				}
 				continue;
 			}
 			// VBA requires matching index parameters across Property Get/Let/Set
@@ -620,7 +653,8 @@ export function checkUnusedParameters(
 						return false;
 					}
 					const siblingParamName = stripIdentifierBrackets(siblingParams[i].name).toLowerCase();
-					return usedNamesFor(sibling, siblingParams).has(siblingParamName);
+					const siblingRefs = refsFor(sibling, siblingParams).get(siblingParamName);
+					return siblingRefs !== undefined && siblingRefs.length > 0;
 				});
 				if (usedInSibling) {
 					continue;
@@ -631,6 +665,21 @@ export function checkUnusedParameters(
 				t('vba.diag.unusedParameter', { name: param.name }),
 				param.nameSpan,
 			);
+		}
+	}
+
+	if (byValChecks.length > 0) {
+		const kinds = classifyReferenceKinds(source, byValOffsets);
+		for (const check of byValChecks) {
+			const everWritten = check.refs.some((ref) => kinds.get(ref.offset) === 'write' && !ref.readByForm);
+			const everRead = check.refs.some((ref) => ref.readByForm || kinds.get(ref.offset) !== 'write');
+			if (everWritten && !everRead) {
+				push(
+					'variableNeverRead',
+					t('vba.diag.parameterNeverRead', { name: check.param.name }),
+					check.nameSpan,
+				);
+			}
 		}
 	}
 }

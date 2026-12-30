@@ -1104,6 +1104,7 @@
   "vba.diag.paramArrayUse.paramarrayIsDeclaredWithNoParentheses": "ParamArray '{name}' ist ohne Klammern deklariert; ein ParamArray ist ein Array von Variant, {name}(). Dies ist ein VBE-Kompilierungsfehler.",
   "vba.diag.paramArrayUse.paramarrayIsPassedWholeToOf": "ParamArray '{token}' wird als Ganzes an '{name}' von '{name2}' übergeben, das den Parameter ByRef entgegennimmt. Dies ist ein VBE-Kompilierungsfehler: Ungültige Verwendung von ParamArray.",
   "vba.diag.paramArrayUse.paramarrayIsPassedWholeToThis": "ParamArray '{token}' wird als Ganzes an {what} übergeben. Dies ist ein VBE-Kompilierungsfehler: Ungültige Verwendung von ParamArray.",
+  "vba.diag.parameterNeverRead": "Dem ByVal-Parameter '{name}' wird ein Wert zugewiesen, dieser wird aber nie gelesen.",
   "vba.diag.parentheses.aMemberCannotBeReadFrom": "Von einem Wert in Klammern kann kein Member gelesen werden: Nach Print wird dies als With-Member interpretiert",
   "vba.diag.parentheses.aMemberCannotBeReadFrom2": "Von einem Wert in Klammern kann kein Member gelesen werden",
   "vba.diag.parentheses.aNamedArgumentCannotStandInside": "Ein benanntes Argument darf nicht innerhalb von Klammern stehen",

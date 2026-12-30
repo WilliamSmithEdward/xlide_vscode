@@ -1104,6 +1104,7 @@
   "vba.diag.paramArrayUse.paramarrayIsDeclaredWithNoParentheses": "ParamArray '{name}' 在宣告時沒有括號；ParamArray 是 Variant 陣列，應寫作 {name}()。這是 VBE 編譯錯誤。",
   "vba.diag.paramArrayUse.paramarrayIsPassedWholeToOf": "ParamArray '{token}' 被整個傳遞給 '{name2}' 的 '{name}'，而該參數以 ByRef 接收。這是 VBE 編譯錯誤：ParamArray 使用無效。",
   "vba.diag.paramArrayUse.paramarrayIsPassedWholeToThis": "ParamArray '{token}' 被整個傳遞給 {what}。這是 VBE 編譯錯誤：ParamArray 使用無效。",
+  "vba.diag.parameterNeverRead": "ByVal 參數 '{name}' 已被指派值，但從未讀取其值。",
   "vba.diag.parentheses.aMemberCannotBeReadFrom": "無法從括號內的值讀取成員：在 Print 之後，這會被解讀為 With 成員",
   "vba.diag.parentheses.aMemberCannotBeReadFrom2": "無法從括號內的值讀取成員",
   "vba.diag.parentheses.aNamedArgumentCannotStandInside": "具名引數不能放在括號內",

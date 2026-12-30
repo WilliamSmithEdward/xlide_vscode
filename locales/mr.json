@@ -1104,6 +1104,7 @@
   "vba.diag.paramArrayUse.paramarrayIsDeclaredWithNoParentheses": "ParamArray '{name}' हा कंसांशिवाय घोषित केला आहे; ParamArray हा Variant चा अॅरे असतो, {name}(). हा VBE compile error आहे.",
   "vba.diag.paramArrayUse.paramarrayIsPassedWholeToOf": "ParamArray '{token}' हा संपूर्णपणे '{name2}' च्या '{name}' ला पाठवला आहे, जो तो ByRef घेतो. हा VBE compile error आहे: ParamArray चा अवैध वापर.",
   "vba.diag.paramArrayUse.paramarrayIsPassedWholeToThis": "ParamArray '{token}' हा संपूर्णपणे {what} ला पाठवला आहे. हा VBE compile error आहे: ParamArray चा अवैध वापर.",
+  "vba.diag.parameterNeverRead": "ByVal पॅरामीटर '{name}' ला मूल्य दिले आहे पण त्याचे मूल्य कधीही वाचलेले नाही.",
   "vba.diag.parentheses.aMemberCannotBeReadFrom": "कंसातील मूल्यातून सदस्य वाचता येत नाही: Print नंतर हे With सदस्य म्हणून वाचले जाते",
   "vba.diag.parentheses.aMemberCannotBeReadFrom2": "कंसातील मूल्यातून सदस्य वाचता येत नाही",
   "vba.diag.parentheses.aNamedArgumentCannotStandInside": "नामांकित आर्ग्युमेंट कंसांच्या आत राहू शकत नाही",

@@ -1104,6 +1104,7 @@
   "vba.diag.paramArrayUse.paramarrayIsDeclaredWithNoParentheses": "Dem declare ParamArray '{name}' without parentheses; ParamArray na array of Variant, {name}(). Dis na VBE compile error.",
   "vba.diag.paramArrayUse.paramarrayIsPassedWholeToOf": "Dem pass ParamArray '{token}' whole give '{name}' of '{name2}', wey dey take am ByRef. Dis na VBE compile error: Invalid ParamArray use.",
   "vba.diag.paramArrayUse.paramarrayIsPassedWholeToThis": "Dem pass ParamArray '{token}' whole give {what}. Dis na VBE compile error: Invalid ParamArray use.",
+  "vba.diag.parameterNeverRead": "Dem assign value give ByVal parameter '{name}', but nobody ever read im value.",
   "vba.diag.parentheses.aMemberCannotBeReadFrom": "Dem no fit read member from value inside parentheses: after Print dis dey read like With member",
   "vba.diag.parentheses.aMemberCannotBeReadFrom2": "Dem no fit read member from value inside parentheses",
   "vba.diag.parentheses.aNamedArgumentCannotStandInside": "Named argument no fit stand inside parentheses",

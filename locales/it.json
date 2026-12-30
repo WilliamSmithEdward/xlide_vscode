@@ -1104,6 +1104,7 @@
   "vba.diag.paramArrayUse.paramarrayIsDeclaredWithNoParentheses": "ParamArray '{name}' è dichiarato senza parentesi; un ParamArray è un array di Variant, {name}(). Questo è un errore di compilazione VBE.",
   "vba.diag.paramArrayUse.paramarrayIsPassedWholeToOf": "ParamArray '{token}' viene passato per intero a '{name}' di '{name2}', che lo riceve ByRef. Questo è un errore di compilazione VBE: Uso non valido di ParamArray.",
   "vba.diag.paramArrayUse.paramarrayIsPassedWholeToThis": "ParamArray '{token}' viene passato per intero a {what}. Questo è un errore di compilazione VBE: Uso non valido di ParamArray.",
+  "vba.diag.parameterNeverRead": "Al parametro ByVal '{name}' viene assegnato un valore che non viene mai letto.",
   "vba.diag.parentheses.aMemberCannotBeReadFrom": "Non è possibile leggere un membro da un valore tra parentesi: dopo Print viene interpretato come un membro di With",
   "vba.diag.parentheses.aMemberCannotBeReadFrom2": "Non è possibile leggere un membro da un valore tra parentesi",
   "vba.diag.parentheses.aNamedArgumentCannotStandInside": "Un argomento con nome non può trovarsi tra parentesi",

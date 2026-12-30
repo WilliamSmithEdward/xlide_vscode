@@ -1104,6 +1104,7 @@
   "vba.diag.paramArrayUse.paramarrayIsDeclaredWithNoParentheses": "ParamArray '{name}' imetangazwa bila mabano; ParamArray ni safu ya Variant, {name}(). Hii ni hitilafu ya ukusanyaji ya VBE.",
   "vba.diag.paramArrayUse.paramarrayIsPassedWholeToOf": "ParamArray '{token}' imepitishwa nzima kwa '{name}' ya '{name2}', ambayo huipokea ByRef. Hii ni hitilafu ya ukusanyaji ya VBE: Matumizi batili ya ParamArray.",
   "vba.diag.paramArrayUse.paramarrayIsPassedWholeToThis": "ParamArray '{token}' imepitishwa nzima kwa {what}. Hii ni hitilafu ya ukusanyaji ya VBE: Matumizi batili ya ParamArray.",
+  "vba.diag.parameterNeverRead": "Kigezo cha ByVal '{name}' kimepewa thamani lakini thamani yake haijasomwa kamwe.",
   "vba.diag.parentheses.aMemberCannotBeReadFrom": "Kiungo hakiwezi kusomwa kutoka kwa thamani iliyo ndani ya mabano: baada ya Print hii husomwa kama kiungo cha With",
   "vba.diag.parentheses.aMemberCannotBeReadFrom2": "Kiungo hakiwezi kusomwa kutoka kwa thamani iliyo ndani ya mabano",
   "vba.diag.parentheses.aNamedArgumentCannotStandInside": "Hoja yenye jina haiwezi kuwa ndani ya mabano",
