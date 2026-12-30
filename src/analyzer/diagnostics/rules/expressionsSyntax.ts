@@ -658,7 +658,8 @@ const EXPRESSION_OPENING_WORDS: ReadonlySet<string> = new Set(['if', 'elseif', '
  *
  * - an operator the expression ends after: `n = 1 +`, `If n > Then`,
  *   `n = (1 *)`, `Twice(1 +, 2)`, `For i = 1 + To 3`, `n = Twice(a:=)`;
- * - an operator an expression starts with: `n = (* 1)`, `If > n Then`;
+ * - an operator an expression starts with or that directly follows unary `+`,
+ *   `-`, or `Not`: `n = (* 1)`, `If > n Then`, `n = 1 + * 2`, `n = Not * 2`;
  * - `To` or a For's `Step` with no bound after it: `Case 1 To`;
  * - a line that tests or names nothing: `If Then`, `With`, `Select Case`,
  *   `Case`.
@@ -715,14 +716,17 @@ export function incompleteExpression(all: readonly VbaToken[], offset: number): 
 			|| (next.kind === 'keyword' && EXPRESSION_ENDING_WORDS.has(nextWord)) || (nextWord === 'step' && head === 'for')) {
 			return at(tok, t('vba.phrase.expressionsSyntax.hasNothingAfterIt', { token: tok.rawText }));
 		}
-		if (!binary || tok.rawText === ':=' || (isCase && CASE_COMPARISONS.has(tok.rawText))) {
-			continue;
-		}
-		// `o.Else = 1`: a member named like a keyword is a name.
+		// `o.Else = 1` / `o.Not = 1`: a member named like a keyword is a name.
 		const before = toks[i - 2]?.rawText;
 		const prevWord = before === '.' || before === '!' ? '' : tokenText(prev);
-		// `Const K = * 1`. `=<` and `=>` are one comparison to the VBE.
+		const prevUnary = (prev.kind === 'operator' && (prev.rawText === '+' || prev.rawText === '-'))
+			|| (prev.kind === 'keyword' && prevWord === 'not');
+		if (!binary || (tok.rawText === ':=' && !prevUnary) || (isCase && CASE_COMPARISONS.has(tok.rawText) && !prevUnary)) {
+			continue;
+		}
+		// `Const K = * 1`, `n = 1 + * 2`, `n = Not * 2`. `=<` and `=>` are one comparison to the VBE.
 		if (prev.rawText === '(' || prev.rawText === ',' || prev.rawText === ';' || (prev.rawText === '=' && !CASE_COMPARISONS.has(tok.rawText))
+			|| prevUnary
 			|| (prev.kind === 'keyword' && EXPRESSION_OPENING_WORDS.has(prevWord)) || (prevWord === 'step' && head === 'for')) {
 			return at(tok, t('vba.phrase.expressionsSyntax.hasNothingBeforeIt', { token: tok.rawText }));
 		}

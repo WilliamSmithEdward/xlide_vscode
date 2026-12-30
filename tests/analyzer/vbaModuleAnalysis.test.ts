@@ -336,6 +336,20 @@ describe('analyzeVbaModuleSource', () => {
 		)).toHaveLength(1);
 	});
 
+	it('suppresses trailing As and As New clauses only for the active edit statement (#1947)', () => {
+		for (const [source, marker] of [
+			['Option Explicit\nSub T()\n    Dim x As \nEnd Sub\n', 'As '],
+			['Option Explicit\nSub T()\n    Dim x As New \nEnd Sub\n', 'New '],
+		]) {
+			const activeOffset = source.indexOf(marker) + marker.length;
+			const inactiveOffset = source.indexOf('End Sub');
+
+			expect(diagnosticsByCode(source, 'unexpected-declaration-token')).toHaveLength(1);
+			expect(diagnosticsByCode(source, 'unexpected-declaration-token', activeOffset)).toHaveLength(0);
+			expect(diagnosticsByCode(source, 'unexpected-declaration-token', inactiveOffset)).toHaveLength(1);
+		}
+	});
+
 	it('suppresses unmatched opening parentheses only for the active edit statement', () => {
 		const source = 'Option Explicit\nSub T()\n    MsgBox(\nEnd Sub\n';
 		const openParenOffset = source.indexOf('MsgBox(') + 'MsgBox('.length;

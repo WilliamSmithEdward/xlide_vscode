@@ -257,6 +257,7 @@ export function incompleteExpressionEditSpan(
 	const statement = activeStatementSpanOnLine(source, line, offset);
 	return incompleteMemberAccess(source, statement, { includeLeadingDot: true })?.span
 		?? trailingBinaryOperatorEditSpan(source, statement, offset)
+		?? trailingAsClauseEditSpan(source, statement, offset)
 		?? unmatchedOpenParenEditSpan(source, statement, offset);
 }
 
@@ -605,6 +606,32 @@ function trailingBinaryOperatorEditSpan(
 	const toks = statementTokens(source, span);
 	const last = toks[toks.length - 1];
 	if (!isNonUnaryBinaryOperator(last)) {
+		return undefined;
+	}
+	const active = absoluteSpan(span, last);
+	if (offset < active.start) {
+		return undefined;
+	}
+	const cursorTail = source.slice(active.end, Math.min(offset, span.end));
+	return /^[ \t]*$/.test(cursorTail) ? active : undefined;
+}
+
+function trailingAsClauseEditSpan(
+	source: string,
+	span: Span,
+	offset: number,
+): Span | undefined {
+	const toks = statementTokens(source, span);
+	const last = toks[toks.length - 1];
+	if (!last) {
+		return undefined;
+	}
+	const lastWord = (last.canonicalText ?? last.rawText).toLowerCase();
+	const prev = toks[toks.length - 2];
+	const prevWord = prev ? (prev.canonicalText ?? prev.rawText).toLowerCase() : '';
+	const isTrailingAs = last.kind === 'keyword' && lastWord === 'as' && prev?.rawText !== '.' && prev?.rawText !== '!';
+	const isTrailingAsNew = last.kind === 'keyword' && lastWord === 'new' && prev?.kind === 'keyword' && prevWord === 'as';
+	if (!isTrailingAs && !isTrailingAsNew) {
 		return undefined;
 	}
 	const active = absoluteSpan(span, last);

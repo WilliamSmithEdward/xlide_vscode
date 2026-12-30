@@ -42,12 +42,21 @@ import {
 	absoluteSpan,
 	activeModuleMembers,
 	blockHeaderLineSpan,
+	forEachStatement,
 	forEachVariableGroup,
 	isInactiveNode,
 	matchParenFrom,
+	statementAndBranchSpans,
 	statementTokens,
 	tokenText
 } from '../walker';
+import {
+	missingAsTypeInSpan,
+	missingDeclareReturnAsType,
+	missingProcedureReturnAsType,
+	missingRedimAsTypes,
+	type MissingAsTypeHit,
+} from './declarationsMissingAs';
 import { consumeDeclarationTypeName, containsSpan, isDeclarationTypeNameToken } from './declarationsPlacement';
 import { parameterArrayAsTypeSyntaxHit } from './declarationsValues';
 import { incompleteExpression,juxtaposedValueIndex } from './expressions';
@@ -118,6 +127,13 @@ export function checkUnexpectedDeclarationTokens(
 		);
 	};
 
+	const reportMissingAs = (hit: MissingAsTypeHit | undefined): void => {
+		if (!hit) {
+			return;
+		}
+		push('unexpectedDeclarationToken', hit.message, hit.span);
+	};
+
 	// A declaration that is not `name [As type]` (issue #234, measured in
 	// Excel 16.0): "Syntax error" in a procedure, "Expected: end of statement"
 	// at module level.
@@ -134,7 +150,9 @@ export function checkUnexpectedDeclarationTokens(
 			if (junk) {
 				push(
 					'unexpectedDeclarationToken',
-					t('vba.diag.declarations.unexpectedAfterThisIsAVbe', { junk: junk.text, name: decl.name, why: junk.why, arg: junk.error ?? groupError }),
+					junk.missing
+						? t('vba.diag.addressOfUse.thisIsAVbeCompileError', { why: junk.why, error: junk.error ?? groupError })
+						: t('vba.diag.declarations.unexpectedAfterThisIsAVbe', { junk: junk.text, name: decl.name, why: junk.why, arg: junk.error ?? groupError }),
 					junk.span,
 				);
 			} else {
@@ -163,15 +181,29 @@ export function checkUnexpectedDeclarationTokens(
 		}
 		if (member.kind === 'Type') {
 			for (const field of member.fields) {
-				inspectTypeField(field, inspect);
+				inspectTypeField(source, field, inspect, reportMissingAs);
+			}
+			continue;
+		}
+		if (member.kind === 'Declare') {
+			for (const param of member.params) {
+				inspectParameter(source, param, inspect, reportMissingAs);
+			}
+			reportMissingAs(missingDeclareReturnAsType(source, member));
+			continue;
+		}
+		if (member.kind === 'Event') {
+			for (const param of member.params) {
+				inspectParameter(source, param, inspect, reportMissingAs);
 			}
 			continue;
 		}
 		if (member.kind === 'Procedure') {
 			for (const param of member.params) {
-				inspectParameter(source, param, inspect);
+				inspectParameter(source, param, inspect, reportMissingAs);
 				inspectExpressions(param.span, t('vba.phrase.declarationsTypes.expectedExpression'));
 			}
+			reportMissingAs(missingProcedureReturnAsType(source, member));
 			const fixedResult = fixedLengthStringResult(source, member);
 			if (fixedResult) {
 				push(
@@ -181,6 +213,13 @@ export function checkUnexpectedDeclarationTokens(
 				);
 			}
 			forEachVariableGroup(member.body, (group) => inspectGroup(group, false), activity);
+			forEachStatement(member.body, (stmt) => {
+				for (const span of statementAndBranchSpans(stmt)) {
+					for (const hit of missingRedimAsTypes(source, span)) {
+						reportMissingAs(hit);
+					}
+				}
+			}, activity);
 		}
 	}
 }
@@ -379,7 +418,7 @@ function declarationJunk(
 	source: string,
 	span: Span,
 	isConst: boolean,
-): { text: string; span: Span; why: string; error?: string } | undefined {
+): { text: string; span: Span; why: string; error?: string; missing?: boolean } | undefined {
 	const toks = statementTokens(source, span);
 	let i = tokenText(toks[0]) === 'withevents' ? 1 : 0;
 	const name = toks[i];
@@ -406,9 +445,22 @@ function declarationJunk(
 		return undefined;
 	}
 	if (tokenText(next) === 'as') {
-		const type = toks[tokenText(toks[i + 1]) === 'new' ? i + 2 : i + 1];
+		const newTok = tokenText(toks[i + 1]) === 'new' ? toks[i + 1] : undefined;
+		const type = toks[newTok ? i + 2 : i + 1];
+		if (!type) {
+			const tail = newTok ?? next;
+			return {
+				text: tail.rawText,
+				span: absoluteSpan(span, tail),
+				why: t('vba.phrase.expressionsSyntax.hasNothingAfterIt', { token: tail.rawText }),
+				error: newTok || isConst
+					? t('vba.vbeError.expectedTypeName')
+					: t('vba.phrase.declarationsTypes.expectedNewOrTypeName'),
+				missing: true,
+			};
+		}
 		// `As (Long)` is "Syntax error" (issue #236).
-		return type && !isDeclarationTypeNameToken(type)
+		return !isDeclarationTypeNameToken(type)
 			? {
 				text: type.rawText,
 				span: absoluteSpan(span, type),
@@ -425,22 +477,29 @@ function declarationJunk(
 }
 
 function inspectTypeField(
+	source: string,
 	field: TypeFieldNode,
 	inspect: (span: Span, allowEquals: boolean) => void,
+	reportMissingAs: (hit: MissingAsTypeHit | undefined) => void,
 ): void {
 	// Scan after the name: a member may be named As (`As As Long`).
-	inspect({ start: field.nameSpan?.end ?? field.span.start, end: field.span.end }, false);
+	const slice = { start: field.nameSpan?.end ?? field.span.start, end: field.span.end };
+	inspect(slice, false);
+	reportMissingAs(missingAsTypeInSpan(source, slice, false));
 }
 
 function inspectParameter(
 	source: string,
 	param: ParameterNode,
 	inspect: (span: Span, allowEquals: boolean) => void,
+	reportMissingAs: (hit: MissingAsTypeHit | undefined) => void,
 ): void {
 	if (parameterArrayAsTypeSyntaxHit(source, param)) {
 		return;
 	}
 	inspect(param.span, true);
+	const slice = { start: param.nameSpan?.end ?? param.span.start, end: param.span.end };
+	reportMissingAs(missingAsTypeInSpan(source, slice, false));
 }
 
 function unexpectedTokenAfterDeclarationType(
