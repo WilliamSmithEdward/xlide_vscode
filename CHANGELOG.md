@@ -2,6 +2,24 @@
 
 All notable changes to **XLIDE: VBA for VS Code** are documented here.
 
+## [14.1.7] - 2026-12-30
+
+Adds IntelliSense completion and hover for VBA special literals (`Empty`, `Null`, `Nothing`, `True`, `False`) and `Me`, expands type/member completion, hover, and signature help across `VBA.Collection`, library qualifiers (`VBA.`, `Strings.`, `Excel.`, `Word.`, `PowerPoint.`, `Access.`, `Office.`), conditional compilation directives (`#If`, `#ElseIf`, `#Const`), `TypeOf ... Is`, `Implements`, `As New`, single-line `If` statements, and dollar-suffixed VBA string functions across all four Office hosts and all 24 languages.
+
+- **VBA special literals, `Me`, and expression IntelliSense (#1944, #1945):**
+  - Added `Empty`, `Null`, `Nothing`, `True`, and `False` to expression, comparison, `Set`, and parenless call-argument completions (without call parentheses) and hover, while keeping them out of declaration names, member dots, bang access, and type positions (reported by `@yarecky1`).
+  - Added `Me` completion and hover in class, document, and UserForm modules across Excel, Word, PowerPoint, and Access while omitting `Me` in standard modules.
+  - Prioritized `Nothing` in `Set` and `Is` positions, adding immediate Space-triggered `[Nothing]` after `If obj Is ` and `[Nothing, New]` after `Set obj = ` / `If ok Then Set obj = ` while keeping `=` and ordinary property assignments quiet.
+  - Added `#If`/`#ElseIf`/`#Const` compiler constant completion and hover (`VBA7`, `VBA6`, `Win64`, `Win32`, `Win16`, `Mac`, and module `#Const`), `TypeOf ... Is` and `Implements` type completion, `As New` completion on variable declarations, expression prefix/infix operators (`Not`, `TypeOf`, `AddressOf`, `New`, `Is`, `And`, `Or`, `Xor`, `Eqv`, `Imp`, `Mod`, `Like`), and single-line `If ... Then` / `Else` statement keyword completion.
+- **`VBA.Collection`, library-qualifier member surfaces, host/VBA enums, and `$` string functions (#1944, #1945):**
+  - Added `VBA.Collection` (`Add`, `Count`, `Item`, `Remove`) and `VBA.ErrObject` across type completion, `New`/`TypeOf`, member completion, hover, and signature help across all four Office hosts while respecting user-class shadowing and existing `Collection` diagnostics.
+  - Added bare library qualifiers and cached non-exhaustive member surfaces for `VBA.`, VBA function modules (`Strings.`, `DateTime.`, `Math.`, etc.), and host/Office libraries with chaining and bare/dotted hover while keeping `vbaLibraryMembers.ts` as the sole diagnostic owner.
+  - Added `VBA_LIBRARY_ENUMS`, the `VBA` type-library qualifier, and qualified host/Office enums (`Excel.XlHAlign`, `Office.MsoTriState`, `Word.WdColor`, `PowerPoint.PpSlideLayout`, `Access.AcObjectType`) in `As` completion and `resolveTypeName`.
+  - Fixed glued `$` string-function suffixes (`Left$`, `Mid$`, `Trim$`, etc.) in dotted signature help (`VBA.Left$(`, `Strings.Trim$(`) and bare/dotted hover.
+- **Localization, security, and CI hygiene (#1938, #1942, #1945):**
+  - Replaced hardcoded English enum detail checks in `VbaMemberCompletionProvider` with structural `enumOwner` matching, localized the RGB color completion item, and synced all 30 new completion/hover strings across all 23 non-English `locales/*.json` catalogs.
+  - Bumped `minimatch` to `11.0.31` (`GHSA-p9q2-3w37-w9wr`) and eliminated CI timeouts in `starfallMetrics.test.ts`.
+
 ## [14.1.6] - 2026-12-29
 
 Adds the `unused-parameter` dead-code diagnostic rule with cross-host VBA, COM, Access, and VB6 exclusions, extends `variable-never-read` to dead assignments on `ByVal` parameters, adds Rubberduck `'@Ignore ParameterNotUsed` support across all 24 languages, and upgrades `starfallcss` to `1.8.6`.
