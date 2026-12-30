@@ -29,6 +29,7 @@ import {
 } from '../typeInference';
 import { TYPEOF_KEYWORD_OPERANDS } from '../../runtime/vbaValueResults';
 import { isLineLabelOnlyStatement } from './shared';
+import { isDeclarationTypeNameToken } from './declarationsPlacement';
 import {
 	isInactiveNode,
 	absoluteSpan,
@@ -277,6 +278,11 @@ export function checkInvalidExpressionSyntax(
 				);
 				return;
 			}
+			const badNew = malformedNew(headerToks, headerSpan.start);
+			if (badNew) {
+				push('invalidExpressionSyntax', t('vba.diag.expressions.thisIsAVbeCompileError', { why: badNew.why }), badNew.span);
+				return;
+			}
 			const newArguments = newWithArgumentList(headerToks, headerSpan.start);
 			if (newArguments) {
 				push(
@@ -356,6 +362,11 @@ export function checkInvalidExpressionSyntax(
 				);
 				return;
 			}
+			const badNew = malformedNew(labelToks, stmt.span.start);
+			if (badNew) {
+				push('invalidExpressionSyntax', t('vba.diag.expressions.thisIsAVbeCompileError', { why: badNew.why }), badNew.span);
+				return;
+			}
 			const newArguments = newWithArgumentList(labelToks, stmt.span.start);
 			if (newArguments) {
 				push(
@@ -411,6 +422,43 @@ export function checkInvalidExpressionSyntax(
 }
 
 /**
+ * `Set o = New`, `If New Then`, `Set o = New 123`, `Set o = New (Collection)`:
+ * New must be followed by a class name; missing or non-type-name operands are a
+ * Syntax error (measured in Excel, Word, PowerPoint and Access 16.0). Member
+ * accesses (`o.New`, `o!New`), named arguments (`New:=`), and `As New` clauses
+ * are skipped; `New ()` is left to emptyParens.
+ */
+function malformedNew(toks: readonly VbaToken[], offset: number): { span: Span; why: string } | undefined {
+	for (let i = 0; i < toks.length; i++) {
+		const tok = toks[i];
+		if (tok.kind !== 'keyword' || tokenText(tok) !== 'new') {
+			continue;
+		}
+		if (tokenText(toks[i - 1]) === 'as' || toks[i - 1]?.rawText === '.' || toks[i - 1]?.rawText === '!' || toks[i + 1]?.rawText === ':=') {
+			continue;
+		}
+		const next = toks[i + 1];
+		if (!next || next.kind === 'colon' || next.rawText === ')' || next.rawText === ',' || next.rawText === ';'
+			|| (next.kind === 'keyword' && EXPRESSION_ENDING_WORDS.has(tokenText(next)))) {
+			return {
+				span: { start: offset + tok.start, end: offset + tok.end },
+				why: t('vba.phrase.expressionsSyntax.hasNothingAfterIt', { token: tok.rawText }),
+			};
+		}
+		if (next.rawText === '(' && toks[i + 2]?.rawText === ')') {
+			continue;
+		}
+		if (!isDeclarationTypeNameToken(next)) {
+			return {
+				span: { start: offset + next.start, end: offset + next.end },
+				why: t('vba.phrase.expressionsSyntax.newNeedsClassName', { token: next.rawText }),
+			};
+		}
+	}
+	return undefined;
+}
+
+/**
  * `Set o = New Class1()`, `New Collection()`, `New Excel.Application()`: New
  * is given a class, never an argument list, and the parentheses are a Syntax
  * error (issue #1413, measured in Excel, Word, PowerPoint and Access 16.0).
@@ -418,7 +466,8 @@ export function checkInvalidExpressionSyntax(
  */
 function newWithArgumentList(toks: readonly VbaToken[], offset: number): Span | undefined {
 	for (let i = 0; i < toks.length; i++) {
-		if (tokenText(toks[i]) !== 'new' || tokenText(toks[i - 1]) === 'as') {
+		if (tokenText(toks[i]) !== 'new' || tokenText(toks[i - 1]) === 'as'
+			|| toks[i - 1]?.rawText === '.' || toks[i - 1]?.rawText === '!' || toks[i + 1]?.rawText === ':=') {
 			continue;
 		}
 		let j = i + 1;
@@ -519,27 +568,104 @@ function typeOfValueOperand(toks: readonly VbaToken[], at: number): { last: numb
 	return undefined;
 }
 
+const TYPEOF_END_WORDS: ReadonlySet<string> = new Set([
+	'then', 'else', 'and', 'or', 'xor', 'eqv', 'imp', 'to', 'step', 'goto', 'gosub',
+]);
+
 function malformedTypeOf(toks: readonly VbaToken[], offset: number): { span: Span; why: string } | undefined {
 	for (let i = 0; i < toks.length; i++) {
-		if (tokenText(toks[i]) !== 'typeof') {
+		const tok = toks[i];
+		if (tok.kind !== 'keyword' || tokenText(tok) !== 'typeof') {
 			continue;
 		}
-		if (toks[i + 1]?.rawText === '(') {
-			return { span: { start: offset + toks[i + 1].start, end: offset + toks[i + 1].end }, why: t('vba.phrase.expressionsSyntax.typeOfParenthesizedOperand') };
+		if (toks[i - 1]?.rawText === '.' || toks[i - 1]?.rawText === '!' || toks[i + 1]?.rawText === ':=') {
+			continue;
+		}
+		const afterTypeOf = toks[i + 1];
+		if (!afterTypeOf || afterTypeOf.kind === 'colon' || afterTypeOf.rawText === ')' || afterTypeOf.rawText === ',' || afterTypeOf.rawText === ';'
+			|| (afterTypeOf.kind === 'keyword' && EXPRESSION_ENDING_WORDS.has(tokenText(afterTypeOf)))) {
+			return {
+				span: { start: offset + tok.start, end: offset + tok.end },
+				why: t('vba.phrase.expressionsSyntax.hasNothingAfterIt', { token: tok.rawText }),
+			};
+		}
+		if (afterTypeOf.rawText === '(') {
+			return { span: { start: offset + afterTypeOf.start, end: offset + afterTypeOf.end }, why: t('vba.phrase.expressionsSyntax.typeOfParenthesizedOperand') };
 		}
 		const operand = typeOfValueOperand(toks, i + 1);
 		if (operand) {
-			return { span: { start: offset + toks[i + 1].start, end: offset + toks[operand.last].end }, why: t('vba.phrase.expressionsSyntax.typeOfTestsObject', { what: operand.what }) };
+			return { span: { start: offset + afterTypeOf.start, end: offset + toks[operand.last].end }, why: t('vba.phrase.expressionsSyntax.typeOfTestsObject', { what: operand.what }) };
 		}
 		let depth = 0;
+		let isIndex = -1;
 		for (let j = i + 1; j < toks.length; j++) {
-			depth += toks[j].rawText === '(' ? 1 : toks[j].rawText === ')' ? -1 : 0;
-			if (depth === 0 && tokenText(toks[j]) === 'is') {
-				const target = toks[j + 1];
-				if (target && TYPEOF_VALUE_TYPES.has(tokenText(target)) && toks[j + 2]?.rawText !== '.') {
-					return { span: { start: offset + target.start, end: offset + target.end }, why: t('vba.phrase.expressionsSyntax.typeOfTestsClass', { target: target.rawText }) };
+			const raw = toks[j].rawText;
+			if (raw === '(') {
+				depth++;
+				continue;
+			}
+			if (raw === ')') {
+				if (depth === 0) {
+					break;
 				}
+				depth--;
+				continue;
+			}
+			if (depth !== 0) {
+				continue;
+			}
+			if (toks[j].kind === 'colon' || raw === ',' || raw === ';') {
 				break;
+			}
+			if (toks[j - 1]?.rawText !== '.' && toks[j - 1]?.rawText !== '!') {
+				const word = tokenText(toks[j]);
+				if (word === 'is') {
+					isIndex = j;
+					break;
+				}
+				if (toks[j].kind === 'keyword' && TYPEOF_END_WORDS.has(word)) {
+					break;
+				}
+			}
+		}
+		if (isIndex < 0) {
+			return {
+				span: { start: offset + tok.start, end: offset + tok.end },
+				why: t('vba.phrase.expressionsSyntax.typeOfNeedsIs'),
+			};
+		}
+		const target = toks[isIndex + 1];
+		if (!target || target.kind === 'colon' || target.rawText === ')' || target.rawText === ',' || target.rawText === ';'
+			|| (target.kind === 'keyword' && EXPRESSION_ENDING_WORDS.has(tokenText(target)))) {
+			// Leave `TypeOf o Is` / `TypeOf o Is Then` to incompleteExpression.
+			continue;
+		}
+		if (target.rawText === '(' && toks[isIndex + 2]?.rawText === ')') {
+			continue;
+		}
+		if (!isDeclarationTypeNameToken(target)) {
+			return {
+				span: { start: offset + target.start, end: offset + target.end },
+				why: t('vba.phrase.expressionsSyntax.typeOfIsNeedsTypeName', { token: target.rawText }),
+			};
+		}
+		if (TYPEOF_VALUE_TYPES.has(tokenText(target)) && toks[isIndex + 2]?.rawText !== '.') {
+			return { span: { start: offset + target.start, end: offset + target.end }, why: t('vba.phrase.expressionsSyntax.typeOfTestsClass', { target: target.rawText }) };
+		}
+		for (let k = isIndex + 2; toks[k]?.rawText === '.'; k += 2) {
+			const memberTok = toks[k + 1];
+			if (!memberTok || memberTok.kind === 'colon' || memberTok.rawText === ')' || memberTok.rawText === ',' || memberTok.rawText === ';'
+				|| (memberTok.kind === 'keyword' && TYPEOF_END_WORDS.has(tokenText(memberTok)))) {
+				return {
+					span: { start: offset + toks[k].start, end: offset + toks[k].end },
+					why: t('vba.phrase.expressionsSyntax.hasNothingAfterIt', { token: toks[k].rawText }),
+				};
+			}
+			if (!isDeclarationTypeNameToken(memberTok)) {
+				return {
+					span: { start: offset + memberTok.start, end: offset + memberTok.end },
+					why: t('vba.phrase.expressionsSyntax.typeOfIsNeedsTypeName', { token: memberTok.rawText }),
+				};
 			}
 		}
 	}

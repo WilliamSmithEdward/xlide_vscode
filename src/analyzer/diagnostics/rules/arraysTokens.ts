@@ -11,6 +11,7 @@ import {
 import { tokenize } from '../../lexer/tokenize';
 import { t } from '../../i18n';
 import type { VbaToken } from '../../lexer/tokenKinds';
+import { parseFixedLengthStringType } from '../../parser/fixedLengthString';
 import type {
 	ModuleNode,
 	Span
@@ -25,6 +26,7 @@ import {
 	tokenName,
 	tokenText
 } from '../walker';
+import { consumeDeclarationTypeName } from './declarationsPlacement';
 
 
 export interface RedimDimension {
@@ -223,12 +225,21 @@ function redimTargetFromGroup(
 	let asType: RedimTarget['asType'];
 	if (content[1]?.rawText === '(') {
 		const close = matchParenFrom(content, 1);
-		const typeTokens = close > 1 && tokenText(content[close + 1]) === 'as' ? content.slice(close + 2) : [];
-		if (typeTokens.length > 0 && typeTokens.every((tok) => tokenName(tok) || tok.rawText === '.')) {
-			asType = {
-				name: typeTokens.map((tok) => tok.rawText).join(''),
-				span: tokenGroupSpan(base, typeTokens),
-			};
+		if (close > 1 && tokenText(content[close + 1]) === 'as') {
+			let typeStart = close + 2;
+			if (tokenText(content[typeStart]) === 'new') {
+				typeStart++;
+			}
+			if (!parseFixedLengthStringType(content, typeStart)) {
+				const typeEnd = consumeDeclarationTypeName(content, typeStart);
+				if (typeEnd > typeStart) {
+					const nameTokens = content.slice(typeStart, typeEnd);
+					asType = {
+						name: nameTokens.map((tok) => tok.rawText).join(''),
+						span: tokenGroupSpan(base, nameTokens),
+					};
+				}
+			}
 		}
 		if (close > 1) {
 			for (const part of splitTopLevelTokenGroups(content.slice(2, close), ',')) {

@@ -3,6 +3,7 @@
 
 import { t } from '../../i18n';
 import type { VbaToken } from '../../lexer/tokenKinds';
+import { parseFixedLengthStringType } from '../../parser/fixedLengthString';
 import type { DeclareNode, ProcedureNode, Span } from '../../parser/nodes';
 import {
 	blockHeaderLineSpan,
@@ -12,7 +13,7 @@ import {
 	tokenText,
 } from '../walker';
 import { splitTopLevelTokenGroups } from './arraysTokens';
-import { isDeclarationTypeNameToken } from './declarationsPlacement';
+import { consumeDeclarationTypeName, isDeclarationTypeNameToken } from './declarationsPlacement';
 
 export interface MissingAsTypeHit {
 	span: Span;
@@ -44,11 +45,47 @@ function findTopLevelAsIndex(toks: readonly VbaToken[], start = 0): number {
 	return -1;
 }
 
+export function incompleteQualifiedTypeAt(
+	toks: readonly VbaToken[],
+	typeStart: number,
+	offset: number,
+	error: string,
+): MissingAsTypeHit | undefined {
+	if (!isDeclarationTypeNameToken(toks[typeStart])) {
+		return undefined;
+	}
+	for (let i = typeStart + 1; toks[i]?.rawText === '.'; i += 2) {
+		const next = toks[i + 1];
+		if (!next || next.kind === 'colon') {
+			return {
+				span: { start: offset + toks[i].start, end: offset + toks[i].end },
+				message: t('vba.diag.addressOfUse.thisIsAVbeCompileError', {
+					why: t('vba.phrase.expressionsSyntax.hasNothingAfterIt', { token: toks[i].rawText }),
+					error,
+				}),
+			};
+		}
+		if (!isDeclarationTypeNameToken(next)) {
+			return {
+				span: { start: offset + next.start, end: offset + next.end },
+				message: t('vba.diag.declarations.unexpectedAfterThisIsAVbe', {
+					junk: next.rawText,
+					name: toks[i].rawText,
+					why: t('vba.phrase.declarationsTypes.asNeedsTypeName'),
+					arg: error,
+				}),
+			};
+		}
+	}
+	return undefined;
+}
+
 function missingAsTypeAt(
 	toks: readonly VbaToken[],
 	asIndex: number,
 	offset: number,
 	allowNew: boolean,
+	options: { skipTrailingDot?: boolean; trailingDotError?: string } = {},
 ): MissingAsTypeHit | undefined {
 	const asTok = toks[asIndex];
 	if (!asTok || tokenText(asTok) !== 'as') {
@@ -66,6 +103,7 @@ function missingAsTypeAt(
 			}),
 		};
 	}
+	const trailingDotError = options.trailingDotError ?? t('vba.phrase.malformedLines.expectedIdentifier');
 	if (tokenText(afterAs) === 'new') {
 		const afterNew = toks[asIndex + 2];
 		if (!afterNew || afterNew.kind === 'colon') {
@@ -90,7 +128,9 @@ function missingAsTypeAt(
 				}),
 			};
 		}
-		return undefined;
+		return options.skipTrailingDot
+			? undefined
+			: incompleteQualifiedTypeAt(toks, asIndex + 2, offset, trailingDotError);
 	}
 	if (!isDeclarationTypeNameToken(afterAs)) {
 		return {
@@ -107,7 +147,39 @@ function missingAsTypeAt(
 			}),
 		};
 	}
-	return undefined;
+	return options.skipTrailingDot
+		? undefined
+		: incompleteQualifiedTypeAt(toks, asIndex + 1, offset, trailingDotError);
+}
+
+function unexpectedTokenAfterReturnTypeAt(
+	toks: readonly VbaToken[],
+	asIndex: number,
+	offset: number,
+	skipFixedLengthString: boolean,
+): MissingAsTypeHit | undefined {
+	const typeStart = asIndex + 1;
+	let afterType = consumeDeclarationTypeName(toks as VbaToken[], typeStart);
+	if (afterType === typeStart) {
+		return undefined;
+	}
+	// Array return types (`Function F() As Long()`, `Property Get P() As Long()`,
+	// `Declare Function D Lib "k" () As Long()`) compile in all four hosts.
+	if (toks[afterType]?.rawText === '(' && toks[afterType + 1]?.rawText === ')') {
+		afterType += 2;
+	}
+	// `Function F() As String * 3` is reported by fixedLengthStringResult.
+	if (skipFixedLengthString && tokenText(toks[typeStart]) === 'string' && toks[afterType]?.rawText === '*') {
+		return undefined;
+	}
+	const trailing = toks[afterType];
+	if (!trailing || trailing.kind === 'colon') {
+		return undefined;
+	}
+	return {
+		span: { start: offset + trailing.start, end: offset + trailing.end },
+		message: t('vba.diag.declarations.unexpectedTokenAfterACompleteDeclaration', { hit: trailing.rawText }),
+	};
 }
 
 export function missingAsTypeInSpan(
@@ -144,7 +216,11 @@ export function missingProcedureReturnAsType(
 		}
 		i = close + 1;
 	}
-	return tokenText(toks[i]) === 'as' ? missingAsTypeAt(toks, i, header.start, false) : undefined;
+	if (tokenText(toks[i]) !== 'as') {
+		return undefined;
+	}
+	return missingAsTypeAt(toks, i, header.start, false)
+		?? unexpectedTokenAfterReturnTypeAt(toks, i, header.start, true);
 }
 
 export function missingDeclareReturnAsType(
@@ -165,12 +241,18 @@ export function missingDeclareReturnAsType(
 		if (close < 0) {
 			return undefined;
 		}
-		return tokenText(toks[close + 1]) === 'as'
-			? missingAsTypeAt(toks, close + 1, member.span.start, false)
-			: undefined;
+		if (tokenText(toks[close + 1]) !== 'as') {
+			return undefined;
+		}
+		return missingAsTypeAt(toks, close + 1, member.span.start, false)
+			?? unexpectedTokenAfterReturnTypeAt(toks, close + 1, member.span.start, false);
 	}
 	const asIndex = findTopLevelAsIndex(toks, nameIdx + 1);
-	return asIndex < 0 ? undefined : missingAsTypeAt(toks, asIndex, member.span.start, false);
+	if (asIndex < 0) {
+		return undefined;
+	}
+	return missingAsTypeAt(toks, asIndex, member.span.start, false)
+		?? unexpectedTokenAfterReturnTypeAt(toks, asIndex, member.span.start, false);
 }
 
 export function missingRedimAsTypes(source: string, span: Span): MissingAsTypeHit[] {
@@ -185,9 +267,30 @@ export function missingRedimAsTypes(source: string, span: Span): MissingAsTypeHi
 		if (asIndex < 0) {
 			continue;
 		}
-		const hit = missingAsTypeAt(group, asIndex, span.start, true);
+		// Leave trailing dot in `ReDim x(1) As VBA.` to incompleteMemberAccess so it is reported once.
+		const hit = missingAsTypeAt(group, asIndex, span.start, true, { skipTrailingDot: true });
 		if (hit) {
 			hits.push(hit);
+			continue;
+		}
+		let typeStart = asIndex + 1;
+		if (tokenText(group[typeStart]) === 'new') {
+			typeStart++;
+		}
+		let afterType = consumeDeclarationTypeName(group, typeStart);
+		if (afterType === typeStart) {
+			continue;
+		}
+		const fixed = parseFixedLengthStringType(group, typeStart);
+		if (fixed && fixed.endIndex > afterType) {
+			afterType = fixed.endIndex;
+		}
+		const trailing = group[afterType];
+		if (trailing && trailing.kind !== 'colon') {
+			hits.push({
+				span: { start: span.start + trailing.start, end: span.start + trailing.end },
+				message: t('vba.diag.declarations.unexpectedTokenAfterACompleteDeclaration', { hit: trailing.rawText }),
+			});
 		}
 	}
 	return hits;

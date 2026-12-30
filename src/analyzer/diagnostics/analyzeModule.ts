@@ -628,10 +628,10 @@ function trailingAsClauseEditSpan(
 	}
 	const lastWord = (last.canonicalText ?? last.rawText).toLowerCase();
 	const prev = toks[toks.length - 2];
-	const prevWord = prev ? (prev.canonicalText ?? prev.rawText).toLowerCase() : '';
-	const isTrailingAs = last.kind === 'keyword' && lastWord === 'as' && prev?.rawText !== '.' && prev?.rawText !== '!';
-	const isTrailingAsNew = last.kind === 'keyword' && lastWord === 'new' && prev?.kind === 'keyword' && prevWord === 'as';
-	if (!isTrailingAs && !isTrailingAsNew) {
+	const isMemberName = prev?.rawText === '.' || prev?.rawText === '!';
+	const isTrailingClause = last.kind === 'keyword' && !isMemberName
+		&& (lastWord === 'as' || lastWord === 'new' || lastWord === 'typeof');
+	if (!isTrailingClause) {
 		return undefined;
 	}
 	const active = absoluteSpan(span, last);

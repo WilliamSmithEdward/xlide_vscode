@@ -336,17 +336,21 @@ describe('analyzeVbaModuleSource', () => {
 		)).toHaveLength(1);
 	});
 
-	it('suppresses trailing As and As New clauses only for the active edit statement (#1947)', () => {
-		for (const [source, marker] of [
-			['Option Explicit\nSub T()\n    Dim x As \nEnd Sub\n', 'As '],
-			['Option Explicit\nSub T()\n    Dim x As New \nEnd Sub\n', 'New '],
-		]) {
+	it('suppresses trailing As, As New, qualified As dots, New, and TypeOf clauses only for the active edit statement (#1947)', () => {
+		for (const [source, marker, code] of [
+			['Option Explicit\nSub T()\n    Dim x As \nEnd Sub\n', 'As ', 'unexpected-declaration-token'],
+			['Option Explicit\nSub T()\n    Dim x As New \nEnd Sub\n', 'New ', 'unexpected-declaration-token'],
+			['Option Explicit\nSub T()\n    Dim x As VBA.\nEnd Sub\n', 'VBA.', 'unexpected-declaration-token'],
+			['Option Explicit\nSub T()\n    Dim x As New VBA.\nEnd Sub\n', 'VBA.', 'unexpected-declaration-token'],
+			['Option Explicit\nSub T()\n    Dim o As Object\n    Set o = New \nEnd Sub\n', 'New ', 'invalid-expression-syntax'],
+			['Option Explicit\nSub T()\n    If TypeOf \nEnd Sub\n', 'TypeOf ', 'invalid-expression-syntax'],
+		] as const) {
 			const activeOffset = source.indexOf(marker) + marker.length;
 			const inactiveOffset = source.indexOf('End Sub');
 
-			expect(diagnosticsByCode(source, 'unexpected-declaration-token')).toHaveLength(1);
-			expect(diagnosticsByCode(source, 'unexpected-declaration-token', activeOffset)).toHaveLength(0);
-			expect(diagnosticsByCode(source, 'unexpected-declaration-token', inactiveOffset)).toHaveLength(1);
+			expect(diagnosticsByCode(source, code)).toHaveLength(1);
+			expect(diagnosticsByCode(source, code, activeOffset)).toHaveLength(0);
+			expect(diagnosticsByCode(source, code, inactiveOffset)).toHaveLength(1);
 		}
 	});
 

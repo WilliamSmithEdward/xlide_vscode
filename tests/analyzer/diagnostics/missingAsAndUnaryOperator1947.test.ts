@@ -6,10 +6,25 @@
 //   (`n = 1 + * 2`, `n = - * 2`, `n = Not * 2`, etc.) across statements,
 //   block headers, Const values, array bounds, and Optional defaults.
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { analyzeVbaModuleSource } from '../../../src/vbaModuleAnalysis';
 
 const HOSTS = ['excel', 'word', 'powerpoint', 'access'] as const;
+
+interface OracleCase {
+	id: string;
+	expected: 'accepted' | 'rejected';
+	host?: (typeof HOSTS)[number];
+	modules: { name: string; source: string }[];
+}
+
+const ORACLE_CORPUS: { cases: OracleCase[] } = JSON.parse(
+	readFileSync(join(process.cwd(), 'syntax_corpus', 'oracle', 'vbe_oracle_cases.json'), 'utf8'),
+);
+const ORACLE_1947_CASES = ORACLE_CORPUS.cases.filter((one) => one.id.startsWith('issue1947_'));
+const lf = (text: string) => text.split('\r\n').join('\n');
 
 function errors(source: string, host: (typeof HOSTS)[number] = 'excel', moduleType: 'standard' | 'class' = 'standard') {
 	return analyzeVbaModuleSource({
@@ -215,6 +230,156 @@ describe('issue #1948: non-unary binary operator directly after +, -, or Not', (
 			'    n = 1 + * 2',
 			'    n = Not * 2',
 			'#End If',
+			'End Sub',
+			'',
+		].join('\n');
+		for (const host of HOSTS) {
+			expect(errors(valid, host), host).toEqual([]);
+		}
+	});
+});
+
+describe('four-host VBE oracle verification (issue1947_* fixtures)', () => {
+	it('covers all 116 measured four-host fixtures', () => {
+		expect(ORACLE_1947_CASES).toHaveLength(116);
+	});
+
+	it.each(ORACLE_1947_CASES.map((one) => [one.id, one] as const))(
+		'%s matches the measured VBE outcome on CRLF and LF',
+		(_id, one) => {
+			const [{ source }] = one.modules;
+			const host = one.host ?? 'excel';
+			expect(errors(source, host).length > 0).toBe(one.expected === 'rejected');
+			expect(errors(lf(source), host).length > 0).toBe(one.expected === 'rejected');
+		},
+	);
+});
+
+describe('adjacent declaration and expression syntax opportunities (VBE oracle verified)', () => {
+	it.each([
+		['Dim x As VBA.', inSub('Dim x As VBA.'), '.', 'Syntax error'],
+		['Dim x As New VBA.', inSub('Dim x As New VBA.'), '.', 'Syntax error'],
+		['Private x As VBA. (module)', 'Option Explicit\nPrivate x As VBA.\n', '.', 'Expected: identifier'],
+		['Private Sub A(x As VBA.)', 'Option Explicit\nPrivate Sub A(x As VBA.)\nEnd Sub\n', '.', 'Expected: identifier'],
+		['Private Function A() As VBA.', 'Option Explicit\nPrivate Function A() As VBA.\nEnd Function\n', '.', 'Expected: identifier'],
+		['Private Property Get A() As VBA.', 'Option Explicit\nPrivate Property Get A() As VBA.\nEnd Property\n', '.', 'Expected: identifier'],
+		['Private Type T / x As VBA.', 'Option Explicit\nPrivate Type T\n    x As VBA.\nEnd Type\n', '.', 'Expected: identifier'],
+		['Private Declare PtrSafe Function ... () As VBA.', 'Option Explicit\nPrivate Declare PtrSafe Function A Lib "kernel32" () As VBA.\n', '.', 'Expected: identifier'],
+	])('reports trailing dot in qualified As type: %s', (_label, source, expectedToken, expectedError) => {
+		const hits = errors(source).filter((d) => d.code === 'unexpected-declaration-token');
+		expect(hits).toHaveLength(1);
+		expect(source.slice(hits[0].span.start, hits[0].span.end)).toBe(expectedToken);
+		expect(hits[0].message).toContain(expectedError);
+	});
+
+	it.each([
+		['Function A() As Long junk', 'Option Explicit\nPrivate Function A() As Long junk\n    A = 1\nEnd Function\n', 'junk'],
+		['Property Get A() As Long junk', 'Option Explicit\nPrivate Property Get A() As Long junk\n    A = 1\nEnd Property\n', 'junk'],
+		['Declare Function () As Long junk', 'Option Explicit\nPrivate Declare PtrSafe Function A Lib "kernel32" () As Long junk\n', 'junk'],
+		['Function A() As Long() junk', 'Option Explicit\nPrivate Function A() As Long() junk\nEnd Function\n', 'junk'],
+		['Property Get A() As Long() junk', 'Option Explicit\nPrivate Property Get A() As Long() junk\nEnd Property\n', 'junk'],
+		['ReDim x(1) As Long junk', inSub('Dim x() As Long', 'ReDim x(1) As Long junk'), 'junk'],
+		['ReDim x(1) As String * 10 junk', inSub('Dim x() As String * 10', 'ReDim x(1) As String * 10 junk'), 'junk'],
+		['ReDim multi-target junk', inSub('Dim a() As Long, b() As Long', 'ReDim a(1) As Long junk, b(1) As Long'), 'junk'],
+	])('reports trailing token after complete return/ReDim type: %s', (_label, source, expectedToken) => {
+		const all = errors(source);
+		const hits = all.filter((d) => d.code === 'unexpected-declaration-token');
+		expect(hits).toHaveLength(1);
+		expect(source.slice(hits[0].span.start, hits[0].span.end)).toBe(expectedToken);
+		// ReDim x(1) As Long junk must not misreport a concatenated 'Longjunk' type change.
+		expect(all.filter((d) => d.code === 'redim-type-change')).toEqual([]);
+	});
+
+	it.each([
+		['Set o = New', inSub('Set o = New'), 'New', "'New' has nothing after it."],
+		['If New Then', inSub('If New Then', 'End If'), 'New', "'New' has nothing after it."],
+		['Set o = New 123', inSub('Set o = New 123'), '123', "New takes a class name, and '123' is none."],
+		['Set o = New (Collection)', inSub('Set o = New (Collection)'), '(', "New takes a class name, and '(' is none."],
+		['If TypeOf Then n = 1', inSub('If TypeOf Then n = 1'), 'TypeOf', "'TypeOf' has nothing after it."],
+		['If TypeOf o Then n = 1', inSub('If TypeOf o Then n = 1'), 'TypeOf', "TypeOf requires 'Is <class>'"],
+		['If TypeOf o And True Then n = 1', inSub('If TypeOf o And True Then n = 1'), 'TypeOf', "TypeOf requires 'Is <class>'"],
+		['If (TypeOf o) Then n = 1', inSub('If (TypeOf o) Then n = 1'), 'TypeOf', "TypeOf requires 'Is <class>'"],
+		['ElseIf TypeOf o Then', inSub('If False Then', '    n = 0', 'ElseIf TypeOf o Then', '    n = 1', 'End If'), 'TypeOf', "TypeOf requires 'Is <class>'"],
+		['If TypeOf o Is 123 Then n = 1', inSub('If TypeOf o Is 123 Then n = 1'), '123', "TypeOf ... Is takes a class or interface name, and '123' is none."],
+		['If TypeOf o Is (Object) Then n = 1', inSub('If TypeOf o Is (Object) Then n = 1'), '(', "TypeOf ... Is takes a class or interface name, and '(' is none."],
+		['If TypeOf o Is VBA. Then n = 1', inSub('If TypeOf o Is VBA. Then n = 1'), '.', "'.' has nothing after it."],
+	])('reports malformed New/TypeOf expression: %s', (_label, source, expectedToken, expectedSnippet) => {
+		const hits = errors(source).filter((d) => d.code === 'invalid-expression-syntax');
+		expect(hits).toHaveLength(1);
+		expect(source.slice(hits[0].span.start, hits[0].span.end)).toBe(expectedToken);
+		expect(hits[0].message).toContain(expectedSnippet);
+	});
+
+	it.each([
+		['Call Take(AddressOf)', 'Option Explicit\nPrivate Sub Take(ByVal p As LongPtr)\nEnd Sub\nPublic Sub Main()\n    Call Take(AddressOf)\nEnd Sub\n', 'AddressOf', "'AddressOf' has nothing after it."],
+		['n = AddressOf', inSub('n = AddressOf'), 'AddressOf', "'AddressOf' has nothing after it."],
+		['Call Take(AddressOf 123)', 'Option Explicit\nPrivate Sub Take(ByVal p As LongPtr)\nEnd Sub\nPublic Sub Main()\n    Call Take(AddressOf 123)\nEnd Sub\n', 'AddressOf 123', "AddressOf takes a standard-module procedure name, and '123' is none."],
+	])('reports incomplete AddressOf expression: %s', (_label, source, expectedText, expectedSnippet) => {
+		const hits = errors(source).filter((d) => d.code === 'addressof-misuse');
+		expect(hits).toHaveLength(1);
+		expect(source.slice(hits[0].span.start, hits[0].span.end)).toBe(expectedText);
+		expect(hits[0].message).toContain(expectedSnippet);
+	});
+
+	it.each([
+		['Enum A = 1 +', 'Option Explicit\nPrivate Enum E\n    A = 1 +\nEnd Enum\n', '+', "'+' has nothing after it."],
+		['Enum A = 1 + * 2', 'Option Explicit\nPrivate Enum E\n    A = 1 + * 2\nEnd Enum\n', '*', "'*' has nothing before it."],
+		['Enum A = Not * 2', 'Option Explicit\nPrivate Enum E\n    A = Not * 2\nEnd Enum\n', '*', "'*' has nothing before it."],
+		['Enum A = * 2', 'Option Explicit\nPrivate Enum E\n    A = * 2\nEnd Enum\n', '*', "'*' has nothing before it."],
+		['Enum A =', 'Option Explicit\nPrivate Enum E\n    A =\nEnd Enum\n', '=', "'=' has nothing after it."],
+	])('reports incomplete Enum member expression: %s', (_label, source, expectedToken, expectedSnippet) => {
+		const hits = errors(source).filter((d) => d.code === 'unexpected-declaration-token');
+		expect(hits).toHaveLength(1);
+		expect(source.slice(hits[0].span.start, hits[0].span.end)).toBe(expectedToken);
+		expect(hits[0].message).toContain(expectedSnippet);
+		expect(hits[0].message).toContain('Expected: expression');
+	});
+
+	it('keeps named arguments New:= / TypeOf:= / AddressOf:=, member names, array returns, and valid TypeOf/Enum forms quiet across all four hosts', () => {
+		const valid = [
+			'Option Explicit',
+			'Private Enum E',
+			'    A = -1',
+			'    B = +2',
+			'    C = Not 1',
+			'    D = &H10',
+			'    F = A Or D',
+			'    G = 1 + -2',
+			'End Enum',
+			'Private Declare PtrSafe Function ExtArr Lib "kernel32" () As Long()',
+			'Private Function ArrFn() As Long()',
+			'    Dim r(1) As Long',
+			'    ArrFn = r',
+			'End Function',
+			'Private Property Get ArrProp() As Long()',
+			'    Dim r(1) As Long',
+			'    ArrProp = r',
+			'End Property',
+			'Private Function SingleLine() As Long: SingleLine = 1: End Function',
+			'Private Function Pick(ByVal flag As Boolean) As Object',
+			'    Set Pick = Nothing',
+			'End Function',
+			'Public Sub Main(ByVal o As Object)',
+			'    Dim a(1) As Object, s() As String * 10, col() As New VBA.Collection, n As Long',
+			'    ReDim s(1) As String * 10',
+			'    ReDim col(1) As New VBA.Collection',
+			'    n = o.New',
+			'    n = o!New',
+			'    n = o.AddressOf',
+			'    n = o!AddressOf',
+			'    n = o.TypeOf',
+			'    n = o!TypeOf',
+			'    o.Run New:=1, TypeOf:=2, AddressOf:=3',
+			'    If New Collection Is Nothing Then n = 1',
+			'    If TypeOf o Is VBA.Collection Then n = 2',
+			'    If TypeOf o.Is Is Object Then n = 3',
+			'    If TypeOf o!Is Is Object Then n = 4',
+			'    If TypeOf o.And Is Object Then n = 5',
+			'    If TypeOf a(0) Is Object Then n = 6',
+			'    If TypeOf Pick(o Is Nothing) Is Object Then n = 7',
+			'    If (TypeOf o Is Object) Then n = 8',
+			'    If Not TypeOf o Is Object Or TypeOf o Is VBA.Collection Then n = 9',
+			'    Debug.Print n, E.G, ArrFn()(0), ArrProp()(0), SingleLine()',
 			'End Sub',
 			'',
 		].join('\n');

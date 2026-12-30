@@ -51,6 +51,7 @@ import {
 	tokenText
 } from '../walker';
 import {
+	incompleteQualifiedTypeAt,
 	missingAsTypeInSpan,
 	missingDeclareReturnAsType,
 	missingProcedureReturnAsType,
@@ -144,15 +145,18 @@ export function checkUnexpectedDeclarationTokens(
 		const exprError = moduleLevelBeforeProcedure
 			? t('vba.phrase.declarationsTypes.expectedExpression')
 			: t('vba.vbeError.syntaxError');
+		const trailingDotError = moduleLevelBeforeProcedure
+			? t('vba.phrase.malformedLines.expectedIdentifier')
+			: t('vba.vbeError.syntaxError');
 		for (const decl of group.declarations) {
 			inspect(decl.span, true);
-			const junk = declarationJunk(source, decl.span, group.isConst === true);
+			const junk = declarationJunk(source, decl.span, group.isConst === true, trailingDotError);
 			if (junk) {
 				push(
 					'unexpectedDeclarationToken',
-					junk.missing
+					junk.message ?? (junk.missing
 						? t('vba.diag.addressOfUse.thisIsAVbeCompileError', { why: junk.why, error: junk.error ?? groupError })
-						: t('vba.diag.declarations.unexpectedAfterThisIsAVbe', { junk: junk.text, name: decl.name, why: junk.why, arg: junk.error ?? groupError }),
+						: t('vba.diag.declarations.unexpectedAfterThisIsAVbe', { junk: junk.text, name: decl.name, why: junk.why, arg: junk.error ?? groupError })),
 					junk.span,
 				);
 			} else {
@@ -182,6 +186,18 @@ export function checkUnexpectedDeclarationTokens(
 		if (member.kind === 'Type') {
 			for (const field of member.fields) {
 				inspectTypeField(source, field, inspect, reportMissingAs);
+			}
+			continue;
+		}
+		if (member.kind === 'Enum') {
+			const enumExprError = t('vba.phrase.declarationsTypes.expectedExpression');
+			for (const enumMember of member.members) {
+				if (isInactiveNode(activity, enumMember)) {
+					continue;
+				}
+				if (statementTokens(source, enumMember.span).some((tok) => tok.rawText === '=')) {
+					inspectExpressions(enumMember.span, enumExprError);
+				}
 			}
 			continue;
 		}
@@ -418,7 +434,8 @@ function declarationJunk(
 	source: string,
 	span: Span,
 	isConst: boolean,
-): { text: string; span: Span; why: string; error?: string; missing?: boolean } | undefined {
+	trailingDotError: string,
+): { text: string; span: Span; why: string; error?: string; missing?: boolean; message?: string } | undefined {
 	const toks = statementTokens(source, span);
 	let i = tokenText(toks[0]) === 'withevents' ? 1 : 0;
 	const name = toks[i];
@@ -446,7 +463,8 @@ function declarationJunk(
 	}
 	if (tokenText(next) === 'as') {
 		const newTok = tokenText(toks[i + 1]) === 'new' ? toks[i + 1] : undefined;
-		const type = toks[newTok ? i + 2 : i + 1];
+		const typeIndex = newTok ? i + 2 : i + 1;
+		const type = toks[typeIndex];
 		if (!type) {
 			const tail = newTok ?? next;
 			return {
@@ -460,14 +478,16 @@ function declarationJunk(
 			};
 		}
 		// `As (Long)` is "Syntax error" (issue #236).
-		return !isDeclarationTypeNameToken(type)
-			? {
+		if (!isDeclarationTypeNameToken(type)) {
+			return {
 				text: type.rawText,
 				span: absoluteSpan(span, type),
 				why: t('vba.phrase.declarationsTypes.asNeedsTypeName'),
 				error: type.rawText === '(' ? t('vba.vbeError.syntaxError') : t('vba.phrase.declarationsTypes.expectedNewOrTypeName'),
-			}
-			: undefined;
+			};
+		}
+		const dotted = incompleteQualifiedTypeAt(toks, typeIndex, span.start, trailingDotError);
+		return dotted ? { text: '.', span: dotted.span, why: '', message: dotted.message } : undefined;
 	}
 	if (next.rawText === '=') {
 		const at = isConst ? juxtaposedValueIndex(toks, i + 1) : -1;

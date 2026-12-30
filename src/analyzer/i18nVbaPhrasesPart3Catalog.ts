@@ -16,6 +16,7 @@ export const CANONICAL_VBA_PHRASES_PART3_MESSAGES: Readonly<Record<string, strin
 	'vba.phrase.addressOfUse.isVbaFunction': "'{name}' is a VBA function, and AddressOf takes only the project's procedures.",
 	'vba.phrase.addressOfUse.namesNoProjectProcedure': "'{name}' names no procedure of the project.",
 	'vba.phrase.addressOfUse.longPtrIn64Bit': "'AddressOf {text}' is a LongPtr in 64-bit VBA, and the ByVal {paramType} '{paramName}' of '{signatureName}' takes no LongPtr.",
+	'vba.phrase.addressOfUse.takesProcedureName': "AddressOf takes a standard-module procedure name, and '{token}' is none.",
 
 	// argumentShape.ts
 	'vba.phrase.argumentShape.literalNotArray': '{text} is a literal, not an array',
@@ -182,6 +183,9 @@ export const CANONICAL_VBA_PHRASES_PART3_MESSAGES: Readonly<Record<string, strin
 	'vba.phrase.expressionsSyntax.typeOfParenthesizedOperand': "TypeOf takes its operand without parentheses: 'TypeOf o Is Collection'.",
 	'vba.phrase.expressionsSyntax.typeOfTestsObject': 'TypeOf tests an object, and {what}.',
 	'vba.phrase.expressionsSyntax.typeOfTestsClass': 'TypeOf tests for a class, and {target} is a value type.',
+	'vba.phrase.expressionsSyntax.typeOfNeedsIs': "TypeOf requires 'Is <class>' after its operand: 'TypeOf o Is Collection'.",
+	'vba.phrase.expressionsSyntax.typeOfIsNeedsTypeName': "TypeOf ... Is takes a class or interface name, and '{token}' is none.",
+	'vba.phrase.expressionsSyntax.newNeedsClassName': "New takes a class name, and '{token}' is none.",
 	'vba.phrase.expressionsSyntax.hasNoCondition': "'{token}' has no condition.",
 	'vba.phrase.expressionsSyntax.hasNothingAfterIt': "'{token}' has nothing after it.",
 	'vba.phrase.expressionsSyntax.selectCaseNothingToTest': "'Select Case' has nothing to test.",
