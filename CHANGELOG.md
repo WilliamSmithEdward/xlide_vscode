@@ -2,6 +2,18 @@
 
 All notable changes to **XLIDE: VBA for VS Code** are documented here.
 
+## [14.1.6] - 2026-12-29
+
+Adds the `unused-parameter` dead-code diagnostic rule with cross-host VBA, COM, Access, and VB6 exclusions, extends `variable-never-read` to dead assignments on `ByVal` parameters, adds Rubberduck `'@Ignore ParameterNotUsed` support across all 24 languages, and upgrades `starfallcss` to `1.8.6`.
+
+- **Unused procedure parameter & `ByVal` dead-write diagnostics (#1934, #1935):**
+  - Added `unused-parameter` (`defaultSeverity: 'information'`, `category: 'style'`, `tag: 'unnecessary'`) in `src/analyzer/diagnostics/rules/unusedParameters.ts` (registered incrementally) to report procedure parameters never referenced in their procedure body (reported by `@yarecky1`).
+  - Extended `variable-never-read` to flag dead plain assignments to explicitly `ByVal` parameters (`vba.diag.parameterNeverRead`), while keeping `ByRef` and implicit-`ByRef` output writes quiet.
+  - Added VBA, COM, and Office/VB6 exclusions to avoid false positives on `Declare` statements, empty or `Err.Raise`-only stubs, interface modules (`implementedInterfaces`), `Implements` members, `WithEvents` and host/form/Access/VB6/ActiveX event handlers (`designerClass`, `implicitMembers`, and `Form_`/`Report_`/`Detail_` section prefixes), `AddressOf` callbacks, `'@EntryPoint` and RibbonX callbacks (`IRibbonControl`/`IRibbonUI`), paired `Property` index parameters used by sibling accessors, and references in inactive `#If` arms.
+  - Wired Rubberduck `'@Ignore ParameterNotUsed` and `'@IgnoreModule ParameterNotUsed` suppressions, synced all 23 non-English analyzer catalogs (`locales/*.json`), updated `user_guides/analysis.md` and `docs/spec/MS-VBAL.verification-map.md`, and extended `src/test/deadCode.test.ts`.
+- **StarfallCSS 1.8.6 upgrade (#1936):**
+  - Upgraded `starfallcss` from `1.8.4` to `1.8.6`, verified with `check:starfall`, `verify:starfall` (`16/16`), and headless browser `audit:ui -- --require-browser` (`112/112`).
+
 ## [14.1.5] - 2026-12-29
 
 Shows localized diagnostic rule titles alongside stable rule codes in suppression Quick Fixes and closes the remaining localization gaps across hover/completion metadata, singular/plural diagnostics, Power Query stdlib docs, analysis and test progress notifications, Object Browser descriptions, and Power Query Outline categories across all 24 languages.
