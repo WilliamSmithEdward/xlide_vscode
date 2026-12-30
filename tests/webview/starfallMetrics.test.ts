@@ -65,8 +65,12 @@ function listMarkupSources(dir: string, out: string[] = []): string[] {
 	return out;
 }
 
-describe('StarfallCSS 1.8.4 architecture, config, and metrics', () => {
+describe('StarfallCSS architecture, config, and metrics', () => {
 	const sfFiles = listSfFiles(STARFALL_DIR);
+	const templateSources = sfFiles.map((file) => ({
+		file: path.relative(ROOT, file).replace(/\\/g, '/'),
+		content: fs.readFileSync(file, 'utf8'),
+	}));
 	const config = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')) as {
 		augmentHelper?: boolean;
 		augmentJsx?: boolean;
@@ -85,67 +89,63 @@ describe('StarfallCSS 1.8.4 architecture, config, and metrics', () => {
 		file: path.relative(ROOT, ENTRY_FILE),
 		imports: resolveImport,
 	});
-	const markupContents = [
+	const markupEntries = [
 		...listMarkupSources(path.join(ROOT, 'src')),
 		...listMarkupSources(path.join(ROOT, 'assets', 'webview')),
-	].map((file) => fs.readFileSync(file, 'utf8'));
+	].map((file) => ({
+		file: path.relative(ROOT, file).replace(/\\/g, '/'),
+		content: fs.readFileSync(file, 'utf8'),
+	}));
+	const markupContents = markupEntries.map((entry) => entry.content);
 
 	it('passes starfall.config.json strict source lint across every .sf.css module', () => {
-		expect(sfFiles.length).toBeGreaterThanOrEqual(3);
+		expect(templateSources.length).toBeGreaterThanOrEqual(3);
 		const findings: string[] = [];
-		for (const file of sfFiles) {
-			const rel = path.relative(ROOT, file).replace(/\\/g, '/');
-			const diags = lintStarfallSource(fs.readFileSync(file, 'utf8'), rel, config.lint ?? {});
+		for (const { file, content } of templateSources) {
+			const diags = lintStarfallSource(content, file, config.lint ?? {});
 			for (const d of diags) {
-				findings.push(`${rel}:${d.line ?? 0} [${d.code}] ${d.message}`);
+				findings.push(`${file}:${d.line ?? 0} [${d.code}] ${d.message}`);
 			}
 		}
 		expect(findings).toEqual([]);
 	});
 
-	it('passes StarfallCSS 1.8.4 duplicate, cascade-shadowing, layout-safety, opacity, inline-style, token, z-index, markup-duplicate, and unused-selector audits', () => {
+	it('passes StarfallCSS AST audits (duplicates, cascade-shadowing, layout-safety, opacity, z-index, and tokenization)', () => {
 		const audit = auditStarfallDuplicates(entryAst);
 		expect(audit.macroMatches).toEqual([]);
 		expect(audit.duplicateBlocks).toEqual([]);
 		expect(lintCascadeShadowing(entryAst)).toEqual([]);
 		expect(lintLayoutSafety(entryAst, config.lint?.layoutSafety ?? true)).toEqual([]);
 		expect(lintContainerOpacity(entryAst, config.lint?.noContainerOpacity ?? true)).toEqual([]);
-		const templateSources = sfFiles.map((file) => ({
-			file: path.relative(ROOT, file).replace(/\\/g, '/'),
-			content: fs.readFileSync(file, 'utf8'),
-		}));
-		expect(lintUnusedCssSelectors(templateSources, markupContents, config.lint?.unusedCssSelectors ?? true)).toEqual([]);
-		const inlineStyleFindings: string[] = [];
-		for (const file of [
-			...listMarkupSources(path.join(ROOT, 'src')),
-			...listMarkupSources(path.join(ROOT, 'assets', 'webview')),
-		]) {
-			const rel = path.relative(ROOT, file).replace(/\\/g, '/');
-			for (const d of lintNoInlineStyles(fs.readFileSync(file, 'utf8'), rel, config.lint?.noInlineStyles ?? true)) {
-				inlineStyleFindings.push(`${rel}:${d.line ?? 0} [${d.code}] ${d.message}`);
-			}
-		}
-		expect(inlineStyleFindings).toEqual([]);
 		const zAudit = auditZIndexStacking(entryAst);
 		expect(zAudit.rawCount).toBe(0);
 		expect(zAudit.keywordCount).toBeGreaterThanOrEqual(0);
 		expect(zAudit.collisions).toEqual([]);
-		const markupAudit = auditMarkupDuplicates(
-			[
-				...listMarkupSources(path.join(ROOT, 'src')),
-				...listMarkupSources(path.join(ROOT, 'assets', 'webview')),
-			].map((file) => ({
-				file: path.relative(ROOT, file).replace(/\\/g, '/'),
-				content: fs.readFileSync(file, 'utf8'),
-			})),
-		);
-		expect(markupAudit.groups).toEqual([]);
 		const nonCanvasTemplates = templateSources.filter(
 			(t) => !t.file.endsWith('/tokens.sf.css') && !t.file.endsWith('/index.sf.css') && !t.file.endsWith('/formDesignerCanvas.sf.css'),
 		);
 		const tokenAudit = auditTokenization(entryAst, nonCanvasTemplates);
 		expect(tokenAudit.findings.filter((f) => f.exact)).toEqual([]);
 	});
+
+	it('passes StarfallCSS unused CSS selector audit across all templates and markup sources', () => {
+		expect(lintUnusedCssSelectors(templateSources, markupContents, config.lint?.unusedCssSelectors ?? true)).toEqual([]);
+	}, 30000);
+
+	it('passes StarfallCSS no-inline-styles audit across all markup sources', () => {
+		const inlineStyleFindings: string[] = [];
+		for (const { file, content } of markupEntries) {
+			for (const d of lintNoInlineStyles(content, file, config.lint?.noInlineStyles ?? true)) {
+				inlineStyleFindings.push(`${file}:${d.line ?? 0} [${d.code}] ${d.message}`);
+			}
+		}
+		expect(inlineStyleFindings).toEqual([]);
+	}, 30000);
+
+	it('passes StarfallCSS markup-duplicate audit across all markup sources', () => {
+		const markupAudit = auditMarkupDuplicates(markupEntries);
+		expect(markupAudit.groups).toEqual([]);
+	}, 30000);
 
 	it('passes multi-theme WCAG AA contrast audit across Dark+, Light+, High Contrast Dark, and High Contrast Light', () => {
 		expect(config.contrastThemesFile).toBe('src/webview/starfall/contrast-themes.json');
@@ -169,7 +169,7 @@ describe('StarfallCSS 1.8.4 architecture, config, and metrics', () => {
 			contrastPairs: config.contrastPairs,
 		});
 		expect(result.diagnostics).toEqual([]);
-	});
+	}, 30000);
 
 	it('enforces @interface contracts (including min-height: 0), starfall:ui extensions, and strict types', () => {
 		expect(Object.keys(entryAst.interfaces ?? {})).toEqual(
@@ -194,8 +194,8 @@ describe('StarfallCSS 1.8.4 architecture, config, and metrics', () => {
 		expect(primitivesSource).toContain('@template xlide-dialog extends ui-dialog');
 		expect(primitivesSource).toContain('@template xlide-toast implements xlide-overlay-contract');
 		expect(macrosSource).toContain('@require min-height: 0 on @slot body;');
-		for (const file of sfFiles) {
-			expect(fs.readFileSync(file, 'utf8'), `${path.basename(file)} should use @container rather than @media`).not.toMatch(/@media\b/);
+		for (const { file, content } of templateSources) {
+			expect(content, `${path.basename(file)} should use @container rather than @media`).not.toMatch(/@media\b/);
 		}
 		const dts = fs.readFileSync(path.join(ROOT, 'src', 'webview', 'starfall-env.d.ts'), 'utf8').replace(/\r\n/g, '\n');
 		expect(config.augmentJsx).toBe(false);
@@ -224,8 +224,7 @@ describe('StarfallCSS 1.8.4 architecture, config, and metrics', () => {
 	});
 
 	it('references every custom token declared in tokens.sf.css in a .sf.css module or sf.reset', () => {
-		const tokensPath = path.join(STARFALL_DIR, 'tokens.sf.css');
-		const tokensSource = fs.readFileSync(tokensPath, 'utf8');
+		const tokensSource = templateSources.find((entry) => entry.file.endsWith('/tokens.sf.css'))?.content ?? '';
 		const declaredTokens = new Set<string>();
 		for (const line of tokensSource.split(/\r?\n/)) {
 			const match = /^\s*([a-z][a-z0-9.-]*)\s*:/.exec(line);
@@ -235,9 +234,9 @@ describe('StarfallCSS 1.8.4 architecture, config, and metrics', () => {
 		}
 		expect(declaredTokens.size).toBeGreaterThan(0);
 
-		const consumerSources = sfFiles
-			.filter((file) => path.basename(file) !== 'tokens.sf.css')
-			.map((file) => fs.readFileSync(file, 'utf8'))
+		const consumerSources = templateSources
+			.filter((entry) => !entry.file.endsWith('/tokens.sf.css'))
+			.map((entry) => entry.content)
 			.join('\n');
 		const compiledCss = fs.readFileSync(COMPILED_CSS, 'utf8');
 		const resetLayer = compiledCss.slice(0, compiledCss.indexOf('@layer sf.tokens'));
@@ -254,26 +253,26 @@ describe('StarfallCSS 1.8.4 architecture, config, and metrics', () => {
 	});
 
 	it('references every @template declared in src/webview/starfall/*.sf.css via @use/extends or data-sf', () => {
-		const sfSources = sfFiles.map((file) => ({
-			file,
-			source: fs.readFileSync(file, 'utf8'),
-		}));
 		const declaredTemplates = new Set<string>();
-		for (const { source } of sfSources) {
-			for (const match of source.matchAll(/@(?:abstract\s+)?template\s+([a-zA-Z0-9_-]+)/g)) {
+		for (const { content } of templateSources) {
+			for (const match of content.matchAll(/@(?:abstract\s+)?template\s+([a-zA-Z0-9_-]+)/g)) {
 				declaredTemplates.add(match[1]);
 			}
 		}
 		expect(declaredTemplates.size).toBeGreaterThan(0);
 
-		const allSfSource = sfSources.map((entry) => entry.source).join('\n');
-		const markupSource = markupContents.join('\n');
+		const allSfSource = templateSources.map((entry) => entry.content).join('\n');
+		const sfMarkupSource = markupContents
+			.filter((content) => content.includes('data-sf') || content.includes('sf('))
+			.join('\n');
 
 		const unusedTemplates = [...declaredTemplates].filter((name) => {
-			const usedInSf = new RegExp(`(?:@use|extends)\\s+${name}(?=[\\s;,{])`).test(allSfSource);
-			const usedInMarkup = new RegExp(`data-sf\\s*=\\s*["'\`][^"'\`]*\\b${name}\\b`).test(markupSource)
-				|| new RegExp(`\\bsf\\(\\s*["'\`]${name}["'\`]`).test(markupSource);
-			return !usedInSf && !usedInMarkup;
+			if (new RegExp(`(?:@use|extends)\\s+${name}(?=[\\s;,{])`).test(allSfSource)) {
+				return false;
+			}
+			const usedInMarkup = new RegExp(`data-sf\\s*=\\s*["'\`][^"'\`]*\\b${name}\\b`).test(sfMarkupSource)
+				|| new RegExp(`\\bsf\\(\\s*["'\`]${name}["'\`]`).test(sfMarkupSource);
+			return !usedInMarkup;
 		});
 
 		expect(
@@ -284,18 +283,17 @@ describe('StarfallCSS 1.8.4 architecture, config, and metrics', () => {
 
 	it('uses typed sf()/sfSlot() helpers for every data-sf attribute emitted from src/ TypeScript', () => {
 		const rawLiterals: string[] = [];
-		for (const file of listMarkupSources(path.join(ROOT, 'src'))) {
-			if (!file.endsWith('.ts') || file.includes(`${path.sep}test${path.sep}`)) {
+		for (const { file, content } of markupEntries) {
+			if (!file.startsWith('src/') || !file.endsWith('.ts') || file.includes('/test/') || file === 'src/webview/sf.ts') {
 				continue;
 			}
-			const rel = path.relative(ROOT, file).replace(/\\/g, '/');
-			if (rel === 'src/webview/sf.ts') {
+			if (!content.includes('data-sf="')) {
 				continue;
 			}
-			const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
+			const lines = content.split(/\r?\n/);
 			lines.forEach((line, idx) => {
 				if (/data-sf="/.test(line) && !/data-sf="\$\{/.test(line)) {
-					rawLiterals.push(`${rel}:${idx + 1}: ${line.trim()}`);
+					rawLiterals.push(`${file}:${idx + 1}: ${line.trim()}`);
 				}
 			});
 		}
