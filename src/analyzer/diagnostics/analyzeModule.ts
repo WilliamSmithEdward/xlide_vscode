@@ -457,6 +457,7 @@ function diagnosticMemberCompletionContext(
 		projectClassMembers: opts.projectClassMembers,
 		projectSymbols: opts.projectVisibleSymbols,
 		allowSetAssignmentRefinement: false,
+		includeLibraryQualifierSurfaces: false,
 		model: opts.hostModel,
 		// Audit #1: member resolution used to re-parse the module and re-lex the
 		// source prefix once per dotted reference. Hand it the per-pass AST and

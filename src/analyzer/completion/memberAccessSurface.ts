@@ -22,6 +22,7 @@ import { derivedConstantDoc, derivedMemberDoc } from '../host/hostMemberDocs';
 import { hostTypeResolvesWhenCompiling } from '../host/typeExtensibility';
 import { HOST_DEFAULT_MEMBERS } from '../host/hostDefaultMembers';
 import {
+	resolveRuntimeClassType,
 	resolveRuntimeObjectType,
 	resolveVbaLibraryQualifier,
 	resolveRuntimeFunction,
@@ -44,6 +45,7 @@ import {
 import {
 	COMBINED_TYPE_PREFIX,
 	HOST_ENUM_PREFIX,
+	HOST_LIBRARY_PREFIX,
 	PROJECT_TYPE_PREFIX,
 	REFERENCED_CLASS_PREFIX,
 	REFERENCED_MODULE_PREFIX,
@@ -68,6 +70,11 @@ import {
 	type ReceiverChainSegment,
 	type ResolvedMemberReturn,
 } from './memberAccessTypes';
+import {
+	hostLibraryMemberSurface,
+	vbaFunctionModuleSurface,
+	vbaRootMemberSurface,
+} from './libraryMemberSurfaces';
 
 /**
  * The host types a receiver key denotes, for deciding whether a member came
@@ -243,9 +250,16 @@ function computeMemberSurfaceForType(
 		};
 	}
 	if (typeName.startsWith(VBA_LIBRARY_PREFIX)) {
-		const qualifier = resolveVbaLibraryQualifier(typeName.slice(VBA_LIBRARY_PREFIX.length));
-		if (!qualifier?.constants) {
+		const qualifierName = typeName.slice(VBA_LIBRARY_PREFIX.length);
+		if (qualifierName.toLowerCase() === 'vba') {
+			return vbaRootMemberSurface();
+		}
+		const qualifier = resolveVbaLibraryQualifier(qualifierName);
+		if (!qualifier) {
 			return undefined;
+		}
+		if (!qualifier.constants) {
+			return vbaFunctionModuleSurface(qualifier.name);
 		}
 		return {
 			owner: qualifier.name,
@@ -258,6 +272,9 @@ function computeMemberSurfaceForType(
 			// Its members are exactly the type library's, so one can be proved absent.
 			exhaustive: true,
 		};
+	}
+	if (typeName.startsWith(HOST_LIBRARY_PREFIX)) {
+		return hostLibraryMemberSurface(typeName.slice(HOST_LIBRARY_PREFIX.length), ctx.model);
 	}
 	if (typeName.startsWith(HOST_ENUM_PREFIX)) {
 		const enumName = typeName.slice(HOST_ENUM_PREFIX.length);
@@ -474,7 +491,11 @@ export function resolveAnyMemberReturnType(
 			kind: resolved.every((item) => item.kind === 'method') ? 'method' : 'property',
 		};
 	}
-	if (isReferencedKey(ownerType)) {
+	if (
+		isReferencedKey(ownerType)
+		|| ownerType.startsWith(VBA_LIBRARY_PREFIX)
+		|| ownerType.startsWith(HOST_LIBRARY_PREFIX)
+	) {
 		const lower = memberName.toLowerCase();
 		const member = memberSurfaceForType(ownerType, ctx)?.members.find((candidate) => candidate.name.toLowerCase() === lower);
 		return member?.returns ? { type: member.returns, kind: member.kind } : undefined;
@@ -648,6 +669,12 @@ export function resolveDeclaredObjectType(
 	if (key) {
 		const codeNameHost = ctx.codeNames?.[key];
 		return codeNameHost ? combinedTypeKey(key, codeNameHost) : projectTypeKey(key);
+	}
+	if (ctx.includeLibraryQualifierSurfaces !== false && ctx.allowSetAssignmentRefinement !== false) {
+		const runtimeClass = resolveRuntimeClassType(declaredType);
+		if (runtimeClass) {
+			return runtimeClass;
+		}
 	}
 	return resolveHostAlias(declaredType, model) ?? resolveMsFormsTypeName(declaredType) ?? referencedClassOfDeclaredType(declaredType, ctx);
 }

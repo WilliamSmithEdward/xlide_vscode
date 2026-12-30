@@ -521,3 +521,229 @@ describe('identifier completion - suppressed positions', () => {
 		expect(got).not.toContain('ThisWorkbook');
 	});
 });
+
+describe('identifier completion - special literals and Me (#1944)', () => {
+	it('offers Empty, Null, Nothing, True, and False with value metadata and docs', () => {
+		const src = 'Sub Test(ByVal a As Variant)\n    If a = \nEnd Sub\n';
+		const got = resolveIdentifierCompletions(src, at(src, 'If a = '));
+		const byName = new Map(got.map((item) => [item.name, item]));
+
+		expect(byName.get('Empty')).toMatchObject({
+			name: 'Empty',
+			kind: 'value',
+			detail: 'Uninitialized Variant literal',
+		});
+		expect(byName.get('Empty')?.documentation).toContain('uninitialized Variant');
+
+		expect(byName.get('Null')).toMatchObject({
+			name: 'Null',
+			kind: 'value',
+			detail: 'Null Variant literal',
+		});
+		expect(byName.get('Null')?.documentation).toContain('IsNull()');
+
+		expect(byName.get('Nothing')).toMatchObject({
+			name: 'Nothing',
+			kind: 'value',
+			detail: 'Unset object reference literal',
+		});
+		expect(byName.get('Nothing')?.documentation).toContain('Is Nothing');
+
+		expect(byName.get('True')?.kind).toBe('value');
+		expect(byName.get('False')?.kind).toBe('value');
+	});
+
+	it.each([
+		['SomeMethod Em', 'Empty'],
+		['SomeMethod Nu', 'Null'],
+		['SomeMethod No', 'Nothing'],
+		['SomeMethod Tr', 'True'],
+		['SomeMethod Fa', 'False'],
+		['If a = em', 'Empty'],
+		['If a <> nu', 'Null'],
+		['Set obj = No', 'Nothing'],
+		['Let a = Em', 'Empty'],
+		['Dim x As Variant: x = Em', 'Empty'],
+		['If obj Is No', 'Nothing'],
+		['If Not obj Is No', 'Nothing'],
+		['If TypeOf x Is Range And y Is No', 'Nothing'],
+		['If a And Tr', 'True'],
+		['If a Xor Fa', 'False'],
+		['If a Eqv Tr', 'True'],
+		['If a Imp Fa', 'False'],
+		['If a Like Em', 'Empty'],
+		['x = a Mod Em', 'Empty'],
+		['SomeMethod(Em', 'Empty'],
+		['SomeMethod(a, Nu', 'Null'],
+		['SomeMethod a, No', 'Nothing'],
+		['SomeMethod expression:=Em', 'Empty'],
+		['obj.SomeMethod Em', 'Empty'],
+		['Me.SomeMethod Em', 'Empty'],
+		['ThisWorkbook.Sheets(1).SomeMethod Em', 'Empty'],
+		['.SomeMethod Em', 'Empty'],
+		['Debug.Print Em', 'Empty'],
+		['Debug.Print a; Em', 'Empty'],
+		['MsgBox Em', 'Empty'],
+		['If ok Then SomeMethod Em', 'Empty'],
+		['If ok Then x = 1 Else SomeMethod Em', 'Empty'],
+		['10 SomeMethod Em', 'Empty'],
+		['SomeMethod _\n    Em', 'Empty'],
+		['a = _\n    Em', 'Empty'],
+		['Select Case Em', 'Empty'],
+		['Case Em', 'Empty'],
+		['Case Is = Em', 'Empty'],
+		['Do While Tr', 'True'],
+		['Loop Until Fa', 'False'],
+		['For i = 1 To Em', 'Empty'],
+		['For i = 1 To 10 Step Em', 'Empty'],
+		['#If Tr', 'True'],
+		['Const C = Em', 'Empty'],
+		['Sub Foo(Optional expression As Variant = Em', 'Empty'],
+		['Sub Foo(Optional arr() As Variant = Em', 'Empty'],
+	])('offers %s -> %s in expression and argument positions', (line, expected) => {
+		const isHeader = /^(Sub|Const)\b/.test(line);
+		const src = isHeader
+			? `${line}\n`
+			: `Sub SomeMethod(ByVal expression As Variant)\nEnd Sub\nSub Test()\n    ${line}\nEnd Sub\n`;
+		const got = names(src, line);
+		expect(got).toContain(expected);
+	});
+
+	it.each([
+		['    Em', 'Empty'],
+		['    Tr', 'True'],
+		['    No', 'Nothing'],
+		['a = 1: Em', 'Empty'],
+		['If ok Then Em', 'Empty'],
+		['If ok Then x = 1 Else Em', 'Empty'],
+		['Case Else Em', 'Empty'],
+		['Dim Em', 'Empty'],
+		['Dim a, Em', 'Empty'],
+		['Const Em', 'Empty'],
+		['Const a = 1, Em', 'Empty'],
+		['Sub Foo(Em', 'Empty'],
+		['Sub Foo(ByVal Em', 'Empty'],
+		['Sub Foo(Optional a As Variant = Empty, Em', 'Empty'],
+		['Public Sub Em', 'Empty'],
+		['ReDim Em', 'Empty'],
+		['ReDim Preserve Em', 'Empty'],
+		['Dim x As Em', 'Empty'],
+		['Set x = New No', 'Nothing'],
+		['If TypeOf obj Is No', 'Nothing'],
+		['Call Em', 'Empty'],
+		['Call obj.Run Em', 'Empty'],
+		['GoTo Em', 'Empty'],
+		['GoSub Em', 'Empty'],
+		['Resume Em', 'Empty'],
+		['On Error GoTo Em', 'Empty'],
+		['obj.Em', 'Empty'],
+		['rs!Em', 'Empty'],
+		['If a Em', 'Empty'],
+		['x = a Em', 'Empty'],
+		['SomeMethod a Em', 'Empty'],
+		['SomeMethod(a) Em', 'Empty'],
+		['For i = 1 Em', 'Empty'],
+		['For Each x Em', 'Empty'],
+		['Case Is No', 'Nothing'],
+		['Set No', 'Nothing'],
+		['With No', 'Nothing'],
+		['Debug Em', 'Empty'],
+		['Me Em', 'Empty'],
+		['SomeMethod\n    Em', 'Empty'],
+		['a =\n    Em', 'Empty'],
+	])('does not offer %s -> %s outside value-expression positions', (line, forbidden) => {
+		const isHeader = /^(Public\s+Sub|Sub)\b/.test(line);
+		const src = isHeader
+			? `${line}\n`
+			: `Sub SomeMethod(ByVal expression As Variant)\nEnd Sub\nSub Test()\n    ${line}\nEnd Sub\n`;
+		const got = names(src, line);
+		expect(got).not.toContain(forbidden);
+	});
+
+	it.each([
+		['Excel worksheet', { moduleKind: 'document' as const, moduleName: 'Sheet1', meType: 'Excel.Worksheet', model: getExcelObjectModel() }, 'Worksheet object'],
+		['Excel workbook', { moduleKind: 'document' as const, moduleName: 'ThisWorkbook', meType: 'Excel.Workbook', model: getExcelObjectModel() }, 'Workbook object'],
+		['Word document', { moduleKind: 'document' as const, moduleName: 'ThisDocument', meType: 'Word.Document', model: getWordObjectModel() }, 'Document object'],
+		['PowerPoint class', { moduleKind: 'class' as const, moduleName: 'SlideHelper', model: getPowerPointObjectModel() }, 'SlideHelper object'],
+		['PowerPoint UserForm', { moduleKind: 'userform' as const, moduleName: 'UserForm1', meType: 'MSForms.UserForm', model: getPowerPointObjectModel() }, 'UserForm object'],
+		['Access form', { moduleKind: 'userform' as const, moduleName: 'Form_Orders', meType: 'Access.Form', model: getAccessObjectModel() }, 'Form object'],
+		['Access report', { moduleKind: 'userform' as const, moduleName: 'Report_Sales', meType: 'Access.Report', model: getAccessObjectModel() }, 'Report object'],
+	])('offers Me in %s modules across statement start and expression contexts', (_label, ctx, expectedDetail) => {
+		for (const line of ['    M', '    SomeMethod M', '    Set x = M', '    With M', '    If obj Is M']) {
+			const src = `Sub Test()\n${line}\nEnd Sub\n`;
+			const got = resolveIdentifierCompletions(src, at(src, line), ctx);
+			const me = got.find((item) => item.name === 'Me');
+			expect(me, line).toMatchObject({
+				name: 'Me',
+				kind: 'global',
+				detail: expectedDetail,
+				callable: false,
+			});
+		}
+	});
+
+	it('omits Me in standard modules and suppressed positions', () => {
+		const standardSrc = 'Sub Test()\n    M\nEnd Sub\n';
+		expect(names(standardSrc, '    M', { moduleKind: 'standard', moduleName: 'Module1' })).not.toContain('Me');
+		expect(names(standardSrc, '    M')).not.toContain('Me');
+
+		const classCtx = { moduleKind: 'class' as const, moduleName: 'Account' };
+		for (const line of ['Dim M', 'Dim a, M', 'Sub Foo(M', 'Sub Foo(ByVal M', 'Dim x As M', 'Set x = New M', 'If TypeOf x Is M', 'GoTo M', 'Implements M', 'obj.M', 'rs!M']) {
+			const src = line.startsWith('Sub ') ? `${line}\n` : `Sub Test()\n    ${line}\nEnd Sub\n`;
+			expect(names(src, line, classCtx), line).not.toContain('Me');
+		}
+	});
+
+	it('offers built-in compiler constants and module #Const declarations inside #If/#ElseIf/#Const expressions', () => {
+		const src = '#Const DEBUG_BUILD = 1\n#If \n#End If\n';
+		const got = resolveIdentifierCompletions(src, at(src, '#If '));
+		const byName = new Map(got.map((item) => [item.name, item]));
+		for (const name of ['VBA7', 'VBA6', 'Win64', 'Win32', 'Win16', 'Mac', 'DEBUG_BUILD', 'True', 'False', 'Empty', 'Null']) {
+			expect(byName.has(name), name).toBe(true);
+		}
+		expect(byName.get('VBA7')?.kind).toBe('constant');
+		expect(byName.get('VBA7')?.detail).toBe('VBA compiler constant');
+		expect(byName.get('DEBUG_BUILD')?.detail).toBe('Module #Const');
+		expect(byName.has('Nothing')).toBe(false);
+		expect(byName.has('MsgBox')).toBe(false);
+		expect(byName.has('ThisWorkbook')).toBe(false);
+
+		const filtered = names('#If VBA7 And Win\n', 'And Win');
+		expect(filtered).toEqual(['Win64', 'Win32', 'Win16']);
+		expect(names('#Const FLAG = Win\n', '= Win')).toEqual(['Win64', 'Win32', 'Win16']);
+		expect(names('#Const NEW_FLAG', 'NEW_FLAG')).toEqual([]);
+	});
+
+	it('suppresses bare identifiers in TypeOf ... Is and Implements type positions', () => {
+		expect(names('Sub T()\n    If TypeOf ctrl Is Ra\nEnd Sub\n', 'Is Ra')).toEqual([]);
+		expect(names('Implements I', 'Implements I')).toEqual([]);
+	});
+
+	it('offers bare VBA and host library qualifiers across all 4 Office hosts and respects local shadowing', () => {
+		const cases = [
+			['Excel', getExcelObjectModel()],
+			['Word', getWordObjectModel()],
+			['PowerPoint', getPowerPointObjectModel()],
+			['Access', getAccessObjectModel()],
+		] as const;
+		for (const [libName, model] of cases) {
+			const src = `Sub Test()\n    ${libName.slice(0, 2)}\nEnd Sub\n`;
+			const got = resolveIdentifierCompletions(src, at(src, libName.slice(0, 2)), { model });
+			expect(got.find((item) => item.name === libName)).toMatchObject({
+				name: libName,
+				kind: 'library',
+				callable: false,
+			});
+		}
+
+		const vbaSrc = 'Sub Test()\n    VB\nEnd Sub\n';
+		expect(resolveIdentifierCompletions(vbaSrc, at(vbaSrc, 'VB')).find((item) => item.name === 'VBA')).toMatchObject({
+			name: 'VBA',
+			kind: 'library',
+			callable: false,
+		});
+
+		const shadowedSrc = 'Sub Test()\n    Dim Excel As Long\n    Ex\nEnd Sub\n';
+		expect(resolveIdentifierCompletions(shadowedSrc, at(shadowedSrc, '    Ex')).find((item) => item.name === 'Excel')?.kind).toBe('variable');
+	});
+});

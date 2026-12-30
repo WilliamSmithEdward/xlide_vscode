@@ -24,6 +24,7 @@ import {
 import { projectSymbolsNamed } from '../symbols/nameResolution';
 import {
 	HOST_ENUM_PREFIX,
+	HOST_LIBRARY_PREFIX,
 	REFERENCED_PROJECT_PREFIX,
 	VBA_LIBRARY_PREFIX,
 	combinedTypeKey,
@@ -48,6 +49,7 @@ import {
 	resolveAnyMemberReturnType,
 	resolveDeclaredObjectType,
 } from './memberAccessSurface';
+import { resolveHostLibraryName } from './libraryMemberSurfaces';
 
 /**
  * Char-level fast path: true when the identifier starting at `nameStart` is
@@ -568,12 +570,17 @@ function resolveRoot(
 	if (asGlobalMember) {
 		return projectKey ? combinedTypeKey(projectKey, asGlobalMember) : asGlobalMember;
 	}
-	// VBA's own enums and modules of constants reach their constants too:
-	// `VbMsgBoxResult.vbYes`, `ColorConstants.vbRed`. VBA is first in every
-	// project's references, so it has a name a host shares - `Constants.vbCrLf`
-	// in Excel is VBA's module, not Excel's Constants enum.
+	// VBA's own library (`VBA.`), enums (`VbMsgBoxResult.`), constant modules
+	// (`ColorConstants.`, `Constants.`), and function modules (`Strings.`,
+	// `DateTime.`, ...). VBA is first in every project's references, so it
+	// wins a name a host shares - `Constants.vbCrLf` in Excel is VBA's module,
+	// not Excel's Constants enum.
+	const allowLibrarySurfaces = ctx.includeLibraryQualifierSurfaces !== false;
+	if (!projectKey && allowLibrarySurfaces && lower === 'vba') {
+		return `${VBA_LIBRARY_PREFIX}VBA`;
+	}
 	const asVbaLibrary = !projectKey ? resolveVbaLibraryQualifier(root) : undefined;
-	if (asVbaLibrary?.constants) {
+	if (asVbaLibrary?.constants || (asVbaLibrary && allowLibrarySurfaces)) {
 		return `${VBA_LIBRARY_PREFIX}${asVbaLibrary.name}`;
 	}
 	// An enum name reaches its own constants: `XlAxisType.xlCategory` is ordinary
@@ -611,6 +618,15 @@ function resolveRoot(
 	const referencedProject = projectSurface ? undefined : ctx.referencedProjectSurfaces?.find((surface) => surface.name.toLowerCase() === lower);
 	if (referencedProject) {
 		return `${REFERENCED_PROJECT_PREFIX}${referencedProject.name.toLowerCase()}`;
+	}
+	// Host and referenced type libraries (`Excel.`, `Word.`, `PowerPoint.`,
+	// `Access.`, `Office.`, ...) reach their globals, enums, and constants
+	// when not shadowed by a user declaration or module.
+	if (!projectSurface && allowLibrarySurfaces) {
+		const hostLibrary = resolveHostLibraryName(root, model);
+		if (hostLibrary) {
+			return `${HOST_LIBRARY_PREFIX}${hostLibrary}`;
+		}
 	}
 	return ctx.allowSetAssignmentRefinement === false
 		? undefined

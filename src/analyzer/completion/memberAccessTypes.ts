@@ -48,6 +48,12 @@ export interface MemberCompletionContext {
 	 * compile-binds those receivers late.
 	 */
 	allowSetAssignmentRefinement?: boolean;
+	/**
+	 * True/default lets library qualifiers (`VBA.`, `Strings.`, `Excel.`,
+	 * `Office.`, ...) expose completion/hover member surfaces. Hard diagnostics
+	 * disable this because `vbaLibraryMembers.ts` owns library-qualifier checks.
+	 */
+	includeLibraryQualifierSurfaces?: boolean;
 	/** Host object model to resolve against. Defaults to the Excel model. */
 	model?: HostObjectModel;
 	/**
@@ -99,8 +105,8 @@ export interface MemberCompletionContext {
 export interface MemberCompletion {
 	name: string;
 	kind: HostMemberKind;
-	/** Finer declaration kind for project constants and enums (drives completion icon). */
-	symbolKind?: 'constant' | 'enum' | 'enumMember';
+	/** Finer declaration kind for project constants, enums, and library modules (drives completion icon). */
+	symbolKind?: 'constant' | 'enum' | 'enumMember' | 'module';
 	/** Qualified type the member returns, when chainable. */
 	returns?: string;
 	/** Verified call signature, when the host metadata has one. */
@@ -166,6 +172,8 @@ export interface MemberPresenceSurface extends ExhaustiveMemberSurface {
 export const PROJECT_TYPE_PREFIX = 'project:';
 /** Receiver key for a host enumeration used as a qualifier: `XlAxisType.xlCategory`. */
 export const HOST_ENUM_PREFIX = 'hostEnum:';
+/** Receiver key for a host or referenced type library used as a qualifier: `Excel.XlHAlign`, `Office.MsoTriState`. */
+export const HOST_LIBRARY_PREFIX = 'hostLibrary:';
 export const VBA_LIBRARY_PREFIX = 'vbaLibrary:';
 export const COMBINED_TYPE_PREFIX = 'combined:';
 const COMBINED_TYPE_SEPARATOR = '|';
@@ -193,7 +201,7 @@ export type CompletionMemberSource = Pick<
 	sub?: boolean;
 	setAccessor?: boolean;
 	attributes?: readonly VbaSymbolAttribute[];
-	symbolKind?: 'constant' | 'enum' | 'enumMember';
+	symbolKind?: 'constant' | 'enum' | 'enumMember' | 'module';
 };
 
 export interface MemberSurface {

@@ -618,3 +618,201 @@ describe('hover - host labels follow the module host (issue #28)', () => {
 		expect(udtItems?.signature).toBe('Items() As String');
 	});
 });
+
+describe('hover - special literals, Me, and compiler constants (#1944)', () => {
+	it('describes Empty, Null, Nothing, True, and False in expression positions', () => {
+		const src = [
+			'Sub Demo(ByVal a As Variant, ByVal o As Object)',
+			'    If a = Empty Then Exit Sub',
+			'    If a = Null Then Exit Sub',
+			'    If o Is Nothing Then Exit Sub',
+			'    If True Or False Then Exit Sub',
+			'End Sub',
+		].join('\n');
+
+		const emptyInfo = resolveHover(src, src.indexOf('Empty') + 2, {});
+		expect(emptyInfo?.signature).toBe('Empty As Variant');
+		expect(emptyInfo?.details).toContain('Uninitialized Variant literal');
+		expect(emptyInfo?.documentation).toContain('uninitialized Variant');
+
+		const nullInfo = resolveHover(src, src.indexOf('Null') + 2, {});
+		expect(nullInfo?.signature).toBe('Null As Variant');
+		expect(nullInfo?.details).toContain('Null Variant literal');
+		expect(nullInfo?.documentation).toContain('IsNull()');
+
+		const nothingInfo = resolveHover(src, src.indexOf('Nothing') + 2, {});
+		expect(nothingInfo?.signature).toBe('Nothing As Object');
+		expect(nothingInfo?.details).toContain('Unset object reference literal');
+		expect(nothingInfo?.documentation).toContain('Is Nothing');
+
+		expect(resolveHover(src, src.indexOf('True') + 2, {})?.signature).toBe('True As Boolean');
+		expect(resolveHover(src, src.indexOf('False') + 2, {})?.signature).toBe('False As Boolean');
+	});
+
+	it('does not hijack member or bang access named after a literal', () => {
+		const src = 'Sub Demo(ByVal o As Object)\n    x = o.Empty\n    y = o!Empty\nEnd Sub\n';
+		expect(resolveHover(src, src.indexOf('o.Empty') + 3, {})).toBeUndefined();
+		expect(resolveHover(src, src.indexOf('o!Empty') + 3, {})).toBeUndefined();
+	});
+
+	it.each([
+		['Excel worksheet', { moduleKind: 'document' as const, meType: 'Excel.Worksheet', meProjectType: 'Sheet1' }, 'Me As Worksheet', 'Declared in Module: Sheet1'],
+		['Word document', { moduleKind: 'document' as const, meType: 'Word.Document', meProjectType: 'ThisDocument' }, 'Me As Document', 'Declared in Module: ThisDocument'],
+		['PowerPoint class', { moduleKind: 'class' as const, meProjectType: 'SlideHelper' }, 'Me As SlideHelper', undefined],
+		['Access form', { moduleKind: 'userform' as const, meType: 'Access.Form', meProjectType: 'Form_Orders' }, 'Me As Form', 'Declared in Module: Form_Orders'],
+	])('describes bare Me in %s modules and omits it in standard modules', (_label, ctx, expectedSig, expectedModuleDetail) => {
+		const src = 'Sub Demo()\n    Set x = Me\nEnd Sub\n';
+		const info = resolveHover(src, src.indexOf('Me') + 1, ctx);
+		expect(info?.signature).toBe(expectedSig);
+		expect(info?.details).toContain('Current object instance');
+		if (expectedModuleDetail) {
+			expect(info?.details).toContain(expectedModuleDetail);
+		}
+		expect(resolveHover(src, src.indexOf('Me') + 1, { moduleKind: 'standard', moduleName: 'Module1' })).toBeUndefined();
+	});
+
+	it('describes built-in and module #Const conditional constants only on directive lines', () => {
+		const src = [
+			'#Const DEBUG_MODE = 1',
+			'#If VBA7 And Win64 And DEBUG_MODE Then',
+			'    Dim Mac As String',
+			'    Mac = "ok"',
+			'#ElseIf Mac Then',
+			'#End If',
+		].join('\n');
+
+		const vba7 = resolveHover(src, src.indexOf('VBA7') + 2, {});
+		expect(vba7?.signature).toBe('VBA7');
+		expect(vba7?.details).toContain('VBA compiler constant');
+		expect(vba7?.documentation).toContain('PtrSafe');
+
+		const win64 = resolveHover(src, src.indexOf('Win64') + 2, {});
+		expect(win64?.signature).toBe('Win64');
+		expect(win64?.details).toContain('VBA compiler constant');
+
+		const modConst = resolveHover(src, src.indexOf('And DEBUG_MODE') + 6, {});
+		expect(modConst?.signature).toBe('#Const DEBUG_MODE = 1');
+		expect(modConst?.details).toContain('Module #Const');
+
+		const macDirective = resolveHover(src, src.indexOf('#ElseIf Mac') + 9, {});
+		expect(macDirective?.signature).toBe('Mac');
+		expect(macDirective?.details).toContain('VBA compiler constant');
+
+		const macVar = resolveHover(src, src.indexOf('Mac = "ok"') + 1, {});
+		expect(macVar?.signature).toBe('Mac As String');
+	});
+
+	it('describes bare and dotted library qualifiers and lets locals shadow them', () => {
+		const src = [
+			'Sub Demo()',
+			'    Dim s As String',
+			'    s = VBA.Left("abc", 1)',
+			'    s = VBA.Strings.Trim(" a ")',
+			'    s = Strings.Trim(" a ")',
+			'    Debug.Print Excel.XlHAlign.xlCenter',
+			'    Debug.Print Office.MsoTriState.msoTrue',
+			'    Debug.Print VbMsgBoxResult.vbYes',
+			'End Sub',
+			'Sub Shadowed()',
+			'    Dim Strings As Long',
+			'    Strings = 1',
+			'End Sub',
+		].join('\n');
+
+		expect(resolveHover(src, src.indexOf('VBA.Left') + 1, {})).toMatchObject({
+			signature: 'VBA',
+			details: ['Type-library qualifier'],
+		});
+		const vbaLeft = resolveHover(src, src.indexOf('VBA.Left') + 5, {});
+		expect(vbaLeft?.signature).toContain('VBA.Left(');
+		expect(vbaLeft?.details).toContain('VBA runtime method');
+
+		expect(resolveHover(src, src.indexOf('VBA.Strings.Trim') + 6, {})).toMatchObject({
+			signature: 'VBA.Strings',
+			details: ['VBA library module'],
+		});
+		const vbaStringsTrim = resolveHover(src, src.indexOf('VBA.Strings.Trim') + 13, {});
+		expect(vbaStringsTrim?.signature).toContain('Strings.Trim(');
+		expect(vbaStringsTrim?.details).toContain('VBA runtime method');
+
+		expect(resolveHover(src, src.indexOf('s = Strings.Trim(" a ")') + 6, {})).toMatchObject({
+			signature: 'Strings',
+			details: ['VBA library module'],
+		});
+		expect(resolveHover(src, src.indexOf('Excel.XlHAlign') + 2, {})).toMatchObject({
+			signature: 'Excel',
+			details: ['Type-library qualifier'],
+		});
+		expect(resolveHover(src, src.indexOf('Excel.XlHAlign') + 8, {})).toMatchObject({
+			signature: 'Excel.XlHAlign',
+			details: ['Excel enum'],
+		});
+		expect(resolveHover(src, src.indexOf('Office.MsoTriState') + 2, {})).toMatchObject({
+			signature: 'Office',
+			details: ['Type-library qualifier'],
+		});
+		expect(resolveHover(src, src.indexOf('Office.MsoTriState') + 9, {})).toMatchObject({
+			signature: 'Office.MsoTriState',
+			details: ['Office enum'],
+		});
+		expect(resolveHover(src, src.indexOf('VbMsgBoxResult.vbYes') + 2, {})).toMatchObject({
+			signature: 'VbMsgBoxResult',
+			details: ['VBA enum'],
+		});
+		expect(resolveHover(src, src.indexOf('Strings = 1') + 2, {})?.signature).toBe('Strings As Long');
+	});
+
+	it('describes VBA.Collection, qualified host enums, and dollar-suffixed runtime functions', () => {
+		const src = [
+			'Sub Demo()',
+			'    Dim c As Collection',
+			'    Dim a As Excel.XlHAlign',
+			'    Dim t As Office.MsoTriState',
+			'    c.Add "x"',
+			'    Debug.Print c.Count',
+			'    Debug.Print Left$("abc", 1)',
+			'    Debug.Print VBA.Left$("abc", 1)',
+			'    Debug.Print Strings.Trim$(" a ")',
+			'End Sub',
+			'Sub Shadowed()',
+			'    Dim Left$ As String',
+			'    Left$ = "ok"',
+			'End Sub',
+		].join('\n');
+
+		expect(resolveHover(src, src.indexOf('As Collection') + 5, {})).toMatchObject({
+			signature: 'Collection',
+			details: ['VBA type'],
+		});
+		expect(resolveHover(src, src.indexOf('Excel.XlHAlign') + 8, {})).toMatchObject({
+			signature: 'Enum XlHAlign',
+			details: ['Excel enum'],
+		});
+		expect(resolveHover(src, src.indexOf('Office.MsoTriState') + 9, {})).toMatchObject({
+			signature: 'Enum MsoTriState',
+			details: ['Office enum'],
+		});
+		const cAdd = resolveHover(src, src.indexOf('c.Add') + 3, {});
+		expect(cAdd?.signature).toBe('Collection.Add(Item, [Key], [Before], [After])');
+		expect(cAdd?.details).toContain('VBA runtime method');
+		const cCount = resolveHover(src, src.indexOf('c.Count') + 3, {});
+		expect(cCount?.signature).toBe('Collection.Count As Long');
+		expect(cCount?.details).toContain('VBA runtime property');
+
+		// Hovering both the name and the trailing `$` resolves the String `$` overload.
+		const bareLeftIdx = src.indexOf('Left$("abc", 1)');
+		expect(resolveHover(src, bareLeftIdx + 2, {})?.signature).toBe('Left$(String As String, Length As Long) As String');
+		expect(resolveHover(src, bareLeftIdx + 5, {})?.signature).toBe('Left$(String As String, Length As Long) As String');
+
+		const vbaLeftIdx = src.indexOf('VBA.Left$("abc", 1)');
+		expect(resolveHover(src, vbaLeftIdx + 6, {})?.signature).toBe('VBA.Left$(String As String, Length As Long) As String');
+		expect(resolveHover(src, vbaLeftIdx + 9, {})?.signature).toBe('VBA.Left$(String As String, Length As Long) As String');
+
+		const stringsTrimIdx = src.indexOf('Strings.Trim$(" a ")');
+		expect(resolveHover(src, stringsTrimIdx + 10, {})?.signature).toBe('Strings.Trim$(String As String) As String');
+
+		// User variable with `$` still shadows bare runtime function.
+		const shadowIdx = src.indexOf('Left$ = "ok"');
+		expect(resolveHover(src, shadowIdx + 2, {})?.signature).toBe('Left As String');
+	});
+});

@@ -36,6 +36,9 @@ import { getWordObjectModel } from '../../src/analyzer/host/wordObjectModel';
 import { getExcelObjectModel } from '../../src/analyzer/host/excelObjectModel';
 import { getPowerPointObjectModel } from '../../src/analyzer/host/powerpointObjectModel';
 import { getAccessObjectModel } from '../../src/analyzer/host/accessObjectModel';
+import { setAnalyzerMessages } from '../../src/analyzer/i18n';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import type { EditorProjectContext, VbaEditorProjectContextService } from '../../src/vbaEditorProjectContext';
 
 function prepareRequest(line: string, context: EditorProjectContext = {}, column = line.length, prelude = 'Sub Demo()\n') {
@@ -447,5 +450,226 @@ describe('a class module offers its handlers beside the other items', () => {
     it('offers an Access form module no Class_ handler', async () => {
         const offered = labels(await requestAt(source, 2, 0, { moduleName: 'Form_Orders', moduleKind: 'userform', host: 'access', meType: 'Access.Form' }));
         expect(offered.filter(label => /^Class_/.test(label))).toEqual([]);
+    });
+});
+
+describe('special VBA literal and Me completions (#1944)', () => {
+    it.each(Object.keys(OFFICE_HOST_APPS) as OfficeHostApp[])('offers Empty without parens in parenless call and comparison positions on %s', async (host) => {
+        const context: EditorProjectContext = {
+            moduleName: 'Module1',
+            moduleKind: 'standard',
+            host,
+            hostModel: hostObjectModelForToken(host),
+        };
+        const callResult = await request('SomeMethod Em', context, undefined, 'Sub SomeMethod(ByVal expression As Variant)\nEnd Sub\nSub Caller()\n');
+        const callEmpty = callResult.items.find((item) => item.label === 'Empty');
+        expect(callEmpty).toBeDefined();
+        expect(callEmpty?.insertText).toBe('Empty');
+        expect(callEmpty?.detail).toBe('Uninitialized Variant literal');
+
+        const cmpResult = await request('If a = em', context, undefined, 'Sub Demo()\nDim a As Variant\n');
+        const cmpEmpty = cmpResult.items.find((item) => item.label === 'Empty');
+        expect(cmpEmpty).toBeDefined();
+        expect(cmpEmpty?.insertText).toBe('Empty');
+    });
+
+    it('offers Nothing alongside New in Set assignments', async () => {
+        const result = await request('Set obj = No', { moduleName: 'Module1', moduleKind: 'standard' }, undefined, 'Sub Demo()\nDim obj As Object\n');
+        const nothing = result.items.find((item) => item.label === 'Nothing');
+        expect(nothing).toBeDefined();
+        expect(nothing?.insertText).toBe('Nothing');
+        expect(nothing?.detail).toBe('Unset object reference literal');
+    });
+
+    it.each([
+        ['excel', { moduleName: 'ThisWorkbook', moduleKind: 'document', host: 'excel', meType: 'Excel.Workbook' }, 'Workbook object'],
+        ['word', { moduleName: 'ThisDocument', moduleKind: 'document', host: 'word', hostModel: getWordObjectModel(), meType: 'Word.Document' }, 'Document object'],
+        ['powerpoint', { moduleName: 'UserForm1', moduleKind: 'userform', host: 'powerpoint', hostModel: getPowerPointObjectModel(), meType: 'MSForms.UserForm' }, 'UserForm object'],
+        ['access', { moduleName: 'Form_Orders', moduleKind: 'userform', host: 'access', hostModel: getAccessObjectModel(), meType: 'Access.Form' }, 'Form object'],
+    ] as const)('offers Me in %s object modules and omits it in standard modules', async (_host, context, expectedDetail) => {
+        const result = await request('M', context as EditorProjectContext);
+        const me = result.items.find((item) => item.label === 'Me');
+        expect(me).toBeDefined();
+        expect(me?.insertText).toBe('Me');
+        expect(me?.detail).toBe(expectedDetail);
+
+        const standard = await request('M', { moduleName: 'Module1', moduleKind: 'standard' });
+        expect(standard.items.find((item) => item.label === 'Me')).toBeUndefined();
+    });
+
+    it('deduplicates Boolean literals cleanly and localizes Empty detail under non-English locales', async () => {
+        const jaCatalog = JSON.parse(
+            fs.readFileSync(path.resolve(__dirname, '../../locales/ja.json'), 'utf8'),
+        ) as Record<string, string>;
+        setAnalyzerMessages(jaCatalog);
+        try {
+            const boolResult = await request('flag = Tr', { moduleName: 'Module1', moduleKind: 'standard' }, undefined, 'Sub Demo()\nDim flag As Boolean\n');
+            const trues = boolResult.items.filter((item) => item.label === 'True');
+            expect(trues).toHaveLength(1);
+            expect(trues[0]?.insertText).toBeUndefined();
+
+            const emptyResult = await request('If a = em', { moduleName: 'Module1', moduleKind: 'standard' }, undefined, 'Sub Demo()\nDim a As Variant\n');
+            const empty = emptyResult.items.find((item) => item.label === 'Empty');
+            expect(empty?.detail).toBe(jaCatalog['vba.completion.emptyLiteral']);
+        } finally {
+            setAnalyzerMessages(null);
+        }
+    });
+
+    it('offers New in variable As declarations and omits it where As New is invalid', async () => {
+        for (const validLine of ['Dim c As Ne', 'Private c As Ne', 'ReDim c(1 To 5) As Ne']) {
+            const result = await request(validLine);
+            const item = result.items.find((candidate) => candidate.label === 'New');
+            expect(item, validLine).toBeDefined();
+            expect(item?.insertText).toBe('New');
+            expect(item?.sortText).toBe('0:New');
+        }
+        for (const [line, prelude] of [
+            ['Sub Foo(ByVal c As Ne', ''],
+            ['Function Foo() As Ne', ''],
+            ['Const C As Ne', 'Sub Demo()\n'],
+            ['Dim WithEvents c As Ne', ''],
+        ]) {
+            const result = await request(line, {}, undefined, prelude);
+            expect(result.items.find((candidate) => candidate.label === 'New'), line).toBeUndefined();
+        }
+    });
+
+    it('offers Nothing on space after Is and prioritizes it in Set and Is contexts', async () => {
+        const spaceIs = await prepareRequest('If obj Is ', {}, undefined, 'Sub Demo()\nDim obj As Object\n').run(' ');
+        expect(spaceIs.items.map((item) => item.label)).toEqual(['Nothing']);
+        expect(spaceIs.items[0]?.sortText).toBe('0:Nothing');
+
+        const typedIs = await request('If obj Is No', {}, undefined, 'Sub Demo()\nDim obj As Object\n');
+        expect(typedIs.items.find((item) => item.label === 'Nothing')?.sortText).toBe('0:Nothing');
+
+        const typedSet = await request('Set obj = No', {}, undefined, 'Sub Demo()\nDim obj As Object\n');
+        expect(typedSet.items.find((item) => item.label === 'Nothing')?.sortText).toBe('0:Nothing');
+
+        const spaceSet = await prepareRequest('Set obj = ', {}, undefined, 'Sub Demo()\nDim obj As Object\n').run(' ');
+        expect(spaceSet.items.map((item) => item.label)).toEqual(['Nothing', 'New']);
+        expect(spaceSet.items[0]?.sortText).toBe('0:Nothing');
+
+        const singleLineSpaceSet = await prepareRequest('If ok Then Set obj = ', {}, undefined, 'Sub Demo()\nDim obj As Object\n').run(' ');
+        expect(singleLineSpaceSet.items.map((item) => item.label)).toEqual(['Nothing', 'New']);
+    });
+
+    it.each([
+        ['excel', 'Range'],
+        ['word', 'Document'],
+        ['powerpoint', 'Slide'],
+        ['access', 'Form'],
+    ] as const)('offers host object types after TypeOf ... Is on %s', async (host, expectedType) => {
+        const result = await prepareRequest('If TypeOf ctrl Is ', {
+            host,
+            hostModel: hostObjectModelForToken(host),
+        }, undefined, 'Sub Demo(ByVal ctrl As Object)\n').run(' ');
+        const labels = result.items.map((item) => item.label);
+        expect(labels).toContain(expectedType);
+        expect(labels).toContain('Object');
+        expect(labels).not.toContain('Long');
+        expect(labels).not.toContain('ctrl');
+    });
+
+    it('offers compiler constants inside #If directive conditions', async () => {
+        const result = await request('#If Win', {}, undefined, '');
+        expect(result.items.map((item) => item.label)).toEqual(['Win64', 'Win32', 'Win16']);
+    });
+
+    it('deduplicates source, VBA runtime, and host enum members and localizes RGB picker under non-English locales', async () => {
+        const jaCatalog = JSON.parse(
+            fs.readFileSync(path.resolve(__dirname, '../../locales/ja.json'), 'utf8'),
+        ) as Record<string, string>;
+        setAnalyzerMessages(jaCatalog);
+        try {
+            const sourceEnum = await request(
+                'm = Mode',
+                { moduleName: 'Module1', moduleKind: 'standard' },
+                undefined,
+                'Enum RunMode\n    ModeFast = 1\n    ModeSafe = 2\nEnd Enum\nSub Demo()\nDim m As RunMode\n',
+            );
+            const fastItems = sourceEnum.items.filter((item) => item.label === 'ModeFast');
+            expect(fastItems).toHaveLength(1);
+            expect(fastItems[0]?.insertText).toBeUndefined();
+
+            const shadowedEnum = await request(
+                'm = Mode',
+                { moduleName: 'Module1', moduleKind: 'standard' },
+                undefined,
+                'Enum RunMode\n    ModeFast = 1\nEnd Enum\nSub Demo()\nDim ModeFast As Long\nDim m As RunMode\n',
+            );
+            const qualifiedFast = shadowedEnum.items.find((item) => item.label === 'ModeFast' && item.insertText === 'Module1.RunMode.ModeFast');
+            expect(qualifiedFast).toBeDefined();
+
+            const runtimeEnum = await request('MsgBox "hi", vbOK');
+            const okOnly = runtimeEnum.items.filter((item) => item.label === 'vbOKOnly');
+            expect(okOnly).toHaveLength(1);
+            expect(okOnly[0]?.insertText).toBeUndefined();
+
+            const hostEnum = await request(
+                'sh.Visible = msoT',
+                { host: 'excel', hostModel: getExcelObjectModel() },
+                undefined,
+                'Sub Demo(ByVal sh As Shape)\n',
+            );
+            const msoTrue = hostEnum.items.filter((item) => item.label === 'msoTrue');
+            expect(msoTrue).toHaveLength(1);
+            expect(msoTrue[0]?.insertText).toBeUndefined();
+
+            const excelEnum = await request(
+                'Application.Calculation = xlCalculationM',
+                { host: 'excel', hostModel: getExcelObjectModel() },
+            );
+            const xlManual = excelEnum.items.filter((item) => item.label === 'xlCalculationManual');
+            expect(xlManual).toHaveLength(1);
+            expect(xlManual[0]?.insertText).toBeUndefined();
+
+            const rgbResult = await prepareRequest(
+                'ActiveCell.Interior.Color = ',
+                { host: 'excel', hostModel: getExcelObjectModel() },
+            ).run(' ');
+            const rgbItem = rgbResult.items.find((item) => item.label === 'RGB');
+            expect(rgbItem).toBeDefined();
+            expect(rgbItem?.detail).toBe(jaCatalog['vba.completion.rgbColorDetail']);
+
+            const shadowedRgbResult = await prepareRequest(
+                'ActiveCell.Interior.Color = ',
+                { host: 'excel', hostModel: getExcelObjectModel() },
+                undefined,
+                'Sub Demo()\nDim RGB As Long\n',
+            ).run(' ');
+            const shadowedRgbItem = shadowedRgbResult.items.find((item) => item.label === jaCatalog['vba.completion.rgbColorLabel']);
+            expect(shadowedRgbItem).toBeDefined();
+            expect(shadowedRgbItem?.detail).toBe(jaCatalog['vba.completion.rgbColorDetail']);
+        } finally {
+            setAnalyzerMessages(null);
+        }
+    });
+
+    it('offers library-dot member completions without leaking internal key prefixes', async () => {
+        const vbaDot = await request('x = VBA.Le');
+        const left = vbaDot.items.find((item) => item.label === 'Left');
+        expect(left?.detail).toContain('VBA.Left(');
+
+        const vbaMod = await request('x = VBA.Str');
+        const stringsMod = vbaMod.items.find((item) => item.label === 'Strings');
+        expect(stringsMod).toBeDefined();
+        expect(stringsMod?.detail).toBe('VBA module');
+
+        const vbaStringsDot = await request('x = VBA.Strings.Tr');
+        expect(vbaStringsDot.items.some((item) => item.label === 'Trim')).toBe(true);
+
+        const vbaErrDot = await request('x = VBA.Err.Nu');
+        expect(vbaErrDot.items.some((item) => item.label === 'Number')).toBe(true);
+
+        const excelDot = await request('x = Excel.XlHAl', { host: 'excel', hostModel: getExcelObjectModel() });
+        const xlHAlign = excelDot.items.find((item) => item.label === 'XlHAlign');
+        expect(xlHAlign).toBeDefined();
+        expect(xlHAlign?.detail).toBe('Excel enum');
+
+        const officeDot = await request('x = Office.MsoTri', { host: 'excel', hostModel: getExcelObjectModel() });
+        const msoTri = officeDot.items.find((item) => item.label === 'MsoTriState');
+        expect(msoTri).toBeDefined();
+        expect(msoTri?.detail).toBe('Office enum');
     });
 });

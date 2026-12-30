@@ -36,13 +36,27 @@ import {
 	resolveHostGlobal,
 	resolveHostGlobalMember,
 } from '../host/hostModel';
-import { resolveRuntimeConstant, resolveRuntimeFunction, resolveRuntimeObject } from '../runtime/vbaRuntime';
+import {
+	resolveRuntimeClassType,
+	resolveRuntimeConstant,
+	resolveRuntimeFunction,
+	resolveRuntimeObject,
+	resolveVbaLibraryEnum,
+	resolveVbaLibraryQualifier,
+} from '../runtime/vbaRuntime';
 import { vbaRuntimeDescription } from '../runtime/vbaRuntimeDocs';
 import { derivedConstantDoc } from '../host/hostMemberDocs';
 import {
 	MemberCompletion,
 	resolveMemberCompletionNamed,
 } from '../completion/memberAccess';
+import { resolveHostLibraryName } from '../completion/libraryMemberSurfaces';
+import {
+	collectModuleConditionalConstants,
+	isConditionalDirectiveLine,
+	resolveCompilerConstant,
+	resolveValueLiteral,
+} from '../completion/specialValues';
 import type { ProjectTypeName } from '../completion/typeCompletion';
 import { constantSignature } from '../completion/identifierCompletion';
 import {
@@ -145,6 +159,11 @@ export function resolveHover(
 	const token = tokens[idx];
 	const span: Span = { start: token.start, end: token.end };
 	const name = token.rawText;
+	const dollarToken = tokens[idx + 1]?.rawText === '$' && tokens[idx + 1].start === token.end
+		? tokens[idx + 1]
+		: undefined;
+	const suffixedName = dollarToken ? `${name}$` : undefined;
+	const suffixedSpan: Span | undefined = dollarToken ? { start: token.start, end: dollarToken.end } : undefined;
 
 	// Type names in declarations and `New` expressions: primitives, host types,
 	// and project-defined classes/enums/UDTs share the type resolver. This must
@@ -160,9 +179,12 @@ export function resolveHover(
 
 	// Member access: `receiver.member` - describe the host or project member.
 	if (idx > 0 && tokens[idx - 1].rawText === '.') {
-		const member = resolveMemberCompletionNamed(source, token.end, name, ctx);
+		const member = (suffixedName && dollarToken
+			? resolveMemberCompletionNamed(source, dollarToken.end, suffixedName, ctx)
+			: undefined)
+			?? resolveMemberCompletionNamed(source, token.end, name, ctx);
 		if (member) {
-			return buildMemberHover(member, ctx, span);
+			return buildMemberHover(member, ctx, member.name.endsWith('$') && suffixedSpan ? suffixedSpan : span);
 		}
 		// Unknown member - do not guess.
 		return undefined;
@@ -171,6 +193,22 @@ export function resolveHover(
 	// lookup (`receiver("key")`), never a bare local variable or runtime function.
 	if (idx > 0 && tokens[idx - 1].rawText === '!') {
 		return undefined;
+	}
+
+	// Reserved literal identifiers (True, False, Empty, Null, Nothing) and `Me`
+	// cannot be shadowed by user declarations (MS-VBAL 3.3.5.2).
+	const specialValueHover = resolveSpecialValueHover(name, ctx, span);
+	if (specialValueHover) {
+		return specialValueHover;
+	}
+
+	// Predefined and module `#Const` conditional compilation constants inside
+	// `#If`, `#ElseIf`, and `#Const` directive lines (MS-VBAL 3.4.1).
+	if (isConditionalDirectiveLine(tokens, idx)) {
+		const directiveHover = resolveConditionalConstantHover(source, name, span);
+		if (directiveHover) {
+			return directiveHover;
+		}
 	}
 
 	// User symbol declared in the current module (live, no save required).
@@ -256,16 +294,18 @@ export function resolveHover(
 		};
 	}
 
-	// Built-in VBA runtime function/statement (MsgBox, Left, CLng, RGB, ...).
-	const runtime = resolveRuntimeFunction(name);
+	// Built-in VBA runtime function/statement (MsgBox, Left, Left$, CLng, RGB, ...).
+	const runtime = (suffixedName ? resolveRuntimeFunction(suffixedName) : undefined)
+		?? resolveRuntimeFunction(name);
 	if (runtime) {
 		return {
 			signature: runtime.signature,
 			details: [t('vba.hover.runtimeSymbol', { kind: localizedMemberKind(runtime.kind) })],
-			span,
+			span: runtime.name.endsWith('$') && suffixedSpan ? suffixedSpan : span,
 			// A developer-supplied description still overrides the reference
 			// summary, the way it does for every other documented symbol.
-			documentation: externalDocMarkdown(ctx, name)
+			documentation: externalDocMarkdown(ctx, runtime.name)
+				?? externalDocMarkdown(ctx, name)
 				?? runtimeReferenceMarkdown(runtime.name, runtime.kind),
 		};
 	}
@@ -284,10 +324,108 @@ export function resolveHover(
 		};
 	}
 
+	// Built-in library and module qualifiers (`VBA`, `Excel`, `Word`, `Office`,
+	// `Strings`, `Constants`, `VbMsgBoxResult`, ...). Placed last so declared
+	// variables, project modules, globals, and runtime symbols win first.
+	if (name.toLowerCase() === 'vba') {
+		return {
+			signature: 'VBA',
+			details: [t('vba.completion.type.typeLibraryQualifier')],
+			span,
+		};
+	}
+	const hostLibrary = resolveHostLibraryName(name, ctx.model);
+	if (hostLibrary) {
+		return {
+			signature: hostLibrary,
+			details: [t('vba.completion.type.typeLibraryQualifier')],
+			span,
+		};
+	}
+	const vbaEnum = resolveVbaLibraryEnum(name);
+	if (vbaEnum) {
+		return {
+			signature: vbaEnum,
+			details: [t('vba.completion.type.libraryEnum', { library: 'VBA' })],
+			span,
+		};
+	}
+	const vbaQualifier = resolveVbaLibraryQualifier(name);
+	if (vbaQualifier) {
+		return {
+			signature: vbaQualifier.name,
+			details: [t('vba.completion.vbaLibraryModule')],
+			span,
+		};
+	}
+
 	return undefined;
 }
 
 /** The reference summary for a built-in, rendered for a hover body. */
+function resolveSpecialValueHover(
+	name: string,
+	ctx: HoverContext,
+	span: Span,
+): HoverInfo | undefined {
+	const literal = resolveValueLiteral(name);
+	if (literal) {
+		return {
+			signature: `${literal.name} As ${literal.typeName}`,
+			details: [literal.detail()],
+			span,
+			documentation: literal.doc ? literal.doc() : undefined,
+		};
+	}
+	if (name.toLowerCase() === 'me') {
+		const isObjectModule = Boolean(ctx.meType || ctx.meProjectType || (ctx.moduleKind && ctx.moduleKind !== 'standard'));
+		if (!isObjectModule) {
+			return undefined;
+		}
+		const displayType = ctx.meType ? bareTypeName(ctx.meType) : (ctx.meProjectType ?? ctx.moduleName);
+		const details = [t('vba.completion.currentObjectInstance')];
+		if (ctx.meProjectType && (!displayType || ctx.meProjectType.toLowerCase() !== displayType.toLowerCase())) {
+			details.push(t('vba.hover.declaredInModule', { moduleName: ctx.meProjectType }));
+		}
+		return {
+			signature: displayType ? `Me As ${displayType}` : 'Me',
+			details,
+			span,
+		};
+	}
+	return undefined;
+}
+
+function resolveConditionalConstantHover(
+	source: string,
+	name: string,
+	span: Span,
+): HoverInfo | undefined {
+	const builtin = resolveCompilerConstant(name);
+	if (builtin) {
+		return {
+			signature: builtin.name,
+			details: [t('vba.completion.compilerConstant')],
+			span,
+			documentation: builtin.doc(),
+		};
+	}
+	const lower = name.toLowerCase();
+	const moduleConst = collectModuleConditionalConstants(source).find(
+		(entry) => entry.name.toLowerCase() === lower,
+	);
+	if (moduleConst) {
+		return {
+			signature: moduleConst.valueRaw
+				? `#Const ${moduleConst.name} = ${moduleConst.valueRaw}`
+				: `#Const ${moduleConst.name}`,
+			details: [t('vba.completion.moduleCompilerConstant')],
+			span,
+		};
+	}
+	return undefined;
+}
+
 function runtimeReferenceMarkdown(name: string, kind: string): string | undefined {
 	const description = vbaRuntimeDescription(name);
 	return description === undefined
@@ -367,6 +505,9 @@ function typeDetail(typeRef: ResolvedTypeReference, model?: HostObjectModel): st
 		case 'primitive':
 			return t('vba.hover.primitiveType');
 		case 'host':
+			if (typeRef.moduleName?.toLowerCase() === 'vba') {
+				return typeRef.detail;
+			}
 			// The type's own library, not the project's host: `Word.Document`
 			// in an Excel workbook is a Word type (issue #77). The source's
 			// own qualifier is the answer where it has one - `Word.Range`
@@ -390,20 +531,39 @@ function buildMemberHover(
 	span: Span,
 ): HoverInfo {
 	const ownerName = bareTypeName(member.owner);
+	const hostType = !!getHostType(member.owner, ctx.model);
+	const externalDoc = externalDocMarkdown(ctx, member.name, ownerName);
+	const documentation = hostType
+		? externalDoc ?? member.documentation
+		: member.documentation ?? externalDoc;
+	if (member.symbolKind === 'enum') {
+		return {
+			signature: `${ownerName}.${member.name}`,
+			details: [t('vba.completion.type.libraryEnum', { library: ownerName })],
+			span,
+			documentation,
+		};
+	}
+	if (member.symbolKind === 'module') {
+		return {
+			signature: `${ownerName}.${member.name}`,
+			details: [t('vba.completion.vbaLibraryModule')],
+			span,
+			documentation,
+		};
+	}
 	// The declared type is what the reader wants to see, chainable or not:
 	// `Value As Variant` beats a bare `Value`.
 	const declared = member.declaredType ?? member.returns;
 	const ret = declared ? ` As ${bareTypeName(declared)}` : '';
 	const call = member.kind === 'method' || member.isArray ? '()' : '';
-	const hostType = !!getHostType(member.owner, ctx.model);
-	const runtimeType = !!resolveRuntimeObject(member.owner);
+	const runtimeType = !!resolveRuntimeObject(member.owner)
+		|| Boolean(resolveRuntimeClassType(member.owner))
+		|| member.owner === 'VBA'
+		|| Boolean(resolveVbaLibraryQualifier(member.owner));
 	const signature = member.signature
 		? `${ownerName}.${member.signature}`
 		: `${ownerName}.${member.name}${call}${ret}`;
-	const externalDoc = externalDocMarkdown(ctx, member.name, ownerName);
-	const documentation = hostType
-		? externalDoc ?? member.documentation
-		: member.documentation ?? externalDoc;
 	// The read/write contract belongs on the origin line, not in the signature:
 	// `Row As Long` is the VBA declaration, "read-only" is a fact about it.
 	// A constant reached through its enumeration is an enum member, not a
@@ -453,13 +613,20 @@ function findIdentTokenIndex(tokens: VbaToken[], offset: number): number {
 	let fallback = -1;
 	for (let i = lo; i < tokens.length && tokens[i].start <= offset; i += 1) {
 		const t = tokens[i];
-		if (offset >= t.start && offset <= t.end && isIdentLike(t)) {
-			// Prefer a token that strictly contains the offset over one that only
-			// touches it at a boundary (cursor sitting between two tokens).
-			if (offset > t.start && offset < t.end) {
-				return i;
+		if (offset >= t.start && offset <= t.end) {
+			if (isIdentLike(t)) {
+				// Prefer a token that strictly contains the offset over one that only
+				// touches it at a boundary (cursor sitting between two tokens).
+				if (offset > t.start && offset < t.end) {
+					return i;
+				}
+				fallback = i;
+			} else if (t.rawText === '$' && i > 0 && isIdentLike(tokens[i - 1]) && tokens[i - 1].end === t.start) {
+				if (offset > t.start && offset <= t.end) {
+					return i - 1;
+				}
+				fallback = i - 1;
 			}
-			fallback = i;
 		}
 	}
 	return fallback;

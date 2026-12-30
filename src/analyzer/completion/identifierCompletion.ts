@@ -10,12 +10,26 @@
 // Pure analyzer code: depends only on the lexer, the symbol builder, and the
 // host model. See docs/xlide_vba_language_service_roadmap.md (Phase 6).
 
-import { tokenize } from '../lexer/tokenize';
 import type { VbaToken } from '../lexer/tokenKinds';
 import { isTypeSuffixOf, tokensWithoutLeadingLineNumber } from '../lexer/tokenHelpers';
 import { completionLineCursorContext } from './cursorContext';
+import {
+	COMPILER_CONSTANTS,
+	DECLARATION_INTRODUCERS,
+	LABEL_KEYWORDS,
+	VALUE_LITERALS,
+	collectModuleConditionalConstants,
+	isConditionalCompilationExpressionContext,
+	isConditionalConstNameContext,
+	isFinishedWord,
+	isMeCompletionContext,
+	isTypeOfOperand,
+	isValueLiteralCompletionContext,
+	statementPrefixBeforeCursor,
+} from './specialValues';
+import { hostLibraryNames } from './typeCompletion';
 import { VBA_CODE_FENCE } from '../../languageIds';
-import { HostObjectModel } from '../host/excelObjectModel';
+import { getExcelObjectModel, HostObjectModel } from '../host/excelObjectModel';
 import {
 	bareTypeName,
 	getHostConstants,
@@ -23,6 +37,7 @@ import {
 	getHostGlobals,
 	getHostType,
 	hostDisplayName,
+	resolveHostEnum,
 } from '../host/hostModel';
 import {
 	VBA_RUNTIME_CONSTANTS,
@@ -66,6 +81,7 @@ export type IdentifierCompletionKind =
 	| 'value'
 	| 'procedure'
 	| 'module'
+	| 'library'
 	| 'enum'
 	| 'enumMember'
 	| 'type'
@@ -103,6 +119,8 @@ export interface IdentifierCompletionContext {
 	moduleName?: string;
 	/** Workbook-project role of the module being edited. */
 	moduleKind?: ModuleSymbolKind;
+	/** Qualified host type that `Me` denotes inside the current object module. */
+	meType?: string;
 	/** Include host-injected globals (default true). */
 	includeGlobals?: boolean;
 	/** Include built-in VBA runtime functions (default true). */
@@ -114,35 +132,6 @@ export interface IdentifierCompletionContext {
 // Trailing type-suffix characters are ASCII, but the name before them is not:
 // an identifier completion named in Cyrillic or Thai was dropped from the list.
 const IDENT_RE = /^[\p{L}_][\p{L}\p{M}\p{N}_]*[$%&!#@^]?$/u;
-
-/**
- * Keywords after which the user is naming a NEW declaration rather than
- * referencing an existing object; suggesting existing identifiers there is
- * wrong (MS-VBAL 5.2/5.3 declarations).
- */
-const DECLARATION_INTRODUCERS = new Set([
-	'dim',
-	'const',
-	'redim',
-	'static',
-	'public',
-	'private',
-	'friend',
-	'global',
-	'withevents',
-	'sub',
-	'function',
-	'property',
-	'type',
-	'enum',
-	'declare',
-	'event',
-]);
-
-/** Keywords whose operand is a label or line number. */
-const LABEL_KEYWORDS = new Set(['goto', 'gosub', 'resume']);
-
-const BOOLEAN_LITERAL_NAMES = ['True', 'False'] as const;
 
 /**
  * Resolves the identifier completions available at `offset`. Returns an empty
@@ -218,13 +207,26 @@ function identifierCompletionsAt(
 		}
 		if (isIdentLike(before)) {
 			const lower = before.rawText.toLowerCase();
-			if (lower === 'as' || lower === 'new') {
+			if (lower === 'as' || lower === 'new' || lower === 'implements') {
 				return []; // type position
 			}
 			if (DECLARATION_INTRODUCERS.has(lower)) {
 				return []; // naming a new declaration
 			}
 		}
+	}
+
+	const statementPrefix = statementPrefixBeforeCursor(tokens, last, cursor.statementStart);
+
+	// `TypeOf <expr> Is <Type>` is a type position owned by typeCompletion.
+	if (before && isIdentLike(before) && before.rawText.toLowerCase() === 'is'
+		&& isTypeOfOperand(statementPrefix, statementPrefix.length - 1)) {
+		return [];
+	}
+
+	// `#Const <name>` before `=` is naming a new conditional constant.
+	if (isConditionalConstNameContext(statementPrefix)) {
+		return [];
 	}
 
 	const lowerPartial = partial.toLowerCase();
@@ -249,15 +251,72 @@ function identifierCompletionsAt(
 		});
 	};
 
-	if (isBooleanLiteralCompletionContext(tokens, last)) {
-		for (const literalName of BOOLEAN_LITERAL_NAMES) {
+	// Conditional compilation directives (`#If`, `#ElseIf`, `#Const name = `)
+	// only admit predefined compiler constants, `#Const` declarations, and
+	// non-object value literals (MS-VBAL 3.4.1).
+	if (isConditionalCompilationExpressionContext(statementPrefix)) {
+		if (isValueLiteralCompletionContext(tokens, last, statementPrefix)) {
+			for (const constant of COMPILER_CONSTANTS) {
+				add(
+					constant.name,
+					'constant',
+					() => t('vba.completion.compilerConstant'),
+					() => `**${t('vba.completion.compilerConstant')}**\n\n${VBA_CODE_FENCE}\n${constant.name}\n\`\`\`\n\n${constant.doc()}`,
+					false,
+				);
+			}
+			for (const modConst of collectModuleConditionalConstants(source)) {
+				add(
+					modConst.name,
+					'constant',
+					() => t('vba.completion.moduleCompilerConstant'),
+					() => `**${t('vba.completion.moduleCompilerConstant')}**\n\n${VBA_CODE_FENCE}\n#Const ${modConst.name}${modConst.valueRaw ? ` = ${modConst.valueRaw}` : ''}\n\`\`\``,
+					false,
+				);
+			}
+			for (const literal of VALUE_LITERALS) {
+				if (!literal.allowedInConditional) {
+					continue;
+				}
+				add(
+					literal.name,
+					'value',
+					literal.detail,
+					() => {
+						const heading = `**${literal.detail()}**\n\n${VBA_CODE_FENCE}\n${literal.name}\n\`\`\``;
+						return literal.doc ? `${heading}\n\n${literal.doc()}` : heading;
+					},
+				);
+			}
+		}
+		return out;
+	}
+
+	if (isValueLiteralCompletionContext(tokens, last, statementPrefix)) {
+		for (const literal of VALUE_LITERALS) {
 			add(
-				literalName,
+				literal.name,
 				'value',
-				() => t('vba.completion.booleanLiteral'),
-				() => `**${t('vba.completion.booleanLiteral')}**\n\n${VBA_CODE_FENCE}\n${literalName}\n\`\`\``,
+				literal.detail,
+				() => {
+					const heading = `**${literal.detail()}**\n\n${VBA_CODE_FENCE}\n${literal.name}\n\`\`\``;
+					return literal.doc ? `${heading}\n\n${literal.doc()}` : heading;
+				},
 			);
 		}
+	}
+
+	if (ctx.moduleKind && ctx.moduleKind !== 'standard' && isMeCompletionContext(tokens, last, statementPrefix)) {
+		const meDisplayType = ctx.meType ? bareTypeName(ctx.meType) : ctx.moduleName;
+		add(
+			'Me',
+			'global',
+			() => meDisplayType
+				? t('vba.completion.objectOfType', { type: meDisplayType })
+				: t('vba.completion.currentObjectInstance'),
+			() => `**${t('vba.completion.currentObjectInstance')}**\n\n${VBA_CODE_FENCE}\nMe${meDisplayType ? ` As ${meDisplayType}` : ''}\n\`\`\``,
+			false,
+		);
 	}
 
 	addInScopeSymbols(offset, getSymbols, add);
@@ -305,6 +364,13 @@ function identifierCompletionsAt(
 		for (const object of VBA_RUNTIME_OBJECTS) {
 			add(object.name, 'runtime', () => runtimeObjectDetail(object), () => runtimeObjectDocumentation(object), false);
 		}
+		add('VBA', 'library', () => t('vba.completion.type.typeLibraryQualifier'), undefined, false);
+		if (ctx.includeGlobals !== false) {
+			const libraryModel = ctx.model ?? getExcelObjectModel();
+			for (const libraryName of hostLibraryNames(libraryModel)) {
+				add(libraryName, 'library', () => t('vba.completion.type.typeLibraryQualifier'), undefined, false);
+			}
+		}
 		if (lowerPartial.length >= 2) {
 			for (const constant of VBA_RUNTIME_CONSTANTS) {
 				add(
@@ -312,18 +378,26 @@ function identifierCompletionsAt(
 					'constant',
 					() => constantDetail(t('vba.completion.vbaConstant'), constant.type),
 					() => runtimeConstantDocumentation(constant),
+					undefined,
+					constant.type ? `VBA.${constant.type}` : undefined,
 				);
 			}
 			const constantHost = hostDisplayName(ctx.model);
 			for (const constant of getHostConstants(ctx.model)) {
-				if (constant.hidden) {
+				if (constant.hidden || !constant.name.toLowerCase().startsWith(lowerPartial)) {
 					continue;
 				}
+				const constantEnum = constant.type ? resolveHostEnum(constant.type, ctx.model) : undefined;
+				const constantEnumOwner = constant.type
+					? `${constantEnum?.library ?? constantHost}.${constantEnum?.displayName ?? constant.type}`
+					: undefined;
 				add(
 					constant.name,
 					'constant',
 					() => constantDetail(t('vba.hover.hostConstant', { host: constantHost }), constant.type),
 					() => hostConstantDocumentation(constantHost, constant),
+					undefined,
+					constantEnumOwner,
 				);
 			}
 		}
@@ -380,11 +454,6 @@ function addInScopeSymbols(
 	}
 }
 
-/** Closed bracketed names are words here, including when the lexer accepts an unfinished bracket. */
-function isFinishedWord(token: VbaToken): boolean {
-	return isIdentLike(token) || (token.kind === 'bracketedIdentifier' && token.rawText.endsWith(']'));
-}
-
 /**
  * Whether the word the caret has moved past leaves no expression to start:
  * a name being declared (`Dim first, second `, `Sub Test(ByVal value `), a
@@ -410,24 +479,6 @@ function finishedWordEndsList(tokens: readonly VbaToken[], last: number, stateme
 	const typeOf = before === 'is' && isTypeOfOperand(statement, name - 1);
 	return LABEL_KEYWORDS.has(word) || LABEL_KEYWORDS.has(before) || before === 'as' || before === 'new'
 		|| word === 'implements' || before === 'implements' || typeOf;
-}
-
-/** Whether the `Is` at `is` belongs to a `TypeOf x Is` test, not an object comparison. */
-function isTypeOfOperand(statement: readonly VbaToken[], is: number): boolean {
-	let depth = 0;
-	for (let i = is - 1; i >= 0; i -= 1) {
-		const word = statement[i].rawText.toLowerCase();
-		if (word === ')') {
-			depth += 1;
-		} else if (word === '(' && depth > 0) {
-			depth -= 1;
-		} else if (depth === 0 && word === 'typeof') {
-			return true;
-		} else if (depth === 0 && /^(and|or|xor|not|eqv|imp|is|then|\(|,|=)$/.test(word)) {
-			return false;
-		}
-	}
-	return false;
 }
 
 /**
@@ -462,37 +513,6 @@ function inDeclaredNames(statement: readonly VbaToken[]): boolean {
 		}
 	}
 	return !value && (depth === 0 || (parameters && depth === 1));
-}
-
-function isBooleanLiteralCompletionContext(
-	tokens: readonly ReturnType<typeof tokenize>[number][],
-	previousIndex: number,
-): boolean {
-	if (previousIndex < 0) {
-		return false;
-	}
-	const before = tokens[previousIndex];
-	if (!before || before.kind === 'newline' || before.kind === 'colon') {
-		return false;
-	}
-	if (before.kind === 'operator') {
-		return true;
-	}
-	if (before.kind === 'punctuation') {
-		return before.rawText === ',' || before.rawText === '(' || before.rawText === ';';
-	}
-	if (isIdentLike(before)) {
-		const lower = before.rawText.toLowerCase();
-		return lower === 'if' ||
-			lower === 'elseif' ||
-			lower === 'case' ||
-			lower === 'while' ||
-			lower === 'until' ||
-			lower === 'not' ||
-			lower === 'and' ||
-			lower === 'or';
-	}
-	return false;
 }
 
 function addProjectProcedures(
