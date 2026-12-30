@@ -97,9 +97,9 @@ import {
 	checkUnreachableCode,
 	checkUnusedDeclarations,
 	checkUnusedLabels,
-	checkUnusedParameters,
 	checkUnusedPrivateProcedures,
 } from './rules/deadCode';
+import { checkUnusedParameters } from './rules/unusedParameters';
 import { checkDocComments } from './rules/docComments';
 import { checkEmptyStringLiterals } from './rules/emptyStringLiteral';
 
