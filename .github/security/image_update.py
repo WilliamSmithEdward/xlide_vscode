@@ -263,7 +263,7 @@ def body(path: str, moved: str, pin: Pin) -> str:
 
 def prepare(root: Path, out: Path, base_sha: str, fetch: Fetch = http_get,
             now: dt.datetime | None = None) -> bool:
-    now = now or dt.datetime.now(dt.timezone.utc)
+    now = now or dt.datetime.now(dt.UTC)
     proposals = []
     for path in pin_files(root):
         text = (root / path).read_text(encoding="utf-8")
