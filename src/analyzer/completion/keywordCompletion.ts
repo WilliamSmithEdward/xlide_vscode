@@ -10,6 +10,14 @@ import { t } from '../i18n';
 import { VbaToken } from '../lexer/tokenKinds';
 import { completionLineCursorContext } from './cursorContext';
 import {
+	isConditionalCompilationExpressionContext,
+	isExpressionInfixContext,
+	isSetAssignmentValueContext,
+	isTypeOfNeedsIsContext,
+	isValueLiteralCompletionContext,
+	statementPrefixBeforeCursor,
+} from './specialValues';
+import {
 	openSmartBlockClosersBefore,
 	VBA_BLOCK_INDENT_UNIT,
 	type VbaSmartBlockLayout,
@@ -324,6 +332,36 @@ const SET_ASSIGNMENT_SNIPPETS: readonly KeywordSpec[] = [
 	snippet('New', 'New ${1:ClassName}', () => t('vba.completion.keyword.objectCreationExpression')),
 ];
 
+const TYPEOF_IS_SNIPPETS: readonly KeywordSpec[] = [
+	keyword('Is', () => t('vba.completion.keyword.isOperator')),
+];
+
+const CONDITIONAL_PREFIX_SNIPPETS: readonly KeywordSpec[] = [
+	keyword('Not', () => t('vba.completion.keyword.logicalNot')),
+];
+
+const EXPRESSION_PREFIX_SNIPPETS: readonly KeywordSpec[] = [
+	keyword('Not', () => t('vba.completion.keyword.logicalNot')),
+	keyword('TypeOf', () => t('vba.completion.keyword.typeOfOperator')),
+	keyword('AddressOf', () => t('vba.completion.keyword.addressOfOperator')),
+	snippet('New', 'New ${1:ClassName}', () => t('vba.completion.keyword.objectCreationExpression')),
+];
+
+const CONDITIONAL_INFIX_SNIPPETS: readonly KeywordSpec[] = [
+	keyword('And', () => t('vba.completion.keyword.logicalAnd')),
+	keyword('Or', () => t('vba.completion.keyword.logicalOr')),
+	keyword('Xor', () => t('vba.completion.keyword.logicalXor')),
+	keyword('Eqv', () => t('vba.completion.keyword.logicalEqv')),
+	keyword('Imp', () => t('vba.completion.keyword.logicalImp')),
+	keyword('Mod', () => t('vba.completion.keyword.modOperator')),
+	keyword('Like', () => t('vba.completion.keyword.likeOperator')),
+];
+
+const EXPRESSION_INFIX_SNIPPETS: readonly KeywordSpec[] = [
+	keyword('Is', () => t('vba.completion.keyword.isOperator')),
+	...CONDITIONAL_INFIX_SNIPPETS,
+];
+
 const RESUME_SNIPPETS: readonly KeywordSpec[] = [
 	keyword('Next', 'Resume Next'),
 ];
@@ -462,8 +500,18 @@ export function resolveKeywordCompletions(
 		}
 		return { items: [], exclusive: false };
 	}
+	const statementPrefix = statementPrefixBeforeCursor(ctx.prefix, ctx.prefix.length - 1, ctx.statementStart);
+	if (isTypeOfNeedsIsContext(statementPrefix, canEndExpression)) {
+		const isResult = completeNarrow(TYPEOF_IS_SNIPPETS, ctx.partial);
+		if (isResult.items.length > 0) {
+			return isResult;
+		}
+	}
 	if (isThenContext(ctx)) {
-		return completeNarrow(THEN_SNIPPETS, ctx.partial);
+		const thenResult = completeNarrow(THEN_SNIPPETS, ctx.partial);
+		if (thenResult.items.length > 0) {
+			return thenResult;
+		}
 	}
 	if (first === 'resume' && ctx.prefix.length === 1) {
 		return complete(RESUME_SNIPPETS, ctx.partial, false);
@@ -488,10 +536,16 @@ export function resolveKeywordCompletions(
 	}
 	const forCountingCompletion = forCountingCompletionKind(ctx);
 	if (forCountingCompletion === 'to') {
-		return completeNarrow(FOR_TO_SNIPPETS, ctx.partial);
+		const toResult = completeNarrow(FOR_TO_SNIPPETS, ctx.partial);
+		if (toResult.items.length > 0) {
+			return toResult;
+		}
 	}
 	if (forCountingCompletion === 'step') {
-		return completeNarrow(FOR_STEP_SNIPPETS, ctx.partial);
+		const stepResult = completeNarrow(FOR_STEP_SNIPPETS, ctx.partial);
+		if (stepResult.items.length > 0) {
+			return stepResult;
+		}
 	}
 	if (first === 'redim' && ctx.prefix.length === 1) {
 		return complete(REDIM_SNIPPETS, ctx.partial, false);
@@ -503,20 +557,41 @@ export function resolveKeywordCompletions(
 	if (isDeclarationAsContext(ctx) || isParameterAsContext(ctx) || isReturnAsContext(ctx)) {
 		return complete(AS_SNIPPETS, ctx.partial, false);
 	}
-	if (isSetNewContext(ctx)) {
+	if (isSetAssignmentValueContext(statementPrefix)) {
 		return complete(SET_ASSIGNMENT_SNIPPETS, ctx.partial, false);
 	}
 	if (first === '#') {
 		if (second === 'end') {
 			return complete(DIRECTIVE_END_SNIPPETS, ctx.partial, true);
 		}
-		if (ctx.prefix.length > 1) {
-			return { items: [], exclusive: false };
+		if (ctx.prefix.length === 1) {
+			return complete(directiveSnippets(blockLayout), ctx.partial, true);
 		}
-		return complete(directiveSnippets(blockLayout), ctx.partial, true);
 	}
 	if (ctx.prefix.length === 1 && isAccessModifier(first)) {
 		return complete(modifierSnippets(blockLayout), ctx.partial, true);
+	}
+	if (ctx.partial.length > 0 && statementPrefix.length > 0) {
+		const inConditional = isConditionalCompilationExpressionContext(statementPrefix);
+		if (isValueLiteralCompletionContext(ctx.prefix, ctx.prefix.length - 1, statementPrefix)) {
+			const prefixResult = complete(
+				inConditional ? CONDITIONAL_PREFIX_SNIPPETS : EXPRESSION_PREFIX_SNIPPETS,
+				ctx.partial,
+				false,
+			);
+			if (prefixResult.items.length > 0) {
+				return prefixResult;
+			}
+		} else if (isExpressionInfixContext(statementPrefix, inConditional, canEndExpression)) {
+			const infixResult = complete(
+				inConditional ? CONDITIONAL_INFIX_SNIPPETS : EXPRESSION_INFIX_SNIPPETS,
+				ctx.partial,
+				false,
+			);
+			if (infixResult.items.length > 0) {
+				return infixResult;
+			}
+		}
 	}
 	if (ctx.atStatementStart) {
 		// Ordinary symbol prefixes cannot match any context-sensitive block row.
@@ -836,10 +911,6 @@ function isReturnAsContext(ctx: CompletionContext): boolean {
 		return false;
 	}
 	return !containsWord(ctx.prefix.slice(close + 1), 'as');
-}
-
-function isSetNewContext(ctx: CompletionContext): boolean {
-	return word(ctx.prefix[0]) === 'set' && ctx.prefix[ctx.prefix.length - 1]?.rawText === '=';
 }
 
 function hasProcedureHeaderBefore(tokens: readonly VbaToken[], openIndex: number): boolean {

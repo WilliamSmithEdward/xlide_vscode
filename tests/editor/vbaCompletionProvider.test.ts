@@ -515,4 +515,57 @@ describe('special VBA literal and Me completions (#1944)', () => {
             setAnalyzerMessages(null);
         }
     });
+
+    it('offers New in variable As declarations and omits it where As New is invalid', async () => {
+        for (const validLine of ['Dim c As Ne', 'Private c As Ne', 'ReDim c(1 To 5) As Ne']) {
+            const result = await request(validLine);
+            const item = result.items.find((candidate) => candidate.label === 'New');
+            expect(item, validLine).toBeDefined();
+            expect(item?.insertText).toBe('New');
+            expect(item?.sortText).toBe('0:New');
+        }
+        for (const [line, prelude] of [
+            ['Sub Foo(ByVal c As Ne', ''],
+            ['Function Foo() As Ne', ''],
+            ['Const C As Ne', 'Sub Demo()\n'],
+            ['Dim WithEvents c As Ne', ''],
+        ]) {
+            const result = await request(line, {}, undefined, prelude);
+            expect(result.items.find((candidate) => candidate.label === 'New'), line).toBeUndefined();
+        }
+    });
+
+    it('offers Nothing on space after Is and prioritizes it in Set and Is contexts', async () => {
+        const spaceIs = await prepareRequest('If obj Is ', {}, undefined, 'Sub Demo()\nDim obj As Object\n').run(' ');
+        expect(spaceIs.items.map((item) => item.label)).toEqual(['Nothing']);
+        expect(spaceIs.items[0]?.sortText).toBe('0:Nothing');
+
+        const typedIs = await request('If obj Is No', {}, undefined, 'Sub Demo()\nDim obj As Object\n');
+        expect(typedIs.items.find((item) => item.label === 'Nothing')?.sortText).toBe('0:Nothing');
+
+        const typedSet = await request('Set obj = No', {}, undefined, 'Sub Demo()\nDim obj As Object\n');
+        expect(typedSet.items.find((item) => item.label === 'Nothing')?.sortText).toBe('0:Nothing');
+    });
+
+    it.each([
+        ['excel', 'Range'],
+        ['word', 'Document'],
+        ['powerpoint', 'Slide'],
+        ['access', 'Form'],
+    ] as const)('offers host object types after TypeOf ... Is on %s', async (host, expectedType) => {
+        const result = await prepareRequest('If TypeOf ctrl Is ', {
+            host,
+            hostModel: hostObjectModelForToken(host),
+        }, undefined, 'Sub Demo(ByVal ctrl As Object)\n').run(' ');
+        const labels = result.items.map((item) => item.label);
+        expect(labels).toContain(expectedType);
+        expect(labels).toContain('Object');
+        expect(labels).not.toContain('Long');
+        expect(labels).not.toContain('ctrl');
+    });
+
+    it('offers compiler constants inside #If directive conditions', async () => {
+        const result = await request('#If Win', {}, undefined, '');
+        expect(result.items.map((item) => item.label)).toEqual(['Win64', 'Win32', 'Win16']);
+    });
 });

@@ -14,6 +14,13 @@
 
 import * as vscode from 'vscode';
 import { assignmentValueTriggerMayComplete, completionLineCursorContext, rowEndsInContinuation } from './analyzer/completion/cursorContext';
+import {
+	asNewDeclarationDetail,
+	isAsNewDeclarationContext,
+	isObjectIsComparisonContext,
+	isSetAssignmentValueContext,
+	statementPrefixBeforeCursor,
+} from './analyzer/completion/specialValues';
 import { assignmentTargetAt, resolveAssignmentValueCompletion } from './analyzer/completion/assignmentValueCompletion';
 import { macroNameStringMayResolveAt } from './analyzer/completion/macroNames';
 import { isIdentLike, isTypeSuffixOf } from './analyzer/lexer/tokenHelpers';
@@ -414,8 +421,22 @@ export class VbaMemberCompletionProvider implements vscode.CompletionItemProvide
 		}
 
 		const fastTypes = resolveTypeCompletions(source, offset, toTypeCompletionContext(fastProjectCtx));
-		if (fastTypes.length > 0) {
-			return list(fastTypes.map((t) => this._toTypeItem(t, range)));
+		const typeStmtIndex = cursor.partialToken ? cursor.significantTokens.length - 2 : cursor.significantTokens.length - 1;
+		const typeStatementPrefix = statementPrefixBeforeCursor(cursor.significantTokens, typeStmtIndex, cursor.statementStart);
+		const offerAsNew = cursor.partial.length > 0 && 'new'.startsWith(cursor.partial.toLowerCase())
+			&& isAsNewDeclarationContext(typeStatementPrefix);
+		if (fastTypes.length > 0 || offerAsNew) {
+			const typeItems = fastTypes.map((t) => this._toTypeItem(t, range));
+			if (offerAsNew) {
+				const newItem = new vscode.CompletionItem('New', vscode.CompletionItemKind.Keyword);
+				newItem.detail = asNewDeclarationDetail();
+				newItem.insertText = 'New';
+				newItem.filterText = 'New';
+				newItem.range = range;
+				newItem.sortText = '0:New';
+				typeItems.unshift(newItem);
+			}
+			return list(typeItems);
 		}
 
 		const fastMembers = resolveMemberCompletions(source, offset, toMemberCompletionContext(fastProjectCtx));
@@ -479,12 +500,18 @@ export class VbaMemberCompletionProvider implements vscode.CompletionItemProvide
 		if (!argumentValues && (context?.triggerCharacter === '=' ||
 			(context?.triggerCharacter === ' ' && assignmentTargetAt(source, offset)))) { return list([]); }
 		// A typed space after a word (`Call `, `If `) opens no general list;
-		// Ctrl+Space still offers it there.
+		// Ctrl+Space still offers it there. After an object-comparison `Is `,
+		// offer `Nothing` directly without dumping the full identifier list.
 		const lastToken = cursor.significantTokens.at(-1);
 		const afterWord = lastToken && !cursor.partialToken
 			&& (isIdentLike(lastToken) || isTypeSuffixOf(lastToken, cursor.significantTokens.at(-2)));
+		const statementPrefix = statementPrefixBeforeCursor(cursor.significantTokens, typeStmtIndex, cursor.statementStart);
+		const prioritizeNothing = isSetAssignmentValueContext(statementPrefix) || isObjectIsComparisonContext(statementPrefix);
 		const idents = context?.triggerCharacter === ' ' && afterWord
-			? [] : resolveIdentifierCompletions(source, offset, identCtx);
+			? (isObjectIsComparisonContext(statementPrefix)
+				? resolveIdentifierCompletions(source, offset, identCtx).filter((id) => id.name === 'Nothing')
+				: [])
+			: resolveIdentifierCompletions(source, offset, identCtx);
 		if (argumentValues?.enumName === 'ColorConstants') {
 		const identifiersByName = new Map(idents.map(id => [id.name.toLowerCase(), id]));
 		const prioritizedNames = new Set(argumentValues.constants.map(c => c.name.toLowerCase()));
@@ -524,7 +551,7 @@ export class VbaMemberCompletionProvider implements vscode.CompletionItemProvide
 			unfilteredIdentifiers ??= new Map(resolveIdentifierCompletions(source, document.offsetAt(range.start), identCtx)
 				.map(id => [id.name.toLowerCase(), id]));
 			const binding = unfilteredIdentifiers.get(name.toLowerCase());
-			return Boolean(binding && !(argumentValues?.origin === 'source' && (binding.kind === 'module'
+			return Boolean(binding && binding.kind !== 'library' && !(argumentValues?.origin === 'source' && (binding.kind === 'module'
 				|| binding.kind === 'enum' && binding.enumOwner?.toLowerCase() === argumentValues.qualifiedEnumName?.toLowerCase())));
 		};
 		const matchesEnum = (id: IdentifierCompletion) => argumentValues?.origin !== 'host' && argumentValues?.origin !== 'runtime' && id.detail === `${argumentValues?.enumName} member`
@@ -549,7 +576,13 @@ export class VbaMemberCompletionProvider implements vscode.CompletionItemProvide
 				},
 			),
 			...idents.filter(id => !preferred.has(id.name.toLowerCase()) || !matchesEnum(id))
-				.map((id) => this._toIdentItem(id, range, shouldInsertParens)),
+				.map((id) => {
+					const item = this._toIdentItem(id, range, shouldInsertParens);
+					if (prioritizeNothing && id.name === 'Nothing' && id.kind === 'value') {
+						item.sortText = '0:Nothing';
+					}
+					return item;
+				}),
 			...keywords.items.map((item) => this._toKeywordItem(item, range, document, indentUnit)),
 		]);
 	}
@@ -876,6 +909,7 @@ export class VbaMemberCompletionProvider implements vscode.CompletionItemProvide
 			case 'procedure':
 				return vscode.CompletionItemKind.Method;
 			case 'module':
+			case 'library':
 				return vscode.CompletionItemKind.Module;
 			case 'runtime':
 				return vscode.CompletionItemKind.Function;

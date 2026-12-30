@@ -65,7 +65,6 @@ export function registerVbaMemberCompletion(
 			'#',
 			'"',
 			'@',
-			'=',
 		),
 		vscode.workspace.onDidChangeTextDocument((event) => {
 			// Deliver dirty-state and save/revert events (contentChanges.length === 0)

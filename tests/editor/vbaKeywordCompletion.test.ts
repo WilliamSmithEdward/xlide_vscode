@@ -546,3 +546,65 @@ describe('keyword completion - suppressed positions', () => {
 		expect(resolveKeywordCompletions(src, at(src, 'x = ')).items).toEqual([]);
 	});
 });
+
+describe('keyword completion - TypeOf Is, single-line Set, and expression operators (#1944)', () => {
+	it('offers Is after TypeOf <expr> and Then once Is <Type> is present', () => {
+		const needsIs = resolveKeywordCompletions('Sub T()\n    If TypeOf ctrl ', at('Sub T()\n    If TypeOf ctrl ', 'ctrl '));
+		expect(needsIs.exclusive).toBe(true);
+		expect(needsIs.items.map((item) => item.label)).toEqual(['Is']);
+
+		const typingIs = resolveKeywordCompletions('Sub T()\n    If TypeOf ctrl I', at('Sub T()\n    If TypeOf ctrl I', 'ctrl I'));
+		expect(typingIs.exclusive).toBe(true);
+		expect(typingIs.items.map((item) => item.label)).toEqual(['Is']);
+
+		const afterType = resolveKeywordCompletions('Sub T()\n    If TypeOf ctrl Is Range ', at('Sub T()\n    If TypeOf ctrl Is Range ', 'Range '));
+		expect(afterType.exclusive).toBe(true);
+		expect(afterType.items.map((item) => item.label)).toEqual(['Then']);
+	});
+
+	it('offers New in single-line If ... Then Set and Else Set assignments', () => {
+		const thenSet = resolveKeywordCompletions('Sub T()\n    If ok Then Set obj = ', at('Sub T()\n    If ok Then Set obj = ', 'Set obj = '));
+		expect(thenSet.exclusive).toBe(false);
+		expect(thenSet.items.map((item) => item.label)).toEqual(['New']);
+
+		const elseSet = resolveKeywordCompletions('Sub T()\n    If ok Then x = 1 Else Set obj = ', at('Sub T()\n    If ok Then x = 1 Else Set obj = ', 'Set obj = '));
+		expect(elseSet.exclusive).toBe(false);
+		expect(elseSet.items.map((item) => item.label)).toEqual(['New']);
+	});
+
+	it.each([
+		['Sub T()\n    If No', 'If No', 'Not'],
+		['Sub T()\n    If Type', 'If Type', 'TypeOf'],
+		['Sub T()\n    SetTimer 0, 0, 100, Addr', 'Addr', 'AddressOf'],
+		['Sub T()\n    SomeMethod Ne', 'SomeMethod Ne', 'New'],
+		['Sub T()\n    Call Foo(Ne', 'Foo(Ne', 'New'],
+		['#If No', '#If No', 'Not'],
+	])('offers expression-prefix keyword %s -> %s when typing a prefix', (src, marker, expected) => {
+		const result = resolveKeywordCompletions(src, at(src, marker));
+		expect(result.exclusive).toBe(false);
+		expect(result.items.map((item) => item.label)).toContain(expected);
+	});
+
+	it.each([
+		['Sub T()\n    If obj I', 'obj I', 'Is'],
+		['Sub T()\n    If value > 0 An', '0 An', 'And'],
+		['Sub T()\n    If a Or', 'a Or', 'Or'],
+		['Sub T()\n    If a Xo', 'a Xo', 'Xor'],
+		['Sub T()\n    If a Eq', 'a Eq', 'Eqv'],
+		['Sub T()\n    If a Im', 'a Im', 'Imp'],
+		['Sub T()\n    x = a Mo', 'a Mo', 'Mod'],
+		['Sub T()\n    If s Li', 's Li', 'Like'],
+		['Sub T()\n    SomeMethod a An', 'a An', 'And'],
+		['#If VBA7 An', 'VBA7 An', 'And'],
+	])('offers expression-infix keyword %s -> %s when typing a prefix', (src, marker, expected) => {
+		const result = resolveKeywordCompletions(src, at(src, marker));
+		expect(result.exclusive).toBe(false);
+		expect(result.items.map((item) => item.label)).toContain(expected);
+	});
+
+	it('does not offer object-only operators inside #If or infix operators as first call arguments', () => {
+		expect(labels('#If Type', '#If Type')).not.toContain('TypeOf');
+		expect(labels('#If VBA7 I', 'VBA7 I')).not.toContain('Is');
+		expect(labels('Sub T()\n    SomeMethod An', 'SomeMethod An')).not.toContain('And');
+	});
+});

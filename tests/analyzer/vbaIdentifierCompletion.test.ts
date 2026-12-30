@@ -693,4 +693,57 @@ describe('identifier completion - special literals and Me (#1944)', () => {
 			expect(names(src, line, classCtx), line).not.toContain('Me');
 		}
 	});
+
+	it('offers built-in compiler constants and module #Const declarations inside #If/#ElseIf/#Const expressions', () => {
+		const src = '#Const DEBUG_BUILD = 1\n#If \n#End If\n';
+		const got = resolveIdentifierCompletions(src, at(src, '#If '));
+		const byName = new Map(got.map((item) => [item.name, item]));
+		for (const name of ['VBA7', 'VBA6', 'Win64', 'Win32', 'Win16', 'Mac', 'DEBUG_BUILD', 'True', 'False', 'Empty', 'Null']) {
+			expect(byName.has(name), name).toBe(true);
+		}
+		expect(byName.get('VBA7')?.kind).toBe('constant');
+		expect(byName.get('VBA7')?.detail).toBe('VBA compiler constant');
+		expect(byName.get('DEBUG_BUILD')?.detail).toBe('Module #Const');
+		expect(byName.has('Nothing')).toBe(false);
+		expect(byName.has('MsgBox')).toBe(false);
+		expect(byName.has('ThisWorkbook')).toBe(false);
+
+		const filtered = names('#If VBA7 And Win\n', 'And Win');
+		expect(filtered).toEqual(['Win64', 'Win32', 'Win16']);
+		expect(names('#Const FLAG = Win\n', '= Win')).toEqual(['Win64', 'Win32', 'Win16']);
+		expect(names('#Const NEW_FLAG', 'NEW_FLAG')).toEqual([]);
+	});
+
+	it('suppresses bare identifiers in TypeOf ... Is and Implements type positions', () => {
+		expect(names('Sub T()\n    If TypeOf ctrl Is Ra\nEnd Sub\n', 'Is Ra')).toEqual([]);
+		expect(names('Implements I', 'Implements I')).toEqual([]);
+	});
+
+	it('offers bare VBA and host library qualifiers across all 4 Office hosts and respects local shadowing', () => {
+		const cases = [
+			['Excel', getExcelObjectModel()],
+			['Word', getWordObjectModel()],
+			['PowerPoint', getPowerPointObjectModel()],
+			['Access', getAccessObjectModel()],
+		] as const;
+		for (const [libName, model] of cases) {
+			const src = `Sub Test()\n    ${libName.slice(0, 2)}\nEnd Sub\n`;
+			const got = resolveIdentifierCompletions(src, at(src, libName.slice(0, 2)), { model });
+			expect(got.find((item) => item.name === libName)).toMatchObject({
+				name: libName,
+				kind: 'library',
+				callable: false,
+			});
+		}
+
+		const vbaSrc = 'Sub Test()\n    VB\nEnd Sub\n';
+		expect(resolveIdentifierCompletions(vbaSrc, at(vbaSrc, 'VB')).find((item) => item.name === 'VBA')).toMatchObject({
+			name: 'VBA',
+			kind: 'library',
+			callable: false,
+		});
+
+		const shadowedSrc = 'Sub Test()\n    Dim Excel As Long\n    Ex\nEnd Sub\n';
+		expect(resolveIdentifierCompletions(shadowedSrc, at(shadowedSrc, '    Ex')).find((item) => item.name === 'Excel')?.kind).toBe('variable');
+	});
 });

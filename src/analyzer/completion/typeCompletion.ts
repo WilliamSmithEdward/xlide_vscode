@@ -15,6 +15,7 @@
 
 import type { VbaToken } from '../lexer/tokenKinds';
 import { completionLineCursorContext } from './cursorContext';
+import { isTypeOfOperand } from './specialValues';
 import {
 	getExcelObjectModel,
 	type HostObjectModel,
@@ -122,7 +123,7 @@ function isWordToken(tok: VbaToken): boolean {
  * a type position (after `As`, `As New`, or expression `New`), or undefined
  * when it is not.
  */
-type TypePositionMode = 'declaration' | 'newDeclaration' | 'newExpression';
+type TypePositionMode = 'declaration' | 'newDeclaration' | 'newExpression' | 'typeOf' | 'implements';
 
 interface TypePosition {
 	prefix: string;
@@ -156,7 +157,9 @@ function readPartialTypeName(tokens: readonly VbaToken[], offset: number): {
 	const last = tokens[i];
 	if (last && isWordToken(last)) {
 		const lower = last.rawText.toLowerCase();
-		if (lower !== 'as' && lower !== 'new') {
+		const isTypeOfIsToken = lower === 'is' && isTypeOfOperand(tokens, i);
+		const isImplementsToken = i === 0 && lower === 'implements';
+		if (lower !== 'as' && lower !== 'new' && !isTypeOfIsToken && !isImplementsToken) {
 			// A name followed by a space or a continuation is finished, and
 			// offering it again would write `As Long Long` (#1527).
 			if (last.end !== offset) { return undefined; }
@@ -200,8 +203,15 @@ function detectTypePosition(tokens: readonly VbaToken[], offset: number): TypePo
 		return undefined;
 	}
 
-	if (tokens[i].rawText.toLowerCase() === 'as') {
+	const keywordLower = tokens[i].rawText.toLowerCase();
+	if (keywordLower === 'as') {
 		return { ...partial, mode: 'declaration' };
+	}
+	if (keywordLower === 'is' && isTypeOfOperand(tokens, i)) {
+		return { ...partial, mode: 'typeOf' };
+	}
+	if (keywordLower === 'implements' && i === 0) {
+		return { ...partial, mode: 'implements' };
 	}
 	return undefined;
 }
@@ -479,7 +489,7 @@ function hostLibraryIndex(model: HostObjectModel): Map<string, HostLibraryIndex>
 	return libraries;
 }
 
-function hostLibraryNames(model: HostObjectModel): string[] {
+export function hostLibraryNames(model: HostObjectModel): string[] {
 	return [...hostLibraryIndex(model).values()].map((library) => library.name);
 }
 
@@ -561,6 +571,19 @@ function isAllowedForTypePosition(
 ): boolean {
 	if (mode === 'declaration') {
 		return true;
+	}
+	if (mode === 'typeOf') {
+		return candidate.kind === 'class' ||
+			candidate.kind === 'document' ||
+			candidate.kind === 'userform' ||
+			candidate.kind === 'host' ||
+			candidate.kind === 'external' ||
+			(candidate.kind === 'primitive' && candidate.name.toLowerCase() === 'object');
+	}
+	if (mode === 'implements') {
+		return candidate.kind === 'class' ||
+			candidate.kind === 'host' ||
+			candidate.kind === 'external';
 	}
 	if (mode === 'newExpression') {
 		return isNewExpressionCompletionCandidate(candidate);
@@ -666,7 +689,7 @@ function lineTypeGrammarTokens(source: string, offset: number): { tokens: VbaTok
 	const line = cursor.significantTokens;
 	let start = line.length;
 	while (start > 0 && line[start - 1].kind !== 'newline') { start--; }
-	return { tokens: line.slice(Math.max(start, line.length - 5)), offset: cursor.offset };
+	return { tokens: line.slice(start), offset: cursor.offset };
 }
 
 /**
@@ -703,7 +726,7 @@ export function resolveTypeCompletions(
 	const candidates = typeCompletionCandidates({ ...ctx, model })
 		.filter((candidate) => isAllowedForTypePosition(candidate, pos.mode))
 		.filter((candidate) => !prefix || candidate.name.toLowerCase().startsWith(prefix));
-	if (pos.mode !== 'declaration') {
+	if (pos.mode !== 'declaration' && pos.mode !== 'typeOf' && pos.mode !== 'implements') {
 		return candidates;
 	}
 	return [

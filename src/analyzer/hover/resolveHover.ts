@@ -43,6 +43,12 @@ import {
 	MemberCompletion,
 	resolveMemberCompletionNamed,
 } from '../completion/memberAccess';
+import {
+	collectModuleConditionalConstants,
+	isConditionalDirectiveLine,
+	resolveCompilerConstant,
+	resolveValueLiteral,
+} from '../completion/specialValues';
 import type { ProjectTypeName } from '../completion/typeCompletion';
 import { constantSignature } from '../completion/identifierCompletion';
 import {
@@ -173,6 +179,22 @@ export function resolveHover(
 		return undefined;
 	}
 
+	// Reserved literal identifiers (True, False, Empty, Null, Nothing) and `Me`
+	// cannot be shadowed by user declarations (MS-VBAL 3.3.5.2).
+	const specialValueHover = resolveSpecialValueHover(name, ctx, span);
+	if (specialValueHover) {
+		return specialValueHover;
+	}
+
+	// Predefined and module `#Const` conditional compilation constants inside
+	// `#If`, `#ElseIf`, and `#Const` directive lines (MS-VBAL 3.4.1).
+	if (isConditionalDirectiveLine(tokens, idx)) {
+		const directiveHover = resolveConditionalConstantHover(source, name, span);
+		if (directiveHover) {
+			return directiveHover;
+		}
+	}
+
 	// User symbol declared in the current module (live, no save required).
 	const userHover = resolveUserSymbol(source, offset, name, ctx, span);
 	if (userHover) {
@@ -288,6 +310,69 @@ export function resolveHover(
 }
 
 /** The reference summary for a built-in, rendered for a hover body. */
+function resolveSpecialValueHover(
+	name: string,
+	ctx: HoverContext,
+	span: Span,
+): HoverInfo | undefined {
+	const literal = resolveValueLiteral(name);
+	if (literal) {
+		return {
+			signature: `${literal.name} As ${literal.typeName}`,
+			details: [literal.detail()],
+			span,
+			documentation: literal.doc ? literal.doc() : undefined,
+		};
+	}
+	if (name.toLowerCase() === 'me') {
+		const isObjectModule = Boolean(ctx.meType || ctx.meProjectType || (ctx.moduleKind && ctx.moduleKind !== 'standard'));
+		if (!isObjectModule) {
+			return undefined;
+		}
+		const displayType = ctx.meType ? bareTypeName(ctx.meType) : (ctx.meProjectType ?? ctx.moduleName);
+		const details = [t('vba.completion.currentObjectInstance')];
+		if (ctx.meProjectType && (!displayType || ctx.meProjectType.toLowerCase() !== displayType.toLowerCase())) {
+			details.push(t('vba.hover.declaredInModule', { moduleName: ctx.meProjectType }));
+		}
+		return {
+			signature: displayType ? `Me As ${displayType}` : 'Me',
+			details,
+			span,
+		};
+	}
+	return undefined;
+}
+
+function resolveConditionalConstantHover(
+	source: string,
+	name: string,
+	span: Span,
+): HoverInfo | undefined {
+	const builtin = resolveCompilerConstant(name);
+	if (builtin) {
+		return {
+			signature: builtin.name,
+			details: [t('vba.completion.compilerConstant')],
+			span,
+			documentation: builtin.doc(),
+		};
+	}
+	const lower = name.toLowerCase();
+	const moduleConst = collectModuleConditionalConstants(source).find(
+		(entry) => entry.name.toLowerCase() === lower,
+	);
+	if (moduleConst) {
+		return {
+			signature: moduleConst.valueRaw
+				? `#Const ${moduleConst.name} = ${moduleConst.valueRaw}`
+				: `#Const ${moduleConst.name}`,
+			details: [t('vba.completion.moduleCompilerConstant')],
+			span,
+		};
+	}
+	return undefined;
+}
+
 function runtimeReferenceMarkdown(name: string, kind: string): string | undefined {
 	const description = vbaRuntimeDescription(name);
 	return description === undefined

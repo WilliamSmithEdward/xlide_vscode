@@ -129,13 +129,22 @@ describe('identifier completion prefix work', () => {
     });
 
     it('keeps special-literal completion bounded to the current logical line on warm modules (#1944)', () => {
-        const source = padded + '\nSub LiteralProbe(ByVal a As Variant)\nSomeMethod Em\nIf a = em\nEnd Sub';
+        const source = padded + '\nSub LiteralProbe(ByVal a As Variant)\nSomeMethod Em\nIf a = em\n#If Win\n#End If\nIf TypeOf a Is Ra\nEnd Sub';
         resolveIdentifierCompletions(source, source.lastIndexOf('canonicalvalue') + 14);
-        for (const marker of ['SomeMethod Em', 'If a = em']) {
+        for (const [marker, expected] of [
+            ['SomeMethod Em', 'Empty'],
+            ['If a = em', 'Empty'],
+            ['#If Win', 'Win64'],
+            ['If TypeOf a Is Ra', undefined],
+        ] as const) {
             resetWork();
             const offset = source.lastIndexOf(marker) + marker.length;
             const result = resolveIdentifierCompletions(source, offset);
-            expect(result.map(item => item.name), marker).toContain('Empty');
+            if (expected) {
+                expect(result.map(item => item.name), marker).toContain(expected);
+            } else {
+                expect(result, marker).toEqual([]);
+            }
             expect(work.lexedChars, marker).toBeGreaterThan(0);
             expect(work.lexedChars, marker).toBeLessThanOrEqual(120);
             expect(work.cachedCalls, marker).toBe(0);

@@ -325,3 +325,58 @@ describe('verified candidate set', () => {
 		}
 	});
 });
+
+describe('TypeOf ... Is and Implements type positions (#1944)', () => {
+	it('offers object types and library qualifiers after TypeOf <expr> Is, excluding scalars/enums/UDTs', () => {
+		const ctx = {
+			projectTypes: [
+				{ name: 'Widget', kind: 'class' as const, moduleName: 'Widget' },
+				{ name: 'Status', kind: 'enum' as const, moduleName: 'Mod1' },
+				{ name: 'Point', kind: 'userType' as const, moduleName: 'Mod1' },
+			],
+		};
+		const got = names('Sub T(ByVal ctrl As Object)\n    If TypeOf ctrl Is \nEnd Sub\n', 'Is ', ctx);
+		expect(got).toContain('Range');
+		expect(got).toContain('Object');
+		expect(got).toContain('Widget');
+		expect(got).toContain('Excel');
+		expect(got).not.toContain('Long');
+		expect(got).not.toContain('String');
+		expect(got).not.toContain('Status');
+		expect(got).not.toContain('Point');
+
+		const deep = names(
+			'Sub T(ByVal ctrl As Object)\n    If TypeOf ctrl.Parent.ActiveControl Is Ra\nEnd Sub\n',
+			'Is Ra',
+			ctx,
+		);
+		expect(deep).toContain('Range');
+
+		const qualified = names(
+			'Sub T(ByVal ctrl As Object)\n    If TypeOf ctrl Is Excel.Ra\nEnd Sub\n',
+			'Excel.Ra',
+			ctx,
+		);
+		expect(qualified).toContain('Range');
+	});
+
+	it('does not treat an ordinary object comparison Is as a type position', () => {
+		expect(resolveTypeCompletions('Sub T()\n    If obj Is Ra\nEnd Sub\n', endOf('Sub T()\n    If obj Is Ra\nEnd Sub\n', 'Is Ra'))).toEqual([]);
+	});
+
+	it('offers classes, host interfaces, and library qualifiers after Implements', () => {
+		const ctx = {
+			projectTypes: [
+				{ name: 'IRepository', kind: 'class' as const, moduleName: 'IRepository' },
+				{ name: 'Status', kind: 'enum' as const, moduleName: 'Mod1' },
+				{ name: 'Point', kind: 'userType' as const, moduleName: 'Mod1' },
+			],
+		};
+		const got = names('Option Explicit\nImplements \n', 'Implements ', ctx);
+		expect(got).toContain('IRepository');
+		expect(got).toContain('Excel');
+		expect(got).not.toContain('Long');
+		expect(got).not.toContain('Status');
+		expect(got).not.toContain('Point');
+	});
+});
