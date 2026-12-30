@@ -168,6 +168,13 @@ export const CANONICAL_VBA_COMPLETION_MESSAGES: Readonly<Record<string, string>>
 
 	// Identifier completions
 	'vba.completion.booleanLiteral': 'Boolean literal',
+	'vba.completion.emptyLiteral': 'Uninitialized Variant literal',
+	'vba.completion.nullLiteral': 'Null Variant literal',
+	'vba.completion.nothingLiteral': 'Unset object reference literal',
+	'vba.completion.emptyLiteralDoc': 'Represents an uninitialized Variant value (coerces to 0 in numeric context and "" in string context).',
+	'vba.completion.nullLiteralDoc': 'Represents a Variant containing no valid data; check with IsNull() rather than `=`.',
+	'vba.completion.nothingLiteralDoc': 'Disassociates an object variable via `Set obj = Nothing` or tests with `Is Nothing`.',
+	'vba.completion.currentObjectInstance': 'Current object instance',
 	'vba.completion.objectOfType': '{type} object',
 	'vba.completion.vbaConstant': 'VBA constant',
 	'vba.completion.procedureInModule': '{signature} in {moduleName}',

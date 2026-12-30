@@ -36,6 +36,9 @@ import { getWordObjectModel } from '../../src/analyzer/host/wordObjectModel';
 import { getExcelObjectModel } from '../../src/analyzer/host/excelObjectModel';
 import { getPowerPointObjectModel } from '../../src/analyzer/host/powerpointObjectModel';
 import { getAccessObjectModel } from '../../src/analyzer/host/accessObjectModel';
+import { setAnalyzerMessages } from '../../src/analyzer/i18n';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import type { EditorProjectContext, VbaEditorProjectContextService } from '../../src/vbaEditorProjectContext';
 
 function prepareRequest(line: string, context: EditorProjectContext = {}, column = line.length, prelude = 'Sub Demo()\n') {
@@ -447,5 +450,69 @@ describe('a class module offers its handlers beside the other items', () => {
     it('offers an Access form module no Class_ handler', async () => {
         const offered = labels(await requestAt(source, 2, 0, { moduleName: 'Form_Orders', moduleKind: 'userform', host: 'access', meType: 'Access.Form' }));
         expect(offered.filter(label => /^Class_/.test(label))).toEqual([]);
+    });
+});
+
+describe('special VBA literal and Me completions (#1944)', () => {
+    it.each(Object.keys(OFFICE_HOST_APPS) as OfficeHostApp[])('offers Empty without parens in parenless call and comparison positions on %s', async (host) => {
+        const context: EditorProjectContext = {
+            moduleName: 'Module1',
+            moduleKind: 'standard',
+            host,
+            hostModel: hostObjectModelForToken(host),
+        };
+        const callResult = await request('SomeMethod Em', context, undefined, 'Sub SomeMethod(ByVal expression As Variant)\nEnd Sub\nSub Caller()\n');
+        const callEmpty = callResult.items.find((item) => item.label === 'Empty');
+        expect(callEmpty).toBeDefined();
+        expect(callEmpty?.insertText).toBe('Empty');
+        expect(callEmpty?.detail).toBe('Uninitialized Variant literal');
+
+        const cmpResult = await request('If a = em', context, undefined, 'Sub Demo()\nDim a As Variant\n');
+        const cmpEmpty = cmpResult.items.find((item) => item.label === 'Empty');
+        expect(cmpEmpty).toBeDefined();
+        expect(cmpEmpty?.insertText).toBe('Empty');
+    });
+
+    it('offers Nothing alongside New in Set assignments', async () => {
+        const result = await request('Set obj = No', { moduleName: 'Module1', moduleKind: 'standard' }, undefined, 'Sub Demo()\nDim obj As Object\n');
+        const nothing = result.items.find((item) => item.label === 'Nothing');
+        expect(nothing).toBeDefined();
+        expect(nothing?.insertText).toBe('Nothing');
+        expect(nothing?.detail).toBe('Unset object reference literal');
+    });
+
+    it.each([
+        ['excel', { moduleName: 'ThisWorkbook', moduleKind: 'document', host: 'excel', meType: 'Excel.Workbook' }, 'Workbook object'],
+        ['word', { moduleName: 'ThisDocument', moduleKind: 'document', host: 'word', hostModel: getWordObjectModel(), meType: 'Word.Document' }, 'Document object'],
+        ['powerpoint', { moduleName: 'UserForm1', moduleKind: 'userform', host: 'powerpoint', hostModel: getPowerPointObjectModel(), meType: 'MSForms.UserForm' }, 'UserForm object'],
+        ['access', { moduleName: 'Form_Orders', moduleKind: 'userform', host: 'access', hostModel: getAccessObjectModel(), meType: 'Access.Form' }, 'Form object'],
+    ] as const)('offers Me in %s object modules and omits it in standard modules', async (_host, context, expectedDetail) => {
+        const result = await request('M', context as EditorProjectContext);
+        const me = result.items.find((item) => item.label === 'Me');
+        expect(me).toBeDefined();
+        expect(me?.insertText).toBe('Me');
+        expect(me?.detail).toBe(expectedDetail);
+
+        const standard = await request('M', { moduleName: 'Module1', moduleKind: 'standard' });
+        expect(standard.items.find((item) => item.label === 'Me')).toBeUndefined();
+    });
+
+    it('deduplicates Boolean literals cleanly and localizes Empty detail under non-English locales', async () => {
+        const jaCatalog = JSON.parse(
+            fs.readFileSync(path.resolve(__dirname, '../../locales/ja.json'), 'utf8'),
+        ) as Record<string, string>;
+        setAnalyzerMessages(jaCatalog);
+        try {
+            const boolResult = await request('flag = Tr', { moduleName: 'Module1', moduleKind: 'standard' }, undefined, 'Sub Demo()\nDim flag As Boolean\n');
+            const trues = boolResult.items.filter((item) => item.label === 'True');
+            expect(trues).toHaveLength(1);
+            expect(trues[0]?.insertText).toBeUndefined();
+
+            const emptyResult = await request('If a = em', { moduleName: 'Module1', moduleKind: 'standard' }, undefined, 'Sub Demo()\nDim a As Variant\n');
+            const empty = emptyResult.items.find((item) => item.label === 'Empty');
+            expect(empty?.detail).toBe(jaCatalog['vba.completion.emptyLiteral']);
+        } finally {
+            setAnalyzerMessages(null);
+        }
     });
 });

@@ -276,6 +276,7 @@ export function toIdentifierCompletionContext(ctx: EditorProjectContext): Identi
 		codeNameTypes: ctx.codeNameMap,
 		moduleName: ctx.moduleName,
 		moduleKind: ctx.moduleKind,
+		meType: ctx.meType,
 		projectMemberSurfaces: ctx.projectClassMembers,
 		projectProcedures: ctx.projectProcedures,
 		projectSymbols: ctx.projectSymbols,

@@ -12,7 +12,7 @@
 
 import { tokenize } from '../lexer/tokenize';
 import type { VbaToken } from '../lexer/tokenKinds';
-import { isTypeSuffixOf, tokensWithoutLeadingLineNumber } from '../lexer/tokenHelpers';
+import { isTypeSuffixOf, matchParenFrom, tokensWithoutLeadingLineNumber } from '../lexer/tokenHelpers';
 import { completionLineCursorContext } from './cursorContext';
 import { VBA_CODE_FENCE } from '../../languageIds';
 import { HostObjectModel } from '../host/excelObjectModel';
@@ -50,6 +50,7 @@ import { hasDocContent, renderDocMarkdown } from '../docs/docModel';
 import { localizedMemberKind, t } from '../i18n';
 import { vbaRuntimeDescription } from '../runtime/vbaRuntimeDocs';
 import {
+	STATEMENT_KEYWORDS,
 	isExplicitCallTargetCompletionContext,
 	isIdentLike,
 } from '../call/callContext';
@@ -103,6 +104,8 @@ export interface IdentifierCompletionContext {
 	moduleName?: string;
 	/** Workbook-project role of the module being edited. */
 	moduleKind?: ModuleSymbolKind;
+	/** Qualified host type that `Me` denotes inside the current object module. */
+	meType?: string;
 	/** Include host-injected globals (default true). */
 	includeGlobals?: boolean;
 	/** Include built-in VBA runtime functions (default true). */
@@ -142,7 +145,81 @@ const DECLARATION_INTRODUCERS = new Set([
 /** Keywords whose operand is a label or line number. */
 const LABEL_KEYWORDS = new Set(['goto', 'gosub', 'resume']);
 
-const BOOLEAN_LITERAL_NAMES = ['True', 'False'] as const;
+interface ValueLiteralSpec {
+	readonly name: string;
+	readonly detail: () => string;
+	readonly doc?: () => string;
+}
+
+/**
+ * MS-VBAL 3.3.5.2 literal-identifiers (True, False, Nothing, Empty, Null)
+ * offered as value completions in expression and argument positions.
+ */
+const VALUE_LITERALS: readonly ValueLiteralSpec[] = [
+	{ name: 'True', detail: () => t('vba.completion.booleanLiteral') },
+	{ name: 'False', detail: () => t('vba.completion.booleanLiteral') },
+	{
+		name: 'Empty',
+		detail: () => t('vba.completion.emptyLiteral'),
+		doc: () => t('vba.completion.emptyLiteralDoc'),
+	},
+	{
+		name: 'Null',
+		detail: () => t('vba.completion.nullLiteral'),
+		doc: () => t('vba.completion.nullLiteralDoc'),
+	},
+	{
+		name: 'Nothing',
+		detail: () => t('vba.completion.nothingLiteral'),
+		doc: () => t('vba.completion.nothingLiteralDoc'),
+	},
+];
+
+const VALUE_LITERAL_KEYWORDS = new Set([
+	'if',
+	'elseif',
+	'case',
+	'while',
+	'until',
+	'not',
+	'and',
+	'or',
+	'xor',
+	'eqv',
+	'imp',
+	'mod',
+	'like',
+	'to',
+	'step',
+]);
+
+const NON_CALL_BARE_CALLEES = new Set([
+	...STATEMENT_KEYWORDS,
+	'true',
+	'false',
+	'empty',
+	'null',
+	'nothing',
+	'me',
+	'debug',
+	'byval',
+	'byref',
+	'optional',
+	'paramarray',
+	'preserve',
+	'each',
+	'as',
+	'new',
+	'typeof',
+	'addressof',
+	'on',
+	'option',
+	'explicit',
+	'base',
+	'compare',
+	'binary',
+	'text',
+]);
 
 /**
  * Resolves the identifier completions available at `offset`. Returns an empty
@@ -249,15 +326,33 @@ function identifierCompletionsAt(
 		});
 	};
 
-	if (isBooleanLiteralCompletionContext(tokens, last)) {
-		for (const literalName of BOOLEAN_LITERAL_NAMES) {
+	const statementPrefix = statementPrefixBeforeCursor(tokens, last, cursor.statementStart);
+
+	if (isValueLiteralCompletionContext(tokens, last, statementPrefix)) {
+		for (const literal of VALUE_LITERALS) {
 			add(
-				literalName,
+				literal.name,
 				'value',
-				() => t('vba.completion.booleanLiteral'),
-				() => `**${t('vba.completion.booleanLiteral')}**\n\n${VBA_CODE_FENCE}\n${literalName}\n\`\`\``,
+				literal.detail,
+				() => {
+					const heading = `**${literal.detail()}**\n\n${VBA_CODE_FENCE}\n${literal.name}\n\`\`\``;
+					return literal.doc ? `${heading}\n\n${literal.doc()}` : heading;
+				},
 			);
 		}
+	}
+
+	if (ctx.moduleKind && ctx.moduleKind !== 'standard' && isMeCompletionContext(tokens, last, statementPrefix)) {
+		const meDisplayType = ctx.meType ? bareTypeName(ctx.meType) : ctx.moduleName;
+		add(
+			'Me',
+			'global',
+			() => meDisplayType
+				? t('vba.completion.objectOfType', { type: meDisplayType })
+				: t('vba.completion.currentObjectInstance'),
+			() => `**${t('vba.completion.currentObjectInstance')}**\n\n${VBA_CODE_FENCE}\nMe${meDisplayType ? ` As ${meDisplayType}` : ''}\n\`\`\``,
+			false,
+		);
 	}
 
 	addInScopeSymbols(offset, getSymbols, add);
@@ -464,35 +559,177 @@ function inDeclaredNames(statement: readonly VbaToken[]): boolean {
 	return !value && (depth === 0 || (parameters && depth === 1));
 }
 
-function isBooleanLiteralCompletionContext(
+function isSingleLineIfBranchSeparator(tokens: readonly VbaToken[], index: number): boolean {
+	const token = tokens[index];
+	if (!token || !/^(then|else)$/i.test(token.rawText)) {
+		return false;
+	}
+	const prevRaw = index > 0 ? tokens[index - 1].rawText : undefined;
+	return prevRaw !== '.' && prevRaw !== '!';
+}
+
+function statementPrefixBeforeCursor(
+	tokens: readonly VbaToken[],
+	previousIndex: number,
+	statementStart: number,
+): readonly VbaToken[] {
+	if (previousIndex < 0) {
+		return [];
+	}
+	const before = tokens[previousIndex];
+	if (!before || before.kind === 'newline' || before.kind === 'colon' || isSingleLineIfBranchSeparator(tokens, previousIndex)) {
+		return [];
+	}
+	let first = previousIndex;
+	while (
+		first > 0 &&
+		tokens[first - 1].start >= statementStart &&
+		!isSingleLineIfBranchSeparator(tokens, first - 1)
+	) {
+		first -= 1;
+	}
+	return tokensWithoutLeadingLineNumber(tokens.slice(first, previousIndex + 1));
+}
+
+function inDeclaredNameBeforeCursor(statement: readonly VbaToken[]): boolean {
+	if (statement.length === 0 || !DECLARATION_INTRODUCERS.has(statement[0].rawText.toLowerCase())) {
+		return false;
+	}
+	const procedure = statement.some((token) => /^(sub|function|property|declare|event)$/i.test(token.rawText));
+	let depth = 0;
+	let parameters = false;
+	let value = false;
+	for (const token of statement) {
+		if (token.rawText === '(') {
+			depth += 1;
+			if (procedure && depth === 1 && !parameters) {
+				parameters = true;
+				value = false;
+			}
+		} else if (token.rawText === ')') {
+			depth -= 1;
+			if (parameters && depth === 0) {
+				value = false;
+			}
+		} else if (depth === 0 || (parameters && depth === 1)) {
+			if (token.rawText === ',') {
+				value = false;
+			} else if (token.rawText === '=') {
+				value = true;
+			}
+		}
+	}
+	return !value && (depth === 0 || (parameters && depth === 1));
+}
+
+function isParenlessCallCalleePrefix(statement: readonly VbaToken[]): boolean {
+	if (statement.length === 0) {
+		return false;
+	}
+	let i = 0;
+	let isMember = false;
+	if (statement[i].rawText === '.') {
+		isMember = true;
+		i += 1;
+	}
+	if (i >= statement.length || !isFinishedWord(statement[i])) {
+		return false;
+	}
+	const headLower = statement[i].rawText.toLowerCase();
+	if (!isMember && statement.length === 1) {
+		return !NON_CALL_BARE_CALLEES.has(headLower);
+	}
+	if (!isMember && NON_CALL_BARE_CALLEES.has(headLower) && headLower !== 'me' && headLower !== 'debug') {
+		return false;
+	}
+	i += 1;
+	while (i < statement.length) {
+		const tok = statement[i];
+		if (tok.rawText === '(') {
+			const close = matchParenFrom(statement, i);
+			const nextRaw = close >= 0 ? statement[close + 1]?.rawText : undefined;
+			if (close < 0 || (nextRaw !== '.' && nextRaw !== '!' && nextRaw !== '(')) {
+				return false;
+			}
+			i = close + 1;
+			continue;
+		}
+		if (tok.rawText === '.' || tok.rawText === '!') {
+			const member = statement[i + 1];
+			if (!member || !isFinishedWord(member)) {
+				return false;
+			}
+			isMember = true;
+			i += 2;
+			continue;
+		}
+		return false;
+	}
+	return isMember;
+}
+
+function isValueLiteralCompletionContext(
 	tokens: readonly ReturnType<typeof tokenize>[number][],
 	previousIndex: number,
+	statement: readonly VbaToken[],
 ): boolean {
-	if (previousIndex < 0) {
+	if (previousIndex < 0 || statement.length === 0) {
 		return false;
 	}
 	const before = tokens[previousIndex];
 	if (!before || before.kind === 'newline' || before.kind === 'colon') {
 		return false;
 	}
+	if (inDeclaredNameBeforeCursor(statement)) {
+		return false;
+	}
 	if (before.kind === 'operator') {
-		return true;
+		return before.rawText !== '!';
 	}
 	if (before.kind === 'punctuation') {
 		return before.rawText === ',' || before.rawText === '(' || before.rawText === ';';
 	}
 	if (isIdentLike(before)) {
 		const lower = before.rawText.toLowerCase();
-		return lower === 'if' ||
-			lower === 'elseif' ||
-			lower === 'case' ||
-			lower === 'while' ||
-			lower === 'until' ||
-			lower === 'not' ||
-			lower === 'and' ||
-			lower === 'or';
+		if (lower === 'is') {
+			const isCaseIs = statement.length === 2 && statement[0].rawText.toLowerCase() === 'case';
+			return !isCaseIs && !isTypeOfOperand(statement, statement.length - 1);
+		}
+		if (VALUE_LITERAL_KEYWORDS.has(lower)) {
+			return true;
+		}
 	}
-	return false;
+	return isParenlessCallCalleePrefix(statement);
+}
+
+function isMeCompletionContext(
+	tokens: readonly ReturnType<typeof tokenize>[number][],
+	previousIndex: number,
+	statement: readonly VbaToken[],
+): boolean {
+	if (previousIndex < 0 || statement.length === 0) {
+		return true;
+	}
+	const before = tokens[previousIndex];
+	if (!before || before.kind === 'newline' || before.kind === 'colon') {
+		return true;
+	}
+	if (before.rawText === '!') {
+		return false;
+	}
+	if (inDeclaredNameBeforeCursor(statement)) {
+		return false;
+	}
+	if (isIdentLike(before)) {
+		const lower = before.rawText.toLowerCase();
+		if (LABEL_KEYWORDS.has(lower) || lower === 'implements') {
+			return false;
+		}
+		if (lower === 'is' && isTypeOfOperand(statement, statement.length - 1)) {
+			return false;
+		}
+	}
+	return true;
 }
 
 function addProjectProcedures(

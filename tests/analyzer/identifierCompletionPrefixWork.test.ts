@@ -127,4 +127,18 @@ describe('identifier completion prefix work', () => {
             expect(resolveIdentifierCompletions(source, source.indexOf('\nTh') + 3).map(item => item.name)).toContain('ThisWorkbook');
         }
     });
+
+    it('keeps special-literal completion bounded to the current logical line on warm modules (#1944)', () => {
+        const source = padded + '\nSub LiteralProbe(ByVal a As Variant)\nSomeMethod Em\nIf a = em\nEnd Sub';
+        resolveIdentifierCompletions(source, source.lastIndexOf('canonicalvalue') + 14);
+        for (const marker of ['SomeMethod Em', 'If a = em']) {
+            resetWork();
+            const offset = source.lastIndexOf(marker) + marker.length;
+            const result = resolveIdentifierCompletions(source, offset);
+            expect(result.map(item => item.name), marker).toContain('Empty');
+            expect(work.lexedChars, marker).toBeGreaterThan(0);
+            expect(work.lexedChars, marker).toBeLessThanOrEqual(120);
+            expect(work.cachedCalls, marker).toBe(0);
+        }
+    });
 });

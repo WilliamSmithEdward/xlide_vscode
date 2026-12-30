@@ -530,7 +530,7 @@ export class VbaMemberCompletionProvider implements vscode.CompletionItemProvide
 		const matchesEnum = (id: IdentifierCompletion) => argumentValues?.origin !== 'host' && argumentValues?.origin !== 'runtime' && id.detail === `${argumentValues?.enumName} member`
 			&& id.enumOwner?.toLowerCase() === argumentValues?.qualifiedEnumName?.toLowerCase()
 			|| (id.kind === 'constant' && /^(VBA|.+\/Office) constant As /.test(id.detail) && id.detail.endsWith(` As ${argumentValues?.enumName}`))
-			|| id.detail === 'Boolean literal';
+			|| (id.kind === 'value' && argumentValues?.enumName === 'Boolean');
 		return list([
 			...directiveItems,
 			...classEvents,
