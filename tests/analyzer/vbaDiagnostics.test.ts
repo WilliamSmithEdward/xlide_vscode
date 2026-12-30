@@ -839,6 +839,12 @@ describe('diagnostic message wording', () => {
 		expect(hits[0].message).toBe("Variable 'x' is assigned but its value is never read.");
 	});
 
+	it('pins the message for unused-parameter', () => {
+		const src = 'Public Function Test(p1 As Long, p2 As Long) As Variant\n    Test = DoSomething(p1)\nEnd Function\n';
+		const hits = byCode(analyzeModule(src), 'unused-parameter');
+		expect(hits[0].message).toBe("Parameter 'p2' is declared but never used.");
+	});
+
 	it('pins the messages for unused-procedure', () => {
 		const src = 'Private Sub A()\nEnd Sub\nPrivate Function B() As Long\nEnd Function\nPrivate Property Get C() As Long\nEnd Property\n';
 		const hits = byCode(analyzeModule(src), 'unused-procedure');

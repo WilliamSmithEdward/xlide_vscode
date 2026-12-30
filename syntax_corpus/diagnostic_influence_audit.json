@@ -10844,6 +10844,17 @@
       "diagnosticKind": "style-policy"
     },
     {
+      "code": "unused-parameter",
+      "status": "spec-derived",
+      "diagnosticKind": "style-policy",
+      "sourceOfTruth": "MS-VBAL 5.3.1.4 parameter list plus XLIDE dead-code policy",
+      "corpusInfluence": "none",
+      "assertedOracleCases": [],
+      "observeOnlyOracleCases": [],
+      "pendingLegacyCorpusFiles": [],
+      "notes": "Information-only: a procedure parameter that no token in the procedure body names. Not a compile-equivalent diagnostic; VBA compiles an unused parameter. Skips interface modules, Implements members, WithEvents and host/form/ActiveX event handlers, AddressOf callbacks, @EntryPoint and RibbonX callbacks, empty or Err.Raise-only stubs, and paired Property index parameters used by a sibling accessor; mentions inside inactive #If arms and ByRef writes count as uses."
+    },
+    {
       "code": "unused-variable",
       "status": "spec-derived",
       "diagnosticKind": "style-policy",

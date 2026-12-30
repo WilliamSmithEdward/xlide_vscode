@@ -11,6 +11,7 @@ export const CANONICAL_VBA_COMPLETION_MESSAGES: Readonly<Record<string, string>>
 	'vba.annotation.hoverDetail': '{origin} ({scope})',
 	'vba.annotation.ignore.mapsToRule': "Maps to XLIDE's `{code}` diagnostic rule.",
 	'vba.annotation.ignore.procedureNotUsed': 'Suppresses unused-procedure on the following Private procedure',
+	'vba.annotation.ignore.parameterNotUsed': 'Suppresses unused-parameter on the following procedure',
 	'vba.annotation.ignore.variableNotUsed': 'Suppresses unused-variable on the following variable declaration',
 	'vba.annotation.ignore.constantNotUsed': 'Suppresses unused-variable on the following constant declaration',
 	'vba.annotation.ignore.lineLabelNotUsed': 'Suppresses unused-label on the following line label',
@@ -37,7 +38,7 @@ export const CANONICAL_VBA_COMPLETION_MESSAGES: Readonly<Record<string, string>>
 		'Assigns a single-letter Excel macro shortcut (`VB_ProcData.VB_Invoke_Func`): lowercase for `Ctrl+<key>`, uppercase for `Ctrl+Shift+<key>`. Also keeps `Private` hotkey macros quiet for `unused-procedure`.\n\n```vba\n\'@ExcelHotkey("D")\nPrivate Sub RunDaily()\n```',
 	'vba.annotation.ignore.detail': 'Suppresses named Rubberduck inspections on the next declaration/statement',
 	'vba.annotation.ignore.doc':
-		'Suppresses comma-separated Rubberduck inspection names on the following declaration or statement. XLIDE honors `ProcedureNotUsed`, `VariableNotUsed`, `ConstantNotUsed`, `LineLabelNotUsed`, `EmptyStringLiteral`, `UnreachableCode`, and `OptionExplicit` and silently ignores other Rubberduck inspection names.\n\n```vba\n\'@Ignore ProcedureNotUsed\nPrivate Sub Callback()\n```',
+		'Suppresses comma-separated Rubberduck inspection names on the following declaration or statement. XLIDE honors `ProcedureNotUsed`, `ParameterNotUsed`, `VariableNotUsed`, `ConstantNotUsed`, `LineLabelNotUsed`, `EmptyStringLiteral`, `UnreachableCode`, and `OptionExplicit` and silently ignores other Rubberduck inspection names.\n\n```vba\n\'@Ignore ProcedureNotUsed\nPrivate Sub Callback()\n```',
 	'vba.annotation.testMethod.detail': 'Marks the following zero-argument Sub as a test',
 	'vba.annotation.testMethod.doc':
 		'Marks the following zero-argument public Sub in a standard module as a test discovered by the XLIDE test runner. An optional category argument becomes a test tag.\n\n```vba\n\'@TestMethod("Billing")\nPublic Sub TestInvoiceTotal()\n```',

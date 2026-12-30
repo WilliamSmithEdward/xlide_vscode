@@ -81,7 +81,7 @@
   ],
   "assertions": {
     "projectAnalysis": {
-      "problemCount": 2,
+      "problemCount": 3,
       "problems": [
         {
           "moduleName": "stdPerformance",
@@ -94,6 +94,16 @@
           ],
           "quickFixTitles": [
             "Replace 'End Function' with 'End Property'"
+          ]
+        },
+        {
+          "moduleName": "stdPerformance",
+          "code": "unused-parameter",
+          "line": 3,
+          "severity": "information",
+          "messageContains": [
+            "sKey",
+            "never used"
           ]
         },
         {
@@ -137,6 +147,13 @@
           "count": 1,
           "messagesContain": [
             "value"
+          ]
+        },
+        {
+          "code": "unused-parameter",
+          "count": 1,
+          "messagesContain": [
+            "sKey"
           ]
         }
       ],

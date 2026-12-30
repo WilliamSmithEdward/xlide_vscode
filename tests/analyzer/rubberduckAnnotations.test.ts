@@ -195,6 +195,7 @@ describe('Rubberduck annotations — fallback docs, hover, quick fixes, tests, a
 
 		const ignoreNames = resolveCommentAnnotationCompletions("'@Ignore ", 9);
 		expect(ignoreNames.map((c) => c.label)).toContain('ProcedureNotUsed');
+		expect(ignoreNames.map((c) => c.label)).toContain('ParameterNotUsed');
 		expect(ignoreNames.map((c) => c.label)).toContain('VariableNotUsed');
 
 		const secondIgnore = resolveCommentAnnotationCompletions("'@Ignore ProcedureNotUsed, Var", 30);

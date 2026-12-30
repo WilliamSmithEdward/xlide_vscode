@@ -35,6 +35,7 @@ import type {
 	BodyNode,
 	LeafStatementNode,
 	ModuleNode,
+	ParameterNode,
 	ProcedureNode,
 	Span,
 	VariableGroupNode,
@@ -53,6 +54,8 @@ import {
 	declaredNameSpan,
 	forEachVariableGroup,
 	isInactiveNode,
+	statementTokensAfterLeadingLabel,
+	tokenName,
 	tokenText,
 } from '../walker';
 import { detectEol, wholeLineSpan, lineStartAt, lineStartAtAnyBreak, lineEndAtOrAfter, leadingWhitespace } from '../../../vbaSourceScan';
@@ -346,6 +349,290 @@ function removeDeclarationData(
 	}
 	const previous = group.declarations[index - 1];
 	return { variableName: decl.name, edit: { span: { start: previous.span.end, end: own.span.end }, newText: '' } };
+}
+
+// ------------------------------------------------------ unused parameters
+
+const RIBBON_CALLBACK_TYPE = /^(?:office\.)?iribbon(?:control|ui)$/i;
+
+function stripIdentifierBrackets(name: string): string {
+	return name.startsWith('[') && name.endsWith(']') ? name.slice(1, -1) : name;
+}
+
+function activeProcedureParams(
+	proc: ProcedureNode,
+	activity: ConditionalActivityTracker | undefined,
+): readonly ParameterNode[] {
+	if (activity && proc.alternativeHeaders && activity.isInactive(proc.nameSpan ?? proc.span)) {
+		const live = proc.alternativeHeaders.find((header) => !activity.isInactive(header.span));
+		if (live) {
+			return live.params;
+		}
+	}
+	return proc.params;
+}
+
+function hasNonStubExecutableBody(
+	source: string,
+	proc: ProcedureNode,
+	activity: ConditionalActivityTracker | undefined,
+): boolean {
+	for (const node of proc.body) {
+		if (isInactiveNode(activity, node)) {
+			continue;
+		}
+		if (node.kind === 'ConditionalDirective' || node.kind === 'VariableGroup') {
+			continue;
+		}
+		if (!isLeafStatement(node)) {
+			return true;
+		}
+		const text = source.slice(node.span.start, node.span.end).trim();
+		if (
+			!text
+			|| text.startsWith("'")
+			|| /^(?:Rem|Attribute|Dim|Const|Static|ReDim)\b/i.test(text)
+			|| /\bErr\s*\.\s*Raise\b/i.test(text)
+			|| /^Error\b/i.test(text)
+		) {
+			continue;
+		}
+		return true;
+	}
+	return false;
+}
+
+function collectAddressOfTargets(
+	source: string,
+	tokens: readonly VbaToken[],
+): ReadonlySet<string> {
+	const targets = new Set<string>();
+	if (!/\baddressof\b/i.test(source)) {
+		return targets;
+	}
+	for (let i = 0; i < tokens.length; i++) {
+		if (tokenText(tokens[i]) !== 'addressof') {
+			continue;
+		}
+		let next = i + 1;
+		while (next < tokens.length && tokens[next].kind === 'comment') {
+			next += 1;
+		}
+		const first = tokens[next];
+		const firstName = tokenName(first);
+		if (!firstName) {
+			continue;
+		}
+		// `AddressOf ModuleName.Callback` names the procedure after the dot.
+		if (tokens[next + 1]?.rawText === '.') {
+			const memberName = tokenName(tokens[next + 2]);
+			if (memberName) {
+				targets.add(stripIdentifierBrackets(memberName).toLowerCase());
+				continue;
+			}
+		}
+		targets.add(stripIdentifierBrackets(firstName).toLowerCase());
+	}
+	return targets;
+}
+
+function collectBodyReferencedParamNames(
+	tokens: readonly VbaToken[],
+	proc: ProcedureNode,
+	paramNames: ReadonlySet<string>,
+): Set<string> {
+	const used = new Set<string>();
+	if (paramNames.size === 0) {
+		return used;
+	}
+	const bodyStart = proc.bodySpan?.start ?? proc.span.end;
+	const bodyEnd = proc.bodySpan?.end ?? proc.span.end;
+	if (bodyStart >= bodyEnd) {
+		return used;
+	}
+	const altHeaderSpans = proc.alternativeHeaders?.map((header) => header.span);
+	const localDeclSites = new Set<number>();
+	forEachVariableGroup(proc.body, (group) => {
+		for (const decl of group.declarations) {
+			if (decl.nameSpan) {
+				localDeclSites.add(decl.nameSpan.start);
+			}
+		}
+	});
+	const first = firstTokenAtOrAfter(tokens, bodyStart);
+	let prev: VbaToken | undefined = tokens[first - 1];
+	for (let i = first; i < tokens.length; i++) {
+		const token = tokens[i];
+		if (token.start >= bodyEnd) {
+			break;
+		}
+		if (altHeaderSpans?.some((span) => token.start >= span.start && token.start < span.end)) {
+			if (token.kind !== 'comment') {
+				prev = token;
+			}
+			continue;
+		}
+		const isName = token.kind === 'identifier' || token.kind === 'keyword' || token.kind === 'bracketedIdentifier';
+		if (isName && !localDeclSites.has(token.start) && !isMemberName(prev) && !isNamedArgument(tokens[i + 1])) {
+			const lower = stripIdentifierBrackets(token.rawText).toLowerCase();
+			if (paramNames.has(lower)) {
+				used.add(lower);
+				if (used.size === paramNames.size) {
+					break;
+				}
+			}
+		}
+		if (token.kind !== 'comment') {
+			prev = token;
+		}
+	}
+	return used;
+}
+
+/**
+ * Procedure parameters nothing in the procedure body names (#1934).
+ *
+ * Skips signatures constrained by VBA, COM, or Office hosts: interface
+ * modules, `Implements` members, `WithEvents` and host/form/ActiveX event
+ * handlers, `AddressOf` callbacks, `'@EntryPoint` and RibbonX callbacks,
+ * empty or `Err.Raise`-only stubs, and paired `Property` index parameters
+ * referenced by a sibling accessor of the same property.
+ */
+export function checkUnusedParameters(
+	source: string,
+	mod: ModuleNode,
+	moduleName: string | undefined,
+	moduleKind: ModuleSymbolKind,
+	activity: ConditionalActivityTracker | undefined,
+	implementedInterfaces: ReadonlySet<string> | undefined,
+	push: PushFn,
+	procedureFilter?: (member: ProcedureNode) => boolean,
+): void {
+	if (moduleName !== undefined && implementedInterfaces?.has(moduleName.toLowerCase()) === true) {
+		return;
+	}
+	const members = activeModuleMembers(mod, activity);
+	const procedures = members.filter((member): member is ProcedureNode => member.kind === 'Procedure');
+	if (procedures.length === 0) {
+		return;
+	}
+
+	const excludedPrefixes: string[] = [];
+	const propertyGroups = new Map<string, ProcedureNode[]>();
+	for (const member of members) {
+		if (member.kind === 'Statement') {
+			const toks = statementTokensAfterLeadingLabel(source, member.span);
+			if (tokenText(toks[0]) === 'implements') {
+				const ifaceToken = [...toks].reverse().find((tok) => tokenName(tok) !== undefined);
+				if (ifaceToken) {
+					excludedPrefixes.push(`${stripIdentifierBrackets(tokenName(ifaceToken)!).toLowerCase()}_`);
+				}
+			}
+		} else if (member.kind === 'VariableGroup' && !member.isConst && member.withEvents) {
+			for (const decl of member.declarations) {
+				if (!activity?.isInactive(decl.span)) {
+					excludedPrefixes.push(`${stripIdentifierBrackets(decl.name).toLowerCase()}_`);
+				}
+			}
+		} else if (
+			member.kind === 'Procedure'
+			&& (member.procKind === 'PropertyGet' || member.procKind === 'PropertyLet' || member.procKind === 'PropertySet')
+		) {
+			const key = member.name.toLowerCase();
+			const group = propertyGroups.get(key) ?? [];
+			group.push(member);
+			propertyGroups.set(key, group);
+		}
+	}
+
+	const tokens = tokenizeCached(source);
+	const addressOfTargets = moduleKind === 'standard'
+		? collectAddressOfTargets(source, tokens)
+		: new Set<string>();
+	const usedNamesCache = new Map<ProcedureNode, Set<string>>();
+
+	const usedNamesFor = (proc: ProcedureNode, params: readonly ParameterNode[]): Set<string> => {
+		let cached = usedNamesCache.get(proc);
+		if (!cached) {
+			const names = new Set(params.map((param) => stripIdentifierBrackets(param.name).toLowerCase()));
+			cached = collectBodyReferencedParamNames(tokens, proc, names);
+			usedNamesCache.set(proc, cached);
+		}
+		return cached;
+	};
+
+	const propertyIndexLimit = (proc: ProcedureNode, params: readonly ParameterNode[]): number =>
+		proc.procKind === 'PropertyGet' ? params.length : Math.max(0, params.length - 1);
+
+	for (const proc of procedures) {
+		if (procedureFilter && !procedureFilter(proc)) {
+			continue;
+		}
+		if (!proc.closed) {
+			continue;
+		}
+		const params = activeProcedureParams(proc, activity);
+		if (params.length === 0) {
+			continue;
+		}
+		const lowerName = proc.name.toLowerCase();
+		if (
+			eventHandlerProcedureForName(proc.name)
+			|| excludedPrefixes.some((prefix) => lowerName.startsWith(prefix))
+			|| ((moduleKind === 'userform' || moduleKind === 'document') && proc.procKind === 'Sub' && proc.name.includes('_'))
+			|| addressOfTargets.has(lowerName)
+			|| hasEntryPointAnnotation(source, proc.span.start)
+			|| params.some((param) => param.asType !== undefined && RIBBON_CALLBACK_TYPE.test(param.asType.trim()))
+			|| !hasNonStubExecutableBody(source, proc, activity)
+		) {
+			continue;
+		}
+
+		const used = usedNamesFor(proc, params);
+		const siblings = (proc.procKind === 'PropertyGet' || proc.procKind === 'PropertyLet' || proc.procKind === 'PropertySet')
+			? propertyGroups.get(lowerName)
+			: undefined;
+		const indexLimit = siblings && siblings.length > 1 ? propertyIndexLimit(proc, params) : 0;
+
+		const seen = new Set<string>();
+		for (let i = 0; i < params.length; i++) {
+			const param = params[i];
+			if (!param.nameSpan) {
+				continue;
+			}
+			const lower = stripIdentifierBrackets(param.name).toLowerCase();
+			if (seen.has(lower)) {
+				continue;
+			}
+			seen.add(lower);
+			if (used.has(lower)) {
+				continue;
+			}
+			// VBA requires matching index parameters across Property Get/Let/Set
+			// accessors of the same property name.
+			if (siblings && i < indexLimit) {
+				const usedInSibling = siblings.some((sibling) => {
+					if (sibling === proc) {
+						return false;
+					}
+					const siblingParams = activeProcedureParams(sibling, activity);
+					if (i >= propertyIndexLimit(sibling, siblingParams)) {
+						return false;
+					}
+					const siblingParamName = stripIdentifierBrackets(siblingParams[i].name).toLowerCase();
+					return usedNamesFor(sibling, siblingParams).has(siblingParamName);
+				});
+				if (usedInSibling) {
+					continue;
+				}
+			}
+			push(
+				'unusedParameter',
+				t('vba.diag.unusedParameter', { name: param.name }),
+				param.nameSpan,
+			);
+		}
+	}
 }
 
 // ---------------------------------------------------- uncalled procedures
