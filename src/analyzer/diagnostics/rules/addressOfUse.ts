@@ -100,7 +100,8 @@ export function checkAddressOfUse(
 				const thenIndex = isSingleLineIf && span === stmt.span ? rawToks.findIndex((tok) => tokenText(tok) === 'then') : -1;
 				const toks = thenIndex >= 0 ? rawToks.slice(0, thenIndex + 1) : rawToks;
 				toks.forEach((tok, i) => {
-					if (tokenText(tok) !== 'addressof') {
+					if (tok.kind !== 'keyword' || tokenText(tok) !== 'addressof'
+						|| toks[i - 1]?.rawText === '.' || toks[i - 1]?.rawText === '!' || toks[i + 1]?.rawText === ':=') {
 						return;
 					}
 					const problem = addressOfProblem(toks, i, {
@@ -115,7 +116,7 @@ export function checkAddressOfUse(
 						isStandardModule: symbols.moduleKind === 'standard',
 					});
 					if (problem) {
-						const end = toks[i + 1] && tokenName(toks[i + 1]) ? (toks[i + 2]?.rawText === '.' && toks[i + 3] ? i + 3 : i + 1) : i;
+						const end = problem.endIndex ?? (toks[i + 1] && tokenName(toks[i + 1]) ? (toks[i + 2]?.rawText === '.' && toks[i + 3] ? i + 3 : i + 1) : i);
 						const at: Span = { start: span.start + tok.start, end: span.start + toks[end].end };
 						push('addressOfMisuse', t('vba.diag.addressOfUse.thisIsAVbeCompileError', { why: problem.why, error: problem.error }), at);
 					}
@@ -137,11 +138,28 @@ interface Scope {
 	isStandardModule: boolean;
 }
 
-function addressOfProblem(toks: readonly VbaToken[], at: number, scope: Scope): { why: string; error: string } | undefined {
+const ADDRESSOF_ENDING_WORDS: ReadonlySet<string> = new Set(['then', 'to', 'else', 'goto', 'gosub']);
+
+function addressOfProblem(toks: readonly VbaToken[], at: number, scope: Scope): { why: string; error: string; endIndex?: number } | undefined {
 	const first = toks[at + 1];
 	const name = tokenName(first);
 	if (!name) {
-		return undefined;
+		if (!first || first.kind === 'colon' || first.rawText === ')' || first.rawText === ',' || first.rawText === ';'
+			|| (first.kind === 'keyword' && ADDRESSOF_ENDING_WORDS.has(tokenText(first)))) {
+			return {
+				why: t('vba.phrase.expressionsSyntax.hasNothingAfterIt', { token: toks[at].rawText }),
+				error: t('vba.vbeError.syntaxError'),
+				endIndex: at,
+			};
+		}
+		if (first.rawText === '(' && toks[at + 2]?.rawText === ')') {
+			return undefined;
+		}
+		return {
+			why: t('vba.phrase.addressOfUse.takesProcedureName', { token: first.rawText }),
+			error: t('vba.vbeError.syntaxError'),
+			endIndex: at + 1,
+		};
 	}
 	const qualified = toks[at + 2]?.rawText === '.' && tokenName(toks[at + 3]) !== undefined;
 	const last = qualified ? at + 3 : at + 1;

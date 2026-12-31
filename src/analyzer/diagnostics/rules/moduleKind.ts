@@ -50,6 +50,8 @@ import {
 	type ProcedureStatementVisitor,
 } from '../walker';
 import { t } from '../../i18n';
+import { incompleteQualifiedTypeAt, unexpectedAfterHeaderHit } from './declarationsMissingAs';
+import { consumeDeclarationTypeName, isDeclarationTypeNameToken } from './declarationsPlacement';
 
 /**
  * Rule: object modules cannot expose certain public declarations as object
@@ -426,6 +428,10 @@ export function checkImplementsStatementPlacement(
 		}
 		const hit = implementsStatementHit(source, member.span);
 		if (!hit) {
+			const malformed = malformedImplementsSyntax(source, member.span);
+			if (malformed) {
+				push('unexpectedDeclarationToken', malformed.message, malformed.span);
+			}
 			continue;
 		}
 		if (!isObjectModuleKind(moduleKind)) {
@@ -437,8 +443,53 @@ export function checkImplementsStatementPlacement(
 		);
 		if (compiledTogether) {
 			reportProcedurePlacement(hit);
+			continue;
+		}
+		const malformed = malformedImplementsSyntax(source, member.span);
+		if (malformed) {
+			push('unexpectedDeclarationToken', malformed.message, malformed.span);
 		}
 	}
+}
+
+function malformedImplementsSyntax(
+	source: string,
+	span: Span,
+): { span: Span; message: string } | undefined {
+	const toks = statementTokensAfterLeadingLabel(source, span);
+	if (tokenText(toks[0]) !== 'implements') {
+		return undefined;
+	}
+	const expectedId = t('vba.phrase.malformedLines.expectedIdentifier');
+	const first = toks[1];
+	if (!first || first.kind === 'colon') {
+		return {
+			span: absoluteSpan(span, toks[0]),
+			message: t('vba.diag.addressOfUse.thisIsAVbeCompileError', {
+				why: t('vba.phrase.expressionsSyntax.hasNothingAfterIt', { token: toks[0].rawText }),
+				error: expectedId,
+			}),
+		};
+	}
+	if (!isDeclarationTypeNameToken(first)) {
+		return {
+			span: absoluteSpan(span, first),
+			message: t('vba.diag.addressOfUse.thisIsAVbeCompileError', {
+				why: t('vba.phrase.declarationsTypes.implementsNeedsInterface', { token: first.rawText }),
+				error: expectedId,
+			}),
+		};
+	}
+	const dotted = incompleteQualifiedTypeAt(toks, 1, span.start, expectedId);
+	if (dotted) {
+		return dotted;
+	}
+	const afterName = consumeDeclarationTypeName(toks, 1);
+	const trailing = toks[afterName];
+	if (trailing && trailing.kind !== 'colon') {
+		return unexpectedAfterHeaderHit(trailing, span.start);
+	}
+	return undefined;
 }
 
 interface ImplementsStatementHit {
@@ -487,6 +538,7 @@ export function checkRaiseEventTargets(
 	mod: ModuleNode,
 	activity: ConditionalActivityTracker | undefined,
 	push: PushFn,
+	moduleKind: ModuleSymbolKind = 'class',
 ): void {
 	// The scan below lexes every physical line of every procedure, which is
 	// wasted on the great majority of modules that never raise an event
@@ -509,6 +561,25 @@ export function checkRaiseEventTargets(
 		}
 		forEachStatement(member.body, (stmt) => {
 			for (const span of statementAndBranchSpans(stmt)) {
+				if (isObjectModuleKind(moduleKind)) {
+					const toks = statementTokens(source, span);
+					for (const segmentStart of statementSegmentStarts(toks)) {
+						if (tokenText(toks[segmentStart]) !== 'raiseevent') {
+							continue;
+						}
+						const next = toks[segmentStart + 1];
+						if (!next || next.kind === 'colon') {
+							push(
+								'malformedStatement',
+								t('vba.diag.fileStatements.thisIsAVbeCompileError', {
+									what: t('vba.phrase.expressionsSyntax.hasNothingAfterIt', { token: toks[segmentStart].rawText }),
+									error: t('vba.vbeError.syntaxError'),
+								}),
+								absoluteSpan(span, toks[segmentStart]),
+							);
+						}
+					}
+				}
 				for (const hit of raiseEventTargetHits(source, span)) {
 					const key = hit.name.toLowerCase();
 					if (events.has(key)) {

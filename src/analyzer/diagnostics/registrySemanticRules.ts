@@ -185,7 +185,7 @@ export const REGISTRY_SEMANTIC_RULES: readonly DiagnosticRuleEntry[] = [
 	},
 	{
 		name: 'raiseEventTargets',
-		run: (ctx, push) => checkRaiseEventTargets(ctx.source, ctx.mod, ctx.activity, push),
+		run: (ctx, push) => checkRaiseEventTargets(ctx.source, ctx.mod, ctx.activity, push, ctx.moduleKind),
 	},
 	{
 		name: 'invalidPropertyUse',

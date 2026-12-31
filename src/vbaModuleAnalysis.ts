@@ -189,7 +189,10 @@ export function analyzeVbaModuleSource(input: VbaModuleAnalysisInput): VbaModule
             (
                 code !== 'invalid-expression-syntax' &&
                 code !== 'scalar-member-access' &&
-                code !== 'unbalanced-parens'
+                code !== 'unbalanced-parens' &&
+                code !== 'unexpected-declaration-token' &&
+                code !== 'malformed-statement' &&
+                code !== 'invalid-proc-header'
             )
         ) {
             return false;

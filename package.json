@@ -3412,7 +3412,7 @@
     "@azure/identity": {
       "@azure/msal-node": "7.1.1"
     },
-    "glob": "14.0.6",
+    "glob": "15.0.20",
     "minimatch": "11.0.31"
   }
 }

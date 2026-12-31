@@ -257,6 +257,7 @@ export function incompleteExpressionEditSpan(
 	const statement = activeStatementSpanOnLine(source, line, offset);
 	return incompleteMemberAccess(source, statement, { includeLeadingDot: true })?.span
 		?? trailingBinaryOperatorEditSpan(source, statement, offset)
+		?? trailingAsClauseEditSpan(source, statement, offset)
 		?? unmatchedOpenParenEditSpan(source, statement, offset);
 }
 
@@ -605,6 +606,39 @@ function trailingBinaryOperatorEditSpan(
 	const toks = statementTokens(source, span);
 	const last = toks[toks.length - 1];
 	if (!isNonUnaryBinaryOperator(last)) {
+		return undefined;
+	}
+	const active = absoluteSpan(span, last);
+	if (offset < active.start) {
+		return undefined;
+	}
+	const cursorTail = source.slice(active.end, Math.min(offset, span.end));
+	return /^[ \t]*$/.test(cursorTail) ? active : undefined;
+}
+
+const TRAILING_CLAUSE_KEYWORDS: ReadonlySet<string> = new Set([
+	'as', 'new', 'typeof', 'dim', 'static', 'const', 'redim', 'preserve', 'withevents',
+	'implements', 'set', 'call', 'erase', 'goto', 'gosub', 'exit', 'raiseevent', 'lib', 'alias',
+]);
+
+function trailingAsClauseEditSpan(
+	source: string,
+	span: Span,
+	offset: number,
+): Span | undefined {
+	const toks = statementTokens(source, span);
+	const last = toks[toks.length - 1];
+	if (!last) {
+		return undefined;
+	}
+	const lastWord = (last.canonicalText ?? last.rawText).toLowerCase();
+	const prev = toks[toks.length - 2];
+	const prevWord = prev ? (prev.canonicalText ?? prev.rawText).toLowerCase() : '';
+	const isMemberName = prev?.rawText === '.' || prev?.rawText === '!';
+	const isTrailingClause = (last.kind === 'keyword' && !isMemberName && TRAILING_CLAUSE_KEYWORDS.has(lastWord))
+		|| (last.kind === 'keyword' && lastWord === 'error' && (prevWord === 'on' || prevWord === 'local'))
+		|| (last.kind === 'punctuation' && last.rawText === ',');
+	if (!isTrailingClause) {
 		return undefined;
 	}
 	const active = absoluteSpan(span, last);
