@@ -37,6 +37,7 @@ export const CANONICAL_VBA_PHRASES_PART4_MESSAGES: Readonly<Record<string, strin
 	'vba.phrase.malformedLines.onJumpNeedsTargetInEachSlot': '{jump} needs a line label or line number in each place of its list.',
 	'vba.phrase.malformedLines.setNeedsEquals': "Set assigns an object reference with '=': 'Set o = value'.",
 	'vba.phrase.malformedLines.callNeedsTarget': "Call takes a procedure or method name, and '{token}' is none.",
+	'vba.phrase.malformedLines.statementCannotStartWith': "A statement cannot start with '{token}'",
 	'vba.phrase.malformedLines.expectedIdentifier': 'Expected: identifier',
 	'vba.phrase.malformedLines.expectedExpression': 'Expected: expression',
 	'vba.phrase.malformedLines.seekNeedsFileNumber': 'is a function that needs its file number',

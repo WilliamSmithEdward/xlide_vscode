@@ -33,6 +33,7 @@ import {
 	tokenText,
 } from '../walker';
 import { formatLocalizedIndefinite, t } from '../../i18n';
+import { invalidStatementStart } from './statementStarts';
 
 /** Keywords that an expression can follow: a paren after one groups. */
 const OPERAND_KEYWORDS: ReadonlySet<string> = new Set([
@@ -64,8 +65,9 @@ export function checkParentheses(
 			return type && defaultQueries.needsIndex(type) ? type : undefined;
 		};
 		forEachStatementWithHeaders(source, member.body, (stmt) => {
-			for (const span of statementAndBranchSpans(stmt)) {
-				checkStatement(source, span, needsIndex, push);
+			const spans = statementAndBranchSpans(stmt);
+			for (let i = 0; i < spans.length; i++) {
+				checkStatement(source, spans[i], i > 0, needsIndex, push);
 			}
 		}, activity);
 	}
@@ -74,6 +76,7 @@ export function checkParentheses(
 function checkStatement(
 	source: string,
 	span: Span,
+	isIfBranch: boolean,
 	needsIndex: (toks: readonly VbaToken[], from: number, to: number) => string | undefined,
 	push: PushFn,
 ): void {
@@ -89,6 +92,11 @@ function checkStatement(
 	};
 	if (toks[0].rawText === '(') {
 		syntax(t('vba.diag.parentheses.aStatementCannotStartWithA'), at(toks[0]));
+		return;
+	}
+	const badStart = invalidStatementStart(source, span, all, { isIfBranch });
+	if (badStart) {
+		syntax(t('vba.phrase.malformedLines.statementCannotStartWith', { token: badStart.token.rawText }), badStart.span);
 		return;
 	}
 	const head = tokenText(toks[0]);

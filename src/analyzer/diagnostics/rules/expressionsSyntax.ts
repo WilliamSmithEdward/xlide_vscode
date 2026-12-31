@@ -419,13 +419,16 @@ export function checkInvalidExpressionSyntax(
 				push('invalidExpressionSyntax', t('vba.diag.expressions.thisIsAVbeCompileError', { why: parenComma.why }), parenComma.span);
 				return;
 			}
-			const juxtaposed = juxtaposedRhsValues(source, stmt.span);
-			if (juxtaposed) {
-				push(
-					'invalidExpressionSyntax',
-					t('vba.diag.expressions.unexpectedAfterACompleteExpressionExpected', { juxtaposed: juxtaposed.text }),
-					juxtaposed.span,
-				);
+			for (const span of statementAndBranchSpans(stmt)) {
+				const juxtaposed = juxtaposedRhsValues(source, span, span !== stmt.span);
+				if (juxtaposed) {
+					push(
+						'invalidExpressionSyntax',
+						t('vba.diag.expressions.unexpectedAfterACompleteExpressionExpected', { juxtaposed: juxtaposed.text }),
+						juxtaposed.span,
+					);
+					break;
+				}
 			}
 		};
 	};
@@ -946,8 +949,14 @@ const JUXTAPOSABLE_VALUE_KINDS = new Set([
 	'bracketedIdentifier',
 ]);
 
+const JUXTAPOSABLE_VALUE_KEYWORDS = new Set(['true', 'false', 'null', 'nothing', 'empty']);
+
 function isJuxtaposableValueStart(tok: VbaToken | undefined): boolean {
-	return tok !== undefined && JUXTAPOSABLE_VALUE_KINDS.has(tok.kind);
+	if (!tok) {
+		return false;
+	}
+	return JUXTAPOSABLE_VALUE_KINDS.has(tok.kind)
+		|| (tok.kind === 'keyword' && JUXTAPOSABLE_VALUE_KEYWORDS.has(tokenText(tok)));
 }
 
 function endsJuxtaposableValue(tok: VbaToken | undefined): boolean {
@@ -963,7 +972,7 @@ function endsJuxtaposableValue(tok: VbaToken | undefined): boolean {
 	if (tok.kind === 'integerLiteral' && tok.rawText.endsWith('&')) {
 		return false;
 	}
-	return JUXTAPOSABLE_VALUE_KINDS.has(tok.kind) || tok.rawText === ')' || tok.rawText === ']';
+	return isJuxtaposableValueStart(tok) || tok.rawText === ')' || tok.rawText === ']';
 }
 
 /**
@@ -983,6 +992,7 @@ function endsJuxtaposableValue(tok: VbaToken | undefined): boolean {
 function juxtaposedRhsValues(
 	source: string,
 	span: Span,
+	nonIdentifierLeftOnly = false,
 ): { text: string; span: Span } | undefined {
 	const toks = statementTokens(source, span);
 	if (toks.length === 0 || isNonAssignmentStatementLeader(tokenText(toks[firstExecutableTokenIndex(toks)]))) {
@@ -993,13 +1003,38 @@ function juxtaposedRhsValues(
 		return undefined;
 	}
 	const at = juxtaposedValueIndex(toks, eq + 1);
-	return at < 0 ? undefined : { text: toks[at].rawText, span: absoluteSpan(span, toks[at]) };
+	if (at < 0) {
+		return undefined;
+	}
+	if (nonIdentifierLeftOnly && toks[at - 1]?.kind === 'identifier') {
+		return undefined;
+	}
+	return { text: toks[at].rawText, span: absoluteSpan(span, toks[at]) };
+}
+
+const LITERAL_JUXTAPOSABLE_KINDS = new Set([
+	'integerLiteral',
+	'floatLiteral',
+	'dateLiteral',
+	'stringLiteral',
+]);
+
+function isNonCallableLiteralValue(tok: VbaToken | undefined): boolean {
+	if (!tok) {
+		return false;
+	}
+	if (tok.kind === 'integerLiteral' && tok.rawText.endsWith('&')) {
+		return false;
+	}
+	return LITERAL_JUXTAPOSABLE_KINDS.has(tok.kind)
+		|| (tok.kind === 'keyword' && JUXTAPOSABLE_VALUE_KEYWORDS.has(tokenText(tok)));
 }
 
 /**
  * The index of a value that follows a complete value with no operator between,
  * `asdf qwer` or `1 n`, from `from` on at the top level; -1 when there is none.
- * A Const's value is read the same way (issue #234).
+ * A Const's value is read the same way (issue #234). A literal or value-only
+ * keyword cannot be called or indexed either (`"a" ("b")`, `1 (2)`).
  */
 export function juxtaposedValueIndex(toks: readonly VbaToken[], from: number): number {
 	let depth = 0;
@@ -1016,6 +1051,9 @@ export function juxtaposedValueIndex(toks: readonly VbaToken[], from: number): n
 			continue;
 		}
 		if (endsJuxtaposableValue(toks[i]) && isJuxtaposableValueStart(toks[i + 1])) {
+			return i + 1;
+		}
+		if (toks[i + 1].rawText === '(' && isNonCallableLiteralValue(toks[i])) {
 			return i + 1;
 		}
 	}

@@ -250,7 +250,21 @@ export function checkUnexpectedDeclarationTokens(
 			reportMissingAs(malformedParameterListHit(source, blockHeaderLineSpan(source, member.span), member.nameSpan, member.typeSuffixSpan, false));
 			for (const param of member.params) {
 				inspectParameter(source, param, inspect, reportMissingAs);
-				inspectExpressions(param.span, t('vba.phrase.declarationsTypes.expectedExpression'));
+				const paramToks = statementTokens(source, param.span);
+				const missing = incompleteExpression(paramToks, param.span.start);
+				if (missing) {
+					push('unexpectedDeclarationToken', t('vba.diag.addressOfUse.thisIsAVbeCompileError', { why: missing.why, error: t('vba.phrase.declarationsTypes.expectedExpression') }), missing.span);
+				} else {
+					const eq = paramToks.findIndex((tok) => tok.rawText === '=');
+					const jux = eq >= 0 ? juxtaposedValueIndex(paramToks, eq + 1) : -1;
+					if (jux >= 0) {
+						push(
+							'unexpectedDeclarationToken',
+							t('vba.diag.expressions.unexpectedAfterACompleteExpressionExpected', { juxtaposed: paramToks[jux].rawText }),
+							absoluteSpan(param.span, paramToks[jux]),
+						);
+					}
+				}
 			}
 			reportMissingAs(missingProcedureReturnAsType(source, member));
 			const fixedResult = fixedLengthStringResult(source, member);
@@ -520,11 +534,27 @@ function declarationJunk(
 			};
 		}
 		const dotted = incompleteQualifiedTypeAt(toks, typeIndex, span.start, trailingDotError);
-		return dotted ? { text: '.', span: dotted.span, why: '', message: dotted.message } : undefined;
+		if (dotted) {
+			return { text: '.', span: dotted.span, why: '', message: dotted.message };
+		}
+		if (isConst) {
+			let afterType = consumeDeclarationTypeName(toks, typeIndex);
+			const fixed = parseFixedLengthStringType(toks, typeIndex);
+			if (fixed && fixed.endIndex > afterType) {
+				afterType = fixed.endIndex;
+			}
+			if (toks[afterType]?.rawText === '=') {
+				const at = juxtaposedValueIndex(toks, afterType + 1);
+				if (at >= 0) {
+					return { text: toks[at].rawText, span: absoluteSpan(span, toks[at]), why: t('vba.phrase.declarationsTypes.constTakesOneValue') };
+				}
+			}
+		}
+		return undefined;
 	}
 	if (next.rawText === '=') {
 		const at = isConst ? juxtaposedValueIndex(toks, i + 1) : -1;
-		return at < 0 ? undefined : { text: toks[at].rawText, span: absoluteSpan(span, toks[at]), why: t('vba.phrase.declarationsTypes.constTakesOneValue'), error: t('vba.vbeError.expectedEndOfStatement') };
+		return at < 0 ? undefined : { text: toks[at].rawText, span: absoluteSpan(span, toks[at]), why: t('vba.phrase.declarationsTypes.constTakesOneValue') };
 	}
 	return { text: next.rawText, span: absoluteSpan(span, next), why: t('vba.phrase.declarationsTypes.declarationTakesAsOrNothing') };
 }

@@ -2105,6 +2105,7 @@
   "vba.phrase.malformedLines.remEffectIf": "haifungui kizuizi chochote cha #If, kwa hivyo #Else, #ElseIf au #End If inayofuata haina #If",
   "vba.phrase.malformedLines.seekNeedsFileNumber": "ni kitendakazi kinachohitaji nambari yake ya faili",
   "vba.phrase.malformedLines.setNeedsEquals": "Set hupanga marejeleo ya kitu kwa '=': 'Set o = value'.",
+  "vba.phrase.malformedLines.statementCannotStartWith": "Kauli haiwezi kuanza na '{token}'",
   "vba.phrase.malformedLines.stepNeedsValue": "Step inahitaji thamani: Step 2.",
   "vba.phrase.malformedLines.stopTakesNoArgument": "'Stop' haichukui hoja yoyote.",
   "vba.phrase.malformedLines.whileNeedsCondition": "While inahitaji sharti: While n < 10.",

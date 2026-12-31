@@ -2105,6 +2105,7 @@
   "vba.phrase.malformedLines.remEffectIf": "কোনো #If ব্লক খোলে না, তাই এর পরে থাকা #Else, #ElseIf বা #End If-এর কোনো #If নেই",
   "vba.phrase.malformedLines.seekNeedsFileNumber": "একটি ফাংশন যার নিজের ফাইল নম্বর প্রয়োজন",
   "vba.phrase.malformedLines.setNeedsEquals": "Set '=' দিয়ে অবজেক্ট রেফারেন্স অ্যাসাইন করে: 'Set o = value'।",
+  "vba.phrase.malformedLines.statementCannotStartWith": "একটি স্টেটমেন্ট '{token}' দিয়ে শুরু হতে পারে না",
   "vba.phrase.malformedLines.stepNeedsValue": "Step-এর একটি মান প্রয়োজন: Step 2।",
   "vba.phrase.malformedLines.stopTakesNoArgument": "'Stop' কোনো আর্গুমেন্ট নেয় না।",
   "vba.phrase.malformedLines.whileNeedsCondition": "While-এর একটি শর্ত প্রয়োজন: While n < 10।",

@@ -2105,6 +2105,7 @@
   "vba.phrase.malformedLines.remEffectIf": "#If ブロックが開始されないため、後続の #Else、#ElseIf、または #End If に対応する #If がなくなります",
   "vba.phrase.malformedLines.seekNeedsFileNumber": "ファイル番号を必要とする関数です",
   "vba.phrase.malformedLines.setNeedsEquals": "Set は '=' を使ってオブジェクト参照を代入します: 'Set o = value'。",
+  "vba.phrase.malformedLines.statementCannotStartWith": "ステートメントを '{token}' で始めることはできません",
   "vba.phrase.malformedLines.stepNeedsValue": "Step には値が必要です (例: Step 2)。",
   "vba.phrase.malformedLines.stopTakesNoArgument": "'Stop' は引数を取りません。",
   "vba.phrase.malformedLines.whileNeedsCondition": "While には条件が必要です: While n < 10。",

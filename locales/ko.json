@@ -2105,6 +2105,7 @@
   "vba.phrase.malformedLines.remEffectIf": "#If 블록을 열지 않으므로 뒤따르는 #Else, #ElseIf 또는 #End If에 대응하는 #If가 없어집니다",
   "vba.phrase.malformedLines.seekNeedsFileNumber": "파일 번호가 필요한 함수입니다",
   "vba.phrase.malformedLines.setNeedsEquals": "Set은 '='로 개체 참조를 할당합니다: 'Set o = value'.",
+  "vba.phrase.malformedLines.statementCannotStartWith": "문은 '{token}'(으)로 시작할 수 없습니다",
   "vba.phrase.malformedLines.stepNeedsValue": "Step에는 값이 필요합니다: Step 2.",
   "vba.phrase.malformedLines.stopTakesNoArgument": "'Stop'은 인수를 받지 않습니다.",
   "vba.phrase.malformedLines.whileNeedsCondition": "While에는 조건이 필요합니다: While n < 10.",

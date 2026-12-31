@@ -2105,6 +2105,7 @@
   "vba.phrase.malformedLines.remEffectIf": "не открывает блок #If, поэтому следующие за ним #Else, #ElseIf или #End If не имеют #If",
   "vba.phrase.malformedLines.seekNeedsFileNumber": "является функцией, которой требуется номер файла",
   "vba.phrase.malformedLines.setNeedsEquals": "Set присваивает ссылку на объект с помощью '=': 'Set o = value'.",
+  "vba.phrase.malformedLines.statementCannotStartWith": "Оператор не может начинаться с '{token}'",
   "vba.phrase.malformedLines.stepNeedsValue": "Для Step требуется значение: Step 2.",
   "vba.phrase.malformedLines.stopTakesNoArgument": "'Stop' не принимает аргументов.",
   "vba.phrase.malformedLines.whileNeedsCondition": "Для While требуется условие: While n < 10.",

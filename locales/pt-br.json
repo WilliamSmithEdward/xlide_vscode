@@ -2105,6 +2105,7 @@
   "vba.phrase.malformedLines.remEffectIf": "não abre nenhum bloco #If, portanto o #Else, #ElseIf ou #End If seguinte não tem #If",
   "vba.phrase.malformedLines.seekNeedsFileNumber": "é uma função que exige seu número de arquivo",
   "vba.phrase.malformedLines.setNeedsEquals": "Set atribui uma referência de objeto com '=': 'Set o = value'.",
+  "vba.phrase.malformedLines.statementCannotStartWith": "Uma instrução não pode começar com '{token}'",
   "vba.phrase.malformedLines.stepNeedsValue": "Step exige um valor: Step 2.",
   "vba.phrase.malformedLines.stopTakesNoArgument": "'Stop' não aceita argumentos.",
   "vba.phrase.malformedLines.whileNeedsCondition": "While exige uma condição: While n < 10.",

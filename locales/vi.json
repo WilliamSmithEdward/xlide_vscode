@@ -2105,6 +2105,7 @@
   "vba.phrase.malformedLines.remEffectIf": "không mở khối #If nào, nên #Else, #ElseIf hoặc #End If phía sau không có #If tương ứng",
   "vba.phrase.malformedLines.seekNeedsFileNumber": "là một hàm cần số hiệu tệp của nó",
   "vba.phrase.malformedLines.setNeedsEquals": "Set gán một tham chiếu đối tượng bằng '=': 'Set o = value'.",
+  "vba.phrase.malformedLines.statementCannotStartWith": "Một câu lệnh không thể bắt đầu bằng '{token}'",
   "vba.phrase.malformedLines.stepNeedsValue": "Step cần một giá trị: Step 2.",
   "vba.phrase.malformedLines.stopTakesNoArgument": "'Stop' không nhận đối số nào.",
   "vba.phrase.malformedLines.whileNeedsCondition": "While cần một điều kiện: While n < 10.",

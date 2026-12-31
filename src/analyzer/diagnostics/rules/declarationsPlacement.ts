@@ -42,6 +42,7 @@ import {
 	tokenName,
 	tokenText
 } from '../walker';
+import { moduleLevelInvalidStatementStart } from './statementStarts';
 
 /** Access/storage modifiers that may lead a procedure declaration. */
 export const PROC_MODIFIERS: ReadonlySet<string> = VBA_PROCEDURE_MODIFIERS;
@@ -540,6 +541,22 @@ export function checkModuleLevelStatementsOutsideProcedures(
 			// Above every procedure compiled beside it: one in another #If arm doesn't count.
 			const above = !proceduresAbove.some((span) => !activity?.mutuallyExclusive(span, member.span));
 			push('malformedStatement', defDecMessage(above), absoluteSpan(member.span, defDec.token));
+			continue;
+		}
+		const badStart = moduleLevelInvalidStatementStart(source, member.span);
+		if (badStart) {
+			if (badStart.kind === 'invalid') {
+				const above = !proceduresAbove.some((span) => !activity?.mutuallyExclusive(span, member.span));
+				const error = above ? t('vba.vbeError.expectedLineNumberOrLabel') : t('vba.vbeError.syntaxError');
+				push(
+					'malformedStatement',
+					t('vba.diag.parentheses.thisIsAVbeCompileError', {
+						message: t('vba.phrase.malformedLines.statementCannotStartWith', { token: badStart.token.rawText }),
+						error,
+					}),
+					badStart.span,
+				);
+			}
 			continue;
 		}
 		const hit = moduleLevelStatementOutsideProcedureHit(source, member.span);
