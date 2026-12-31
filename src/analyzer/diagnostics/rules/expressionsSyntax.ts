@@ -420,7 +420,7 @@ export function checkInvalidExpressionSyntax(
 				return;
 			}
 			for (const span of statementAndBranchSpans(stmt)) {
-				const juxtaposed = juxtaposedRhsValues(source, span);
+				const juxtaposed = juxtaposedRhsValues(source, span, span !== stmt.span);
 				if (juxtaposed) {
 					push(
 						'invalidExpressionSyntax',
@@ -992,6 +992,7 @@ function endsJuxtaposableValue(tok: VbaToken | undefined): boolean {
 function juxtaposedRhsValues(
 	source: string,
 	span: Span,
+	nonIdentifierLeftOnly = false,
 ): { text: string; span: Span } | undefined {
 	const toks = statementTokens(source, span);
 	if (toks.length === 0 || isNonAssignmentStatementLeader(tokenText(toks[firstExecutableTokenIndex(toks)]))) {
@@ -1002,7 +1003,13 @@ function juxtaposedRhsValues(
 		return undefined;
 	}
 	const at = juxtaposedValueIndex(toks, eq + 1);
-	return at < 0 ? undefined : { text: toks[at].rawText, span: absoluteSpan(span, toks[at]) };
+	if (at < 0) {
+		return undefined;
+	}
+	if (nonIdentifierLeftOnly && toks[at - 1]?.kind === 'identifier') {
+		return undefined;
+	}
+	return { text: toks[at].rawText, span: absoluteSpan(span, toks[at]) };
 }
 
 const LITERAL_JUXTAPOSABLE_KINDS = new Set([
