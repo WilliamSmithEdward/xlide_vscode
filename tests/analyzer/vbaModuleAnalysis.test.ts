@@ -336,7 +336,7 @@ describe('analyzeVbaModuleSource', () => {
 		)).toHaveLength(1);
 	});
 
-	it('suppresses trailing As, As New, qualified As dots, New, and TypeOf clauses only for the active edit statement (#1947)', () => {
+	it('suppresses trailing As, As New, qualified As dots, New, TypeOf, bare clauses, and trailing commas only for the active edit statement (#1947)', () => {
 		for (const [source, marker, code] of [
 			['Option Explicit\nSub T()\n    Dim x As \nEnd Sub\n', 'As ', 'unexpected-declaration-token'],
 			['Option Explicit\nSub T()\n    Dim x As New \nEnd Sub\n', 'New ', 'unexpected-declaration-token'],
@@ -344,13 +344,22 @@ describe('analyzeVbaModuleSource', () => {
 			['Option Explicit\nSub T()\n    Dim x As New VBA.\nEnd Sub\n', 'VBA.', 'unexpected-declaration-token'],
 			['Option Explicit\nSub T()\n    Dim o As Object\n    Set o = New \nEnd Sub\n', 'New ', 'invalid-expression-syntax'],
 			['Option Explicit\nSub T()\n    If TypeOf \nEnd Sub\n', 'TypeOf ', 'invalid-expression-syntax'],
+			['Option Explicit\nSub T()\n    Dim \nEnd Sub\n', 'Dim ', 'unexpected-declaration-token'],
+			['Option Explicit\nSub T()\n    Dim x As Long, \nEnd Sub\n', ', ', 'unexpected-declaration-token'],
+			['Option Explicit\nSub T()\n    ReDim Preserve \nEnd Sub\n', 'Preserve ', 'unexpected-declaration-token'],
+			['Option Explicit\nSub T()\n    Set \nEnd Sub\n', 'Set ', 'malformed-statement'],
+			['Option Explicit\nSub T()\n    Call \nEnd Sub\n', 'Call ', 'malformed-statement'],
+			['Option Explicit\nSub T()\n    Exit \nEnd Sub\n', 'Exit ', 'malformed-statement'],
+			['Option Explicit\nSub T()\n    On Error \nEnd Sub\n', 'Error ', 'malformed-statement'],
+			['Option Explicit\nSub T()\n    Dim n As Long\n    Select Case n\n        Case 1, \n    End Select\nEnd Sub\n', ', ', 'malformed-statement'],
+			['Option Explicit\nPrivate Declare PtrSafe Sub A Lib \n', 'Lib ', 'invalid-proc-header'],
 		] as const) {
 			const activeOffset = source.indexOf(marker) + marker.length;
-			const inactiveOffset = source.indexOf('End Sub');
+			const inactiveOffset = source.includes('End Sub') ? source.indexOf('End Sub') : 0;
 
-			expect(diagnosticsByCode(source, code)).toHaveLength(1);
-			expect(diagnosticsByCode(source, code, activeOffset)).toHaveLength(0);
-			expect(diagnosticsByCode(source, code, inactiveOffset)).toHaveLength(1);
+			expect(diagnosticsByCode(source, code), source).toHaveLength(1);
+			expect(diagnosticsByCode(source, code, activeOffset), source).toHaveLength(0);
+			expect(diagnosticsByCode(source, code, inactiveOffset), source).toHaveLength(1);
 		}
 	});
 

@@ -371,11 +371,11 @@ const OPEN_MODE_WORDS: ReadonlySet<string> = new Set(['input', 'output', 'append
  * `Open path Len = 4`, measured 2026-09-26).
  */
 function malformedOpenStatement(toks: readonly VbaToken[]): string | undefined {
-	let sawAs = false;
+	let asIndex = -1;
 	for (let i = 1; i < toks.length; i++) {
 		const word = tokenText(toks[i]);
 		if (word === 'as') {
-			sawAs = true;
+			asIndex = i;
 			continue;
 		}
 		if (i > 1 && OPEN_MODE_WORDS.has(word) && tokenText(toks[i - 1]) !== 'for') {
@@ -393,5 +393,11 @@ function malformedOpenStatement(toks: readonly VbaToken[]): string | undefined {
 			}
 		}
 	}
-	return sawAs ? undefined : t('vba.phrase.controlFlowBranches.openRequiresAsFilenumber');
+	if (asIndex < 0) {
+		return t('vba.phrase.controlFlowBranches.openRequiresAsFilenumber');
+	}
+	const afterAs = toks[asIndex + 1];
+	const missingAfterAs = !afterAs || afterAs.kind === 'colon' || tokenText(afterAs) === 'len'
+		|| (afterAs.rawText === '#' && (!toks[asIndex + 2] || toks[asIndex + 2].kind === 'colon' || tokenText(toks[asIndex + 2]) === 'len'));
+	return missingAfterAs ? t('vba.phrase.controlFlowBranches.openRequiresAsFilenumber') : undefined;
 }

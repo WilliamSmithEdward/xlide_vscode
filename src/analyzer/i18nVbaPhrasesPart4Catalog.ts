@@ -35,6 +35,8 @@ export const CANONICAL_VBA_PHRASES_PART4_MESSAGES: Readonly<Record<string, strin
 	'vba.phrase.malformedLines.onErrorGoToShape': 'On Error GoTo takes one line label, line number, 0 or -1, and nothing after it.',
 	'vba.phrase.malformedLines.onErrorResumeShape': 'On Error Resume takes only Next: On Error Resume Next, and nothing after it.',
 	'vba.phrase.malformedLines.onJumpNeedsTargetInEachSlot': '{jump} needs a line label or line number in each place of its list.',
+	'vba.phrase.malformedLines.setNeedsEquals': "Set assigns an object reference with '=': 'Set o = value'.",
+	'vba.phrase.malformedLines.callNeedsTarget': "Call takes a procedure or method name, and '{token}' is none.",
 	'vba.phrase.malformedLines.expectedIdentifier': 'Expected: identifier',
 	'vba.phrase.malformedLines.expectedExpression': 'Expected: expression',
 	'vba.phrase.malformedLines.seekNeedsFileNumber': 'is a function that needs its file number',

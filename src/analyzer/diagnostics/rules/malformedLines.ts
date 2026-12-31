@@ -63,6 +63,7 @@ import {
 	forEachVariableGroup,
 	matchParenFrom,
 	statementTokens,
+	tokenName,
 	tokenText,
 } from '../walker';
 import { t } from '../../i18n';
@@ -331,6 +332,9 @@ function checkStatementForms(
 		}
 	};
 	const checkCaseItems = (items: readonly VbaToken[]): void => {
+		if (items.length === 0) {
+			return;
+		}
 		let depth = 0;
 		let start = 0;
 		for (let k = 0; k <= items.length; k++) {
@@ -344,6 +348,15 @@ function checkStatementForms(
 				continue;
 			}
 			const item = items.slice(start, k);
+			if (item.length === 0) {
+				const comma = tok ?? items[k - 1];
+				if (comma) {
+					report(comma, comma, tok
+						? t('vba.phrase.expressionsSyntax.hasNothingBeforeIt', { token: comma.rawText })
+						: t('vba.phrase.expressionsSyntax.hasNothingAfterIt', { token: comma.rawText }));
+					return;
+				}
+			}
 			start = k + 1;
 			if (tokenText(item[0]) !== 'is') {
 				continue;
@@ -496,6 +509,65 @@ function checkShape(
 		case 'on':
 			checkOnStatement(words, from, to, report);
 			return;
+		case 'set': {
+			if (to === from + 1) {
+				report(head, head, t('vba.phrase.expressionsSyntax.hasNothingAfterIt', { token: head.rawText }));
+				return;
+			}
+			let depth = 0;
+			let hasTopLevelEquals = false;
+			for (let k = from + 1; k < to; k++) {
+				const raw = words[k].rawText;
+				if (raw === '(') {
+					depth++;
+				} else if (raw === ')' && depth > 0) {
+					depth--;
+				} else if (depth === 0 && raw === '=') {
+					hasTopLevelEquals = true;
+					break;
+				}
+			}
+			if (!hasTopLevelEquals) {
+				report(head, last, t('vba.phrase.malformedLines.setNeedsEquals'));
+			}
+			return;
+		}
+		case 'call': {
+			if (to === from + 1) {
+				report(head, head, t('vba.phrase.expressionsSyntax.hasNothingAfterIt', { token: head.rawText }));
+				return;
+			}
+			const target = words[from + 1];
+			if (!tokenName(target) && target.rawText !== '.' && target.rawText !== '!') {
+				report(target, target, t('vba.phrase.malformedLines.callNeedsTarget', { token: target.rawText }));
+			}
+			return;
+		}
+		case 'erase': {
+			if (to === from + 1) {
+				report(head, head, t('vba.phrase.expressionsSyntax.hasNothingAfterIt', { token: head.rawText }));
+				return;
+			}
+			let start = from + 1;
+			for (const comma of [...topLevelCommas(words, from + 1, to), to]) {
+				if (comma === start) {
+					const tok = comma < to ? words[comma] : words[comma - 1];
+					report(tok, tok, comma < to
+						? t('vba.phrase.expressionsSyntax.hasNothingBeforeIt', { token: tok.rawText })
+						: t('vba.phrase.expressionsSyntax.hasNothingAfterIt', { token: tok.rawText }));
+					return;
+				}
+				start = comma + 1;
+			}
+			return;
+		}
+		case 'goto':
+		case 'gosub':
+		case 'exit':
+			if (to === from + 1) {
+				report(head, head, t('vba.phrase.expressionsSyntax.hasNothingAfterIt', { token: head.rawText }));
+			}
+			return;
 		default:
 			return;
 	}
@@ -521,6 +593,10 @@ function checkOnStatement(
 		const after = words[k + 2];
 		const resumeNext = verb === 'resume' && tokenText(after) === 'next';
 		if (after && after.kind !== 'integerLiteral' && isReservedIdentifier(after.rawText) && !resumeNext) {
+			return;
+		}
+		if (!verb) {
+			report(words[k], words[k], t('vba.phrase.expressionsSyntax.hasNothingAfterIt', { token: words[k].rawText }));
 			return;
 		}
 		if (verb === 'goto') {

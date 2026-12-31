@@ -309,6 +309,11 @@ export function checkInvalidExpressionSyntax(
 			if (checkOperands(headerSpan)) {
 				return;
 			}
+			const parenComma = commaInValueParens(source, headerToks, headerSpan.start);
+			if (parenComma) {
+				push('invalidExpressionSyntax', t('vba.diag.expressions.thisIsAVbeCompileError', { why: parenComma.why }), parenComma.span);
+				return;
+			}
 			const hit = invalidOperatorSequence(source, headerSpan);
 			if (hit) {
 				push(
@@ -407,6 +412,11 @@ export function checkInvalidExpressionSyntax(
 				return;
 			}
 			if (checkOperands(stmt.span)) {
+				return;
+			}
+			const parenComma = commaInValueParens(source, labelToks, stmt.span.start);
+			if (parenComma) {
+				push('invalidExpressionSyntax', t('vba.diag.expressions.thisIsAVbeCompileError', { why: parenComma.why }), parenComma.span);
 				return;
 			}
 			const juxtaposed = juxtaposedRhsValues(source, stmt.span);
@@ -855,6 +865,73 @@ export function incompleteExpression(all: readonly VbaToken[], offset: number): 
 			|| prevUnary
 			|| (prev.kind === 'keyword' && EXPRESSION_OPENING_WORDS.has(prevWord)) || (prevWord === 'step' && head === 'for')) {
 			return at(tok, t('vba.phrase.expressionsSyntax.hasNothingBeforeIt', { token: tok.rawText }));
+		}
+	}
+	return undefined;
+}
+
+const VALUE_PAREN_OPENER_KEYWORDS: ReadonlySet<string> = new Set([
+	'and', 'or', 'xor', 'eqv', 'imp', 'mod', 'like', 'is', 'not',
+	'if', 'elseif', 'while', 'until', 'case', 'to', 'step', 'in', 'then', 'else',
+]);
+
+/**
+ * A comma directly inside value-grouping parentheses, `n = (1, 2)` or
+ * `Debug.Print (1, 2)`: Syntax error across all four Office hosts. Only checks
+ * `(` preceded by an expression opener/operator (or `Debug.Print`), never calls
+ * or array subscripts, and skips drawing forms like `o.Line (0, 0)-(10, 10)`.
+ */
+function commaInValueParens(
+	source: string,
+	all: readonly VbaToken[],
+	offset: number,
+): { span: Span; why: string } | undefined {
+	const toks = all.filter((tok) => tok.kind !== 'comment');
+	const first = firstExecutableTokenIndex(toks);
+	if (first >= toks.length || tokenText(toks[first]) === 'redim') {
+		return undefined;
+	}
+	for (let i = first; i < toks.length; i++) {
+		if (toks[i].rawText !== '(') {
+			continue;
+		}
+		const prev = toks[i - 1];
+		if (!prev) {
+			continue;
+		}
+		const prevBefore = toks[i - 2];
+		// `F#(1, 2)`, `F&(1, 2)`, `F!(1, 2)`, `F^(1, 2)`: a type-declaration character
+		// glued to a name is part of the callee/array name, not a binary operator.
+		if (prevBefore && prevBefore.end === prev.start && tokenName(prevBefore) !== undefined && /^[$%&!#@^]$/.test(prev.rawText)) {
+			continue;
+		}
+		const prevIsMember = prevBefore?.rawText === '.' || prevBefore?.rawText === '!';
+		const isDebugPrint = prev.kind === 'keyword' && tokenText(prev) === 'print'
+			&& prevBefore?.rawText === '.' && tokenText(toks[i - 3]) === 'debug';
+		const isValueOpener = prev.kind === 'operator'
+			|| prev.rawText === ',' || prev.rawText === ';' || prev.rawText === '(' || prev.kind === 'colon'
+			|| (!prevIsMember && prev.kind === 'keyword' && VALUE_PAREN_OPENER_KEYWORDS.has(tokenText(prev)))
+			|| isDebugPrint;
+		if (!isValueOpener || (!isDebugPrint && drawingFormAt(source, offset + toks[i].start))) {
+			continue;
+		}
+		const close = matchParenFrom(toks, i);
+		if (close < 0) {
+			continue;
+		}
+		let depth = 0;
+		for (let j = i + 1; j < close; j++) {
+			const raw = toks[j].rawText;
+			if (raw === '(') {
+				depth++;
+			} else if (raw === ')' && depth > 0) {
+				depth--;
+			} else if (depth === 0 && raw === ',') {
+				return {
+					span: { start: offset + toks[j].start, end: offset + toks[j].end },
+					why: t('vba.phrase.expressionsSyntax.commaInValueParens'),
+				};
+			}
 		}
 	}
 	return undefined;

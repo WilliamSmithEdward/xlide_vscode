@@ -78,13 +78,23 @@ function checkDeclareLine(source: string, declare: DeclareNode, push: PushFn): v
 			break;
 		}
 		const word = tokenText(toks[i]);
-		if ((word === 'lib' || word === 'alias') && toks[i + 1] && toks[i + 1].kind !== 'stringLiteral') {
-			refuse(
-				toks[i + 1],
-				t('vba.phrase.declares.clauseTakesStringLiteral', { clause: toks[i].rawText, token: toks[i + 1].rawText }),
-				t('vba.phrase.declares.expectedStringConstant'),
-			);
-			return;
+		if (word === 'lib' || word === 'alias') {
+			if (!toks[i + 1] || toks[i + 1].kind === 'colon') {
+				refuse(
+					toks[i],
+					t('vba.phrase.expressionsSyntax.hasNothingAfterIt', { token: toks[i].rawText }),
+					t('vba.phrase.declares.expectedStringConstant'),
+				);
+				return;
+			}
+			if (toks[i + 1].kind !== 'stringLiteral') {
+				refuse(
+					toks[i + 1],
+					t('vba.phrase.declares.clauseTakesStringLiteral', { clause: toks[i].rawText, token: toks[i + 1].rawText }),
+					t('vba.phrase.declares.expectedStringConstant'),
+				);
+				return;
+			}
 		}
 	}
 	const close = open < 0 ? -1 : matchParenFrom(toks, open);

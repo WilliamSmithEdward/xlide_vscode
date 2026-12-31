@@ -336670,6 +336670,2955 @@
       ],
       "evidencePhase": "compile",
       "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1947b_excel_sub_trailing_junk",
+      "description": "Issue #1947/#1948 extended syntax (sub_trailing_junk): Trailing token after Sub parameter list. The VBE refuses the module, \"Expected: end of statement\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub A() junk\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_excel_func_no_as_trailing_junk",
+      "description": "Issue #1947/#1948 extended syntax (func_no_as_trailing_junk): Trailing token after Function parameter list without As. The VBE refuses the module, \"Expected: end of statement\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Function A() junk\r\nEnd Function\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_excel_prop_let_trailing_junk",
+      "description": "Issue #1947/#1948 extended syntax (prop_let_trailing_junk): Trailing token after Property Let parameter list. The VBE refuses the module, \"Expected: end of statement\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Property Let A(v As Long) junk\r\nEnd Property\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_excel_declare_sub_trailing_junk",
+      "description": "Issue #1947/#1948 extended syntax (declare_sub_trailing_junk): Trailing token after Declare Sub parameter list. The VBE refuses the module, \"Expected: end of statement\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Declare PtrSafe Sub A Lib \"kernel32\" () junk\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_excel_event_trailing_junk",
+      "description": "Issue #1947/#1948 extended syntax (event_trailing_junk): Trailing token after Event parameter list. The VBE refuses the module, \"Expected: end of statement\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "C1",
+          "type": "class",
+          "source": "Option Explicit\r\nPublic Event E(x As Long) junk\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_excel_type_header_junk",
+      "description": "Issue #1947/#1948 extended syntax (type_header_junk): Trailing token on Type header. The VBE refuses the module, \"Expected: end of statement\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Type T junk\r\n    x As Long\r\nEnd Type\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_excel_enum_header_junk",
+      "description": "Issue #1947/#1948 extended syntax (enum_header_junk): Trailing token on Enum header. The VBE refuses the module, \"Expected: end of statement\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Enum E junk\r\n    A = 1\r\nEnd Enum\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_excel_enum_juxtaposed",
+      "description": "Issue #1947/#1948 extended syntax (enum_juxtaposed): Juxtaposed values in Enum member initializer. The VBE refuses the module, \"Expected: end of statement\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Enum E\r\n    A = 1 2\r\nEnd Enum\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_excel_implements_empty",
+      "description": "Issue #1947/#1948 extended syntax (implements_empty): Implements with nothing after it. The VBE refuses the module, \"Expected: identifier\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "C1",
+          "type": "class",
+          "source": "Option Explicit\r\nImplements\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_excel_implements_vba_dot",
+      "description": "Issue #1947/#1948 extended syntax (implements_vba_dot): Implements with trailing dot in qualified interface name. The VBE refuses the module, \"Expected: identifier\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "C1",
+          "type": "class",
+          "source": "Option Explicit\r\nImplements VBA.\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_excel_implements_junk",
+      "description": "Issue #1947/#1948 extended syntax (implements_junk): Trailing token after Implements interface name. The VBE refuses the module, \"Expected: end of statement\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "CBase",
+          "type": "class",
+          "source": "Option Explicit\r\n"
+        },
+        {
+          "name": "C1",
+          "type": "class",
+          "source": "Option Explicit\r\nImplements CBase junk\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_excel_declare_lib_empty",
+      "description": "Issue #1947/#1948 extended syntax (declare_lib_empty): Declare Lib with missing library string. The VBE refuses the module, \"Expected: string constant\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Declare PtrSafe Sub A Lib\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_excel_dim_empty",
+      "description": "Issue #1947/#1948 extended syntax (dim_empty): Bare Dim inside a procedure. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Dim\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_excel_mod_dim_empty",
+      "description": "Issue #1947/#1948 extended syntax (mod_dim_empty): Bare Dim at module level. The VBE refuses the module, \"Expected: identifier\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nDim\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_excel_withevents_empty",
+      "description": "Issue #1947/#1948 extended syntax (withevents_empty): Bare Private WithEvents in a class module. The VBE refuses the module, \"Expected: identifier\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "C1",
+          "type": "class",
+          "source": "Option Explicit\r\nPrivate WithEvents\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_excel_redim_preserve_empty",
+      "description": "Issue #1947/#1948 extended syntax (redim_preserve_empty): Bare ReDim Preserve. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    ReDim Preserve\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_excel_dim_trailing_comma",
+      "description": "Issue #1947/#1948 extended syntax (dim_trailing_comma): Trailing comma in Dim declaration list. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Dim x As Long,\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_excel_dim_double_comma",
+      "description": "Issue #1947/#1948 extended syntax (dim_double_comma): Empty slot between commas in Dim declaration list. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Dim x As Long, , y As Long\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_excel_redim_trailing_comma",
+      "description": "Issue #1947/#1948 extended syntax (redim_trailing_comma): Trailing comma in ReDim target list. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Dim a() As Long\r\n    ReDim a(1),\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_excel_dim_bound_to_5",
+      "description": "Issue #1947/#1948 extended syntax (dim_bound_to_5): Array bound missing lower bound before To. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Dim b(To 5) As Long\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_excel_dim_bound_trailing_comma",
+      "description": "Issue #1947/#1948 extended syntax (dim_bound_trailing_comma): Array bound with trailing comma. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Dim b(1, ) As Long\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_excel_param_trailing_comma",
+      "description": "Issue #1947/#1948 extended syntax (param_trailing_comma): Trailing comma in parameter list. The VBE refuses the module, \"Expected: identifier\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub A(x As Long,)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_excel_param_byval_only",
+      "description": "Issue #1947/#1948 extended syntax (param_byval_only): Modifier-only ByVal parameter. The VBE refuses the module, \"Expected: identifier\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub A(ByVal)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_excel_set_empty",
+      "description": "Issue #1947/#1948 extended syntax (set_empty): Bare Set statement. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Set\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_excel_set_no_eq",
+      "description": "Issue #1947/#1948 extended syntax (set_no_eq): Set statement missing = value. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub CheckObj(ByVal o As Object)\r\n    Dim n As Long\r\n    Set o\r\nEnd Sub\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_excel_call_empty",
+      "description": "Issue #1947/#1948 extended syntax (call_empty): Bare Call statement. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Call\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_excel_call_123",
+      "description": "Issue #1947/#1948 extended syntax (call_123): Call with numeric literal target. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Call 123\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_excel_erase_empty",
+      "description": "Issue #1947/#1948 extended syntax (erase_empty): Bare Erase statement. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Erase\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_excel_erase_trailing_comma",
+      "description": "Issue #1947/#1948 extended syntax (erase_trailing_comma): Erase with trailing comma. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Dim a(1) As Long\r\n    Erase a,\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_excel_goto_empty",
+      "description": "Issue #1947/#1948 extended syntax (goto_empty): Bare GoTo statement. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    GoTo\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_excel_on_error_empty",
+      "description": "Issue #1947/#1948 extended syntax (on_error_empty): Bare On Error statement. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    On Error\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_excel_exit_empty",
+      "description": "Issue #1947/#1948 extended syntax (exit_empty): Bare Exit statement. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Exit\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_excel_raiseevent_empty",
+      "description": "Issue #1947/#1948 extended syntax (raiseevent_empty): Bare RaiseEvent statement in class module. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "C1",
+          "type": "class",
+          "source": "Option Explicit\r\nPublic Event E()\r\nPublic Sub Main()\r\n    RaiseEvent\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_excel_open_as_empty",
+      "description": "Issue #1947/#1948 extended syntax (open_as_empty): Open For Input As missing file number. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Open \"f\" For Input As\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_excel_case_trailing_comma",
+      "description": "Issue #1947/#1948 extended syntax (case_trailing_comma): Select Case arm with trailing comma. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Select Case n\r\n    Case 1,\r\n    End Select\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_excel_value_paren_comma",
+      "description": "Issue #1947/#1948 extended syntax (value_paren_comma): Comma inside value parentheses. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    n = (1, 2)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_excel_debug_print_paren_comma",
+      "description": "Issue #1947/#1948 extended syntax (debug_print_paren_comma): Comma inside Debug.Print parenthesized expression. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Debug.Print (1, 2)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_excel_bucket12_controls_ok",
+      "description": "Issue #1947/#1948 extended syntax (bucket12_controls_ok): Control: single-line Type/Enum/Sub colons, valid params, Declare Sub, dynamic and multi-dim Dim, Implements, Event. The module compiles. Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Type T: x As Long: End Type\r\nPrivate Enum E: A = 1: End Enum\r\nPrivate Declare PtrSafe Sub D1 Lib \"kernel32\" ()\r\nPrivate Sub S1(): End Sub\r\nPrivate Sub S2(ByVal x As Long, Optional ByRef y As Long = 1)\r\nEnd Sub\r\nPrivate Sub S3(ByVal y, Optional x)\r\nEnd Sub\r\nPublic Sub XlideOracleEntry()\r\n    Dim dyn() As Long, grid(1 To 2, 1 To 3) As Long\r\n    Dim t1 As T\r\n    t1.x = E.A\r\n    ReDim dyn(1 To 2) As Long\r\n    grid(1, 1) = dyn(1) + t1.x\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "CBase",
+          "type": "class",
+          "source": "Option Explicit\r\n"
+        },
+        {
+          "name": "CImpl",
+          "type": "class",
+          "source": "Option Explicit\r\nImplements CBase\r\nPublic Event Changed(ByVal x As Long)\r\nPublic Sub Fire()\r\n    RaiseEvent Changed(1)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1947b_excel_bucket34_controls_ok",
+      "description": "Issue #1947/#1948 extended syntax (bucket34_controls_ok): Control: Open As without #, Call with/without parens, With Call .Bar, Erase list, Line drawing form, nested call parens, Case parens. The module compiles. Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Foo(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Sub Bar()\r\nEnd Sub\r\nPrivate Sub Check(ByVal o As Object)\r\n    Dim a(1) As Long, b(1) As Long, arr(1, 1) As Long, n As Long\r\n    Open \"f\" For Input As 1\r\n    Close 1\r\n    Call Foo(1, 2)\r\n    Call Bar\r\n    With o\r\n        Call .Ping\r\n    End With\r\n    Erase a, b\r\n    o.Line (0, 0)-(10, 10)\r\n    n = (arr(1, 1))\r\n    Select Case n\r\n        Case (1), (2)\r\n        Case 3, 4 To 6, Is > 10\r\n    End Select\r\n    If False Then\r\n        Stop\r\n        End\r\n    End If\r\nEnd Sub\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1947b_word_sub_trailing_junk",
+      "description": "Issue #1947/#1948 extended syntax (sub_trailing_junk): Trailing token after Sub parameter list. The VBE refuses the module, \"Expected: end of statement\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub A() junk\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_word_func_no_as_trailing_junk",
+      "description": "Issue #1947/#1948 extended syntax (func_no_as_trailing_junk): Trailing token after Function parameter list without As. The VBE refuses the module, \"Expected: end of statement\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Function A() junk\r\nEnd Function\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_word_prop_let_trailing_junk",
+      "description": "Issue #1947/#1948 extended syntax (prop_let_trailing_junk): Trailing token after Property Let parameter list. The VBE refuses the module, \"Expected: end of statement\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Property Let A(v As Long) junk\r\nEnd Property\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_word_declare_sub_trailing_junk",
+      "description": "Issue #1947/#1948 extended syntax (declare_sub_trailing_junk): Trailing token after Declare Sub parameter list. The VBE refuses the module, \"Expected: end of statement\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Declare PtrSafe Sub A Lib \"kernel32\" () junk\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_word_event_trailing_junk",
+      "description": "Issue #1947/#1948 extended syntax (event_trailing_junk): Trailing token after Event parameter list. The VBE refuses the module, \"Expected: end of statement\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "C1",
+          "type": "class",
+          "source": "Option Explicit\r\nPublic Event E(x As Long) junk\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_word_type_header_junk",
+      "description": "Issue #1947/#1948 extended syntax (type_header_junk): Trailing token on Type header. The VBE refuses the module, \"Expected: end of statement\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Type T junk\r\n    x As Long\r\nEnd Type\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_word_enum_header_junk",
+      "description": "Issue #1947/#1948 extended syntax (enum_header_junk): Trailing token on Enum header. The VBE refuses the module, \"Expected: end of statement\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Enum E junk\r\n    A = 1\r\nEnd Enum\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_word_enum_juxtaposed",
+      "description": "Issue #1947/#1948 extended syntax (enum_juxtaposed): Juxtaposed values in Enum member initializer. The VBE refuses the module, \"Expected: end of statement\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Enum E\r\n    A = 1 2\r\nEnd Enum\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_word_implements_empty",
+      "description": "Issue #1947/#1948 extended syntax (implements_empty): Implements with nothing after it. The VBE refuses the module, \"Expected: identifier\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "C1",
+          "type": "class",
+          "source": "Option Explicit\r\nImplements\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_word_implements_vba_dot",
+      "description": "Issue #1947/#1948 extended syntax (implements_vba_dot): Implements with trailing dot in qualified interface name. The VBE refuses the module, \"Expected: identifier\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "C1",
+          "type": "class",
+          "source": "Option Explicit\r\nImplements VBA.\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_word_implements_junk",
+      "description": "Issue #1947/#1948 extended syntax (implements_junk): Trailing token after Implements interface name. The VBE refuses the module, \"Expected: end of statement\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "CBase",
+          "type": "class",
+          "source": "Option Explicit\r\n"
+        },
+        {
+          "name": "C1",
+          "type": "class",
+          "source": "Option Explicit\r\nImplements CBase junk\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_word_declare_lib_empty",
+      "description": "Issue #1947/#1948 extended syntax (declare_lib_empty): Declare Lib with missing library string. The VBE refuses the module, \"Expected: string constant\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Declare PtrSafe Sub A Lib\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_word_dim_empty",
+      "description": "Issue #1947/#1948 extended syntax (dim_empty): Bare Dim inside a procedure. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Dim\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_word_mod_dim_empty",
+      "description": "Issue #1947/#1948 extended syntax (mod_dim_empty): Bare Dim at module level. The VBE refuses the module, \"Expected: identifier\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nDim\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_word_withevents_empty",
+      "description": "Issue #1947/#1948 extended syntax (withevents_empty): Bare Private WithEvents in a class module. The VBE refuses the module, \"Expected: identifier\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "C1",
+          "type": "class",
+          "source": "Option Explicit\r\nPrivate WithEvents\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_word_redim_preserve_empty",
+      "description": "Issue #1947/#1948 extended syntax (redim_preserve_empty): Bare ReDim Preserve. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    ReDim Preserve\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_word_dim_trailing_comma",
+      "description": "Issue #1947/#1948 extended syntax (dim_trailing_comma): Trailing comma in Dim declaration list. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Dim x As Long,\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_word_dim_double_comma",
+      "description": "Issue #1947/#1948 extended syntax (dim_double_comma): Empty slot between commas in Dim declaration list. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Dim x As Long, , y As Long\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_word_redim_trailing_comma",
+      "description": "Issue #1947/#1948 extended syntax (redim_trailing_comma): Trailing comma in ReDim target list. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Dim a() As Long\r\n    ReDim a(1),\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_word_dim_bound_to_5",
+      "description": "Issue #1947/#1948 extended syntax (dim_bound_to_5): Array bound missing lower bound before To. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Dim b(To 5) As Long\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_word_dim_bound_trailing_comma",
+      "description": "Issue #1947/#1948 extended syntax (dim_bound_trailing_comma): Array bound with trailing comma. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Dim b(1, ) As Long\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_word_param_trailing_comma",
+      "description": "Issue #1947/#1948 extended syntax (param_trailing_comma): Trailing comma in parameter list. The VBE refuses the module, \"Expected: identifier\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub A(x As Long,)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_word_param_byval_only",
+      "description": "Issue #1947/#1948 extended syntax (param_byval_only): Modifier-only ByVal parameter. The VBE refuses the module, \"Expected: identifier\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub A(ByVal)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_word_set_empty",
+      "description": "Issue #1947/#1948 extended syntax (set_empty): Bare Set statement. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Set\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_word_set_no_eq",
+      "description": "Issue #1947/#1948 extended syntax (set_no_eq): Set statement missing = value. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub CheckObj(ByVal o As Object)\r\n    Dim n As Long\r\n    Set o\r\nEnd Sub\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_word_call_empty",
+      "description": "Issue #1947/#1948 extended syntax (call_empty): Bare Call statement. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Call\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_word_call_123",
+      "description": "Issue #1947/#1948 extended syntax (call_123): Call with numeric literal target. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Call 123\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_word_erase_empty",
+      "description": "Issue #1947/#1948 extended syntax (erase_empty): Bare Erase statement. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Erase\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_word_erase_trailing_comma",
+      "description": "Issue #1947/#1948 extended syntax (erase_trailing_comma): Erase with trailing comma. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Dim a(1) As Long\r\n    Erase a,\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_word_goto_empty",
+      "description": "Issue #1947/#1948 extended syntax (goto_empty): Bare GoTo statement. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    GoTo\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_word_on_error_empty",
+      "description": "Issue #1947/#1948 extended syntax (on_error_empty): Bare On Error statement. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    On Error\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_word_exit_empty",
+      "description": "Issue #1947/#1948 extended syntax (exit_empty): Bare Exit statement. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Exit\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_word_raiseevent_empty",
+      "description": "Issue #1947/#1948 extended syntax (raiseevent_empty): Bare RaiseEvent statement in class module. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "C1",
+          "type": "class",
+          "source": "Option Explicit\r\nPublic Event E()\r\nPublic Sub Main()\r\n    RaiseEvent\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_word_open_as_empty",
+      "description": "Issue #1947/#1948 extended syntax (open_as_empty): Open For Input As missing file number. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Open \"f\" For Input As\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_word_case_trailing_comma",
+      "description": "Issue #1947/#1948 extended syntax (case_trailing_comma): Select Case arm with trailing comma. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Select Case n\r\n    Case 1,\r\n    End Select\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_word_value_paren_comma",
+      "description": "Issue #1947/#1948 extended syntax (value_paren_comma): Comma inside value parentheses. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    n = (1, 2)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_word_debug_print_paren_comma",
+      "description": "Issue #1947/#1948 extended syntax (debug_print_paren_comma): Comma inside Debug.Print parenthesized expression. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Debug.Print (1, 2)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_word_bucket12_controls_ok",
+      "description": "Issue #1947/#1948 extended syntax (bucket12_controls_ok): Control: single-line Type/Enum/Sub colons, valid params, Declare Sub, dynamic and multi-dim Dim, Implements, Event. The module compiles. Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Type T: x As Long: End Type\r\nPrivate Enum E: A = 1: End Enum\r\nPrivate Declare PtrSafe Sub D1 Lib \"kernel32\" ()\r\nPrivate Sub S1(): End Sub\r\nPrivate Sub S2(ByVal x As Long, Optional ByRef y As Long = 1)\r\nEnd Sub\r\nPrivate Sub S3(ByVal y, Optional x)\r\nEnd Sub\r\nPublic Sub XlideOracleEntry()\r\n    Dim dyn() As Long, grid(1 To 2, 1 To 3) As Long\r\n    Dim t1 As T\r\n    t1.x = E.A\r\n    ReDim dyn(1 To 2) As Long\r\n    grid(1, 1) = dyn(1) + t1.x\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "CBase",
+          "type": "class",
+          "source": "Option Explicit\r\n"
+        },
+        {
+          "name": "CImpl",
+          "type": "class",
+          "source": "Option Explicit\r\nImplements CBase\r\nPublic Event Changed(ByVal x As Long)\r\nPublic Sub Fire()\r\n    RaiseEvent Changed(1)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1947b_word_bucket34_controls_ok",
+      "description": "Issue #1947/#1948 extended syntax (bucket34_controls_ok): Control: Open As without #, Call with/without parens, With Call .Bar, Erase list, Line drawing form, nested call parens, Case parens. The module compiles. Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Foo(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Sub Bar()\r\nEnd Sub\r\nPrivate Sub Check(ByVal o As Object)\r\n    Dim a(1) As Long, b(1) As Long, arr(1, 1) As Long, n As Long\r\n    Open \"f\" For Input As 1\r\n    Close 1\r\n    Call Foo(1, 2)\r\n    Call Bar\r\n    With o\r\n        Call .Ping\r\n    End With\r\n    Erase a, b\r\n    o.Line (0, 0)-(10, 10)\r\n    n = (arr(1, 1))\r\n    Select Case n\r\n        Case (1), (2)\r\n        Case 3, 4 To 6, Is > 10\r\n    End Select\r\n    If False Then\r\n        Stop\r\n        End\r\n    End If\r\nEnd Sub\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1947b_powerpoint_sub_trailing_junk",
+      "description": "Issue #1947/#1948 extended syntax (sub_trailing_junk): Trailing token after Sub parameter list. The VBE refuses the module, \"Expected: end of statement\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub A() junk\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_powerpoint_func_no_as_trailing_junk",
+      "description": "Issue #1947/#1948 extended syntax (func_no_as_trailing_junk): Trailing token after Function parameter list without As. The VBE refuses the module, \"Expected: end of statement\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Function A() junk\r\nEnd Function\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_powerpoint_prop_let_trailing_junk",
+      "description": "Issue #1947/#1948 extended syntax (prop_let_trailing_junk): Trailing token after Property Let parameter list. The VBE refuses the module, \"Expected: end of statement\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Property Let A(v As Long) junk\r\nEnd Property\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_powerpoint_declare_sub_trailing_junk",
+      "description": "Issue #1947/#1948 extended syntax (declare_sub_trailing_junk): Trailing token after Declare Sub parameter list. The VBE refuses the module, \"Expected: end of statement\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Declare PtrSafe Sub A Lib \"kernel32\" () junk\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_powerpoint_event_trailing_junk",
+      "description": "Issue #1947/#1948 extended syntax (event_trailing_junk): Trailing token after Event parameter list. The VBE refuses the module, \"Expected: end of statement\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "C1",
+          "type": "class",
+          "source": "Option Explicit\r\nPublic Event E(x As Long) junk\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_powerpoint_type_header_junk",
+      "description": "Issue #1947/#1948 extended syntax (type_header_junk): Trailing token on Type header. The VBE refuses the module, \"Expected: end of statement\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Type T junk\r\n    x As Long\r\nEnd Type\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_powerpoint_enum_header_junk",
+      "description": "Issue #1947/#1948 extended syntax (enum_header_junk): Trailing token on Enum header. The VBE refuses the module, \"Expected: end of statement\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Enum E junk\r\n    A = 1\r\nEnd Enum\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_powerpoint_enum_juxtaposed",
+      "description": "Issue #1947/#1948 extended syntax (enum_juxtaposed): Juxtaposed values in Enum member initializer. The VBE refuses the module, \"Expected: end of statement\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Enum E\r\n    A = 1 2\r\nEnd Enum\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_powerpoint_implements_empty",
+      "description": "Issue #1947/#1948 extended syntax (implements_empty): Implements with nothing after it. The VBE refuses the module, \"Expected: identifier\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "C1",
+          "type": "class",
+          "source": "Option Explicit\r\nImplements\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_powerpoint_implements_vba_dot",
+      "description": "Issue #1947/#1948 extended syntax (implements_vba_dot): Implements with trailing dot in qualified interface name. The VBE refuses the module, \"Expected: identifier\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "C1",
+          "type": "class",
+          "source": "Option Explicit\r\nImplements VBA.\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_powerpoint_implements_junk",
+      "description": "Issue #1947/#1948 extended syntax (implements_junk): Trailing token after Implements interface name. The VBE refuses the module, \"Expected: end of statement\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "CBase",
+          "type": "class",
+          "source": "Option Explicit\r\n"
+        },
+        {
+          "name": "C1",
+          "type": "class",
+          "source": "Option Explicit\r\nImplements CBase junk\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_powerpoint_declare_lib_empty",
+      "description": "Issue #1947/#1948 extended syntax (declare_lib_empty): Declare Lib with missing library string. The VBE refuses the module, \"Expected: string constant\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Declare PtrSafe Sub A Lib\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_powerpoint_dim_empty",
+      "description": "Issue #1947/#1948 extended syntax (dim_empty): Bare Dim inside a procedure. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Dim\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_powerpoint_mod_dim_empty",
+      "description": "Issue #1947/#1948 extended syntax (mod_dim_empty): Bare Dim at module level. The VBE refuses the module, \"Expected: identifier\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nDim\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_powerpoint_withevents_empty",
+      "description": "Issue #1947/#1948 extended syntax (withevents_empty): Bare Private WithEvents in a class module. The VBE refuses the module, \"Expected: identifier\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "C1",
+          "type": "class",
+          "source": "Option Explicit\r\nPrivate WithEvents\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_powerpoint_redim_preserve_empty",
+      "description": "Issue #1947/#1948 extended syntax (redim_preserve_empty): Bare ReDim Preserve. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    ReDim Preserve\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_powerpoint_dim_trailing_comma",
+      "description": "Issue #1947/#1948 extended syntax (dim_trailing_comma): Trailing comma in Dim declaration list. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Dim x As Long,\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_powerpoint_dim_double_comma",
+      "description": "Issue #1947/#1948 extended syntax (dim_double_comma): Empty slot between commas in Dim declaration list. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Dim x As Long, , y As Long\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_powerpoint_redim_trailing_comma",
+      "description": "Issue #1947/#1948 extended syntax (redim_trailing_comma): Trailing comma in ReDim target list. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Dim a() As Long\r\n    ReDim a(1),\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_powerpoint_dim_bound_to_5",
+      "description": "Issue #1947/#1948 extended syntax (dim_bound_to_5): Array bound missing lower bound before To. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Dim b(To 5) As Long\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_powerpoint_dim_bound_trailing_comma",
+      "description": "Issue #1947/#1948 extended syntax (dim_bound_trailing_comma): Array bound with trailing comma. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Dim b(1, ) As Long\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_powerpoint_param_trailing_comma",
+      "description": "Issue #1947/#1948 extended syntax (param_trailing_comma): Trailing comma in parameter list. The VBE refuses the module, \"Expected: identifier\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub A(x As Long,)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_powerpoint_param_byval_only",
+      "description": "Issue #1947/#1948 extended syntax (param_byval_only): Modifier-only ByVal parameter. The VBE refuses the module, \"Expected: identifier\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub A(ByVal)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_powerpoint_set_empty",
+      "description": "Issue #1947/#1948 extended syntax (set_empty): Bare Set statement. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Set\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_powerpoint_set_no_eq",
+      "description": "Issue #1947/#1948 extended syntax (set_no_eq): Set statement missing = value. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub CheckObj(ByVal o As Object)\r\n    Dim n As Long\r\n    Set o\r\nEnd Sub\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_powerpoint_call_empty",
+      "description": "Issue #1947/#1948 extended syntax (call_empty): Bare Call statement. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Call\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_powerpoint_call_123",
+      "description": "Issue #1947/#1948 extended syntax (call_123): Call with numeric literal target. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Call 123\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_powerpoint_erase_empty",
+      "description": "Issue #1947/#1948 extended syntax (erase_empty): Bare Erase statement. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Erase\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_powerpoint_erase_trailing_comma",
+      "description": "Issue #1947/#1948 extended syntax (erase_trailing_comma): Erase with trailing comma. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Dim a(1) As Long\r\n    Erase a,\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_powerpoint_goto_empty",
+      "description": "Issue #1947/#1948 extended syntax (goto_empty): Bare GoTo statement. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    GoTo\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_powerpoint_on_error_empty",
+      "description": "Issue #1947/#1948 extended syntax (on_error_empty): Bare On Error statement. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    On Error\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_powerpoint_exit_empty",
+      "description": "Issue #1947/#1948 extended syntax (exit_empty): Bare Exit statement. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Exit\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_powerpoint_raiseevent_empty",
+      "description": "Issue #1947/#1948 extended syntax (raiseevent_empty): Bare RaiseEvent statement in class module. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "C1",
+          "type": "class",
+          "source": "Option Explicit\r\nPublic Event E()\r\nPublic Sub Main()\r\n    RaiseEvent\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_powerpoint_open_as_empty",
+      "description": "Issue #1947/#1948 extended syntax (open_as_empty): Open For Input As missing file number. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Open \"f\" For Input As\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_powerpoint_case_trailing_comma",
+      "description": "Issue #1947/#1948 extended syntax (case_trailing_comma): Select Case arm with trailing comma. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Select Case n\r\n    Case 1,\r\n    End Select\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_powerpoint_value_paren_comma",
+      "description": "Issue #1947/#1948 extended syntax (value_paren_comma): Comma inside value parentheses. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    n = (1, 2)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_powerpoint_debug_print_paren_comma",
+      "description": "Issue #1947/#1948 extended syntax (debug_print_paren_comma): Comma inside Debug.Print parenthesized expression. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Debug.Print (1, 2)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_powerpoint_bucket12_controls_ok",
+      "description": "Issue #1947/#1948 extended syntax (bucket12_controls_ok): Control: single-line Type/Enum/Sub colons, valid params, Declare Sub, dynamic and multi-dim Dim, Implements, Event. The module compiles. Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Type T: x As Long: End Type\r\nPrivate Enum E: A = 1: End Enum\r\nPrivate Declare PtrSafe Sub D1 Lib \"kernel32\" ()\r\nPrivate Sub S1(): End Sub\r\nPrivate Sub S2(ByVal x As Long, Optional ByRef y As Long = 1)\r\nEnd Sub\r\nPrivate Sub S3(ByVal y, Optional x)\r\nEnd Sub\r\nPublic Sub XlideOracleEntry()\r\n    Dim dyn() As Long, grid(1 To 2, 1 To 3) As Long\r\n    Dim t1 As T\r\n    t1.x = E.A\r\n    ReDim dyn(1 To 2) As Long\r\n    grid(1, 1) = dyn(1) + t1.x\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "CBase",
+          "type": "class",
+          "source": "Option Explicit\r\n"
+        },
+        {
+          "name": "CImpl",
+          "type": "class",
+          "source": "Option Explicit\r\nImplements CBase\r\nPublic Event Changed(ByVal x As Long)\r\nPublic Sub Fire()\r\n    RaiseEvent Changed(1)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1947b_powerpoint_bucket34_controls_ok",
+      "description": "Issue #1947/#1948 extended syntax (bucket34_controls_ok): Control: Open As without #, Call with/without parens, With Call .Bar, Erase list, Line drawing form, nested call parens, Case parens. The module compiles. Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Foo(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Sub Bar()\r\nEnd Sub\r\nPrivate Sub Check(ByVal o As Object)\r\n    Dim a(1) As Long, b(1) As Long, arr(1, 1) As Long, n As Long\r\n    Open \"f\" For Input As 1\r\n    Close 1\r\n    Call Foo(1, 2)\r\n    Call Bar\r\n    With o\r\n        Call .Ping\r\n    End With\r\n    Erase a, b\r\n    o.Line (0, 0)-(10, 10)\r\n    n = (arr(1, 1))\r\n    Select Case n\r\n        Case (1), (2)\r\n        Case 3, 4 To 6, Is > 10\r\n    End Select\r\n    If False Then\r\n        Stop\r\n        End\r\n    End If\r\nEnd Sub\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1947b_access_sub_trailing_junk",
+      "description": "Issue #1947/#1948 extended syntax (sub_trailing_junk): Trailing token after Sub parameter list. The VBE refuses the module, \"Expected: end of statement\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub A() junk\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_access_func_no_as_trailing_junk",
+      "description": "Issue #1947/#1948 extended syntax (func_no_as_trailing_junk): Trailing token after Function parameter list without As. The VBE refuses the module, \"Expected: end of statement\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Function A() junk\r\nEnd Function\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_access_prop_let_trailing_junk",
+      "description": "Issue #1947/#1948 extended syntax (prop_let_trailing_junk): Trailing token after Property Let parameter list. The VBE refuses the module, \"Expected: end of statement\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Property Let A(v As Long) junk\r\nEnd Property\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_access_declare_sub_trailing_junk",
+      "description": "Issue #1947/#1948 extended syntax (declare_sub_trailing_junk): Trailing token after Declare Sub parameter list. The VBE refuses the module, \"Expected: end of statement\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Declare PtrSafe Sub A Lib \"kernel32\" () junk\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_access_event_trailing_junk",
+      "description": "Issue #1947/#1948 extended syntax (event_trailing_junk): Trailing token after Event parameter list. The VBE refuses the module, \"Expected: end of statement\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "C1",
+          "type": "class",
+          "source": "Option Explicit\r\nPublic Event E(x As Long) junk\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_access_type_header_junk",
+      "description": "Issue #1947/#1948 extended syntax (type_header_junk): Trailing token on Type header. The VBE refuses the module, \"Expected: end of statement\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Type T junk\r\n    x As Long\r\nEnd Type\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_access_enum_header_junk",
+      "description": "Issue #1947/#1948 extended syntax (enum_header_junk): Trailing token on Enum header. The VBE refuses the module, \"Expected: end of statement\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Enum E junk\r\n    A = 1\r\nEnd Enum\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_access_enum_juxtaposed",
+      "description": "Issue #1947/#1948 extended syntax (enum_juxtaposed): Juxtaposed values in Enum member initializer. The VBE refuses the module, \"Expected: end of statement\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Enum E\r\n    A = 1 2\r\nEnd Enum\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_access_implements_empty",
+      "description": "Issue #1947/#1948 extended syntax (implements_empty): Implements with nothing after it. The VBE refuses the module, \"Expected: identifier\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "C1",
+          "type": "class",
+          "source": "Option Explicit\r\nImplements\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_access_implements_vba_dot",
+      "description": "Issue #1947/#1948 extended syntax (implements_vba_dot): Implements with trailing dot in qualified interface name. The VBE refuses the module, \"Expected: identifier\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "C1",
+          "type": "class",
+          "source": "Option Explicit\r\nImplements VBA.\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_access_implements_junk",
+      "description": "Issue #1947/#1948 extended syntax (implements_junk): Trailing token after Implements interface name. The VBE refuses the module, \"Expected: end of statement\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "CBase",
+          "type": "class",
+          "source": "Option Explicit\r\n"
+        },
+        {
+          "name": "C1",
+          "type": "class",
+          "source": "Option Explicit\r\nImplements CBase junk\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_access_declare_lib_empty",
+      "description": "Issue #1947/#1948 extended syntax (declare_lib_empty): Declare Lib with missing library string. The VBE refuses the module, \"Expected: string constant\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Declare PtrSafe Sub A Lib\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_access_dim_empty",
+      "description": "Issue #1947/#1948 extended syntax (dim_empty): Bare Dim inside a procedure. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Dim\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_access_mod_dim_empty",
+      "description": "Issue #1947/#1948 extended syntax (mod_dim_empty): Bare Dim at module level. The VBE refuses the module, \"Expected: identifier\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nDim\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_access_withevents_empty",
+      "description": "Issue #1947/#1948 extended syntax (withevents_empty): Bare Private WithEvents in a class module. The VBE refuses the module, \"Expected: identifier\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "C1",
+          "type": "class",
+          "source": "Option Explicit\r\nPrivate WithEvents\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_access_redim_preserve_empty",
+      "description": "Issue #1947/#1948 extended syntax (redim_preserve_empty): Bare ReDim Preserve. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    ReDim Preserve\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_access_dim_trailing_comma",
+      "description": "Issue #1947/#1948 extended syntax (dim_trailing_comma): Trailing comma in Dim declaration list. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Dim x As Long,\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_access_dim_double_comma",
+      "description": "Issue #1947/#1948 extended syntax (dim_double_comma): Empty slot between commas in Dim declaration list. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Dim x As Long, , y As Long\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_access_redim_trailing_comma",
+      "description": "Issue #1947/#1948 extended syntax (redim_trailing_comma): Trailing comma in ReDim target list. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Dim a() As Long\r\n    ReDim a(1),\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_access_dim_bound_to_5",
+      "description": "Issue #1947/#1948 extended syntax (dim_bound_to_5): Array bound missing lower bound before To. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Dim b(To 5) As Long\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_access_dim_bound_trailing_comma",
+      "description": "Issue #1947/#1948 extended syntax (dim_bound_trailing_comma): Array bound with trailing comma. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Dim b(1, ) As Long\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_access_param_trailing_comma",
+      "description": "Issue #1947/#1948 extended syntax (param_trailing_comma): Trailing comma in parameter list. The VBE refuses the module, \"Expected: identifier\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub A(x As Long,)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_access_param_byval_only",
+      "description": "Issue #1947/#1948 extended syntax (param_byval_only): Modifier-only ByVal parameter. The VBE refuses the module, \"Expected: identifier\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub A(ByVal)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_access_set_empty",
+      "description": "Issue #1947/#1948 extended syntax (set_empty): Bare Set statement. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Set\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_access_set_no_eq",
+      "description": "Issue #1947/#1948 extended syntax (set_no_eq): Set statement missing = value. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub CheckObj(ByVal o As Object)\r\n    Dim n As Long\r\n    Set o\r\nEnd Sub\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_access_call_empty",
+      "description": "Issue #1947/#1948 extended syntax (call_empty): Bare Call statement. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Call\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_access_call_123",
+      "description": "Issue #1947/#1948 extended syntax (call_123): Call with numeric literal target. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Call 123\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_access_erase_empty",
+      "description": "Issue #1947/#1948 extended syntax (erase_empty): Bare Erase statement. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Erase\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_access_erase_trailing_comma",
+      "description": "Issue #1947/#1948 extended syntax (erase_trailing_comma): Erase with trailing comma. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Dim a(1) As Long\r\n    Erase a,\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_access_goto_empty",
+      "description": "Issue #1947/#1948 extended syntax (goto_empty): Bare GoTo statement. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    GoTo\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_access_on_error_empty",
+      "description": "Issue #1947/#1948 extended syntax (on_error_empty): Bare On Error statement. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    On Error\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_access_exit_empty",
+      "description": "Issue #1947/#1948 extended syntax (exit_empty): Bare Exit statement. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Exit\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_access_raiseevent_empty",
+      "description": "Issue #1947/#1948 extended syntax (raiseevent_empty): Bare RaiseEvent statement in class module. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "C1",
+          "type": "class",
+          "source": "Option Explicit\r\nPublic Event E()\r\nPublic Sub Main()\r\n    RaiseEvent\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_access_open_as_empty",
+      "description": "Issue #1947/#1948 extended syntax (open_as_empty): Open For Input As missing file number. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Open \"f\" For Input As\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_access_case_trailing_comma",
+      "description": "Issue #1947/#1948 extended syntax (case_trailing_comma): Select Case arm with trailing comma. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Select Case n\r\n    Case 1,\r\n    End Select\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_access_value_paren_comma",
+      "description": "Issue #1947/#1948 extended syntax (value_paren_comma): Comma inside value parentheses. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    n = (1, 2)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_access_debug_print_paren_comma",
+      "description": "Issue #1947/#1948 extended syntax (debug_print_paren_comma): Comma inside Debug.Print parenthesized expression. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim n As Long\r\n    Debug.Print (1, 2)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1947b_access_bucket12_controls_ok",
+      "description": "Issue #1947/#1948 extended syntax (bucket12_controls_ok): Control: single-line Type/Enum/Sub colons, valid params, Declare Sub, dynamic and multi-dim Dim, Implements, Event. The module compiles. Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Type T: x As Long: End Type\r\nPrivate Enum E: A = 1: End Enum\r\nPrivate Declare PtrSafe Sub D1 Lib \"kernel32\" ()\r\nPrivate Sub S1(): End Sub\r\nPrivate Sub S2(ByVal x As Long, Optional ByRef y As Long = 1)\r\nEnd Sub\r\nPrivate Sub S3(ByVal y, Optional x)\r\nEnd Sub\r\nPublic Sub XlideOracleEntry()\r\n    Dim dyn() As Long, grid(1 To 2, 1 To 3) As Long\r\n    Dim t1 As T\r\n    t1.x = E.A\r\n    ReDim dyn(1 To 2) As Long\r\n    grid(1, 1) = dyn(1) + t1.x\r\nEnd Sub\r\n"
+        },
+        {
+          "name": "CBase",
+          "type": "class",
+          "source": "Option Explicit\r\n"
+        },
+        {
+          "name": "CImpl",
+          "type": "class",
+          "source": "Option Explicit\r\nImplements CBase\r\nPublic Event Changed(ByVal x As Long)\r\nPublic Sub Fire()\r\n    RaiseEvent Changed(1)\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1947b_access_bucket34_controls_ok",
+      "description": "Issue #1947/#1948 extended syntax (bucket34_controls_ok): Control: Open As without #, Call with/without parens, With Call .Bar, Erase list, Line drawing form, nested call parens, Case parens. The module compiles. Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Sub Foo(ByVal a As Long, ByVal b As Long)\r\nEnd Sub\r\nPrivate Sub Bar()\r\nEnd Sub\r\nPrivate Sub Check(ByVal o As Object)\r\n    Dim a(1) As Long, b(1) As Long, arr(1, 1) As Long, n As Long\r\n    Open \"f\" For Input As 1\r\n    Close 1\r\n    Call Foo(1, 2)\r\n    Call Bar\r\n    With o\r\n        Call .Ping\r\n    End With\r\n    Erase a, b\r\n    o.Line (0, 0)-(10, 10)\r\n    n = (arr(1, 1))\r\n    Select Case n\r\n        Case (1), (2)\r\n        Case 3, 4 To 6, Is > 10\r\n    End Select\r\n    If False Then\r\n        Stop\r\n        End\r\n    End If\r\nEnd Sub\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
     }
   ]
 }

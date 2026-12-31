@@ -51,11 +51,16 @@ import {
 	tokenText
 } from '../walker';
 import {
+	emptyOrDanglingCommaDeclarationHit,
 	incompleteQualifiedTypeAt,
+	malformedDimBoundsHit,
+	malformedParameterListHit,
 	missingAsTypeInSpan,
 	missingDeclareReturnAsType,
 	missingProcedureReturnAsType,
 	missingRedimAsTypes,
+	unexpectedBlockHeaderToken,
+	unexpectedEventHeaderToken,
 	type MissingAsTypeHit,
 } from './declarationsMissingAs';
 import { consumeDeclarationTypeName, containsSpan, isDeclarationTypeNameToken } from './declarationsPlacement';
@@ -148,6 +153,7 @@ export function checkUnexpectedDeclarationTokens(
 		const trailingDotError = moduleLevelBeforeProcedure
 			? t('vba.phrase.malformedLines.expectedIdentifier')
 			: t('vba.vbeError.syntaxError');
+		reportMissingAs(emptyOrDanglingCommaDeclarationHit(source, group, trailingDotError));
 		for (const decl of group.declarations) {
 			inspect(decl.span, true);
 			const junk = declarationJunk(source, decl.span, group.isConst === true, trailingDotError);
@@ -160,7 +166,12 @@ export function checkUnexpectedDeclarationTokens(
 					junk.span,
 				);
 			} else {
-				inspectExpressions(decl.span, exprError);
+				const badBounds = !group.isConst ? malformedDimBoundsHit(source, decl.span, groupError) : undefined;
+				if (badBounds) {
+					reportMissingAs(badBounds);
+				} else {
+					inspectExpressions(decl.span, exprError);
+				}
 			}
 		}
 	};
@@ -184,24 +195,43 @@ export function checkUnexpectedDeclarationTokens(
 			continue;
 		}
 		if (member.kind === 'Type') {
+			reportMissingAs(unexpectedBlockHeaderToken(source, member));
+			const syntaxError = t('vba.vbeError.syntaxError');
 			for (const field of member.fields) {
 				inspectTypeField(source, field, inspect, reportMissingAs);
+				reportMissingAs(malformedDimBoundsHit(source, field.span, syntaxError));
 			}
 			continue;
 		}
 		if (member.kind === 'Enum') {
+			reportMissingAs(unexpectedBlockHeaderToken(source, member));
 			const enumExprError = t('vba.phrase.declarationsTypes.expectedExpression');
 			for (const enumMember of member.members) {
 				if (isInactiveNode(activity, enumMember)) {
 					continue;
 				}
-				if (statementTokens(source, enumMember.span).some((tok) => tok.rawText === '=')) {
-					inspectExpressions(enumMember.span, enumExprError);
+				const toks = statementTokens(source, enumMember.span);
+				const eq = toks.findIndex((tok) => tok.rawText === '=');
+				if (eq >= 0) {
+					const missing = incompleteExpression(toks, enumMember.span.start);
+					if (missing) {
+						push('unexpectedDeclarationToken', t('vba.diag.addressOfUse.thisIsAVbeCompileError', { why: missing.why, error: enumExprError }), missing.span);
+					} else {
+						const jux = juxtaposedValueIndex(toks, eq + 1);
+						if (jux >= 0) {
+							push(
+								'unexpectedDeclarationToken',
+								t('vba.diag.expressions.unexpectedAfterACompleteExpressionExpected', { juxtaposed: toks[jux].rawText }),
+								absoluteSpan(enumMember.span, toks[jux]),
+							);
+						}
+					}
 				}
 			}
 			continue;
 		}
 		if (member.kind === 'Declare') {
+			reportMissingAs(malformedParameterListHit(source, member.span, member.nameSpan, member.typeSuffixSpan, true));
 			for (const param of member.params) {
 				inspectParameter(source, param, inspect, reportMissingAs);
 			}
@@ -209,12 +239,15 @@ export function checkUnexpectedDeclarationTokens(
 			continue;
 		}
 		if (member.kind === 'Event') {
+			reportMissingAs(malformedParameterListHit(source, member.span, member.nameSpan, undefined, false));
 			for (const param of member.params) {
 				inspectParameter(source, param, inspect, reportMissingAs);
 			}
+			reportMissingAs(unexpectedEventHeaderToken(source, member));
 			continue;
 		}
 		if (member.kind === 'Procedure') {
+			reportMissingAs(malformedParameterListHit(source, blockHeaderLineSpan(source, member.span), member.nameSpan, member.typeSuffixSpan, false));
 			for (const param of member.params) {
 				inspectParameter(source, param, inspect, reportMissingAs);
 				inspectExpressions(param.span, t('vba.phrase.declarationsTypes.expectedExpression'));

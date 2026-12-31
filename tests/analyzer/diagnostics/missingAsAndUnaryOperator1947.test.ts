@@ -10,6 +10,13 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { analyzeVbaModuleSource } from '../../../src/vbaModuleAnalysis';
+import {
+	buildVbaProjectIndex,
+	effectiveModuleKind,
+	projectAnalysisOptionsForModule,
+	projectProcedureSignatures,
+	type VbaProjectModuleInput,
+} from '../../../src/vbaProjectAnalysis';
 
 const HOSTS = ['excel', 'word', 'powerpoint', 'access'] as const;
 
@@ -17,13 +24,14 @@ interface OracleCase {
 	id: string;
 	expected: 'accepted' | 'rejected';
 	host?: (typeof HOSTS)[number];
-	modules: { name: string; source: string }[];
+	modules: { name: string; type?: string; source: string }[];
 }
 
 const ORACLE_CORPUS: { cases: OracleCase[] } = JSON.parse(
 	readFileSync(join(process.cwd(), 'syntax_corpus', 'oracle', 'vbe_oracle_cases.json'), 'utf8'),
 );
 const ORACLE_1947_CASES = ORACLE_CORPUS.cases.filter((one) => one.id.startsWith('issue1947_'));
+const ORACLE_1947B_CASES = ORACLE_CORPUS.cases.filter((one) => one.id.startsWith('issue1947b_'));
 const lf = (text: string) => text.split('\r\n').join('\n');
 
 function errors(source: string, host: (typeof HOSTS)[number] = 'excel', moduleType: 'standard' | 'class' = 'standard') {
@@ -31,9 +39,28 @@ function errors(source: string, host: (typeof HOSTS)[number] = 'excel', moduleTy
 		source,
 		moduleName: 'TestMod',
 		moduleType,
+		moduleKind: moduleType,
 		host,
 		knownIdentifiers: new Set<string>(),
 	}).diagnostics.filter((d) => d.severity === 'error');
+}
+
+function oracleCaseErrors(one: OracleCase, transform: (s: string) => string = (s) => s) {
+	const modules: VbaProjectModuleInput[] = one.modules.map((mod) => ({
+		moduleName: mod.name,
+		type: mod.type,
+		source: transform(mod.source),
+	}));
+	const project = buildVbaProjectIndex(modules, undefined, { conditionalCompilation: { projectConstants: {} } });
+	const procedures = projectProcedureSignatures(project);
+	const host = one.host ?? 'excel';
+	return modules.flatMap((mod) => analyzeVbaModuleSource({
+		source: mod.source,
+		moduleName: mod.moduleName,
+		moduleKind: effectiveModuleKind(mod),
+		host,
+		...projectAnalysisOptionsForModule(project, mod.moduleName, procedures),
+	}).diagnostics.filter((d) => d.severity === 'error'));
 }
 
 function inSub(...lines: string[]): string {
@@ -386,5 +413,79 @@ describe('adjacent declaration and expression syntax opportunities (VBE oracle v
 		for (const host of HOSTS) {
 			expect(errors(valid, host), host).toEqual([]);
 		}
+	});
+});
+
+describe('four-host VBE oracle verification (issue1947b_* extended Buckets 1-4)', () => {
+	it('covers all 156 measured four-host extended fixtures', () => {
+		expect(ORACLE_1947B_CASES).toHaveLength(156);
+	});
+
+	it.each(ORACLE_1947B_CASES.map((one) => [one.id, one] as const))(
+		'%s matches the measured VBE outcome on CRLF and LF',
+		(_id, one) => {
+			expect(oracleCaseErrors(one).length > 0).toBe(one.expected === 'rejected');
+			expect(oracleCaseErrors(one, lf).length > 0).toBe(one.expected === 'rejected');
+		},
+	);
+});
+
+describe('extended declaration, signature, statement, and value-paren syntax (Buckets 1-4)', () => {
+	it.each([
+		['Sub A() junk', 'Option Explicit\nPrivate Sub A() junk\nEnd Sub\n', 'standard', 'unexpected-declaration-token', 'junk'],
+		['Function A() junk', 'Option Explicit\nPrivate Function A() junk\nEnd Function\n', 'standard', 'unexpected-declaration-token', 'junk'],
+		['Property Let A(v As Long) junk', 'Option Explicit\nPrivate Property Let A(v As Long) junk\nEnd Property\n', 'class', 'unexpected-declaration-token', 'junk'],
+		['Property Set A(v As Object) junk', 'Option Explicit\nPrivate Property Set A(v As Object) junk\nEnd Property\n', 'class', 'unexpected-declaration-token', 'junk'],
+		['Declare Sub () junk', 'Option Explicit\nPrivate Declare PtrSafe Sub A Lib "k" () junk\n', 'standard', 'unexpected-declaration-token', 'junk'],
+		['Declare Function () junk', 'Option Explicit\nPrivate Declare PtrSafe Function A Lib "k" () junk\n', 'standard', 'unexpected-declaration-token', 'junk'],
+		['Event E(x As Long) junk', 'Option Explicit\nPublic Event E(x As Long) junk\n', 'class', 'unexpected-declaration-token', 'junk'],
+		['Type T junk', 'Option Explicit\nPrivate Type T junk\n    x As Long\nEnd Type\n', 'standard', 'unexpected-declaration-token', 'junk'],
+		['Enum E junk', 'Option Explicit\nPrivate Enum E junk\n    A = 1\nEnd Enum\n', 'standard', 'unexpected-declaration-token', 'junk'],
+		['Enum A = 1 2', 'Option Explicit\nPrivate Enum E\n    A = 1 2\nEnd Enum\n', 'standard', 'unexpected-declaration-token', '2'],
+		['Implements empty', 'Option Explicit\nImplements\n', 'class', 'unexpected-declaration-token', 'Implements'],
+		['Implements VBA.', 'Option Explicit\nImplements VBA.\n', 'class', 'unexpected-declaration-token', '.'],
+		['Implements 123', 'Option Explicit\nImplements 123\n', 'class', 'unexpected-declaration-token', '123'],
+		['Implements Collection junk', 'Option Explicit\nImplements Collection junk\n', 'class', 'unexpected-declaration-token', 'junk'],
+		['Declare Lib empty', 'Option Explicit\nPrivate Declare PtrSafe Sub A Lib\n', 'standard', 'invalid-proc-header', 'Lib'],
+		['Dim empty', inSub('Dim'), 'standard', 'unexpected-declaration-token', 'Dim'],
+		['Static empty', inSub('Static'), 'standard', 'unexpected-declaration-token', 'Static'],
+		['Const empty', inSub('Const'), 'standard', 'unexpected-declaration-token', 'Const'],
+		['Private WithEvents empty', 'Option Explicit\nPrivate WithEvents\n', 'class', 'unexpected-declaration-token', 'WithEvents'],
+		['ReDim empty', inSub('ReDim'), 'standard', 'unexpected-declaration-token', 'ReDim'],
+		['ReDim Preserve empty', inSub('ReDim Preserve'), 'standard', 'unexpected-declaration-token', 'Preserve'],
+		['Dim trailing comma', inSub('Dim x As Long,'), 'standard', 'unexpected-declaration-token', ','],
+		['Dim leading comma', inSub('Dim , x As Long'), 'standard', 'unexpected-declaration-token', ','],
+		['Dim double comma', inSub('Dim x As Long, , y As Long'), 'standard', 'unexpected-declaration-token', ','],
+		['ReDim trailing comma', inSub('Dim a() As Long', 'ReDim a(1),'), 'standard', 'unexpected-declaration-token', ','],
+		['ReDim leading comma', inSub('Dim a() As Long', 'ReDim , a(1)'), 'standard', 'unexpected-declaration-token', ','],
+		['Dim b(To 5) As Long', inSub('Dim b(To 5) As Long'), 'standard', 'unexpected-declaration-token', 'To'],
+		['Dim b(1, ) As Long', inSub('Dim b(1, ) As Long'), 'standard', 'unexpected-declaration-token', ','],
+		['Dim b(, 1) As Long', inSub('Dim b(, 1) As Long'), 'standard', 'unexpected-declaration-token', ','],
+		['Sub A(x As Long,)', 'Option Explicit\nPrivate Sub A(x As Long,)\nEnd Sub\n', 'standard', 'unexpected-declaration-token', ','],
+		['Sub A(, x As Long)', 'Option Explicit\nPrivate Sub A(, x As Long)\nEnd Sub\n', 'standard', 'unexpected-declaration-token', ','],
+		['Sub A(x As Long, , y As Long)', 'Option Explicit\nPrivate Sub A(x As Long, , y As Long)\nEnd Sub\n', 'standard', 'unexpected-declaration-token', ','],
+		['Sub A(ByVal)', 'Option Explicit\nPrivate Sub A(ByVal)\nEnd Sub\n', 'standard', 'unexpected-declaration-token', 'ByVal'],
+		['Sub A(Optional)', 'Option Explicit\nPrivate Sub A(Optional)\nEnd Sub\n', 'standard', 'unexpected-declaration-token', 'Optional'],
+		['Set empty', inSub('Set'), 'standard', 'malformed-statement', 'Set'],
+		['Set o (no =)', inSub('Set o'), 'standard', 'malformed-statement', 'Set o'],
+		['Call empty', inSub('Call'), 'standard', 'malformed-statement', 'Call'],
+		['Call 123', inSub('Call 123'), 'standard', 'malformed-statement', '123'],
+		['Erase empty', inSub('Erase'), 'standard', 'malformed-statement', 'Erase'],
+		['Erase a,', inSub('Dim a(1) As Long', 'Erase a,'), 'standard', 'malformed-statement', ','],
+		['GoTo empty', inSub('GoTo'), 'standard', 'malformed-statement', 'GoTo'],
+		['GoSub empty', inSub('GoSub'), 'standard', 'malformed-statement', 'GoSub'],
+		['On Error empty', inSub('On Error'), 'standard', 'malformed-statement', 'Error'],
+		['Exit empty', inSub('Exit'), 'standard', 'malformed-statement', 'Exit'],
+		['RaiseEvent empty (class)', 'Option Explicit\nPublic Event E()\nPublic Sub Main()\n    RaiseEvent\nEnd Sub\n', 'class', 'malformed-statement', 'RaiseEvent'],
+		['Open For Input As (empty)', inSub('Open "f" For Input As'), 'standard', 'open-missing-for', 'Open'],
+		['Case 1,', inSub('Select Case n', 'Case 1,', 'End Select'), 'standard', 'malformed-statement', ','],
+		['Case , 1', inSub('Select Case n', 'Case , 1', 'End Select'), 'standard', 'malformed-statement', ','],
+		['n = (1, 2)', inSub('n = (1, 2)'), 'standard', 'invalid-expression-syntax', ','],
+		['Debug.Print (1, 2)', inSub('Debug.Print (1, 2)'), 'standard', 'invalid-expression-syntax', ','],
+		['If (1, 2) Then', inSub('If (1, 2) Then n = 1'), 'standard', 'invalid-expression-syntax', ','],
+	])('reports %s with %s on %s', (_label, source, kind, expectedCode, expectedText) => {
+		const hits = errors(source, 'excel', kind).filter((d) => d.code === expectedCode);
+		expect(hits).toHaveLength(1);
+		expect(source.slice(hits[0].span.start, hits[0].span.end)).toBe(expectedText);
 	});
 });
