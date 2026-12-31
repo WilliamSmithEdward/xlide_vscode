@@ -2,6 +2,23 @@
 
 All notable changes to **XLIDE: VBA for VS Code** are documented here.
 
+## [14.1.8] - 2026-12-30
+
+Adds four-host VBE-oracle-verified compile-error diagnostics across Excel, Word, PowerPoint, and Access 16.0 for missing `As` type names, non-unary binary operators after unary `+`/`-`/`Not`, broken string continuations, invalid literal/operator statement starts, juxtaposed literals in typed `Const`/assignment/`Optional` expressions, and adjacent malformed declaration and statement syntax, synced across all 24 languages.
+
+- **Missing `As` types, binary operators after unary `+`/`-`/`Not`, and adjacent syntax errors (#1947, #1948, #1950):**
+  - Reported missing or non-type-name `As` and `As New` clauses across `Dim`, `Static`, `Private`/`Public`/`Global`, `Const`, `ReDim` (including single-line `If` branches), `Type` fields, `Sub`/`Function`/`Property`/`Declare`/`Event` parameters, and `Function`/`Property Get`/`Declare` return types, plus trailing dots in qualified `As` types (`As VBA.`) and trailing tokens after complete return/`ReDim` types (reported by `@DecimalTurn`).
+  - Reported non-unary binary operators directly following `+`, `-`, or `Not` (such as `n = 1 + * 2`, `n = - * 2`, `n = Not * 2`, `Const` values, array bounds, `Optional` defaults, and `Enum` initializers), while keeping unary chains, hex/octal literals, members named `Not`/`Is`, and bracketed names quiet.
+  - Added four-host VBE-oracle-verified diagnostics (`272` fixtures across Excel, Word, PowerPoint, and Access 16.0) for incomplete `New`, `TypeOf`, and `AddressOf` expressions, malformed `Sub`/`Function`/`Property`/`Declare`/`Event`/`Type`/`Enum`/`Implements` headers, empty declarations and dangling commas, incomplete `Set`/`Call`/`Erase`/`GoTo`/`GoSub`/`On Error`/`Exit`/`RaiseEvent`/`Open ... As`/`Select Case` clauses, and commas inside value-grouping parentheses (`n = (1, 2)`, `Debug.Print (1, 2)`), with active-cursor live-typing suppression.
+  - Bumped `glob` override to `15.0.20` (`GHSA-c2rc-mfgr-7g6v`, `GHSA-hp5p-9wvv-f553`, `GHSA-ph72-6qx5-m2gq`).
+- **Broken string continuations, bare literal/operator statements, and juxtaposed `Const` literals (#1949, #1951):**
+  - Added `src/analyzer/diagnostics/rules/statementStarts.ts` to report broken string continuations, bare string/float/date literals, leading non-statement-start operators and commas (`&`, `+`, `-`, `*`, `/`, `\`, `^`, `=`, `<`, `>`, `<=`, `>=`, `<>`, `:=`, `,`), leading word operators (`And`, `Or`, `Xor`, `Eqv`, `Imp`, `Mod`, `Like`, `Is`, `Not <expr>`), bare value-only keywords (`True`, `False`, `Null`, `Nothing`, `Empty`), and non-line-start integer literals (`x = 1: &HFF`, `x = 1: 123&`, `10 20`, `If True Then 10 + 1`) inside procedures (reported downstream in `xlide_vbide#649` by `@yarecky1`).
+  - Preserved VBE-valid decimal, hex, octal, and integer-suffixed line numbers at physical line start (`10`, `&HFF`, `&O7`, `123&`, `124%`), single-line `If ... Then <int>` / `Else <int>` implicit `GoTo` targets, `With`-block `.` / `!` leaders, and `#` directives across all four Office hosts (`152` verified fixtures, zero cross-host differences).
+  - Guarded `vbaStructuralDiagnostics.ts` against phantom `missing-block-closer` errors on `If True Then "orphan"` and prevented `bareAssignmentTarget` from reporting value-only keywords such as `True = 1` as `undeclared-variable`.
+  - Reported juxtaposed values in typed `Const` declarations (including line continuations missing `&`), value-keyword juxtapositions, non-callable literals directly followed by `(` (`"text 1 " ("text 2 ")`, `1 (2)`), single-line `If` branch assignments, and `Optional` parameter defaults.
+  - Reported module-level invalid statement starts as `malformed-statement` (`Expected: line number or label or statement or end of statement` above procedures, `Syntax error` after `End Sub`) while keeping module-level integer line numbers and executable statements as `statement-outside-procedure`.
+  - Synced all new diagnostic phrases across all 23 non-English catalogs in `locales/*.json`.
+
 ## [14.1.7] - 2026-12-30
 
 Adds IntelliSense completion and hover for VBA special literals (`Empty`, `Null`, `Nothing`, `True`, `False`) and `Me`, expands type/member completion, hover, and signature help across `VBA.Collection`, library qualifiers (`VBA.`, `Strings.`, `Excel.`, `Word.`, `PowerPoint.`, `Access.`, `Office.`), conditional compilation directives (`#If`, `#ElseIf`, `#Const`), `TypeOf ... Is`, `Implements`, `As New`, single-line `If` statements, and dollar-suffixed VBA string functions across all four Office hosts and all 24 languages.
