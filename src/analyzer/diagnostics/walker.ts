@@ -338,6 +338,8 @@ export function conditionAndBranchSpans(source: string, stmt: LeafStatementNode)
 	return then < 0 ? spans : [{ start: whole.start, end: whole.start + toks[then].start }, ...branches];
 }
 
+const NON_ASSIGNABLE_VALUE_KEYWORDS: ReadonlySet<string> = new Set(['true', 'false', 'null', 'nothing', 'empty']);
+
 export function bareAssignmentTarget(
 	source: string,
 	span: Span,
@@ -361,7 +363,12 @@ export function bareAssignmentTarget(
 	// assigning `text = 1` read as never assigning its own return (issue #46).
 	// The `= ` that follows is what settles it: no VBA statement keyword is
 	// followed by a bare `=` at statement start, and `Set`/`Let` are handled above.
-	if (!nameTok || (nameTok.kind !== 'identifier' && nameTok.kind !== 'keyword')) {
+	// Value-only literal keywords (`True = 1`) are never assignment targets.
+	if (
+		!nameTok
+		|| (nameTok.kind !== 'identifier' && nameTok.kind !== 'keyword')
+		|| (nameTok.kind === 'keyword' && NON_ASSIGNABLE_VALUE_KEYWORDS.has(tokenText(nameTok)))
+	) {
 		return undefined; // first token must be a name-like LHS
 	}
 	const next = toks[i + 1];

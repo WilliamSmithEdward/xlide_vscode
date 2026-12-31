@@ -339619,6 +339619,2420 @@
       ],
       "evidencePhase": "compile",
       "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1949_excel_const_broken_str",
+      "description": "Issue #1949 (const_broken_str): Procedure Const with broken string continuation on next line. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Const str As String = \"text 1 \"\r\n        \"text 2 \"\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_excel_assign_broken_str",
+      "description": "Issue #1949 (assign_broken_str): Assignment with broken string continuation on next line. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim s As String\r\n    s = \"text 1 \"\r\n        \"text 2 \"\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_excel_orphan_str",
+      "description": "Issue #1949 (orphan_str): Orphan string literal statement inside procedure. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    \"orphan string\"\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_excel_colon_orphan_str",
+      "description": "Issue #1949 (colon_orphan_str): Colon-separated orphan string literal statement. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim x As Long\r\n    x = 1: \"orphan\"\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_excel_if_then_orphan_str",
+      "description": "Issue #1949 (if_then_orphan_str): Single-line If Then orphan string literal. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    If True Then \"orphan\"\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_excel_leading_amp",
+      "description": "Issue #1949 (leading_amp): Broken continuation with leading & on next line. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim s As String\r\n    s = \"text 1 \"\r\n        & \"text 2 \"\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_excel_leading_plus",
+      "description": "Issue #1949 (leading_plus): Statement starting with +. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    + 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_excel_leading_minus",
+      "description": "Issue #1949 (leading_minus): Statement starting with -. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    - 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_excel_leading_star",
+      "description": "Issue #1949 (leading_star): Statement starting with *. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    * 2\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_excel_leading_eq",
+      "description": "Issue #1949 (leading_eq): Statement starting with =. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    = 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_excel_leading_comma",
+      "description": "Issue #1949 (leading_comma): Statement starting with comma. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    , 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_excel_leading_and",
+      "description": "Issue #1949 (leading_and): Statement starting with word operator And. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    And True\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_excel_leading_is",
+      "description": "Issue #1949 (leading_is): Statement starting with word operator Is. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Is Nothing\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_excel_leading_not",
+      "description": "Issue #1949 (leading_not): Statement starting with Not. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Not True\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_excel_label_leading_amp",
+      "description": "Issue #1949 (label_leading_amp): Named label followed by leading &. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\nLbl: & \"x\"\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_excel_bare_true",
+      "description": "Issue #1949 (bare_true): Bare True statement inside procedure. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    True\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_excel_bare_nothing",
+      "description": "Issue #1949 (bare_nothing): Bare Nothing statement inside procedure. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Nothing\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_excel_bare_float",
+      "description": "Issue #1949 (bare_float): Bare float literal statement inside procedure. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    1.5\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_excel_colon_hex",
+      "description": "Issue #1949 (colon_hex): Colon-separated hex integer literal not at line start. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim x As Long\r\n    x = 1: &HFF\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_excel_colon_typed_int",
+      "description": "Issue #1949 (colon_typed_int): Colon-separated type-suffixed integer literal not at line start. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim x As Long\r\n    x = 1: 123&\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_excel_line_num_then_str",
+      "description": "Issue #1949 (line_num_then_str): Line number followed by bare string literal. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n10 \"orphan\"\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_excel_line_num_then_int",
+      "description": "Issue #1949 (line_num_then_int): Line number followed by another integer literal. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n10 20\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_excel_if_then_float",
+      "description": "Issue #1949 (if_then_float): Single-line If Then float literal. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    If True Then 1.5\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_excel_if_then_int_expr",
+      "description": "Issue #1949 (if_then_int_expr): Single-line If Then integer expression (not bare line number). The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    If True Then 10 + 1\r\n10\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_excel_if_then_date",
+      "description": "Issue #1949 (if_then_date): Single-line If Then date literal. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    If True Then #1/1/2026#\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_excel_mod_const_typed_jux_str",
+      "description": "Issue #1949 (mod_const_typed_jux_str): Module-level typed Const with juxtaposed string literals. The VBE refuses the module, \"Expected: end of statement\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nConst str As String = \"text 1 \" \"text 2 \"\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_excel_proc_const_typed_jux_str",
+      "description": "Issue #1949 (proc_const_typed_jux_str): Procedure-level typed Const with juxtaposed string literals. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Const str As String = \"text 1 \" \"text 2 \"\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_excel_proc_const_continued_no_amp",
+      "description": "Issue #1949 (proc_const_continued_no_amp): Procedure-level typed Const continued onto next line without &. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Const str As String = \"text 1 \" _\r\n        \"text 2 \"\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_excel_mod_broken_str",
+      "description": "Issue #1949 (mod_broken_str): Module-level broken string continuation after Const. The VBE refuses the module, \"Expected: line number or label or statement or end of statement\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nConst str As String = \"text 1 \"\r\n    \"text 2 \"\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_excel_mod_leading_amp",
+      "description": "Issue #1949 (mod_leading_amp): Module-level leading & after Const. The VBE refuses the module, \"Expected: line number or label or statement or end of statement\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nConst str As String = \"text 1 \"\r\n    & \"text 2 \"\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_excel_mod_bare_true",
+      "description": "Issue #1949 (mod_bare_true): Module-level bare True. The VBE refuses the module, \"Expected: line number or label or statement or end of statement\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nTrue\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_excel_mod_after_proc_str",
+      "description": "Issue #1949 (mod_after_proc_str): Module-level orphan string after End Sub. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n\"orphan\"\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_excel_controls_line_numbers_ok",
+      "description": "Issue #1949 (controls_line_numbers_ok): Control: valid decimal, hex, octal, and integer-suffixed line numbers and single-line If implicit GoTo. The module compiles. Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    If True Then 10 Else 20\r\n    If False Then &HFF\r\n10\r\n20 Beep\r\n&HFF Beep\r\n&O7\r\n123&\r\n124%\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1949_excel_controls_continuations_and_with_ok",
+      "description": "Issue #1949 (controls_continuations_and_with_ok): Control: valid string continuations in Const and assignments, With-block dot/bang statements, and #If directives. The module compiles. Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Const MOD_STR As String = \"text 1 \" & _\r\n    \"text 2 \"\r\nPrivate Sub Check(ByVal o As Object)\r\n    Const localStr As String = \"text 1 \" & _\r\n        \"text 2 \"\r\n    Dim s As String\r\n    s = MOD_STR _\r\n        & localStr\r\n    With o\r\n        .Run\r\n        !Prop = s\r\n    End With\r\n#If True Then\r\n    Beep\r\n#End If\r\nEnd Sub\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1949_word_const_broken_str",
+      "description": "Issue #1949 (const_broken_str): Procedure Const with broken string continuation on next line. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Const str As String = \"text 1 \"\r\n        \"text 2 \"\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_word_assign_broken_str",
+      "description": "Issue #1949 (assign_broken_str): Assignment with broken string continuation on next line. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim s As String\r\n    s = \"text 1 \"\r\n        \"text 2 \"\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_word_orphan_str",
+      "description": "Issue #1949 (orphan_str): Orphan string literal statement inside procedure. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    \"orphan string\"\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_word_colon_orphan_str",
+      "description": "Issue #1949 (colon_orphan_str): Colon-separated orphan string literal statement. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim x As Long\r\n    x = 1: \"orphan\"\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_word_if_then_orphan_str",
+      "description": "Issue #1949 (if_then_orphan_str): Single-line If Then orphan string literal. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    If True Then \"orphan\"\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_word_leading_amp",
+      "description": "Issue #1949 (leading_amp): Broken continuation with leading & on next line. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim s As String\r\n    s = \"text 1 \"\r\n        & \"text 2 \"\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_word_leading_plus",
+      "description": "Issue #1949 (leading_plus): Statement starting with +. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    + 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_word_leading_minus",
+      "description": "Issue #1949 (leading_minus): Statement starting with -. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    - 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_word_leading_star",
+      "description": "Issue #1949 (leading_star): Statement starting with *. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    * 2\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_word_leading_eq",
+      "description": "Issue #1949 (leading_eq): Statement starting with =. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    = 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_word_leading_comma",
+      "description": "Issue #1949 (leading_comma): Statement starting with comma. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    , 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_word_leading_and",
+      "description": "Issue #1949 (leading_and): Statement starting with word operator And. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    And True\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_word_leading_is",
+      "description": "Issue #1949 (leading_is): Statement starting with word operator Is. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Is Nothing\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_word_leading_not",
+      "description": "Issue #1949 (leading_not): Statement starting with Not. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Not True\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_word_label_leading_amp",
+      "description": "Issue #1949 (label_leading_amp): Named label followed by leading &. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\nLbl: & \"x\"\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_word_bare_true",
+      "description": "Issue #1949 (bare_true): Bare True statement inside procedure. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    True\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_word_bare_nothing",
+      "description": "Issue #1949 (bare_nothing): Bare Nothing statement inside procedure. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Nothing\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_word_bare_float",
+      "description": "Issue #1949 (bare_float): Bare float literal statement inside procedure. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    1.5\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_word_colon_hex",
+      "description": "Issue #1949 (colon_hex): Colon-separated hex integer literal not at line start. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim x As Long\r\n    x = 1: &HFF\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_word_colon_typed_int",
+      "description": "Issue #1949 (colon_typed_int): Colon-separated type-suffixed integer literal not at line start. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim x As Long\r\n    x = 1: 123&\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_word_line_num_then_str",
+      "description": "Issue #1949 (line_num_then_str): Line number followed by bare string literal. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n10 \"orphan\"\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_word_line_num_then_int",
+      "description": "Issue #1949 (line_num_then_int): Line number followed by another integer literal. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n10 20\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_word_if_then_float",
+      "description": "Issue #1949 (if_then_float): Single-line If Then float literal. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    If True Then 1.5\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_word_if_then_int_expr",
+      "description": "Issue #1949 (if_then_int_expr): Single-line If Then integer expression (not bare line number). The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    If True Then 10 + 1\r\n10\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_word_if_then_date",
+      "description": "Issue #1949 (if_then_date): Single-line If Then date literal. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    If True Then #1/1/2026#\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_word_mod_const_typed_jux_str",
+      "description": "Issue #1949 (mod_const_typed_jux_str): Module-level typed Const with juxtaposed string literals. The VBE refuses the module, \"Expected: end of statement\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nConst str As String = \"text 1 \" \"text 2 \"\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_word_proc_const_typed_jux_str",
+      "description": "Issue #1949 (proc_const_typed_jux_str): Procedure-level typed Const with juxtaposed string literals. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Const str As String = \"text 1 \" \"text 2 \"\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_word_proc_const_continued_no_amp",
+      "description": "Issue #1949 (proc_const_continued_no_amp): Procedure-level typed Const continued onto next line without &. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Const str As String = \"text 1 \" _\r\n        \"text 2 \"\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_word_mod_broken_str",
+      "description": "Issue #1949 (mod_broken_str): Module-level broken string continuation after Const. The VBE refuses the module, \"Expected: line number or label or statement or end of statement\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nConst str As String = \"text 1 \"\r\n    \"text 2 \"\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_word_mod_leading_amp",
+      "description": "Issue #1949 (mod_leading_amp): Module-level leading & after Const. The VBE refuses the module, \"Expected: line number or label or statement or end of statement\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nConst str As String = \"text 1 \"\r\n    & \"text 2 \"\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_word_mod_bare_true",
+      "description": "Issue #1949 (mod_bare_true): Module-level bare True. The VBE refuses the module, \"Expected: line number or label or statement or end of statement\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nTrue\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_word_mod_after_proc_str",
+      "description": "Issue #1949 (mod_after_proc_str): Module-level orphan string after End Sub. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n\"orphan\"\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_word_controls_line_numbers_ok",
+      "description": "Issue #1949 (controls_line_numbers_ok): Control: valid decimal, hex, octal, and integer-suffixed line numbers and single-line If implicit GoTo. The module compiles. Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    If True Then 10 Else 20\r\n    If False Then &HFF\r\n10\r\n20 Beep\r\n&HFF Beep\r\n&O7\r\n123&\r\n124%\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1949_word_controls_continuations_and_with_ok",
+      "description": "Issue #1949 (controls_continuations_and_with_ok): Control: valid string continuations in Const and assignments, With-block dot/bang statements, and #If directives. The module compiles. Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Const MOD_STR As String = \"text 1 \" & _\r\n    \"text 2 \"\r\nPrivate Sub Check(ByVal o As Object)\r\n    Const localStr As String = \"text 1 \" & _\r\n        \"text 2 \"\r\n    Dim s As String\r\n    s = MOD_STR _\r\n        & localStr\r\n    With o\r\n        .Run\r\n        !Prop = s\r\n    End With\r\n#If True Then\r\n    Beep\r\n#End If\r\nEnd Sub\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1949_powerpoint_const_broken_str",
+      "description": "Issue #1949 (const_broken_str): Procedure Const with broken string continuation on next line. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Const str As String = \"text 1 \"\r\n        \"text 2 \"\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_powerpoint_assign_broken_str",
+      "description": "Issue #1949 (assign_broken_str): Assignment with broken string continuation on next line. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim s As String\r\n    s = \"text 1 \"\r\n        \"text 2 \"\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_powerpoint_orphan_str",
+      "description": "Issue #1949 (orphan_str): Orphan string literal statement inside procedure. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    \"orphan string\"\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_powerpoint_colon_orphan_str",
+      "description": "Issue #1949 (colon_orphan_str): Colon-separated orphan string literal statement. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim x As Long\r\n    x = 1: \"orphan\"\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_powerpoint_if_then_orphan_str",
+      "description": "Issue #1949 (if_then_orphan_str): Single-line If Then orphan string literal. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    If True Then \"orphan\"\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_powerpoint_leading_amp",
+      "description": "Issue #1949 (leading_amp): Broken continuation with leading & on next line. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim s As String\r\n    s = \"text 1 \"\r\n        & \"text 2 \"\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_powerpoint_leading_plus",
+      "description": "Issue #1949 (leading_plus): Statement starting with +. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    + 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_powerpoint_leading_minus",
+      "description": "Issue #1949 (leading_minus): Statement starting with -. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    - 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_powerpoint_leading_star",
+      "description": "Issue #1949 (leading_star): Statement starting with *. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    * 2\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_powerpoint_leading_eq",
+      "description": "Issue #1949 (leading_eq): Statement starting with =. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    = 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_powerpoint_leading_comma",
+      "description": "Issue #1949 (leading_comma): Statement starting with comma. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    , 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_powerpoint_leading_and",
+      "description": "Issue #1949 (leading_and): Statement starting with word operator And. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    And True\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_powerpoint_leading_is",
+      "description": "Issue #1949 (leading_is): Statement starting with word operator Is. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Is Nothing\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_powerpoint_leading_not",
+      "description": "Issue #1949 (leading_not): Statement starting with Not. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Not True\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_powerpoint_label_leading_amp",
+      "description": "Issue #1949 (label_leading_amp): Named label followed by leading &. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\nLbl: & \"x\"\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_powerpoint_bare_true",
+      "description": "Issue #1949 (bare_true): Bare True statement inside procedure. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    True\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_powerpoint_bare_nothing",
+      "description": "Issue #1949 (bare_nothing): Bare Nothing statement inside procedure. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Nothing\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_powerpoint_bare_float",
+      "description": "Issue #1949 (bare_float): Bare float literal statement inside procedure. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    1.5\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_powerpoint_colon_hex",
+      "description": "Issue #1949 (colon_hex): Colon-separated hex integer literal not at line start. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim x As Long\r\n    x = 1: &HFF\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_powerpoint_colon_typed_int",
+      "description": "Issue #1949 (colon_typed_int): Colon-separated type-suffixed integer literal not at line start. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim x As Long\r\n    x = 1: 123&\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_powerpoint_line_num_then_str",
+      "description": "Issue #1949 (line_num_then_str): Line number followed by bare string literal. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n10 \"orphan\"\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_powerpoint_line_num_then_int",
+      "description": "Issue #1949 (line_num_then_int): Line number followed by another integer literal. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n10 20\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_powerpoint_if_then_float",
+      "description": "Issue #1949 (if_then_float): Single-line If Then float literal. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    If True Then 1.5\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_powerpoint_if_then_int_expr",
+      "description": "Issue #1949 (if_then_int_expr): Single-line If Then integer expression (not bare line number). The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    If True Then 10 + 1\r\n10\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_powerpoint_if_then_date",
+      "description": "Issue #1949 (if_then_date): Single-line If Then date literal. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    If True Then #1/1/2026#\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_powerpoint_mod_const_typed_jux_str",
+      "description": "Issue #1949 (mod_const_typed_jux_str): Module-level typed Const with juxtaposed string literals. The VBE refuses the module, \"Expected: end of statement\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nConst str As String = \"text 1 \" \"text 2 \"\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_powerpoint_proc_const_typed_jux_str",
+      "description": "Issue #1949 (proc_const_typed_jux_str): Procedure-level typed Const with juxtaposed string literals. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Const str As String = \"text 1 \" \"text 2 \"\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_powerpoint_proc_const_continued_no_amp",
+      "description": "Issue #1949 (proc_const_continued_no_amp): Procedure-level typed Const continued onto next line without &. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Const str As String = \"text 1 \" _\r\n        \"text 2 \"\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_powerpoint_mod_broken_str",
+      "description": "Issue #1949 (mod_broken_str): Module-level broken string continuation after Const. The VBE refuses the module, \"Expected: line number or label or statement or end of statement\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nConst str As String = \"text 1 \"\r\n    \"text 2 \"\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_powerpoint_mod_leading_amp",
+      "description": "Issue #1949 (mod_leading_amp): Module-level leading & after Const. The VBE refuses the module, \"Expected: line number or label or statement or end of statement\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nConst str As String = \"text 1 \"\r\n    & \"text 2 \"\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_powerpoint_mod_bare_true",
+      "description": "Issue #1949 (mod_bare_true): Module-level bare True. The VBE refuses the module, \"Expected: line number or label or statement or end of statement\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nTrue\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_powerpoint_mod_after_proc_str",
+      "description": "Issue #1949 (mod_after_proc_str): Module-level orphan string after End Sub. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n\"orphan\"\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_powerpoint_controls_line_numbers_ok",
+      "description": "Issue #1949 (controls_line_numbers_ok): Control: valid decimal, hex, octal, and integer-suffixed line numbers and single-line If implicit GoTo. The module compiles. Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    If True Then 10 Else 20\r\n    If False Then &HFF\r\n10\r\n20 Beep\r\n&HFF Beep\r\n&O7\r\n123&\r\n124%\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1949_powerpoint_controls_continuations_and_with_ok",
+      "description": "Issue #1949 (controls_continuations_and_with_ok): Control: valid string continuations in Const and assignments, With-block dot/bang statements, and #If directives. The module compiles. Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Const MOD_STR As String = \"text 1 \" & _\r\n    \"text 2 \"\r\nPrivate Sub Check(ByVal o As Object)\r\n    Const localStr As String = \"text 1 \" & _\r\n        \"text 2 \"\r\n    Dim s As String\r\n    s = MOD_STR _\r\n        & localStr\r\n    With o\r\n        .Run\r\n        !Prop = s\r\n    End With\r\n#If True Then\r\n    Beep\r\n#End If\r\nEnd Sub\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1949_access_const_broken_str",
+      "description": "Issue #1949 (const_broken_str): Procedure Const with broken string continuation on next line. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Const str As String = \"text 1 \"\r\n        \"text 2 \"\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_access_assign_broken_str",
+      "description": "Issue #1949 (assign_broken_str): Assignment with broken string continuation on next line. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim s As String\r\n    s = \"text 1 \"\r\n        \"text 2 \"\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_access_orphan_str",
+      "description": "Issue #1949 (orphan_str): Orphan string literal statement inside procedure. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    \"orphan string\"\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_access_colon_orphan_str",
+      "description": "Issue #1949 (colon_orphan_str): Colon-separated orphan string literal statement. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim x As Long\r\n    x = 1: \"orphan\"\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_access_if_then_orphan_str",
+      "description": "Issue #1949 (if_then_orphan_str): Single-line If Then orphan string literal. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    If True Then \"orphan\"\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_access_leading_amp",
+      "description": "Issue #1949 (leading_amp): Broken continuation with leading & on next line. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim s As String\r\n    s = \"text 1 \"\r\n        & \"text 2 \"\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_access_leading_plus",
+      "description": "Issue #1949 (leading_plus): Statement starting with +. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    + 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_access_leading_minus",
+      "description": "Issue #1949 (leading_minus): Statement starting with -. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    - 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_access_leading_star",
+      "description": "Issue #1949 (leading_star): Statement starting with *. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    * 2\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_access_leading_eq",
+      "description": "Issue #1949 (leading_eq): Statement starting with =. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    = 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_access_leading_comma",
+      "description": "Issue #1949 (leading_comma): Statement starting with comma. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    , 1\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_access_leading_and",
+      "description": "Issue #1949 (leading_and): Statement starting with word operator And. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    And True\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_access_leading_is",
+      "description": "Issue #1949 (leading_is): Statement starting with word operator Is. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Is Nothing\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_access_leading_not",
+      "description": "Issue #1949 (leading_not): Statement starting with Not. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Not True\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_access_label_leading_amp",
+      "description": "Issue #1949 (label_leading_amp): Named label followed by leading &. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\nLbl: & \"x\"\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_access_bare_true",
+      "description": "Issue #1949 (bare_true): Bare True statement inside procedure. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    True\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_access_bare_nothing",
+      "description": "Issue #1949 (bare_nothing): Bare Nothing statement inside procedure. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Nothing\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_access_bare_float",
+      "description": "Issue #1949 (bare_float): Bare float literal statement inside procedure. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    1.5\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_access_colon_hex",
+      "description": "Issue #1949 (colon_hex): Colon-separated hex integer literal not at line start. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim x As Long\r\n    x = 1: &HFF\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_access_colon_typed_int",
+      "description": "Issue #1949 (colon_typed_int): Colon-separated type-suffixed integer literal not at line start. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim x As Long\r\n    x = 1: 123&\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_access_line_num_then_str",
+      "description": "Issue #1949 (line_num_then_str): Line number followed by bare string literal. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n10 \"orphan\"\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_access_line_num_then_int",
+      "description": "Issue #1949 (line_num_then_int): Line number followed by another integer literal. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n10 20\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_access_if_then_float",
+      "description": "Issue #1949 (if_then_float): Single-line If Then float literal. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    If True Then 1.5\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_access_if_then_int_expr",
+      "description": "Issue #1949 (if_then_int_expr): Single-line If Then integer expression (not bare line number). The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    If True Then 10 + 1\r\n10\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_access_if_then_date",
+      "description": "Issue #1949 (if_then_date): Single-line If Then date literal. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    If True Then #1/1/2026#\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_access_mod_const_typed_jux_str",
+      "description": "Issue #1949 (mod_const_typed_jux_str): Module-level typed Const with juxtaposed string literals. The VBE refuses the module, \"Expected: end of statement\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nConst str As String = \"text 1 \" \"text 2 \"\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_access_proc_const_typed_jux_str",
+      "description": "Issue #1949 (proc_const_typed_jux_str): Procedure-level typed Const with juxtaposed string literals. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Const str As String = \"text 1 \" \"text 2 \"\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_access_proc_const_continued_no_amp",
+      "description": "Issue #1949 (proc_const_continued_no_amp): Procedure-level typed Const continued onto next line without &. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Const str As String = \"text 1 \" _\r\n        \"text 2 \"\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_access_mod_broken_str",
+      "description": "Issue #1949 (mod_broken_str): Module-level broken string continuation after Const. The VBE refuses the module, \"Expected: line number or label or statement or end of statement\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nConst str As String = \"text 1 \"\r\n    \"text 2 \"\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_access_mod_leading_amp",
+      "description": "Issue #1949 (mod_leading_amp): Module-level leading & after Const. The VBE refuses the module, \"Expected: line number or label or statement or end of statement\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nConst str As String = \"text 1 \"\r\n    & \"text 2 \"\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_access_mod_bare_true",
+      "description": "Issue #1949 (mod_bare_true): Module-level bare True. The VBE refuses the module, \"Expected: line number or label or statement or end of statement\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nTrue\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_access_mod_after_proc_str",
+      "description": "Issue #1949 (mod_after_proc_str): Module-level orphan string after End Sub. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n\"orphan\"\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_access_controls_line_numbers_ok",
+      "description": "Issue #1949 (controls_line_numbers_ok): Control: valid decimal, hex, octal, and integer-suffixed line numbers and single-line If implicit GoTo. The module compiles. Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    If True Then 10 Else 20\r\n    If False Then &HFF\r\n10\r\n20 Beep\r\n&HFF Beep\r\n&O7\r\n123&\r\n124%\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
+    },
+    {
+      "id": "issue1949_access_controls_continuations_and_with_ok",
+      "description": "Issue #1949 (controls_continuations_and_with_ok): Control: valid string continuations in Const and assignments, With-block dot/bang statements, and #If directives. The module compiles. Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "accepted",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPrivate Const MOD_STR As String = \"text 1 \" & _\r\n    \"text 2 \"\r\nPrivate Sub Check(ByVal o As Object)\r\n    Const localStr As String = \"text 1 \" & _\r\n        \"text 2 \"\r\n    Dim s As String\r\n    s = MOD_STR _\r\n        & localStr\r\n    With o\r\n        .Run\r\n        !Prop = s\r\n    End With\r\n#If True Then\r\n    Beep\r\n#End If\r\nEnd Sub\r\nPublic Sub XlideOracleEntry()\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-valid"
     }
   ]
 }

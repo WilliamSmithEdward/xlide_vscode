@@ -2105,6 +2105,7 @@
   "vba.phrase.malformedLines.remEffectIf": "لا يفتح أي كتلة #If، لذا فإن #Else أو #ElseIf أو #End If التي تليه ليس لها #If",
   "vba.phrase.malformedLines.seekNeedsFileNumber": "دالة تحتاج إلى رقم الملف الخاص بها",
   "vba.phrase.malformedLines.setNeedsEquals": "تُسنِد Set مرجع كائن باستخدام '=': 'Set o = value'.",
+  "vba.phrase.malformedLines.statementCannotStartWith": "لا يمكن أن تبدأ العبارة بـ '{token}'",
   "vba.phrase.malformedLines.stepNeedsValue": "تحتاج Step إلى قيمة: Step 2.",
   "vba.phrase.malformedLines.stopTakesNoArgument": "لا تأخذ 'Stop' أي وسيط.",
   "vba.phrase.malformedLines.whileNeedsCondition": "تحتاج While إلى شرط: While n < 10.",

@@ -2105,6 +2105,7 @@
   "vba.phrase.malformedLines.remEffectIf": "ba ya buɗe wani toshe na #If, don haka #Else, #ElseIf ko #End If da ke bayansa ba su da #If",
   "vba.phrase.malformedLines.seekNeedsFileNumber": "aiki ne da ke buƙatar lambar fayil ɗinsa",
   "vba.phrase.malformedLines.setNeedsEquals": "Set yana ba da nuni ga abu da '=': 'Set o = value'.",
+  "vba.phrase.malformedLines.statementCannotStartWith": "Jimla ba za ta iya farawa da '{token}' ba",
   "vba.phrase.malformedLines.stepNeedsValue": "Step yana buƙatar ƙima: Step 2.",
   "vba.phrase.malformedLines.stopTakesNoArgument": "'Stop' ba ya ɗaukar kowace hujja.",
   "vba.phrase.malformedLines.whileNeedsCondition": "While yana buƙatar sharaɗi: While n < 10.",

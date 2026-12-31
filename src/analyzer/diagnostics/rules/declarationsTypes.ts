@@ -520,11 +520,27 @@ function declarationJunk(
 			};
 		}
 		const dotted = incompleteQualifiedTypeAt(toks, typeIndex, span.start, trailingDotError);
-		return dotted ? { text: '.', span: dotted.span, why: '', message: dotted.message } : undefined;
+		if (dotted) {
+			return { text: '.', span: dotted.span, why: '', message: dotted.message };
+		}
+		if (isConst) {
+			let afterType = consumeDeclarationTypeName(toks, typeIndex);
+			const fixed = parseFixedLengthStringType(toks, typeIndex);
+			if (fixed && fixed.endIndex > afterType) {
+				afterType = fixed.endIndex;
+			}
+			if (toks[afterType]?.rawText === '=') {
+				const at = juxtaposedValueIndex(toks, afterType + 1);
+				if (at >= 0) {
+					return { text: toks[at].rawText, span: absoluteSpan(span, toks[at]), why: t('vba.phrase.declarationsTypes.constTakesOneValue') };
+				}
+			}
+		}
+		return undefined;
 	}
 	if (next.rawText === '=') {
 		const at = isConst ? juxtaposedValueIndex(toks, i + 1) : -1;
-		return at < 0 ? undefined : { text: toks[at].rawText, span: absoluteSpan(span, toks[at]), why: t('vba.phrase.declarationsTypes.constTakesOneValue'), error: t('vba.vbeError.expectedEndOfStatement') };
+		return at < 0 ? undefined : { text: toks[at].rawText, span: absoluteSpan(span, toks[at]), why: t('vba.phrase.declarationsTypes.constTakesOneValue') };
 	}
 	return { text: next.rawText, span: absoluteSpan(span, next), why: t('vba.phrase.declarationsTypes.declarationTakesAsOrNothing') };
 }

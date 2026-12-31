@@ -2105,6 +2105,7 @@
   "vba.phrase.malformedLines.remEffectIf": "کوئی #If بلاک نہیں کھولتا، اس لیے اس کے بعد آنے والے #Else، #ElseIf یا #End If کا کوئی #If نہیں ہے",
   "vba.phrase.malformedLines.seekNeedsFileNumber": "ایک فنکشن ہے جسے اپنا فائل نمبر درکار ہے",
   "vba.phrase.malformedLines.setNeedsEquals": "Set '=' کے ساتھ آبجیکٹ ریفرنس تفویض کرتا ہے: 'Set o = value'۔",
+  "vba.phrase.malformedLines.statementCannotStartWith": "کوئی بیان '{token}' سے شروع نہیں ہو سکتا",
   "vba.phrase.malformedLines.stepNeedsValue": "Step کو ایک قدر درکار ہے: Step 2۔",
   "vba.phrase.malformedLines.stopTakesNoArgument": "'Stop' کوئی آرگومنٹ نہیں لیتا۔",
   "vba.phrase.malformedLines.whileNeedsCondition": "While کو ایک شرط درکار ہے: While n < 10۔",

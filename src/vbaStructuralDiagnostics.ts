@@ -165,6 +165,45 @@ function singleLineIfTailOpener(t: string): OpenBlock | undefined {
     return opener && !isProcedureBlockKind(opener.kind) && opener.kind !== 'If' && opener.kind !== 'PreprocessorIf' ? opener : undefined;
 }
 
+/**
+ * True when a string literal follows the trailing `Then` of an `If` line (for
+ * example `If True Then "orphan"`). `stripVba` blanks string literals to
+ * spaces, which otherwise makes such a malformed one-line `If` look like a
+ * block `If` ending in `Then` and triggers a phantom `missing-block-closer`.
+ */
+function hasStringLiteralAfterThen(
+    physical: readonly string[],
+    stripped: readonly string[],
+    startLine: number,
+): boolean {
+    let endLine = startLine;
+    while (endLine + 1 < stripped.length && /\s_[ \t]*$/.test(stripped[endLine])) {
+        endLine++;
+    }
+    for (let line = endLine; line >= startLine; line--) {
+        const s = stripped[line];
+        const m = /(?<![.!])\bThen\b/gi;
+        let last: RegExpExecArray | null = null;
+        let cur: RegExpExecArray | null;
+        while ((cur = m.exec(s)) !== null) {
+            last = cur;
+        }
+        if (last) {
+            const rest = (physical[line] ?? '').slice(last.index + last[0].length).trimStart();
+            if (rest.startsWith('"')) {
+                return true;
+            }
+            for (let next = line + 1; next <= endLine; next++) {
+                if ((physical[next] ?? '').trimStart().startsWith('"')) {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+    return false;
+}
+
 /** Detects a block opener on a stripped, trimmed logical line. */
 export function matchOpener(t: string): OpenBlock | undefined {
     let m: RegExpExecArray | null;
@@ -625,7 +664,10 @@ export function analyzeVbaStructure(
         // colons: `If a Then With c: .Add 1: End With` (issue #128, measured in
         // Excel 16.0). The closers arrive as their own colon segments, so the
         // opener in the tail must open a block here too.
-        const opener = matchOpener(t) ?? singleLineIfTailOpener(t);
+        const rawOpener = matchOpener(t) ?? singleLineIfTailOpener(t);
+        const opener = rawOpener?.kind === 'If' && hasStringLiteralAfterThen(physical, stripped, ll.line)
+            ? undefined
+            : rawOpener;
         const branch = currentBranch();
         const isConditionalAlternativeHeader = !!opener &&
             isConditionalAlternativeOpener(stack, branch);

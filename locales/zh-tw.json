@@ -2105,6 +2105,7 @@
   "vba.phrase.malformedLines.remEffectIf": "不會開啟任何 #If 區塊，導致後方的 #Else、#ElseIf 或 #End If 沒有對應的 #If",
   "vba.phrase.malformedLines.seekNeedsFileNumber": "是需要檔案編號的函式",
   "vba.phrase.malformedLines.setNeedsEquals": "Set 會使用 '=' 指派物件參考：'Set o = value'。",
+  "vba.phrase.malformedLines.statementCannotStartWith": "陳述式不能以 '{token}' 開頭",
   "vba.phrase.malformedLines.stepNeedsValue": "Step 需要數值：例如 Step 2。",
   "vba.phrase.malformedLines.stopTakesNoArgument": "'Stop' 不接受任何引數。",
   "vba.phrase.malformedLines.whileNeedsCondition": "While 需要條件：例如 While n < 10。",

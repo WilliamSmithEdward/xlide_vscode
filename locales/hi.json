@@ -2105,6 +2105,7 @@
   "vba.phrase.malformedLines.remEffectIf": "कोई #If ब्लॉक नहीं खोलता, इसलिए इसके बाद के #Else, #ElseIf या #End If के लिए कोई #If नहीं है",
   "vba.phrase.malformedLines.seekNeedsFileNumber": "एक फ़ंक्शन है जिसे अपनी फ़ाइल संख्या चाहिए",
   "vba.phrase.malformedLines.setNeedsEquals": "Set '=' के साथ ऑब्जेक्ट संदर्भ असाइन करता है: 'Set o = value'।",
+  "vba.phrase.malformedLines.statementCannotStartWith": "कोई स्टेटमेंट '{token}' से शुरू नहीं हो सकता",
   "vba.phrase.malformedLines.stepNeedsValue": "Step को एक मान चाहिए: Step 2।",
   "vba.phrase.malformedLines.stopTakesNoArgument": "'Stop' कोई आर्ग्युमेंट नहीं लेता।",
   "vba.phrase.malformedLines.whileNeedsCondition": "While को एक शर्त की आवश्यकता है: While n < 10।",

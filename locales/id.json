@@ -2105,6 +2105,7 @@
   "vba.phrase.malformedLines.remEffectIf": "tidak membuka blok #If mana pun, sehingga #Else, #ElseIf, atau #End If setelahnya tidak memiliki #If",
   "vba.phrase.malformedLines.seekNeedsFileNumber": "adalah fungsi yang memerlukan nomor berkasnya",
   "vba.phrase.malformedLines.setNeedsEquals": "Set menetapkan referensi objek dengan '=': 'Set o = value'.",
+  "vba.phrase.malformedLines.statementCannotStartWith": "Pernyataan tidak dapat diawali dengan '{token}'",
   "vba.phrase.malformedLines.stepNeedsValue": "Step memerlukan sebuah nilai: Step 2.",
   "vba.phrase.malformedLines.stopTakesNoArgument": "'Stop' tidak menerima argumen.",
   "vba.phrase.malformedLines.whileNeedsCondition": "While memerlukan kondisi: While n < 10.",

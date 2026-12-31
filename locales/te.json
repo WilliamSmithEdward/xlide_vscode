@@ -2105,6 +2105,7 @@
   "vba.phrase.malformedLines.remEffectIf": "ఏ #If బ్లాక్‌నూ తెరవదు, కాబట్టి దాని తర్వాత వచ్చే #Else, #ElseIf లేదా #End If కు సరిపోయే #If లేదు",
   "vba.phrase.malformedLines.seekNeedsFileNumber": "దాని ఫైల్ నంబర్ అవసరమయ్యే ఫంక్షన్",
   "vba.phrase.malformedLines.setNeedsEquals": "Set '=' తో ఆబ్జెక్ట్ రిఫరెన్స్‌ను అసైన్ చేస్తుంది: 'Set o = value'.",
+  "vba.phrase.malformedLines.statementCannotStartWith": "స్టేట్‌మెంట్ '{token}' తో ప్రారంభం కాకూడదు",
   "vba.phrase.malformedLines.stepNeedsValue": "Step కు విలువ అవసరం: Step 2.",
   "vba.phrase.malformedLines.stopTakesNoArgument": "'Stop' ఎటువంటి ఆర్గ్యుమెంట్ తీసుకోదు.",
   "vba.phrase.malformedLines.whileNeedsCondition": "While కు షరతు అవసరం: While n < 10.",

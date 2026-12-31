@@ -2105,6 +2105,7 @@
   "vba.phrase.malformedLines.remEffectIf": "no open any #If block, so di #Else, #ElseIf or #End If wey follow am no get #If",
   "vba.phrase.malformedLines.seekNeedsFileNumber": "na function wey need im file nomba",
   "vba.phrase.malformedLines.setNeedsEquals": "Set dey assign object reference with '=': 'Set o = value'.",
+  "vba.phrase.malformedLines.statementCannotStartWith": "Statement no fit start with '{token}'",
   "vba.phrase.malformedLines.stepNeedsValue": "Step need value: Step 2.",
   "vba.phrase.malformedLines.stopTakesNoArgument": "'Stop' no dey collect any argument.",
   "vba.phrase.malformedLines.whileNeedsCondition": "While need condition: While n < 10.",

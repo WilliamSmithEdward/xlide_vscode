@@ -946,8 +946,14 @@ const JUXTAPOSABLE_VALUE_KINDS = new Set([
 	'bracketedIdentifier',
 ]);
 
+const JUXTAPOSABLE_VALUE_KEYWORDS = new Set(['true', 'false', 'null', 'nothing', 'empty']);
+
 function isJuxtaposableValueStart(tok: VbaToken | undefined): boolean {
-	return tok !== undefined && JUXTAPOSABLE_VALUE_KINDS.has(tok.kind);
+	if (!tok) {
+		return false;
+	}
+	return JUXTAPOSABLE_VALUE_KINDS.has(tok.kind)
+		|| (tok.kind === 'keyword' && JUXTAPOSABLE_VALUE_KEYWORDS.has(tokenText(tok)));
 }
 
 function endsJuxtaposableValue(tok: VbaToken | undefined): boolean {
@@ -963,7 +969,7 @@ function endsJuxtaposableValue(tok: VbaToken | undefined): boolean {
 	if (tok.kind === 'integerLiteral' && tok.rawText.endsWith('&')) {
 		return false;
 	}
-	return JUXTAPOSABLE_VALUE_KINDS.has(tok.kind) || tok.rawText === ')' || tok.rawText === ']';
+	return isJuxtaposableValueStart(tok) || tok.rawText === ')' || tok.rawText === ']';
 }
 
 /**
