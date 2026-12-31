@@ -12,7 +12,7 @@
 import { isDecimalLineNumber, relationalOperatorAt, startsPhysicalLine } from '../../lexer/tokenHelpers';
 import type { VbaToken } from '../../lexer/tokenKinds';
 import type { Span } from '../../parser/nodes';
-import { absoluteSpan, statementTokens, statementTokensAfterLeadingLabel, tokenText } from '../walker';
+import { absoluteSpan, statementTokensAfterLeadingLabel, tokenText } from '../walker';
 import { isNonUnaryBinaryOperator } from './expressions';
 
 const VALUE_ONLY_KEYWORDS: ReadonlySet<string> = new Set([
@@ -48,9 +48,9 @@ function isPrecededByLineContinuation(source: string, offset: number): boolean {
 export function invalidStatementStart(
 	source: string,
 	span: Span,
+	all: readonly VbaToken[],
 	opts: { isIfBranch: boolean },
 ): { token: VbaToken; span: Span } | undefined {
-	const all = statementTokens(source, span);
 	if (all.length === 0) {
 		return undefined;
 	}

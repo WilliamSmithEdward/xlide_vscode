@@ -94,7 +94,7 @@ function checkStatement(
 		syntax(t('vba.diag.parentheses.aStatementCannotStartWithA'), at(toks[0]));
 		return;
 	}
-	const badStart = invalidStatementStart(source, span, { isIfBranch });
+	const badStart = invalidStatementStart(source, span, all, { isIfBranch });
 	if (badStart) {
 		syntax(t('vba.phrase.malformedLines.statementCannotStartWith', { token: badStart.token.rawText }), badStart.span);
 		return;

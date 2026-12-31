@@ -340097,6 +340097,74 @@
       "diagnosticMeaning": "compile-error"
     },
     {
+      "id": "issue1949_excel_mod_const_lit_paren",
+      "description": "Issue #1949 (mod_const_lit_paren): Module-level typed Const with string literal directly followed by grouped literal. The VBE refuses the module, \"Expected: end of statement\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nConst str As String = \"text 1 \" (\"text 2 \")\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_excel_assign_lit_paren",
+      "description": "Issue #1949 (assign_lit_paren): Assignment with string literal directly followed by grouped literal. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim s As String\r\n    s = \"text 1 \" (\"text 2 \")\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_excel_if_branch_assign_jux",
+      "description": "Issue #1949 (if_branch_assign_jux): Single-line If branch assignment with juxtaposed string literals. The VBE refuses the module, \"Syntax error\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim s As String\r\n    If True Then s = \"text 1 \" \"text 2 \"\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_excel_opt_param_jux",
+      "description": "Issue #1949 (opt_param_jux): Optional parameter default with juxtaposed string literals. The VBE refuses the module, \"Expected: list separator or )\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry(Optional s As String = \"text 1 \" \"text 2 \")\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
       "id": "issue1949_excel_mod_broken_str",
       "description": "Issue #1949 (mod_broken_str): Module-level broken string continuation after Const. The VBE refuses the module, \"Expected: line number or label or statement or end of statement\". Measured in Excel 16.0 (build 16.0.20625.20254) through the VBE oracle.",
       "provenance": "vbe-oracle-verified",
@@ -340697,6 +340765,78 @@
           "type": "standard",
           "entry": true,
           "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Const str As String = \"text 1 \" _\r\n        \"text 2 \"\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_word_mod_const_lit_paren",
+      "description": "Issue #1949 (mod_const_lit_paren): Module-level typed Const with string literal directly followed by grouped literal. The VBE refuses the module, \"Expected: end of statement\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nConst str As String = \"text 1 \" (\"text 2 \")\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_word_assign_lit_paren",
+      "description": "Issue #1949 (assign_lit_paren): Assignment with string literal directly followed by grouped literal. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim s As String\r\n    s = \"text 1 \" (\"text 2 \")\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_word_if_branch_assign_jux",
+      "description": "Issue #1949 (if_branch_assign_jux): Single-line If branch assignment with juxtaposed string literals. The VBE refuses the module, \"Syntax error\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim s As String\r\n    If True Then s = \"text 1 \" \"text 2 \"\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_word_opt_param_jux",
+      "description": "Issue #1949 (opt_param_jux): Optional parameter default with juxtaposed string literals. The VBE refuses the module, \"Expected: list separator or )\". Measured in Word 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "word",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry(Optional s As String = \"text 1 \" \"text 2 \")\r\nEnd Sub\r\n"
         }
       ],
       "evidencePhase": "compile",
@@ -341315,6 +341455,78 @@
       "diagnosticMeaning": "compile-error"
     },
     {
+      "id": "issue1949_powerpoint_mod_const_lit_paren",
+      "description": "Issue #1949 (mod_const_lit_paren): Module-level typed Const with string literal directly followed by grouped literal. The VBE refuses the module, \"Expected: end of statement\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nConst str As String = \"text 1 \" (\"text 2 \")\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_powerpoint_assign_lit_paren",
+      "description": "Issue #1949 (assign_lit_paren): Assignment with string literal directly followed by grouped literal. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim s As String\r\n    s = \"text 1 \" (\"text 2 \")\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_powerpoint_if_branch_assign_jux",
+      "description": "Issue #1949 (if_branch_assign_jux): Single-line If branch assignment with juxtaposed string literals. The VBE refuses the module, \"Syntax error\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim s As String\r\n    If True Then s = \"text 1 \" \"text 2 \"\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_powerpoint_opt_param_jux",
+      "description": "Issue #1949 (opt_param_jux): Optional parameter default with juxtaposed string literals. The VBE refuses the module, \"Expected: list separator or )\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "powerpoint",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry(Optional s As String = \"text 1 \" \"text 2 \")\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
       "id": "issue1949_powerpoint_mod_broken_str",
       "description": "Issue #1949 (mod_broken_str): Module-level broken string continuation after Const. The VBE refuses the module, \"Expected: line number or label or statement or end of statement\". Measured in PowerPoint 16.0 (build 16.0.20625.20254) through the VBE oracle.",
       "provenance": "vbe-oracle-verified",
@@ -341921,6 +342133,78 @@
           "type": "standard",
           "entry": true,
           "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Const str As String = \"text 1 \" _\r\n        \"text 2 \"\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_access_mod_const_lit_paren",
+      "description": "Issue #1949 (mod_const_lit_paren): Module-level typed Const with string literal directly followed by grouped literal. The VBE refuses the module, \"Expected: end of statement\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nConst str As String = \"text 1 \" (\"text 2 \")\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_access_assign_lit_paren",
+      "description": "Issue #1949 (assign_lit_paren): Assignment with string literal directly followed by grouped literal. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim s As String\r\n    s = \"text 1 \" (\"text 2 \")\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_access_if_branch_assign_jux",
+      "description": "Issue #1949 (if_branch_assign_jux): Single-line If branch assignment with juxtaposed string literals. The VBE refuses the module, \"Syntax error\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry()\r\n    Dim s As String\r\n    If True Then s = \"text 1 \" \"text 2 \"\r\nEnd Sub\r\n"
+        }
+      ],
+      "evidencePhase": "compile",
+      "diagnosticMeaning": "compile-error"
+    },
+    {
+      "id": "issue1949_access_opt_param_jux",
+      "description": "Issue #1949 (opt_param_jux): Optional parameter default with juxtaposed string literals. The VBE refuses the module, \"Expected: list separator or )\". Measured in Access 16.0 (build 16.0.20625.20254) through the VBE oracle.",
+      "provenance": "vbe-oracle-verified",
+      "expected": "rejected",
+      "mode": "compile",
+      "host": "access",
+      "modules": [
+        {
+          "name": "XlideOracleModule",
+          "type": "standard",
+          "entry": true,
+          "source": "Option Explicit\r\nPublic Sub XlideOracleEntry(Optional s As String = \"text 1 \" \"text 2 \")\r\nEnd Sub\r\n"
         }
       ],
       "evidencePhase": "compile",

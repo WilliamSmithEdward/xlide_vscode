@@ -419,13 +419,16 @@ export function checkInvalidExpressionSyntax(
 				push('invalidExpressionSyntax', t('vba.diag.expressions.thisIsAVbeCompileError', { why: parenComma.why }), parenComma.span);
 				return;
 			}
-			const juxtaposed = juxtaposedRhsValues(source, stmt.span);
-			if (juxtaposed) {
-				push(
-					'invalidExpressionSyntax',
-					t('vba.diag.expressions.unexpectedAfterACompleteExpressionExpected', { juxtaposed: juxtaposed.text }),
-					juxtaposed.span,
-				);
+			for (const span of statementAndBranchSpans(stmt)) {
+				const juxtaposed = juxtaposedRhsValues(source, span);
+				if (juxtaposed) {
+					push(
+						'invalidExpressionSyntax',
+						t('vba.diag.expressions.unexpectedAfterACompleteExpressionExpected', { juxtaposed: juxtaposed.text }),
+						juxtaposed.span,
+					);
+					break;
+				}
 			}
 		};
 	};
@@ -1002,10 +1005,29 @@ function juxtaposedRhsValues(
 	return at < 0 ? undefined : { text: toks[at].rawText, span: absoluteSpan(span, toks[at]) };
 }
 
+const LITERAL_JUXTAPOSABLE_KINDS = new Set([
+	'integerLiteral',
+	'floatLiteral',
+	'dateLiteral',
+	'stringLiteral',
+]);
+
+function isNonCallableLiteralValue(tok: VbaToken | undefined): boolean {
+	if (!tok) {
+		return false;
+	}
+	if (tok.kind === 'integerLiteral' && tok.rawText.endsWith('&')) {
+		return false;
+	}
+	return LITERAL_JUXTAPOSABLE_KINDS.has(tok.kind)
+		|| (tok.kind === 'keyword' && JUXTAPOSABLE_VALUE_KEYWORDS.has(tokenText(tok)));
+}
+
 /**
  * The index of a value that follows a complete value with no operator between,
  * `asdf qwer` or `1 n`, from `from` on at the top level; -1 when there is none.
- * A Const's value is read the same way (issue #234).
+ * A Const's value is read the same way (issue #234). A literal or value-only
+ * keyword cannot be called or indexed either (`"a" ("b")`, `1 (2)`).
  */
 export function juxtaposedValueIndex(toks: readonly VbaToken[], from: number): number {
 	let depth = 0;
@@ -1022,6 +1044,9 @@ export function juxtaposedValueIndex(toks: readonly VbaToken[], from: number): n
 			continue;
 		}
 		if (endsJuxtaposableValue(toks[i]) && isJuxtaposableValueStart(toks[i + 1])) {
+			return i + 1;
+		}
+		if (toks[i + 1].rawText === '(' && isNonCallableLiteralValue(toks[i])) {
 			return i + 1;
 		}
 	}

@@ -212,11 +212,29 @@ describe('issue #1949 part 4: juxtaposed literals in typed Const declarations', 
 		['procedure typed Const number', inSub('Const n As Long = 1 2'), '2', 'Syntax error'],
 		['procedure typed Const continued without &', inSub('Const str As String = "text 1 " _', '    "text 2 "'), '"text 2 "', 'Syntax error'],
 		['module typed Const boolean keyword', 'Option Explicit\nConst flag As Boolean = True False\n', 'False', 'Expected: end of statement'],
+		['module typed Const literal then paren', 'Option Explicit\nConst str As String = "text 1 " ("text 2 ")\n', '(', 'Expected: end of statement'],
 	])('reports %s', (_label, src, token, expectedVbeError) => {
 		const errs = errors(src);
 		expect(errs.map((e) => e.code)).toEqual(['unexpected-declaration-token']);
 		expect(src.slice(errs[0].span.start, errs[0].span.end)).toBe(token);
 		expect(errs[0].message).toContain(expectedVbeError);
+	});
+
+	it('reports juxtaposed literals in single-line If branch assignments, literal-then-paren assignments, and Optional defaults', () => {
+		const ifAssign = inSub('If True Then s = "text 1 " "text 2 "');
+		const ifErrs = errors(ifAssign);
+		expect(ifErrs.map((e) => e.code)).toEqual(['invalid-expression-syntax']);
+		expect(ifAssign.slice(ifErrs[0].span.start, ifErrs[0].span.end)).toBe('"text 2 "');
+
+		const litParen = inSub('s = "text 1 " ("text 2 ")');
+		const lpErrs = errors(litParen);
+		expect(lpErrs.map((e) => e.code)).toEqual(['invalid-expression-syntax']);
+		expect(litParen.slice(lpErrs[0].span.start, lpErrs[0].span.end)).toBe('(');
+
+		const optParam = 'Option Explicit\nPublic Sub S(Optional s As String = "text 1 " "text 2 ")\nEnd Sub\n';
+		const opErrs = errors(optParam);
+		expect(opErrs.map((e) => e.code)).toEqual(['unexpected-declaration-token']);
+		expect(optParam.slice(opErrs[0].span.start, opErrs[0].span.end)).toBe('"text 2 "');
 	});
 
 	it('also reports juxtaposed values on a qualified-type Const alongside const-invalid-type', () => {
